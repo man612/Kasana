@@ -19,3 +19,17 @@ npm -w packages/frontend run build
 The display name is controlled by [`branding.json`](branding.json), while browser and PWA icons are generated from [`assets/app-icon-source.png`](assets/app-icon-source.png). See [branding instructions](../../docs/BRANDING.md). A new visual identity must update all favicon, Apple touch, and manifest assets together.
 
 Use test accounts and synthetic transactions; never publish financial records or secrets. Deploy project-built images to infrastructure under your control, not to upstream MoneyMatter registries.
+
+## Maintenance audits
+
+Use the existing Knip dependency and export check before removing source. For a
+read-only diagnostic of the retained UI primitives, run from the repository root:
+
+```bash
+npm -w packages/frontend run knip
+npm -w packages/frontend run knip -- --config knip.audit.ts --no-exit-code
+```
+
+The second command reports candidates, not proof that they can be deleted. See
+[frontend maintenance audit](../../docs/FRONTEND-MAINTENANCE-AUDIT.md). It does not
+execute the fixture scripts or change the visual design.

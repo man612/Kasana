@@ -96,6 +96,11 @@ jobs:
       - name: Run ${{ matrix.task }}
         if: needs.detect-changes.outputs.backend-only != 'true'
         run: npm run ${{ matrix.task }} -w packages/frontend
+      # Diagnostic findings are not deletion authorization or a replacement
+      # for the normal Knip gate. Expose the intentionally retained primitives.
+      - name: Report shared UI reachability candidates
+        if: needs.detect-changes.outputs.backend-only != 'true' && matrix.task == 'knip'
+        run: npm run knip -w packages/frontend -- --config knip.audit.ts --no-exit-code
 
   frontend-docker-build:
     name: Build frontend Docker image

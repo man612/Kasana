@@ -21,13 +21,14 @@ updates:
           - minor
           - patch
 
-  # The root npm lockfile covers the backend, frontend and shared workspaces.
-  # Dependabot proposes PRs; it does not auto-merge financial or security-sensitive changes.
+  # One root lockfile covers all application workspaces. Group only packages
+  # that need coordinated compatibility checks; unmatched updates get individual
+  # PRs. The limit applies to version updates, not security updates.
   - package-ecosystem: npm
     directory: '/'
     schedule:
       interval: monthly
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 3
     # Breaking upgrades are intentional maintenance tasks; security updates remain enabled.
     ignore:
       - dependency-name: "*"
@@ -38,10 +39,44 @@ updates:
     labels:
       - dependencies
     groups:
-      compatible-npm-updates:
+      vue-compiler-runtime:
         applies-to: version-updates
         patterns:
-          - '*'
+          - 'vue'
+          - '@vue/compiler-sfc'
+          - '@vitejs/plugin-vue'
+          - 'vue-tsc'
+        update-types:
+          - minor
+          - patch
+      vue-localization:
+        applies-to: version-updates
+        patterns:
+          - 'vue-i18n'
+          - '@intlify/*'
+        update-types:
+          - minor
+          - patch
+      authentication:
+        applies-to: version-updates
+        patterns:
+          - 'better-auth'
+          - '@better-auth/*'
+        update-types:
+          - minor
+          - patch
+      ai-sdk:
+        applies-to: version-updates
+        patterns:
+          - 'ai'
+          - '@ai-sdk/*'
+        update-types:
+          - minor
+          - patch
+      sentry:
+        applies-to: version-updates
+        patterns:
+          - '@sentry/*'
         update-types:
           - minor
           - patch
