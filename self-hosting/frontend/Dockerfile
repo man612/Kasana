@@ -29,7 +29,6 @@ RUN chmod +x ./post-install.sh
 
 # Copy package files for workspaces
 COPY packages/frontend/package*.json ./packages/frontend/
-COPY packages/landing/package*.json ./packages/landing/
 
 # Install dependencies
 RUN npm ci
@@ -80,7 +79,7 @@ RUN mkdir -p /app /landing /etc/nginx/includes /etc/nginx/templates \
     && touch /etc/nginx/nginx.conf \
     && chown nginx:nginx /app /landing /etc/nginx/includes /etc/nginx/nginx.conf
 
-# Copy only the Kasana app. The inherited Astro marketing site is never shipped.
+# Copy only the Lajur. application.
 COPY --from=build-stage --chown=nginx:nginx /app/packages/frontend/dist /app
 
 # nginx.conf is a template here: the entrypoint envsubst's the CSP placeholders

@@ -17,7 +17,7 @@ function atLeast({ version, minimum }) {
   return true;
 }
 
-export function checkSecurityLockfiles({ main, docs, log = console.log }) {
+export function checkSecurityLockfiles({ main, log = console.log }) {
   const errors = [];
   function check({ label, lock, suffix, byMajor }) {
     const packages = Object.entries(lock.packages || {}).filter(
@@ -69,8 +69,6 @@ export function checkSecurityLockfiles({ main, docs, log = console.log }) {
       log('UNRESOLVED: ' + entry + '@' + item.version + ' - Zod v3 alias requires separate migration review');
     }
   }
-  check({ label: 'docs', lock: docs, suffix: 'undici', byMajor: { 8: '8.12.4' } });
-  check({ label: 'docs', lock: docs, suffix: 'zod', byMajor: { 4: '4.6.6' } });
   return errors;
 }
 
@@ -79,7 +77,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const readLock = ({ file }) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
   const errors = checkSecurityLockfiles({
     main: readLock({ file: 'package-lock.json' }),
-    docs: readLock({ file: 'packages/docs/package-lock.json' }),
   });
   if (errors.length) {
     console.error('Outdated advisory-affected instances:\n' + errors.join('\n'));

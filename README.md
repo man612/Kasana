@@ -91,7 +91,7 @@ These scripts generate local configuration, build Lajur. from source, and perfor
 | `packages/shared/`                    | Shared types and utilities                                     |
 | `self-hosting/`                       | Docker Compose configuration and build files                   |
 | `docs/`                               | Development notes, setup guides, design decisions              |
-| `packages/docs/`, `packages/landing/` | Inherited upstream material; **not** published Lajur. websites |
+| `docs/`, `self-hosting/` | Maintained engineering and operator documentation |
 
 ## Development status
 

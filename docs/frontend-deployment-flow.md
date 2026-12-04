@@ -34,8 +34,8 @@ Static Files (built application)
 
 ### Production Stage (Nginx)
 
-1. **Base image:** `nginx:1.27-alpine`
-2. **Copy built files:** SPA from build stage → `/app`, Astro landing → `/landing`
+1. **Base image:** `nginx:1.30.6-alpine`
+2. **Copy built files:** SPA from build stage → `/app` only
 3. **Copy nginx config as a template:** `packages/frontend/nginx.conf` → `/etc/nginx/templates/nginx.conf.template` (rendered at container start, see below)
 4. **Copy the entrypoint:** `self-hosting/frontend/docker-entrypoint.sh`
 5. **Runs as the non-root `nginx` user**
@@ -55,9 +55,7 @@ published image can be deployed with different settings without a rebuild.
 
 1. **Writes `/app/config.js`** exposing `window.__APP_CONFIG__` — `API_HTTP`,
    `API_VER`, `MCP_BASE_URL`, `DOCS_URL`, PostHog, logo.dev, and Sentry values read from the
-   container's env. Both bundles read it at runtime: nginx serves it from an
-   exact-match `/config.js` location rooted at `/app`, which resolves from the
-   landing routes too, so the SPA and the Astro landing share one config. An
+   container's env. The SPA reads it at runtime from the exact-match `/config.js` location rooted at `/app`. An
    empty `API_HTTP` selects **same-origin** mode (relative `/api/v1`).
    `config.js` is served `no-store`, so a reload picks up changes.
 2. **Renders the CSP into `nginx.conf`** via `envsubst`, filling
@@ -67,9 +65,7 @@ published image can be deployed with different settings without a rebuild.
    most deployments can leave them unset. `CSP_EXTRA_ANALYTICS` defaults to
    `POSTHOG_HOST` alone — **a deployment using Sentry must set it explicitly**
    to a value covering the Sentry ingest host, or `connect-src` blocks every
-   error report. The same pass fills `LANDING_REDIRECT` inside `location = /`:
-   `return 302 /dashboard;` when `SKIP_LANDING=true` (the self-host compose
-   default), empty otherwise so the hosted deployment keeps serving the landing.
+   error report. Legacy marketing routes always redirect to the app; no marketing site is served.
 3. **Emits a conditional `/api` reverse-proxy block** when `BACKEND_URL` is set,
    so nginx proxies `/api/` to the backend on the internal network (same-origin
    deployments). SSE is passed through unbuffered.

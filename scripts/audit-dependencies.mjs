@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Informational vulnerability inventory for the two committed npm lockfiles.
+ * Informational vulnerability inventory for the committed application npm lockfile.
  * No npm install, automatic fix, or network credentials are required.
  * Counts are advisory matches, not proof that an issue is exploitable.
  */
@@ -14,12 +14,6 @@ const order = { critical: 4, high: 3, moderate: 2, low: 1, info: 0 };
 const scans = [
   { label: 'Application workspaces - all dependencies', directory: root, args: [] },
   { label: 'Application workspaces - runtime dependencies', directory: root, args: ['--omit=dev'] },
-  { label: 'Standalone documentation - all dependencies', directory: path.join(root, 'packages/docs'), args: [] },
-  {
-    label: 'Standalone documentation - runtime dependencies',
-    directory: path.join(root, 'packages/docs'),
-    args: ['--omit=dev'],
-  },
 ];
 const lines = [
   '## Npm dependency baseline (informational)',

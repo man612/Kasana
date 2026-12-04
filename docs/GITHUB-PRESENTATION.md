@@ -21,7 +21,7 @@ If adding a social preview, review rendered crops in both light and dark context
 ## Publication boundaries
 
 - The root README and `self-hosting/` describe the maintained open-source app.
-- `packages/landing/` and `packages/docs/` contain **inherited upstream material**. They are not live Lajur. marketing or docs websites and may still contain claims about another product, cloud pricing, screenshots, or an upstream domain. Do not deploy or present them as Lajur. without a separate content and licensing audit.
+- The retired upstream website packages are preserved only in Git history. The repository describes the independent product and its maintained guides.
 - Do not imply that the latest feature branch has shipped to `main`. Validate the exact revision and deployment first.
 - Preserve `LICENSE`, original copyright statements, and [archived historical CLA](upstream/CLA.md). A name change does not confer new copyright rights.
 - Keep internal database, volume, and package identifiers unless a migration plan explicitly addresses them.

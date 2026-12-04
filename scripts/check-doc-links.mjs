@@ -16,8 +16,6 @@ const files = [
   'self-hosting/README.md',
   'packages/backend/README.md',
   'packages/frontend/README.md',
-  'packages/docs/README.md',
-  'packages/landing/README.md',
   ...fs
     .readdirSync(path.join(root, 'docs'))
     .filter((name) => name.endsWith('.md'))

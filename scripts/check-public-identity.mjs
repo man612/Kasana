@@ -87,9 +87,6 @@ const faviconBytes = fs.readFileSync(path.join(ROOT, faviconPath));
 for (const asset of [
   'docs/brand/logo.svg',
   'packages/frontend/public/img/logo.svg',
-  'packages/landing/public/img/logo.svg',
-  'packages/docs/public/favicon.svg',
-  'packages/docs/src/assets/logo.svg',
 ]) {
   const target = path.join(ROOT, asset);
   if (!fs.existsSync(target) || !faviconBytes.equals(fs.readFileSync(target))) {
@@ -120,7 +117,6 @@ if (!frontendDockerfile.includes('org.opencontainers.image.source="https://githu
 // Require the vetted, patched NGINX stable release in production Dockerfiles.
 for (const [dockerfile, expected] of [
   ['self-hosting/frontend/Dockerfile', 'FROM nginx:1.30.6-alpine AS production-stage'],
-  ['packages/docs/Dockerfile', 'FROM nginxinc/nginx-unprivileged:1.30.6-alpine'],
 ]) {
   if (!read(dockerfile).includes(expected)) failures.push(`${dockerfile} must use vetted NGINX stable 1.30.6`);
 }
@@ -146,7 +142,7 @@ if (associatedApps.webcredentials?.apps?.length !== 0) {
   failures.push("Apple webcredentials may not advertise the original project's native app identifiers");
 }
 // Retired upstream deployment and translation tools must not return.
-for (const retired of ['crowdin.yml', 'scripts/crowdin', 'docker/preview/docker-compose.preview.yml']) {
+for (const retired of ['crowdin.yml', 'scripts/crowdin', 'docker/preview/docker-compose.preview.yml', 'packages/landing', 'packages/docs']) {
   if (fs.existsSync(path.join(ROOT, retired))) failures.push(`Retired upstream tooling: ${retired}`);
 }
 if (Object.keys(JSON.parse(read('package.json')).scripts).some((name) => name.startsWith('i18n:crowdin:'))) {

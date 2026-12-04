@@ -82,9 +82,6 @@ favicon_bytes = (public / "favicon.svg").read_bytes()
 for relative_path in (
     "docs/brand/logo.svg",
     "packages/frontend/public/img/logo.svg",
-    "packages/landing/public/img/logo.svg",
-    "packages/docs/public/favicon.svg",
-    "packages/docs/src/assets/logo.svg",
 ):
     destination = repo_root / relative_path
     destination.parent.mkdir(parents=True, exist_ok=True)

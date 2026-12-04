@@ -116,3 +116,7 @@ The maintenance candidate removes inherited assistant hooks and skills and repla
 The inherited documentation and landing packages remain build inputs until their dependency and asset boundaries are disentangled in a tested follow-up. Do not delete functional application integrations, public API skills, tests, migrations, copyright or license notices as part of development-tool cleanup.
 
 The follow-up removes the orphaned upstream preview Compose file, manual Crowdin scripts and configuration. The public FAQ uses the Lajur. name while preserving source URLs and legal provenance. The identity guard covers retired tooling. Legacy translation glossaries and historical records are retained for review.
+
+## Website package retirement
+
+The unused upstream marketing and documentation website packages are removed from the active tree. Their original files remain in the [pre-cleanup source revision](https://github.com/man612/Kasana/tree/7cb6890d6e8c8e52f6caa7f9c8b3e0208c6e78aa). The application workspace, lockfile, brand generator, dependency audit and documentation workflow now target maintained Lajur. content. Security checks for dependencies that remain installed are retained. Historical reports describe their original snapshots, not current package inventory. The production frontend had already excluded these websites; their removal does not remove an active user feature.
