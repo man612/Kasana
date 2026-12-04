@@ -134,3 +134,96 @@ production smoke command explicitly enables it; development-mode Vite does not
 register a service worker. Existing 69 browser tests are unchanged, and the
 additional test must pass (70 expected). This does not establish all offline
 or physical-device behavior. Preserve all existing security floors.
+
+## Post-cleanup checkpoint and repeatable reference inventory
+
+At [3714afe](https://github.com/man612/Kasana/tree/3714afe689aa748154160ef5af204a99e68730b2),
+PRs #90 and #91 are merged. Browser logs show 70/70 tests passed, including the
+native service-worker regression. The [expanded Knip diagnostic](https://github.com/man612/Kasana/actions/runs/47394819653/job/145258035965)
+reports 29 unused files, 39 exports, 16 types, two enum members and one
+configuration hint (87 findings, versus 93 before removal). No unused
+dependency is reported. This is not a release-security or performance claim.
+
+The tracked tree contains 955 frontend source Vue files, with 125 Vue files
+across 31 primitive families. Combobox (13 Vue files), hover-card (3) and
+range-calendar (12) warrant reference review; their barrel exports alone
+do not establish whether internal or direct imports are used.
+
+Run from the repository root:
+```sh
+node --test packages/frontend/scripts/audit-ui-references.test.mjs
+node packages/frontend/scripts/audit-ui-references.mjs
+node packages/frontend/scripts/audit-ui-references.mjs --json
+```
+
+The inventory reads tracked frontend code only, reports distinct external
+literal-path mentions per family (including comments and non-import strings),
+separates tests/other paths, and flags recognizable glob/global-registration
+patterns for review. It is not a parser, dependency graph, rendered instance
+count, or proof of non-use. Indirect barrels, generated consumers, additional
+aliases and computed paths require manual checks. Do not delete on a zero
+count alone. The existing frontend Knip job runs the inventory and its
+synthetic tests without adding a job, a dependency or a runtime feature.
+No existing checks or warning levels are relaxed.
+
+Design readiness: Button still exposes 14 variants and five sizes. Its
+responsive-alert-dialog consumer passes a loading attribute although Button
+does not declare a loading prop; disabled behavior is explicit. Test the
+actual rendering and accessible busy state before changing this contract.
+ResponsiveDialog already supports centered mobile presentation as well as
+drawer mode; preserve its keyboard, focus and dismissal differences. Global
+CSS defines semantic background/foreground/primary tokens, radius and layer
+tokens plus reduced-motion rules. Inventory these rather than imposing
+another palette or framework. No design decision is made in this candidate.
+
+## Second removal candidate and verified primitive consumers
+
+The [first inventory run](https://github.com/man612/Kasana/actions/runs/47397586079/job/145268512248)
+passed both synthetic tests and reported literal references from 482 source
+files to button, 152 to tooltip, 83 to scroll-area, 80 to callout and 77
+to card. These counts are file mentions, not runtime instances or evidence
+of correct design. Each of the following families has a concrete consumer:
+
+- Combobox: records-filters/filters/tag-filter.vue imports the namespace and
+  renders its trigger, input, list and items.
+- HoverCard: common/responsive-hover-card.vue imports and renders the three
+  wrappers on hover-capable devices.
+- RangeCalendar: lib/ui/date-selector/date-selector-day-panel.vue imports
+  the Vue component directly, bypassing the barrel. Retain all three families.
+
+The expanded Knip job reported reddit-icon.vue, feedback-icon.vue and
+use-feedback-attention.ts as unreachable. Source review shows two decorative
+SVGs and an attention-pulse composable with local-storage cooldown and
+analytics hover/click events. This candidate removes only those three files,
+not the GitHub feedback dialog, submission helper/tests, other icons,
+financial functions, Safari/PWA code, or bank connectors. GitHub indexed
+search returned false negatives for known active files and is not proof
+of non-use. The existing inventory step now requires a successful tracked
+frontend source/test reference scan (git grep exit 1 means no matches;
+other errors fail). Any reference requires review before merge. Fresh
+build/typecheck, Knip and browser tests remain mandatory.
+
+The candidate is based on the merged localization update b5e38fd.
+No production behavior or visual change is intended. No new dependency,
+workflow job or warning suppression is introduced. A green prior inventory
+run is not validation of this new removal candidate.
+
+## Verification checkpoint after authentication merge
+
+The [second removal candidate](https://github.com/man612/Kasana/actions/runs/47400388960)
+passed all 20 main jobs, 70 browser tests, both inventory tests, the source/test
+reference guard and CodeQL. Expanded Knip reports 26 unused files (down from
+34 originally), 39 exports, 16 types, two enum members and two configuration
+hints. One hint identifies a redundant explicit entry for the inventory
+test; remove that entry (not the test or its CI invocation) in this revision.
+See [Knip configuration hints](https://knip.dev/reference/configuration-hints).
+Remaining warnings require individual review, not blanket deletion.
+
+The authentication update #89 is merged at e6e2f274. Its
+[npm baseline log](https://github.com/man612/Kasana/actions/runs/47399986819/job/145275514609)
+reports zero known npm advisory matches in both all-dependency and runtime
+scopes at scan time. This is not an assertion that GitHub Security & Quality
+has no open alerts, nor that containers, source or deployed hosts are secure.
+Repository alert triage and real deployment/backup checks remain separate.
+This candidate is realigned with the authentication merge; fresh combined
+CI remains mandatory.
