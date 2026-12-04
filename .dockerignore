@@ -43,3 +43,20 @@ coverage
 .dockerignore
 Dockerfile
 docker-compose*.yml
+
+# Local operational data and assistant/worktree artifacts
+**/stack.env
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.template
+**/.dev.vars*
+**/.claude
+**/.agents
+**/.sisyphus
+**/.cursor
+**/.worktrees
+**/test-results
+**/playwright-report
+**/*.sql.gz
+**/*.tar.gz

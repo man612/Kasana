@@ -36,9 +36,6 @@ LABEL org.opencontainers.image.source="https://github.com/man612/Kasana"
 
 WORKDIR /app
 
-# Install build dependencies for native modules (node-gyp)
-RUN apk add --no-cache python3 make g++
-
 # Create non-root user for security
 RUN addgroup -g 1001 nodejs && adduser -u 1001 -G nodejs -s /bin/sh -D nodejs
 
@@ -53,10 +50,17 @@ COPY --chown=nodejs:nodejs patches/query-string+7.1.3.patch ./patches/
 RUN chmod +x ./post-install.sh
 
 COPY --chown=nodejs:nodejs packages/backend/package*.json ./packages/backend/
-RUN npm ci && node scripts/check-provider-runtime.cjs
-
-# Remove build dependencies to reduce image size
-RUN apk del python3 make g++
+# Install with lifecycle scripts so native modules and the provider patch are
+# built correctly. Prune only after patching; never ship compiler/cache layers.
+# Sequelize CLI, ts-node and its TypeScript peer must remain for migrations.
+RUN apk add --no-cache --virtual .lajur-build-deps python3 make g++ \
+    && npm ci --include=dev --no-audit --no-fund \
+    && npm prune --omit=dev --ignore-scripts --offline --no-audit --no-fund \
+    && node scripts/check-provider-runtime.cjs \
+    && test -x node_modules/.bin/sequelize-cli \
+    && node -e "require.resolve('typescript'); require.resolve('ts-node'); require.resolve('cross-env')" \
+    && npm cache clean --force \
+    && apk del .lajur-build-deps
 
 COPY --from=build-stage --chown=nodejs:nodejs /app/tsconfig.json ./
 

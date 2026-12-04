@@ -7,7 +7,7 @@ import { checkSecurityLockfiles } from './security-lockfile-check.mjs';
 const main = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
 const audit = (locks) => checkSecurityLockfiles({ ...locks, log: () => {} });
 
-test('the committed patched application lockfile meet the selected floors', () => {
+test('the committed patched application lockfile meets the selected floors', () => {
   assert.deepEqual(audit({ main }), []);
 });
 

@@ -406,6 +406,8 @@ jobs:
         uses: ./.github/actions/backend-docker-build
       - name: Verify installed provider runtime in production image
         run: docker run --rm --network none --entrypoint node local/budget-tracker-be:latest /app/scripts/check-provider-runtime.cjs
+      - name: Verify production dependencies and fresh database migrations
+        run: bash self-hosting/tests/backend-runtime-smoke.sh local/budget-tracker-be:latest
       - name: Image digest
         run: echo ${{ steps.backend-docker-build.outputs.docker-build-digest }}
 

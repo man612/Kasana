@@ -120,3 +120,7 @@ The follow-up removes the orphaned upstream preview Compose file, manual Crowdin
 ## Website package retirement
 
 The unused upstream marketing and documentation website packages are removed from the active tree. Their original files remain in the [pre-cleanup source revision](https://github.com/man612/Kasana/tree/7cb6890d6e8c8e52f6caa7f9c8b3e0208c6e78aa). The application workspace, lockfile, brand generator, dependency audit and documentation workflow now target maintained Lajur. content. Security checks for dependencies that remain installed are retained. Historical reports describe their original snapshots, not current package inventory. The production frontend had already excluded these websites; their removal does not remove an active user feature.
+
+## Backend image maintenance
+
+Production dependencies are installed with lifecycle scripts and native build tooling, then pruned offline in the same Docker layer before removing the compiler packages and npm cache. Runtime provider verification remains mandatory after pruning. CI also exercises the production image against a disposable database and repeats migrations to detect a broken migration runtime. The original trial image was 1,853,344,313 bytes; a no-network disposable prune trial reduced its installed modules from 681.5 MiB to 570.6 MiB and loaded all 175 migration modules. These measurements are not the final candidate image size, which CI must report independently. No production data or database was used.
