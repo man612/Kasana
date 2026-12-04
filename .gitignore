@@ -138,8 +138,13 @@ self-hosting/.env
 # TernJS port file
 .tern-port
 
-# Local Claude Code settings
-.claude/settings.local.json
+# Local development assistant configuration
+/.claude/
+/.agents/
+/.cursor/
+/.sisyphus/
+/stitch-export/
+/CLAUDE.md
 
 # Different kinds of data
 packages/backend/data
@@ -153,9 +158,6 @@ dev-debug.log
 scripts/local/*
 
 docs/prds/*
-
-# i18n hook bypass flag
-.claude/i18n-bypass
 
 # Playwright
 packages/frontend/playwright-report/
@@ -171,7 +173,7 @@ packages/docs/scripts/capture/.state.json
 # i18next dev-mode auto-written files for keys missing from the base locale
 packages/backend/src/i18n/locales/*.missing.json
 
-# Python bytecode from the .claude hook scripts
+# Python bytecode
 __pycache__/
 
 # Cached pg_dump of the migrated e2e template DB (packages/backend/src/tests/setup-e2e-tests.sh)

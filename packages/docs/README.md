@@ -39,7 +39,7 @@ npm run screenshots:seed   # creates or refreshes docs-test@example.com with dem
 - `helper.mjs`: `open`, `shot` (30px padding around a locator), `bothThemes`, `innermost`, `clipAround`, `api`.
 - `mocks.mjs`: response rewrites for states the test user can't reach (active subscription, trial ended, Enable Banking consent expiring).
 
-The full workflow lives in the `user-docs` Claude skill (`.claude/skills/user-docs/SKILL.md`).
+Use the capture helpers above and synthetic data. Review both themes and run the documentation build before submitting screenshots.
 
 ## Deployment
 

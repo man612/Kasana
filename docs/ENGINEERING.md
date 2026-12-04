@@ -1,0 +1,27 @@
+# Engineering conventions
+
+Lajur. is an Indonesia-first personal finance application. Keep product code independent of any development assistant, hosted vendor or inherited release process. Use the repository's tests and package scripts as the executable contract.
+
+## Architecture and financial integrity
+
+- Keep HTTP routes and controllers thin; validate inputs with the existing controller factory and put domain logic in services. Authorize every user-scoped query and write.
+- Use Sequelize and transactions for multi-step mutations. Never edit a migration already deployed; write a forward migration with a compatibility and recovery plan.
+- Preserve the Money abstraction and model decorators. Database cent integers and investment decimal strings are not API units. Return decimal amounts from APIs and use decimals in the frontend. Do not bypass model money getters with raw queries without an explicit, tested conversion.
+- Keep shared types grouped by domain in packages/shared. Use existing API envelopes and error types. Avoid duplicate services and speculative abstractions.
+
+## Frontend and localization
+
+- Use Vue script setup with TypeScript, shared components and the API layer. Use route constants and existing design tokens rather than copying UI patterns or hard-coding colors.
+- Prefer container queries for content that shares space with navigation. Test mobile and desktop, keyboard focus, reduced motion, loading/empty/error states and physical-device gestures.
+- Maintain Indonesian and English keys together for new user-facing strings. Preserve other supported translations and check fallback behavior. Do not delegate correctness to any external translation service.
+- Use the existing formatting, dates and currency helpers. Verify IDR, other currencies, negative balances, rounding and accessibility.
+
+## Verification and maintenance
+
+- Reproduce defects with focused regression tests when feasible. Test backend endpoints through HTTP helpers and cover authorization, happy path, empty and error cases. Run existing unit, E2E, lint, typecheck, documentation and identity checks using package scripts. Do not weaken tests to pass CI.
+- Use kebab-case filenames and existing module patterns; use object parameters when helpful. Keep comments about current behavior and non-obvious invariants, not development transcripts.
+- Use oxfmt with the repository configuration. Measure performance before claiming improvements. Keep application source, generated output, fixtures and operational data separate.
+- Never commit credentials, real financial records, build caches, assistant transcripts, scratch plans or exported mockups. Use synthetic examples and preserve required attribution.
+- Keep runtime and schema changes separate from maintenance changes. Record evidence, exact revisions and remaining risks in pull requests. Do not merge or deploy without the appropriate release approval.
+
+See [contributing](../CONTRIBUTING.md), [repository hygiene](REPOSITORY-HYGIENE.md) and [licensing](../LICENSING.md).

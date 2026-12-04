@@ -2,6 +2,8 @@
 
 Lajur. is an independent Indonesia-first adaptation of [MoneyMatter](https://github.com/letehaha/moneymatter), distributed under [AGPL-3.0-only](LICENSE). Contributions to code, documentation, accessibility, localization, and tests are welcome.
 
+Read the [engineering conventions](docs/ENGINEERING.md) for architecture, financial correctness, localization and testing.
+
 ## Before submitting changes
 
 1. Check [issues](https://github.com/man612/Kasana/issues) and [pull requests](https://github.com/man612/Kasana/pulls) first.
