@@ -64,3 +64,10 @@ removed. A cross-queue handoff on rotation therefore needs durable idempotency
 and an exact-window recovery record; simply copying a job ID into a new lane
 is insufficient. See https://docs.bullmq.io/guide/jobs/job-ids and
 https://docs.bullmq.io/guide/queues/auto-removal-of-jobs.
+
+Connection creation now makes one fresh client-info request rather than two.
+Credential refresh requires the same stored clientId, rejecting a different
+bank customer or missing prior identity without updating the encrypted row.
+Older connections without clientId require an explicit reconnect; no identity
+is inferred from a replacement token. Pending-window recovery and concurrent
+rotation/write fencing are still separate blockers.

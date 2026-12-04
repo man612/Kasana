@@ -58,15 +58,9 @@ export class MonobankProvider extends BaseBankDataProvider {
 
     const { apiToken } = credentials;
 
-    // Validate token by calling Monobank API
-    const isValid = await this.validateCredentials(credentials);
-    if (!isValid) {
-      throw new ForbiddenError({ message: t({ key: 'bankDataProviders.monobank.invalidApiToken' }) });
-    }
-
-    const apiClient = new MonobankApiClient(apiToken);
-    // Get client info from Monobank (bypass cache to ensure fresh data during connection)
-    const clientInfo = await apiClient.getClientInfo({ bypassCache: true });
+    // The fresh client-info response validates the token AND identifies its owner.
+    // A second bypass-cache request would violate the endpoint's 60s rate limit.
+    const clientInfo = await this.fetchVerifiedClientInfo(apiToken);
 
     // Create connection in database
     const connection = await BankDataProviderConnections.create({
@@ -115,19 +109,20 @@ export class MonobankProvider extends BaseBankDataProvider {
     const connection = await this.getConnection(connectionId);
     this.validateProviderType(connection);
 
-    // Validate new credentials
-    const isValid = await this.validateCredentials(newCredentials);
-    if (!isValid) {
-      throw new ForbiddenError({ message: t({ key: 'bankDataProviders.monobank.invalidApiToken' }) });
+    const clientInfo = await this.fetchVerifiedClientInfo(newCredentials.apiToken);
+    const metadata: MonobankMetadata = { ...(connection.metadata as MonobankMetadata) };
+
+    // A token can be valid but belong to another bank customer. Do not change
+    // the existing connection's identity or guess ownership if old metadata
+    // is missing. The user must establish a separate connection instead.
+    if (!metadata.clientId || metadata.clientId !== clientInfo.clientId) {
+      throw new ValidationError({ message: t({ key: 'bankDataProviders.monobank.accountReconnectRequired' }) });
     }
 
-    // Update credentials - newCredentials is validated as MonobankCredentials, cast to Record for encryption
-    connection.setEncryptedCredentials(newCredentials as unknown as Record<string, unknown>);
+    connection.setEncryptedCredentials({ apiToken: newCredentials.apiToken });
 
-    // Clear the reauth state so the connection syncs again. Spread into a new
-    // object so Sequelize flags the JSONB column dirty (a same-reference
-    // re-assign won't persist the reset).
-    const metadata: MonobankMetadata = { ...(connection.metadata as MonobankMetadata) };
+    // Clear reauth only after verifying the original bank client.
+    // Spread into a new object so Sequelize flags the JSONB column dirty.
     metadata.consecutiveAuthFailures = 0;
     metadata.deactivationReason = null;
     connection.metadata = metadata as any;
@@ -407,6 +402,14 @@ export class MonobankProvider extends BaseBankDataProvider {
       typeof (credentials as any).apiToken === 'string' &&
       (credentials as any).apiToken.length > 0
     );
+  }
+
+  private async fetchVerifiedClientInfo(apiToken: string): Promise<ExternalMonobankClientInfoResponse> {
+    const clientInfo = await new MonobankApiClient(apiToken).getClientInfo({ bypassCache: true });
+    if (typeof clientInfo.clientId !== 'string' || !clientInfo.clientId) {
+      throw new ValidationError({ message: t({ key: 'bankDataProviders.monobank.invalidCredentialsFormat' }) });
+    }
+    return clientInfo;
   }
 
   private async getValidatedCredentials(connectionId: string): Promise<MonobankCredentials> {

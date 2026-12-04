@@ -31,6 +31,7 @@ import {
   VALID_MONOBANK_TOKEN,
   getMonobankTransactionsMock,
 } from '@tests/mocks/monobank/mock-api';
+import { getMockedClientData } from '@tests/mocks/monobank/data';
 import { Job, Queue } from 'bullmq';
 import crypto from 'crypto';
 import { HttpResponse, http } from 'msw';
@@ -1269,6 +1270,69 @@ describe('Monobank Data Provider E2E', () => {
 
       raw = await redisClient.get(REDIS_KEYS.accountSyncStatus(accountId));
       expect(JSON.parse(raw!).status).toBe(SyncStatus.COMPLETED);
+    });
+  });
+
+  describe('Provider credential identity', () => {
+    it('connects with a single fresh client-info request', async () => {
+      let requests = 0;
+      global.mswMockServer.use(
+        http.get(MONOBANK_URLS_MOCK.clientInfo, () => {
+          requests++;
+          if (requests > 1) return new HttpResponse(null, { status: 429 });
+          return HttpResponse.json(getMockedClientData());
+        }),
+      );
+      const result = await helpers.bankDataProviders.connectProvider({
+        providerType: BANK_PROVIDER_TYPE.MONOBANK,
+        credentials: { apiToken: VALID_MONOBANK_TOKEN },
+        raw: true,
+      });
+      expect(result.connectionId).toBeDefined();
+      expect(requests).toBe(1);
+    });
+
+    it('rejects another bank customer without changing encrypted credentials or identity', async () => {
+      const { connectionId } = await helpers.bankDataProviders.connectProvider({
+        providerType: BANK_PROVIDER_TYPE.MONOBANK,
+        credentials: { apiToken: VALID_MONOBANK_TOKEN },
+        raw: true,
+      });
+      const original = await BankDataProviderConnections.findByPk(connectionId);
+      global.mswMockServer.use(
+        http.get(MONOBANK_URLS_MOCK.clientInfo, () =>
+          HttpResponse.json({ ...getMockedClientData(), clientId: 'different-synthetic-client' }),
+        ),
+      );
+      const response = await helpers.makeRequest({
+        method: 'patch',
+        url: `/bank-data-providers/connections/${connectionId}`,
+        payload: { credentials: { apiToken: 'synthetic-other-client-token' } },
+      });
+      expect(response.status).toBe(422);
+      const current = await BankDataProviderConnections.findByPk(connectionId);
+      expect(current?.credentials === original?.credentials).toBe(true);
+      expect(current?.metadata).toEqual(original?.metadata);
+      expect(current?.isActive).toBe(true);
+    });
+
+    it('accepts a replacement token for the same verified bank customer', async () => {
+      const { connectionId } = await helpers.bankDataProviders.connectProvider({
+        providerType: BANK_PROVIDER_TYPE.MONOBANK,
+        credentials: { apiToken: VALID_MONOBANK_TOKEN },
+        raw: true,
+      });
+      const replacement = 'synthetic-same-client-token';
+      const response = await helpers.makeRequest({
+        method: 'patch',
+        url: `/bank-data-providers/connections/${connectionId}`,
+        payload: { credentials: { apiToken: replacement } },
+      });
+      expect(response.status).toBeGreaterThanOrEqual(200);
+      expect(response.status).toBeLessThan(300);
+      const current = await BankDataProviderConnections.findByPk(connectionId);
+      expect(current?.getDecryptedCredentials().apiToken === replacement).toBe(true);
+      expect(current?.isActive).toBe(true);
     });
   });
 
