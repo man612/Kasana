@@ -22,6 +22,9 @@ function resolveEncoding({ charset, encoding }: { charset: string; encoding: str
 }
 
 export function decodeOfxFile({ bytes }: { bytes: Buffer }): OfxDecodedFile {
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
+    throw new OfxParseError({ code: 'empty-file', key: 'ofxImport.errors.emptyFile' });
+  }
   if (bytes.length > OFX_MAX_FILE_BYTES) {
     throw new OfxParseError({ code: 'file-too-large', key: 'ofxImport.errors.fileTooLarge' });
   }

@@ -6,9 +6,6 @@ import { signUpViaFetch, verifyEmailViaFetch } from './api-client';
 // so Playwright loads it as CJS and named ESM imports break.
 const TEST_EMAIL_DOMAIN = 'test.local';
 
-// Required for raw fetch() calls (local dev uses self-signed certs)
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 export interface TestCredentials {
   email: string;
   password: string;

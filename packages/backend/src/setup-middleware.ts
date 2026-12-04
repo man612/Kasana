@@ -85,19 +85,21 @@ export function setupMiddleware(app: Express) {
     }
   };
 
-  // MCP/OAuth paths must allow any origin (MCP spec requires CORS for browser-based clients
-  // like Claude.ai that perform discovery and registration from the browser)
-  const MCP_CORS_PREFIX_PATHS = ['/.well-known/', '/mcp', `${API_PREFIX}/auth/oauth2/`];
+  // External browser-based MCP/OAuth clients can perform public discovery and bearer-token requests.
+  // They must not gain access to another origin's session cookies.
+  const MCP_CORS_PREFIX_PATHS = ['/.well-known/', `${API_PREFIX}/auth/oauth2/`];
   // Claude.ai ignores AS metadata and hardcodes /authorize, /token, /register on the
   // base URL (see setup-routes.ts oauthProxyPaths). These 307-redirect endpoints still
   // need permissive CORS so the browser preflight succeeds before the redirect.
   // WARNING: keep in sync with oauthProxyPaths in setup-routes.ts.
-  const MCP_CORS_EXACT_PATHS = new Set(['/authorize', '/token', '/register']);
+  const MCP_CORS_EXACT_PATHS = new Set(['/mcp', '/mcp/', '/authorize', '/token', '/register']);
 
+  // Third-party discovery/token clients must not receive credentialed CORS.
+  // First-party app requests still use the explicit origin allow-list below.
   const mcpCors = cors({
-    origin: true,
-    credentials: true,
-    exposedHeaders: ['x-session-id', 'x-request-id'],
+    origin: '*',
+    credentials: false,
+    exposedHeaders: ['mcp-session-id', 'www-authenticate', 'x-request-id'],
   });
 
   const appCors = cors({
@@ -119,8 +121,16 @@ export function setupMiddleware(app: Express) {
 
   app.use((req, res, next) => {
     const isMcpPath = MCP_CORS_PREFIX_PATHS.some((p) => req.path.startsWith(p)) || MCP_CORS_EXACT_PATHS.has(req.path);
+    const origin = req.get('Origin');
     if (isMcpPath) {
-      return mcpCors(req, res, next);
+      res.vary('Origin');
+      if (origin && !ALLOWED_ORIGINS.includes(origin) && !isDevLocalhostOrigin(origin)) {
+        // CORS response headers alone do not prevent a credentialed cross-origin request from executing.
+        if (req.headers.cookie) {
+          return res.status(403).json({ status: 'error', response: 'Cross-origin session cookies are not allowed' });
+        }
+        return mcpCors(req, res, next);
+      }
     }
     return appCors(req, res, next);
   });

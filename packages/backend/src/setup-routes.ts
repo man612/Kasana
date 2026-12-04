@@ -2,6 +2,7 @@ import { resolveLocale } from '@bt/shared/i18n/locales';
 import { requestContext } from '@common/request-context';
 import { logger } from '@js/utils/logger';
 import { Sentry } from '@js/utils/sentry';
+import { oauthClientInfoRateLimit } from '@middlewares/rate-limit';
 import { toNodeHandler } from 'better-auth/node';
 import { Express, Request, Response } from 'express';
 import http from 'node:http';
@@ -143,7 +144,7 @@ export function setupRoutes(app: Express) {
   // Public endpoint for the consent page to resolve a client_id to a display name.
   // Must be registered before the app.all catch-all so better-auth doesn't swallow it.
   // oxlint-disable-next-line oxc/no-async-endpoint-handlers
-  app.get(`${API_PREFIX}/auth/oauth2/client-info`, async (req: Request, res: Response) => {
+  app.get(`${API_PREFIX}/auth/oauth2/client-info`, oauthClientInfoRateLimit, async (req: Request, res: Response) => {
     const clientId = req.query.client_id;
     if (!clientId || typeof clientId !== 'string') {
       res.status(400).json({ status: 'error', response: 'client_id is required' });

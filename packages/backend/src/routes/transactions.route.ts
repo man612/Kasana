@@ -39,7 +39,7 @@ import { authenticateSession } from '@middlewares/better-auth';
 import { blockDemoUsers } from '@middlewares/block-demo-users';
 import { checkBaseCurrencyLock } from '@middlewares/check-base-currency-lock';
 import { requireFeature, requireFeatureOrTrial } from '@middlewares/entitlements';
-import { attachmentUploadRateLimit } from '@middlewares/rate-limit';
+import { attachmentAuthRateLimit, attachmentUploadRateLimit } from '@middlewares/rate-limit';
 import express, { Router } from 'express';
 
 const router = Router({});
@@ -47,6 +47,7 @@ const router = Router({});
 // Registered before the blanket session auth: uploads may carry an upload token instead of a session.
 router.post(
   '/:transactionId/attachments',
+  attachmentAuthRateLimit,
   authenticateSessionOrUploadToken,
   requireFeature(FEATURES.attachments),
   attachmentUploadRateLimit,

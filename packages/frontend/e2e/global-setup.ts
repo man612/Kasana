@@ -1,8 +1,5 @@
 import type { FullConfig } from '@playwright/test';
 
-// Allow self-signed certificates (local dev uses HTTPS with self-signed certs)
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 const POLL_INTERVAL_MS = 5_000;
 const MAX_WAIT_MS = 10 * 60 * 1_000; // 10 minutes
 

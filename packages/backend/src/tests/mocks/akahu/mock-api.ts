@@ -19,7 +19,7 @@ const unauthorized = () =>
     statusText: 'Unauthorized',
   });
 
-const TRANSACTIONS_URL = new RegExp(`${AKAHU_BASE_URL}/accounts/acc_[a-z0-9]+/transactions`);
+const TRANSACTIONS_URL = /^https:\/\/api\.akahu\.io\/v1\/accounts\/acc_[a-z0-9]+\/transactions(?:[?#]|$)/;
 
 // Honors `start` (exclusive), `end` (inclusive) and an offset `cursor`, like Akahu's paging.
 const respondWithTransactions = ({

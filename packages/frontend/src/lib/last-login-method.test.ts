@@ -30,6 +30,14 @@ describe('last-login-method', () => {
     expect(getLastLoginMethod()).toBeNull();
   });
 
+  it('does not persist a value outside the login method allow-list', () => {
+    const invalid = 'not-a-login-method' as unknown as OAUTH_PROVIDER;
+    setLastLoginMethod({ method: invalid });
+    setPendingLoginMethod({ method: invalid });
+    expect(localStorage.getItem('last-login-method')).toBeNull();
+    expect(sessionStorage.getItem('pending-login-method')).toBeNull();
+  });
+
   it('consumes the pending method only once', () => {
     setPendingLoginMethod({ method: OAUTH_PROVIDER.google });
 

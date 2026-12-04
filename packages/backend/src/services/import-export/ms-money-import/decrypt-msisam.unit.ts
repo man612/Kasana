@@ -44,6 +44,12 @@ describe('decryptMsisam error language', () => {
 });
 
 describe('isMsMoneyFile', () => {
+  it('rejects a non-buffer even when it has a length property', () => {
+    const buffer = { length: PAGE_SIZE } as unknown as Buffer;
+    expect(isMsMoneyFile({ buffer })).toBe(false);
+    expect(() => decryptMsisam({ buffer })).toThrow(ValidationError);
+  });
+
   it('rejects buffers that are not Money databases', () => {
     expect(isMsMoneyFile({ buffer: Buffer.alloc(0) })).toBe(false);
     expect(isMsMoneyFile({ buffer: Buffer.from('hello') })).toBe(false);

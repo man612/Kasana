@@ -71,6 +71,10 @@ interface DecryptMsisamResult {
 
 /** Node dropped RC4 from its OpenSSL cipher list, so the stream cipher is inline. */
 function rc4({ key, data }: { key: Buffer; data: Buffer }): Buffer {
+  // Only the four-byte password check and one fixed-size database page reach RC4.
+  if (!Buffer.isBuffer(data) || data.length > PAGE_SIZE || !Buffer.isBuffer(key) || key.length === 0) {
+    throw new RangeError('Invalid legacy cipher input');
+  }
   const state = new Uint8Array(256);
   for (let i = 0; i < 256; i++) state[i] = i;
 
@@ -174,7 +178,7 @@ function getLegacyDecryptionKey({ header }: { header: Buffer }): Buffer {
 
 /** True when the buffer looks like a Money database, before any decryption. */
 export function isMsMoneyFile({ buffer }: { buffer: Buffer }): boolean {
-  if (buffer.length < PAGE_SIZE) return false;
+  if (!Buffer.isBuffer(buffer) || buffer.length < PAGE_SIZE) return false;
   return buffer.toString('latin1', ENGINE_NAME_OFFSET, ENGINE_NAME_OFFSET + ENGINE_NAME_LENGTH) === MSISAM_ENGINE_NAME;
 }
 
@@ -190,7 +194,7 @@ export function decryptMsisam({
   buffer: Buffer;
   password?: string | null;
 }): DecryptMsisamResult {
-  if (!isMsMoneyFile({ buffer })) {
+  if (!Buffer.isBuffer(buffer) || !isMsMoneyFile({ buffer })) {
     throw new ValidationError({
       message: t({ key: 'importExport.msMoney.notMsMoneyFile' }),
     });

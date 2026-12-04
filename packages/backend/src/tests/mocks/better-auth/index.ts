@@ -5,6 +5,7 @@
 import { resolveLocale } from '@bt/shared/i18n/locales';
 import { requestContext } from '@common/request-context';
 import { connection } from '@models/index';
+import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 
 // Types and non-ESM exports can come from actual package
@@ -171,7 +172,7 @@ export function betterAuth(config: BetterAuthConfig): AuthInstance {
         const locale = resolveLocale({ tag: acceptLanguage });
 
         const newUser = {
-          id: `test-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          id: `test-user-${Date.now()}-${randomUUID()}`,
           email: body.email,
           name: body.name,
         };
@@ -375,7 +376,7 @@ export function betterAuth(config: BetterAuthConfig): AuthInstance {
       signInEmail: async ({ body, asResponse }: SignInEmailParams) => {
         // Look up user by email - in tests, we assume the user exists
         // The demo flow creates the user in the database before calling signInEmail
-        const sessionToken = `demo-token-${Date.now()}`;
+        const sessionToken = `demo-token-${randomUUID()}`;
         const user = { id: `auth-user-for-${body.email}`, email: body.email };
 
         // Store session for later lookup

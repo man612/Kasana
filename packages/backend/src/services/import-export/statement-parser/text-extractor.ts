@@ -172,6 +172,9 @@ export async function extractTextFromFile({
   /** Document password, only meaningful for encrypted PDFs */
   password?: string;
 }): Promise<TextExtractionResult> {
+  if (!Buffer.isBuffer(buffer)) {
+    return { success: false, fileType, error: 'Invalid file buffer', errorCode: 'PARSE_FAILED' };
+  }
   switch (fileType) {
     case 'pdf':
       return extractTextFromPDF({ buffer, password });

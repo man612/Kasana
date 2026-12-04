@@ -11,6 +11,7 @@ const PENDING_LOGIN_METHOD_KEY = 'pending-login-method';
 const parseLoginMethod = (value: string | null): LoginMethod | null =>
   LOGIN_METHODS.find((method) => method === value) ?? null;
 
+// Only the allow-listed login-method label is persisted; never a token, password, or account identifier.
 // Storage throws when blocked (private browsing) or full; a cosmetic hint must never break sign-in.
 const safely = <T>(fn: () => T, fallback: T): T => {
   try {
@@ -24,10 +25,16 @@ export const getLastLoginMethod = (): LoginMethod | null =>
   safely(() => parseLoginMethod(localStorage.getItem(LAST_LOGIN_METHOD_KEY)), null);
 
 export const setLastLoginMethod = ({ method }: { method: LoginMethod }): void =>
-  safely(() => localStorage.setItem(LAST_LOGIN_METHOD_KEY, method), undefined);
+  safely(() => {
+    const label = parseLoginMethod(method);
+    if (label) localStorage.setItem(LAST_LOGIN_METHOD_KEY, label);
+  }, undefined);
 
 export const setPendingLoginMethod = ({ method }: { method: LoginMethod }): void =>
-  safely(() => sessionStorage.setItem(PENDING_LOGIN_METHOD_KEY, method), undefined);
+  safely(() => {
+    const label = parseLoginMethod(method);
+    if (label) sessionStorage.setItem(PENDING_LOGIN_METHOD_KEY, label);
+  }, undefined);
 
 export const consumePendingLoginMethod = (): LoginMethod | null =>
   safely(() => {

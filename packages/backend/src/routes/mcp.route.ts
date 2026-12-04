@@ -1,6 +1,7 @@
 import { mcpToolsetsFromScopes } from '@bt/shared/types';
 import { CustomError } from '@js/errors';
 import { logger } from '@js/utils/logger';
+import { mcpRequestRateLimit } from '@middlewares/rate-limit';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { runWithBalanceRevalueBatch } from '@services/balances/revalue-balance-history.service';
 import { McpAuthInfo, verifyMcpToken } from '@services/mcp/auth';
@@ -151,7 +152,7 @@ function resolveSessionTransport({ req, res }: { req: Request; res: Response }):
  * POST /mcp — Handle MCP JSON-RPC requests (initialization + tool calls)
  */
 // oxlint-disable-next-line oxc/no-async-endpoint-handlers -- handler has internal try/catch for all async operations
-router.post('/', async (req: Request, res: Response) => {
+router.post('/', mcpRequestRateLimit, async (req: Request, res: Response) => {
   if (!(await authenticateMcpRequest({ req, res }))) return;
 
   const sessionId = getSessionId({ req });
@@ -219,7 +220,7 @@ router.post('/', async (req: Request, res: Response) => {
  * GET /mcp — SSE stream for server-to-client notifications
  */
 // oxlint-disable-next-line oxc/no-async-endpoint-handlers -- handler has internal try/catch for all async operations
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', mcpRequestRateLimit, async (req: Request, res: Response) => {
   if (!(await authenticateMcpRequest({ req, res }))) return;
 
   const transport = resolveSessionTransport({ req, res });
@@ -236,7 +237,7 @@ router.get('/', async (req: Request, res: Response) => {
  * DELETE /mcp — Terminate an MCP session
  */
 // oxlint-disable-next-line oxc/no-async-endpoint-handlers -- handler has internal try/catch for all async operations
-router.delete('/', async (req: Request, res: Response) => {
+router.delete('/', mcpRequestRateLimit, async (req: Request, res: Response) => {
   if (!(await authenticateMcpRequest({ req, res }))) return;
 
   const sessionId = getSessionId({ req });

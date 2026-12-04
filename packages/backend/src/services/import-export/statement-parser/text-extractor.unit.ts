@@ -30,6 +30,12 @@ beforeEach(() => {
 });
 
 describe('extractTextFromFile', () => {
+  it('rejects non-buffer input before invoking a parser', async () => {
+    const result = await extractTextFromFile({ buffer: [] as unknown as Buffer, fileType: 'pdf' });
+    expect(result).toMatchObject({ success: false, errorCode: 'PARSE_FAILED' });
+    expect(mockedGetDocumentProxy).not.toHaveBeenCalled();
+  });
+
   describe('csv', () => {
     it('returns trimmed text and pageCount=1 for a non-empty CSV', async () => {
       const buffer = Buffer.from('  date,amount\n2026-01-01,12.34  ');

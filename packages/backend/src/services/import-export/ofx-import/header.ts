@@ -5,7 +5,7 @@ const SGML_REQUIRED_FIELDS = ['OFXHEADER', 'DATA', 'VERSION', 'ENCODING', 'CHARS
 const XML_REQUIRED_FIELDS = ['OFXHEADER', 'VERSION', 'SECURITY', 'OLDFILEUID', 'NEWFILEUID'] as const;
 
 export function parseOfxHeader({ bytes }: { bytes: Buffer }): { bodyOffset: number; header: OfxHeader } {
-  if (bytes.length === 0) {
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
     throw new OfxParseError({ code: 'empty-file', key: 'ofxImport.errors.emptyFile' });
   }
 
