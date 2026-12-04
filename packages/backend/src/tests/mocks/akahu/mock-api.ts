@@ -73,12 +73,12 @@ export const akahuHandlers = [
     return HttpResponse.json(getMockedAkahuAccounts());
   }),
 
-  http.post(new RegExp(`${AKAHU_BASE_URL}/refresh/acc_[a-z0-9]+$`), ({ request }) => {
+  http.post(/^https:\/\/api\.akahu\.io\/v1\/refresh\/acc_[a-z0-9]+(?:[?#]|$)/, ({ request }) => {
     if (!isAuthed(request)) return unauthorized();
     return HttpResponse.json({ success: true });
   }),
 
-  http.get(new RegExp(`${AKAHU_BASE_URL}/accounts/acc_[a-z0-9]+$`), ({ request }) => {
+  http.get(/^https:\/\/api\.akahu\.io\/v1\/accounts\/acc_[a-z0-9]+(?:[?#]|$)/, ({ request }) => {
     if (!isAuthed(request)) return unauthorized();
     const path = new URL(request.url).pathname;
     const accountId = path.slice(path.lastIndexOf('/') + 1);

@@ -10,7 +10,7 @@ This index separates maintained instructions from historical evidence. The produ
 | Architecture, financial integrity and test standards | [Engineering conventions](ENGINEERING.md) |
 | Contribution workflow | [Contributing](../CONTRIBUTING.md) |
 | Private installation | [Self-hosting](../self-hosting/README.md), [Windows/VPS setup](LOCAL-VPS-ID.md) |
-| Private trial and rollback | [InstaBox trial](INSTABOX-TRIAL-ID.md) |
+| Private trial and rollback | [Verified main image packaging](VERIFIED-TRIAL-PACKAGING.md), [historical InstaBox trial](INSTABOX-TRIAL-ID.md) |
 | Frontend container behavior | [Frontend deployment](frontend-deployment-flow.md) |
 | Backup and restore | [Offsite Restic guide](../self-hosting/docs/offsite-backup-restic.md) |
 | Identity and artwork | [Branding](BRANDING.md), [repository presentation](GITHUB-PRESENTATION.md) |
