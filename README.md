@@ -36,7 +36,7 @@ Lajur. is an **independent adaptation** of [MoneyMatter](https://github.com/lete
 - IDR-first onboarding and Indonesian-style number formatting.
 - Improvements to manual account management and everyday expense tracking.
 
-> **Current limitations:** Indonesia-first does **not** imply automatic Indonesian bank or e-wallet integration. The independent app is under active development; inherited translations, workflows, and documentation still need review. The [active development candidate (PR #66)](https://github.com/man612/Kasana/pull/66) and [open pull requests](https://github.com/man612/Kasana/pulls) contain work not yet merged into `main`. Read the exact branch and CI status before deploying; the badge above tracks the candidate branch, not `main`, and does not establish production readiness.
+> **Current limitations:** Indonesia-first does **not** imply automatic Indonesian bank or e-wallet integration. The independent app is under active development; some inherited translations and internal compatibility identifiers still need review. The [active maintenance candidate (PR #68)](https://github.com/man612/Kasana/pull/68) and [open pull requests](https://github.com/man612/Kasana/pulls) contain work not yet merged into `main`. Read the exact branch and CI status before deploying; the badge above tracks the verified trial baseline branch, not `main` or the maintenance candidate, and does not establish production readiness.
 
 ## Getting started
 
@@ -90,23 +90,24 @@ These scripts generate local configuration, build Lajur. from source, and perfor
 | `packages/backend/`                   | Node.js API, authentication, and financial services            |
 | `packages/shared/`                    | Shared types and utilities                                     |
 | `self-hosting/`                       | Docker Compose configuration and build files                   |
-| `docs/`                               | Development notes, setup guides, design decisions              |
-| `docs/`, `self-hosting/` | Maintained engineering and operator documentation |
+| `docs/` | [Engineering, product and operational documentation](docs/README.md) |
 
 ## Development status
 
 ### Maintainer navigation
+
+Start with the [documentation index](docs/README.md). Dated audit reports are evidence of their stated revisions, not current release instructions.
 
 | Topic | Reference |
 | --- | --- |
 | Current trial baseline and UI acceptance | [25 November audit](docs/audit-detail-investasi-17-2026-11-25.md) |
 | Private trial operations | [InstaBox trial guide](docs/INSTABOX-TRIAL-ID.md) |
 | Repository cleanup boundaries | [Repository hygiene](docs/REPOSITORY-HYGIENE.md) |
+| Current security maintenance | [4 December dependency review](docs/security/2026-12-04-dependency-maintenance.md) |
 | Public release gates | [Clean-bootstrap gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md) and [release tracking](https://github.com/man612/Kasana/issues/49) |
 | Dependency review | [Security tracking](https://github.com/man612/Kasana/issues/25) |
 
 The default branch is not the trial candidate. Do not delete stacked pull-request branches, test fixtures, migrations or rollback artifacts merely because they are old. Keep source and deployment revisions independently verifiable. The trial is not a public release.
-
 
 Lajur. is **under active development**. A passing build does not establish data integrity, safe backups, or production readiness. Check [open pull requests](https://github.com/man612/Kasana/pulls), [CI runs](https://github.com/man612/Kasana/actions), and [tracking issues](https://github.com/man612/Kasana/issues) for the latest status.
 
