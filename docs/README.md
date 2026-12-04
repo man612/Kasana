@@ -15,6 +15,8 @@ This index separates maintained instructions from historical evidence. The produ
 | Backup and restore | [Offsite Restic guide](../self-hosting/docs/offsite-backup-restic.md) |
 | Identity and artwork | [Branding](BRANDING.md), [repository presentation](GITHUB-PRESENTATION.md) |
 | Maintenance and retired tooling | [Repository hygiene](REPOSITORY-HYGIENE.md) |
+| Current maintenance scope and design-system preparation | [Maintenance priorities](MAINTENANCE-PRIORITIES.md) |
+| CI performance | [CI latency optimization](CI-LATENCY-OPTIMIZATION.md) |
 | Licensing and attribution | [Licensing](../LICENSING.md) |
 | Security reporting | [Security policy](../.github/SECURITY.md) |
 | Dependency status | [4 December maintenance review](security/2026-12-04-dependency-maintenance.md) |

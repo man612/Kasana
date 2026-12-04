@@ -2,6 +2,10 @@
 
 Lajur. is an Indonesia-first personal finance application. Keep product code independent of any development assistant, hosted vendor or inherited release process. Use the repository's tests and package scripts as the executable contract.
 
+## Current maintenance scope
+
+Follow the owner-approved [maintenance priorities](MAINTENANCE-PRIORITIES.md): feature development is paused; keep existing behavior stable during repository cleanup. New product functionality and design-system implementation require a separate owner decision. Maintenance, security, regression fixes and documentation are in scope; do not treat backlog items as approved implementation.
+
 ## Architecture and financial integrity
 
 - Keep HTTP routes and controllers thin; validate inputs with the existing controller factory and put domain logic in services. Authorize every user-scoped query and write.
