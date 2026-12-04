@@ -51,5 +51,7 @@ npm ci
 npx playwright install --with-deps chromium
 export PLAYWRIGHT_BASE_URL=http://localhost:8080
 export PLAYWRIGHT_API_BASE_URL=http://localhost:8080
+# Native service-worker registration is production-only, not a Vite dev feature.
+export LAJUR_PRODUCTION_BROWSER_SMOKE=1
 npx playwright test --config packages/frontend/playwright.config.ts \
   packages/frontend/e2e/tests/kasana --project chromium --workers=2 --retries=0

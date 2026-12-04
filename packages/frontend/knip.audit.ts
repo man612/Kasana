@@ -6,9 +6,7 @@ import base from './knip';
 // check. Keep normal CI configuration and its existing severity unchanged.
 const config: KnipConfig = {
   ...base,
-  ignore: base.ignore?.filter(
-    (pattern) => pattern !== 'src/components/lib/**/**' && pattern !== 'src/composable/use-action-state.ts',
-  ),
+  ignore: base.ignore?.filter((pattern) => pattern !== 'src/components/lib/**/**'),
 };
 
 export default config;

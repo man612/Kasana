@@ -102,3 +102,35 @@ Retain the normal CI gate, required check names, backup compatibility and
 financial logic. No production fixture data, generated mockups, new runtime
 library, provider removal, or design system implementation in this change.
 See [maintenance priorities](MAINTENANCE-PRIORITIES.md).
+
+## First removal candidate
+
+The [expanded diagnostic](https://github.com/man612/Kasana/actions/runs/47339151855/job/145062639827)
+reported 34 unused files, 39 exports, 16 types, 2 enum members, 1 dependency and
+1 configuration hint. The normal check reported 30 files, including its own
+secondary configuration. The active service worker and both maintenance scripts
+were no longer reported. Mark the secondary configuration as an entry too.
+
+Remove the two unreachable primitive families action-button and toggle (four
+files) and use-action-state (only ActionButton consumer), identified by the
+expanded diagnostic. These are unconsumed implementations, not a decision about
+future design-system capabilities. Other primitive exports are retained pending
+consumer checks. Keep the ordinary Button, Switch and existing gesture controls.
+No bank connector, currency feature, loan logic or stored data is removed.
+
+Remove register-service-worker 1.7.2: main.ts imports registerServiceWorker.ts,
+which calls navigator.serviceWorker.register directly in production. Vite emits
+the custom worker as a versioned asset. The package was a leaf with no child
+dependencies and exactly one declaration in the frontend workspace; the
+version-3 lockfile candidate removes only that leaf and that declaration.
+All other locked packages, versions and integrity hashes are identical. This
+narrow edit is not a locally executed npm uninstall; clean npm ci and all
+required builds/tests on GitHub must confirm the graph. The dependency count
+changes from 1659 to 1658 lockfile entries, not a measured runtime speedup.
+
+Add a production-only Chromium regression for registration, activated worker,
+page control after reload and cached offline document. The existing disposable
+production smoke command explicitly enables it; development-mode Vite does not
+register a service worker. Existing 69 browser tests are unchanged, and the
+additional test must pass (70 expected). This does not establish all offline
+or physical-device behavior. Preserve all existing security floors.
