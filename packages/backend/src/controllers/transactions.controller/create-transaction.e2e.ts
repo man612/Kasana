@@ -233,7 +233,7 @@ describe('Create transaction controller', () => {
     const transactions = await helpers.getTransactions({ raw: true });
 
     expect(baseTx.currencyCode).toBe(global.BASE_CURRENCY.code);
-    expect(baseTx.currencyCode).toBe(global.BASE_CURRENCY.code);
+    expect(oppositeTx!.currencyCode).toBe(global.BASE_CURRENCY.code);
 
     expect(baseTx.amount).toBe(txPayload.amount);
     expect(oppositeTx!.amount).toBe(txPayload.amount);
@@ -248,7 +248,7 @@ describe('Create transaction controller', () => {
     expect(oppositeTx!.transferNature).toBe(TRANSACTION_TRANSFER_NATURE.common_transfer);
 
     // Make sure `transferId` is the same for both transactions
-    expect(baseTx.transferId).toBe(baseTx.transferId);
+    expect(baseTx.transferId).toBeTruthy();
     expect(oppositeTx!.transferId).toBe(baseTx.transferId);
 
     expect(baseTx.transactionType).toBe(txPayload.transactionType);
