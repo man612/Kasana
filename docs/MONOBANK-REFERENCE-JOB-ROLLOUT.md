@@ -7,7 +7,7 @@ preserve the global per-token limiter and restart behavior.
 
 1. Deploy the compatible reader to **all** producers and workers with
    MONOBANK_REFERENCE_JOBS unset. Verify recovery and legacy jobs first.
-2. Enable MONOBANK_REFERENCE_JOBS=true on producers only after all workers can
+2. Enable MONOBANK_REFERENCE_JOBS=true on producers and workers only after all workers can
    read both formats. For a single Compose instance, configure the backend
    environment explicitly and verify the effective container configuration.
 3. Verify new job data has no apiToken field using a redacted field-presence
@@ -52,3 +52,15 @@ HTTP failures are classified locally and logged using only fixed operation names
 numeric status and locally constructed errors. Raw Axios errors, upstream bodies,
 headers, paths and reflected error strings are not forwarded. Redirects are disabled
 for the custom credential header. Review request tracing independently.
+
+Queue inventory includes waiting (including paused), prioritized and delayed
+jobs. A positive-priority job is not on the regular waiting list. Active group
+status uses actual state queries rather than treating an asynchronous state
+check as a boolean. These changes help drain verification; the counts remain
+non-atomic observations while other workers are processing jobs.
+
+BullMQ deduplication is scoped to a queue and ends when a retained job is
+removed. A cross-queue handoff on rotation therefore needs durable idempotency
+and an exact-window recovery record; simply copying a job ID into a new lane
+is insufficient. See https://docs.bullmq.io/guide/jobs/job-ids and
+https://docs.bullmq.io/guide/queues/auto-removal-of-jobs.

@@ -15,6 +15,7 @@ import { isBaseCurrencyChangeLocked } from '@services/currencies/base-currency-l
 import * as transactionsService from '@services/transactions';
 import { accountHasPlannedRows } from '@services/transactions/planned-matching';
 import { Job, Queue, UnrecoverableError, Worker } from 'bullmq';
+import type { JobType } from 'bullmq';
 import crypto from 'crypto';
 import IORedis from 'ioredis';
 
@@ -92,6 +93,18 @@ interface QueueBundle {
 }
 
 const bundles = new Map<string, QueueBundle>();
+
+// BullMQ stores positive-priority jobs outside the waiting list. Delayed
+// retries also remain unfinished. The waiting getter includes paused jobs.
+const PENDING_JOB_TYPES: JobType[] = ['waiting', 'prioritized', 'delayed'];
+
+function getJobGroupId(job: Job): string | undefined {
+  const id = job.id;
+  if (!id) return;
+  const separator = id.lastIndexOf('-');
+  if (separator <= 0) return;
+  return id.slice(0, separator);
+}
 
 const queueDefaultJobOptions = {
   attempts: 2,
@@ -798,7 +811,7 @@ export async function getJobGroupProgress({ jobGroupId, userId }: { jobGroupId: 
   const perBundle = await Promise.all(
     allBundles.map(async (bundle) => {
       const [waitingJobs, activeJobs, completedJobs, failedJobs] = await Promise.all([
-        bundle.queue.getJobs(['waiting']),
+        bundle.queue.getJobs(PENDING_JOB_TYPES),
         bundle.queue.getJobs(['active']),
         bundle.queue.getJobs(['completed']),
         bundle.queue.getJobs(['failed']),
@@ -807,11 +820,9 @@ export async function getJobGroupProgress({ jobGroupId, userId }: { jobGroupId: 
     }),
   );
 
-  // Scope to the caller: an attacker-supplied jobGroupId (another user's id, or
-  // empty) must not match foreign jobs. `job.data.userId` is the authoritative
-  // owner; the `-` boundary stops a bare-id prefix widening ("5" matching "50-…").
-  const matches = (jobs: Job[]) =>
-    jobs.filter((job) => job.data.userId === userId && job.id?.startsWith(`${jobGroupId}-`));
+  // Match the exact group, not an arbitrary prefix of a group ID. The
+  // payload owner is authoritative across all states.
+  const matches = (jobs: Job[]) => jobs.filter((job) => job.data.userId === userId && getJobGroupId(job) === jobGroupId);
   const waitingGroupJobs = perBundle.flatMap((b) => matches(b.waitingJobs));
   const activeGroupJobs = perBundle.flatMap((b) => matches(b.activeJobs));
   const completedGroupJobs = perBundle.flatMap((b) => matches(b.completedJobs));
@@ -882,65 +893,38 @@ export async function getActiveJobsForUser(userId: number): Promise<
   await ensureMonobankQueueRecovery();
 
   const allBundles = getAllMonobankQueueBundles();
-  const jobsPerBundle = await Promise.all(allBundles.map((b) => b.queue.getJobs(['waiting', 'active'])));
-  const jobs = jobsPerBundle.flat();
+  const jobsPerBundle = await Promise.all(
+    allBundles.map(async (bundle) => {
+      const [waiting, active] = await Promise.all([
+        bundle.queue.getJobs(PENDING_JOB_TYPES),
+        bundle.queue.getJobs(['active']),
+      ]);
+      return { waiting, active };
+    }),
+  );
 
-  // Group jobs by jobGroupId
-  const jobGroups = new Map<string, Array<{ accountId: string }>>();
+  const groups = new Map<
+    string,
+    { jobGroupId: string; connectionId: string; accountId: string; status: 'waiting' | 'active' }
+  >();
+  const record = (job: Job<TransactionSyncJobData>, status: 'waiting' | 'active') => {
+    const jobGroupId = getJobGroupId(job);
+    if (!jobGroupId || job.data.userId !== userId) return;
+    if (groups.get(jobGroupId)?.status === 'active') return;
+    groups.set(jobGroupId, {
+      jobGroupId,
+      connectionId: job.data.connectionId,
+      accountId: job.data.accountId,
+      status,
+    });
+  };
 
-  jobs.forEach((job) => {
-    const jobId = job.id;
-    if (!jobId) return;
-
-    // Extract jobGroupId (everything before the last dash)
-    const lastDashIndex = jobId.lastIndexOf('-');
-    if (lastDashIndex === -1) return;
-
-    const jobGroupId = jobId.substring(0, lastDashIndex);
-
-    // Check if this job belongs to the user (jobGroupId format: userId-accountId-timestamp)
-    const userIdFromJob = parseInt(jobGroupId.split('-')[0] || '');
-    if (userIdFromJob !== userId) return;
-
-    // Extract accountId from job data
-    const { accountId } = job.data;
-
-    if (!jobGroups.has(jobGroupId)) {
-      jobGroups.set(jobGroupId, []);
-    }
-    jobGroups.get(jobGroupId)!.push({ accountId });
-  });
-
-  // Convert to array with status
-  const result: Array<{
-    jobGroupId: string;
-    connectionId: string;
-    accountId: string;
-    status: 'waiting' | 'active';
-  }> = [];
-
-  for (const [jobGroupId, jobData] of jobGroups.entries()) {
-    if (jobData.length > 0) {
-      // Get status of the group and connectionId from first job
-      const groupJobs = jobs.filter((job) => job.id?.startsWith(jobGroupId));
-      const firstJob = groupJobs[0];
-      if (!firstJob) continue;
-
-      const hasActive = groupJobs.some((job) => job.isActive());
-      const status = hasActive ? 'active' : 'waiting';
-
-      // Get connectionId from the job data
-      const connectionId = firstJob.data.connectionId;
-
-      result.push({
-        jobGroupId,
-        connectionId,
-        accountId: jobData[0]!.accountId,
-        status,
-      });
-    }
+  for (const { waiting, active } of jobsPerBundle) {
+    waiting.forEach((job) => record(job, 'waiting'));
+    active.forEach((job) => record(job, 'active'));
   }
 
+  const result = [...groups.values()];
   return result;
 }
 
@@ -961,15 +945,13 @@ export async function refreshMonobankBundleDiscovery(): Promise<void> {
 }
 
 /**
- * Count a user's not-yet-finished sync jobs (active + waiting + delayed) across
- * every per-token queue. `delayed` is included because jobs sit delayed between
- * 60s rate-limited batches — an active-only count would report "clear" while a
- * batch is still pending. Reads the currently-known bundles; call
+ * Count a user's not-yet-finished sync jobs across every per-token queue.
+ * Prioritized jobs and delayed retries are pending even when the waiting list is empty. Reads the currently-known bundles; call
  * {@link refreshMonobankBundleDiscovery} first to pick up bundles from other processes.
  */
 export async function countUnfinishedMonobankJobsForUser({ userId }: { userId: number }): Promise<number> {
   const allBundles = getAllMonobankQueueBundles();
-  const jobsPerBundle = await Promise.all(allBundles.map((b) => b.queue.getJobs(['active', 'waiting', 'delayed'])));
+  const jobsPerBundle = await Promise.all(allBundles.map((b) => b.queue.getJobs(['active', ...PENDING_JOB_TYPES])));
   return jobsPerBundle.flat().filter((job) => job.data.userId === userId).length;
 }
 
@@ -981,7 +963,7 @@ export async function removePendingJobsForUser({
   await ensureMonobankQueueRecovery();
 
   const allBundles = getAllMonobankQueueBundles();
-  const jobsPerBundle = await Promise.all(allBundles.map((b) => b.queue.getJobs(['waiting', 'delayed'])));
+  const jobsPerBundle = await Promise.all(allBundles.map((b) => b.queue.getJobs(PENDING_JOB_TYPES)));
   const userJobs = jobsPerBundle.flat().filter((job) => job.data.userId === userId);
 
   const removedAccountIds = new Set<string>();

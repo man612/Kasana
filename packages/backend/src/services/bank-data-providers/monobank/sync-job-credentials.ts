@@ -28,12 +28,14 @@ export function syncJobCredentialReference(apiToken: string): {
 }
 
 /** Convert an active legacy job in place only after every worker supports reference jobs. */
-export function migrateLegacySyncJobData<T extends SyncJobBinding>(job: T): T | undefined {
+export function migrateLegacySyncJobData<T extends SyncJobBinding>(
+  job: T,
+): (Omit<T, 'apiToken'> & { credentialFingerprint: string }) | undefined {
   if (process.env.MONOBANK_REFERENCE_JOBS !== 'true' || job.credentialFingerprint !== undefined) return;
   if (typeof job.apiToken !== 'string' || !job.apiToken) return;
 
   const { apiToken, ...rest } = job;
-  return { ...rest, credentialFingerprint: monobankTokenFingerprint(apiToken, 'sync-job') } as T;
+  return { ...rest, credentialFingerprint: monobankTokenFingerprint(apiToken, 'sync-job') };
 }
 
 /** Resolve from the encrypted database row; never trust a legacy payload as a credential source. */

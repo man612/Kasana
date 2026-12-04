@@ -11,7 +11,13 @@ import Currencies from '@models/currencies.model';
 import Transactions from '@models/transactions.model';
 import { redisClient } from '@root/redis-client';
 import { MonobankApiClient } from '@root/services/bank-data-providers/monobank/api-client';
-import { handleCompletedBatch } from '@root/services/bank-data-providers/monobank/transaction-sync-queue';
+import {
+  countUnfinishedMonobankJobsForUser,
+  getActiveJobsForUser,
+  getJobGroupProgress,
+  handleCompletedBatch,
+  queueTransactionSync,
+} from '@root/services/bank-data-providers/monobank/transaction-sync-queue';
 import {
   REDIS_KEYS,
   SyncStatus,
@@ -25,7 +31,8 @@ import {
   VALID_MONOBANK_TOKEN,
   getMonobankTransactionsMock,
 } from '@tests/mocks/monobank/mock-api';
-import { Job } from 'bullmq';
+import { Job, Queue } from 'bullmq';
+import crypto from 'crypto';
 import { HttpResponse, http } from 'msw';
 import { Op } from 'sequelize';
 
@@ -43,6 +50,58 @@ describe('Monobank Data Provider E2E', () => {
   afterAll(() => {
     if (originalReferenceMode === undefined) delete process.env.MONOBANK_REFERENCE_JOBS;
     else process.env.MONOBANK_REFERENCE_JOBS = originalReferenceMode;
+  });
+
+  it('counts prioritized pending jobs and reports waiting without confusing them with active jobs', async () => {
+    // A dedicated synthetic lane is paused before enqueueing, so no worker
+    // attempts to resolve the intentionally non-existent account.
+    const apiToken = 'synthetic-inventory-token';
+    const hash = crypto.createHash('sha256').update(apiToken).digest('hex').slice(0, 16);
+    const base = process.env.JEST_WORKER_ID
+      ? `monobank-transaction-sync-worker-${process.env.JEST_WORKER_ID}`
+      : 'monobank-transaction-sync';
+    const queue = new Queue(`${base}_${hash}`, {
+      connection: { host: process.env.APPLICATION_REDIS_HOST },
+    });
+    const userId = 7777777;
+    const accountId = generateRandomRecordId();
+    const connectionId = generateRandomRecordId();
+    let jobGroupId: string | undefined;
+
+    try {
+      await queue.pause();
+      const result = await queueTransactionSync({
+        userId,
+        accountId,
+        connectionId,
+        externalAccountId: 'synthetic-inventory-account',
+        apiToken,
+        from: new Date('2024-01-01T00:00:00.000Z'),
+        to: new Date('2024-01-02T00:00:00.000Z'),
+        priority: 1,
+      });
+      jobGroupId = result.jobGroupId;
+      expect(await queue.getJobState(`${jobGroupId}-0`)).toBe('prioritized');
+      expect(await countUnfinishedMonobankJobsForUser({ userId })).toBe(1);
+      expect(await getJobGroupProgress({ userId, jobGroupId })).toMatchObject({
+        totalBatches: 1,
+        waitingBatches: 1,
+        activeBatches: 0,
+        status: 'waiting',
+      });
+      expect(await getActiveJobsForUser(userId)).toEqual([
+        { jobGroupId, accountId, connectionId, status: 'waiting' },
+      ]);
+      expect(await getJobGroupProgress({ userId, jobGroupId: String(userId) })).toMatchObject({ totalBatches: 0 });
+      expect(await getActiveJobsForUser(userId + 1)).toEqual([]);
+      const stored = await queue.getJob(`${jobGroupId}-0`);
+      expect(stored?.data).not.toHaveProperty('apiToken');
+      expect(stored?.data.credentialFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    } finally {
+      if (jobGroupId) await queue.remove(`${jobGroupId}-0`);
+      await queue.resume();
+      await queue.close();
+    }
   });
 
   describe('Complete connection flow', () => {
