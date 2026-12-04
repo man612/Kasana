@@ -23,13 +23,16 @@ import { linkAndEmitSyncedTransactions } from '../utils/link-and-emit-synced-tra
 import { notifyPlannedConfirmations } from '../utils/notify-planned-confirmations';
 import { writeBankBalanceWithHistory } from '../utils/write-bank-balance-with-history';
 import { MonobankAccountNotFoundError, MonobankApiClient, MonobankGeoBlockedError } from './api-client';
+import { resolveSyncJobToken, syncJobCredentialReference } from './sync-job-credentials';
 
 interface TransactionSyncJobData extends SentryTraceData {
   userId: number;
   accountId: RecordId;
   connectionId: string;
   externalAccountId: string;
-  apiToken: string;
+  /** Legacy payloads are read during the staged rollout; new reference jobs omit this field. */
+  apiToken?: string;
+  credentialFingerprint?: string;
   fromTimestamp: number;
   toTimestamp: number;
   batchIndex: number;
@@ -111,8 +114,14 @@ function buildJobProcessor(queueName: string) {
       queueName,
       job,
       fn: async () => {
-        const { userId, accountId, externalAccountId, apiToken, fromTimestamp, toTimestamp, batchIndex, totalBatches } =
+        const { userId, accountId, externalAccountId, fromTimestamp, toTimestamp, batchIndex, totalBatches } =
           job.data;
+
+        // Validate the current binding before even updating account sync status.
+        const apiToken = await resolveSyncJobToken(job.data);
+        if (queueNameForTokenHash(hashApiToken(apiToken)) !== queueName) {
+          throw new UnrecoverableError('Monobank sync credential does not match its rate-limit lane');
+        }
 
         logger.info(
           `[WORKER] Processing Monobank transaction sync batch ${batchIndex + 1}/${totalBatches} for account ${accountId} (externalId: ${externalAccountId})`,
@@ -149,6 +158,10 @@ function buildJobProcessor(queueName: string) {
 
           // Fetch transactions from Monobank API
           const transactions = await apiClient.getStatement(externalAccountId, fromTimestamp, toTimestamp);
+
+          // Disconnect, relink or credential rotation may occur while HTTP is in flight.
+          // Do not import a response after the original binding has changed.
+          await resolveSyncJobToken(job.data);
 
           logger.info(
             `[WORKER] Fetched ${transactions.length} transactions for batch ${batchIndex + 1}/${totalBatches}`,
@@ -723,7 +736,7 @@ export async function queueTransactionSync(params: {
           accountId,
           connectionId,
           externalAccountId,
-          apiToken,
+          ...syncJobCredentialReference(apiToken),
           fromTimestamp: Math.floor(chunk.from.getTime() / 1000),
           toTimestamp: Math.floor(chunk.to.getTime() / 1000),
           batchIndex: index,

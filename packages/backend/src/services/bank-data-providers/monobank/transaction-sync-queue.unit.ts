@@ -187,3 +187,34 @@ describe('syncPriorityForAccount', () => {
     expect(jobs.every((job) => job.opts.priority === 7)).toBe(true);
   });
 });
+
+describe('reference-only queue payload', () => {
+  it('omits plaintext credentials from every new batch when reference writes are enabled', async () => {
+    const previous = process.env.MONOBANK_REFERENCE_JOBS;
+    process.env.MONOBANK_REFERENCE_JOBS = 'true';
+    try {
+      const { Queue } = jest.requireMock('bullmq') as { Queue: jest.Mock };
+      const token = 'synthetic-reference-test-token';
+      await queueTransactionSync({
+        userId: USER_ID,
+        accountId: generateRandomRecordId(),
+        connectionId: CONNECTION_ID,
+        externalAccountId: 'external-1',
+        apiToken: token,
+        from: new Date('2024-01-01T00:00:00.000Z'),
+        to: new Date('2024-03-15T00:00:00.000Z'),
+      });
+      const queue = Queue.mock.results.at(-1)!.value as { addBulk: jest.Mock };
+      const jobs = queue.addBulk.mock.calls[0]![0] as Array<{ data: Record<string, unknown> }>;
+      expect(jobs.length).toBeGreaterThan(1);
+      for (const job of jobs) {
+        expect(job.data).not.toHaveProperty('apiToken');
+        expect(job.data.credentialFingerprint).toMatch(/^[a-f0-9]{64}$/);
+        expect(JSON.stringify(job.data)).not.toContain(token);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.MONOBANK_REFERENCE_JOBS;
+      else process.env.MONOBANK_REFERENCE_JOBS = previous;
+    }
+  });
+});

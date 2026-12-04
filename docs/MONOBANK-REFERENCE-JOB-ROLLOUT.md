@@ -1,0 +1,46 @@
+# Monobank reference job rollout (candidate)
+
+This is a compatibility stage, not a completed credential migration. Do not enable
+reference writes in a mixed-version fleet. Existing BullMQ queue names, job IDs,
+retry/retention policy and recovery discovery are deliberately unchanged to
+preserve the global per-token limiter and restart behavior.
+
+1. Deploy the compatible reader to **all** producers and workers with
+   MONOBANK_REFERENCE_JOBS unset. Verify recovery and legacy jobs first.
+2. Enable MONOBANK_REFERENCE_JOBS=true on producers only after all workers can
+   read both formats. For a single Compose instance, configure the backend
+   environment explicitly and verify the effective container configuration.
+3. Verify new job data has no apiToken field using a redacted field-presence
+   check; never print full Redis job data. Verify same-token connections share
+   the existing lane, restart recovery, and pending/active/failed counts.
+4. Disable the flag to roll back writes if required. Keep compatible readers
+   until all reference jobs are terminal and no retained jobs will be retried.
+   Do not roll back to a pre-reader binary while reference jobs are outstanding.
+
+The worker resolves credentials from the current encrypted connection, checks
+account ownership, account type, external ID, provider, active connection, and
+credential identity before using the existing limiter lane. It revalidates the
+binding after HTTP. If a credential changes, the old job is rejected, not
+executed under the new token. Automatic requeue of the exact date window on
+rotation, durable failed-job remediation, status/completion races and
+disconnect/rotation during database writes remain release blockers. Do not
+enable the flag on production with real connections until these are resolved.
+
+Legacy payloads and historical Redis snapshots may still contain plaintext.
+No cleanup or deletion is performed by this stage. Inventory retained jobs,
+drain safely, evaluate backup retention and rotate potentially exposed tokens
+with the owner. Never copy raw payloads into logs or issue comments.
+
+The client-info cache switches to a full HMAC in a separate versioned namespace.
+Old cache keys expire normally (15-minute TTL); a cold cache can cause a
+temporary extra request. All processes must share a stable application secret.
+The queue's legacy truncated hash remains deliberately unchanged: a queue
+namespace migration needs a shared limiter across versions, a drain strategy
+and an inventory of pending jobs. No CodeQL dismissal is requested.
+
+References:
+- https://docs.bullmq.io/guide/going-to-production
+- https://docs.bullmq.io/guide/rate-limiting
+- https://docs.bullmq.io/guide/jobs/job-data
+- https://api.monobank.ua/docs/index.html
+- https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html

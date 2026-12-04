@@ -7,9 +7,9 @@ import { BadRequestError, ForbiddenError, NotFoundError, TooManyRequests } from 
 import { CacheClient } from '@js/utils/cache';
 import { logger } from '@js/utils/logger';
 import axios, { AxiosInstance } from 'axios';
-import crypto from 'crypto';
 
 import { isGeoBlockResponseBody, isUnknownAccountResponse } from './error-signatures';
+import { monobankTokenFingerprint } from './token-fingerprint';
 
 /**
  * Marker thrown when Monobank's edge (AWS ELB) rejects the request with a
@@ -45,8 +45,8 @@ export class MonobankApiClient {
 
   constructor(apiToken: string) {
     this.apiToken = apiToken;
-    // Create a hash of the token for cache key (don't store raw token in cache keys)
-    this.tokenHash = crypto.createHash('sha256').update(apiToken).digest('hex').slice(0, 16);
+    // Versioned, keyed cache identity; independent of the existing queue namespace.
+    this.tokenHash = monobankTokenFingerprint(apiToken, 'client-info-cache');
     this.client = axios.create({
       baseURL: this.baseURL,
       headers: {
@@ -73,7 +73,7 @@ export class MonobankApiClient {
   async getClientInfo({
     bypassCache = false,
   }: { bypassCache?: boolean } = {}): Promise<ExternalMonobankClientInfoResponse> {
-    const cacheKey = `monobank:client-info:${this.tokenHash}`;
+    const cacheKey = `monobank:client-info:v2:${this.tokenHash}`;
 
     // Try to get from cache first (unless bypassing cache)
     if (!bypassCache) {
