@@ -1,0 +1,7 @@
+# Dependency maintenance — 4 December 2026
+
+The application-only lockfile initially returned nine npm advisory matches (one critical, two high, six moderate). Targeted compatible updates address [cross-spawn command injection on Windows](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), [DOMPurify template sanitization](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j), [ws memory exhaustion](https://github.com/advisories/GHSA-37g9-w4hg-h9qr), and [fast-xml-parser CPU exhaustion](https://github.com/advisories/GHSA-7cfw-w2rf-f3jc). The Windows advisory does not by itself demonstrate exploitation on the Linux VPS.
+
+The backend directly depends on i18next. Pin the minimum patched 26.3.4 release for [GHSA-6jcc-5g8w-32mx](https://github.com/advisories/GHSA-6jcc-5g8w-32mx) rather than applying an unrestricted major upgrade. The existing backend tests and TypeScript checks must verify compatibility.
+
+The runtime-only audit on the updated lockfile reported four moderate matches, zero critical and zero high. The remaining matches involve the js-beautify/editorconfig/glob/minimatch chain pulled by Sequelize CLI and Vue test utilities. Their upstream dependency ranges do not all permit patched majors. Do not globally override glob/minimatch, downgrade patched packages, disable audit, or apply npm audit fix --force. Review compatible upstream releases or a separately tested migration-tool boundary. The reported counts are advisory matches, not demonstrated runtime exploitability.

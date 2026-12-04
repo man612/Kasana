@@ -57,6 +57,12 @@ test('rejects reintroduced Zod 3 and retains explicit reporting of unreviewed ma
 });
 
 for (const [suffix, version, minimum] of [
+  ['cross-spawn', '7.0.6', '7.1.0'],
+  ['dompurify', '3.4.18', '3.5.0'],
+  ['ws', '8.22.2', '8.23.0'],
+  ['fast-xml-parser', '5.12.0', '5.12.1'],
+  ['i18next', '25.10.10', '26.3.4'],
+  ['i18next', '26.3.3', '26.3.4'],
   ['hono', '4.13.15', '4.13.16'],
   ['@hono/node-server', '1.19.18', '1.19.19'],
   ['@hono/node-server', '2.1.2', '2.1.3'],
@@ -66,8 +72,8 @@ for (const [suffix, version, minimum] of [
 ]) {
   test(`rejects advisory-affected ${suffix}@${version}`, () => {
     const mutated = structuredClone(main);
-    const key = `node_modules/${suffix}`;
-    assert.ok(mutated.packages[key]);
+    const key = Object.keys(mutated.packages).find((entry) => entry === 'node_modules/' + suffix || entry.endsWith('/node_modules/' + suffix));
+    assert.ok(key);
     mutated.packages[key].version = version;
     assert.deepEqual(audit({ main: mutated }), [`root ${key}@${version} below ${minimum}`]);
   });

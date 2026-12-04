@@ -39,7 +39,12 @@ export function checkSecurityLockfiles({ main, log = console.log }) {
   const rootCheck = ({ suffix, byMajor }) => check({ label: 'root', lock: main, suffix, byMajor });
   // Vendor advisory sources and compatibility-only family floors are recorded in
   // docs/security/2026-11-14-regression-repair.md; installed versions are not minima.
-  rootCheck({ suffix: 'dompurify', byMajor: { 3: '3.4.17' } });
+  rootCheck({ suffix: 'dompurify', byMajor: { 3: '3.5.0' } });
+  // December 2026 advisories: preserve patched compatible majors.
+  rootCheck({ suffix: 'cross-spawn', byMajor: { 7: '7.1.0' } });
+  rootCheck({ suffix: 'ws', byMajor: { 8: '8.23.0' } });
+  rootCheck({ suffix: 'fast-xml-parser', byMajor: { 5: '5.12.1' } });
+  rootCheck({ suffix: 'i18next', byMajor: { 25: '26.3.4', 26: '26.3.4' } });
   rootCheck({ suffix: 'follow-redirects', byMajor: { 1: '1.16.2' } });
   rootCheck({ suffix: 'body-parser', byMajor: { 1: '1.20.9', 2: '2.4.0' } });
   rootCheck({ suffix: 'vue-i18n', byMajor: { 11: '11.4.14' } });
