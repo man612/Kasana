@@ -134,3 +134,44 @@ production smoke command explicitly enables it; development-mode Vite does not
 register a service worker. Existing 69 browser tests are unchanged, and the
 additional test must pass (70 expected). This does not establish all offline
 or physical-device behavior. Preserve all existing security floors.
+
+## Post-cleanup checkpoint and repeatable reference inventory
+
+At [3714afe](https://github.com/man612/Kasana/tree/3714afe689aa748154160ef5af204a99e68730b2),
+PRs #90 and #91 are merged. Browser logs show 70/70 tests passed, including the
+native service-worker regression. The [expanded Knip diagnostic](https://github.com/man612/Kasana/actions/runs/47394819653/job/145258035965)
+reports 29 unused files, 39 exports, 16 types, two enum members and one
+configuration hint (87 findings, versus 93 before removal). No unused
+dependency is reported. This is not a release-security or performance claim.
+
+The tracked tree contains 955 frontend source Vue files, with 125 Vue files
+across 31 primitive families. Combobox (13 Vue files), hover-card (3) and
+range-calendar (12) warrant reference review; their barrel exports alone
+do not establish whether internal or direct imports are used.
+
+Run from the repository root:
+```sh
+node --test packages/frontend/scripts/audit-ui-references.test.mjs
+node packages/frontend/scripts/audit-ui-references.mjs
+node packages/frontend/scripts/audit-ui-references.mjs --json
+```
+
+The inventory reads tracked frontend code only, reports distinct external
+literal-path mentions per family (including comments and non-import strings),
+separates tests/other paths, and flags recognizable glob/global-registration
+patterns for review. It is not a parser, dependency graph, rendered instance
+count, or proof of non-use. Indirect barrels, generated consumers, additional
+aliases and computed paths require manual checks. Do not delete on a zero
+count alone. The existing frontend Knip job runs the inventory and its
+synthetic tests without adding a job, a dependency or a runtime feature.
+No existing checks or warning levels are relaxed.
+
+Design readiness: Button still exposes 14 variants and five sizes. Its
+responsive-alert-dialog consumer passes a loading attribute although Button
+does not declare a loading prop; disabled behavior is explicit. Test the
+actual rendering and accessible busy state before changing this contract.
+ResponsiveDialog already supports centered mobile presentation as well as
+drawer mode; preserve its keyboard, focus and dismissal differences. Global
+CSS defines semantic background/foreground/primary tokens, radius and layer
+tokens plus reduced-motion rules. Inventory these rather than imposing
+another palette or framework. No design decision is made in this candidate.

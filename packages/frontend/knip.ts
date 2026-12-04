@@ -8,6 +8,8 @@ const config: KnipConfig = {
     'src/**/*.{test,spec}.{ts,tsx}',
     'scripts/profile-startup.mjs',
     'scripts/seed-dashboard-audit.mjs',
+    'scripts/audit-ui-references.mjs',
+    'scripts/audit-ui-references.test.mjs',
     // Explicit secondary Knip CLI configuration, not an application import.
     'knip.audit.ts',
     // Vite reads this file as raw text and emits a versioned service-worker asset.
