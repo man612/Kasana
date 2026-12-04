@@ -8,6 +8,8 @@ const config: KnipConfig = {
     'src/**/*.{test,spec}.{ts,tsx}',
     'scripts/profile-startup.mjs',
     'scripts/seed-dashboard-audit.mjs',
+    // Explicit secondary Knip CLI configuration, not an application import.
+    'knip.audit.ts',
     // Vite reads this file as raw text and emits a versioned service-worker asset.
     'src/lib/service-worker.js',
   ],
@@ -17,8 +19,6 @@ const config: KnipConfig = {
     'e2e/**/**',
     // Shared primitive retention policy; the separate audit config exposes this area.
     'src/components/lib/**/**',
-    // Only consumer is the kept-but-unused lib ActionButton
-    'src/composable/use-action-state.ts',
     // Loaded by a <script src="/config.js"> tag in index.html, which knip does
     // not follow. The self-host container entrypoint overwrites it at boot.
     'public/config.js',
