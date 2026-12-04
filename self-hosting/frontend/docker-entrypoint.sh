@@ -104,15 +104,10 @@ EOF
 [ -n "$CSP_EXTRA_FORM_ACTION" ] || CSP_EXTRA_FORM_ACTION="$API_HTTP"
 [ -n "$CSP_EXTRA_ANALYTICS" ] || CSP_EXTRA_ANALYTICS="$POSTHOG_HOST"
 
-# The inherited Astro marketing pages are not part of Kasana. Always route
-# the root and legacy marketing paths to the SPA; SKIP_LANDING is obsolete.
-# A temporary redirect avoids pinning old landing destinations in browsers.
-LANDING_REDIRECT="return 302 /dashboard;"
-
 # envsubst only touches the named placeholders; every other `$var` in the
 # template is an nginx runtime variable and must be left intact.
-export CSP_EXTRA_CONNECT CSP_EXTRA_FORM_ACTION CSP_EXTRA_ANALYTICS LANDING_REDIRECT LISTEN_PORT
-envsubst '$CSP_EXTRA_CONNECT $CSP_EXTRA_FORM_ACTION $CSP_EXTRA_ANALYTICS $LANDING_REDIRECT $LISTEN_PORT' \
+export CSP_EXTRA_CONNECT CSP_EXTRA_FORM_ACTION CSP_EXTRA_ANALYTICS LISTEN_PORT
+envsubst '$CSP_EXTRA_CONNECT $CSP_EXTRA_FORM_ACTION $CSP_EXTRA_ANALYTICS $LISTEN_PORT' \
   < /etc/nginx/templates/nginx.conf.template \
   > /etc/nginx/nginx.conf
 

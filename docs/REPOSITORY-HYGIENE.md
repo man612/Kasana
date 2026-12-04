@@ -124,3 +124,5 @@ The unused upstream marketing and documentation website packages are removed fro
 ## Backend image maintenance
 
 Production dependencies are installed with lifecycle scripts and native build tooling, then pruned offline in the same Docker layer before removing the compiler packages and npm cache. Runtime provider verification remains mandatory after pruning. CI also exercises the production image against a disposable database and repeats migrations to detect a broken migration runtime. The original trial image was 1,853,344,313 bytes; a no-network disposable prune trial reduced its installed modules from 681.5 MiB to 570.6 MiB and loaded all 175 migration modules. These measurements are not the final candidate image size, which CI must report independently. No production data or database was used.
+
+The frontend no longer carries the unused Astro content-negotiation maps, landing-specific inline-script CSP, empty landing directory, or static-site handlers. Legacy marketing bookmarks retain their redirects and missing marketing assets return 404. The SPA and runtime API/OAuth proxy remain independent; security headers are inherited on redirects.
