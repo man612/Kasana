@@ -1,13 +1,13 @@
 {
   "specVersion": "1.0",
   "host": {
-    "displayName": "Kasana",
+    "displayName": "Lajur.",
     "identifier": "did:web:kasana.invalid"
   },
   "entries": [
     {
       "identifier": "urn:air:kasana:server:finance",
-      "displayName": "Kasana Personal Finance MCP Server",
+      "displayName": "Lajur. Personal Finance MCP Server",
       "type": "application/mcp-server-card+json",
       "url": "https://kasana.invalid/.well-known/mcp/server-card.json",
       "representativeQueries": [

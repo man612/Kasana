@@ -1,13 +1,13 @@
 {
   "serverInfo": {
-    "name": "Kasana Personal Finance",
+    "name": "Lajur. Personal Finance",
     "version": "2.0.0",
-    "title": "Kasana - Keuangan Pribadi",
-    "description": "OAuth-secured read/write access to your Kasana financial data: accounts, transactions (including splits, refunds, transfers, and groups), trackers, savings goals, subscriptions, transaction automations (rules engine), categories, tags, cash flow, balance history, spending analytics, and investment portfolios (holdings, cash balances, and investment transactions). Supports creating, editing, and deleting records when the corresponding scopes are granted. Enables natural-language queries and automation of your personal finances. Tools come in toolsets: core is always on, and each other toolset is granted with its toolset:<id> scope on the consent screen.",
+    "title": "Lajur. - Keuangan Pribadi",
+    "description": "OAuth-secured read/write access to your Lajur. financial data: accounts, transactions (including splits, refunds, transfers, and groups), trackers, savings goals, subscriptions, transaction automations (rules engine), categories, tags, cash flow, balance history, spending analytics, and investment portfolios (holdings, cash balances, and investment transactions). Supports creating, editing, and deleting records when the corresponding scopes are granted. Enables natural-language queries and automation of your personal finances. Tools come in toolsets: core is always on, and each other toolset is granted with its toolset:<id> scope on the consent screen.",
     "website": "https://kasana.invalid",
     "documentation": "https://kasana.invalid/llms-full.txt",
     "vendor": {
-      "name": "Kasana",
+      "name": "Lajur.",
       "url": "https://kasana.invalid"
     },
     "icons": [
@@ -814,7 +814,7 @@
     {
       "name": "dismiss_transfer_suggestion",
       "toolset": "review",
-      "description": "Tell Kasana that a suggested expense/income pair is not a transfer, so list_transfer_suggestions stops offering that pair. Requires finance:write scope."
+      "description": "Tell Lajur. that a suggested expense/income pair is not a transfer, so list_transfer_suggestions stops offering that pair. Requires finance:write scope."
     },
     {
       "name": "get_reconciliation_history",
@@ -1274,7 +1274,7 @@
     {
       "name": "list_bank_connections",
       "toolset": "imports",
-      "description": "List the bank connections of the signed-in user (a bank or data provider linked to Kasana), or read one with connectionId."
+      "description": "List the bank connections of the signed-in user (a bank or data provider linked to Lajur.), or read one with connectionId."
     },
     {
       "name": "list_import_batches",
@@ -1305,7 +1305,7 @@
   "prompts": [
     {
       "name": "financial_data_guide",
-      "description": "Guidelines for understanding Kasana financial data conventions. Read this before analyzing user data."
+      "description": "Guidelines for understanding Lajur. financial data conventions. Read this before analyzing user data."
     }
   ]
 }

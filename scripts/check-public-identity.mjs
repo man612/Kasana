@@ -152,6 +152,26 @@ for (const retired of ['crowdin.yml', 'scripts/crowdin', 'docker/preview/docker-
 if (Object.keys(JSON.parse(read('package.json')).scripts).some((name) => name.startsWith('i18n:crowdin:'))) {
   failures.push('Retired Crowdin commands must not be exposed by the root package');
 }
+for (const locale of fs.readdirSync(path.join(ROOT, 'packages/frontend/src/i18n/locales/chunks'))) {
+  const languagePath = `packages/frontend/src/i18n/locales/chunks/${locale}/settings/language.json`;
+  if (fs.existsSync(path.join(ROOT, languagePath)) && /Crowdin/i.test(read(languagePath))) {
+    failures.push(`${languagePath} advertises a retired translation service`);
+  }
+}
+for (const file of [
+  'packages/frontend/public/.well-known/ai-catalog.json',
+  'packages/frontend/public/.well-known/mcp/server-card.json',
+  'packages/frontend/public/skills/connect-kasana/SKILL.md',
+  'packages/backend/src/services/mcp/server.ts',
+  'packages/backend/src/services/mcp/prompts/financial-data-guide.ts',
+]) {
+  if (/\bKasana\b/.test(read(file).replaceAll('github.com/man612/Kasana', ''))) {
+    failures.push(`${file} exposes the retired product display name`);
+  }
+}
+if (read('scripts/regen-agent-skills-index.mjs').includes('https://moneymatter.app')) {
+  failures.push('Skill index generation must not use the upstream service');
+}
 if (failures.length) {
   console.error(failures.join('\n'));
   console.error(`${failures.length} independent-product identity regression(s)`);

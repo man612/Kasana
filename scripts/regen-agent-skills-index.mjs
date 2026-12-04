@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../packages/frontend/public');
 const INDEX_PATH = path.join(PUBLIC_DIR, '.well-known/agent-skills/index.json');
-const SITE_ORIGIN = 'https://moneymatter.app';
+const SITE_ORIGIN = 'https://kasana.invalid';
 
 const index = JSON.parse(readFileSync(INDEX_PATH, 'utf-8'));
 

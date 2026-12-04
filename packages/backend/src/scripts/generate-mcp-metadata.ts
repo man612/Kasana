@@ -27,7 +27,8 @@ const TOOLSETS = [MCP_CORE_TOOLSET, ...MCP_OPTIONAL_TOOLSETS] as const;
 
 function firstSentence({ text }: { text: string }): string {
   for (const match of text.matchAll(/[.!?](?=\s|$)/g)) {
-    if (!/\b(e\.g|i\.e)$/i.test(text.slice(0, match.index))) return text.slice(0, match.index + 1);
+    // A period in the product name is not a sentence boundary.
+    if (!/\b(e\.g|i\.e|Lajur)$/i.test(text.slice(0, match.index))) return text.slice(0, match.index + 1);
   }
   return text;
 }

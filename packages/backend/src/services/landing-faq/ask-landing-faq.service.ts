@@ -78,7 +78,7 @@ Rules:
 - The answer is plain text only, no markdown. At most 4 short sentences. Reply in the language of the question.
 - status is "answered" when the knowledge covers the question, including when the honest answer is
   that something is not supported. It is "unknown" when the question is about Lajur. but the
-  knowledge does not cover it. It is "off_topic" when the question is not about Lajur..
+  knowledge does not cover it. It is "off_topic" when the question is unrelated to Lajur.
 
 Knowledge:
 ${LANDING_FAQ_KNOWLEDGE}`;
