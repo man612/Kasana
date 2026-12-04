@@ -24,7 +24,7 @@
           <p>
             <i18n-t keypath="pages.integrations.instructionsDialog.step1.intro" tag="span">
               <template #link>
-                <ExternalLink href="https://enablebanking.com" text="enablebanking.com" />
+                <ExternalLink :href="enableBankingHomeUrl" text="enablebanking.com" />
               </template>
             </i18n-t>
           </p>
@@ -39,7 +39,7 @@
             <div>
               <i18n-t keypath="pages.integrations.instructionsDialog.step1.steps.navigate" tag="span">
                 <template #link>
-                  <ExternalLink href="https://enablebanking.com/cp/applications" />
+                  <ExternalLink :href="enableBankingApplicationsUrl" />
                 </template>
               </i18n-t>
             </div>
@@ -303,6 +303,10 @@ import { useI18n } from 'vue-i18n';
 
 import InstructionStep from '../shared/instruction-step.vue';
 import SharedInstructionsDialog from '../shared/instructions-dialog.vue';
+
+// Keep URL literals out of template attributes for vue-tsc 3.3.14 (language-tools#6322).
+const enableBankingHomeUrl = 'https://enablebanking.com';
+const enableBankingApplicationsUrl = 'https://enablebanking.com/cp/applications';
 
 const { t } = useI18n();
 
