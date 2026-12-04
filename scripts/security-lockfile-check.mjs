@@ -41,6 +41,10 @@ export function checkSecurityLockfiles({ main, log = console.log }) {
   // docs/security/2026-11-14-regression-repair.md; installed versions are not minima.
   rootCheck({ suffix: 'dompurify', byMajor: { 3: '3.5.0' } });
   // December 2026 advisories: preserve patched compatible majors.
+  // Keep legacy glob 7 / minimatch 3 and 5 compatibility paths untouched;
+  // the December advisory ranges affect glob 9–14 and minimatch 7–11.
+  rootCheck({ suffix: 'glob', byMajor: Object.fromEntries([9, 10, 11, 12, 13, 14].map((major) => [major, '14.0.6'])) });
+  rootCheck({ suffix: 'minimatch', byMajor: Object.fromEntries([7, 8, 9, 10, 11].map((major) => [major, '11.0.8'])) });
   rootCheck({ suffix: 'cross-spawn', byMajor: { 7: '7.1.0' } });
   rootCheck({ suffix: 'ws', byMajor: { 8: '8.23.0' } });
   rootCheck({ suffix: 'fast-xml-parser', byMajor: { 5: '5.12.1' } });
