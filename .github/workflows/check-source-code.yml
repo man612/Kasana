@@ -105,7 +105,15 @@ jobs:
     name: Build frontend Docker image
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Measure available build disk
+        id: build-disk
+        run: bash self-hosting/tests/ci-build-disk.sh
       - name: Free Disk Space (Ubuntu)
+        if: steps.build-disk.outputs.cleanup == 'true'
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
         with:
           tool-cache: false
@@ -114,10 +122,6 @@ jobs:
           haskell: true
           large-packages: true
           docker-images: true
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - id: frontend-docker-build
         uses: ./.github/actions/frontend-docker-build
         with:
@@ -167,7 +171,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Measure available build disk
+        id: build-disk
+        run: bash self-hosting/tests/ci-build-disk.sh
       - name: Reclaim unused runner disk space
+        if: steps.build-disk.outputs.cleanup == 'true'
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
         with:
           tool-cache: false
@@ -176,8 +186,6 @@ jobs:
           haskell: true
           large-packages: true
           docker-images: true
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -382,7 +390,15 @@ jobs:
     name: Build backend Docker image
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Measure available build disk
+        id: build-disk
+        run: bash self-hosting/tests/ci-build-disk.sh
       - name: Free Disk Space (Ubuntu)
+        if: steps.build-disk.outputs.cleanup == 'true'
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
         with:
           # this might remove tools that are actually needed,
@@ -396,10 +412,6 @@ jobs:
           haskell: true
           large-packages: true
           docker-images: true
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - id: backend-docker-build
         uses: ./.github/actions/backend-docker-build
       - name: Verify installed provider runtime in production image
