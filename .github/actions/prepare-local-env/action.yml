@@ -1,5 +1,5 @@
 name: Prepare local environment
-description: Prepare local environment for development by setup node, patch hosts file, and cache dependencies
+description: Set up pinned Node.js and restore or install verified workspace dependencies
 outputs:
   cache-hit:
     description: Whether the dependencies were cached
@@ -9,29 +9,36 @@ runs:
   steps:
     - name: Read .nvmrc
       shell: bash
-      run: echo "##[set-output name=NVMRC;]$(cat .nvmrc)"
+      run: echo "NVMRC=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
       id: nvm
     - name: Use Node.js (.nvmrc)
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: '${{ steps.nvm.outputs.NVMRC }}'
+        package-manager-cache: false
     - name: Get npm cache directory
       shell: bash
       id: npm-cache-dir
       run: |
-        echo "::set-output name=dir::$(npm config get cache)"
+        echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       id: npm-cache
       with:
         path: |
           **/node_modules
           ${{ steps.npm-cache-dir.outputs.dir }}
-        key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json', 'patches/**', 'post-install.sh', 'scripts/check-provider-runtime.cjs') }}
-        restore-keys: |
-          ${{ runner.os }}-node-
-    - name: Reapply and verify dependency patches on exact cache hits
+        # Installed native modules are only reusable for this OS, architecture,
+        # Node version and exact dependency/install inputs. No partial restores.
+        key: ${{ runner.os }}-${{ runner.arch }}-node-modules-v2-${{ hashFiles('.nvmrc', 'package.json', 'packages/*/package.json', 'package-lock.json', 'patches/**', 'post-install.sh', 'scripts/check-provider-runtime.cjs') }}
+    - name: Install dependencies on cache miss
+      if: steps.npm-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+    - name: Reapply dependency patches on exact cache hits
       if: steps.npm-cache.outputs.cache-hit == 'true'
       shell: bash
       run: |
         sh ./post-install.sh
-        node scripts/check-provider-runtime.cjs
+    - name: Verify provider runtime on every install path
+      shell: bash
+      run: node scripts/check-provider-runtime.cjs
