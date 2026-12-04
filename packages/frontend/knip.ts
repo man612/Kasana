@@ -1,15 +1,21 @@
 import type { KnipConfig } from 'knip';
 
 const config: KnipConfig = {
-  // TODO: fix because it's wrong ignoring them
+  // Workspace CLIs invoked by npm scripts.
   ignoreBinaries: ['knip', 'vue-tsc', 'vitest', 'playwright', 'oxlint', 'vite'],
-  // Colocated unit tests, so exports consumed only by a test are not flagged.
-  entry: ['src/**/*.{test,spec}.{ts,tsx}'],
+  entry: [
+    // Colocated unit tests and standalone maintenance tools.
+    'src/**/*.{test,spec}.{ts,tsx}',
+    'scripts/profile-startup.mjs',
+    'scripts/seed-dashboard-audit.mjs',
+    // Vite reads this file as raw text and emits a versioned service-worker asset.
+    'src/lib/service-worker.js',
+  ],
   ignore: [
     'wallaby.js',
     'tests/**/**',
     'e2e/**/**',
-    // keep them all for now
+    // Shared primitive retention policy; the separate audit config exposes this area.
     'src/components/lib/**/**',
     // Only consumer is the kept-but-unused lib ActionButton
     'src/composable/use-action-state.ts',
@@ -25,20 +31,16 @@ const config: KnipConfig = {
     '@popperjs/core',
   ],
   rules: {
-    // Disables "Dubplicate exports" warning. In some components we want to keep
-    // exporting the component both as the variable and as a "default export"
+    // Existing barrel aliases may intentionally export a component under two names.
     duplicates: 'off',
-    // Knip can't follow imports made inside `<script>` blocks of .vue files
-    // without an SFC compiler plugin, so every TS file consumed only by Vue
-    // components shows up as unused. Until the config is reworked to register
-    // a Vue compiler + tune project globs, downgrade this category so CI
-    // doesn't block on the pre-existing false positives.
+    // Existing unused-code findings are warnings pending reference and runtime
+    // review. Vue support is enabled by the installed Vue dependency; a green
+    // job is not proof that the reported files are all used or safe to delete.
     files: 'warn',
-    // Same rationale: deps imported only inside .vue script blocks look unused.
+    // Keep the existing severity until each dependency is reviewed.
     dependencies: 'warn',
     devDependencies: 'warn',
-    // Same rationale plus stale .js artifacts (tsc emit) littering src/ that
-    // re-export everything by mirror of their .ts sibling.
+    // Preserve the existing warning policy for exported symbols.
     exports: 'warn',
     nsExports: 'warn',
     types: 'warn',
