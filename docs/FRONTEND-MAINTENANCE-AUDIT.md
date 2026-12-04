@@ -175,3 +175,35 @@ drawer mode; preserve its keyboard, focus and dismissal differences. Global
 CSS defines semantic background/foreground/primary tokens, radius and layer
 tokens plus reduced-motion rules. Inventory these rather than imposing
 another palette or framework. No design decision is made in this candidate.
+
+## Second removal candidate and verified primitive consumers
+
+The [first inventory run](https://github.com/man612/Kasana/actions/runs/47397586079/job/145268512248)
+passed both synthetic tests and reported literal references from 482 source
+files to button, 152 to tooltip, 83 to scroll-area, 80 to callout and 77
+to card. These counts are file mentions, not runtime instances or evidence
+of correct design. Each of the following families has a concrete consumer:
+
+- Combobox: records-filters/filters/tag-filter.vue imports the namespace and
+  renders its trigger, input, list and items.
+- HoverCard: common/responsive-hover-card.vue imports and renders the three
+  wrappers on hover-capable devices.
+- RangeCalendar: lib/ui/date-selector/date-selector-day-panel.vue imports
+  the Vue component directly, bypassing the barrel. Retain all three families.
+
+The expanded Knip job reported reddit-icon.vue, feedback-icon.vue and
+use-feedback-attention.ts as unreachable. Source review shows two decorative
+SVGs and an attention-pulse composable with local-storage cooldown and
+analytics hover/click events. This candidate removes only those three files,
+not the GitHub feedback dialog, submission helper/tests, other icons,
+financial functions, Safari/PWA code, or bank connectors. GitHub indexed
+search returned false negatives for known active files and is not proof
+of non-use. The existing inventory step now requires a successful tracked
+frontend source/test reference scan (git grep exit 1 means no matches;
+other errors fail). Any reference requires review before merge. Fresh
+build/typecheck, Knip and browser tests remain mandatory.
+
+The candidate is based on the merged localization update b5e38fd.
+No production behavior or visual change is intended. No new dependency,
+workflow job or warning suppression is introduced. A green prior inventory
+run is not validation of this new removal candidate.

@@ -106,6 +106,14 @@ jobs:
         run: |
           node --test packages/frontend/scripts/audit-ui-references.test.mjs
           node packages/frontend/scripts/audit-ui-references.mjs
+          # Conservative regression guard for the retired, unreferenced feedback decoration.
+          if git grep -n -i -E 'reddit-icon|redditicon|feedback-icon|feedbackicon|use-feedback-attention|usefeedbackattention' -- packages/frontend/src packages/frontend/e2e packages/frontend/tests; then
+            echo 'Retired feedback decoration still has a source/test reference; review before merging.'
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
+          fi
 
   frontend-docker-build:
     name: Build frontend Docker image
