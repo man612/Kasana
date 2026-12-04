@@ -151,6 +151,9 @@ export function validateFileBuffer({
   buffer: Buffer;
   allowImages?: boolean;
 }): FileValidationResult {
+  if (!Buffer.isBuffer(buffer)) {
+    return { valid: false, error: { code: 'INVALID_FILE', message: t({ key: 'statementParser.fileTooSmall' }) } };
+  }
   // Check file size
   if (buffer.length > MAX_FILE_SIZE_BYTES) {
     logger.info('Import file validation failed', {

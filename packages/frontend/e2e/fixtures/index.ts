@@ -2,9 +2,6 @@ import { test as base } from '@playwright/test';
 
 import { type TestUser, buildTestUser, createTestUser, deleteTestUser } from '../helpers/test-user';
 
-// Required for the raw fetch() in ensurePreviewAlive (local dev uses self-signed certs)
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'https://localhost:8100';
 
 type CustomFixtures = {

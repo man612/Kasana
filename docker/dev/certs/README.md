@@ -50,3 +50,11 @@ HTTPS in local development provides:
 These certificates are **locally-trusted** via mkcert's local Certificate Authority, so your browser won't show security warnings.
 
 The certificates and this entire directory are gitignored for security.
+
+For Node-based Playwright helpers, start the test process with the local CA trusted (not the leaf private key):
+
+```bash
+NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem" npx playwright test --config packages/frontend/playwright.config.ts
+```
+
+Use your shell's equivalent environment-variable syntax on Windows. CI's isolated HTTP stack does not need a local CA. Never globally disable Node TLS certificate validation.

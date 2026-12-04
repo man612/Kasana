@@ -30,6 +30,10 @@ function bankStatementWithRows({ rows }: { rows: string }): string {
 }
 
 describe('parseOfx', () => {
+  it('rejects a non-buffer at the import boundary', () => {
+    expect(() => parseOfx({ bytes: [] as unknown as Buffer })).toThrow(OfxParseError);
+  });
+
   it('maps an OFX 1.x bank statement and aggregates fallback warnings', () => {
     const result = parseOfx({ bytes: fixture({ name: 'bank-v1.ofx' }) });
 

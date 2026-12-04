@@ -1,8 +1,9 @@
 import { MCP_TOOLSET_SCOPES } from '@bt/shared/types';
 import { API_RESPONSE_STATUS } from '@bt/shared/types/api';
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { app } from '@root/app';
 import { API_PREFIX, BETTER_AUTH_BASE_URL } from '@root/config';
+import { RateLimitService } from '@services/common/rate-limit.service';
 import { CustomResponse } from '@tests/helpers';
 import * as mcpHelpers from '@tests/helpers/mcp';
 import request from 'supertest';
@@ -117,6 +118,34 @@ describe('GET /auth/oauth2/client-info', () => {
     await mcpHelpers.cleanupTestOAuthData();
   });
 
+  it('rejects a client lookup when the pre-authentication budget is exhausted', async () => {
+    const limiter = jest.spyOn(RateLimitService, 'checkRateLimit').mockResolvedValue({
+      allowed: false,
+      remainingSeconds: 30,
+    });
+    try {
+      const res = await mcpHelpers.getOAuthClientInfo({ clientId: 'non-existent-client' });
+      expect(res.statusCode).toBe(429);
+      expect(limiter).toHaveBeenCalledWith(expect.stringContaining('oauth-client-info:ip:'), 60, 60);
+    } finally {
+      limiter.mockRestore();
+    }
+  });
+
+  it('rejects MCP authentication attempts when the rate-limit service is unavailable', async () => {
+    const limiter = jest.spyOn(RateLimitService, 'checkRateLimit').mockResolvedValue({
+      allowed: true,
+      serviceUnavailable: true,
+    });
+    try {
+      const res = await request(app).post('/mcp').send({ jsonrpc: '2.0', method: 'initialize', id: 1 });
+      expect(res.status).toBe(429);
+      expect(limiter).toHaveBeenCalledWith(expect.stringContaining('mcp-request:ip:'), 60, 120);
+    } finally {
+      limiter.mockRestore();
+    }
+  });
+
   it('returns the client name for a valid client_id', async () => {
     const client = await mcpHelpers.createTestOAuthClient({ name: 'My Test App' });
 
@@ -162,6 +191,36 @@ describe('GET /auth/oauth2/client-info', () => {
 });
 
 describe('OAuth Discovery Endpoints', () => {
+  it('allows public cross-origin discovery without credentialed CORS', async () => {
+    const res = await request(app)
+      .get('/.well-known/oauth-protected-resource')
+      .set('Origin', 'https://untrusted.example');
+    expect(res.status).toBe(200);
+    expect(res.headers['access-control-allow-origin']).toBe('*');
+    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+
+  it('rejects a cross-origin request carrying session cookies', async () => {
+    const res = await request(app)
+      .post(API_PREFIX + '/auth/oauth2/token')
+      .set('Origin', 'https://untrusted.example')
+      .set('Cookie', 'synthetic-session=not-a-real-token')
+      .send({});
+    expect(res.status).toBe(403);
+    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+
+  it('does not grant credentialed CORS to a third-party OAuth preflight', async () => {
+    const res = await request(app)
+      .options(API_PREFIX + '/auth/oauth2/token')
+      .set('Origin', 'https://untrusted.example')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'authorization,content-type');
+    expect(res.status).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe('*');
+    expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+
   it('returns valid OAuth authorization server metadata from both the root and path-aware forms', async () => {
     for (const url of [
       '/.well-known/oauth-authorization-server',

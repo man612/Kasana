@@ -159,6 +159,28 @@ export const landingFaqGlobalRateLimit = createRateLimit({
   failClosed: true,
 });
 
+/** Pre-authentication budgets for expensive public/token entrypoints. */
+export const oauthClientInfoRateLimit = createRateLimit({
+  windowSeconds: 60,
+  maxAttempts: 60,
+  keyGenerator: (req: Request) => `oauth-client-info:ip:${req.ip}`,
+  failClosed: true,
+});
+
+export const mcpRequestRateLimit = createRateLimit({
+  windowSeconds: 60,
+  maxAttempts: 120,
+  keyGenerator: (req: Request) => `mcp-request:ip:${req.ip}`,
+  failClosed: true,
+});
+
+export const attachmentAuthRateLimit = createRateLimit({
+  windowSeconds: 60,
+  maxAttempts: 120,
+  keyGenerator: (req: Request) => `attachment-auth:ip:${req.ip}`,
+  failClosed: true,
+});
+
 /**
  * Stripe and App Store webhook rate limit (per IP, 120 deliveries per minute). Retries and
  * backfills arrive in bursts, so the budget only has to stop a flood of forged bodies

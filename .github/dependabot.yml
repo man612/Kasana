@@ -16,7 +16,14 @@ updates:
     directory: '/'
     schedule:
       interval: monthly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
+    # Breaking upgrades are intentional maintenance tasks; security updates remain enabled.
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+    cooldown:
+      default-days: 14
     labels:
       - dependencies
     groups:
