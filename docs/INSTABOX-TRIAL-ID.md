@@ -1,5 +1,8 @@
 # Lajur. — disposable InstaBox trial (Indonesia)
 
+> For current main-based image exports, use [Verified main image packaging](VERIFIED-TRIAL-PACKAGING.md). The PR-specific artifacts below are historical evidence, not current release selection.
+
+
 > Purpose: a PRIVATE, non-24/7 demonstration with synthetic financial data. This is NOT a production install or permission to open general registration.
 > The sandbox may already host Absenin on port 3000. Do not stop, restart, prune or reconfigure its Docker daemon or containers.
 

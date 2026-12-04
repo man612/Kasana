@@ -49,6 +49,8 @@ jobs:
       - name: Install dependencies
         if: steps.prepare-env.outputs.cache-hit != 'true'
         run: npm ci
+      - name: Verify trial packaging contract
+        run: bash self-hosting/tests/package-instabox-image.test.sh
       - name: Verify installation failure modes
         run: node --test scripts/dependency-installation.test.mjs scripts/runtime-advisories.test.mjs
 
@@ -114,47 +116,40 @@ jobs:
           docker-images: true
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: frontend-docker-build
         uses: ./.github/actions/frontend-docker-build
+        with:
+          app-commit-hash: ${{ github.sha }}
       - name: Validate Kasana Compose boundaries
         run: node scripts/check-compose-boundaries.mjs
       - name: Image digest
         run: echo ${{ steps.frontend-docker-build.outputs.docker-build-digest }}
       - name: Smoke test
         run: sh ./self-hosting/frontend/smoke-test.sh local/budget-tracker-fe:latest
-      # The trial image is built on GitHub so the shared 8 GiB InstaBox does
-      # not need to compile the 6 GiB-heap Vue frontend on its tight root disk.
-      # Only same-repo integration PRs, no fork-supplied workflow artifacts.
-      - name: Export disposable InstaBox frontend image
-        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'integration/lajur-instabox-') || github.head_ref == 'fix/lajur-mobile-ux-audit-20261118' || github.head_ref == 'fix/lajur-mobile-ux-feedback3-20261118' || (github.head_ref == 'lajur-mobile-audit-pr64' && github.event.pull_request.number == 65) || (github.head_ref == 'fix/lajur-audit-13' && github.event.pull_request.number == 66)) && github.event.pull_request.head.repo.full_name == github.repository }}
+      # Reuse the image already built and smoke-tested in this job.
+      # Export only protected-main pushes or explicit main dispatches.
+      # Packaging is not deployment approval; require the complete run to pass.
+      - name: Export trial frontend image from exact source
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         shell: bash
         env:
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          short="${PR_HEAD_SHA:0:12}"
-          preview_image="lajur-instabox-frontend:preview-${short}"
-          docker tag local/budget-tracker-fe:latest "${preview_image}"
-          docker save "${preview_image}" | gzip -1 > "${RUNNER_TEMP}/lajur-instabox-frontend.tar.gz"
-          (
-            cd "${RUNNER_TEMP}"
-            sha256sum lajur-instabox-frontend.tar.gz > lajur-instabox-frontend.tar.gz.sha256
-          )
-          printf 'PR_HEAD_SHA=%s\nCHECKOUT_SHA=%s\nIMAGE=%s\n' \
-            "${PR_HEAD_SHA}" "$(git rev-parse HEAD)" "${preview_image}" \
-            > "${RUNNER_TEMP}/lajur-instabox-frontend-info.txt"
-
-      - name: Upload short-lived disposable InstaBox image
-        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'integration/lajur-instabox-') || github.head_ref == 'fix/lajur-mobile-ux-audit-20261118' || github.head_ref == 'fix/lajur-mobile-ux-feedback3-20261118' || (github.head_ref == 'lajur-mobile-audit-pr64' && github.event.pull_request.number == 65) || (github.head_ref == 'fix/lajur-audit-13' && github.event.pull_request.number == 66)) && github.event.pull_request.head.repo.full_name == github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: bash self-hosting/tests/package-instabox-image.sh frontend "$SOURCE_SHA"
+      - name: Upload short-lived trial frontend archive
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lajur-instabox-frontend-${{ github.event.pull_request.head.sha }}
+          name: lajur-instabox-frontend-${{ github.sha }}
           path: |
             ${{ runner.temp }}/lajur-instabox-frontend.tar.gz
             ${{ runner.temp }}/lajur-instabox-frontend.tar.gz.sha256
             ${{ runner.temp }}/lajur-instabox-frontend-info.txt
           if-no-files-found: error
           retention-days: 3
+          compression-level: 0
+          overwrite: true
 
   backup-restore-smoke:
     name: Synthetic PostgreSQL + attachments restore
@@ -184,9 +179,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
+          package-manager-cache: false
       - name: Test real-browser IDR mobile navigation on disposable stack
         run: bash self-hosting/tests/browser-smoke-ci.sh
 
@@ -402,6 +398,8 @@ jobs:
           docker-images: true
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: backend-docker-build
         uses: ./.github/actions/backend-docker-build
       - name: Verify installed provider runtime in production image
@@ -411,36 +409,25 @@ jobs:
       - name: Image digest
         run: echo ${{ steps.backend-docker-build.outputs.docker-build-digest }}
 
-      # This self-hosted preview needs the backend as well as the frontend:
-      # PR #65 adds additive vehicle fields and new trash behavior. Export only
-      # this same-repository QA branch, never untrusted fork contributions.
-      - name: Export disposable InstaBox backend image for PR 65
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 65 && github.head_ref == 'lajur-mobile-audit-pr64' && github.event.pull_request.head.repo.full_name == github.repository }}
+      # Reuse the image already built and smoke-tested in this job.
+      # Export only protected-main pushes or explicit main dispatches.
+      # Packaging is not deployment approval; require the complete run to pass.
+      - name: Export trial backend image from exact source
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         shell: bash
         env:
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          short="${PR_HEAD_SHA:0:12}"
-          preview_image="lajur-instabox-backend:preview-${short}"
-          docker tag local/budget-tracker-be:latest "${preview_image}"
-          docker save "${preview_image}" | gzip -1 > "${RUNNER_TEMP}/lajur-instabox-backend.tar.gz"
-          (
-            cd "${RUNNER_TEMP}"
-            sha256sum lajur-instabox-backend.tar.gz > lajur-instabox-backend.tar.gz.sha256
-          )
-          printf 'PR_HEAD_SHA=%s\nCHECKOUT_SHA=%s\nIMAGE=%s\n' \
-            "${PR_HEAD_SHA}" "$(git rev-parse HEAD)" "${preview_image}" \
-            > "${RUNNER_TEMP}/lajur-instabox-backend-info.txt"
-
-      - name: Upload short-lived disposable InstaBox backend image for PR 65
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 65 && github.head_ref == 'lajur-mobile-audit-pr64' && github.event.pull_request.head.repo.full_name == github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: bash self-hosting/tests/package-instabox-image.sh backend "$SOURCE_SHA"
+      - name: Upload short-lived trial backend archive
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lajur-instabox-backend-${{ github.event.pull_request.head.sha }}
+          name: lajur-instabox-backend-${{ github.sha }}
           path: |
             ${{ runner.temp }}/lajur-instabox-backend.tar.gz
             ${{ runner.temp }}/lajur-instabox-backend.tar.gz.sha256
             ${{ runner.temp }}/lajur-instabox-backend-info.txt
           if-no-files-found: error
           retention-days: 3
+          compression-level: 0
+          overwrite: true
