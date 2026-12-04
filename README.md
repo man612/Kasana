@@ -103,6 +103,7 @@ Start with the [documentation index](docs/README.md). Dated audit reports are ev
 | Current trial baseline and integration | [4 December source integration](docs/MAIN-INTEGRATION-2026-12-04.md) |
 | Private trial operations | [InstaBox trial guide](docs/INSTABOX-TRIAL-ID.md) |
 | Repository cleanup boundaries | [Repository hygiene](docs/REPOSITORY-HYGIENE.md) |
+| Maintenance scope and design-system preparation | [Maintenance priorities](docs/MAINTENANCE-PRIORITIES.md) |
 | Current security maintenance | [4 December dependency review](docs/security/2026-12-04-dependency-maintenance.md) |
 | Public release gates | [Clean-bootstrap gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md) and [release tracking](https://github.com/man612/Kasana/issues/49) |
 | Dependency review | [Security tracking](https://github.com/man612/Kasana/issues/25) |
