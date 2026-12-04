@@ -22,6 +22,11 @@ jobs:
           docker-images: true
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ac47d40c655918d746bc63d72cd99cd777a30b36
+          persist-credentials: false
+      - name: Verify immutable source revision
+        run: test "$(git rev-parse HEAD)" = 'ac47d40c655918d746bc63d72cd99cd777a30b36'
       - id: frontend-docker-build
         uses: ./.github/actions/frontend-docker-build
       - name: Validate Kasana Compose boundaries
@@ -72,6 +77,11 @@ jobs:
           docker-images: true
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ac47d40c655918d746bc63d72cd99cd777a30b36
+          persist-credentials: false
+      - name: Verify immutable source revision
+        run: test "$(git rev-parse HEAD)" = 'ac47d40c655918d746bc63d72cd99cd777a30b36'
       - id: backend-docker-build
         uses: ./.github/actions/backend-docker-build
       - name: Verify installed provider runtime in production image
