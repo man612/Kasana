@@ -8,7 +8,7 @@
 
 Open-source, self-hosted personal finance with an Indonesia-first experience.
 
-[![CI](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml/badge.svg?branch=main)](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml)
+[![CI](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml/badge.svg?branch=fix%2Flajur-audit-13)](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 [Get started](#getting-started) · [Self-hosting](self-hosting/README.md) · [Contribute](CONTRIBUTING.md) · [Issues](https://github.com/man612/Kasana/issues) · [Security](.github/SECURITY.md)
@@ -36,7 +36,7 @@ Lajur. is an **independent adaptation** of [MoneyMatter](https://github.com/lete
 - IDR-first onboarding and Indonesian-style number formatting.
 - Improvements to manual account management and everyday expense tracking.
 
-> **Current limitations:** Indonesia-first does **not** imply automatic Indonesian bank or e-wallet integration. The independent app is under active development; inherited translations, workflows, and documentation still need review. The [active feature branch](https://github.com/man612/Kasana/tree/feat/lajur-finance-ux-dashboard-accounts-loans-20261114) and [open pull requests](https://github.com/man612/Kasana/pulls) contain work not yet merged into `main`. Read the exact branch and CI status before deploying; the `main` CI badge does not validate unmerged changes.
+> **Current limitations:** Indonesia-first does **not** imply automatic Indonesian bank or e-wallet integration. The independent app is under active development; inherited translations, workflows, and documentation still need review. The [active development candidate (PR #66)](https://github.com/man612/Kasana/pull/66) and [open pull requests](https://github.com/man612/Kasana/pulls) contain work not yet merged into `main`. Read the exact branch and CI status before deploying; the badge above tracks the candidate branch, not `main`, and does not establish production readiness.
 
 ## Getting started
 
@@ -46,13 +46,15 @@ Build Lajur. **from this repository's source**. The base Compose file uses inten
 
 **Prerequisites:** Git, a Linux container runtime (Podman preferred on Windows; Docker supported), Docker Compose v2, and sufficient memory and storage for a frontend source build.
 
-These commands check out the current **draft umbrella PR #10 branch** for development and isolated testing only. It includes the latest finance fixes but is NOT a published production release. Do not expose this draft to real user finance data or open public registration. The `main` branch does not yet contain this work; verify the exact commit and CI before every installation.
+These commands check out the **verified 25 November 2026 trial baseline** (`107179c72e18214c75f20a7acf5c669d2b10ba99`, [PR #66](https://github.com/man612/Kasana/pull/66), [CI run](https://github.com/man612/Kasana/actions/runs/45544693024)) for development and isolated testing only. This is a historical pinned baseline, not a promise that it is the newest candidate or a published production release. Do not expose this draft to real user finance data or open public registration. The `main` branch does not yet contain this work; verify the exact commit and CI before every installation.
 
 ### Linux / VPS
 
 ```bash
-git clone --branch feat/kasana-indonesia-ui-integrated --single-branch https://github.com/man612/Kasana.git
-cd Kasana/self-hosting
+git clone --branch fix/lajur-audit-13 --single-branch https://github.com/man612/Kasana.git
+cd Kasana
+git checkout --detach 107179c72e18214c75f20a7acf5c669d2b10ba99
+cd self-hosting
 cp .env.example .env
 # Edit .env: replace every __REPLACE_ME__ placeholder.
 # For a public server, configure your actual HTTPS origin.
@@ -67,7 +69,7 @@ For a local test installation, open `http://localhost:8080`; use `-BaseUri` with
 
 Install **PowerShell 7.2+**, Podman with a running Linux machine, and **Docker Compose v2** as its external Compose provider. Docker Engine/Desktop with its Compose plugin is also supported (`-Engine Docker`). See the [runtime preflight and storage cautions](docs/LOCAL-VPS-ID.md).
 
-From the repository root in PowerShell 7 (`pwsh`):
+From the repository root in PowerShell 7 (`pwsh`), after checking out the same verified commit:
 
 ```powershell
 .\scripts\setup-local-private.ps1
@@ -92,6 +94,19 @@ These scripts generate local configuration, build Lajur. from source, and perfor
 | `packages/docs/`, `packages/landing/` | Inherited upstream material; **not** published Lajur. websites |
 
 ## Development status
+
+### Maintainer navigation
+
+| Topic | Reference |
+| --- | --- |
+| Current trial baseline and UI acceptance | [25 November audit](docs/audit-detail-investasi-17-2026-11-25.md) |
+| Private trial operations | [InstaBox trial guide](docs/INSTABOX-TRIAL-ID.md) |
+| Repository cleanup boundaries | [Repository hygiene](docs/REPOSITORY-HYGIENE.md) |
+| Public release gates | [Clean-bootstrap gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md) and [release tracking](https://github.com/man612/Kasana/issues/49) |
+| Dependency review | [Security tracking](https://github.com/man612/Kasana/issues/25) |
+
+The default branch is not the trial candidate. Do not delete stacked pull-request branches, test fixtures, migrations or rollback artifacts merely because they are old. Keep source and deployment revisions independently verifiable. The trial is not a public release.
+
 
 Lajur. is **under active development**. A passing build does not establish data integrity, safe backups, or production readiness. Check [open pull requests](https://github.com/man612/Kasana/pulls), [CI runs](https://github.com/man612/Kasana/actions), and [tracking issues](https://github.com/man612/Kasana/issues) for the latest status.
 
