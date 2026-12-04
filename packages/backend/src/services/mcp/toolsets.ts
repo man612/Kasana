@@ -244,7 +244,7 @@ import { updateVenturePlatformTool } from './tools/update-venture-platform';
  * token carries the toolset's scope.
  *
  * After adding, moving or renaming a tool, run `npm run mcp:generate-metadata` to update the
- * server card and the connect-moneymatter skill.
+ * server card and the public connection skill.
  */
 export const ALL_TOOLS: readonly ToolDef[] = [
   acceptSubscriptionCandidateTool,

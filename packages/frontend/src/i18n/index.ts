@@ -119,7 +119,7 @@ async function loadChunk({ locale, chunk }: { locale: string; chunk: I18nChunkNa
   if (!loader) {
     console.warn(`Chunk "${chunk}" not found for locale "${locale}".`);
 
-    // A translated locale has no file for a chunk until Crowdin exports one, and the
+    // A translated locale has no file for a chunk until a translation is added, and the
     // paired English copy covers that on screen. Only a missing English source file
     // is an actual defect.
     if (locale === DEFAULT_LOCALE) {
@@ -166,7 +166,7 @@ async function loadChunk({ locale, chunk }: { locale: string; chunk: I18nChunkNa
  * Load multiple chunks for a locale in parallel
  */
 export async function loadChunks({ locale, chunks }: { locale: string; chunks: I18nChunkName[] }): Promise<void> {
-  // Every non-en chunk is paired with its English copy. Crowdin exports lag new
+  // Every non-en chunk is paired with its English copy. Community translations can lag new
   // source keys, so a translated chunk is routinely missing some (and a brand-new
   // chunk file may not exist for the locale at all). `fallbackLocale` can only
   // resolve those keys if the English messages for that same chunk are in the

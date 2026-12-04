@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Crowdin exports every chunk for every locale, so a missing translation has to be simulated.
+// Simulate a missing translated chunk to exercise the English fallback.
 vi.mock('./locales/chunks/id/pages/import-ofx.json', () => ({ default: {} }));
 
 import { i18n, loadChunks } from './index';

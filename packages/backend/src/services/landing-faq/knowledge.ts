@@ -1,15 +1,15 @@
 /**
- * Public FAQ facts for the independent Kasana project. Keep claims limited to
+ * Public FAQ facts for the independent Lajur. project. Keep claims limited to
  * features and deployment arrangements this repository can actually support.
  * Never copy upstream hosted-service prices, support contacts or guarantees.
  */
 export const LANDING_FAQ_KNOWLEDGE = `
-# Kasana
+# Lajur.
 
-Kasana is an open-source, self-hosted personal-finance application prioritizing
+Lajur. is an open-source, self-hosted personal-finance application prioritizing
 Indonesian language and rupiah (IDR) defaults. It is independently adapted from
 MoneyMatter v0.33.14, distributed under the GNU AGPL-3.0-only license.
-Kasana is not the upstream project's official release or commercial cloud service.
+Lajur. is not the upstream project's official release or commercial cloud service.
 
 Project source and issues: https://github.com/man612/Kasana
 Original software and attribution: https://github.com/letehaha/moneymatter
@@ -29,7 +29,7 @@ License: https://github.com/man612/Kasana/blob/main/LICENSE
   credentials; enabling it can incur third-party provider charges.
 - The self-hosted backend contains an MCP server with OAuth permissions
   for reading and, when granted, changing financial records.
-  No publicly hosted Kasana MCP endpoint is currently advertised.
+  No publicly hosted Lajur. MCP endpoint is currently advertised.
 
 ## Indonesia-first limitations
 
@@ -45,17 +45,17 @@ License: https://github.com/man612/Kasana/blob/main/LICENSE
 
 ## Hosting, billing and support
 
-- Kasana is intended for independent installation on infrastructure the
+- Lajur. is intended for independent installation on infrastructure the
   operator controls, typically using Docker Compose.
-- No official Kasana paid cloud plan, subscription price, support email,
+- No official Lajur. paid cloud plan, subscription price, support email,
   hosted demo or proprietary banking connector has been announced.
 - A self-hosted installation does not require a subscription to the
   original MoneyMatter hosted service.
 - Installation, HTTPS, domain, credentials, database backup and restore
   are the responsibility of the instance operator.
-- Refer people to the Kasana repository README and self-hosting guides,
+- Refer people to the Lajur. repository README and self-hosting guides,
   and send project issues to https://github.com/man612/Kasana/issues.
-- Do not send people to moneymatter.app for Kasana login, subscriptions,
+- Do not send people to moneymatter.app for Lajur. login, subscriptions,
   support, or MCP access. That website belongs to the original project.
 
 ## Licensing

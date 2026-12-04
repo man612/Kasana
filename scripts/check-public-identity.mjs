@@ -145,6 +145,13 @@ const associatedApps = JSON.parse(read('packages/frontend/public/.well-known/app
 if (associatedApps.webcredentials?.apps?.length !== 0) {
   failures.push("Apple webcredentials may not advertise the original project's native app identifiers");
 }
+// Retired upstream deployment and translation tools must not return.
+for (const retired of ['crowdin.yml', 'scripts/crowdin', 'docker/preview/docker-compose.preview.yml']) {
+  if (fs.existsSync(path.join(ROOT, retired))) failures.push(`Retired upstream tooling: ${retired}`);
+}
+if (Object.keys(JSON.parse(read('package.json')).scripts).some((name) => name.startsWith('i18n:crowdin:'))) {
+  failures.push('Retired Crowdin commands must not be exposed by the root package');
+}
 if (failures.length) {
   console.error(failures.join('\n'));
   console.error(`${failures.length} independent-product identity regression(s)`);

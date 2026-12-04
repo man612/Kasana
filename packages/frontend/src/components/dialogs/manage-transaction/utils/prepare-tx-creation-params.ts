@@ -80,13 +80,6 @@ export const prepareTxCreationParams = ({
     if (refundTarget.amount != null) creationParams.refundForAmount = refundTarget.amount;
   }
 
-  // if (linkedTransaction) {
-  //   creationParams.destinationTransactionId = linkedTransaction.id;
-  //   creationParams.transferNature = TRANSACTION_TRANSFER_NATURE.common_transfer;
-  //   // TODO: also take care about the case when user is filling a form for
-  //   // "target amount" and "target account" and linking exactly to them
-  // } else {
-  // // everything that is below...
   if (isTransferTx) {
     creationParams.destinationAccountId = toAccount!.id;
     creationParams.destinationAmount = isCurrenciesDifferent ? form.targetAmount! : amount!;
