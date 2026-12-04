@@ -78,3 +78,22 @@ for (const [suffix, version, minimum] of [
     assert.deepEqual(audit({ main: mutated }), [`root ${key}@${version} below ${minimum}`]);
   });
 }
+
+for (const [suffix, minimum, versions] of [
+  ['glob', '14.0.6', ['10.5.0', '13.0.6', '14.0.5']],
+  ['minimatch', '11.0.8', ['9.0.9', '10.2.5', '11.0.7']],
+]) {
+  for (const version of versions) {
+    test('rejects ' + suffix + '@' + version + ' at all patched dependency locations', () => {
+      const paths = Object.entries(main.packages)
+        .filter(([key, item]) => key.endsWith('/' + suffix) && Number(item.version.split('.')[0]) >= 9)
+        .map(([key]) => key);
+      assert.ok(paths.length > 0);
+      for (const key of paths) {
+        const mutated = structuredClone(main);
+        mutated.packages[key].version = version;
+        assert.deepEqual(audit({ main: mutated }), ['root ' + key + '@' + version + ' below ' + minimum]);
+      }
+    });
+  }
+}

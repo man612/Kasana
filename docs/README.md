@@ -6,7 +6,7 @@ This index separates maintained instructions from historical evidence. The produ
 
 | Topic | Maintained reference |
 | --- | --- |
-| Product, installation and current candidate | [Project README](../README.md) |
+| Product, installation and current baseline | [Project README](../README.md), [4 December main integration](MAIN-INTEGRATION-2026-12-04.md) |
 | Architecture, financial integrity and test standards | [Engineering conventions](ENGINEERING.md) |
 | Contribution workflow | [Contributing](../CONTRIBUTING.md) |
 | Private installation | [Self-hosting](../self-hosting/README.md), [Windows/VPS setup](LOCAL-VPS-ID.md) |

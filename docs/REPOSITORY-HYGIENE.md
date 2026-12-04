@@ -34,7 +34,7 @@ Original documentation, configurations and evidence remain accessible in the [25
 - Test IDR and multi-currency accounting, permissions, mobile browser/PWA behavior and actual device interactions when relevant.
 - Keep the real VPS, user records and rollback files separate from disposable verification. See the [InstaBox guide](INSTABOX-TRIAL-ID.md).
 
-The default branch and private trial may differ from the latest candidate. A green build alone is not public-release authorization. The removal of upstream-only backup workflows does not implement scheduled Lajur. backups. Review real backup/restore, artwork permissions, actual deployed source access, independent infrastructure, and the [public release gates](security/2026-11-17-public-clean-bootstrap-gates.md) before opening registration.
+The 4 December trial source was integrated into main by non-force fast-forward. See [main integration](MAIN-INTEGRATION-2026-12-04.md) for the exact baseline. Subsequent source changes and actual deployments must remain independently traceable. A green build alone is not public-release authorization. The removal of upstream-only backup workflows does not implement scheduled Lajur. backups. Review real backup/restore, artwork permissions, actual deployed source access, independent infrastructure, and the [public release gates](security/2026-11-17-public-clean-bootstrap-gates.md) before opening registration.
 
 ## Current technical debt
 

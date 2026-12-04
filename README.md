@@ -8,7 +8,7 @@
 
 Open-source, self-hosted personal finance with an Indonesia-first experience.
 
-[![CI](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml/badge.svg?branch=fix%2Flajur-audit-13)](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml)
+[![CI](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml/badge.svg?branch=main)](https://github.com/man612/Kasana/actions/workflows/check-source-code.yml)
 [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 [Get started](#getting-started) · [Self-hosting](self-hosting/README.md) · [Contribute](CONTRIBUTING.md) · [Issues](https://github.com/man612/Kasana/issues) · [Security](.github/SECURITY.md)
@@ -36,24 +36,24 @@ Lajur. is an **independent adaptation** of [MoneyMatter](https://github.com/lete
 - IDR-first onboarding and Indonesian-style number formatting.
 - Improvements to manual account management and everyday expense tracking.
 
-> **Current limitations:** Indonesia-first does **not** imply automatic Indonesian bank or e-wallet integration. The independent app is under active development; some inherited translations and internal compatibility identifiers still need review. The [active maintenance candidate (PR #68)](https://github.com/man612/Kasana/pull/68) and [open pull requests](https://github.com/man612/Kasana/pulls) contain work not yet merged into `main`. Read the exact branch and CI status before deploying; the badge above tracks the verified trial baseline branch, not `main` or the maintenance candidate, and does not establish production readiness.
+> **Current limitations:** Indonesia-first does **not** imply automatic Indonesian bank or e-wallet integration. The independent app is under active development; some inherited translations and internal compatibility identifiers still need review. The [consolidated integration (PR #68)](https://github.com/man612/Kasana/pull/68) is now on `main`. The CI badge tracks main, while the pinned private trial below identifies the actual deployed source. Neither constitutes a public release.
 
 ## Getting started
 
-For the current draft release candidate, see the [clean-install public launch gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md). The [15 November rehearsal](docs/INTEGRATION-REHEARSAL-2026-11-15.md) is historical, not the current release target.
+Before any public release, see the [clean-install public launch gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md). The [15 November rehearsal](docs/INTEGRATION-REHEARSAL-2026-11-15.md) is historical, not the current release target.
 
 Build Lajur. **from this repository's source**. The base Compose file uses intentionally non-pullable placeholder images for the finance frontend and backend; it is **not** a standalone deployment. Always combine the base, build, and private-instance overlays as shown below.
 
 **Prerequisites:** Git, a Linux container runtime (Podman preferred on Windows; Docker supported), Docker Compose v2, and sufficient memory and storage for a frontend source build.
 
-These commands check out the **verified 25 November 2026 trial baseline** (`107179c72e18214c75f20a7acf5c669d2b10ba99`, [PR #66](https://github.com/man612/Kasana/pull/66), [CI run](https://github.com/man612/Kasana/actions/runs/45544693024)) for development and isolated testing only. This is a historical pinned baseline, not a promise that it is the newest candidate or a published production release. Do not expose this draft to real user finance data or open public registration. The `main` branch does not yet contain this work; verify the exact commit and CI before every installation.
+These commands check out the **verified 4 December 2026 private trial** (`ac47d40c655918d746bc63d72cd99cd777a30b36`, [source tag](https://github.com/man612/Kasana/tree/trial/instabox-20261204), [CI run](https://github.com/man612/Kasana/actions/runs/47294976291)). This revision passed all 20 CI jobs and was deployed to the private InstaBox trial. The tag is a reproducible testing baseline, not a published production release. Keep public registration closed until the operator and release gates are satisfied.
 
 ### Linux / VPS
 
 ```bash
-git clone --branch fix/lajur-audit-13 --single-branch https://github.com/man612/Kasana.git
+git clone --branch trial/instabox-20261204 --single-branch https://github.com/man612/Kasana.git
 cd Kasana
-git checkout --detach 107179c72e18214c75f20a7acf5c669d2b10ba99
+git checkout --detach ac47d40c655918d746bc63d72cd99cd777a30b36
 cd self-hosting
 cp .env.example .env
 # Edit .env: replace every __REPLACE_ME__ placeholder.
@@ -100,14 +100,14 @@ Start with the [documentation index](docs/README.md). Dated audit reports are ev
 
 | Topic | Reference |
 | --- | --- |
-| Current trial baseline and UI acceptance | [25 November audit](docs/audit-detail-investasi-17-2026-11-25.md) |
+| Current trial baseline and integration | [4 December source integration](docs/MAIN-INTEGRATION-2026-12-04.md) |
 | Private trial operations | [InstaBox trial guide](docs/INSTABOX-TRIAL-ID.md) |
 | Repository cleanup boundaries | [Repository hygiene](docs/REPOSITORY-HYGIENE.md) |
 | Current security maintenance | [4 December dependency review](docs/security/2026-12-04-dependency-maintenance.md) |
 | Public release gates | [Clean-bootstrap gates](docs/security/2026-11-17-public-clean-bootstrap-gates.md) and [release tracking](https://github.com/man612/Kasana/issues/49) |
 | Dependency review | [Security tracking](https://github.com/man612/Kasana/issues/25) |
 
-The default branch is not the trial candidate. Do not delete stacked pull-request branches, test fixtures, migrations or rollback artifacts merely because they are old. Keep source and deployment revisions independently verifiable. The trial is not a public release.
+Main contains the consolidated trial source. New changes should use focused pull requests against main; preserve the deployed source tag, historical evidence, migrations and rollback artifacts. The trial is not a public release.
 
 Lajur. is **under active development**. A passing build does not establish data integrity, safe backups, or production readiness. Check [open pull requests](https://github.com/man612/Kasana/pulls), [CI runs](https://github.com/man612/Kasana/actions), and [tracking issues](https://github.com/man612/Kasana/issues) for the latest status.
 
