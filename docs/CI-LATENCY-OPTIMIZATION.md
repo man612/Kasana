@@ -31,3 +31,22 @@ not mixed into this candidate.
 References: https://playwright.dev/docs/test-parallel,
 https://docs.docker.com/build/cache/backends/gha/,
 https://docs.github.com/en/actions/reference/runners/github-hosted-runners.
+
+## Dependency cache correctness follow-up
+
+The prepare job previously installed on a cache miss, but the thirteen matrix
+jobs consuming the same composite action did not. An evicted, unavailable or
+partially restored cache could therefore leave a job without usable dependencies.
+The composite now owns installation on every miss, re-applies patches on exact
+hits and verifies the provider runtime on both paths. The cache key includes
+OS, architecture, pinned Node version, workspace manifests, lockfile and patch
+inputs. Partial restores of installed modules are removed, and obsolete output
+commands are replaced by GITHUB_OUTPUT. Automatic setup-node package-manager
+caching is disabled because this composite already manages its cache.
+
+This is a correctness change, not a measured speed improvement. The versioned
+key causes a cold cache once per scope; dependent jobs may independently install
+if the prepare job's cache is unavailable. Exact-hit and cold-install logs must
+be verified before promotion. Existing checks and test counts stay unchanged.
+References: https://github.com/actions/cache and
+https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md.
