@@ -22,7 +22,7 @@
     "knip": "npx knip"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.10",
+    "@better-auth/passkey": "^1.7.27",
     "@fontsource-variable/manrope": "^5.2.8",
     "@iconify/vue": "^5.0.0",
     "@internationalized/date": "^3.10.0",
