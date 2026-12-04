@@ -49,7 +49,7 @@
     "leaflet": "^1.9.4",
     "lodash-es": "^4.18.0",
     "papaparse": "^5.5.3",
-    "pinia": "^3.0.4",
+    "pinia": "^4.1.0",
     "posthog-js": "^1.316.0",
     "register-service-worker": "^1.7.2",
     "reka-ui": "^2.9.8",
