@@ -2,6 +2,7 @@ import { API_RESPONSE_STATUS } from '@bt/shared/types';
 import { authPool } from '@config/auth';
 import { errorHandler } from '@controllers/helpers';
 import { authenticateSession } from '@middlewares/better-auth';
+import { testEmailVerificationRateLimit } from '@middlewares/rate-limit';
 import { createAttachmentUploadToken } from '@services/attachments/attachments.service';
 import { syncExchangeRates } from '@services/exchange-rates/sync-exchange-rates';
 import { Router } from 'express';
@@ -22,11 +23,11 @@ router.get('/exchange-rates/sync', authenticateSession, async (req, res) => {
 });
 
 // oxlint-disable-next-line oxc/no-async-endpoint-handlers – used only in tests
-router.post('/verify-email', async (req, res) => {
+router.post('/verify-email', testEmailVerificationRateLimit, async (req, res) => {
   try {
-    const { email } = req.body as { email: string };
+    const email: unknown = req.body?.email;
 
-    if (!email) {
+    if (typeof email !== 'string' || !email.trim() || email.length > 254) {
       return res.status(400).json({
         status: API_RESPONSE_STATUS.error,
         response: { message: 'email is required' },

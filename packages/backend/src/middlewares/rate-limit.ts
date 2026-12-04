@@ -181,6 +181,14 @@ export const attachmentAuthRateLimit = createRateLimit({
   failClosed: true,
 });
 
+/** Test/development-only email verification fixture budget. */
+export const testEmailVerificationRateLimit = createRateLimit({
+  windowSeconds: 60,
+  maxAttempts: 300,
+  keyGenerator: (req: Request) => `test-email-verification:ip:${req.ip}`,
+  failClosed: true,
+});
+
 /**
  * Stripe and App Store webhook rate limit (per IP, 120 deliveries per minute). Retries and
  * backfills arrive in bursts, so the budget only has to stop a flood of forged bodies
