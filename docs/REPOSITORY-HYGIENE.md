@@ -108,3 +108,9 @@ pwsh -NoProfile -File .\scripts\verify-local-private.ps1 -Engine Podman -BaseUri
 ```
 
 The last two commands require the existing `self-hosting/.env`; verification assumes the documented Compose project already exists. Set `-BaseUri` to the configured loopback port if different. These commands do not start containers or replace credentials. For a **fresh** installation, follow the setup/build steps in [LOCAL-VPS-ID.md](LOCAL-VPS-ID.md); do not regenerate an existing installation's secrets. Docker verification uses the same scripts with `-Engine Docker`.
+
+## Independent maintenance update — 4 December 2026
+
+The maintenance candidate removes inherited assistant hooks and skills and replaces tool-specific instructions with [engineering conventions](ENGINEERING.md). It also removes the six upstream-only Crowdin, hosted database backup, image publishing, preview deployment and preview teardown workflows, and the upstream publishing job from the documentation workflow. The removed jobs were gated to the original repository; they did not provide Lajur. production operations. Historical references and implementation evidence remain in the [25 November baseline](https://github.com/man612/Kasana/tree/107179c72e18214c75f20a7acf5c669d2b10ba99). This does **not** implement scheduled Lajur. backups or authorize a public deployment. Retain the synthetic restore checks and private deployment procedures; implement and test a separate Lajur.-owned backup policy before release.
+
+The inherited documentation and landing packages remain build inputs until their dependency and asset boundaries are disentangled in a tested follow-up. Do not delete functional application integrations, public API skills, tests, migrations, copyright or license notices as part of development-tool cleanup.

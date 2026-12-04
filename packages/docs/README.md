@@ -43,8 +43,4 @@ Use the capture helpers above and synthetic data. Review both themes and run the
 
 ## Deployment
 
-Lajur. does **not** deploy this documentation to MoneyMatter's Docker Hub or hosting infrastructure. The upstream publish job in `.github/workflows/docs.yml` is guarded to run only in `letehaha/moneymatter`; PR builds can still check documentation changes.
-
-For Lajur. documentation, publish only after auditing branding, product claims, licensed assets, and destination infrastructure. The notes below describe **upstream behavior**, not an available Kasana deployment.
-
-`.github/workflows/docs.yml` builds the site on PRs that touch `packages/docs/**`. On `main` it pushes `letehaha/budget-tracker-docs` to Docker Hub and calls the `DOKPLOY_DOCS_DEPLOY_WEBHOOK_URL` secret.
+This inherited reference site is not an official Lajur. service. The documentation workflow builds it on relevant pull requests for validation only. Upstream publishing and deployment jobs have been removed from the maintenance candidate. Do not publish this content without a separate review of branding, product claims, licensing and destination infrastructure.
