@@ -2,13 +2,15 @@ import { ACCOUNT_STATUSES, API_ERROR_CODES, API_RESPONSE_STATUS, BANK_PROVIDER_T
 import { NONEXISTENT_ID, generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { Money } from '@common/types/money';
 import { t } from '@i18n/index';
-import { describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
+import { logger } from '@js/utils/logger';
 import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import Currencies from '@models/currencies.model';
 import Transactions from '@models/transactions.model';
 import { redisClient } from '@root/redis-client';
+import { MonobankApiClient } from '@root/services/bank-data-providers/monobank/api-client';
 import { handleCompletedBatch } from '@root/services/bank-data-providers/monobank/transaction-sync-queue';
 import {
   REDIS_KEYS,
@@ -32,6 +34,17 @@ import { Op } from 'sequelize';
  * Tests the complete flow from connection to account sync
  */
 describe('Monobank Data Provider E2E', () => {
+  const originalReferenceMode = process.env.MONOBANK_REFERENCE_JOBS;
+
+  beforeAll(() => {
+    process.env.MONOBANK_REFERENCE_JOBS = 'true';
+  });
+
+  afterAll(() => {
+    if (originalReferenceMode === undefined) delete process.env.MONOBANK_REFERENCE_JOBS;
+    else process.env.MONOBANK_REFERENCE_JOBS = originalReferenceMode;
+  });
+
   describe('Complete connection flow', () => {
     it('should complete the full flow: list providers -> connect -> list connections -> list external accounts -> connect accounts -> get details', async () => {
       // Step 1: Fetch supported providers
@@ -1201,6 +1214,27 @@ describe('Monobank Data Provider E2E', () => {
   });
 
   describe('Provider outage vs. invalid credentials', () => {
+    it('does not expose credential-bearing upstream error text to logs or the caller', async () => {
+      const marker = 'synthetic-reflected-secret';
+      const errorSpy = jest.spyOn(logger, 'error');
+      try {
+        global.mswMockServer.use(
+          http.get(MONOBANK_URLS_MOCK.clientInfo, () =>
+            HttpResponse.json({ errorDescription: marker }, { status: 503, headers: { 'X-Token': marker } }),
+          ),
+        );
+        const client = new MonobankApiClient(marker);
+        const error = await client.getClientInfo({ bypassCache: true }).catch((err: unknown) => err);
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).not.toContain(marker);
+        expect(errorSpy).toHaveBeenCalled();
+        expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(marker);
+        expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('X-Token');
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
     it('connect: should not treat a provider 5xx as invalid credentials', async () => {
       global.mswMockServer.use(
         http.get(MONOBANK_URLS_MOCK.clientInfo, () => {

@@ -5,7 +5,7 @@ import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import { UnrecoverableError } from 'bullmq';
 
-import { resolveSyncJobToken } from './sync-job-credentials';
+import { migrateLegacySyncJobData, resolveSyncJobToken } from './sync-job-credentials';
 import { monobankTokenFingerprint } from './token-fingerprint';
 
 jest.mock('@models/accounts.model', () => ({
@@ -32,7 +32,7 @@ beforeEach(() => {
   accountLookup.mockResolvedValue({} as Accounts);
   connectionLookup.mockResolvedValue({
     getDecryptedCredentials: () => ({ apiToken: token }),
-  } as BankDataProviderConnections);
+  } as unknown as BankDataProviderConnections);
 });
 
 describe('resolveSyncJobToken', () => {
@@ -94,5 +94,32 @@ describe('resolveSyncJobToken', () => {
   it('does not turn a database failure into a terminal authorization rejection', async () => {
     accountLookup.mockRejectedValue(new Error('synthetic database outage'));
     await expect(resolveSyncJobToken({ ...binding, apiToken: token })).rejects.toThrow('synthetic database outage');
+  });
+});
+
+describe('legacy job migration', () => {
+  it('preserves the job binding and exact date range without retaining the token', () => {
+    const previous = process.env.MONOBANK_REFERENCE_JOBS;
+    try {
+      const legacy = { ...binding, apiToken: token, fromTimestamp: 123, toTimestamp: 456, batchIndex: 2 };
+      delete process.env.MONOBANK_REFERENCE_JOBS;
+      expect(migrateLegacySyncJobData(legacy)).toBeUndefined();
+
+      process.env.MONOBANK_REFERENCE_JOBS = 'true';
+      const migrated = migrateLegacySyncJobData(legacy);
+      expect(migrated).toEqual({
+        ...binding,
+        credentialFingerprint: monobankTokenFingerprint(token, 'sync-job'),
+        fromTimestamp: 123,
+        toTimestamp: 456,
+        batchIndex: 2,
+      });
+      expect(migrated).not.toHaveProperty('apiToken');
+      expect(legacy.apiToken).toBe(token);
+      expect(migrateLegacySyncJobData(migrated!)).toBeUndefined();
+    } finally {
+      if (previous === undefined) delete process.env.MONOBANK_REFERENCE_JOBS;
+      else process.env.MONOBANK_REFERENCE_JOBS = previous;
+    }
   });
 });

@@ -23,7 +23,7 @@ import { linkAndEmitSyncedTransactions } from '../utils/link-and-emit-synced-tra
 import { notifyPlannedConfirmations } from '../utils/notify-planned-confirmations';
 import { writeBankBalanceWithHistory } from '../utils/write-bank-balance-with-history';
 import { MonobankAccountNotFoundError, MonobankApiClient, MonobankGeoBlockedError } from './api-client';
-import { resolveSyncJobToken, syncJobCredentialReference } from './sync-job-credentials';
+import { migrateLegacySyncJobData, resolveSyncJobToken, syncJobCredentialReference } from './sync-job-credentials';
 
 interface TransactionSyncJobData extends SentryTraceData {
   userId: number;
@@ -116,6 +116,11 @@ function buildJobProcessor(queueName: string) {
       fn: async () => {
         const { userId, accountId, externalAccountId, fromTimestamp, toTimestamp, batchIndex, totalBatches } =
           job.data;
+
+        // Once every worker supports references, scrub a legacy job in place
+        // before any provider request. Keep its job ID, range, queue and retry state.
+        const migratedData = migrateLegacySyncJobData(job.data);
+        if (migratedData) await job.updateData(migratedData);
 
         // Validate the current binding before even updating account sync status.
         const apiToken = await resolveSyncJobToken(job.data);

@@ -53,6 +53,8 @@ export class MonobankApiClient {
         'X-Token': this.apiToken,
       },
       timeout: 30000, // 30 seconds
+      // Never forward the custom X-Token header to a redirect destination.
+      maxRedirects: 0,
     });
     // Cache client info for 15 minutes (900 seconds)
     this.cache = new CacheClient<ExternalMonobankClientInfoResponse>({
@@ -143,19 +145,10 @@ export class MonobankApiClient {
       const status = error.response?.status;
       const errorDescription = error.response?.data?.errorDescription;
 
-      // `responseBody` carries whatever Monobank actually returned, which is
-      // the only way to tell a revoked token from an anti-fraud block /
-      // IP block / unknown-body 403.
-      const responseDetails = {
-        status,
-        errorDescription,
-        axiosMessage: error.message,
-        axiosCode: error.code,
-        url: error.config?.url,
-        httpMethod: error.config?.method,
-        responseBody: error.response?.data,
-        responseHeaders: error.response?.headers,
-      };
+      // Classify the raw response locally, but do not forward response data,
+      // URLs, headers, AxiosError.config, or upstream text to logs/Sentry.
+      // Even an upstream error description may echo a credential or account ID.
+      const responseDetails = { status: typeof status === 'number' ? status : undefined };
 
       // Handle specific error cases with proper error types. A revoked/mistyped
       // token and a rate-limit are expected user/provider outcomes surfaced to
@@ -189,25 +182,25 @@ export class MonobankApiClient {
         });
       }
 
-      // `message:` in winston extras gets spread on top of the log record and
-      // would overwrite the message field — raw axios text lives under
-      // `axiosMessage` in the details so the prefix survives.
-      logger.error({ message: `[MonobankApiClient] ${method} failed`, error: error as Error }, responseDetails);
+      const message = t({
+        key: 'bankDataProviders.apiError',
+        variables: { provider: 'Monobank', message: status ? `HTTP ${status}` : 'Request failed' },
+      });
+      // A fresh Error has no Axios request, response, cause, or credential-bearing config.
+      const safeError = new Error(message);
+      logger.error({ message: `[MonobankApiClient] ${method} failed`, error: safeError }, responseDetails);
 
       if (status && status >= 400) {
-        throw new BadRequestError({
-          message:
-            errorDescription ||
-            t({
-              key: 'bankDataProviders.apiError',
-              variables: { provider: 'Monobank', message: error.message },
-            }),
-        });
+        throw new BadRequestError({ message });
       }
+      throw safeError;
     }
 
-    logger.error({ message: `[MonobankApiClient] ${method} unexpected error:`, error: error as Error });
-    throw error;
+    // Unknown errors may also originate in response/cache processing. Do not
+    // serialize them or attach them as a cause to an externally visible error.
+    const safeError = new Error('Monobank request processing failed');
+    logger.error({ message: `[MonobankApiClient] ${method} unexpected error`, error: safeError });
+    throw safeError;
   }
 
   /**

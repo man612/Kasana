@@ -27,7 +27,10 @@ disconnect/rotation during database writes remain release blockers. Do not
 enable the flag on production with real connections until these are resolved.
 
 Legacy payloads and historical Redis snapshots may still contain plaintext.
-No cleanup or deletion is performed by this stage. Inventory retained jobs,
+After opt-in, active legacy jobs are rewritten in place to reference format before
+provider calls, preserving queue name, ID, date range and retry state. The flag
+must remain off during mixed-version deployment. Retained completed/failed jobs,
+never-processed jobs and backup snapshots are not bulk rewritten or deleted. Inventory retained jobs,
 drain safely, evaluate backup retention and rotate potentially exposed tokens
 with the owner. Never copy raw payloads into logs or issue comments.
 
@@ -44,3 +47,8 @@ References:
 - https://docs.bullmq.io/guide/jobs/job-data
 - https://api.monobank.ua/docs/index.html
 - https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
+
+HTTP failures are classified locally and logged using only fixed operation names,
+numeric status and locally constructed errors. Raw Axios errors, upstream bodies,
+headers, paths and reflected error strings are not forwarded. Redirects are disabled
+for the custom credential header. Review request tracing independently.
