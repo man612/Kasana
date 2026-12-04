@@ -207,3 +207,23 @@ The candidate is based on the merged localization update b5e38fd.
 No production behavior or visual change is intended. No new dependency,
 workflow job or warning suppression is introduced. A green prior inventory
 run is not validation of this new removal candidate.
+
+## Verification checkpoint after authentication merge
+
+The [second removal candidate](https://github.com/man612/Kasana/actions/runs/47400388960)
+passed all 20 main jobs, 70 browser tests, both inventory tests, the source/test
+reference guard and CodeQL. Expanded Knip reports 26 unused files (down from
+34 originally), 39 exports, 16 types, two enum members and two configuration
+hints. One hint identifies a redundant explicit entry for the inventory
+test; remove that entry (not the test or its CI invocation) in this revision.
+See [Knip configuration hints](https://knip.dev/reference/configuration-hints).
+Remaining warnings require individual review, not blanket deletion.
+
+The authentication update #89 is merged at e6e2f274. Its
+[npm baseline log](https://github.com/man612/Kasana/actions/runs/47399986819/job/145275514609)
+reports zero known npm advisory matches in both all-dependency and runtime
+scopes at scan time. This is not an assertion that GitHub Security & Quality
+has no open alerts, nor that containers, source or deployed hosts are secure.
+Repository alert triage and real deployment/backup checks remain separate.
+This candidate is realigned with the authentication merge; fresh combined
+CI remains mandatory.
