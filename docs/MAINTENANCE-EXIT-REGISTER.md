@@ -48,6 +48,14 @@ Separate public-release issues remain: #49 infrastructure/privacy, #51 atomic
 signup cap, #45 migration snapshots, #56 release UX gate, and #25 dependency
 triage. Do not confuse a maintenance disposition with public-release approval.
 
+## G2.2a — transaction filter expressions (independent candidate)
+
+Base: 06725ea. Extract existing transfer/refund filter resolution and the duplicate native/reference Money range expressions into the model-free transactions-query/filter-expressions.ts boundary. Retain the explicit nature-list precedence (including empty-list fallback), legacy flags, resolved enum values for the caller's OR branch, exact Sequelize operators, and Money.toCents rounding including zero and reversed ranges. Four focused unit cases cover these contracts. Query assembly, access scope, transaction writes, hooks, ordering and rollback remain unchanged. No local execution; exact-head CI required. This is a partial seam, not G2.2a closure.
+
+Follow-up from 326c415 (Actions 47559384027, 20/20 successful jobs): isolate model-free transfer/refund OR grouping, category fragment, blank/explicit payee, account include/exclude, date-range, tag/tracker ID exclusion merge and note search. Seven focused cases characterize symbol-keyed where shape, coexistence of category/payee/transfer OR branches, empty and overlapping selections, WIB timestamps without normalization, existing exclusion merge order, and note wildcard semantics. Split lookup access scope, all lookup ordering, policy append, refund/payment/attachment SQL, Money bounds, projection, pagination/sort and write hooks remain in place. No local execution; exact-head CI and integration evidence required; no visual/device acceptance.
+
+Follow-up from 70eea68 (Actions 47561999661, 20/20 successful jobs; unit job 145805295589, 3971 passed per handoff): extract the cohesive read-only predicate assembly into find-with-filters-where.ts, injecting the three existing junction lookup adapters from the model rather than importing association models into the builder. The predicate body is text-identical except for the three lookup call targets; retain sequential reads, creator/pre-scoped split behavior, AND/OR nesting, Money, refund/payment/attachment SQL, policy append and import index expression. Six focused tests exercise the actual builder with query-call assertions, mixed filters, blank membership, empty tracker results, pivot bindings and failure propagation. The final findAll, association includes, pagination/sorting, cap probe, write hooks and rollback remain in the model. One async boundary is introduced around read predicate assembly; no lookup parallelization. No local execution; exact-head CI required. Retain write/association boundaries pending dedicated transaction/rollback evidence, not a LOC target.
+
 ## Complete file-candidate triage from #102 expanded Knip
 
 The [#102 diagnostic](https://github.com/man612/Kasana/actions/runs/47476162542/job/145536135202)
@@ -849,3 +857,6 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+
+G2.2a fixture correction: da50d34 Actions 47564997771 failed backend typecheck (job 145814772568, TS2322: mock transactionId string is not the branded RecordId); backend unit job 145814772656 was cancelled, not a test result. Correct the fixture via the canonical generateRandomRecordId helper and derive the Jest mock signature from the actual lookup adapter parameter type. Keep all six cases and their query assertions; no production changes. Fresh exact-head typecheck, unit execution and complete CI required.

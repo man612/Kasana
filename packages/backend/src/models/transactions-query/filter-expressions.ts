@@ -1,6 +1,15 @@
-import { FILTER_OPERATION, SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, TRANSACTION_TYPES } from '@bt/shared/types';
+import {
+  BLANK_FILTER_VALUE,
+  type Cents,
+  FILTER_OPERATION,
+  SORT_DIRECTIONS,
+  TRANSACTION_SORT_FIELD,
+  TRANSACTION_TRANSFER_NATURE,
+  TRANSACTION_TYPES,
+} from '@bt/shared/types';
+import type { Money } from '@common/types/money';
 import { ValidationError } from '@js/errors';
-import { type Order, literal } from 'sequelize';
+import { Op, type Order, literal } from 'sequelize';
 
 import { liveOrExternalTransactionSql } from './deletion-where';
 
@@ -49,6 +58,142 @@ export function buildRefundCondition(filter: FILTER_OPERATION | undefined): Reco
   if (filter === FILTER_OPERATION.exclude) return { refundLinked: false };
   if (filter === FILTER_OPERATION.only) return { refundLinked: true };
   return null;
+}
+
+function buildTransferCondition(filter: FILTER_OPERATION | undefined): Record<string, unknown> | null {
+  if (filter === FILTER_OPERATION.exclude) return { transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer };
+  if (filter === FILTER_OPERATION.only)
+    return { transferNature: { [Op.ne]: TRANSACTION_TRANSFER_NATURE.not_transfer } };
+  return null;
+}
+
+/** Resolve legacy and explicit filters without changing the caller's AND/OR composition. */
+export function resolveTransferRefundFilters({
+  transferFilter,
+  refundFilter,
+  excludeTransfer,
+  excludeRefunds,
+  transferNatures,
+}: {
+  transferFilter?: FILTER_OPERATION;
+  refundFilter?: FILTER_OPERATION;
+  excludeTransfer?: boolean;
+  excludeRefunds?: boolean;
+  transferNatures?: TRANSACTION_TRANSFER_NATURE[];
+}) {
+  // New enum params take priority over legacy booleans
+  const resolvedTransferFilter = transferFilter ?? (excludeTransfer ? FILTER_OPERATION.exclude : undefined);
+  const resolvedRefundFilter = refundFilter ?? (excludeRefunds ? FILTER_OPERATION.exclude : undefined);
+
+  // An explicit nature list fully describes which transferNature values to include,
+  // so it replaces the coarse all/exclude/only condition.
+  const transferCondition = transferNatures?.length
+    ? { transferNature: { [Op.in]: transferNatures } }
+    : buildTransferCondition(resolvedTransferFilter);
+  const refundCondition = buildRefundCondition(resolvedRefundFilter);
+  return { resolvedTransferFilter, resolvedRefundFilter, transferCondition, refundCondition };
+}
+
+/** Convert each supplied Money bound to database cents, including a zero bound. */
+export function buildMoneyRange({ lower, upper }: { lower?: Money; upper?: Money }) {
+  if (lower && upper) return { [Op.between]: [lower.toCents(), upper.toCents()] as [Cents, Cents] };
+  if (lower) return { [Op.gte]: lower.toCents() };
+  if (upper) return { [Op.lte]: upper.toCents() };
+  return null;
+}
+
+/** Keep the special transfer/refund OR under AND so the category OR stays independent. */
+export function buildTransferRefundWhere(input: Parameters<typeof resolveTransferRefundFilters>[0]) {
+  const { resolvedTransferFilter, resolvedRefundFilter, transferCondition, refundCondition } =
+    resolveTransferRefundFilters(input);
+  if (
+    transferCondition &&
+    refundCondition &&
+    resolvedTransferFilter === FILTER_OPERATION.only &&
+    resolvedRefundFilter === FILTER_OPERATION.only
+  ) {
+    return { [Op.and]: [{ [Op.or]: [transferCondition, refundCondition] }] };
+  }
+
+  return { ...transferCondition, ...refundCondition };
+}
+
+/** The caller retains responsibility for the owner-scoped split lookup. */
+export function buildCategoryWhere({
+  categoryIds,
+  transactionIdsWithMatchingSplits,
+}: {
+  categoryIds: string[];
+  transactionIdsWithMatchingSplits: string[];
+}) {
+  if (transactionIdsWithMatchingSplits.length > 0) {
+    return {
+      [Op.or]: [
+        { categoryId: { [Op.in]: categoryIds } },
+        { id: { [Op.in]: transactionIdsWithMatchingSplits } },
+      ],
+    };
+  }
+  return { categoryId: { [Op.in]: categoryIds } };
+}
+
+/** A blank payee selection must not overwrite the top-level category OR. */
+export function buildPayeeFilter({ payeeIds }: { payeeIds?: string[] }) {
+  if (!payeeIds?.length) return {};
+  const realPayeeIds = payeeIds.filter((id) => id !== BLANK_FILTER_VALUE);
+  if (realPayeeIds.length === payeeIds.length) {
+    return { where: { payeeId: { [Op.in]: realPayeeIds } } };
+  }
+  return {
+    andCondition: {
+      [Op.or]: [{ payeeId: null }, ...(realPayeeIds.length ? [{ payeeId: { [Op.in]: realPayeeIds } }] : [])],
+    },
+  };
+}
+
+export function buildAccountWhere({
+  accountIds,
+  excludeAccountIds,
+}: {
+  accountIds?: string[];
+  excludeAccountIds?: string[];
+}) {
+  if (!accountIds?.length && !excludeAccountIds?.length) return {};
+  return {
+    accountId: {
+      ...(accountIds?.length ? { [Op.in]: accountIds } : {}),
+      ...(excludeAccountIds?.length ? { [Op.notIn]: excludeAccountIds } : {}),
+    },
+  };
+}
+
+export function buildDateRange({ startDate, endDate }: { startDate?: string; endDate?: string }) {
+  if (startDate && endDate) return { [Op.between]: [new Date(startDate), new Date(endDate)] as [Date, Date] };
+  if (startDate) return { [Op.gte]: new Date(startDate) };
+  if (endDate) return { [Op.lte]: new Date(endDate) };
+  return null;
+}
+
+/** Called only for nonempty new exclusions; retain the existing inclusion and exclusion semantics. */
+export function mergeTransactionIdExclusions({
+  existing,
+  excludedTransactionIds,
+}: {
+  existing?: Record<symbol, string[]>;
+  excludedTransactionIds: string[];
+}) {
+  const existingExclusions = existing?.[Op.notIn];
+  return {
+    ...existing,
+    [Op.notIn]: existingExclusions
+      ? [...new Set([...existingExclusions, ...excludedTransactionIds])]
+      : excludedTransactionIds,
+  };
+}
+
+export function buildNoteWhere({ noteSearch }: { noteSearch?: string[] }) {
+  if (!noteSearch?.length) return {};
+  return { note: { [Op.or]: noteSearch.map((term) => ({ [Op.iLike]: `%${term}%` })) } };
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
