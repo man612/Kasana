@@ -17,6 +17,7 @@ This index separates maintained instructions from historical evidence. The produ
 | Maintenance and retired tooling | [Repository hygiene](REPOSITORY-HYGIENE.md) |
 | Current maintenance scope and design-system preparation | [Maintenance priorities](MAINTENANCE-PRIORITIES.md), [frontend reachability audit](FRONTEND-MAINTENANCE-AUDIT.md), [design-system readiness handoff](DESIGN-SYSTEM-READINESS.md) |
 | Final cleanup | [Supported locales and development hygiene](FINAL-REPOSITORY-CLEANUP.md) |
+| Financial test maintenance | [Vehicle depreciation reference tests](VEHICLE-DEPRECIATION-REFERENCE-TESTS.md) |
 | CI performance | [CI latency optimization](CI-LATENCY-OPTIMIZATION.md) |
 | Licensing and attribution | [Licensing](../LICENSING.md) |
 | Security reporting | [Security policy](../.github/SECURITY.md) |

@@ -67,6 +67,33 @@ export const PRESET_MULTIPLIERS = {
   fast: 1.3,
 } as const;
 
+/** Resolve an annual rate as a fraction, for both backend valuation and frontend chart sampling. */
+interface ResolveVehicleAnnualRateParams {
+  vehicleClass: VEHICLE_CLASS;
+  preset: DEPRECIATION_PRESET;
+  customAnnualRatePct?: number | null;
+  /** Year index since segment anchor (0 = the first 12 months from anchor). */
+  yearIndex: number;
+}
+
+export function resolveVehicleAnnualRate({ vehicleClass, preset, customAnnualRatePct, yearIndex }: ResolveVehicleAnnualRateParams): number {
+  if (preset === DEPRECIATION_PRESET.custom) {
+    return (customAnnualRatePct ?? 0) / 100;
+  }
+
+  const curve = CLASS_DEFAULT_CURVES[vehicleClass];
+  const basePct = yearIndex < curve.length ? curve[yearIndex]! : TAIL_RATE_PCT;
+
+  const multiplier =
+    preset === DEPRECIATION_PRESET.slow
+      ? PRESET_MULTIPLIERS.slow
+      : preset === DEPRECIATION_PRESET.fast
+        ? PRESET_MULTIPLIERS.fast
+        : PRESET_MULTIPLIERS.average;
+
+  return (basePct * multiplier) / 100;
+}
+
 /** Empty catalogue metadata on existing rows keeps their original class and valuation profile. */
 export const VEHICLE_TYPES = {
   motorcycle: { group: 'motorcycles', vehicleClass: VEHICLE_CLASS.motorcycle },

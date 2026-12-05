@@ -1,3 +1,4 @@
+import { VEHICLE_PARITY_ANCHOR, vehicleDepreciationCases } from '@bt/shared/test-fixtures/vehicle-depreciation';
 import { DEPRECIATION_PRESET, VEHICLE_CLASS } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
@@ -287,5 +288,17 @@ describe('computeVehicleValue', () => {
       expect(result.toNumber()).toBeGreaterThan(26900);
       expect(result.toNumber()).toBeLessThan(27100);
     });
+  });
+});
+
+describe('shared vehicle valuation reference cases', () => {
+  it.each(vehicleDepreciationCases)('$name', ({ months, profile, expected }) => {
+    const result = computeVehicleValue({
+      ...profile,
+      anchorValue: Money.fromDecimal(VEHICLE_PARITY_ANCHOR),
+      anchorDate: new Date(2023, 0, 1),
+      asOf: new Date(2023, months, 1),
+    });
+    expect(result.toNumber()).toBeCloseTo(expected, 5);
   });
 });

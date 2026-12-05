@@ -1,38 +1,10 @@
 import {
-  CLASS_DEFAULT_CURVES,
   DEPRECIATION_PRESET,
-  PRESET_MULTIPLIERS,
-  TAIL_RATE_PCT,
   VEHICLE_CLASS,
+  resolveVehicleAnnualRate,
   type VehicleValuationSegment,
 } from '@bt/shared/types';
 import { addMonths, addYears, differenceInCalendarDays, parseISO } from 'date-fns';
-
-interface ResolveRateParams {
-  vehicleClass: VEHICLE_CLASS;
-  preset: DEPRECIATION_PRESET;
-  customAnnualRatePct?: number | null;
-  /** Year index since segment anchor (0 = the first 12 months from anchor). */
-  yearIndex: number;
-}
-
-function resolveAnnualRate({ vehicleClass, preset, customAnnualRatePct, yearIndex }: ResolveRateParams): number {
-  if (preset === DEPRECIATION_PRESET.custom) {
-    return (customAnnualRatePct ?? 0) / 100;
-  }
-
-  const curve = CLASS_DEFAULT_CURVES[vehicleClass];
-  const basePct = yearIndex < curve.length ? curve[yearIndex]! : TAIL_RATE_PCT;
-
-  const multiplier =
-    preset === DEPRECIATION_PRESET.slow
-      ? PRESET_MULTIPLIERS.slow
-      : preset === DEPRECIATION_PRESET.fast
-        ? PRESET_MULTIPLIERS.fast
-        : PRESET_MULTIPLIERS.average;
-
-  return (basePct * multiplier) / 100;
-}
 
 interface CurveParams {
   vehicleClass: VEHICLE_CLASS;
@@ -86,7 +58,7 @@ function sampleValueAt({
   while (true) {
     const nextAnniversary = addYears(cursor, 1);
     if (asOf >= nextAnniversary) {
-      const rate = resolveAnnualRate({ vehicleClass, preset, customAnnualRatePct, yearIndex });
+      const rate = resolveVehicleAnnualRate({ vehicleClass, preset, customAnnualRatePct, yearIndex });
       value = straightLine ? anchorValue * Math.max(0, 1 - annualFraction * (yearIndex + 1)) : value * (1 - rate);
       if (value < floor) return floor;
       cursor = nextAnniversary;
@@ -97,7 +69,7 @@ function sampleValueAt({
     const daysInYear = differenceInCalendarDays(nextAnniversary, cursor);
     const partialDays = differenceInCalendarDays(asOf, cursor);
     if (partialDays > 0 && daysInYear > 0) {
-      const rate = resolveAnnualRate({ vehicleClass, preset, customAnnualRatePct, yearIndex });
+      const rate = resolveVehicleAnnualRate({ vehicleClass, preset, customAnnualRatePct, yearIndex });
       const proratedRate = rate * (partialDays / daysInYear);
       value = straightLine
         ? anchorValue * Math.max(0, 1 - annualFraction * (yearIndex + partialDays / daysInYear))

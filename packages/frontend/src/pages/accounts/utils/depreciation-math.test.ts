@@ -1,3 +1,4 @@
+import { VEHICLE_PARITY_ANCHOR, vehicleDepreciationCases } from '@bt/shared/test-fixtures/vehicle-depreciation';
 import { DEPRECIATION_PRESET, VEHICLE_CLASS } from '@bt/shared/types';
 import { addMonths, addYears } from 'date-fns';
 import { describe, expect, it } from 'vitest';
@@ -278,38 +279,18 @@ describe('getSalvageFloorValue', () => {
   });
 });
 
-// Backend parity guard: ensures the frontend timeline never drifts from the
-// authoritative backend math (`computeVehicleValue`).
-//
-// Skipped because the backend service depends on `@common/types/money` (a
-// backend-only path alias) and `big.js`, neither of which is reachable from
-// the frontend Vitest setup without invasive config. Re-enable if/when the
-// pure-math portion is extracted into the shared package.
-describe.skip('backend parity (computeVehicleValue)', () => {
-  it('FE timeline value at month 18 matches BE computeVehicleValue within 0.5%', async () => {
-    // Intentionally left as skipped scaffold — see describe.skip note above.
-    // const { computeVehicleValue } = await import(
-    //   '../../../../../backend/src/services/vehicles/compute-vehicle-value'
-    // );
-    // const { Money } = await import('../../../../../backend/src/common/types/money');
-    //
-    // const asOf = addMonths(purchaseDate, 18);
-    // const beValue = computeVehicleValue({
-    //   anchorValue: Money.fromDecimal(purchaseValue),
-    //   anchorDate: purchaseDate,
-    //   asOf,
-    //   vehicleClass: VEHICLE_CLASS.sedan,
-    //   preset: DEPRECIATION_PRESET.average,
-    //   salvageFloorPct: 10,
-    // }).toNumber();
-    //
-    // const timeline = buildDepreciationTimeline({
-    //   ...baseParams,
-    //   purchase: { value: purchaseValue, date: purchaseDate },
-    //   monthsHorizon: 24,
-    // });
-    // const feValue = timeline[18]!.value;
-    //
-    // expect(Math.abs(feValue - beValue) / beValue).toBeLessThan(0.005);
+// Both test suites exercise their own actual implementation against the same
+// independent reference cases. No backend-only Money or alias import in Vitest.
+describe('shared vehicle valuation reference cases', () => {
+  it.each(vehicleDepreciationCases)('$name', ({ months, profile, expected }) => {
+    const anchorDate = new Date(2023, 0, 1);
+    const timeline = buildDepreciationTimeline({
+      ...profile,
+      purchase: { value: VEHICLE_PARITY_ANCHOR, date: anchorDate },
+      monthsHorizon: months,
+    });
+    const point = timeline.at(-1)!;
+    expect(point.date.getTime()).toBe(new Date(2023, months, 1).getTime());
+    expect(point.value).toBeCloseTo(expected, 5);
   });
 });
