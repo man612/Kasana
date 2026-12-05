@@ -20,6 +20,7 @@ export const buildFormFingerprint = ({
     accountId: form.account?.id,
     toAccountId: form.toAccount?.id,
     toPortfolioId: form.toPortfolio?.id,
+    portfolioCashAlreadyReflected: form.toPortfolio != null && form.portfolioCashAlreadyReflected === true,
     targetAmount: form.targetAmount,
     categoryId: form.category?.id,
     time: form.time?.getTime(),
