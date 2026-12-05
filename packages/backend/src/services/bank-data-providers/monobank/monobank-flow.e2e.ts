@@ -2,14 +2,22 @@ import { ACCOUNT_STATUSES, API_ERROR_CODES, API_RESPONSE_STATUS, BANK_PROVIDER_T
 import { NONEXISTENT_ID, generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { Money } from '@common/types/money';
 import { t } from '@i18n/index';
-import { describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
+import { logger } from '@js/utils/logger';
 import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import Currencies from '@models/currencies.model';
 import Transactions from '@models/transactions.model';
 import { redisClient } from '@root/redis-client';
-import { handleCompletedBatch } from '@root/services/bank-data-providers/monobank/transaction-sync-queue';
+import { MonobankApiClient } from '@root/services/bank-data-providers/monobank/api-client';
+import {
+  countUnfinishedMonobankJobsForUser,
+  getActiveJobsForUser,
+  getJobGroupProgress,
+  handleCompletedBatch,
+  queueTransactionSync,
+} from '@root/services/bank-data-providers/monobank/transaction-sync-queue';
 import {
   REDIS_KEYS,
   SyncStatus,
@@ -23,7 +31,9 @@ import {
   VALID_MONOBANK_TOKEN,
   getMonobankTransactionsMock,
 } from '@tests/mocks/monobank/mock-api';
-import { Job } from 'bullmq';
+import { getMockedClientData } from '@tests/mocks/monobank/data';
+import { Job, Queue } from 'bullmq';
+import crypto from 'crypto';
 import { HttpResponse, http } from 'msw';
 import { Op } from 'sequelize';
 
@@ -32,6 +42,69 @@ import { Op } from 'sequelize';
  * Tests the complete flow from connection to account sync
  */
 describe('Monobank Data Provider E2E', () => {
+  const originalReferenceMode = process.env.MONOBANK_REFERENCE_JOBS;
+
+  beforeAll(() => {
+    process.env.MONOBANK_REFERENCE_JOBS = 'true';
+  });
+
+  afterAll(() => {
+    if (originalReferenceMode === undefined) delete process.env.MONOBANK_REFERENCE_JOBS;
+    else process.env.MONOBANK_REFERENCE_JOBS = originalReferenceMode;
+  });
+
+  it('counts prioritized pending jobs and reports waiting without confusing them with active jobs', async () => {
+    // A dedicated synthetic lane is paused before enqueueing, so no worker
+    // attempts to resolve the intentionally non-existent account.
+    const apiToken = 'synthetic-inventory-token';
+    const hash = crypto.createHash('sha256').update(apiToken).digest('hex').slice(0, 16);
+    const base = process.env.JEST_WORKER_ID
+      ? `monobank-transaction-sync-worker-${process.env.JEST_WORKER_ID}`
+      : 'monobank-transaction-sync';
+    const queue = new Queue(`${base}_${hash}`, {
+      connection: { host: process.env.APPLICATION_REDIS_HOST },
+    });
+    const userId = 7777777;
+    const accountId = generateRandomRecordId();
+    const connectionId = generateRandomRecordId();
+    let jobGroupId: string | undefined;
+
+    try {
+      await queue.pause();
+      const result = await queueTransactionSync({
+        userId,
+        accountId,
+        connectionId,
+        externalAccountId: 'synthetic-inventory-account',
+        apiToken,
+        from: new Date('2024-01-01T00:00:00.000Z'),
+        to: new Date('2024-01-02T00:00:00.000Z'),
+        priority: 1,
+      });
+      jobGroupId = result.jobGroupId;
+      expect(await queue.getJobState(`${jobGroupId}-0`)).toBe('prioritized');
+      expect(await countUnfinishedMonobankJobsForUser({ userId })).toBe(1);
+      expect(await getJobGroupProgress({ userId, jobGroupId })).toMatchObject({
+        totalBatches: 1,
+        waitingBatches: 1,
+        activeBatches: 0,
+        status: 'waiting',
+      });
+      expect(await getActiveJobsForUser(userId)).toEqual([
+        { jobGroupId, accountId, connectionId, status: 'waiting' },
+      ]);
+      expect(await getJobGroupProgress({ userId, jobGroupId: String(userId) })).toMatchObject({ totalBatches: 0 });
+      expect(await getActiveJobsForUser(userId + 1)).toEqual([]);
+      const stored = await queue.getJob(`${jobGroupId}-0`);
+      expect(stored?.data).not.toHaveProperty('apiToken');
+      expect(stored?.data.credentialFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    } finally {
+      if (jobGroupId) await queue.remove(`${jobGroupId}-0`);
+      await queue.resume();
+      await queue.close();
+    }
+  });
+
   describe('Complete connection flow', () => {
     it('should complete the full flow: list providers -> connect -> list connections -> list external accounts -> connect accounts -> get details', async () => {
       // Step 1: Fetch supported providers
@@ -1200,7 +1273,91 @@ describe('Monobank Data Provider E2E', () => {
     });
   });
 
+  describe('Provider credential identity', () => {
+    it('connects with a single fresh client-info request', async () => {
+      let requests = 0;
+      global.mswMockServer.use(
+        http.get(MONOBANK_URLS_MOCK.clientInfo, () => {
+          requests++;
+          if (requests > 1) return new HttpResponse(null, { status: 429 });
+          return HttpResponse.json(getMockedClientData());
+        }),
+      );
+      const result = await helpers.bankDataProviders.connectProvider({
+        providerType: BANK_PROVIDER_TYPE.MONOBANK,
+        credentials: { apiToken: VALID_MONOBANK_TOKEN },
+        raw: true,
+      });
+      expect(result.connectionId).toBeDefined();
+      expect(requests).toBe(1);
+    });
+
+    it('rejects another bank customer without changing encrypted credentials or identity', async () => {
+      const { connectionId } = await helpers.bankDataProviders.connectProvider({
+        providerType: BANK_PROVIDER_TYPE.MONOBANK,
+        credentials: { apiToken: VALID_MONOBANK_TOKEN },
+        raw: true,
+      });
+      const original = await BankDataProviderConnections.findByPk(connectionId);
+      global.mswMockServer.use(
+        http.get(MONOBANK_URLS_MOCK.clientInfo, () =>
+          HttpResponse.json({ ...getMockedClientData(), clientId: 'different-synthetic-client' }),
+        ),
+      );
+      const response = await helpers.makeRequest({
+        method: 'patch',
+        url: `/bank-data-providers/connections/${connectionId}`,
+        payload: { credentials: { apiToken: 'synthetic-other-client-token' } },
+      });
+      expect(response.status).toBe(422);
+      const current = await BankDataProviderConnections.findByPk(connectionId);
+      expect(current?.credentials === original?.credentials).toBe(true);
+      expect(current?.metadata).toEqual(original?.metadata);
+      expect(current?.isActive).toBe(true);
+    });
+
+    it('accepts a replacement token for the same verified bank customer', async () => {
+      const { connectionId } = await helpers.bankDataProviders.connectProvider({
+        providerType: BANK_PROVIDER_TYPE.MONOBANK,
+        credentials: { apiToken: VALID_MONOBANK_TOKEN },
+        raw: true,
+      });
+      const replacement = 'synthetic-same-client-token';
+      const response = await helpers.makeRequest({
+        method: 'patch',
+        url: `/bank-data-providers/connections/${connectionId}`,
+        payload: { credentials: { apiToken: replacement } },
+      });
+      expect(response.status).toBeGreaterThanOrEqual(200);
+      expect(response.status).toBeLessThan(300);
+      const current = await BankDataProviderConnections.findByPk(connectionId);
+      expect(current?.getDecryptedCredentials().apiToken === replacement).toBe(true);
+      expect(current?.isActive).toBe(true);
+    });
+  });
+
   describe('Provider outage vs. invalid credentials', () => {
+    it('does not expose credential-bearing upstream error text to logs or the caller', async () => {
+      const marker = 'synthetic-reflected-secret';
+      const errorSpy = jest.spyOn(logger, 'error');
+      try {
+        global.mswMockServer.use(
+          http.get(MONOBANK_URLS_MOCK.clientInfo, () =>
+            HttpResponse.json({ errorDescription: marker }, { status: 503, headers: { 'X-Token': marker } }),
+          ),
+        );
+        const client = new MonobankApiClient(marker);
+        const error = await client.getClientInfo({ bypassCache: true }).catch((err: unknown) => err);
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).not.toContain(marker);
+        expect(errorSpy).toHaveBeenCalled();
+        expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(marker);
+        expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('X-Token');
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
     it('connect: should not treat a provider 5xx as invalid credentials', async () => {
       global.mswMockServer.use(
         http.get(MONOBANK_URLS_MOCK.clientInfo, () => {
