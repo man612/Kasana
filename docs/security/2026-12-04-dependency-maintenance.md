@@ -99,3 +99,39 @@ selected-floor checker is not a full security clearance. Reassess with
 upstream releases and a separately tested migration (database startup
 and migrations, Excel export, Jest, production-only audit) before public
 release. Do not add user-controlled glob patterns or roots.
+
+### Repository CI follow-up
+
+At baseline [d715d48](https://github.com/man612/Kasana/tree/d715d48cc96d46fd11c844394c38261943046f69),
+the lockfile still contains two modern 14.0.6 entries (Sentry and
+js-beautify) and two legacy entries (7.2.3 and 7.2.0). Both legacy
+entries are non-dev in the lockfile; Jest's use alone does not make
+the production ExcelJS and Sequelize TypeScript paths dev-only.
+The production Dockerfile prunes dev dependencies but retains these
+runtime consumers.
+
+Rechecked the upstream [7.2.3 ignore implementation](https://github.com/isaacs/node-glob/blob/v7.2.3/common.js)
+and [7.2.0 implementation](https://github.com/isaacs/node-glob/blob/v7.2.0/common.js).
+Both create matchers from supplied patterns directly, not from the
+modern interpolated root string. The upstream advisory's broad
+version range is retained; this source difference is not an exemption.
+The [Sequelize TypeScript model resolver](https://github.com/sequelize/sequelize-typescript/blob/v2.1.6/src/sequelize/sequelize/sequelize-service.ts)
+only invokes glob for string model paths; the application's model
+registry uses explicit classes. The XLSX writer uses in-memory streams
+rather than directory expansion. Official [ExcelJS releases](https://github.com/exceljs/exceljs/releases)
+and [Sequelize TypeScript npm metadata](https://www.npmjs.com/package/sequelize-typescript)
+still show the installed parent releases; the [glob changelog](https://github.com/isaacs/node-glob/blob/main/changelog.md)
+documents a significant API rewrite, so an unrestricted major override
+is not a safe compatibility assumption.
+
+Add scripts/glob-advisory.test.mjs to the existing Prepare local deps
+runtime tests: verify installed modern versions match the lockfile and
+exercise both ordinary and brace-containing temporary directories,
+with relative and absolute ignores. Instrument legacy entrypoints in
+an isolated test process, prove the instrumentation with a positive
+control, and check explicit Sequelize model registration plus an
+in-memory streaming XLSX roundtrip. These are representative dependency
+paths, not exhaustive reachability or proof of production immunity.
+No real user files, database connection or dependency changes.
+CI must execute the new tests; no local run claimed.
+Alert #65 remains unresolved and must not be dismissed on this basis.

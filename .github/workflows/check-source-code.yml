@@ -50,7 +50,7 @@ jobs:
       - name: Verify trial packaging contract
         run: bash self-hosting/tests/package-instabox-image.test.sh
       - name: Verify installation failure modes
-        run: node --test scripts/dependency-installation.test.mjs scripts/runtime-advisories.test.mjs
+        run: node --test scripts/dependency-installation.test.mjs scripts/runtime-advisories.test.mjs scripts/glob-advisory.test.mjs
 
   local-script-checks:
     name: Local PowerShell scripts
