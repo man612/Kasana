@@ -76,7 +76,12 @@ interface ResolveVehicleAnnualRateParams {
   yearIndex: number;
 }
 
-export function resolveVehicleAnnualRate({ vehicleClass, preset, customAnnualRatePct, yearIndex }: ResolveVehicleAnnualRateParams): number {
+export function resolveVehicleAnnualRate({
+  vehicleClass,
+  preset,
+  customAnnualRatePct,
+  yearIndex,
+}: ResolveVehicleAnnualRateParams): number {
   if (preset === DEPRECIATION_PRESET.custom) {
     return (customAnnualRatePct ?? 0) / 100;
   }
