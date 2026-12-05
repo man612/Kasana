@@ -12,7 +12,7 @@ Recommended repository topics: `personal-finance`, `budgeting`, `expense-tracker
 
 ## Brand assets
 
-The root README displays `packages/frontend/public/web-app-manifest-192x192.png`. The actual source of the current logo is `packages/frontend/assets/app-icon-source.png`, not the retired upstream generator. Recreate browser/Apple/PWA sizes together via [BRANDING.md](BRANDING.md). The default accent is purple, but users can choose other themes.
+The root README displays `packages/frontend/public/web-app-manifest-192x192.png`. The actual source of the current logo is `packages/frontend/assets/app-icon-source.png`, not the retired upstream generator. Recreate browser/Apple/PWA sizes together via [BRANDING.md](BRANDING.md). The current runtime fallback accent is blue; purple and green remain available user preferences. This describes existing behavior, not the future design-system decision.
 
 Do not use old M-shaped MoneyMatter or K-shaped Kasana icons for current Lajur. surfaces. Historical source attribution does not require preserving an unrelated visual identity as the current logo.
 

@@ -286,7 +286,7 @@ export function getCellLabels({
   }
 }
 
-export interface ParsedDateInput {
+interface ParsedDateInput {
   periodType: DateSelectorPeriodType;
   filterMode: DateSelectorFilterMode;
   start: CellId;

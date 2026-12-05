@@ -3,7 +3,7 @@ import { type MaybeRefOrGetter, computed, toValue } from 'vue';
 
 import type { GroupRowData } from './transaction-group-record.vue';
 
-export type DisplayItem = TransactionModel | GroupRowData;
+type DisplayItem = TransactionModel | GroupRowData;
 
 export function isGroupRow(item: DisplayItem): item is GroupRowData {
   return 'type' in item && item.type === 'group';

@@ -42,6 +42,6 @@ export function availableTagSuggestions(existing: readonly string[], search: str
 }
 
 /** Core account tags are always available. User-created recommendations remain removable. */
-export const CORE_TAG_NAMES = ['Keinginan', 'Kebutuhan', 'Prioritas'] as const;
+const CORE_TAG_NAMES = ['Keinginan', 'Kebutuhan', 'Prioritas'] as const;
 export const isCoreTagName = (name: string): boolean =>
   CORE_TAG_NAMES.some((item) => item.toLocaleLowerCase('id-ID') === name.trim().toLocaleLowerCase('id-ID'));
