@@ -394,11 +394,14 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
 
       const prices = [{ price: 100, date: testDateStr, currency: 'USD' }];
 
-      // First upload
-      await helpers.bulkUploadSecurityPrices({
-        payload: { searchResult, prices },
+      // Override must also correctly count a brand-new row.
+      const firstResponse = await helpers.bulkUploadSecurityPrices({
+        payload: { searchResult, prices, override: true },
         raw: true,
       });
+      expect(firstResponse.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+      const original = await SecurityPricing.findOne({ where: { source: 'manual-upload' } });
+      expect(original).not.toBeNull();
 
       // Second upload with override
       const secondResponse = await helpers.bulkUploadSecurityPrices({
@@ -420,6 +423,34 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
 
       expect(securityPrices).toHaveLength(1);
       expect(Number(securityPrices[0]!.priceClose)).toBe(200);
+      expect(securityPrices[0]!.id).toBe(original!.id);
+      expect(securityPrices[0]!.createdAt).toEqual(original!.createdAt);
+    });
+
+    it('counts repeated dates in override mode and keeps the existing last-write behavior', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTOVERRIDEINFILE',
+        name: 'Test Repeated Override Date',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const response = await helpers.bulkUploadSecurityPrices({
+        payload: {
+          searchResult,
+          override: true,
+          prices: [
+            { date, price: 100, currency: 'USD' },
+            { date, price: 200, currency: 'USD' },
+          ],
+        },
+        raw: true,
+      });
+      expect(response.summary).toEqual({ inserted: 1, duplicates: 1, filtered: 0 });
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      const rows = await SecurityPricing.findAll({ where: { securityId: security!.id } });
+      expect(rows).toHaveLength(1);
+      expect(Number(rows[0]!.priceClose)).toBe(200);
     });
 
     it('filters dates strictly outside the available rate range while retaining both inclusive boundaries', async () => {
