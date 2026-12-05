@@ -9,10 +9,10 @@ export const ACCENT_OPTIONS = [
 
 export type AccentTheme = AccentThemePreference;
 const DEFAULT_ACCENT: AccentTheme = 'blue';
-const _accentTheme = ref<AccentTheme>(DEFAULT_ACCENT);
+const mutableAccentTheme = ref<AccentTheme>(DEFAULT_ACCENT);
 let activeUserId: number | null = null;
 
-export const accentTheme = readonly(_accentTheme);
+export const accentTheme = readonly(mutableAccentTheme);
 
 export function normalizeAccentTheme(value: string | null | undefined): AccentTheme {
   return ACCENT_OPTIONS.find((option) => option.value === value)?.value ?? DEFAULT_ACCENT;
@@ -27,7 +27,7 @@ function applyAccent(value: AccentTheme): void {
 const keyForUser = (userId: number): string => 'kasana-accent:user:' + userId;
 
 export function setAccentTheme(value: AccentTheme): void {
-  _accentTheme.value = value;
+  mutableAccentTheme.value = value;
   applyAccent(value);
   if (activeUserId === null) return;
   try {
@@ -55,7 +55,7 @@ export function identifyAccentThemeForUser({
     }
   }
   const value = normalizeAccentTheme(userId === null ? null : (serverPreference ?? localPreference));
-  _accentTheme.value = value;
+  mutableAccentTheme.value = value;
   applyAccent(value);
   if (userId !== null && serverPreference) {
     try {

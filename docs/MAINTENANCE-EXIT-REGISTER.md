@@ -226,3 +226,49 @@ cascade when reviewing those; don't split mechanically for a metric.
 CI critical-path measurement (#103 candidate run 47477814771): elapsed 7m35s, disposable browser smoke 7.52m, longest backend shard 6.23m, frontend tests 3.05m, backend unit tests 2.25m, dependency cache preparation 0.40m. Jobs already run concurrently. Preserve checks; investigate disposable stack startup and shard balance rather than remove short lint/typecheck jobs. No workflow change made. Initial full candidate typecheck caught a locale-specific translation fixture type mismatch; replaced fixture with the actual useI18n context and the repeated whole-frontend typecheck passed.
 
 Final local preflight: whole frontend typecheck passed, 933 regression tests passed across 55 active files (33 legacy cases still skipped), targeted lint passed on all 13 changed source/test files. The initial full candidate run caught a test fixture type issue before push; the final mounted test passed. No browser/device or backend suite claimed locally.
+
+## Budget domain and lint hygiene batch after #104
+
+Baseline [b842757](https://github.com/man612/Kasana/tree/b84275770bda1327f2cb3e2a00f130012b425e12)
+contains merged #104. Its candidate CI passed 20 jobs and documentation;
+frontend unit tests reported 4,510 passed / 33 legacy skipped.
+The budget helper file previously contained 1,143 lines. Keep its stable
+feature entry point (six lines, five re-exports), preserving all existing
+imports, and separate the implementation by responsibility:
+
+| Implementation | Lines | Matching regression file | Cases |
+| --- | ---: | --- | ---: |
+| helpers/plan.ts | 230 | plan.test.ts | 36 |
+| helpers/assignment.ts | 92 | assignment.test.ts | 24 |
+| helpers/reporting.ts | 325 | reporting.test.ts | 56 |
+| helpers/goals.ts | 434 | goals.test.ts | 43 |
+| helpers/layout.ts | 77 | layout.test.ts | 7 |
+
+The former 1,629-line helpers.test.ts was moved into the five test files.
+All 42 describe suites, 166 test cases and the one top-level fixture
+are preserved. The TypeScript parser/scanner compared the multisets of
+non-import/non-re-export top-level statement tokens before and after
+formatting: 90 identical production statements and 43 identical test
+statements. This is strong evidence that formulas, literals and assertions
+were moved rather than rewritten; it is not proof of full runtime
+equivalence. Typecheck and regression execution verify module resolution.
+No additional budget behavior, new financial formulas, or visual decisions.
+
+Seven preexisting frontend oxlint warnings were resolved: private theme
+state names (three), legacy literal debug/test property access (three),
+and shadowed browser-test variable (one). Keep the externally visible
+debug/test property names, dev-only guard and browser-test behavior.
+No rule changes or suppressions. The full frontend lint command on 2,002
+files reported zero warnings and zero errors. Initial and split-suite
+regression runs both passed all 213 cases, including all 166 budget
+helper cases, accent settings, base-currency-change status and other
+budget composables. Existing 33 legacy transaction and backend skips
+are unaffected. Backend dependencies are absent in this frontend-only
+checkout; do not claim backend or live browser testing locally.
+
+The budget module and test file size findings are dispositioned; the
+larger file review, provider retirement, glob #65, backend skipped
+suites and CSS/design foundations remain open. No CI weakening, package
+change, production deployment or design system change.
+
+Final whole-frontend vue-tsc passed after the test split. The first test-split precondition counted 41 instead of 42 suites and stopped before writing any files; after correcting the count, the token equivalence and all 166 budget cases passed. No tests were dropped.

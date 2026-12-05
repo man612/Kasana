@@ -15,11 +15,11 @@ export enum ThemePreference {
   system = 'system',
 }
 
-const _currentTheme = ref<Themes>(Themes.dark);
-const _themePreference = ref<ThemePreference>(ThemePreference.system);
+const mutableCurrentTheme = ref<Themes>(Themes.dark);
+const mutableThemePreference = ref<ThemePreference>(ThemePreference.system);
 
-export const currentTheme = readonly(_currentTheme);
-export const themePreference = readonly(_themePreference);
+export const currentTheme = readonly(mutableCurrentTheme);
+export const themePreference = readonly(mutableThemePreference);
 
 const darkMediaQuery: MediaQueryList | null =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -36,7 +36,7 @@ const resolveTheme = (pref: ThemePreference): Themes => {
 };
 
 const applyTheme = (theme: Themes) => {
-  _currentTheme.value = theme;
+  mutableCurrentTheme.value = theme;
   document.documentElement.classList.remove(Themes.dark, Themes.light);
   document.documentElement.classList.add(theme);
 };
@@ -63,7 +63,7 @@ const writeStoredPreference = (pref: ThemePreference): void => {
 };
 
 export const setThemePreference = (pref: ThemePreference) => {
-  _themePreference.value = pref;
+  mutableThemePreference.value = pref;
   writeStoredPreference(pref);
   applyTheme(resolveTheme(pref));
 };
@@ -86,14 +86,14 @@ export const identifyColorThemeForUser = ({
   }
   const candidate = serverPreference ?? cached;
   const preference = isValidPreference(candidate) ? candidate : ThemePreference.system;
-  _themePreference.value = preference;
+  mutableThemePreference.value = preference;
   applyTheme(resolveTheme(preference));
   // A response with no preference must not overwrite the previous device cache.
   if (serverPreference || cached || userId === null) writeStoredPreference(preference);
 };
 
 const onSystemPreferenceChange = () => {
-  if (_themePreference.value === ThemePreference.system) {
+  if (mutableThemePreference.value === ThemePreference.system) {
     applyTheme(resolveTheme(ThemePreference.system));
   }
 };
@@ -106,7 +106,7 @@ export const identifyCurrentTheme = () => {
     console.warn(`[color-theme] Ignoring invalid stored preference: ${stored}`);
   }
   const pref = isValidPreference(stored) ? stored : ThemePreference.system;
-  _themePreference.value = pref;
+  mutableThemePreference.value = pref;
   applyTheme(resolveTheme(pref));
 
   if (darkMediaQuery && !systemListenerAttached) {

@@ -82,7 +82,7 @@ if (import.meta.env.DEV) {
     liveFailure.value = null;
     status.value = next;
   };
-  (window as unknown as { __baseCurrencyOverlay?: unknown }).__baseCurrencyOverlay = {
+  (window as unknown as { __baseCurrencyOverlay?: unknown })['__baseCurrencyOverlay'] = {
     play(intervalMs = 1500) {
       let i = 0;
       setMockStatus({ state: 'running', jobId: 'dev-mock', step: DEV_STEPS[i] });

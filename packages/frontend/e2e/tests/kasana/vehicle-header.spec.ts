@@ -124,7 +124,7 @@ test.describe('Vehicle header responsive geometry', () => {
           // Never modify application events; retain original user interactions.
           await page.addInitScript(() => {
             const events: string[] = [];
-            (window as Window & { __lajurVehicleDialogEvents?: string[] }).__lajurVehicleDialogEvents = events;
+            (window as Window & { __lajurVehicleDialogEvents?: string[] })['__lajurVehicleDialogEvents'] = events;
             const record = (event: Event) => {
               const target = event.target instanceof Element ? event.target.closest('button') : null;
               if (!target) return;
@@ -318,7 +318,7 @@ test.describe('Vehicle header responsive geometry', () => {
                 } else await page.keyboard.press('Escape');
                 await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0);
                 const dialogEvents = await page.evaluate(
-                  () => (window as Window & { __lajurVehicleDialogEvents?: string[] }).__lajurVehicleDialogEvents ?? [],
+                  () => (window as Window & { __lajurVehicleDialogEvents?: string[] })['__lajurVehicleDialogEvents'] ?? [],
                 );
                 expect(
                   unexpectedDeletePhases,
