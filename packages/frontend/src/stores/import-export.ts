@@ -40,6 +40,7 @@ import {
 import { type ColumnMapping, buildInitialColumnMapping } from '@/pages/import-export/utils/build-initial-mapping';
 import { toColumnMappingConfig } from '@/pages/import-export/utils/column-mapping-config';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
+import { useCsvImportReview } from '@/pages/import-export/composables/use-csv-import-review';
 import { useCsvMappingDecisions } from '@/pages/import-export/composables/use-csv-mapping-decisions';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
@@ -421,25 +422,19 @@ export const useImportExportStore = defineStore('importExport', () => {
 
   // ---- Other getters ----
 
-  const rowsToImport = computed(() => {
-    // Get indices of duplicates that user hasn't unmarked (will be skipped)
-    const duplicateIndicesToSkip = new Set(
-      duplicates.value.filter((d) => !unmarkedDuplicateIndices.value.has(d.rowIndex)).map((d) => d.rowIndex),
-    );
-    const skippedAccounts = new Set(skippedAccountNames.value);
-
-    return validRows.value.filter(
-      (row) => !duplicateIndicesToSkip.has(row.rowIndex) && !skippedAccounts.has(row.accountName),
-    );
+  const { importSummary, buildExecutionSelection } = useCsvImportReview({
+    totalRows,
+    validRows,
+    invalidRows,
+    duplicates,
+    unmarkedDuplicateIndices,
+    skippedAccountNames,
+    columnMapping,
+    categoryMapping,
+    tagMapping,
+    visibleCategoriesToResolve,
+    visibleTagsToResolve,
   });
-
-  const importSummary = computed(() => ({
-    totalRows: totalRows.value,
-    validRows: validRows.value.length,
-    invalidRows: invalidRows.value.length,
-    duplicates: duplicates.value.length - unmarkedDuplicateIndices.value.size,
-    willImport: rowsToImport.value.length,
-  }));
 
   // ---- Async actions ----
 
@@ -570,26 +565,7 @@ export const useImportExportStore = defineStore('importExport', () => {
       return;
     }
 
-    // Calculate which duplicates should be skipped
-    const skipDuplicateIndices = duplicates.value
-      .filter((d) => !unmarkedDuplicateIndices.value.has(d.rowIndex))
-      .map((d) => d.rowIndex);
-
-    // Stored decisions for categories and tags hidden by an account skip must not
-    // reach the backend: it would create entities no imported row references.
-    const visibleCategories = new Set(visibleCategoriesToResolve.value);
-    const categoryMappingPayload = Object.fromEntries(
-      Object.entries(categoryMapping.value).filter(([name]) => visibleCategories.has(name)),
-    );
-
-    // Only send tagMapping when a tags column is actually mapped. When the user
-    // deselects the tags column, tagMapping may still hold stale entries; sending
-    // them would make the backend create tags the user opted out of. The backend
-    // treats an omitted tagMapping as "no tags" (see execute-import service).
-    const visibleTags = new Set(visibleTagsToResolve.value);
-    const tagMappingPayload = columnMapping.value.tags
-      ? Object.fromEntries(Object.entries(tagMapping.value).filter(([name]) => visibleTags.has(name)))
-      : undefined;
+    const { skipDuplicateIndices, categoryMappingPayload, tagMappingPayload } = buildExecutionSelection();
 
     isEnqueuing.value = true;
     let response: Awaited<ReturnType<typeof executeImportApi>>;

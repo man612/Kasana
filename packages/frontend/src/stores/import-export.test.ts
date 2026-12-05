@@ -102,6 +102,7 @@ vi.mock('@/composable/data-queries/user-settings', () => ({
 import * as apiModule from '@/api/import-export';
 import {
   AccountOptionValue,
+  asCents,
   type CategoryMappingPreset,
   CategoryOptionValue,
   type CsvImportSummary,
@@ -1031,6 +1032,99 @@ describe('useImportExportStore – skipped accounts', () => {
     expect(store.importSummary.willImport).toBe(1);
     // The parse-level counters describe the file, not the user's skip choices.
     expect(store.importSummary.validRows).toBe(3);
+  });
+
+  it('keeps review counts and execute skip indices aligned across duplicate toggles and account skips', async () => {
+    mockExecuteImportApi.mockResolvedValue(EXECUTE_RESPONSE);
+    const store = useImportExportStore();
+    seedAccountAndCategoryColumns(store);
+    store.totalRows = 5;
+    const makeRow = (rowIndex: number, accountName: string): ParsedTransactionRow => ({
+      rowIndex,
+      accountName,
+      date: '2026-01-01T00:00:00.000Z',
+      amount: asCents(12345),
+      description: 'fixture',
+      currencyCode: 'IDR',
+      transactionType: 'expense',
+    });
+    store.validRows = [
+      makeRow(2, 'Checking'),
+      makeRow(5, 'Checking'),
+      makeRow(8, 'Savings'),
+      makeRow(11, 'Savings'),
+    ];
+    store.invalidRows = [{ rowIndex: 14, errors: ['invalid'], rawData: {} }];
+    store.duplicates = [store.validRows[1]!, store.validRows[2]!].map((row) => ({
+      rowIndex: row.rowIndex,
+      importedTransaction: row,
+      existingTransaction: {
+        id: 'existing-' + row.rowIndex,
+        date: row.date,
+        amount: row.amount,
+        note: row.description,
+        accountId: 'acc-1',
+      },
+      matchType: 'exact',
+      confidence: 100,
+    }));
+    store.accountMapping = { Savings: { action: 'skip' } };
+    expect(store.importSummary).toEqual({ totalRows: 5, validRows: 4, invalidRows: 1, duplicates: 2, willImport: 1 });
+
+    store.toggleDuplicateUnmark(5);
+    expect(store.importSummary).toEqual({ totalRows: 5, validRows: 4, invalidRows: 1, duplicates: 1, willImport: 2 });
+    await store.executeImport({ skipUnpriceableIndices: [14] });
+    expect(mockExecuteImportApi).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        skipDuplicateIndices: [8],
+        skipUnpriceableIndices: [14],
+        accountMapping: { Savings: { action: 'skip' } },
+        fileContent: store.fileContent,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    );
+    expect(mockExecuteImportApi.mock.calls[0]![0]).not.toHaveProperty('validRows');
+    expect(store.validRows.map((row) => row.rowIndex)).toEqual([2, 5, 8, 11]);
+    expect(store.duplicates.map((row) => row.rowIndex)).toEqual([5, 8]);
+  });
+
+  it('projects only visible category and tag decisions without deleting stored choices', async () => {
+    mockExecuteImportApi.mockResolvedValue(EXECUTE_RESPONSE);
+    const store = useImportExportStore();
+    seedAccountAndCategoryColumns(store);
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    store.csvDataRowHeaders = ['date', 'amount', 'account', 'category', 'labels'];
+    store.csvDataRows = [
+      ['2026-01-01', '10', 'Checking', 'Food', 'food; shared'],
+      ['2026-01-02', '20', 'Savings', 'Travel', 'travel; shared'],
+    ];
+    store.uniqueTagsInCSV = ['food', 'shared', 'travel'];
+    store.accountMapping = { Savings: { action: 'skip' } };
+    store.categoryMapping = { Food: { action: 'create-new' }, Travel: { action: 'create-new' } };
+    store.tagMapping = { food: { action: 'create-new' }, shared: { action: 'skip' }, travel: { action: 'create-new' } };
+
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        categoryMapping: { Food: { action: 'create-new' } },
+        tagMapping: { food: { action: 'create-new' }, shared: { action: 'skip' } },
+      }),
+    );
+    expect(store.categoryMapping.Travel).toEqual({ action: 'create-new' });
+    expect(store.tagMapping.travel).toEqual({ action: 'create-new' });
+
+    store.accountMapping = {};
+    store.columnMapping.tags = null;
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        categoryMapping: { Food: { action: 'create-new' }, Travel: { action: 'create-new' } },
+        tagMapping: undefined,
+      }),
+    );
+    expect(store.tagMapping.travel).toEqual({ action: 'create-new' });
   });
 
   it('hides categories used only by skipped accounts and restores them on unskip', () => {
