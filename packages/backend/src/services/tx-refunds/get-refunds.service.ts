@@ -64,6 +64,11 @@ export const getRefundTransactions = async ({
           required: true,
         },
       ],
+      // A unique tie-breaker keeps pages stable even for links created at the same time.
+      order: [
+        ['createdAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
       limit,
       offset: (page - 1) * limit,
     });
