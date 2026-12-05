@@ -97,3 +97,16 @@ for (const [suffix, minimum, versions] of [
     });
   }
 }
+
+
+test('reports legacy glob as unresolved without weakening the patched-family floor', () => {
+  const mutated = structuredClone(main);
+  mutated.packages['node_modules/legacy-glob-probe/node_modules/glob'] = { version: '7.2.0' };
+  mutated.packages['node_modules/modern-glob-probe/node_modules/glob'] = { version: '14.0.5' };
+  const messages = [];
+  assert.deepEqual(checkSecurityLockfiles({ main: mutated, log: (message) => messages.push(message) }), [
+    'root node_modules/modern-glob-probe/node_modules/glob@14.0.5 below 14.0.6',
+  ]);
+  assert.ok(messages.some((message) => message.startsWith('UNRESOLVED: root node_modules/legacy-glob-probe/node_modules/glob@7.2.0') && message.includes('GHSA-c6wh-w8c3-cv3g')));
+  assert.ok(!messages.some((message) => message.startsWith('OK: ') && message.includes('legacy-glob-probe')));
+});

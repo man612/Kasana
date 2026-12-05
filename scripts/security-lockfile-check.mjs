@@ -28,7 +28,11 @@ export function checkSecurityLockfiles({ main, log = console.log }) {
       const major = Number(item.version?.split('.')[0]);
       const minimum = byMajor[major];
       if (!minimum) {
-        log('REVIEW: ' + label + ' ' + key + '@' + item.version + ' major ' + major + ' not covered');
+        if (suffix === 'glob' && Number.isInteger(major) && major < 9) {
+          log('UNRESOLVED: ' + label + ' ' + key + '@' + item.version + ' - GHSA-c6wh-w8c3-cv3g legacy compatibility path; see docs/security/2026-12-04-dependency-maintenance.md');
+        } else {
+          log('REVIEW: ' + label + ' ' + key + '@' + item.version + ' major ' + major + ' not covered');
+        }
         continue;
       }
       const ok = atLeast({ version: item.version, minimum });
@@ -41,8 +45,8 @@ export function checkSecurityLockfiles({ main, log = console.log }) {
   // docs/security/2026-11-14-regression-repair.md; installed versions are not minima.
   rootCheck({ suffix: 'dompurify', byMajor: { 3: '3.5.0' } });
   // December 2026 advisories: preserve patched compatible majors.
-  // Keep legacy glob 7 / minimatch 3 and 5 compatibility paths untouched;
-  // the December advisory ranges affect glob 9–14 and minimatch 7–11.
+  // Keep existing compatible-family floors. GHSA-c6wh-w8c3-cv3g also lists
+  // legacy glob as affected; those unpatched paths are explicitly unresolved.
   rootCheck({ suffix: 'glob', byMajor: Object.fromEntries([9, 10, 11, 12, 13, 14].map((major) => [major, '14.0.6'])) });
   rootCheck({ suffix: 'minimatch', byMajor: Object.fromEntries([7, 8, 9, 10, 11].map((major) => [major, '11.0.8'])) });
   rootCheck({ suffix: 'cross-spawn', byMajor: { 7: '7.1.0' } });
