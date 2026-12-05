@@ -849,3 +849,8 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+
+## FIN-G0.1-B002 — budget pool opening-rate fixture (G1.2/G3.2)
+
+Combined #127 a1e422f, Actions 47578509040 shard 2 job 145857453254 failed pool.e2e.ts: expected readyToAssign 0, got -1902.23; cash 3125 and inLines 6250 matched. Source test and cash service unchanged by six candidates. Prior #126 shard 2 job 145850871581 passed the same case. getPlanCash values foreign opening at poolFrom using exact/latest stored rate; the fixture pinned only deposit five days earlier and current dates, leaving epoch exposed to intervening stored rates. Pin the epoch to the same opening rate and include it in cleanup; preserve all expected values and production logic. This is a verified fixture isolation gap, not proof of an integration-caused regression. Fresh CI must confirm the correction; #127 remains unchanged. No local execution. Author: ChatGPT.
