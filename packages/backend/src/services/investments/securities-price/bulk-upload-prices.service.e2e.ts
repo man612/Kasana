@@ -315,6 +315,42 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       expect(securityPrices[0]!.securityId).toBe(security!.id);
     });
 
+    it.each([false, true])('targets the provider UTC daily row (override=%s)', async (override) => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTUTCANCHOR',
+        name: 'Test UTC Price Anchor',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const utcAnchor = new Date(`${date}T00:00:00.000Z`);
+      const first = await helpers.bulkUploadSecurityPrices({
+        payload: { searchResult, override, prices: [{ date, price: 100, currency: 'USD' }] },
+        raw: true,
+      });
+      expect(first.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      const initial = await SecurityPricing.findOne({ where: { securityId: security!.id } });
+      expect(initial!.date.toISOString()).toBe(utcAnchor.toISOString());
+
+      // Simulate a daily provider refresh on its canonical UTC anchor.
+      await SecurityPricing.bulkCreate(
+        [{ securityId: security!.id, date: utcAnchor, priceClose: '150', source: 'provider-fixture' }],
+        { updateOnDuplicate: ['priceClose', 'source'] },
+      );
+      const second = await helpers.bulkUploadSecurityPrices({
+        payload: { searchResult, override, prices: [{ date, price: 200, currency: 'USD' }] },
+        raw: true,
+      });
+      expect(second.summary).toEqual({ inserted: 0, duplicates: 1, filtered: 0 });
+      const rows = await SecurityPricing.findAll({ where: { securityId: security!.id } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.id).toBe(initial!.id);
+      expect(rows[0]!.date.toISOString()).toBe(utcAnchor.toISOString());
+      expect(Number(rows[0]!.priceClose)).toBe(override ? 200 : 150);
+      expect(rows[0]!.source).toBe(override ? 'manual-upload' : 'provider-fixture');
+    });
+
     it.each([false, undefined])('should ignore duplicates when override is %s', async (override) => {
       const searchResult = await helpers.searchSecurityViaFmp({
         symbol: 'TESTDUP',
