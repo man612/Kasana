@@ -849,3 +849,7 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+## G2.1e — Holdings table row ownership
+
+Independent candidate from [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a), not from #122. Extract existing sort refs/toggle, closed expansion and visible row projection into use-holding-table-rows.ts. Existing groupHoldings and sortHoldings helpers remain unchanged. Currency conversion/formatting, PrecisionNumber, native/display price and value calculations, gains, delete/transaction actions, row expansion, scrolling and all template/style text remain identical. Parent 724 → 670 lines. Four focused reactive tests cover sort direction, pinning, tiny nonzero holding, closed rows, filter transitions and exact input decimal/currency preservation. No precision or sorting policy change: existing Number-based helper semantics (including mixed-currency comparison and ties) remain as before. No local run or visual/device verification; fresh CI required. Keep this draft independent of #122 and defer further action/formatting extraction pending evidence. #121 tiny price evidence is not approval of any new price policy.
