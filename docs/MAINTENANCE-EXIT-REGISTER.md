@@ -849,3 +849,50 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+## G2.1d — budget grid and plan control boundaries
+
+Baseline [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+Independent of draft #119 and #121. #121 at 1616e9f ran all six tiny-price
+characterizations successfully in synthetic PostgreSQL (Actions 47538587663,
+shard 2 job 145731619336); below-half-unit rounds to zero and override can
+replace 100 with zero. This is evidence, not an approved price policy.
+
+Move grid section projection and existing collapse controls into
+use-budget-grid-sections.ts, reusing groupLines, sumLineTotals and
+useCollapsedGroups unchanged. Move add/edit line dialog state and
+prefill action into use-budget-line-dialog.ts; current plan metadata
+continues to override period metadata. Both extracted inputs are reactive.
+No assignment, goal, archive mutation, period navigation, currency formatter
+or shared helper change. Exact template/style comparison for both parents
+matched. Grid 992 → 969 and plan 878 → 857 physical lines;
+this is responsibility separation rather than net source deletion.
+Eight focused cases cover grouping/order/empty/unknown groups, base-currency
+amount totals, reactive replacement, plan-scoped collapse controls and
+editor reset/prefill/metadata precedence. These are composable tests, not
+physical mobile or Rupiah display verification. No local run claimed.
+Remaining group/line mutations, selection drawer and reusable template
+boundaries are retained for review; no claim G2.1d is complete.
+
+## G2.1d — grid action and selection-panel ownership
+
+Candidate c252d78 passed all 20 jobs in 47539899734; frontend job
+145735725639 explicitly reports 4/4 grid section and 4/4 dialog tests.
+Move group menu/delete and single/bulk archive dialog state/actions to
+use-budget-grid-actions.ts, preserving existing useInvalidatingMutation
+calls, guards, partial-success selection handling and query keys. Keep
+suggestion flow, delete dialog internals and goal editor unchanged.
+Move selection/drawer/panel state and totals projection to
+use-budget-selection-panel.ts, retaining page DOM refs, Escape handler
+and drawer-to-grid handoff. The watchers retain their existing flush
+behavior; the same useLineSelection and financial helpers remain in use.
+Both parent templates/styles compared byte-for-byte and match.
+Grid 969 → 889 and plan 857 → 814 lines; this is not a net LOC target.
+Nine focused tests cover menu routing, group pending/guard, single archive
+failure/retry, bulk full/partial success, selection order and totals,
+mobile drawer close/preview, overview and desktop transition. Real Vue Query
+and i18n with mocked API; no local run or physical device validation.
+Retain reusable row/card templates in the parent for now: scoped slots,
+focus, event propagation, context menu and responsive overlay ownership
+are coupled; browser/visual evidence required before extracting. No financial
+policy, currency formatter, navigation or assignment/goal changes.
