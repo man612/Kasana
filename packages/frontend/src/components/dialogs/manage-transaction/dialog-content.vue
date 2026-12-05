@@ -124,6 +124,7 @@ import { useReverseGeocodedLabel } from './composables/use-reverse-geocoded-labe
 import { formToCreateMorePrefill } from './utils/form-to-create-more-prefill';
 import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
+import { buildFormFingerprint } from './utils/build-form-fingerprint';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
 import { resolveFormLocation } from './utils/resolve-form-location';
 import { useTransactionTemplating } from './composables/use-transaction-templating';
@@ -1682,38 +1683,11 @@ const onKeydown = (event: KeyboardEvent) => {
 };
 
 const trackedFormFingerprint = () =>
-  JSON.stringify({
-    amount: form.value.amount,
-    accountId: form.value.account?.id,
-    toAccountId: form.value.toAccount?.id,
-    toPortfolioId: form.value.toPortfolio?.id,
-    targetAmount: form.value.targetAmount,
-    categoryId: form.value.category?.id,
-    time: form.value.time?.getTime(),
-    type: form.value.type,
-    paymentType: form.value.paymentType?.value,
-    note: form.value.note ?? '',
-    url: form.value.externalUrl ?? '',
-    reference: form.value.externalReference ?? '',
-    latitude: form.value.latitude,
-    longitude: form.value.longitude,
-    payeeId: form.value.payeeId,
-    isPlanned: form.value.isPlanned,
-    tagIds: [...(form.value.tagIds ?? [])].sort(),
-    originalAmount: form.value.originalAmount ?? null,
-    originalCurrency: form.value.originalCurrency?.code,
-    splits: form.value.splits?.map((split) => [split.category?.id, split.amount, split.note]) ?? [],
-    refunds: [form.value.refundsTx, form.value.refundedByTxs].map(
-      (links) => links?.map(({ transaction: linked, splitId, amount }) => [linked.id, splitId, amount]) ?? [],
-    ),
+  buildFormFingerprint({
+    form: form.value,
     destinationType: transferDestinationType.value,
-    linkedId: linkedTransaction.value?.id,
-    legs:
-      form.value.paymentLegs?.map(({ account, isPaymentAmountEdited: _edited, ...leg }) => ({
-        ...leg,
-        accountId: account?.id ?? leg.accountId,
-      })) ?? null,
-    pendingAttachments: pendingAttachments.value.map((file) => file.name + ':' + file.size),
+    linkedTransaction: linkedTransaction.value,
+    pendingAttachments: pendingAttachments.value,
   });
 const initialFormFingerprint = ref('');
 // The account/category prefill can finish after mount (especially for shared accounts).

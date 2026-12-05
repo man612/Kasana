@@ -99,3 +99,32 @@ A full token/AST duplicate scan remains unexecuted because a full checkout
 is unavailable; do not install another permanent dependency solely to
 produce a score. Defer wider transaction/graph restructuring until the
 owner's design direction and behavior-specific tests define the boundaries.
+
+## Transaction orchestration: active characterization instead of silent skips
+
+PR #95 is merged at [719b9d5](https://github.com/man612/Kasana/tree/719b9d5502128b7eba35ed90bbe9b65e5f43ae06).
+Its [frontend test log](https://github.com/man612/Kasana/actions/runs/47456566472/job/145471602025)
+reports 4,444 passed and 34 skipped tests (334 passed files, one skipped).
+All seven new chart tests and 70 browser scenarios passed. The skipped tests
+were traced to 33 legacy transaction dialog mount tests in index.test.ts,
+marked for a Playwright rewrite, and one vehicle frontend/backend parity
+scaffold blocked by backend-only money/alias dependencies. Do not delete
+or simply unskip them to make a metric green. Map legacy scenarios to active
+behavior-specific tests before retiring that suite; no full equivalence is
+claimed. Vehicle parity needs separate shared-math/precision review.
+
+This candidate extracts the existing form fingerprint from dialog-content.vue
+into a pure helper. It compares the exact existing fields and serialization
+order, without moving reactive watchers, initial prefill baseline timing,
+submission, permissions or close/focus handling. Eight new characterization
+cases cover existing comparisons for amount, account/date, optional values,
+tags, payment legs, split/refund, linked transactions and pending attachments.
+The existing browser transaction-edit-dismissal scenario covers saving,
+failed requests, unsaved confirmation and retry. Its successful execution
+must still be verified on the new candidate.
+
+This is a behavior-preserving extraction, not a comprehensive dirty-state
+correctness fix. The existing fingerprint does not include every form field
+(e.g. portfolioCashAlreadyReflected) and compares attachments by name/size,
+not content; those are follow-up audit items, not silently changed contracts.
+No changes to financial arithmetic, API payloads, storage or UI appearance.
