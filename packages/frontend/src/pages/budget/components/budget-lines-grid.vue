@@ -187,6 +187,7 @@ const { sections, collapsedIds, toggleGroup, areAllCollapsed, toggleAllGroups } 
 });
 
 const {
+  archivedLineIds,
   isArchiveOpen,
   isDeleteOpen,
   isArchivedListOpen,

@@ -141,6 +141,7 @@ export const useBudgetGridActions = ({
   };
 
   return {
+    archivedLineIds,
     isArchiveOpen,
     isDeleteOpen,
     isArchivedListOpen,
