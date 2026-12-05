@@ -781,3 +781,35 @@ one upload and PostgreSQL upsert inserted-count semantics) need separate
 contract review; this batch does not change price calculations, schema
 or bulk-write behavior. No new features, deployment, dependencies,
 provider removal or visual changes.
+
+## Manual security price calendar validation after #113
+
+Baseline [d715d48](https://github.com/man612/Kasana/tree/d715d48cc96d46fd11c844394c38261943046f69).
+The #113 candidate passed all 20 required checks, Docs and CodeQL;
+backend E2E: 4505 passed, 31 skipped, no active TODO results.
+Post-merge CI is separate.
+
+The bulk price upload controller accepted any YYYY-MM-DD-shaped
+string, including February 30. JavaScript date parsing can normalize
+some impossible dates or produce Invalid Date, and the service creates
+or retrieves a security before its range checks. Reuse the existing
+strict calendar dateBound() validator at the HTTP boundary. Add E2E
+coverage for invalid month and invalid leap/day values with a valid
+price in the same payload, in both auto-filter modes; assert validation
+failure, no new security and unchanged pricing count. This distinguishes
+invalid input from valid dates outside the exchange-rate range.
+
+References: [MDN Date.parse](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/parse),
+[Zod ISO dates](https://zod.dev/api#iso-dates).
+No changes to valid date ranges, time-zone normalization, pricing
+calculations, duplicate policy or database schema. CI must verify the
+new E2E tests; no local run claimed.
+
+Separate findings: the no-override path checks existing dates before
+bulkCreate (same-payload duplicates and concurrent inserts can collide
+with the unique security/date index). The override path reads Sequelize
+v6's upsert created flag, which is null on PostgreSQL, so new inserts
+are reported as duplicates. See [Sequelize v6 Model.upsert](https://sequelize.org/api/v6/class/src/model.js~model#static-method-upsert)
+and [PostgreSQL INSERT](https://www.postgresql.org/docs/16/sql-insert.html).
+Resolve these in a separate contract-focused batch; do not silently
+choose a duplicate-winner or atomicity policy.
