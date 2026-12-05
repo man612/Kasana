@@ -4,6 +4,11 @@ This is an evidence-based handoff, not a visual specification, implementation
 approval, complete accessibility audit, or release authorization.
 Owner direction: finish repository maintenance before choosing Lajur.'s visual
 and interaction style. No new product feature, framework or palette is selected.
+The [canonical operational roadmap](MAINTENANCE-PRIORITIES.md) controls the
+current execution order and G6 maintenance exit. The historical checkpoint
+and earlier minimum-gate discussion below are evidence only, not a parallel
+roadmap or permission to skip unresolved module-boundary or other gates.
+See the [maintenance exit register](MAINTENANCE-EXIT-REGISTER.md) for evidence.
 
 ## Baseline and maintenance exit
 
