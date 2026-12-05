@@ -42,6 +42,7 @@ import { manageSplits } from '../splits';
 import { linkTransactions } from '../transactions-linking';
 import { type UpdateTransactionParams } from '../types';
 import { matchEditedTransactionToSubscriptions } from './match-edited-transaction-to-subscriptions';
+import { touchesRefundState } from './refund-state-change';
 
 /**
  * Resolved auth context computed once at the top of `updateTransaction`. Threaded into
@@ -62,38 +63,6 @@ const clearOriginalSourceProvider = ({ externalData }: { externalData: Transacti
   externalData?.originalSource
     ? { ...externalData, originalSource: { ...externalData.originalSource, importedFrom: null } }
     : undefined;
-
-// Links saved under looser rules may fail `validateRefundLinks` now, so an edit that leaves
-// refund-relevant state untouched must not be blocked by them.
-const touchesRefundState = ({
-  payload,
-  prevData,
-  baseTransaction,
-}: {
-  payload: UpdateTransactionParams;
-  prevData: Transactions.default;
-  baseTransaction: Transactions.default;
-}) => {
-  const prevSplits = prevData.splits ?? [];
-  const nextSplits = payload.splits ?? [];
-  const splitsChanged =
-    payload.splits !== undefined &&
-    (nextSplits.length !== prevSplits.length ||
-      nextSplits.some(
-        (split) => !prevSplits.some((prev) => prev.categoryId === split.categoryId && prev.amount.equals(split.amount)),
-      ));
-
-  return (
-    payload.refundedByTxIds !== undefined ||
-    payload.refundsTargets !== undefined ||
-    splitsChanged ||
-    (payload.amount !== undefined && !payload.amount.equals(prevData.amount)) ||
-    baseTransaction.currencyCode !== prevData.currencyCode ||
-    (payload.transactionType !== undefined && payload.transactionType !== prevData.transactionType) ||
-    (payload.transferNature !== undefined && payload.transferNature !== prevData.transferNature) ||
-    (payload.isPlanned !== undefined && payload.isPlanned !== prevData.isPlanned)
-  );
-};
 
 export const EXTERNAL_ACCOUNT_RESTRICTED_UPDATION_FIELDS = ['amount', 'time', 'transactionType', 'accountId'];
 
