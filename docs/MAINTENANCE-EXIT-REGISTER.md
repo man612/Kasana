@@ -48,6 +48,10 @@ Separate public-release issues remain: #49 infrastructure/privacy, #51 atomic
 signup cap, #45 migration snapshots, #56 release UX gate, and #25 dependency
 triage. Do not confuse a maintenance disposition with public-release approval.
 
+## G2.2b — Transaction update refund-state predicate (independent candidate)
+
+Base: 06725ea. Isolate the existing refund revalidation trigger into refund-state-change.ts, with a structural read snapshot rather than an instantiated Sequelize model. Predicate body and the entire service body following the extracted declaration are unchanged, including the call to validateRefundLinks after syncPaymentLegs inside withTransaction. Eight focused unit cases characterize unrelated edits, explicit null/empty refund requests, Money equality and cent changes, actual currency changes, transaction type/nature/planned changes, split order and metadata, split mutations and empty/absent splits. This does not change refund policy, ACL/protected fields, transfer-pair handling, lock order, persistence or rollback. No local execution; exact-head CI and existing integration suites required. Do not extract write orchestration merely to reduce lines; retain pending-refund callbacks and transaction boundaries until dedicated ordering/rollback evidence supports a safe seam.
+
 ## Complete file-candidate triage from #102 expanded Knip
 
 The [#102 diagnostic](https://github.com/man612/Kasana/actions/runs/47476162542/job/145536135202)
