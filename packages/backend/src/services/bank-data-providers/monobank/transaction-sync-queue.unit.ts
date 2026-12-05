@@ -158,14 +158,21 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
 describe('syncPriorityForAccount', () => {
   it('ranks active accounts ahead of stale ones and fresh accounts first', () => {
-    const fresh = syncPriorityForAccount({ latestTransactionTime: null });
-    const active = syncPriorityForAccount({ latestTransactionTime: daysAgo(0.5) });
-    const stale = syncPriorityForAccount({ latestTransactionTime: daysAgo(180) });
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2024, 5, 10));
 
-    expect(fresh).toBe(1);
-    expect(active).toBe(1);
-    expect(stale).toBe(180);
-    expect(syncPriorityForAccount({ latestTransactionTime: daysAgo(10_000_000) })).toBe(2 ** 21 - 1);
+    try {
+      const fresh = syncPriorityForAccount({ latestTransactionTime: null });
+      const active = syncPriorityForAccount({ latestTransactionTime: daysAgo(0.5) });
+      const stale = syncPriorityForAccount({ latestTransactionTime: daysAgo(180) });
+
+      expect(fresh).toBe(1);
+      expect(active).toBe(1);
+      expect(stale).toBe(180);
+      expect(syncPriorityForAccount({ latestTransactionTime: daysAgo(10_000_000) })).toBe(2 ** 21 - 1);
+      expect(syncPriorityForAccount({ latestTransactionTime: new Date(daysAgo(180).getTime() - 1) })).toBe(181);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('stamps every queued batch with the given priority', async () => {
