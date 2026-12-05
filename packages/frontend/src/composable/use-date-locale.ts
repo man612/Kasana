@@ -8,38 +8,20 @@
  * @see https://github.com/date-fns/date-fns/blob/main/docs/i18n.md
  */
 import { getCurrentLocale } from '@/i18n';
-import { type SupportedLocale, getValidLocale } from '@bt/shared/i18n/locales';
+import { getPreparedDateFnsLocale } from '@/lib/date-fns-locales';
 import {
   format as dateFnsFormat,
   formatDistance as dateFnsFormatDistance,
   formatDistanceToNow as dateFnsFormatDistanceToNow,
   formatRelative as dateFnsFormatRelative,
 } from 'date-fns';
-import { de, enUS, es, fr, id, it, ptBR, ru, sk, uk } from 'date-fns/locale';
 import { computed } from 'vue';
-
-// date-fns locale type
-type DateFnsLocale = typeof enUS;
-
-// Keyed by SupportedLocale so adding an app locale without its date-fns counterpart fails type-check
-const localeMap: Record<SupportedLocale, DateFnsLocale> = {
-  en: enUS,
-  uk,
-  es,
-  de,
-  fr,
-  sk,
-  id,
-  ru,
-  'pt-BR': ptBR,
-  it,
-};
 
 /**
  * Get the date-fns locale object for the current app locale.
  */
-export function getDateFnsLocale(): DateFnsLocale {
-  return localeMap[getValidLocale(getCurrentLocale())];
+export function getDateFnsLocale() {
+  return getPreparedDateFnsLocale(getCurrentLocale());
 }
 
 /**

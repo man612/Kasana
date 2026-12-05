@@ -1,3 +1,4 @@
+import { prepareDateFnsLocale } from '@/lib/date-fns-locales';
 import { captureException } from '@/lib/sentry';
 import {
   DEFAULT_LOCALE,
@@ -32,7 +33,10 @@ export const FLAG_SRCS: Record<SupportedLocale, string> = {
 const loadedChunks: LoadedChunksMap = new Map([['en', new Set<I18nChunkName>(['common'])]]);
 
 // Built from the filesystem so new chunks are handled automatically
-const chunkModules = import.meta.glob<{ default: Record<string, unknown> }>('./locales/chunks/*/**/*.json');
+const chunkModules = import.meta.glob<{ default: Record<string, unknown> }>([
+  './locales/chunks/*/**/*.json',
+  '!./locales/chunks/en/common.json',
+]);
 
 const chunkRegistry: ChunkRegistry = {};
 for (const [path, loader] of Object.entries(chunkModules)) {
@@ -253,23 +257,27 @@ export function getCurrentLocale(): string {
   return i18n.global.locale.value;
 }
 
-/**
- * Set locale (will reload chunks if needed)
- */
-export async function setLocale(locale: string): Promise<void> {
-  if (!SUPPORTED_LOCALES.includes(locale as SupportedLocale)) {
-    console.warn(`Locale "${locale}" is not supported.`);
-    return;
+let localeSelection = 0;
+
+/** Prepare the selected language before publishing and persisting it. */
+export async function setLocale(locale: string): Promise<boolean> {
+  if (!isSupportedLocale(locale)) {
+    console.warn('Unsupported locale:', locale);
+    return false;
   }
-
-  // Reload all chunks for the new locale
-  await reloadChunksForLocale({ locale });
-
-  // Switch to the new locale
-  i18n.global.locale.value = locale as SupportedLocale;
-
-  // Persist to localStorage
+  const selection = ++localeSelection;
+  try {
+    await Promise.all([reloadChunksForLocale({ locale }), prepareDateFnsLocale(locale)]);
+  } catch (error) {
+    captureException({ error, context: { locale, stage: 'prepare-date-locale' } });
+    console.warn('Could not prepare locale:', error);
+    return false;
+  }
+  // A slower previous selection must not overwrite the latest selection.
+  if (selection !== localeSelection) return false;
+  i18n.global.locale.value = locale;
   localStorage.setItem('preferred-locale', locale);
+  return true;
 }
 
 /**
