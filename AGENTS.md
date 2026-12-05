@@ -1,6 +1,7 @@
 # Repository invariants
 
 - Product display name: **Lajur.**, including the period. Repository: `man612/Kasana`. Keep repository URLs, historical records and internal compatibility identifiers stable.
+- For maintenance, read the [canonical operational roadmap](docs/MAINTENANCE-PRIORITIES.md), [exit register](docs/MAINTENANCE-EXIT-REGISTER.md) and current GitHub PR/CI state before selecting work. Use stable task IDs in PRs and handoffs, update status on material changes, and reconcile all gates before declaring design readiness. The owner must approve design direction separately; a prior chat summary is not a roadmap.
 - Read [engineering conventions](docs/ENGINEERING.md) and the relevant package conventions before application changes. User instructions take precedence; do not infer permission to deploy, merge, reset data or publish unrelated work.
 - Preserve `LICENSE`, AGPL-3.0-only attribution/modification notices and `docs/upstream/CLA.md`. Preserve the canonical S-curve PNG; see `docs/BRANDING.md` for unresolved artwork provenance and display-name synchronization.
 - Never rename Compose project `moneymatter-private`, network `moneymatter-private-net`, image tags or volumes without a separately reviewed migration. Podman and Docker storage are separate. Never delete volumes, reset databases or overwrite secrets during hygiene work.
