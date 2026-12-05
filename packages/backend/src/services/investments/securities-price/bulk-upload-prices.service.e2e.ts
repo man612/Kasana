@@ -125,6 +125,52 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       }
     });
 
+    it('rejects prices beyond database precision before writing any rows', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTPRICEOVERFLOW',
+        name: 'Price Overflow Security',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const pricesBefore = await SecurityPricing.count();
+
+      for (const price of [1e10, 1e12]) {
+        const response = await helpers.bulkUploadSecurityPrices({
+          payload: {
+            searchResult,
+            prices: [
+              { price: 100, date, currency: 'USD' },
+              { price, date, currency: 'USD' },
+            ],
+          },
+        });
+        expect(response.statusCode).toBe(ERROR_CODES.ValidationError);
+        expect(await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } })).toBeNull();
+        expect(await SecurityPricing.count()).toBe(pricesBefore);
+      }
+    });
+
+    it('accepts a representable large price below the database limit', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTPRICELIMIT',
+        name: 'Large Price Security',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const price = 9_999_999_999.99;
+      const response = await helpers.bulkUploadSecurityPrices({
+        payload: { searchResult, prices: [{ price, date, currency: 'USD' }] },
+        raw: true,
+      });
+      expect(response.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      const rows = await SecurityPricing.findAll({ where: { securityId: security!.id } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.priceClose.toDecimalString(10)).toBe('9999999999.9900000000');
+    });
+
     it('rejects payloads the rate and currency checks cannot satisfy', async () => {
       const newestRate = await ExchangeRates.findOne({
         order: [['date', 'DESC']],
