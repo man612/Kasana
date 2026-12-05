@@ -40,7 +40,8 @@ import { hasBalanceRelevantChange } from '@models/transactions-balance-relevance
 import { trashedWhere } from '@models/transactions-query/deletion-where';
 import {
   buildOrderClause,
-  buildRefundCondition,
+  buildMoneyRange,
+  resolveTransferRefundFilters,
   buildNoneOrAnyJunctionCondition,
   notARefundSql,
   notRefundedSql,
@@ -833,13 +834,6 @@ export default class Transactions extends Model {
   }
 }
 
-function buildTransferCondition(filter: FILTER_OPERATION | undefined): Record<string, unknown> | null {
-  if (filter === FILTER_OPERATION.exclude) return { transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer };
-  if (filter === FILTER_OPERATION.only)
-    return { transferNature: { [Op.ne]: TRANSACTION_TRANSFER_NATURE.not_transfer } };
-  return null;
-}
-
 // Preserve the existing named export for callers of the model.
 export { buildOrderClause } from '@models/transactions-query/filter-expressions';
 
@@ -973,16 +967,8 @@ export const findWithFilters = async ({
     queryInclude.push({ model: Accounts, where: { excludeFromStats: false }, attributes: [], required: true });
   }
 
-  // New enum params take priority over legacy booleans
-  const resolvedTransferFilter = transferFilter ?? (excludeTransfer ? FILTER_OPERATION.exclude : undefined);
-  const resolvedRefundFilter = refundFilter ?? (excludeRefunds ? FILTER_OPERATION.exclude : undefined);
-
-  // An explicit nature list fully describes which transferNature values to include,
-  // so it replaces the coarse all/exclude/only condition.
-  const transferCondition = transferNatures?.length
-    ? { transferNature: { [Op.in]: transferNatures } }
-    : buildTransferCondition(resolvedTransferFilter);
-  const refundCondition = buildRefundCondition(resolvedRefundFilter);
+  const { resolvedTransferFilter, resolvedRefundFilter, transferCondition, refundCondition } =
+    resolveTransferRefundFilters({ transferFilter, refundFilter, excludeTransfer, excludeRefunds, transferNatures });
 
   const whereClause: WhereOptions<Transactions> = {
     ...(access === 'pre-scoped' ? {} : { userId: access.creator }),
@@ -1101,31 +1087,11 @@ export const findWithFilters = async ({
     }
   }
 
-  if (amountGte || amountLte) {
-    whereClause.amount = {};
-    if (amountGte && amountLte) {
-      whereClause.amount = {
-        [Op.between]: [amountGte.toCents(), amountLte.toCents()],
-      };
-    } else if (amountGte) {
-      whereClause.amount[Op.gte] = amountGte.toCents();
-    } else if (amountLte) {
-      whereClause.amount[Op.lte] = amountLte.toCents();
-    }
-  }
+  const amountRange = buildMoneyRange({ lower: amountGte, upper: amountLte });
+  if (amountRange) whereClause.amount = amountRange;
 
-  if (refAmountGte || refAmountLte) {
-    whereClause.refAmount = {};
-    if (refAmountGte && refAmountLte) {
-      whereClause.refAmount = {
-        [Op.between]: [refAmountGte.toCents(), refAmountLte.toCents()],
-      };
-    } else if (refAmountGte) {
-      whereClause.refAmount[Op.gte] = refAmountGte.toCents();
-    } else if (refAmountLte) {
-      whereClause.refAmount[Op.lte] = refAmountLte.toCents();
-    }
-  }
+  const refAmountRange = buildMoneyRange({ lower: refAmountGte, upper: refAmountLte });
+  if (refAmountRange) whereClause.refAmount = refAmountRange;
 
   const hasBlankTracker = !!trackerIds?.includes(BLANK_FILTER_VALUE);
   if (hasBlankTracker) {

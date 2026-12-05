@@ -1,16 +1,20 @@
-import { FILTER_OPERATION, SORT_DIRECTIONS, TRANSACTION_SORT_FIELD } from '@bt/shared/types';
+import { FILTER_OPERATION, SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, TRANSACTION_TRANSFER_NATURE } from '@bt/shared/types';
+import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import { ValidationError } from '@js/errors';
+import { Op } from 'sequelize';
 
 import {
   HAS_ATTACHMENTS_SQL,
   buildExcludePaymentLegsCondition,
+  buildMoneyRange,
   buildNoneOrAnyJunctionCondition,
   buildOrderClause,
   buildRefundCondition,
   buildRefundPivotCondition,
   notARefundSql,
   notRefundedSql,
+  resolveTransferRefundFilters,
 } from './filter-expressions';
 
 const sql = (value: unknown) => (value as { val: string }).val;
@@ -43,6 +47,64 @@ describe('transaction filter expressions', () => {
     expect(buildRefundCondition(FILTER_OPERATION.exclude)).toEqual({ refundLinked: false });
     expect(buildRefundCondition(FILTER_OPERATION.only)).toEqual({ refundLinked: true });
     expect(buildRefundCondition(undefined)).toBeNull();
+  });
+
+  it('leaves unspecified filters unrestricted and preserves legacy exclude booleans', () => {
+    expect(resolveTransferRefundFilters({})).toEqual({
+      resolvedTransferFilter: undefined,
+      resolvedRefundFilter: undefined,
+      transferCondition: null,
+      refundCondition: null,
+    });
+    expect(resolveTransferRefundFilters({ excludeTransfer: true, excludeRefunds: true })).toEqual({
+      resolvedTransferFilter: FILTER_OPERATION.exclude,
+      resolvedRefundFilter: FILTER_OPERATION.exclude,
+      transferCondition: { transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer },
+      refundCondition: { refundLinked: false },
+    });
+  });
+
+  it('gives explicit filters priority while preserving resolved values for caller OR composition', () => {
+    expect(
+      resolveTransferRefundFilters({
+        transferFilter: FILTER_OPERATION.only,
+        refundFilter: FILTER_OPERATION.only,
+        excludeTransfer: true,
+        excludeRefunds: true,
+      }),
+    ).toEqual({
+      resolvedTransferFilter: FILTER_OPERATION.only,
+      resolvedRefundFilter: FILTER_OPERATION.only,
+      transferCondition: { transferNature: { [Op.ne]: TRANSACTION_TRANSFER_NATURE.not_transfer } },
+      refundCondition: { refundLinked: true },
+    });
+  });
+
+  it('uses a nonempty exact nature list, but falls back to the coarse filter for an empty list', () => {
+    const transferNatures = [
+      TRANSACTION_TRANSFER_NATURE.not_transfer,
+      TRANSACTION_TRANSFER_NATURE.transfer_to_loan,
+    ];
+    expect(
+      resolveTransferRefundFilters({ transferFilter: FILTER_OPERATION.only, transferNatures }).transferCondition,
+    ).toEqual({ transferNature: { [Op.in]: transferNatures } });
+    expect(
+      resolveTransferRefundFilters({ transferFilter: FILTER_OPERATION.exclude, transferNatures: [] }).transferCondition,
+    ).toEqual({ transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer });
+  });
+
+  it('preserves absent, zero, negative and two-sided Money bounds in database cents', () => {
+    expect(buildMoneyRange({})).toBeNull();
+    expect(buildMoneyRange({ lower: Money.zero() })).toEqual({ [Op.gte]: 0 });
+    expect(buildMoneyRange({ upper: Money.zero() })).toEqual({ [Op.lte]: 0 });
+    expect(buildMoneyRange({ lower: Money.fromDecimal('-12.345') })).toEqual({ [Op.gte]: -1235 });
+    expect(buildMoneyRange({ upper: Money.fromDecimal('12.345') })).toEqual({ [Op.lte]: 1235 });
+    expect(buildMoneyRange({ lower: Money.zero(), upper: Money.fromDecimal('1500000.12') })).toEqual({
+      [Op.between]: [0, 150000012],
+    });
+    expect(buildMoneyRange({ lower: Money.fromDecimal('2'), upper: Money.fromDecimal('1') })).toEqual({
+      [Op.between]: [200, 100],
+    });
   });
 
   it('builds an empty-selection no-membership expression', () => {

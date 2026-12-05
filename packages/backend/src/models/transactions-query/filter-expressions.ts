@@ -1,6 +1,14 @@
-import { FILTER_OPERATION, SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, TRANSACTION_TYPES } from '@bt/shared/types';
+import {
+  type Cents,
+  FILTER_OPERATION,
+  SORT_DIRECTIONS,
+  TRANSACTION_SORT_FIELD,
+  TRANSACTION_TRANSFER_NATURE,
+  TRANSACTION_TYPES,
+} from '@bt/shared/types';
+import type { Money } from '@common/types/money';
 import { ValidationError } from '@js/errors';
-import { type Order, literal } from 'sequelize';
+import { Op, type Order, literal } from 'sequelize';
 
 import { liveOrExternalTransactionSql } from './deletion-where';
 
@@ -48,6 +56,48 @@ export function buildOrderClause({
 export function buildRefundCondition(filter: FILTER_OPERATION | undefined): Record<string, unknown> | null {
   if (filter === FILTER_OPERATION.exclude) return { refundLinked: false };
   if (filter === FILTER_OPERATION.only) return { refundLinked: true };
+  return null;
+}
+
+function buildTransferCondition(filter: FILTER_OPERATION | undefined): Record<string, unknown> | null {
+  if (filter === FILTER_OPERATION.exclude) return { transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer };
+  if (filter === FILTER_OPERATION.only)
+    return { transferNature: { [Op.ne]: TRANSACTION_TRANSFER_NATURE.not_transfer } };
+  return null;
+}
+
+/** Resolve legacy and explicit filters without changing the caller's AND/OR composition. */
+export function resolveTransferRefundFilters({
+  transferFilter,
+  refundFilter,
+  excludeTransfer,
+  excludeRefunds,
+  transferNatures,
+}: {
+  transferFilter?: FILTER_OPERATION;
+  refundFilter?: FILTER_OPERATION;
+  excludeTransfer?: boolean;
+  excludeRefunds?: boolean;
+  transferNatures?: TRANSACTION_TRANSFER_NATURE[];
+}) {
+  // New enum params take priority over legacy booleans
+  const resolvedTransferFilter = transferFilter ?? (excludeTransfer ? FILTER_OPERATION.exclude : undefined);
+  const resolvedRefundFilter = refundFilter ?? (excludeRefunds ? FILTER_OPERATION.exclude : undefined);
+
+  // An explicit nature list fully describes which transferNature values to include,
+  // so it replaces the coarse all/exclude/only condition.
+  const transferCondition = transferNatures?.length
+    ? { transferNature: { [Op.in]: transferNatures } }
+    : buildTransferCondition(resolvedTransferFilter);
+  const refundCondition = buildRefundCondition(resolvedRefundFilter);
+  return { resolvedTransferFilter, resolvedRefundFilter, transferCondition, refundCondition };
+}
+
+/** Convert each supplied Money bound to database cents, including a zero bound. */
+export function buildMoneyRange({ lower, upper }: { lower?: Money; upper?: Money }) {
+  if (lower && upper) return { [Op.between]: [lower.toCents(), upper.toCents()] as [Cents, Cents] };
+  if (lower) return { [Op.gte]: lower.toCents() };
+  if (upper) return { [Op.lte]: upper.toCents() };
   return null;
 }
 

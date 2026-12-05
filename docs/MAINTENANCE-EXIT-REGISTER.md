@@ -48,6 +48,10 @@ Separate public-release issues remain: #49 infrastructure/privacy, #51 atomic
 signup cap, #45 migration snapshots, #56 release UX gate, and #25 dependency
 triage. Do not confuse a maintenance disposition with public-release approval.
 
+## G2.2a — transaction filter expressions (independent candidate)
+
+Base: 06725ea. Extract existing transfer/refund filter resolution and the duplicate native/reference Money range expressions into the model-free transactions-query/filter-expressions.ts boundary. Retain the explicit nature-list precedence (including empty-list fallback), legacy flags, resolved enum values for the caller's OR branch, exact Sequelize operators, and Money.toCents rounding including zero and reversed ranges. Four focused unit cases cover these contracts. Query assembly, access scope, transaction writes, hooks, ordering and rollback remain unchanged. No local execution; exact-head CI required. This is a partial seam, not G2.2a closure.
+
 ## Complete file-candidate triage from #102 expanded Knip
 
 The [#102 diagnostic](https://github.com/man612/Kasana/actions/runs/47476162542/job/145536135202)
