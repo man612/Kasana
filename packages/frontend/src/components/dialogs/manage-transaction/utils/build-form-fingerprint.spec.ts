@@ -1,4 +1,4 @@
-import type { AccountModel, PortfolioModel, RecordId, TransactionModel } from '@bt/shared/types';
+import { PORTFOLIO_TYPE, type AccountModel, type RecordId, type TransactionModel } from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 
 import { FORM_TYPES, type UI_FORM_STRUCT } from '../types';
@@ -84,7 +84,23 @@ describe('transaction form fingerprint (dismissal contract)', () => {
   it('tracks the portfolio cash choice and treats an unset choice as false', () => {
     const form = makeForm({
       type: FORM_TYPES.transfer,
-      toPortfolio: { id: 'portfolio-a' as RecordId } as PortfolioModel,
+      toPortfolio: {
+        id: 'portfolio-a',
+        name: 'Test portfolio',
+        userId: 1,
+        portfolioType: PORTFOLIO_TYPE.investment,
+        description: null,
+        displayCurrencyCode: null,
+        isEnabled: true,
+        createdAt: new Date('2026-12-04T12:00:00Z'),
+        updatedAt: new Date('2026-12-04T12:00:00Z'),
+        deletedAt: null,
+        logoDomain: null,
+        logoInitials: null,
+        logoColor: null,
+        logoIcon: null,
+        logoImageId: null,
+      },
       portfolioCashAlreadyReflected: false,
     });
     const context = { destinationType: 'portfolio' as const };
