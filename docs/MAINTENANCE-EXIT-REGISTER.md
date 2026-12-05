@@ -849,3 +849,58 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+## G2.1c — subscription suggestion ownership after #118
+
+Baseline [a706962](https://github.com/man612/Kasana/tree/a70696273c5b8216683e2e981299c99b99fcd5bc).
+#118 canonical roadmap merged with all required checks passed.
+#116/#117 were green on the preceding base and are being revalidated
+after integrating that roadmap. Independent UI work can proceed without
+changing the financial service or its tests.
+
+Move the suggested-transaction dialog's four refs and three actions to
+use-subscription-suggestions.ts. Preserve the existing load guard,
+selection reset only after successful load, Set replacement, selected-ID
+payload order, notification keys, invalidation callback and retry behavior.
+Inputs are the existing reactive subscription ID, invalidation function,
+notifications and translation function. The page keeps rendering and
+dialog ownership; the extracted module is not a new global store.
+Exact source comparison of everything after the closing script tag
+matched: no template or CSS changes. Parent 1015 → 981 physical
+lines (trailing whitespace trimmed); not a net source-line reduction.
+The load/selection/link action bodies are mechanically moved, not
+rewritten. Five regression cases mount a Vue setup with actual i18n
+and mocked API boundary; no live account data. Test loading guard,
+failed load/retry, selection identity, empty link guard and success/failure
+invalidation/closing. No local execution claimed; CI required.
+
+Existing behavior is preserved, including the lack of a separate
+in-flight link-submit guard and the lack of cancellation when the route
+changes during a request. These are review candidates, not newly fixed
+behavior. Remaining G2.1c period-mutation, editing and presentation
+boundaries stay open; no claim that all jumbo files are resolved.
+
+## G2.1c — subscription period mutation ownership
+
+Baseline [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+#119 on 8a99c24 passed all required checks before aligning with #120.
+#120 UTC write anchor candidate passed 3960 backend unit and 4515 E2E
+tests (31 E2E skips), including all four fresh-process timezone tests.
+Post-merge main CI remains separate.
+
+Move the existing skip/unlink/revert useMutation blocks, confirmation
+target/description and combined busy state into a feature-local
+useSubscriptionPeriodActions module. Preserve the mark-paid ref in
+the parent, setup order, all callback bodies, translation keys, query
+invalidation timing and exact template/style text. Parent 981 → 919
+physical lines; the new module is 100 lines.
+No new state store, financial rule, API call or visual change.
+
+Ten regression cases use the actual Vue Query plugin and i18n with
+mocked request functions. Verify pending, success, failure, query
+invalidation callback, API error message, fallback translation and
+distinct confirmation consequences. This is not a backend mutation
+or full browser proof. No local execution claimed; CI required.
+See [Vue composables](https://vuejs.org/guide/reusability/composables.html)
+and [Vue Query mutations](https://tanstack.com/query/v5/docs/framework/vue/guides/mutations).
+Remaining G2.1c editing and visual sections stay open.
