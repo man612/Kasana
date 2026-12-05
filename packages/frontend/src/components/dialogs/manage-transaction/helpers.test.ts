@@ -26,6 +26,7 @@ import {
   canDeleteTransaction,
   getAvailableTransferDestinationTypes,
   getDestinationAmount,
+  hasMissingRequiredTransactionFields,
   getFormTypeFromTransaction,
   getTxTypeFromFormType,
   getUnlistedCategoryIds,
@@ -493,12 +494,12 @@ describe('components/modals/modify-record/helpers', () => {
         accountId: destMonobankAccount.id,
         transferId: expense.transferId,
       });
-      expect(canDeleteTransaction({ transaction: expense, oppositeTransaction: income, accounts, canMutate: true })).toBe(
-        false,
-      );
-      expect(canDeleteTransaction({ transaction: income, oppositeTransaction: expense, accounts, canMutate: true })).toBe(
-        false,
-      );
+      expect(
+        canDeleteTransaction({ transaction: expense, oppositeTransaction: income, accounts, canMutate: true }),
+      ).toBe(false);
+      expect(
+        canDeleteTransaction({ transaction: income, oppositeTransaction: expense, accounts, canMutate: true }),
+      ).toBe(false);
     });
 
     it('returns true for a system-to-system transfer pair', () => {
@@ -686,5 +687,45 @@ describe('getUnlistedCategoryIds', () => {
     expect(
       getUnlistedCategoryIds({ categories, incomeCategoryIds: ['income', 'food'], isIncome: false }),
     ).toBeUndefined();
+  });
+});
+
+describe('transaction submit missing-field hint', () => {
+  const form = (overrides: Partial<UI_FORM_STRUCT> = {}): UI_FORM_STRUCT => ({
+    account: ACCOUNTS[0]!,
+    amount: 100,
+    category: null,
+    time: new Date(2026, 0, 1),
+    type: FORM_TYPES.transfer,
+    paymentType: null,
+    refundedByTxs: undefined,
+    refundsTx: undefined,
+    ...overrides,
+  });
+  const missing = (f: UI_FORM_STRUCT, hasLinkedTransaction = false, isMultiAccount = false) =>
+    hasMissingRequiredTransactionFields({ form: f, hasLinkedTransaction, isMultiAccount });
+  it('accepts an existing counterpart without a separately selected destination and rechecks on removal', () => {
+    const f = form();
+    expect(missing(f)).toBe(true);
+    expect(missing(f, true)).toBe(false);
+    expect(missing(f, false)).toBe(true);
+  });
+  it('still requires the source and amount, even with a linked counterpart', () => {
+    expect(missing(form({ account: null }), true)).toBe(true);
+    expect(missing(form({ amount: null }), true)).toBe(true);
+    expect(missing(form({ amount: 0 }), true)).toBe(false);
+  });
+  it('continues to accept a manually chosen destination without linking', () => {
+    expect(missing(form({ toAccount: ACCOUNTS[1]! }))).toBe(false);
+    expect(missing(form({ toAccount: OUT_OF_WALLET_ACCOUNT_MOCK }))).toBe(false);
+  });
+  it.each([FORM_TYPES.expense, FORM_TYPES.income])('still requires category for %s', (type) => {
+    expect(missing(form({ type }), true)).toBe(true);
+  });
+  it('does not bypass multi-account completeness checks with a selected counterpart', () => {
+    expect(missing(form(), true, true)).toBe(true);
+    expect(missing(form({ paymentLegs: [{ account: null, amount: 5 }] }), true, true)).toBe(true);
+    expect(missing(form({ paymentLegs: [{ account: ACCOUNTS[1]!, amount: null }] }), true, true)).toBe(true);
+    expect(missing(form({ paymentLegs: [{ account: ACCOUNTS[1]!, amount: 5 }] }), true, true)).toBe(false);
   });
 });

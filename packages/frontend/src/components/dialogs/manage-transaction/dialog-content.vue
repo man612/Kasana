@@ -131,6 +131,7 @@ import { useUserSettings } from '@/composable/data-queries/user-settings';
 
 import {
   canDeleteTransaction,
+  hasMissingRequiredTransactionFields,
   getUnlistedCategoryIds,
   isPaymentTransaction,
   isConnectedAccount,
@@ -486,16 +487,13 @@ const isCategoriesReady = computed(
 );
 // Until a shared account's categories load, the selected category may belong to another owner.
 const isSubmitBlocked = computed(() => isFormCreation.value && !isCategoriesReady.value);
-const hasRequiredMissing = computed(() => {
-  const f = form.value;
-  if (isMultiAccount.value)
-    return !f.account || !f.paymentLegs?.length || f.paymentLegs.some((leg) => !leg.account || leg.amount == null);
-  if (!f.account) return true;
-  if (f.amount == null) return true;
-  if (f.type !== FORM_TYPES.transfer && !f.category) return true;
-  if (f.type === FORM_TYPES.transfer && !f.toAccount && !f.toPortfolio) return true;
-  return false;
-});
+const hasRequiredMissing = computed(() =>
+  hasMissingRequiredTransactionFields({
+    form: form.value,
+    isMultiAccount: isMultiAccount.value,
+    hasLinkedTransaction: !!linkedTransaction.value,
+  }),
+);
 
 const canMutateCurrentTx = computed(() => canMutateTx(transaction.value, currentUser.value?.id));
 

@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  apiGet,
+  apiPost,
   completeOnboarding,
   createAccount,
   createTransaction,
   extractId,
+  getTransaction,
   signInViaApi,
 } from '../../helpers/api-client';
 import { buildTestCredentials, signUpAndVerify } from '../../helpers/test-setup';
@@ -64,6 +67,26 @@ test('cancels transaction deletion without sending a request, then confirms and 
     await expect(form).toBeHidden();
     await expect(row).toHaveCount(0);
     expect(deleteRequests).toBe(1);
+
+    // The confirmation promises recoverability. Verify the server-side Trash
+    // contract after the real UI deletion, then reload the recovered row.
+    const trashBody = await apiGet({ request: api, path: '/api/v1/transactions/trash' });
+    const trash = trashBody.response ?? trashBody;
+    expect(trash).toHaveLength(1);
+    expect(trash[0].transactions.map((tx: { id: string }) => tx.id)).toEqual([id]);
+    expect(new Date(trash[0].expiresAt).getTime() - new Date(trash[0].deletedAt).getTime()).toBe(30 * 86400000);
+    const restoredBody = await apiPost({
+      request: api,
+      path: '/api/v1/transactions/trash/restore',
+      data: { transactionIds: [id] },
+    });
+    expect((restoredBody.response ?? restoredBody).restoredIds).toEqual([id]);
+    const recoveredBody = await getTransaction({ request: api, id });
+    const recovered = recoveredBody.response ?? recoveredBody;
+    expect(recovered).toMatchObject({ id, accountId, note });
+    expect(Number(recovered.amount)).toBe(12_000);
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' });
+    await expect(row).toHaveCount(1);
   } finally {
     await api.dispose();
   }

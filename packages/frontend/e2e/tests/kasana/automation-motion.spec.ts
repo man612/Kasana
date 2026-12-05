@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { completeOnboarding, signInViaApi } from '../../helpers/api-client';
 import { buildTestCredentials, signUpAndVerify } from '../../helpers/test-setup';
 
-test.use({ viewport: { width: 320, height: 620 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+test.use({ viewport: { width: 320, height: 620 }, isMobile: true, hasTouch: true });
 
 test('the automation editor animates both ways and retains a draft until discard is confirmed', async ({
   page,
@@ -16,6 +16,7 @@ test('the automation editor animates both ways and retains a draft until discard
     await completeOnboarding({ request: api, currencyCode: 'IDR' });
     await page.context().addCookies((await api.storageState()).cookies);
     await page.addInitScript(() => localStorage.setItem('preferred-locale', 'id'));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/transactions/automations');
     await page.evaluate(() => {
       document.addEventListener('animationstart', (event) => {

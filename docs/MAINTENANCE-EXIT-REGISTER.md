@@ -575,3 +575,72 @@ availability and provider-retirement decision before claiming backend
 skip debt closed.
 
 The existing restore-queue.unit.ts already tests the same-user LockedError/no-enqueue guard and different-user isolation; the remaining backup skip is the HTTP/worker integration contract. Initial frontend typecheck caught partial account fixtures and the UserCurrencyModel currencyCode field; switched to typed ACCOUNTS and USER_CURRENCIES. Final three suites passed 44/44 again, whole frontend typecheck and lint passed (2,017 files, zero warnings/errors, i18n keys OK). Playwright --list successfully collected one new Chromium test; no local live browser run is claimed. #109 main push CI and Docs also completed successfully. The full candidate CI must verify the new browser case.
+
+## Transaction browser persistence after #110
+
+Baseline [220c434](https://github.com/man612/Kasana/tree/220c4344caa3f93ebfa406d8a75c347d5261f175)
+contains merged #110. Candidate CI passed 4,571 frontend unit tests
+(33 skipped) and all 71 Chromium smoke tests, including cancellation and
+confirmed deletion. Add eight independent real-browser scenarios to the
+existing disposable-stack smoke discovery:
+
+- Four creation cases: expense, income, same-currency paired transfer,
+  and outgoing out-of-wallet transfer. Use actual mobile amount,
+  account, category and payment pickers. Assert persisted account IDs,
+  direction, amount, category/payment (standalone), and shared transfer
+  ID plus independent paired income row (paired transfer).
+- Two edit cases switch existing manual income/expense in opposite
+  directions, with amount and category changes, then query the real
+  server for the same row ID and exactly one row on the account.
+- Two existing-record linking cases exercise the real picker from each
+  direction, assert submitted IDs, then reopen the grouped pair and
+  unlink. Assert original row IDs, account IDs, directions and
+  amounts are retained, and transfer IDs cleared.
+
+Extend the already-green deletion browser case with API readback from
+Trash, exact 30-day expiry, restore using the selected ID, and recovered
+row visibility after reload. Restore is invoked through the API, not
+the Trash page UI. Each scenario uses its own synthetic account session.
+
+Preflight uses installed Playwright 1.60.0 and separate
+e2e/tsconfig.json (ordinary frontend vue-tsc excludes e2e). It identified
+one preexisting type error in automation-motion.spec.ts: direct
+test.use reducedMotion was rejected by installed declarations. Use
+page.emulateMedia({ reducedMotion: 'no-preference' }) before navigation,
+preserving the intended animation assertions. See
+[Playwright media emulation](https://playwright.dev/docs/api/class-page#page-emulate-media).
+Full E2E typecheck and full frontend oxlint passed; Chromium collected
+79 tests across 17 smoke files (eight more than baseline).
+Collection/typecheck is not browser execution. Full disposable-stack
+CI still required. Keep all 33 skipped historical cases pending actual
+execution and explicit disposition of remaining external/guarded
+and cross-currency integration gaps. No production financial code,
+visual style, dependency or CI configuration change.
+
+## PR #111 first browser CI correction
+
+Run [47495065544](https://github.com/man612/Kasana/actions/runs/47495065544),
+job 145596204774, produced 75 passed / 4 failed browser cases.
+Two category selections saw two matching options when tree/search mode
+remounted keyed rows. Wait for exactly one matching option using
+Playwright's auto-retrying toHaveCount assertion, retaining the exact
+persisted category-ID assertion. Do not arbitrarily choose a duplicate,
+force-click, disable animations, add retries or extend global timeouts.
+See [Playwright assertions](https://playwright.dev/docs/test-assertions).
+
+Both linking directions reached the selected counterpart but submit was
+reported aria-disabled. The presentation-only hasRequiredMissing
+computed still demanded a destination account/portfolio although the
+link UI intentionally hides those controls and submits the selected
+existing transaction ID. Extract its existing completeness predicate
+into hasMissingRequiredTransactionFields and recognize a linked
+counterpart as the transfer destination. Preserve all other existing
+checks, actual Vuelidate validation, mutation logic and server-side
+authorization. Six added helper cases cover linking/removal, missing
+source/amount, zero amount, explicit destination/out-of-wallet,
+standalone categories and multi-account completeness. Assert the
+actual browser submit becomes enabled before listening for the link
+response. Local targeted Vitest: 115/115 across five files. No browser
+pass claimed for the corrected candidate until CI runs.
+
+Final local whole-frontend and E2E typechecks passed, frontend lint 2018 files zero warnings/errors with i18n keys OK, all eight modified smoke cases collected, docs and identity passed.
