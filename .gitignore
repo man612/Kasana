@@ -36,9 +36,6 @@ packages/backend/db-backups
 # Logs
 logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 lerna-debug.log*
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
@@ -101,7 +98,6 @@ jspm_packages/
 .yarn-integrity
 
 # dotenv environment variables file
-.env
 .env.test
 .env.development
 .env.production
@@ -116,10 +112,6 @@ self-hosting/.env
 
 # Gatsby files
 .cache/
-# Comment in the public line in if your project uses Gatsby and *not* Next.js
-# https://nextjs.org/blog/next-9-1#public-directory-support
-# public
-
 # vuepress build output
 .vuepress/dist
 
@@ -164,8 +156,6 @@ packages/frontend/playwright-report/
 packages/frontend/test-results/
 packages/frontend/blob-report/
 packages/frontend/playwright-results.json
-
-# Astro generated files
 
 # i18next dev-mode auto-written files for keys missing from the base locale
 packages/backend/src/i18n/locales/*.missing.json

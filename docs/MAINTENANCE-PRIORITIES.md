@@ -25,7 +25,9 @@ Do not activate new providers, create bank integrations or build new statement
 parsers in the maintenance phase. Retirement of old integrations must be a
 separately reviewed maintenance decision with safe data handling; do not
 silently remove working behavior. Keep PR #81 on hold pending that decision.
-PR #80 requires a small-group dependency review. PR #82 was merged normally.
+PR #80 was closed in favor of smaller reviewed updates; #88, #89 and #91
+are merged. PR #82 was merged normally. See [design-system readiness](DESIGN-SYSTEM-READINESS.md)
+for the later source and CI checkpoint.
 
 ## Repository snapshot
 
@@ -50,17 +52,17 @@ historical objects. Avoid rewriting history or deleting evidence for aesthetics.
 
 - Frontend uses Vue 3, Tailwind CSS 4, Reka UI, Vaul, Vue Sonner and existing
   shadcn-vue-derived primitives. Preserve these foundations until measured
-  gaps justify a change. There are 957 Vue files under frontend src, and
-  33 immediate primitive directories under components/lib/ui.
+  gaps justify a change. The earlier snapshot had 957 Vue files and 33
+  primitive directories; use the later readiness inventory for current counts.
 - Main stylesheet: [global.css](../packages/frontend/src/styles/global.css)
   (41,990 bytes at the snapshot); contains semantic colors, radius, layering,
   density, animation and compatibility rules. Manrope is already installed.
 - Appearance state: [accent theme](../packages/frontend/src/common/utils/accent-theme.ts)
   and [color theme](../packages/frontend/src/common/utils/color-theme.ts).
   Account-specific settings and reduced motion must be preserved.
-- [components.json](../packages/frontend/components.json) points to a
-  tailwind.config.js that is absent in the tree. Review generator compatibility
-  with Tailwind 4 before running any generator; do not overwrite existing components.
+- [components.json](../packages/frontend/components.json) now has an empty
+  Tailwind config field for Tailwind 4. Do not run a generator over customized
+  components without a separately reviewed migration.
 - [Motion architecture](KASANA-MOTION-SYSTEM.md) is historical evidence. Validate
   current source and behavior rather than copy obsolete timing or release claims.
 - Existing density policy uses 100% mobile and 80% desktop via root font scaling.

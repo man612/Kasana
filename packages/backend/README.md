@@ -1,143 +1,68 @@
 # Lajur. backend
 
-This package contains Lajur. backend code, adapted from MoneyMatter. The internal workspace name `budget-tracker-be` remains unchanged for compatibility. The setup information below largely originates from upstream development notes and should be cross-checked with the current [Lajur. setup guide](../../self-hosting/README.md); do not use development credentials or databases for production.
+The Node.js backend handles authentication, financial operations, persistence,
+imports, integrations and API access. It is adapted from MoneyMatter; the
+internal workspace identifier `budget-tracker-be` remains for compatibility.
 
-## First run instructions
+## Development setup
 
-The inherited development/test harness below uses Docker Engine and Compose. The PowerShell local source-build scripts also support Podman; see the current self-hosting guide. Do not assume the Docker E2E harness supports Podman.
+Use the Node.js version in [the root .nvmrc](../../.nvmrc). Start with the
+[root README](../../README.md), [development Compose guide](../../docker/dev/README.md)
+and [engineering conventions](../../docs/ENGINEERING.md). The development
+harness uses Docker Engine and Compose; the separate [self-hosting guide](../../self-hosting/README.md)
+describes private source builds, including supported Windows/Podman workflows.
 
-### 1. Install dependencies
-
-Use `npm ci` to install all the dependencies with correct versions.
-
-### 2. Create corresponding env variables.
-
-Project uses different `.env` files for each environment: `.env.development`,
-`.env.production`, `.env.test`.
-
-Locally you only need `.env.development` and `.env.test`.
-You can create it based on the `.env.template`. Just copy `.env.template`, rename it and fill missing
-variables.
-
-**Important.** In the `.env.test` you will need to use another name for the DB,
-since when tests are running, they're automatically filling and cleaning the DB,
-so all your data from the DB used for development might be lost.
-
-### 3. Start dev server
-
-Run `npm run docker:dev` or `npm run docker:dev -- -d` to run it "in background".
-
-It will be working in HMR mode, so any changes to the codebase will be reflected.
-
-### 4. That's it ! 🎉🎉🎉
-
-Now it should be accessible under the port that you defined in the `.env.development` file.
-
-## Documentation
-
-For detailed documentation about the backend services and architecture, see the [`docs/`](./docs/) folder:
-
-- [Exchange Rates System](./docs/exchange-rates.md) - Hybrid exchange rates system (currency-rates-api + fawazahmed0 + ApiLayer)
-
-### Troubleshoting:
-
-1. Sometimes when running `npm run docker:dev` it might stuck running migrations
-   due to DB connection issues. It's a very rare case, but if this happens,
-   _**simply run the command again**_.
-
-### Additional services for local development
-
-#### pgAdmin (DB data viewer)
-
-There's a pgAdmin available under the port `8001`. You can modify configuration for email and password of the dashboard in the env file. On the first setup, after logging in on the dashboard you will see "Add new server". Click on it, give it whatever Name you want.
-
-Under the `Connection` tab you will need to fill a few fields:
-
-- Host name/address – `db` (postgres service name from `docker/dev/docker-compose.yml` file)
-- Username – value from the `APPLICATION_DB_USERNAME` env variable
-- Password - value from the `APPLICATION_DB_PASSWORD` env variable
-
-### Useful command for local development:
-
-1. `npm run docker:dev:down` to stop containers. All the data will still be stored in the DB.
-2. `npm run docker:dev:destroy` stops containers, and _**Completely destroys all the images, container and volumes**_. It means all the data will be erased from the DB. Useful when you want to test new migrations, or DB structure was damaged.
-3. Use `docker:dev:run-in-container -- <some command>` to run any command inside running docker container. For example `docker:dev:run-in-container -- npm run migrate:dev` to run migrations and `docker:dev:run-in-container -- npm run migrate:dev:undo` to undo them.
-
-<hr>
-<hr>
-<hr>
-
-### If you don't want to use Docker
-
-For whatever reason if you don't want not to use Docker, you still need to complete
-first 2 steps described above, and then follow these instructions:
-
-### 3. Setup Postgres
-
-If you can access your user and you know how to create a DB, **you can ignore that section**.
-
-If you don't know how to access your postgres user or DB:
-
-1. Install Postgres.app for all existing postgres version [here](https://postgresapp.com/downloads.html) (it will install all needed Posgres versions).
-2. Open the app, in the interface click on the "+" on the bottom left and add a new V11 server.
-3. Click "Initialize" button from the interface.
-4. If you have error "Post already in use", try to close apps that are using that port, or click on the server V11 in the interface and change port to 5433 (first option is much better)
-5. Connect to default DB user using either
+From the repository root, install dependencies and prepare a **synthetic-only**
+development environment:
 
 ```sh
-psql -h localhost -p 5432 -U postgres -d postgres
+npm ci
+cp .env.template .env.development
 ```
 
-or just click on the "postgres" db in the Postgres.app. If you changed port on the previos step, update the port
-
-6. Now run following commands to setup a user (update dumb values with your own):
-
-1. You can omit first two steps if you don't mind using your current user.
-
-```sql
-CREATE USER myuser WITH PASSWORD 'secretpassword';
-```
-
-```sql
-ALTER ROLE myuser SUPERUSER;
-```
-
-```sql
-CREATE DATABASE "budget-tracker";
-```
-
-7. That's it.
-
-### 4. Install Redis (if you don't have one):
-
-1. Install Redis via `brew install redis`
-2. Then `brew services start redis`
-
-### 5. Run migrations
+Edit the copied configuration locally before starting. Use separate database
+names, credentials and storage for development and tests. Never copy production
+credentials, real financial data or backups into either environment. The
+Docker end-to-end harness requires its own root `.env.test` and creates and
+removes isolated test databases and volumes.
 
 ```sh
-npm run migrate:dev
+npm run docker:dev
+# Or run the same development stack detached:
+npm run docker:dev -- -d
 ```
 
-If you have an error running this command, you probably need to install Postgres. Read [the guide below](#3-setup-postgres).
+The wrapper prints the configured frontend and backend URLs; it can allocate
+separate ports for linked worktrees. Use these rather than assuming a fixed port.
 
-If you encountered any errors during `npm run migrate:dev`, you can run
-`npm run migrate-undo:dev` to undo migrations. If you still facing issues, you
-can clear the DB using these two commands:
+## Development commands
 
-```sh
-drop schema public cascade;
-create schema public;
-```
+Run from the repository root:
 
-They will completely clean the DB and you will be able to run migrations again.
+| Command | Purpose |
+| --- | --- |
+| `npm run docker:dev:logs` | Follow development logs |
+| `npm run docker:dev:down` | Stop development containers without requesting volume removal |
+| `npm run docker:dev:build` | Rebuild/start the development stack |
+| `npm run docker:dev:migrate` | Apply development database migrations |
+| `npm -w packages/backend run lint` | Backend lint |
+| `npm -w packages/backend run typecheck` | Backend type checking |
+| `npm -w packages/backend run test:unit` | Unit tests (follow fixture instructions when needed) |
+| `npm -w packages/backend run test:lint-rules` | Transaction boundary rule tests |
+| `npm -w packages/backend run test:e2e` | Docker-backed isolated integration tests |
 
-### 6. Start dev server
+The existing `docker:dev:clean` script removes Compose volumes. It is not
+a routine cleanup command: do not run it on any stack containing data that
+must be kept. Migration undo is not a substitute for a verified backup.
+Investigate migration failures and verify the target before any corrective action.
+Do not drop schemas or grant a database user superuser privileges as a
+troubleshooting shortcut.
 
-```sh
-npm run dev
-```
+For the detailed test setup see [backend test guide](src/tests/README.md).
+For exchange-rate architecture see [exchange rates](docs/exchange-rates.md).
+For operational recovery and public-release requirements see the
+[self-hosting guide](../../self-hosting/README.md) and
+[public release gates](../../docs/security/2026-11-17-public-clean-bootstrap-gates.md).
 
-### 7. That's it! 🎉🎉🎉
-
-But better use Docker 🙈
+Do not assume a passing local development stack establishes production
+readiness. Keep public registration closed until separately approved.
