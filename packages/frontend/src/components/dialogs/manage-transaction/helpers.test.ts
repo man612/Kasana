@@ -470,6 +470,37 @@ describe('components/modals/modify-record/helpers', () => {
       );
     });
 
+    it('returns true for a plain system income the caller can mutate', () => {
+      const transaction = buildSystemIncomeTransaction({ accountId: sourceAccount.id! });
+      expect(canDeleteTransaction({ transaction, oppositeTransaction: undefined, accounts, canMutate: true })).toBe(
+        true,
+      );
+    });
+
+    it.each([buildSystemExpenseTransaction, buildSystemIncomeTransaction])(
+      'rejects a primary external account regardless of transaction direction',
+      (buildTransaction) => {
+        const transaction = buildTransaction({ accountId: destMonobankAccount.id });
+        expect(canDeleteTransaction({ transaction, oppositeTransaction: undefined, accounts, canMutate: true })).toBe(
+          false,
+        );
+      },
+    );
+
+    it('rejects either direction of a mixed system/external transfer', () => {
+      const expense = buildSystemTransferExpenseTransaction({ accountId: sourceAccount.id! });
+      const income = buildSystemTransferOppositeTransaction({
+        accountId: destMonobankAccount.id,
+        transferId: expense.transferId,
+      });
+      expect(canDeleteTransaction({ transaction: expense, oppositeTransaction: income, accounts, canMutate: true })).toBe(
+        false,
+      );
+      expect(canDeleteTransaction({ transaction: income, oppositeTransaction: expense, accounts, canMutate: true })).toBe(
+        false,
+      );
+    });
+
     it('returns true for a system-to-system transfer pair', () => {
       const transaction = buildSystemTransferExpenseTransaction({ accountId: sourceAccount.id! });
       const oppositeTransaction = buildSystemTransferOppositeTransaction({

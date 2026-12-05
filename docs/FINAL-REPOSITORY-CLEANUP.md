@@ -339,3 +339,42 @@ migration or visible redesign. Full fresh CI remains required; no local
 full app build or physical-device test is claimed. See
 [jscpd CLI](https://jscpd.dev/reference/cli) and
 [embedded-language detection](https://jscpd.dev/guides/cross-format).
+
+## Legacy transaction coverage review after #101: deletion boundary
+
+Baseline [9012e86](https://github.com/man612/Kasana/tree/9012e863dbc98cac2a76fd9fe7c87bd9c9e19000).
+The legacy suite remains skipped (33 expanded cases). Do not count new
+tests as a reduction in skipped cases without replacing the corresponding
+browser contracts. Its deletion helper clicked the delete control once and
+expected an API call; the current form requires an explicit confirmation
+and moves transactions to Trash.
+
+The [#101 frontend CI log](https://github.com/man612/Kasana/actions/runs/47472108481/job/145523006162)
+reports 57 passing helper tests, 26 creation-payload tests and 43
+update-payload tests. These active suites already exercise creation,
+conversion, transfer and deletion rules; they are not equivalent to
+the entire legacy component suite.
+
+| Legacy group | Count | Current evidence and remaining gap |
+| --- | ---: | --- |
+| Creation | 4 | prepare-tx-creation-params.spec.ts covers the four payload shapes; real form selection/submission still needs mapping |
+| Editing | 14 | prepare-tx-updation-params.test.ts covers conversions and external restrictions; transaction-edit-dismissal.spec.ts covers save failure/retry; not all UI conversion paths verified |
+| Deletion | 8 | helpers.test.ts covers the policy; delete-transaction.e2e.ts and trash-guards.e2e.ts cover API guards/cascade; new mutation tests cover the request, success, failure effects; confirmation and control visibility still need browser coverage |
+| Linking | 5 | prepare-tx-updation-params.test.ts covers linked payload and opposite-type validation; opposite-tx-record.test.ts covers refreshed opposite leg; link selection and visibility still need mapping |
+| Unlinking | 2 | retain until current unlink API and browser behavior are mapped |
+
+This batch adds four policy cases (system income, both primary external
+directions, mixed transfer direction symmetry) and four mutation cases
+(pending/success, API message, fallback error message, unexpected error).
+The mutation tests mount a minimal component with the actual Vue Query
+plugin, mock only API/notification/translation boundaries, and exercise
+mutateAsync. They do not assert that the real dialog renders the correct
+button, opens confirmation, or completes a real backend delete. The
+existing production implementation remains unchanged.
+
+Backend delete-transaction.e2e.ts already checks both transfer legs,
+orphaned transfers and external account restrictions. trash-guards.e2e.ts
+checks payment main and leg protection, portfolio/venture links and bulk
+deletion; trash-links.e2e.ts checks restore behavior. Preserve these
+independent backend contracts. No test is deleted, no skip is removed,
+and no runtime or dependency change is intended.
