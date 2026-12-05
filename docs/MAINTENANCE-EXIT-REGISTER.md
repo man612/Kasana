@@ -48,6 +48,12 @@ Separate public-release issues remain: #49 infrastructure/privacy, #51 atomic
 signup cap, #45 migration snapshots, #56 release UX gate, and #25 dependency
 triage. Do not confuse a maintenance disposition with public-release approval.
 
+## G2.2b — CSV import review and execution selection (independent candidate)
+
+Base: 06725ea. Extract the CSV review projection and execution-selection mapping into use-csv-import-review.ts. Share duplicate skip calculation without changing source row indices, parse-level counts, account skip filtering, visible category/tag decisions or omitted tag mapping semantics. The store retains all state refs, mapping validity, raw CSV and timezone payload, enqueuing, preset persistence, progress watchdog, cache refresh and reset; backend write/rollback behavior is unchanged. Two added store-level regressions exercise combined duplicate/account skips and non-destructive category/tag projection including unskip and deselection. Existing store suite remains intact. No local run; exact-head CI required. Transaction-update mutation boundaries remain a separate G2.2b seam.
+
+Follow-up from 8e7921d (Actions 47570894057 20/20; Docs 47570894175; frontend job 145833325584 explicitly reports import-export.test.ts 75 passed, including the two added cases): extract resolve preparation and its cache/error/reset state into use-csv-resolve-preparation.ts. Keep the same state refs exposed to the store, mapping objects, guarded extraction, in-place pruning, link-target loading order and non-destructive auto-match. Four additional store-level cases cover retained choices, inactive category behavior, extraction failure/retry and cache reset. Execute action text is identical; no backend/policy changes. No local execution; fresh exact-head CI required. Existing in-flight extraction semantics are retained, not a new concurrency policy.
+
 ## Complete file-candidate triage from #102 expanded Knip
 
 The [#102 diagnostic](https://github.com/man612/Kasana/actions/runs/47476162542/job/145536135202)
