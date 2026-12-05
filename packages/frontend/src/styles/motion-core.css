@@ -1,0 +1,193 @@
+/* A restrained interaction vocabulary applied through shared primitives.
+   Vue Transition handles route entry/exit, Reka handles menu presence,
+   and Vaul keeps gesture-aware drawer motion. */
+:root {
+  --kasana-motion-fast: 140ms;
+  --kasana-motion-normal: 210ms;
+  --kasana-motion-slow: 320ms;
+  --kasana-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@layer base {
+  :where(button, [role='button'], input, select, textarea) {
+    transition-property: background-color, border-color, color, box-shadow, opacity;
+    transition-duration: var(--kasana-motion-fast);
+    transition-timing-function: var(--kasana-motion-ease);
+  }
+}
+@layer base {
+  :where([data-kasana-interactive]) {
+    transition-property: background-color, border-color, color, box-shadow, opacity, filter;
+  }
+}
+[data-kasana-interactive]:not(:disabled):active {
+  filter: brightness(0.96);
+}
+.kasana-page-enter-active {
+  transition:
+    opacity var(--kasana-motion-normal) var(--kasana-motion-ease),
+    transform var(--kasana-motion-normal) var(--kasana-motion-ease);
+}
+.kasana-page-enter-from {
+  opacity: 0.9;
+  transform: translateY(4px);
+}
+
+/* User-accessibility setting wins over decorative motion, including existing
+   Tailwind and third-party animations. This does not remove focus feedback. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Whole-app shell and nested navigation motion, preserving parent layouts. */
+.kasana-shell-enter-active,
+.kasana-shell-leave-active {
+  transition: opacity var(--kasana-motion-normal) var(--kasana-motion-ease);
+}
+.kasana-shell-enter-from,
+.kasana-shell-leave-to {
+  opacity: 0;
+}
+
+.kasana-section-enter-active,
+.kasana-section-leave-active {
+  transition:
+    opacity var(--kasana-motion-fast) var(--kasana-motion-ease),
+    transform var(--kasana-motion-fast) var(--kasana-motion-ease);
+}
+.kasana-section-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.kasana-section-leave-to {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+
+/* Content for shared Reka Tabs fades in when activated, in addition to the
+   existing sliding active-tab indicator. */
+.kasana-tab-content[data-state='active'] {
+  animation: kasana-tab-enter var(--kasana-motion-normal) var(--kasana-motion-ease) both;
+}
+@keyframes kasana-tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Reka Presence retains the indicator until its closing animation completes.
+   Keep the state cue short so keyboard selection remains responsive. */
+.kasana-selection-indicator[data-state='checked'],
+.kasana-selection-indicator[data-state='indeterminate'] {
+  animation: kasana-selection-enter var(--kasana-motion-fast) var(--kasana-motion-ease) both;
+}
+.kasana-selection-indicator[data-state='unchecked'] {
+  animation: kasana-selection-leave var(--kasana-motion-fast) ease-in both;
+}
+@keyframes kasana-selection-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes kasana-selection-leave {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
+/* Opt-in Vue TransitionGroup FLIP motion for short, keyed non-virtual lists.
+   Do not attach this to virtualized transaction tables or infinite lists. */
+.kasana-list-move,
+.kasana-list-enter-active,
+.kasana-list-leave-active {
+  transition:
+    transform var(--kasana-motion-normal) var(--kasana-motion-ease),
+    opacity var(--kasana-motion-normal) var(--kasana-motion-ease);
+}
+.kasana-list-enter-from,
+.kasana-list-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.kasana-list-leave-active {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+/* Validation and progress status updates: short, contained feedback. */
+.kasana-feedback-enter-active,
+.kasana-feedback-leave-active,
+.kasana-icon-enter-active,
+.kasana-icon-leave-active {
+  transition:
+    opacity var(--kasana-motion-fast) var(--kasana-motion-ease),
+    transform var(--kasana-motion-fast) var(--kasana-motion-ease);
+}
+.kasana-feedback-enter-from,
+.kasana-feedback-leave-to {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+.kasana-icon-enter-from {
+  opacity: 0;
+  transform: scale(0.84);
+}
+.kasana-icon-leave-to {
+  opacity: 0;
+  transform: scale(0.84);
+}
+
+/* Animate natural-height optional form panels where the browser supports it.
+   Keep graceful fade/slide fallback in older browsers and respect reduced motion. */
+@supports (interpolate-size: allow-keywords) {
+  .kasana-feedback-enter-active,
+  .kasana-feedback-leave-active {
+    interpolate-size: allow-keywords;
+    transition-property: height, opacity, transform;
+    overflow: hidden;
+  }
+  .kasana-feedback-enter-from,
+  .kasana-feedback-leave-to {
+    height: 0;
+  }
+}
+
+/* Editing switches between sortable and static widget cards without an abrupt flash. */
+.kasana-dashboard-edit-enter {
+  animation: kasana-dashboard-grid-in var(--kasana-motion-normal) var(--kasana-motion-ease) both;
+}
+.kasana-dashboard-edit-return {
+  animation: kasana-dashboard-grid-in var(--kasana-motion-normal) var(--kasana-motion-ease) both;
+}
+@keyframes kasana-dashboard-grid-in {
+  from {
+    opacity: 0.7;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

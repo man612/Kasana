@@ -1,174 +1,155 @@
-import { afterAll, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { logger } from '@js/utils';
 import { redisClient } from '@root/redis-client';
-import { endOfMonth } from 'date-fns';
 
-import { ApiKeyRateLimitService } from './api-key-rate-limit.service';
+import { ApiKeyRateLimitService as service } from './api-key-rate-limit.service';
 
-// TODO: manage to work with redis
-describe.skip('ApiKeyRateLimitService', () => {
-  const testProvider = 'test-provider';
-  const testApiKey = 'test-api-key-123456';
+jest.mock('@js/utils', () => ({ logger: { info: jest.fn(), error: jest.fn() } }));
+// Override the shared unit setup with only this service's Redis contract.
+jest.mock('@root/redis-client', () => ({
+  redisClient: { get: jest.fn(), setex: jest.fn(), ttl: jest.fn(), del: jest.fn() },
+}));
 
-  beforeEach(async () => {
-    // Clear any existing rate limits for test keys
-    const keys = await redisClient.keys('*api_key_rate_limit:test-provider:*');
-    if (keys.length > 0) {
-      await redisClient.del(keys);
-    }
+const get = jest.mocked(redisClient.get);
+const setex = jest.mocked(redisClient.setex);
+const ttl = jest.mocked(redisClient.ttl);
+const del = jest.mocked(redisClient.del);
+const provider = 'synthetic-provider';
+const apiKey = 'synthetic-key-123456';
+const key = 'api_key_rate_limit:synthetic-provider:123456';
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.useFakeTimers().setSystemTime(new Date('2026-02-28T23:59:49.000Z'));
+  get.mockResolvedValue(null);
+  setex.mockResolvedValue('OK');
+  ttl.mockResolvedValue(-2);
+  del.mockResolvedValue(0);
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('ApiKeyRateLimitService Redis boundary', () => {
+  it('stores the supplied reason under the provider and last six characters', async () => {
+    await service.markAsRateLimited(provider, apiKey, 'HTTP 429');
+    expect(setex).toHaveBeenCalledWith(key, 10, 'HTTP 429');
+    expect(setex).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(jest.mocked(logger.info).mock.calls)).not.toContain(apiKey);
   });
 
-  afterAll(async () => {
-    // Cleanup test keys
-    const keys = await redisClient.keys('*api_key_rate_limit:test-provider:*');
-    if (keys.length > 0) {
-      await redisClient.del(keys);
-    }
+  it('uses the default reason when omitted', async () => {
+    await service.markAsRateLimited(provider, apiKey);
+    expect(setex).toHaveBeenCalledWith(key, 10, 'Rate limit exceeded');
   });
 
-  describe('markAsRateLimited', () => {
-    it('should mark an API key as rate-limited', async () => {
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, testApiKey, 'Test rate limit');
-
-      const isLimited = await ApiKeyRateLimitService.isRateLimited(testProvider, testApiKey);
-      expect(isLimited).toBe(true);
-    });
-
-    it('should set expiration to end of month', async () => {
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, testApiKey);
-
-      const info = await ApiKeyRateLimitService.getRateLimitInfo(testProvider, testApiKey);
-      expect(info.isLimited).toBe(true);
-      expect(info.ttl).toBeGreaterThan(0);
-
-      // Calculate expected end of month
-      const now = new Date();
-      const endOfMonthDate = endOfMonth(now);
-      const expectedTtl = Math.floor((endOfMonthDate.getTime() - now.getTime()) / 1000);
-
-      // TTL should be close to end of month (within 5 seconds tolerance)
-      expect(Math.abs(info.ttl! - expectedTtl)).toBeLessThan(5);
-    });
-
-    it('should store the reason for rate limiting', async () => {
-      const reason = 'HTTP 429 Too Many Requests';
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, testApiKey, reason);
-
-      const info = await ApiKeyRateLimitService.getRateLimitInfo(testProvider, testApiKey);
-      expect(info.reason).toBe(reason);
-    });
+  it('uses a deterministic UTC leap-year month end', async () => {
+    jest.setSystemTime(new Date('2028-02-28T23:59:49.000Z'));
+    await service.markAsRateLimited(provider, apiKey);
+    expect(setex).toHaveBeenCalledWith(key, 86410, 'Rate limit exceeded');
   });
 
-  describe('isRateLimited', () => {
-    it('should return false for non-rate-limited key', async () => {
-      const isLimited = await ApiKeyRateLimitService.isRateLimited(testProvider, 'non-existent-key');
-      expect(isLimited).toBe(false);
-    });
-
-    it('should return true for rate-limited key', async () => {
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, testApiKey);
-
-      const isLimited = await ApiKeyRateLimitService.isRateLimited(testProvider, testApiKey);
-      expect(isLimited).toBe(true);
-    });
+  it('documents the existing sub-second zero TTL behavior when Redis rejects it', async () => {
+    jest.setSystemTime(new Date('2026-02-28T23:59:59.500Z'));
+    setex.mockRejectedValueOnce(new Error('invalid expire time'));
+    await expect(service.markAsRateLimited(provider, apiKey)).resolves.toBeUndefined();
+    expect(setex).toHaveBeenCalledWith(key, 0, 'Rate limit exceeded');
+    expect(logger.error).toHaveBeenCalledTimes(1);
   });
 
-  describe('getRateLimitInfo', () => {
-    it('should return isLimited: false for non-rate-limited key', async () => {
-      const info = await ApiKeyRateLimitService.getRateLimitInfo(testProvider, 'non-existent-key');
-      expect(info.isLimited).toBe(false);
-      expect(info.reason).toBeUndefined();
-      expect(info.expiresAt).toBeUndefined();
-      expect(info.ttl).toBeUndefined();
-    });
+  it('returns false for a missing key', async () => {
+    await expect(service.isRateLimited(provider, apiKey)).resolves.toBe(false);
+    expect(get).toHaveBeenCalledWith(key);
+  });
 
-    it('should return full info for rate-limited key', async () => {
-      const reason = 'Test limit';
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, testApiKey, reason);
+  it('returns true for a stored reason, including an empty string', async () => {
+    get.mockResolvedValueOnce('HTTP 429').mockResolvedValueOnce('');
+    await expect(service.isRateLimited(provider, apiKey)).resolves.toBe(true);
+    await expect(service.isRateLimited(provider, apiKey)).resolves.toBe(true);
+  });
 
-      const info = await ApiKeyRateLimitService.getRateLimitInfo(testProvider, testApiKey);
-      expect(info.isLimited).toBe(true);
-      expect(info.reason).toBe(reason);
-      expect(info.expiresAt).toBeInstanceOf(Date);
-      expect(info.ttl).toBeGreaterThan(0);
+  it('returns only false when the key is absent', async () => {
+    await expect(service.getRateLimitInfo(provider, apiKey)).resolves.toEqual({ isLimited: false });
+    expect(get).toHaveBeenCalledWith(key);
+    expect(ttl).toHaveBeenCalledWith(key);
+  });
+
+  it('returns reason and expiry calculated from the Redis TTL', async () => {
+    get.mockResolvedValueOnce('HTTP 429');
+    ttl.mockResolvedValueOnce(10);
+    await expect(service.getRateLimitInfo(provider, apiKey)).resolves.toEqual({
+      isLimited: true,
+      reason: 'HTTP 429',
+      ttl: 10,
+      expiresAt: new Date('2026-02-28T23:59:59.000Z'),
     });
   });
 
-  describe('clearRateLimit', () => {
-    it('should clear rate limit for a key', async () => {
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, testApiKey);
-      expect(await ApiKeyRateLimitService.isRateLimited(testProvider, testApiKey)).toBe(true);
-
-      await ApiKeyRateLimitService.clearRateLimit(testProvider, testApiKey);
-      expect(await ApiKeyRateLimitService.isRateLimited(testProvider, testApiKey)).toBe(false);
-    });
-
-    it('should not throw error when clearing non-existent key', async () => {
-      await expect(ApiKeyRateLimitService.clearRateLimit(testProvider, 'non-existent-key')).resolves.not.toThrow();
+  it.each([-2, -1, 0])('does not manufacture an expiry for a nonpositive TTL (%s)', async (remaining) => {
+    get.mockResolvedValueOnce('HTTP 429');
+    ttl.mockResolvedValueOnce(remaining);
+    await expect(service.getRateLimitInfo(provider, apiKey)).resolves.toEqual({
+      isLimited: true,
+      reason: 'HTTP 429',
+      ttl: undefined,
+      expiresAt: undefined,
     });
   });
 
-  describe('filterAvailableKeys', () => {
-    it('should return all keys when none are rate-limited', async () => {
-      const keys = ['key1', 'key2', 'key3'];
-      const availableKeys = await ApiKeyRateLimitService.filterAvailableKeys(testProvider, keys);
-      expect(availableKeys).toEqual(keys);
-    });
-
-    it('should filter out rate-limited keys', async () => {
-      const keys = ['key1', 'key2', 'key3'];
-
-      // Mark key2 as rate-limited
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, 'key2');
-
-      const availableKeys = await ApiKeyRateLimitService.filterAvailableKeys(testProvider, keys);
-      expect(availableKeys).toEqual(['key1', 'key3']);
-    });
-
-    it('should return empty array when all keys are rate-limited', async () => {
-      const keys = ['key1', 'key2'];
-
-      // Mark all keys as rate-limited
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, 'key1');
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, 'key2');
-
-      const availableKeys = await ApiKeyRateLimitService.filterAvailableKeys(testProvider, keys);
-      expect(availableKeys).toEqual([]);
-    });
-
-    it('should handle empty input array', async () => {
-      const availableKeys = await ApiKeyRateLimitService.filterAvailableKeys(testProvider, []);
-      expect(availableKeys).toEqual([]);
-    });
+  it.each([0, 1])('clears the selected key without error when Redis deletes %s rows', async (deleted) => {
+    del.mockResolvedValueOnce(deleted);
+    await expect(service.clearRateLimit(provider, apiKey)).resolves.toBeUndefined();
+    expect(del).toHaveBeenCalledWith(key);
   });
 
-  describe('API key hashing', () => {
-    it('should use different Redis keys for different API keys', async () => {
-      const key1 = 'api-key-111111';
-      const key2 = 'api-key-222222';
-
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, key1);
-      await ApiKeyRateLimitService.markAsRateLimited(testProvider, key2);
-
-      expect(await ApiKeyRateLimitService.isRateLimited(testProvider, key1)).toBe(true);
-      expect(await ApiKeyRateLimitService.isRateLimited(testProvider, key2)).toBe(true);
-
-      // Clearing one should not affect the other
-      await ApiKeyRateLimitService.clearRateLimit(testProvider, key1);
-      expect(await ApiKeyRateLimitService.isRateLimited(testProvider, key1)).toBe(false);
-      expect(await ApiKeyRateLimitService.isRateLimited(testProvider, key2)).toBe(true);
-    });
+  it('returns all available keys in original order', async () => {
+    await expect(service.filterAvailableKeys(provider, ['one', 'two', 'three'])).resolves.toEqual([
+      'one',
+      'two',
+      'three',
+    ]);
+    expect(get).toHaveBeenCalledTimes(3);
   });
 
-  describe('provider isolation', () => {
-    it('should isolate rate limits by provider', async () => {
-      const provider1 = 'provider-1';
-      const provider2 = 'provider-2';
-      const apiKey = 'shared-key';
+  it('filters limited keys without reordering the remainder', async () => {
+    get.mockResolvedValueOnce(null).mockResolvedValueOnce('limited').mockResolvedValueOnce(null);
+    await expect(service.filterAvailableKeys(provider, ['one', 'two', 'three'])).resolves.toEqual(['one', 'three']);
+    expect(get).toHaveBeenNthCalledWith(2, 'api_key_rate_limit:synthetic-provider:two');
+  });
 
-      await ApiKeyRateLimitService.markAsRateLimited(provider1, apiKey);
+  it('returns an empty list when all keys are limited', async () => {
+    get.mockResolvedValue('limited');
+    await expect(service.filterAvailableKeys(provider, ['one', 'two'])).resolves.toEqual([]);
+  });
 
-      expect(await ApiKeyRateLimitService.isRateLimited(provider1, apiKey)).toBe(true);
-      expect(await ApiKeyRateLimitService.isRateLimited(provider2, apiKey)).toBe(false);
-    });
+  it('does not query Redis for empty input', async () => {
+    await expect(service.filterAvailableKeys(provider, [])).resolves.toEqual([]);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('uses separate identifiers for different suffixes and providers', async () => {
+    await service.markAsRateLimited(provider, apiKey);
+    await service.markAsRateLimited(provider, 'other-key-654321');
+    await service.markAsRateLimited('other-provider', apiKey);
+    expect(setex).toHaveBeenNthCalledWith(1, key, 10, 'Rate limit exceeded');
+    expect(setex).toHaveBeenNthCalledWith(2, 'api_key_rate_limit:synthetic-provider:654321', 10, 'Rate limit exceeded');
+    expect(setex).toHaveBeenNthCalledWith(3, 'api_key_rate_limit:other-provider:123456', 10, 'Rate limit exceeded');
+    await service.clearRateLimit(provider, apiKey);
+    expect(del).toHaveBeenCalledWith(key);
+  });
+
+  it('fails open on read errors and reports them', async () => {
+    get.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    await expect(service.isRateLimited(provider, apiKey)).resolves.toBe(false);
+    await expect(service.getRateLimitInfo(provider, apiKey)).resolves.toEqual({ isLimited: false });
+    expect(logger.error).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports write and delete errors without throwing', async () => {
+    setex.mockRejectedValueOnce(new Error('offline'));
+    del.mockRejectedValueOnce(new Error('offline'));
+    await expect(service.markAsRateLimited(provider, apiKey)).resolves.toBeUndefined();
+    await expect(service.clearRateLimit(provider, apiKey)).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledTimes(2);
   });
 });

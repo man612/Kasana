@@ -1,0 +1,325 @@
+/* Smooth height changes for planned-date notices and multi-account panels. */
+.lajur-form-panel-enter-active,
+.lajur-form-panel-leave-active {
+  overflow: clip;
+  transition:
+    opacity 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 230ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-height 270ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.lajur-form-panel-enter-from,
+.lajur-form-panel-leave-to {
+  max-height: 0 !important;
+}
+.lajur-form-panel-enter-to,
+.lajur-form-panel-leave-from {
+  max-height: var(--lajur-panel-height, 1750px);
+}
+
+.lajur-flow-row {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.lajur-flow-row > :is(div, span) {
+  min-height: 0;
+}
+.lajur-flow-row-enter-active,
+.lajur-flow-row-leave-active {
+  transition:
+    grid-template-rows var(--kasana-motion-normal) var(--kasana-motion-ease),
+    opacity var(--kasana-motion-normal) ease;
+}
+.lajur-flow-row-enter-active > :is(div, span),
+.lajur-flow-row-leave-active > :is(div, span) {
+  overflow: clip;
+}
+.lajur-flow-row-enter-from,
+.lajur-flow-row-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.lajur-flow-row-leave-active {
+  pointer-events: none;
+}
+
+.lajur-category-items-enter-active,
+.lajur-category-items-leave-active,
+.lajur-category-items-move {
+  transition:
+    opacity 180ms ease,
+    transform 190ms ease;
+}
+.lajur-category-items-enter-from,
+.lajur-category-items-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+.lajur-category-items-leave-active {
+  position: absolute;
+  pointer-events: none;
+}
+
+.lajur-sidebar-enter-active,
+.lajur-sidebar-leave-active {
+  transition:
+    opacity 200ms ease,
+    transform 220ms ease;
+}
+.lajur-sidebar-enter-from,
+.lajur-sidebar-leave-to {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lajur-form-panel-enter-active,
+  .lajur-form-panel-leave-active,
+  .lajur-flow-row-enter-active,
+  .lajur-flow-row-leave-active,
+  .lajur-category-items-enter-active,
+  .lajur-category-items-leave-active,
+  .lajur-category-items-move,
+  .lajur-sidebar-enter-active,
+  .lajur-sidebar-leave-active {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Mode descriptions crossfade without replacing mounted form controls. */
+.lajur-form-copy-enter-active,
+.lajur-form-copy-leave-active {
+  transition:
+    opacity 170ms ease,
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lajur-transaction-mode-copy .lajur-form-copy-leave-active {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lajur-form-copy-enter-from {
+  opacity: 0;
+  transform: translateY(5px);
+}
+.lajur-form-copy-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lajur-form-copy-enter-active,
+  .lajur-form-copy-leave-active {
+    transition: none !important;
+  }
+}
+
+/* Edit overlays animate without unmounting their underlying charts. */
+.lajur-widget-overlay-enter-active,
+.lajur-widget-overlay-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lajur-widget-overlay-enter-from,
+.lajur-widget-overlay-leave-to {
+  opacity: 0;
+  transform: translateY(5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lajur-widget-overlay-enter-active,
+  .lajur-widget-overlay-leave-active {
+    transition: none !important;
+  }
+}
+
+/* Dashboard: soften widget rearrangement when leaving edit mode. */
+.kasana-dashboard-edit-return > [data-widget-id] {
+  animation: lajur-dashboard-return 330ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.kasana-dashboard-edit-return > [data-widget-id]:nth-child(2n) {
+  animation-delay: 35ms;
+}
+.kasana-dashboard-edit-return > [data-widget-id]:nth-child(3n) {
+  animation-delay: 70ms;
+}
+@keyframes lajur-dashboard-return {
+  from {
+    opacity: 0.68;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kasana-dashboard-edit-return > [data-widget-id] {
+    animation: none !important;
+  }
+}
+
+/* Lajur follow-up: compact live chips and data disclosure. */
+.lajur-tag-chip-move,
+.lajur-tag-chip-enter-active,
+.lajur-tag-chip-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+.lajur-tag-chip-enter-from,
+.lajur-tag-chip-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+}
+.lajur-balance-table-enter-active,
+.lajur-balance-table-leave-active {
+  overflow: clip;
+  transition:
+    opacity 210ms ease,
+    transform 210ms ease,
+    max-height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lajur-balance-table-enter-from,
+.lajur-balance-table-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+  max-height: 0 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lajur-tag-chip-move,
+  .lajur-tag-chip-enter-active,
+  .lajur-tag-chip-leave-active,
+  .lajur-balance-table-enter-active,
+  .lajur-balance-table-leave-active {
+    transition: none;
+  }
+}
+
+/* Mobile-only visual scrollbar suppression; scroll and text selection remain usable. */
+@media (max-width: 767px) {
+  :where(*) {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  :where(*)::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  :where(button, nav a, [role='button'], [role='tab']) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(.lajur-transaction-scroll, .lajur-dialog-scroll, [data-reka-scroll-area-viewport]) {
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Chevron motion for generic openable triggers; specific component transforms
+   keep their own more detailed states. */
+:where(button[data-state='open'], button[aria-expanded='true']) :where(svg.lucide-chevron-down, svg.lucide-chevron-up) {
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button[data-state='open'], button[aria-expanded='true'])
+    :where(svg.lucide-chevron-down, svg.lucide-chevron-up) {
+    transition: none;
+  }
+}
+
+.lajur-header-back-slot {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns var(--kasana-motion-normal) var(--kasana-motion-ease),
+    opacity var(--kasana-motion-normal) var(--kasana-motion-ease);
+}
+.lajur-header-back-slot[data-open='true'] {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+.lajur-detail-forward-enter-active,
+.lajur-detail-back-enter-active,
+.lajur-detail-read-enter-active,
+.lajur-detail-read-leave-active,
+.lajur-detail-edit-enter-active,
+.lajur-detail-edit-leave-active {
+  transition:
+    transform var(--kasana-motion-normal) var(--kasana-motion-ease),
+    opacity var(--kasana-motion-normal) var(--kasana-motion-ease);
+}
+.lajur-detail-forward-enter-from,
+.lajur-detail-edit-enter-from,
+.lajur-detail-read-leave-to {
+  opacity: 0.65;
+  transform: translateX(1rem);
+}
+.lajur-detail-back-enter-from,
+.lajur-detail-read-enter-from,
+.lajur-detail-edit-leave-to {
+  opacity: 0.65;
+  transform: translateX(-1rem);
+}
+.lajur-detail-edit-leave-active,
+.lajur-detail-read-leave-active {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition-duration: var(--kasana-motion-fast);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lajur-header-back-slot,
+  .lajur-detail-forward-enter-active,
+  .lajur-detail-back-enter-active,
+  .lajur-detail-read-enter-active,
+  .lajur-detail-read-leave-active,
+  .lajur-detail-edit-enter-active,
+  .lajur-detail-edit-leave-active {
+    transition: none;
+  }
+}
+
+.lajur-dashboard {
+  --lajur-dashboard-period-height: 3rem;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lajur-dashboard-scroll-widget {
+      animation: lajur-dashboard-widget-exit linear both;
+      animation-timeline: view(block calc(var(--header-height, 0px) + var(--lajur-dashboard-period-height)) 0px);
+      animation-range: exit 0% exit 65%;
+    }
+  }
+}
+
+@keyframes lajur-dashboard-widget-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* The scrolling body uses the space the app shell actually allocates. Short
+ * windows keep the document scrollable so the header never traps its content. */
+@media (min-height: 480px) {
+  .lajur-detail-page {
+    height: calc(100cqh - var(--header-height, 0px));
+  }
+
+  .lajur-detail-outer {
+    height: calc(100cqh - var(--header-height, 0px));
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lajur-detail-in-wrapper {
+    height: auto;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+}

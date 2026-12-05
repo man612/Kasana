@@ -33,7 +33,7 @@ maintenance priorities is historical. Do not run a generator over customized UI.
 
 | Foundation | Current source / observation | Decision or constraint |
 | --- | --- | --- |
-| Color | global.css maps semantic background, foreground, card, dialog, primary, muted, status, account and transaction tokens | Owner chooses appearance; preserve distinct financial meanings |
+| Color | theme-bridge.css and theme-tokens.css (via global.css) map semantic background, foreground, card, dialog, primary, muted, status, account and transaction tokens | Owner chooses appearance; preserve distinct financial meanings |
 | Accent | purple #7355be, green #1b5b4a, blue #2563eb; runtime default blue | Owner decides default and available accents; retain per-account preference semantics |
 | Light/dark | color-theme.ts supports light, dark and system; accent state separate | Verify every supported theme, avoid cross-account preference regression |
 | Font | Manrope variable font installed; root density 1 below 768px, 0.8 from 768px | Owner chooses typography/density; do not accidentally scale touch targets |
@@ -84,12 +84,10 @@ DrawerContent share layering and keyboard mechanisms but differ intentionally
 in focus and swipe behavior. Combobox, HoverCard and RangeCalendar have
 verified concrete consumers; retain them.
 
-Known follow-up items: confirm loading passed to Button is not an explicit
-Button prop, so audit disabled/visible busy/accessible feedback; nominal
+Known follow-up items: PR #103 replaced the inert confirmation loading attribute with aria-busy and tested duplicate activation; visible busy feedback remains a design decision. Nominal
 icon-small size is 32px mobile/25.6px desktop at default root size, not a
 rendered measurement; CSS retains feedback-pulse after retired attention
-composable; check actual references before removal; global.css is 1,418 lines
-with shared tokens and component-specific rules; map ownership before splitting.
+composable; check actual references before removal. At the initial audit global.css was 1,418 lines; it now imports ordered modules. See the maintenance exit register for the equivalence evidence.
 Do not treat any of these as proof of a runtime defect or mandatory redesign.
 
 ## Page-pattern inventory

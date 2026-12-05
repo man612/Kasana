@@ -24,7 +24,7 @@ claim that every one of the application’s Vue files has a unique animation.
 
 ## Motion vocabulary
 
-All values are in `packages/frontend/src/styles/global.css`:
+The stylesheet entry point is `packages/frontend/src/styles/global.css`. Shared motion tokens live in `motion-core.css`, with existing component-specific and overlay rules in the ordered `motion-components.css` and `overlay-motion.css` imports:
 
 | Motion                   | Timing                         | Scope                                                 |
 | ------------------------ | ------------------------------ | ----------------------------------------------------- |

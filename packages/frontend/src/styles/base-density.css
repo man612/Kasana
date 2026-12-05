@@ -1,0 +1,133 @@
+/* Define keyframes */
+@keyframes accordion-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--reka-accordion-content-height);
+  }
+}
+
+@keyframes accordion-up {
+  from {
+    height: var(--reka-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+@keyframes collapsible-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--reka-collapsible-content-height);
+  }
+}
+
+@keyframes collapsible-up {
+  from {
+    height: var(--reka-collapsible-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+@keyframes archive-check {
+  0% {
+    transform: scale(0) rotate(-45deg);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.2) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/*
+  Buttons in tailwind v4 use `cursor: default` instead of `cursor: pointer` to
+  match the default browser behavior. We revert it back.
+*/
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/*
+  Prevent document-level scrolling. All scrolling should happen inside ScrollArea components.
+  This fixes the "double scroll" issue where html/body can scroll independently.
+*/
+/* Mobile uses the original 100% UI density so text, controls and spacing
+   remain legible/tappable. Preserve the denser 80% layout at desktop widths
+   only. Both breakpoints are CSS viewport widths, matching uiMobile (767px).
+   Scale rem values, never the root element via CSS zoom: root zoom previously
+   clipped 100dvh panels and displaced portalled popovers. */
+:root {
+  --kasana-ui-scale: 1;
+  --kasana-brand-light: rgb(115, 85, 190);
+  --kasana-brand-dark: rgb(115, 85, 190);
+  --kasana-brand-text-light: rgb(100, 67, 175);
+  --kasana-brand-text-dark: rgb(197, 175, 255);
+}
+@layer base {
+  html {
+    font-size: calc(100% * var(--kasana-ui-scale));
+  }
+}
+
+/* Tablet/desktop retain the existing dense layout; narrower or zoomed
+   viewports automatically switch to full-size mobile-friendly controls. */
+@media (min-width: 768px) {
+  :root {
+    --kasana-ui-scale: 0.8;
+  }
+}
+
+/* Purple is the default accent. These selectors override only brand colors,
+   independently of the user's light/dark appearance preference. */
+:root[data-kasana-accent='green'] {
+  --kasana-brand-light: rgb(27, 91, 74);
+  --kasana-brand-dark: rgb(27, 91, 74);
+  --kasana-brand-text-light: rgb(22, 95, 72);
+  --kasana-brand-text-dark: rgb(127, 222, 179);
+  --ring: rgb(27 91 74 / 60%);
+}
+:root.dark[data-kasana-accent='green'] {
+  --ring: rgb(91, 192, 149);
+}
+:root[data-kasana-accent='blue'] {
+  --kasana-brand-light: rgb(37, 99, 235);
+  --kasana-brand-dark: rgb(37, 99, 235);
+  --kasana-brand-text-light: rgb(29, 78, 216);
+  --kasana-brand-text-dark: rgb(147, 197, 253);
+  --ring: rgb(37 99 235 / 60%);
+}
+:root.dark[data-kasana-accent='blue'] {
+  --ring: rgb(96, 165, 250);
+}
