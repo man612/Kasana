@@ -273,3 +273,69 @@ This checkpoint is sufficient for choosing a visual direction; exhaustive
 clone detection, active replacement coverage for all 33 legacy scenarios,
 physical-device accessibility and release readiness remain distinct tasks.
 No runtime code, UI behavior, financial rules or CI job changes are included.
+
+
+## Token clone audit and verified dead-code removal after #99
+
+Baseline [4f8848e](https://github.com/man612/Kasana/tree/4f8848ec62f894724bf82e55f33b2701956bff3d).
+A clean shallow checkout on Windows was used (Git 2.54.0, Node 24.21.0,
+npm 11.19.0). All four inventory utility tests passed again, and the
+committed-tree totals agreed with the previous GitHub metadata measurement.
+
+Detector: jscpd 5.4.3, temporarily invoked through npm exec, with two
+workers, weak mode, minimum 50 tokens and five lines, no semantic analysis,
+no failure threshold, and JSON output outside the checkout. Source scope:
+packages/**/src/**/*, formats TypeScript, JavaScript, JSX, TSX, Vue and CSS.
+Exclude each of locales, translations, i18n, migrations, fixtures,
+__fixtures__, test-fixtures, __tests__, tests, test, testing, mocks and
+__mocks__ using its own **/directory/** glob; separately exclude
+**/*.spec.*, **/*.test.*, **/*.unit.* and **/*.e2e.*. Do not combine these
+with comma-containing brace expansions in the comma-separated ignore flag.
+The first run accidentally included tests; its statistics are discarded.
+
+The corrected report contained 745 clone pairs, 9,269 duplicated lines
+out of 459,549 scanner-counted lines (2.0170%), and 54,303 duplicated
+tokens out of 2,594,444 (2.0930%). Report source count 4,801 includes
+embedded Vue blocks and is not a count of unique tracked files.
+All clone endpoints were checked for excluded suffixes/directories;
+none matched. This is a single threshold/configuration baseline, not a
+complete semantic or AST clone audit, and not a percentage of removable code.
+
+| Pair scope | Clones |
+| --- | ---: |
+| Frontend to frontend | 399 |
+| Backend to backend | 327 |
+| Backend to frontend | 11 |
+| Backend to shared | 6 |
+| Shared to shared | 2 |
+
+Review priorities from the largest matches:
+
+- Net-worth drivers and portfolio value history (86 lines, 573 tokens):
+  similar security/cash currency collection, price lookup and exchange-rate
+  preparation. The missing-rate callbacks differ, including approximation
+  reporting; retain those differences and obtain financial characterization
+  coverage before extracting a helper.
+- Vehicle depreciation chart and loan payoff chart (42 lines, 331 tokens):
+  shared D3 axis rendering is a design-system candidate, but plot domains,
+  tick/marker behavior and the vehicle grid class must be preserved.
+- Combined balance history, vehicle/venture history, importer workflows and
+  vehicle create/edit forms: further candidates, not approved deduplications.
+  Do not change financial queries or merge import validation for a score.
+
+A full tracked-tree git grep with exact component/symbol boundaries found
+only the defining files for logo-field.vue and detect-safari.ts. Knip had
+reported both unused. The known frontend import.meta.glob loads locale JSON;
+the other glob hit is a synthetic audit fixture, not component registration.
+Remove just these two unreachable files. Keep logo-search, logo-selection,
+brand-logo, active service worker and all Safari/PWA behavior elsewhere.
+Keep external-link.vue: bank connector instructions still import it.
+Keep feedback-dialog.vue: scripts/check-public-identity.mjs explicitly
+checks it against private-feedback analytics leakage, despite the Knip warning.
+Do not remove bank connectors or weaken that security check.
+
+No new permanent dependencies, CI jobs, financial calculations, data
+migration or visible redesign. Full fresh CI remains required; no local
+full app build or physical-device test is claimed. See
+[jscpd CLI](https://jscpd.dev/reference/cli) and
+[embedded-language detection](https://jscpd.dev/guides/cross-format).
