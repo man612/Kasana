@@ -59,3 +59,43 @@ dependencies, runtime configuration or deployment changes are intended.
 Repository-wide clone/build, full reference/duplication analysis and current
 Security & Quality alerts are not independently verified by this audit.
 CI must verify the candidate; do not dismiss security alerts or rewrite history.
+
+## Verified cleanup and bounded modularity follow-up
+
+PR #94 was merged at [de30086](https://github.com/man612/Kasana/tree/de30086d44d4d0e0008698cdc5b14a2420ed1059).
+The [candidate CI](https://github.com/man612/Kasana/actions/runs/47454840171)
+passed all 20 main jobs, 70 Chromium tests, the locale inventory (10/10),
+documentation and CodeQL. The exact Git tree now contains 5,649 files and
+36,506,696 raw bytes. The earlier [#93 frontend build](https://github.com/man612/Kasana/actions/runs/47405284345/job/145294347106)
+transformed 8,390 modules; the [#94 frontend build](https://github.com/man612/Kasana/actions/runs/47454840171/job/145465757125)
+transformed 8,007 (383 fewer, 4.56%). Vite reported 33.05s and 26.59s in
+these individual runs; different runners and cache states prevent treating
+this as a controlled speed benchmark. No measured browser bundle/RAM claim.
+
+Source review found transaction dialog-content.vue (2,841 lines) already
+uses dedicated payment-leg, split, refund, validation, template, submission
+and optional-field modules. The remaining orchestration includes watchers,
+shared-account prefill, permissions, unsaved-change fingerprinting, FX and
+loan rules; do not move these together or change their evaluation order
+without focused regression evidence. Balance-trend.vue (1,746 lines)
+combines data fetch, chart calculations, D3 rendering and pointer/focus
+interactions. Existing helpers already cover projection and comparison.
+Seven other chart implementations were sampled for tick logic: their
+granularities, axis scales and ranges differ; no identical date-tick
+implementation was established. Do not unify them by appearance alone.
+
+This candidate extracts only three existing pure chart-range calculations:
+local-day endpoint ticks, selecting a visible subset of points, and advancing
+the window index. The existing 31-point limit, clamp, direction behavior,
+watchers, reset/focus calls and visual markup are unchanged. Seven focused
+unit cases specify prior behavior, including same-day endpoints and a
+shrinking data series. Fresh Vitest, typecheck/build and browser CI are
+required; no independent local execution claimed. Do not infer lower
+runtime memory or faster rendering from moving code.
+
+Exact duplicate blob groups were reviewed earlier (51 translation groups
+and one branding group above 1 KB). That is not source-code clone detection.
+A full token/AST duplicate scan remains unexecuted because a full checkout
+is unavailable; do not install another permanent dependency solely to
+produce a score. Defer wider transaction/graph restructuring until the
+owner's design direction and behavior-specific tests define the boundaries.
