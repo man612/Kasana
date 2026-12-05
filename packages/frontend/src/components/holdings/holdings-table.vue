@@ -8,14 +8,10 @@ import InvestmentTransactionForm from '@/components/forms/investment-transaction
 import { Button } from '@/components/lib/ui/button';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { useNotificationCenter } from '@/components/notification-center';
-import { useDeleteHolding } from '@/composable/data-queries/holdings';
 import { useFormatCurrency } from '@/composable/formatters';
 import { toLocalNumber } from '@/js/helpers/formatters';
 import { getGainColorClass } from '@/composable/gain-color';
 import { useDateLocale } from '@/composable/use-date-locale';
-import { getApiErrorMessage } from '@/js/errors';
-import { captureException } from '@/lib/sentry';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { ASSET_CLASS, type HoldingModel } from '@bt/shared/types/investments';
 import {
@@ -33,13 +29,13 @@ import {
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { ref, useId, useTemplateRef } from 'vue';
-import { useI18n } from 'vue-i18n';
 
 import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import SecurityLogo from '@/components/common/security-logo.vue';
 
 import HoldingTransactionsSection from './holding-transactions-section.vue';
 import { useHoldingRowExpansion } from './composables/use-holding-row-expansion';
+import { useHoldingTableActions } from './composables/use-holding-table-actions';
 import { useHoldingTableRows } from './composables/use-holding-table-rows';
 import {
   getAverageCost,
@@ -68,17 +64,6 @@ const props = defineProps<{
   justAddedIds?: ReadonlySet<string>;
 }>();
 const emit = defineEmits<{ (e: 'addSymbol'): void; (e: 'importTransactions'): void; (e: 'clearFilter'): void }>();
-
-const { t } = useI18n();
-const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
-
-const isTransactionModalOpen = ref(false);
-const selectedHolding = ref<HoldingModel | null>(null);
-
-const openTransactionModal = (holding: HoldingModel | null = null) => {
-  selectedHolding.value = holding;
-  isTransactionModalOpen.value = true;
-};
 
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 const { format: formatDate } = useDateLocale();
@@ -123,44 +108,16 @@ const formatMoneyCell = ({
 
 const { isExpanded, toggleExpand, collapseIfMatches } = useHoldingRowExpansion();
 
-// Delete holding flow
-const deleteHoldingMutation = useDeleteHolding();
-const deleteConfirmOpen = ref(false);
-const holdingPendingDelete = ref<HoldingModel | null>(null);
-
-const openDeleteConfirm = (holding: HoldingModel) => {
-  holdingPendingDelete.value = holding;
-  deleteConfirmOpen.value = true;
-};
-
-const confirmDeleteHolding = async () => {
-  const target = holdingPendingDelete.value;
-  if (!target) return;
-  try {
-    await deleteHoldingMutation.mutateAsync({
-      portfolioId: props.portfolioId,
-      securityId: target.securityId,
-      force: true,
-    });
-    addSuccessNotification(t('portfolioDetail.holdingsTable.deleteHolding.success'));
-    collapseIfMatches(target.securityId);
-  } catch (err) {
-    const message = getApiErrorMessage({
-      e: err,
-      t,
-      conflictKey: 'portfolioDetail.holdingsTable.deleteHolding.error',
-      fallbackKey: 'portfolioDetail.holdingsTable.deleteHolding.error',
-    });
-    addErrorNotification(message);
-    captureException({
-      error: err,
-      context: { source: 'confirmDeleteHolding', portfolioId: props.portfolioId, securityId: target.securityId },
-    });
-  } finally {
-    deleteConfirmOpen.value = false;
-    holdingPendingDelete.value = null;
-  }
-};
+const {
+  isTransactionModalOpen,
+  selectedHolding,
+  openTransactionModal,
+  deleteHoldingMutation,
+  deleteConfirmOpen,
+  holdingPendingDelete,
+  openDeleteConfirm,
+  confirmDeleteHolding,
+} = useHoldingTableActions({ props, collapseIfMatches });
 
 const cellStyles = 'py-0.5';
 const theadCellStyles = 'py-2';
