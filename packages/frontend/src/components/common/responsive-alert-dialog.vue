@@ -87,7 +87,7 @@ const cancelByBackdrop = () => {
           v-if="confirmLoading !== undefined"
           :variant="confirmVariant"
           :disabled="blocked"
-          :loading="confirmLoading"
+          :aria-busy="confirmLoading"
           class="text-center transition-[background-color,color,scale] motion-safe:active:scale-[0.98]"
           @click="emit('confirm')"
           >{{ confirmLabel }}</Button

@@ -41,7 +41,7 @@ interface Params {
   to?: Date;
 }
 
-export interface BalanceHistoryEntity {
+interface BalanceHistoryEntity {
   date: string;
   amount: number;
   accountId: string;

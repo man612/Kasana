@@ -6,6 +6,8 @@ inventory for a future Lajur. design system, but do not implement a visual
 redesign, install a component framework or add financial features without a
 separate decision.
 
+The owner subsequently requested a complete maintenance exit. Track actual dispositions and remaining gates in [the maintenance exit register](MAINTENANCE-EXIT-REGISTER.md).
+
 ## Current sequence
 
 1. Verify the current main revision and required CI, review open PRs and record
