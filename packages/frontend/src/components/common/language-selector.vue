@@ -80,8 +80,8 @@ const availableLocales = Object.values(SUPPORTED_LOCALES).map((value) => ({
 
 async function handleLocaleChange(locale: SupportedLocale) {
   const previousLocale = currentLocale.value;
+  if (!(await setLocale(locale))) return;
   currentLocale.value = locale;
-  await setLocale(locale);
 
   // Track language change
   if (previousLocale !== locale) {

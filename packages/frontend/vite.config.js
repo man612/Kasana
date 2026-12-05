@@ -106,8 +106,13 @@ export default async ({ mode }) => {
         output: {
           onlyExplicitManualChunks: true,
           manualChunks(id) {
-            // Shared icons otherwise become many tiny requests on the dashboard.
-            if (id.includes('/@lucide/vue/dist/esm/')) return 'lucide-icons';
+            // Keep shared Vue runtime dependencies below both the app and Lucide.
+            // A Lucide-only manual chunk otherwise imports back from the entry chunk.
+            const modulePath = id.replaceAll('\\', '/');
+            if (/\/node_modules\/(?:vue|@vue\/(?:runtime-core|runtime-dom|reactivity|shared))\//.test(modulePath)) {
+              return 'vue-runtime';
+            }
+            if (/\/node_modules\/@lucide\/(?:vue|shared)\//.test(modulePath)) return 'lucide-icons';
           },
         },
       },

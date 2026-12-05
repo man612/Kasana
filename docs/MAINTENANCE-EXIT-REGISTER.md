@@ -370,3 +370,98 @@ the working tree survived intact. Repeat sequentially, not concurrently
 with vue-tsc. No deployment or live data used.
 
 Sequential build retry transformed 8,018 modules, emitted zero of the 42 baseline circular re-export warnings, but retained the preexisting index -> lucide-icons -> index cycle and two third-party VueUse annotation warnings. Rendering subsequently exhausted the default Node heap (fatal JavaScript heap out of memory); no completed bundle or final size comparison is claimed. CI frontend jobs already allocate 4 GiB. Publish as draft for full CI rather than repeat heavy local builds after the remote interruption. All 53 targeted tests, frontend typecheck, full lint, negative lint fixture and exact import-only comparison passed. The large-bundle and Lucide cycle findings remain open.
+
+## Static chunk graph and date-locale startup after #107
+
+Baseline [7cc2313](https://github.com/man612/Kasana/tree/7cc2313bab3f21a5a60b4227e2fbc46afd3d0a91)
+contains merged #107. Its candidate CI passed 20 jobs and Docs, the completed
+frontend build emitted zero of the former 42 store re-export warnings,
+one index/Lucide circular chunk warning, and 823.94 kB largest JS
+(253.51 kB gzip). These were observed in CI, not inferred from the
+interrupted earlier local build.
+
+Local comparison: same isolated checkout, Vite 7.3.7 / Rollup 4.60.4,
+Vue 3.5.46, Lucide 1.16.0, Node 24.21.0, 4 GiB process heap,
+production mode and manifest enabled. No package upgrades. Manual
+chunking retains onlyExplicitManualChunks and separates Vue runtime,
+reactivity and shared helpers from the application entry; Lucide's
+actual dependency on Vue and Lucide shared helpers no longer points
+back into the entry. Avoid disabling explicit chunk ownership globally:
+[Rollup configuration](https://rollupjs.org/configuration-options/#output-manualchunks)
+documents side-effect and dependency-order risks.
+
+| Manifest metric (bytes) | Baseline | Runtime ownership only |
+| --- | ---: | ---: |
+| Largest JS | 823772 | 731432 |
+| Static entry JS closure | 892938 | 893090 |
+| Static entry gzip estimate | 275291 | 275995 |
+| Static entry JS count | 2 | 3 |
+| Manifest JS total | 11577175 | 11587665 |
+| Manifest JS chunks | 1053 | 1054 |
+| Rollup circular chunk warnings | 1 | 0 |
+| Rollup circular re-export warnings | 0 | 0 |
+
+The baseline manifest also contained a self-edge from the entry and
+an entry/icons/entry cycle; the runtime-only candidate had neither.
+A smaller individual file alone is not a startup improvement: the
+static entry closure increased slightly with the split. The new
+scripts/audit-frontend-bundle.mjs uses Vite manifest static imports,
+deduplicates shared files, checks missing dependencies and traverses
+disconnected chunks to detect back edges. Five Node tests passed.
+It does not execute JavaScript, count runtime dynamic imports, or
+measure network/compression at a server, CPU, CSS or LCP. See
+[Vite manifest integration](https://vite.dev/guide/backend-integration).
+To reproduce, from repo root with installed dependencies:
+
+```sh
+npm -w packages/frontend exec -- vite build --manifest --outDir /tmp/lajur-bundle-audit
+node scripts/audit-frontend-bundle.mjs /tmp/lajur-bundle-audit
+node --test scripts/audit-frontend-bundle.test.mjs
+```
+
+Approximate source-map segment attribution on baseline entry
+(796382 mapped UTF-16 code units, 22314 unmapped): application 227022,
+date-fns 87305, reka-ui 55374, Vue runtime-core 52893, vue-i18n 43436.
+The generated translation registry accounts for about 54393 attributed
+units; these are approximate source-map spans, not compressed bytes.
+Do not force arbitrary vendor chunks merely to meet a 500 kB threshold.
+
+Keep English and Indonesian date locales eager; defer the other eight
+date-fns locale modules until selected. The same date-fns objects and
+formatters are used; no change to financial calculations, default locale,
+translation files or supported languages. Date locale and translation
+chunks prepare before publishing the selected locale; a rejected date
+import keeps the previous locale, reports the error, and does not persist
+the failed choice. Latest selection wins locally. UI language handlers
+only update selection and persist to the backend when preparation
+succeeds. The settings handler also allows reselecting the current
+language while another is pending. Existing translation fallback behavior
+and backend best-effort persistence are retained; server-write ordering
+is not a new guarantee. Startup keeps the existing fallback on
+initialization error. Exclude the already statically loaded English
+common JSON from the dynamic glob to remove redundant import reporting.
+See [date-fns internationalization](https://github.com/date-fns/date-fns/blob/main/pkgs/core/docs/i18n.md)
+and [Vite glob imports](https://vite.dev/guide/features.html#glob-import).
+All ten actual locale exports were checked against the installed package.
+
+Local 95/95 Vitest regressions passed twice across nine files,
+including thirteen new cases (nine actual date locale and four locale
+publication cases); five additional Node analyzer tests passed.
+Initial typecheck caught incompatible named subpath declaration exports
+despite runtime tests passing; use the actual supported default exports,
+then final whole frontend typecheck and lint passed (2004 files, zero
+warnings/errors; i18n keys OK). One initial extraction script stopped
+on a source marker mismatch; completed the remaining changes explicitly
+before testing. No CI weakening, visual redesign, live data, or deployment.
+
+Final locale-deferred build passed in 66 seconds: largest JS 668819
+bytes, static entry closure 830477 bytes (three JS files), independent
+gzip estimate 263382 bytes, total manifest JS 11590100 bytes / 1063
+chunks, total gzip estimate 3862717 bytes. No detected static manifest
+back edges or Rollup circular chunk/re-export warnings. Versus baseline,
+largest JS fell 18.81%, static entry bytes fell 7.00%, gzip estimate
+fell 4.33%; total JS increased 0.11% due to deferred chunks and wrappers.
+The remaining >500 kB warning is genuine and stays visible. Two VueUse
+annotation warnings are outside application ownership; no suppression.
+No actual browser latency, cache hit or backend performance improvement
+is claimed from these byte counts. Full CI/browser regression mandatory.

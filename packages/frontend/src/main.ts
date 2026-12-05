@@ -8,6 +8,7 @@ import { installMobileInteractionSounds } from '@/common/utils/mobile-interactio
 import { getDateFnsLocale } from '@/composable/use-date-locale';
 import { i18n, initializeLocale, loadChunks } from '@/i18n';
 import { i18nChunkGuard } from '@/i18n/route-guard';
+import { prepareDateFnsLocale } from '@/lib/date-fns-locales';
 import { initPostHog, trackPageviews } from '@/lib/posthog';
 import { queryClient } from '@/lib/query-client';
 import { stashResetPasswordToken } from '@/lib/reset-password-token';
@@ -45,7 +46,10 @@ watchEffect(
 const initialLocale = initializeLocale();
 const localeReady = (async () => {
   if (initialLocale === 'en') return;
-  await loadChunks({ locale: initialLocale, chunks: ['common'] });
+  await Promise.all([
+    loadChunks({ locale: initialLocale, chunks: ['common'] }),
+    prepareDateFnsLocale(initialLocale as SupportedLocale),
+  ]);
   i18n.global.locale.value = initialLocale as SupportedLocale;
 })().catch((error: unknown) => {
   console.warn('i18n initialization failed, using defaults:', error);

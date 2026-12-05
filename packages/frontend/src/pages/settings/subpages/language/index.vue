@@ -72,10 +72,9 @@ const communityLocales = availableLocales.filter((locale) => COMMUNITY_LOCALES.h
 
 const handleLocaleChange = async (locale: SupportedLocale) => {
   const previousLocale = currentLocale.value;
+  if (!(await setLocale(locale))) return;
   if (previousLocale === locale) return;
-
   currentLocale.value = locale;
-  await setLocale(locale);
 
   trackAnalyticsEvent({
     event: 'language_changed',
