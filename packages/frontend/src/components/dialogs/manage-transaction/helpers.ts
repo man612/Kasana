@@ -127,6 +127,29 @@ export const isTxEditableAsManual = ({
   isRecordExternal: boolean;
 }): boolean => !isRecordExternal || !!transaction?.isPlanned;
 
+/** The source amount is editable only when it is not a protected or linked leg. */
+export function isTransactionSourceAmountDisabled({
+  isEditableAsManual,
+  isTransferTx,
+  transactionType,
+  sourceAccountId,
+  hasLinkedTransaction,
+}: {
+  isEditableAsManual: boolean;
+  isTransferTx: boolean;
+  transactionType: TRANSACTION_TYPES | undefined;
+  sourceAccountId: AccountModel['id'] | undefined;
+  hasLinkedTransaction: boolean;
+}): boolean {
+  if (!isEditableAsManual) {
+    if (!isTransferTx) return true;
+    if (transactionType === TRANSACTION_TYPES.expense) return true;
+  }
+  if (sourceAccountId === OUT_OF_WALLET_ACCOUNT_MOCK.id) return true;
+  if (isTransferTx && hasLinkedTransaction) return true;
+  return false;
+}
+
 // Transfers can't be planned, so a flag left over from a type switch must never reach
 // the payload.
 export const resolveFormIsPlanned = ({ form }: { form: UI_FORM_STRUCT }): boolean =>

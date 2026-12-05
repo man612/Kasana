@@ -144,7 +144,7 @@ shown in an edit-to-portfolio flow, which can already be dirty from other
 changes. Two unit tests cover the comparison and the irrelevant stale flag.
 No browser reproduction of the isolated checkbox-only failure is claimed.
 
-Inventory of the 33 expanded cases in manage-transaction/index.test.ts:
+Historical inventory of the 33 expanded cases in manage-transaction/index.test.ts (later disposition in MAINTENANCE-EXIT-REGISTER.md):
 
 | Legacy group | Cases | Replacement status |
 | --- | ---: | --- |

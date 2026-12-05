@@ -136,6 +136,7 @@ import {
   isPaymentTransaction,
   isConnectedAccount,
   isTxEditableAsManual,
+  isTransactionSourceAmountDisabled,
   prepopulateForm,
 } from './helpers';
 import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
@@ -601,18 +602,15 @@ const isEditableAsManual = computed(() =>
   isTxEditableAsManual({ transaction: transaction.value, isRecordExternal: isRecordExternal.value }),
 );
 
-const isAmountFieldDisabled = computed(() => {
-  if (!isEditableAsManual.value) {
-    if (!isTransferTx.value) return true;
-    if (transaction.value?.transactionType === TRANSACTION_TYPES.expense) {
-      return true;
-    }
-  }
-  // Means it's "Out of wallet"
-  if (form.value.account?.id === OUT_OF_WALLET_ACCOUNT_MOCK.id) return true;
-  if (isTransferTx.value && linkedTransaction.value) return true;
-  return false;
-});
+const isAmountFieldDisabled = computed(() =>
+  isTransactionSourceAmountDisabled({
+    isEditableAsManual: isEditableAsManual.value,
+    isTransferTx: isTransferTx.value,
+    transactionType: transaction.value?.transactionType,
+    sourceAccountId: form.value.account?.id,
+    hasLinkedTransaction: !!linkedTransaction.value,
+  }),
+);
 
 // Only the bank sync confirms a plan on a connected account, so edit mode keeps the
 // toggle interactive solely for manual-account plans: turning it off books the money

@@ -15,14 +15,14 @@ work; blocked = an identified prerequisite or decision is missing. A retained
 intentional implementation may close a code-hygiene finding, but does not
 close its separate security, provider-retirement or behavior issue.
 
-## Exact baseline
+## Historical baseline (#102)
 
 Main [4538485](https://github.com/man612/Kasana/tree/4538485a81915fdebb187560df529f20807bd6be)
 contains #102. The [#102 candidate workflow](https://github.com/man612/Kasana/actions/runs/47476162542)
 passed all 20 jobs, documentation and CodeQL. Its frontend test log reports
 4,473 passed / 33 skipped, backend unit log 3,927 passed / 15 skipped, and
 browser smoke 70 passed. These are different test suites, not interchangeable
-counts. The main push has its own run and must be verified separately.
+counts. The main push has its own run and must be verified separately. The most recent verified candidate baseline and legacy disposition are recorded in the #111 section below.
 
 ## Exit gates
 
@@ -35,8 +35,8 @@ counts. The main push has its own run and must be verified separately.
 | Large files and boundaries | Open | Inspect largest modules, identify ownership and safe extraction seams; tests before financial refactoring |
 | npm advisory and transitive compatibility | Blocked | GHSA-c6wh-w8c3-cv3g / #65 still open; validated upstream or independently tested compatible migration required |
 | Authentication, authorization, privacy | Open | Verify ownership/isolation, permission checks, session and outbound data contracts, not just CodeQL |
-| Active transaction tests | Improved by #102 and this candidate | All 33 legacy browser contracts still need explicit replacements or reviewed justification |
-| Backend skipped tests | Open | Replace Redis-dependent unit suite with deterministic tests; review skipped backup, demo and bank E2E separately |
+| Active transaction tests | Legacy disposition candidate | All 33 obsolete cases mapped and replaced across test layers after #111; full candidate CI required. Cross-currency/external/protected-deletion full-browser gaps explicitly retained below |
+| Backend skipped tests | Open (E2E only in #111 CI) | Backend unit 3956 passed, zero skipped; E2E 31 skipped, 7 todo. Review backup, demo, bank and remaining balance/investment/refund contracts |
 | Financial correctness | Open | Characterize high-risk history/FX, payment, transfer, import and loan rules with independent expected values |
 | Provider retirement | Blocked | #83 / #81: preserve stored account/transaction data, callbacks and schema compatibility; owner-approved retirement plan |
 | Performance and CI | Open | Measure representative startup, data queries and resource consumption; preserve mandatory checks |
@@ -644,3 +644,78 @@ response. Local targeted Vitest: 115/115 across five files. No browser
 pass claimed for the corrected candidate until CI runs.
 
 Final local whole-frontend and E2E typechecks passed, frontend lint 2018 files zero warnings/errors with i18n keys OK, all eight modified smoke cases collected, docs and identity passed.
+
+## Transaction legacy suite disposition after #111
+
+Merged [2b85e46](https://github.com/man612/Kasana/tree/2b85e46883c274e863616fb1d12aabee2b489bb9).
+The corrected #111 [CI](https://github.com/man612/Kasana/actions/runs/47496293861)
+passed all 20 jobs and Docs, 4577 frontend unit tests (33 skipped),
+3956 backend unit tests (zero skips), and 79/79 Chromium smoke cases.
+Backend E2E shards passed 1193 + 1115 + 1080 + 1110 = 4498 tests,
+with 31 skips and 7 todo. Update, deletion, linking and Trash guard
+suites were explicitly present as PASS in those shard logs.
+
+Retire the entire obsolete, already-inactive frontend index.test.ts
+(33 expanded cases). Preserve its original source at the immutable
+[pre-retirement revision](https://github.com/man612/Kasana/blob/2b85e46883c274e863616fb1d12aabee2b489bb9/packages/frontend/src/components/dialogs/manage-transaction/index.test.ts).
+This is a contract disposition, not a claim that 33 previously skipped
+tests ran or that every old DOM assertion has a one-to-one browser
+replacement. The old suite mounted the creation host using obsolete
+edit props, manipulated internal component state and expected deletion
+without confirmation. Its stale direction/sign/payload assumptions are
+superseded by the current contract. No active test is removed.
+
+| Old scenario (source lines) | Count | Active replacement / accepted contract |
+| --- | ---: | --- |
+| Create expense/income (137), transfer (168), out-of-wallet (202) | 4 | transaction-persistence.spec.ts real browser creation/readback (four passing cases); transaction-mutation-boundaries.spec.ts and prepare-tx-creation-params.spec.ts. |
+| Direction switching (243), amount/category (266) | 3 | Two real browser edit/readback cases (both directions and changed category/amount), mutation tests; old direction test clicked income in both cases, corrected to actual opposite direction. |
+| External metadata edit (298) | 2 | Actual mutation cases omit protected bank fields; type-selector.test.ts and new mounted type-selector.spec.ts check permitted direction; helper isTxEditableAsManual and new amount-policy tests protect synced inputs. Date/payment template continues to use that same existing predicate. |
+| Promote manual income to same-currency transfer (341) | 1 | Actual mutation cases both directions normalize destination amount; real browser paired creation, transfer-form.spec.ts and backend update-transaction.e2e.ts assert same-currency paired amounts. |
+| Promote manual income/expense to cross-currency transfer (389) | 2 | Actual mutation cases preserve independent destination amount, transfer-form and validation suites cover visibility/required target amount; backend update tests verify cross-currency edits/refAmount and rejection of missing destination amount. |
+| Manual transfer to income/expense (431) | 2 | Actual mutation tests assert selected row ID and omission of destination fields; prepopulateForm and prepare-tx-updation-params tests; backend update/transfer tests. Use nonnegative input and explicit direction, not the obsolete negative amount. |
+| External expense/income to transfer (473) | 2 | Mutation tests preserve protected bank fields and manual counterpart amount; transfer-form account and target locks, new source amount rule, type selector; backend update-transaction.e2e.ts external-to-transfer/back contract. |
+| External transfer to standalone (529) | 2 | Mutation tests both directions, prepopulateForm, existing transfer-form permission tests and new source/type permission checks; backend external transfer/back contract. |
+| Manual expense/income/pair deletion (617) | 3 | canDeleteTransaction matrix, use-delete-transaction.spec.ts, real browser confirmation/cancellation/Trash restore; backend delete-transaction.e2e.ts deletes both legs from either direction. |
+| Reject synced expense/income/pair directions and payment leg (627) | 5 | canDeleteTransaction tests all directions/payment main/leg; backend delete-transaction.e2e.ts and trash-guards.e2e.ts enforce guards independently. |
+| Link manual expense/income (655) | 2 | Two passing real-browser link/unlink persistence scenarios, existing mutation/link-section tests and new amount lock checks. |
+| Link external expense/income (706) | 2 | Actual link mutation cases and mounted link-section filter/selected-state tests; transfer-form locked inputs and new source amount lock checks; backend linking E2E. |
+| No unlink while creating (757), unlink saved pair (783), no link for saved pair (795) | 3 | Passing real-browser manual link lifecycle, mounted link-section visibility/emits, unlink mutation success/failure, backend link/unlink tests. |
+| **Total** | **33** | Retired stale suite; preserve current coverage across layers. |
+
+Still distinct gaps: full-browser synced/external form permission
+and cross-currency conversion flows, and every protected deletion
+variant, have not been exercised end-to-end in the browser. Existing
+lower-layer tests and server contracts cover those behaviors; do not
+claim browser parity. They remain explicit follow-up coverage items,
+not hidden in a dormant suite. See [Vue testing guidance](https://vuejs.org/guide/scaling-up/testing).
+
+Extract the existing source amount disabled predicate into a tested
+helper without changing the rules, using the same five inputs. Add
+seven cases for standalone synced directions, expense/income transfer
+source asymmetry, linked counterpart locks, out-of-wallet and planned
+row editability. Add two mounted type selector cases that check disabled
+opposite direction, allowed transfer event, and state after switching.
+The existing editability predicate still governs date and payment method;
+no permission policy, backend mutation or styling change.
+Before deleting the obsolete file, targeted local Vitest passed
+509 cases across 37 active files with exactly 33 skips in one file.
+
+After retirement, the same 509 active cases passed across 37 files
+with no skipped cases. Full frontend typecheck passed; full frontend
+lint 2017 files, zero warnings/errors and i18n keys OK. Source grep
+found no explicit skip/todo calls in frontend src after deletion; full
+frontend test count and browser regression still require candidate CI.
+
+Replace two existing backend balance-history TODO placeholders with
+three active E2E cases: same-currency transfer 1000+500 -> 875+625,
+and standalone expense/income promotion to paired transfer and back.
+Assert both account currentBalance and the final history point against
+independently specified values (900/600 or 1100/400); assert same
+transaction IDs, counterpart direction/amount and cleared transfer
+IDs after unlinking through update. The existing API contract retains
+both standalone rows after conversion; do not assume reversal or
+deletion of the opposite entry. No ledger production code changed.
+Backend targeted lint passed. These three E2E cases have not run
+locally because the complete isolated backend/database test stack is
+not installed in this checkout. CI must run the full backend suite;
+no pass or closure of the two TODOs is claimed before that run.
