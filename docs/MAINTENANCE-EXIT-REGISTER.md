@@ -990,3 +990,22 @@ Task IDs: G0.1, G2.1c–e, G2.2a–b. Base: 06725ea9133180610cc54ee7b85719c202b4
 - #126: d8b1d9a487dbe555126a18a8cdc4ad94a4b87fdd; individual required CI 20/20 and Docs PASS.
 
 Retain every non-document changed blob exactly from the six candidate heads; reconcile register insertions and non-overlapping priorities edits without deleting historical evidence. #121 remains separate; #81 remains held. Combined candidate is not a maintenance-exit or merge authorization. Combined exact-head required checks, Docs, relevant unit/E2E/browser evidence, review and owner acceptance remain pending. Main exposes 20 required status checks; full protection details unavailable (403); source PR reviews empty at preparation. No local/physical device execution. Author: ChatGPT (repository integration), batch FIN-G0.1-B001.
+
+
+## FIN-G0.1-B002 — budget pool opening-rate fixture (G1.2/G3.2)
+
+Combined #127 a1e422f, Actions 47578509040 shard 2 job 145857453254 failed pool.e2e.ts: expected readyToAssign 0, got -1902.23; cash 3125 and inLines 6250 matched. Source test and cash service unchanged by six candidates. Prior #126 shard 2 job 145850871581 passed the same case. getPlanCash values foreign opening at poolFrom using exact/latest stored rate; the fixture pinned only deposit five days earlier and current dates, leaving epoch exposed to intervening stored rates. Pin the epoch to the same opening rate and include it in cleanup; preserve all expected values and production logic. This is a verified fixture isolation gap, not proof of an integration-caused regression. Fresh CI must confirm the correction; #127 remains unchanged. No local execution. Author: ChatGPT.
+
+
+## FIN-G0.1-B002 — refund revalidation and rollback evidence (G1.2/G2.2b/G3.2)
+
+Base 06725ea. Existing partial-refund E2E already covers concurrent shares, amount/split/type/currency/transfer revalidation and failed replacement. Strengthen its two existing rollback cases to assert original link identity and flags, failed note/amount rollback, account balances and no residual transfer leg; add one synthetic legacy over-allocation case (direct fixture-only link update), showing metadata-only edit is accepted but a relevant amount edit fails and leaves the link, note and balance intact. This exercises the actual HTTP/updateTransaction/withTransaction consumer, not only the extracted predicate. No production code, policy, Money or ACL changes. Existing concurrency tests retained; no redundant duplicate tests. Exact-head E2E and full CI required; no local execution. Author: ChatGPT.
+
+
+## FIN-G0.1-B002 — cross-user transfer ownership persistence (G1.2/G3.2)
+
+Base 06725ea. Existing household cross-user transfer E2E covers creation ownership and balances, denial, membership break and both deletion directions. Strengthen denied unshared destination case to verify source/destination balances and no persisted transaction on either account, with destination observations authenticated as its owner. Extend destination-side deletion mirror to verify both original balances are restored. Existing status and identity assertions retained; no production or policy changes. No local execution; exact-head E2E/full CI required. Author: ChatGPT.
+
+## FIN-G0.1-B003 — combined integration receipt
+
+Base 06725ea9133180610cc54ee7b85719c202b4f99a; previous integration a1e422ff2148b7dde7f20c43011dcb7bf9703e6b. Actions 47578509040 completed 19/20, shard 2 FAIL; Docs 47578509062 PASS and mobile smoke 145857326486 PASS. Retain all 32 original non-document source blobs (rechecked SHA equality) and both reconciled documents; all substantive source-added lines remain present. Add exact test blobs from #128 0125b5c35d8eb0a0b79f83d7f41cc457a6b64897 (Actions 47579372234, Docs 47579372268), #129 b4b9d02a531f32a080ce1a45f3ddf3da5a12d5ae (47579457952, Docs 47579457881), #130 71ecbcf0305ffd5ac76443551c76dd798918b2bd (47579557275, Docs 47579557328). Each isolated run has 20/20 successful jobs and Docs PASS. All three test paths are unchanged between main and the prior integration; append their independent documentation verbatim. No additional production logic changes, expectation weakening, policy change or local test claim. Combined exact-head CI and owner review remain required; protection settings not established; no merge/deploy authorization. G0–G6 gates remain open. Author: ChatGPT / Gen3.

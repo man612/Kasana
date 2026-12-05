@@ -1,6 +1,8 @@
 import { type RecordId, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
+import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
+import RefundTransactions from '@models/refund-transactions.model';
 import * as helpers from '@tests/helpers';
 
 const createTx = async ({
@@ -460,19 +462,46 @@ describe('Partial refund links', () => {
 
       const whole = await helpers.createSingleRefund({ originalTxId: bigPurchase.id, refundTxId: income.id });
       expect(whole.statusCode).toBe(200);
+      const before = await helpers.getRefundsForTransaction({ transactionId: income.id, raw: true });
+      expect(before).toHaveLength(1);
+      const beforeTx = await getTx({ id: income.id });
+      const accountBefore = await helpers.getAccount({ id: income.accountId, raw: true });
 
       const response = await helpers.updateTransaction({
         id: income.id,
         payload: {
+          note: 'must roll back',
+          amount: 55,
           refundsTargets: [
             { txId: purchaseA.id, amount: 30 },
-            { txId: purchaseB.id, amount: 25 },
+            { txId: purchaseB.id, amount: 26 },
           ],
         },
       });
 
       expect(response.statusCode).toBe(ERROR_CODES.ValidationError);
       expect(await linkAmounts({ transactionId: income.id })).toEqual([null]);
+      const after = await helpers.getRefundsForTransaction({ transactionId: income.id, raw: true });
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({
+        id: before[0]!.id,
+        originalTxId: bigPurchase.id,
+        refundTxId: income.id,
+        amount: null,
+      });
+      expect(await getTx({ id: income.id })).toMatchObject({
+        amount: beforeTx.amount,
+        note: beforeTx.note,
+        refundLinked: true,
+      });
+      expect((await helpers.getAccount({ id: income.accountId, raw: true })).currentBalance).toBe(
+        accountBefore.currentBalance,
+      );
+      expect((await getTx({ id: bigPurchase.id })).refundLinked).toBe(true);
+      expect((await getTx({ id: purchaseA.id })).refundLinked).toBe(false);
+      expect((await getTx({ id: purchaseB.id })).refundLinked).toBe(false);
+      expect(await linkAmounts({ transactionId: purchaseA.id })).toEqual([]);
+      expect(await linkAmounts({ transactionId: purchaseB.id })).toEqual([]);
     });
   });
 
@@ -577,6 +606,37 @@ describe('Partial refund links', () => {
   });
 
   describe('editing a linked transaction', () => {
+    it('allows metadata edits on a legacy over-allocated refund but rolls back a relevant amount edit', async () => {
+      const income = await createTx({ amount: 50, transactionType: TRANSACTION_TYPES.income });
+      const purchase = await createTx({ amount: 100, transactionType: TRANSACTION_TYPES.expense });
+      await helpers.createSingleRefund({ originalTxId: purchase.id, refundTxId: income.id, amount: 30 }, true);
+      const link = await RefundTransactions.findOne({ where: { refundTxId: income.id, originalTxId: purchase.id } });
+      if (!link) throw new Error('Missing refund fixture');
+      // Deliberately represent a link saved under older rules. No public API
+      // should be able to create this over-allocation today.
+      await link.update({ amount: Money.fromDecimal('60') });
+
+      const accountBefore = await helpers.getAccount({ id: income.accountId, raw: true });
+      const metadataEdit = await helpers.updateTransaction({ id: income.id, payload: { note: 'legacy note' } });
+      expect(metadataEdit.statusCode).toBe(200);
+      expect((await getTx({ id: income.id })).note).toBe('legacy note');
+      expect(await linkAmounts({ transactionId: income.id })).toEqual([60]);
+
+      const amountEdit = await helpers.updateTransaction({
+        id: income.id,
+        payload: { amount: 55, note: 'rejected note' },
+      });
+      expect(amountEdit.statusCode).toBe(ERROR_CODES.ValidationError);
+      expect(errorMessage({ response: amountEdit })).toContain('cannot be greater than the refund transaction amount');
+      expect(await getTx({ id: income.id })).toMatchObject({ amount: 50, note: 'legacy note', refundLinked: true });
+      expect((await helpers.getAccount({ id: income.accountId, raw: true })).currentBalance).toBe(
+        accountBefore.currentBalance,
+      );
+      const after = await helpers.getRefundsForTransaction({ transactionId: income.id, raw: true });
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({ id: link.id, originalTxId: purchase.id, refundTxId: income.id, amount: 60 });
+    });
+
     it('rejects shrinking the refund below its shares, and a purchase below its share', async () => {
       const { income, purchaseA, purchaseB } = await setupSplitRefund();
 
@@ -673,6 +733,10 @@ describe('Partial refund links', () => {
       const destination = await helpers.createAccount({ raw: true });
 
       await helpers.createSingleRefund({ originalTxId: purchase.id, refundTxId: income.id, amount: 30 }, true);
+      const before = await getTx({ id: purchase.id });
+      const sourceBefore = await helpers.getAccount({ id: purchase.accountId, raw: true });
+      const destinationCount = await helpers.getAccountTransactionCount({ id: destination.id, raw: true });
+      const linksBefore = await helpers.getRefundsForTransaction({ transactionId: purchase.id, raw: true });
 
       const response = await helpers.updateTransaction({
         id: purchase.id,
@@ -685,8 +749,28 @@ describe('Partial refund links', () => {
 
       expect(response.statusCode).toBe(ERROR_CODES.ValidationError);
       expect(errorMessage({ response })).toContain('cannot be transfer one');
-      expect((await getTx({ id: purchase.id })).transferNature).toBe(TRANSACTION_TRANSFER_NATURE.not_transfer);
+      expect(await getTx({ id: purchase.id })).toMatchObject({
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+        transferId: before.transferId,
+        amount: before.amount,
+        refundLinked: true,
+      });
       expect(await linkAmounts({ transactionId: purchase.id })).toEqual([30]);
+      const linksAfter = await helpers.getRefundsForTransaction({ transactionId: purchase.id, raw: true });
+      expect(linksAfter).toHaveLength(1);
+      expect(linksAfter[0]).toMatchObject({
+        id: linksBefore[0]!.id,
+        originalTxId: purchase.id,
+        refundTxId: income.id,
+        amount: 30,
+      });
+      expect((await helpers.getAccount({ id: purchase.accountId, raw: true })).currentBalance).toBe(
+        sourceBefore.currentBalance,
+      );
+      expect((await helpers.getAccount({ id: destination.id, raw: true })).currentBalance).toBe(
+        destination.currentBalance,
+      );
+      expect(await helpers.getAccountTransactionCount({ id: destination.id, raw: true })).toEqual(destinationCount);
     });
   });
 
