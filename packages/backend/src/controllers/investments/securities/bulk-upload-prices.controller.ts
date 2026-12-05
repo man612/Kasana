@@ -1,5 +1,5 @@
 import { ASSET_CLASS, SECURITY_PROVIDER, SecuritySearchResult } from '@bt/shared/types/investments';
-import { currencyCode } from '@common/lib/zod/custom-types';
+import { currencyCode, dateBound } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { bulkUploadSecurityPrices } from '@root/services/investments/securities-price/bulk-upload-prices.service';
 import { z } from 'zod';
@@ -64,7 +64,7 @@ export default createController(
       prices: z.array(
         z.object({
           price: z.number().positive().max(1e12), // Max 1 trillion (reasonable upper bound)
-          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          date: dateBound(),
           currency: currencyCode(),
         }),
       ),
