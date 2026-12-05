@@ -1,4 +1,4 @@
-import type { AccountModel, RecordId, TransactionModel } from '@bt/shared/types';
+import { PORTFOLIO_TYPE, type AccountModel, type RecordId, type TransactionModel } from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 
 import { FORM_TYPES, type UI_FORM_STRUCT } from '../types';
@@ -20,7 +20,7 @@ const makeForm = (overrides: Partial<UI_FORM_STRUCT> = {}): UI_FORM_STRUCT => ({
 const fingerprint = (form: UI_FORM_STRUCT, overrides: Partial<Parameters<typeof buildFormFingerprint>[0]> = {}) =>
   buildFormFingerprint({ form, destinationType: 'account', linkedTransaction: null, pendingAttachments: [], ...overrides });
 
-describe('transaction form fingerprint (existing dismissal contract)', () => {
+describe('transaction form fingerprint (dismissal contract)', () => {
   it('compares account ids and date values rather than object identity', () => {
     expect(fingerprint(makeForm({ account: account('a', 'Renamed') }))).toBe(fingerprint(makeForm()));
     expect(fingerprint(makeForm({ account: account('b') }))).not.toBe(fingerprint(makeForm()));
@@ -79,6 +79,39 @@ describe('transaction form fingerprint (existing dismissal contract)', () => {
     const before = fingerprint(makeForm({ refundsTx: [refund] }));
     expect(fingerprint(makeForm({ refundsTx: [{ ...refund, amount: 11 }] }))).not.toBe(before);
     expect(fingerprint(makeForm({ refundedByTxs: [refund] }))).not.toBe(before);
+  });
+
+  it('tracks the portfolio cash choice and treats an unset choice as false', () => {
+    const form = makeForm({
+      type: FORM_TYPES.transfer,
+      toPortfolio: {
+        id: 'portfolio-a',
+        name: 'Test portfolio',
+        userId: 1,
+        portfolioType: PORTFOLIO_TYPE.investment,
+        description: null,
+        displayCurrencyCode: null,
+        isEnabled: true,
+        createdAt: new Date('2026-12-04T12:00:00Z'),
+        updatedAt: new Date('2026-12-04T12:00:00Z'),
+        deletedAt: null,
+        logoDomain: null,
+        logoInitials: null,
+        logoColor: null,
+        logoIcon: null,
+        logoImageId: null,
+      },
+      portfolioCashAlreadyReflected: false,
+    });
+    const context = { destinationType: 'portfolio' as const };
+    const before = fingerprint(form, context);
+    expect(fingerprint({ ...form, portfolioCashAlreadyReflected: true }, context)).not.toBe(before);
+    expect(fingerprint({ ...form, portfolioCashAlreadyReflected: undefined }, context)).toBe(before);
+    expect(fingerprint({ ...form, portfolioCashAlreadyReflected: false }, context)).toBe(before);
+  });
+
+  it('ignores a stale portfolio cash choice when no portfolio is selected', () => {
+    expect(fingerprint(makeForm({ portfolioCashAlreadyReflected: true }))).toBe(fingerprint(makeForm()));
   });
 
   it('detects destination type, linked transaction and pending attachment name/size', () => {
