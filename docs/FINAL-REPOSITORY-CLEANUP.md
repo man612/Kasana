@@ -128,3 +128,51 @@ correctness fix. The existing fingerprint does not include every form field
 (e.g. portfolioCashAlreadyReflected) and compares attachments by name/size,
 not content; those are follow-up audit items, not silently changed contracts.
 No changes to financial arithmetic, API payloads, storage or UI appearance.
+
+
+## Transaction form follow-up: portfolio cash choice and legacy coverage
+
+Reviewed at [b6a1ced](https://github.com/man612/Kasana/tree/b6a1ced0aa6c63213585958c8162757943cba243).
+The portfolio cash checkbox in dialog-content.vue changes a value read by
+use-submit-transaction.ts (the link API receives its inverse as affectsCash).
+The existing fingerprint ignored it. Include the effective boolean only when
+a portfolio is selected; false and unset have identical submit semantics.
+The watcher and the submission path are unchanged. This is a missing
+fingerprint input, not evidence that an existing saved portfolio transaction
+can always be edited with only this field changed: the current checkbox is
+shown in an edit-to-portfolio flow, which can already be dirty from other
+changes. Two unit tests cover the comparison and the irrelevant stale flag.
+No browser reproduction of the isolated checkbox-only failure is claimed.
+
+Inventory of the 33 expanded cases in manage-transaction/index.test.ts:
+
+| Legacy group | Cases | Replacement status |
+| --- | ---: | --- |
+| Create income, expense, same-account-currency transfer, out-of-wallet transfer | 4 | Verify current creation payloads and user flows |
+| Edit type, amount/category, external restrictions, same/different-currency conversion, transfer reversal | 14 | Edit-dismissal browser smoke covers a normal edit/failure/retry, not all conversions |
+| Delete system income/expense/transfer and reject external/payment-leg deletion | 8 | Trash smoke covers a different operation; verify current permissions and API |
+| Link system/external transactions and hide unlink in creation | 5 | Fingerprint tests cover linked identity only, not linking behavior |
+| Unlink and hide link action in editing | 2 | Verify current unlink flow and visibility |
+
+The #97 [browser smoke](https://github.com/man612/Kasana/actions/runs/47463613588/job/145494875889)
+also exercises transaction sheet interactions, transaction display, saved
+views and investment navigation. These passing scenarios are useful but do
+not establish equivalence to all legacy assertions. Retain the skipped
+suite until the scenarios are individually mapped to current tests or
+replaced with justified coverage. Some legacy expectations themselves may
+be outdated; check against current product contracts, not old mocks.
+The historical suite is not a financial ledger acceptance test.
+
+Keep distinct test layers: pure comparison tests, component/browser flows
+and backend financial/permission invariants. See
+[Vue testing guidance](https://vuejs.org/guide/scaling-up/testing.html),
+[Playwright best practices](https://playwright.dev/docs/best-practices)
+and [Vitest test filtering](https://vitest.dev/guide/filtering.html).
+The fingerprint still identifies pending attachments by name and size;
+a collision between different files is possible at the helper level.
+Investigate whether that is reachable through current attachment workflows
+before changing identity or introducing asynchronous file hashing.
+
+No new runtime dependency, layout, provider, financial arithmetic or CI
+gate is introduced. Fresh CI is required; local execution and comprehensive
+token-based clone measurement remain unverified.
