@@ -24,7 +24,6 @@ import { isResourceMissingError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useCategoriesStore } from '@/stores/categories/categories';
-import type { BudgetPlanLineEntry, BudgetPlanPeriodViewLine } from '@bt/shared/types';
 import {
   BookOpenIcon,
   ChevronDownIcon,
@@ -59,6 +58,7 @@ import ManageLayoutDialog from './components/manage-layout-dialog.vue';
 import PeriodPicker from './components/period-picker.vue';
 import LineActionsMenu from './components/line-actions-menu.vue';
 import PlanSettingsSheet from './components/plan-settings-sheet.vue';
+import { useBudgetLineDialog } from './composables/use-budget-line-dialog';
 import { ROW_BAR_MODES, type RowBarMode, useGridDisplayOptions } from './composables/use-grid-display-options';
 import { useLineSelection } from './composables/use-line-selection';
 import { useFrameLayout } from './composables/use-panel-layout';
@@ -82,10 +82,6 @@ const { categoriesMap } = storeToRefs(useCategoriesStore());
 const planId = computed(() => String(route.params.planId));
 
 const isSettingsOpen = ref(false);
-const isLineDialogOpen = ref(false);
-const lineToEdit = ref<Pick<BudgetPlanLineEntry, 'id' | 'name' | 'groupId' | 'categoryIds'> | undefined>();
-const lineGroupId = ref<string | null>(null);
-const lineCategoryIds = ref<string[]>([]);
 const isLayoutOpen = ref(false);
 const isPanelSheetOpen = ref(false);
 const frameRef = ref<HTMLElement | null>(null);
@@ -313,26 +309,9 @@ onKeyStroke('Escape', (event) => {
   else selection.clear();
 });
 
-const openLineDialog = ({
-  line,
-  groupId = null,
-  categoryIds = [],
-}: {
-  line?: BudgetPlanPeriodViewLine;
-  groupId?: string | null;
-  categoryIds?: string[];
-}) => {
-  lineToEdit.value = line && {
-    id: line.lineId,
-    name: line.name,
-    groupId: line.groupId,
-    categoryIds: line.categoryIds,
-    ...plan.value?.lines.find((entry) => entry.id === line.lineId),
-  };
-  lineGroupId.value = groupId;
-  lineCategoryIds.value = categoryIds;
-  isLineDialogOpen.value = true;
-};
+const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDialog } = useBudgetLineDialog({
+  lines: () => plan.value?.lines,
+});
 </script>
 
 <template>

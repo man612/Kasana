@@ -41,7 +41,7 @@ import { createReusableTemplate } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { useCollapsedGroups } from '../composables/use-collapsed-groups';
+import { useBudgetGridSections } from '../composables/use-budget-grid-sections';
 import type { RowBarMode } from '../composables/use-grid-display-options';
 import { useGoalText } from '../composables/use-goal-text';
 import {
@@ -51,8 +51,6 @@ import {
   availablePillClass,
   goalCaption,
   goalStatusDisplay,
-  groupLines,
-  sumLineTotals,
 } from '../helpers';
 import ArchivedLinesDialog from './archived-lines-dialog.vue';
 import AssignPopover from './assign-popover.vue';
@@ -195,31 +193,10 @@ const targetHasHistory = ref(false);
 // Keyed per layout: the table row and the mobile card both render a menu for the same group.
 const openMenuKey = ref<string | null>(null);
 
-const sections = computed(() => {
-  const { ungrouped, groups } = groupLines({
-    lines: props.view.lines,
-    groups: props.view.groups,
-  });
-  return {
-    ungrouped,
-    groups: groups.map((section) => ({
-      ...section,
-      totals: sumLineTotals({ lines: section.lines }),
-    })),
-  };
-});
-
-const { collapsedIds, setCollapsed, toggleGroup } = useCollapsedGroups({
+const { sections, collapsedIds, toggleGroup, areAllCollapsed, toggleAllGroups } = useBudgetGridSections({
+  view: () => props.view,
   planId: () => props.planId,
 });
-const areAllCollapsed = computed(
-  () => props.view.groups.length > 0 && props.view.groups.every((group) => collapsedIds.value.has(group.id)),
-);
-const toggleAllGroups = () =>
-  setCollapsed({
-    groupIds: props.view.groups.map((group) => group.id),
-    collapsed: !areAllCollapsed.value,
-  });
 
 const isGroupDialogOpen = ref(false);
 const isGroupDeleteOpen = ref(false);

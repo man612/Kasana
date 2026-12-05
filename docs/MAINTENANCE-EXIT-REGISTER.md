@@ -849,3 +849,27 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+## G2.1d — budget grid and plan control boundaries
+
+Baseline [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+Independent of draft #119 and #121. #121 at 1616e9f ran all six tiny-price
+characterizations successfully in synthetic PostgreSQL (Actions 47538587663,
+shard 2 job 145731619336); below-half-unit rounds to zero and override can
+replace 100 with zero. This is evidence, not an approved price policy.
+
+Move grid section projection and existing collapse controls into
+use-budget-grid-sections.ts, reusing groupLines, sumLineTotals and
+useCollapsedGroups unchanged. Move add/edit line dialog state and
+prefill action into use-budget-line-dialog.ts; current plan metadata
+continues to override period metadata. Both extracted inputs are reactive.
+No assignment, goal, archive mutation, period navigation, currency formatter
+or shared helper change. Exact template/style comparison for both parents
+matched. Grid 992 → 969 and plan 878 → 857 physical lines;
+this is responsibility separation rather than net source deletion.
+Eight focused cases cover grouping/order/empty/unknown groups, base-currency
+amount totals, reactive replacement, plan-scoped collapse controls and
+editor reset/prefill/metadata precedence. These are composable tests, not
+physical mobile or Rupiah display verification. No local run claimed.
+Remaining group/line mutations, selection drawer and reusable template
+boundaries are retained for review; no claim G2.1d is complete.
