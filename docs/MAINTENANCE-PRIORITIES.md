@@ -74,7 +74,7 @@ register. Refresh the inventory at G2 completion.
 | --- | --- | --- |
 | G2.1a | Transaction dialog / 2470 | Review remaining form sections, state orchestration, DOM/transition ownership. Preserve add/edit, split, transfer, refund, attachments, dirty dismissal, nested overlays and mobile behavior. |
 | G2.1b | Balance trend / 1550 | Review D3 rendering, data preparation, tooltip/gesture ownership and animation cleanup. Preserve date/FX/loan semantics, chart geometry, resize and reduced motion. |
-| G2.1c | Subscription detail / 1015 | Review period presentation, editing/payment controls and independent sections; preserve schedule and financial state. |
+| G2.1c | Subscription detail / 1015 | ACTIVE: suggestion-dialog lifecycle extracted in this candidate (1015 → 981 parent lines); verify CI. Period mutations and remaining sections still require review; preserve schedule and financial state. |
 | G2.1d | Budget grid / 992; budget plan / 878 | Review repeated row/control presentation and state ownership; preserve assignments, goals, totals and navigation. |
 | G2.1e | Holdings table / 724 | Review row presentation, sorting, action and value boundaries; preserve decimals, holdings and currency semantics. |
 | G2.2a | Transactions model / 1504 | Inspect hooks, associations and SQL/amount helpers; retain transactional ordering and data invariants. Extract only tested seams. |

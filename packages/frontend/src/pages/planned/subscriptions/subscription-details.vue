@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import {
   deleteSubscription,
-  linkTransactionsToSubscription,
   loadSubscriptionById,
-  loadSuggestedMatches,
   revertSubscriptionPeriod,
   skipSubscriptionPeriod,
   toggleSubscriptionActive,
@@ -30,12 +28,7 @@ import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
 import { useTagsStore } from '@/stores/tags';
-import {
-  SUBSCRIPTION_PERIOD_STATUSES,
-  SUBSCRIPTION_TYPES,
-  type SubscriptionPeriodModel,
-  type TransactionModel,
-} from '@bt/shared/types';
+import { SUBSCRIPTION_PERIOD_STATUSES, SUBSCRIPTION_TYPES, type SubscriptionPeriodModel } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useNow } from '@vueuse/core';
 import { format, parseISO } from 'date-fns';
@@ -68,6 +61,7 @@ import LinkedTransactionsSection from './components/linked-transactions-section.
 import SubscriptionMarkPaidDialog from './components/subscription-mark-paid-dialog.vue';
 import SubscriptionTypeBadge from './components/subscription-type-badge.vue';
 import { useSubscriptionPeriodPresentation } from './use-subscription-period-presentation';
+import { useSubscriptionSuggestions } from './use-subscription-suggestions';
 import { formatFrequency, getTransactionTypePrefix, getTransactionTypeStyles } from './utils';
 
 const ManageTransactionDialogContent = defineAsyncComponent(
@@ -123,10 +117,6 @@ const isScheduleEditorOpen = ref(false);
 const isAutomationEditorOpen = ref(false);
 const isOrganizeEditorOpen = ref(false);
 const isDeleteDialogOpen = ref(false);
-const isSuggestDialogOpen = ref(false);
-const suggestedMatches = ref<TransactionModel[]>([]);
-const selectedSuggestionIds = ref<Set<string>>(new Set());
-const isSuggestLoading = ref(false);
 
 const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
 
@@ -160,44 +150,20 @@ const handleDelete = async () => {
   }
 };
 
-const handleSuggestMatches = async () => {
-  if (isSuggestLoading.value) return;
-  isSuggestLoading.value = true;
-  try {
-    suggestedMatches.value = await loadSuggestedMatches({ id: subscriptionId.value });
-    selectedSuggestionIds.value = new Set();
-    isSuggestDialogOpen.value = true;
-  } catch {
-    addErrorNotification(t('planned.subscriptions.suggestError'));
-  } finally {
-    isSuggestLoading.value = false;
-  }
-};
-
-const toggleSuggestionSelection = ({ transactionId }: { transactionId: string }) => {
-  const newSet = new Set(selectedSuggestionIds.value);
-  if (newSet.has(transactionId)) {
-    newSet.delete(transactionId);
-  } else {
-    newSet.add(transactionId);
-  }
-  selectedSuggestionIds.value = newSet;
-};
-
-const handleLinkSelected = async () => {
-  if (selectedSuggestionIds.value.size === 0) return;
-  try {
-    await linkTransactionsToSubscription({
-      id: subscriptionId.value,
-      transactionIds: Array.from(selectedSuggestionIds.value),
-    });
-    invalidateQueries();
-    isSuggestDialogOpen.value = false;
-    addSuccessNotification(t('planned.subscriptions.linkSuccess'));
-  } catch {
-    addErrorNotification(t('planned.subscriptions.linkError'));
-  }
-};
+const {
+  isSuggestDialogOpen,
+  suggestedMatches,
+  selectedSuggestionIds,
+  handleSuggestMatches,
+  toggleSuggestionSelection,
+  handleLinkSelected,
+} = useSubscriptionSuggestions({
+  subscriptionId,
+  invalidateQueries,
+  addSuccessNotification,
+  addErrorNotification,
+  t,
+});
 
 const hasMatchingRules = computed(() => {
   return (subscription.value?.matchingRules?.rules?.length ?? 0) > 0;

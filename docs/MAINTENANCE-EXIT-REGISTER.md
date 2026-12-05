@@ -813,3 +813,33 @@ are reported as duplicates. See [Sequelize v6 Model.upsert](https://sequelize.or
 and [PostgreSQL INSERT](https://www.postgresql.org/docs/16/sql-insert.html).
 Resolve these in a separate contract-focused batch; do not silently
 choose a duplicate-winner or atomicity policy.
+
+## G2.1c — subscription suggestion ownership after #118
+
+Baseline [a706962](https://github.com/man612/Kasana/tree/a70696273c5b8216683e2e981299c99b99fcd5bc).
+#118 canonical roadmap merged with all required checks passed.
+#116/#117 were green on the preceding base and are being revalidated
+after integrating that roadmap. Independent UI work can proceed without
+changing the financial service or its tests.
+
+Move the suggested-transaction dialog's four refs and three actions to
+use-subscription-suggestions.ts. Preserve the existing load guard,
+selection reset only after successful load, Set replacement, selected-ID
+payload order, notification keys, invalidation callback and retry behavior.
+Inputs are the existing reactive subscription ID, invalidation function,
+notifications and translation function. The page keeps rendering and
+dialog ownership; the extracted module is not a new global store.
+Exact source comparison of everything after the closing script tag
+matched: no template or CSS changes. Parent 1015 → 981 physical
+lines (trailing whitespace trimmed); not a net source-line reduction.
+The load/selection/link action bodies are mechanically moved, not
+rewritten. Five regression cases mount a Vue setup with actual i18n
+and mocked API boundary; no live account data. Test loading guard,
+failed load/retry, selection identity, empty link guard and success/failure
+invalidation/closing. No local execution claimed; CI required.
+
+Existing behavior is preserved, including the lack of a separate
+in-flight link-submit guard and the lack of cancellation when the route
+changes during a request. These are review candidates, not newly fixed
+behavior. Remaining G2.1c period-mutation, editing and presentation
+boundaries stay open; no claim that all jumbo files are resolved.
