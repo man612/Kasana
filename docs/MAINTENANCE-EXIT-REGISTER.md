@@ -516,3 +516,62 @@ browser regression rather than a mechanical line-count target. No
 financial formula, design token, dependency or deployment change.
 
 Initial whole-frontend typecheck found the optionalFieldNames template binding missing from the new return object (six references). Restored it without editing the template; final whole-frontend typecheck and lint passed (2,014 files, zero warnings/errors, i18n keys OK), and the affected five regression cases passed again. Main push CI and Docs for #108 also completed successfully. Full candidate build and browser checks remain CI gates.
+
+## Legacy transaction contracts after #109
+
+Baseline [60fb92e](https://github.com/man612/Kasana/tree/60fb92e05935eda5205f4dab7f5bc767b83472fd)
+contains merged #109; candidate run 47491644268 passed all 20 jobs and Docs.
+The old 33-case skipped suite mounts the creation host with obsolete
+edit props and selectors, assumes deletion without confirmation, and
+contains inconsistent direction/sign expectations. Review every original
+group against the current production boundaries rather than re-enable
+it unmodified or remove it to improve a skip metric.
+
+| Legacy group | Cases | Current coverage and remaining integration gap |
+| --- | ---: | --- |
+| Creation: income, expense, paired transfer, out-of-wallet | 4 | Active actual mutation/payload tests from #103; new transfer field visibility/disabled tests. Full creation through selectors and real server still not covered for every variant. |
+| Update: direction change (2), amount/category (1), external metadata (2), same-currency promotion (1), cross-currency promotion (2), transfer to standalone (2), external promotion (2), external transfer to standalone (2) | 14 | Fourteen new actual Vue Query mutation cases, including both directions of same-currency promotion, assert IDs, amounts and omitted protected fields; eight new transfer-form cases check field rules. Existing type-selector and payload suites and edit-dismissal browser test cover separate parts. Full form prepopulation/type-toggle/selection integration still needs explicit browser coverage. |
+| Deletion: manual expense/income/pair (3); external expense/income/pair directions (4); payment leg (1) | 8 | Active canDeleteTransaction policy matrix plus deletion mutation success/failure and backend deletion/Trash tests. New browser case exercises cancellation and confirmed deletion of a manual transaction. Other guarded UI cases are not asserted in a real browser by this batch. |
+| Linking: manual expense/income (2), external expense/income (2), no unlink while creating pair (1) | 5 | Four existing actual mutation link cases; seven new mounted link-section cases assert opposite-direction filter, selected model, remove, link/unlink visibility and disabled actions. Transfer-form tests cover locked inputs. Nested picker/search is stubbed in this component test. |
+| Unlink: action (1), no link action for saved pair (1) | 2 | Existing unlink mutation tests plus mounted link-section persisted-pair event/visibility tests. Actual confirmation and backend integration still separate. |
+
+The current type selector does NOT forbid every saved transfer-to-standalone
+conversion. The destination kind is locked on a live pair; multi-account
+payment rows have their own type-lock policy. Preserve conversion payload
+tests, not the mistaken assumption that all transfers are type-locked.
+The old same-currency test intentionally supplied a different target
+amount; assert the normalized destination equals the source. The old
+transfer conversion test filled a negative amount, inconsistent with
+current nonnegative form validation; use positive input with explicit
+transaction direction. The old edit host no longer accepts transaction
+or oppositeTransaction props; edit uses dialog-content via its edit host.
+Do not assert the exact outdated DOM or raw payload format from the old
+suite. Keep the legacy file until the remaining integration gaps are
+covered or explicitly dispositioned; all 33 remain skipped in this batch.
+
+Twenty-nine new active Vitest cases (14 mutation, 8 transfer-form, 7
+mounted link component). First run: 44/44 across three files, including
+15 existing mutation cases. Real Vue Query mutation logic and payload
+builders are used with mocked network; component children representing
+the responsive modal, candidate list and linked row are stubbed.
+No live bank or user data. See [Vue Test Utils stubs](https://test-utils.vuejs.org/guide/advanced/stubs-shallow-mount)
+and [Playwright best practices](https://playwright.dev/docs/best-practices).
+New Chromium smoke case signs up on the isolated test stack, creates
+a synthetic account/transaction, opens the actual edit form, verifies
+cancel sends no DELETE, then confirms and checks one successful DELETE
+and removal of the row. Existing smoke script discovers all kasana
+specs; no workflow change. The new browser case requires real CI.
+Correct Indonesian transaction deletion title/description to explain
+the 30-day Trash recovery window, matching English and
+TRANSACTION_TRASH_RETENTION_DAYS = 30. No retention/deletion logic change.
+
+Fresh backend skip inventory: former 15 rate-limit unit skips were
+replaced in #106. Remaining explicit backup concurrent-restore (empty
+placeholder), demo signout/cascade cleanup, provider connection-sync and
+sync-flow cooldown/status skips remain separate work. MS Money unit and
+E2E suites also have fixture-availability conditional skips; do not
+equate those with unconditional disabled behavior. Review actual fixture
+availability and provider-retirement decision before claiming backend
+skip debt closed.
+
+The existing restore-queue.unit.ts already tests the same-user LockedError/no-enqueue guard and different-user isolation; the remaining backup skip is the HTTP/worker integration contract. Initial frontend typecheck caught partial account fixtures and the UserCurrencyModel currencyCode field; switched to typed ACCOUNTS and USER_CURRENCIES. Final three suites passed 44/44 again, whole frontend typecheck and lint passed (2,017 files, zero warnings/errors, i18n keys OK). Playwright --list successfully collected one new Chromium test; no local live browser run is claimed. #109 main push CI and Docs also completed successfully. The full candidate CI must verify the new browser case.

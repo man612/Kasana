@@ -12,6 +12,8 @@ import {
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import {
   ACCOUNTS,
+  buildSystemTransferExpenseTransaction,
+  buildExternalTransferTransaction,
   USER_CATEGORIES,
   buildSystemExpenseTransaction,
   buildSystemIncomeTransaction,
@@ -260,6 +262,196 @@ describe('transaction submission boundary', () => {
       expect(cancel).not.toHaveBeenCalled();
       expect(mocks.task).toHaveBeenCalledWith('link-transactions');
       expect(onSuccess).toHaveBeenCalledExactlyOnceWith({});
+    },
+  );
+
+  it.each([
+    [buildSystemExpenseTransaction, FORM_TYPES.income, TRANSACTION_TYPES.income],
+    [buildSystemIncomeTransaction, FORM_TYPES.expense, TRANSACTION_TYPES.expense],
+  ] as const)('edits the direction, amount and category of a manual row (%#)', async (build, type, transactionType) => {
+    const { mutation, onSuccess, invalidate } = setupSubmit();
+    const transaction = build({ amount: 100, time });
+    await mutation.mutateAsync(params({ isFormCreation: false, transaction, form: form({ type, amount: 250 }) }));
+    expect(mocks.edit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        txId: transaction.id,
+        transactionType,
+        amount: 250,
+        accountId: source.id,
+        categoryId: category.id,
+        time: time.toISOString(),
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      }),
+    );
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith({});
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
+  });
+
+  it.each([buildSystemExpenseTransaction, buildSystemIncomeTransaction])(
+    'promotes a manual row to a same-currency transfer without a mismatched destination (%#)',
+    async (build) => {
+      const { mutation } = setupSubmit();
+      const transaction = build();
+      const from = ACCOUNTS[2]!;
+      const to = ACCOUNTS[3]!;
+      await mutation.mutateAsync(
+        params({
+          isFormCreation: false,
+          isTransferTx: true,
+          transaction,
+          form: form({ type: FORM_TYPES.transfer, account: from, toAccount: to, amount: 95, targetAmount: 120 }),
+        }),
+      );
+      expect(mocks.edit).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          txId: transaction.id,
+          accountId: from.id,
+          amount: 95,
+          destinationAccountId: to.id,
+          destinationAmount: 95,
+          transactionType: TRANSACTION_TYPES.expense,
+          transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+        }),
+      );
+    },
+  );
+
+  it.each([buildSystemExpenseTransaction, buildSystemIncomeTransaction])(
+    'keeps independent amounts for a cross-currency transfer (%#)',
+    async (build) => {
+      const { mutation } = setupSubmit();
+      const transaction = build();
+      const from = ACCOUNTS[2]!;
+      const to = ACCOUNTS[0]!;
+      await mutation.mutateAsync(
+        params({
+          isFormCreation: false,
+          isTransferTx: true,
+          isCurrenciesDifferent: true,
+          transaction,
+          form: form({ type: FORM_TYPES.transfer, account: from, toAccount: to, amount: 95, targetAmount: 120 }),
+        }),
+      );
+      expect(mocks.edit).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          txId: transaction.id,
+          accountId: from.id,
+          amount: 95,
+          destinationAccountId: to.id,
+          destinationAmount: 120,
+          transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+        }),
+      );
+    },
+  );
+
+  it.each([FORM_TYPES.expense, FORM_TYPES.income])(
+    'converts a manual transfer to %s using the selected row ID',
+    async (type) => {
+      const { mutation } = setupSubmit();
+      const transaction = buildSystemTransferExpenseTransaction();
+      await mutation.mutateAsync(params({ isFormCreation: false, transaction, form: form({ type, amount: 50 }) }));
+      const payload = mocks.edit.mock.calls[0]![0];
+      expect(payload).toMatchObject({
+        txId: transaction.id,
+        amount: 50,
+        transactionType: type === FORM_TYPES.expense ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      });
+      expect(payload).not.toHaveProperty('destinationAccountId');
+      expect(payload).not.toHaveProperty('destinationAmount');
+    },
+  );
+
+  it.each([buildExternalExpenseTransaction, buildExternalIncomeTransaction])(
+    'edits external metadata without sending protected bank fields (%#)',
+    async (build) => {
+      const { mutation } = setupSubmit();
+      const transaction = build();
+      await mutation.mutateAsync(
+        params({
+          isFormCreation: false,
+          isRecordExternal: true,
+          transaction,
+          form: form({ amount: 999, note: 'Updated metadata' }),
+        }),
+      );
+      const payload = mocks.edit.mock.calls[0]![0];
+      expect(payload).toMatchObject({
+        txId: transaction.id,
+        note: 'Updated metadata',
+        categoryId: category.id,
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      });
+      for (const field of ['amount', 'accountId', 'time', 'transactionType']) expect(payload).not.toHaveProperty(field);
+    },
+  );
+
+  it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+    'promotes an external %s using only its manual counterpart',
+    async (type) => {
+      const { mutation } = setupSubmit();
+      const transaction =
+        type === TRANSACTION_TYPES.expense ? buildExternalExpenseTransaction() : buildExternalIncomeTransaction();
+      const bank = ACCOUNTS[2]!;
+      const manual = ACCOUNTS[0]!;
+      const expense = type === TRANSACTION_TYPES.expense;
+      await mutation.mutateAsync(
+        params({
+          isFormCreation: false,
+          isTransferTx: true,
+          isRecordExternal: true,
+          isCurrenciesDifferent: true,
+          transaction,
+          form: form({
+            type: FORM_TYPES.transfer,
+            account: expense ? bank : manual,
+            toAccount: expense ? manual : bank,
+            amount: expense ? 500 : 95,
+            targetAmount: expense ? 95 : 500,
+          }),
+        }),
+      );
+      const payload = mocks.edit.mock.calls[0]![0];
+      expect(payload).toMatchObject({
+        txId: transaction.id,
+        destinationAccountId: manual.id,
+        destinationAmount: 95,
+        transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+      });
+      for (const field of ['amount', 'accountId', 'time', 'transactionType']) expect(payload).not.toHaveProperty(field);
+    },
+  );
+
+  it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+    'converts an external %s transfer to standalone metadata',
+    async (type) => {
+      const { mutation } = setupSubmit();
+      const transaction = buildExternalTransferTransaction(type);
+      await mutation.mutateAsync(
+        params({
+          isFormCreation: false,
+          isRecordExternal: true,
+          transaction,
+          form: form({ type: type === TRANSACTION_TYPES.expense ? FORM_TYPES.expense : FORM_TYPES.income }),
+        }),
+      );
+      const payload = mocks.edit.mock.calls[0]![0];
+      expect(payload).toMatchObject({
+        txId: transaction.id,
+        categoryId: category.id,
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      });
+      for (const field of [
+        'amount',
+        'accountId',
+        'time',
+        'transactionType',
+        'destinationAccountId',
+        'destinationAmount',
+      ])
+        expect(payload).not.toHaveProperty(field);
     },
   );
 
