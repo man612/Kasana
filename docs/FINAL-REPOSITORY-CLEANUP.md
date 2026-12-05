@@ -176,3 +176,100 @@ before changing identity or introducing asynchronous file hashing.
 No new runtime dependency, layout, provider, financial arithmetic or CI
 gate is introduced. Fresh CI is required; local execution and comprehensive
 token-based clone measurement remain unverified.
+
+
+## Measured source inventory after #98
+
+Snapshot: [762fbc5](https://github.com/man612/Kasana/tree/762fbc5a06696786e7d257adcbe67781406c795c).
+The three package Git trees were fetched recursively through the GitHub API;
+all reported truncated=false. These measurements describe committed blobs,
+not checkout allocation, compressed Git history, build output, complexity,
+or runtime memory.
+
+| Package | Tracked files | Raw blob bytes | Source candidates | Candidate bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Backend | 2770 | 15881669 | 1847 | 5903072 |
+| Frontend | 2614 | 17502476 | 1574 | 7636865 |
+| Shared | 81 | 341278 | 77 | 335510 |
+| Total | 5465 | 33725423 | 3498 | 13875447 |
+
+Source candidates are JS/TS (including module and JSX/TSX extensions),
+Vue and CSS under package src directories, excluding conventional test
+suffixes and named test, fixture, locale, i18n, mock and migration directories.
+This is a heuristic inventory, not an import graph. Some non-runtime files
+can remain in the count; omitted directories are not declared disposable.
+The frontend candidate set contains 953 Vue files.
+
+Compared with the earlier raw package snapshot recorded in
+[maintenance priorities](MAINTENANCE-PRIORITIES.md), there are 390 fewer
+tracked files and 4,031,859 fewer raw blob bytes (approximately 10.7%).
+Do not interpret this as a measured startup, network or memory improvement.
+
+Exact whole-file duplicate review (candidate blobs larger than 100 bytes):
+three pairs, all Reka UI wrappers, totaling 844 redundant raw bytes and 36
+redundant lines. Dialog.vue/Sheet.vue, DialogTrigger.vue/SheetTrigger.vue,
+and DialogClose.vue/SheetClose.vue deliberately present separate semantic
+component surfaces. Keep these tiny wrappers; DialogContent and SheetContent
+have distinct behavior and layout. Do not merge them for a numerical score.
+No complete token-based or AST-based clone scan has been executed.
+
+Largest frontend candidates by raw bytes, with source line counts reviewed:
+
+| File | Bytes | Lines | Suggested responsibility boundary |
+| --- | ---: | ---: | --- |
+| dialog-content.vue (manage-transaction) | 122158 | 2814 | State orchestration, permissions, payment legs, validation and form sections |
+| balance-trend.vue | 66891 | 1722 | Query/range state, chart data, rendering and pointer interaction |
+| subscription-details.vue | 46954 | 1118 | Period actions, editor state and detail presentation |
+| global.css | 41625 | 1401 | Tokens, base styles, shared motion and domain-specific styles |
+| stores/import-export.ts | 41523 | 1004 | Import workflow phases and mapping/resolution state |
+
+These boundaries are hypotheses, not an approved rewrite. Size alone is not
+complexity. Do not split the transaction component by line count; cover
+permission, payment, validation, dismissal and submit behavior first.
+Defer stylesheet and shared primitive restructuring until visual direction
+and behavior requirements are agreed. The largest backend source candidate
+is enablebanking.provider.ts (96,288 bytes); provider retirement remains a
+separate data-safe decision, not a file-size optimization.
+
+The [#98 frontend test log](https://github.com/man612/Kasana/actions/runs/47466047781/job/145503131776)
+reports 4,465 passing and 33 skipped tests, with all ten fingerprint tests
+passing. [Browser smoke](https://github.com/man612/Kasana/actions/runs/47466047781/job/145502992631)
+reports 70 passing scenarios. The [expanded Knip report](https://github.com/man612/Kasana/actions/runs/47466047781/job/145503131746)
+reports 26 unused files, 39 exports, 16 exported types, two enum members and
+one configuration hint (84 findings). Some belong to retained primitives
+with verified consumers or inactive provider flows. The logo field,
+feedback dialog, external-link wrapper and Safari detection were reviewed
+as candidates, not proven dead code. A green Knip warning gate is not a
+zero-warning or security guarantee.
+
+A manual, dependency-free inventory utility reproduces the committed-tree
+measurement without loading application dependencies, executing application
+code, scanning untracked files, or changing the current checkout:
+
+```sh
+node --test scripts/audit-source-inventory.test.mjs
+node scripts/audit-source-inventory.mjs HEAD
+node scripts/audit-source-inventory.mjs 762fbc5a06696786e7d257adcbe67781406c795c
+```
+
+The four tests passed on Node 22.16.0 in an isolated environment, including
+an actual temporary Git repository with untracked and modified files.
+The published source/test blob hashes match the tested files. The snapshot
+above comes from GitHub tree metadata, not a local run of the utility against
+the complete Lajur checkout. Desktop terminal access was blocked before
+execution by its command safety check; do not bypass it.
+
+For a later isolated token scan, review the pinned detector version and its
+distribution, scan committed source only, separate tests from production
+candidates, and keep a report outside the repository. Start with 50 tokens
+and five lines, then manually inspect larger matches and classify deliberate
+wrappers, templates, schemas and financial rules. A token clone is not
+necessarily semantically equivalent. See [jscpd detection](https://jscpd.dev/concepts/how-detection-works)
+and [cross-format handling](https://jscpd.dev/guides/cross-format).
+Do not add a permanent scanner dependency, percentage gate or semantic
+embedding service. Do not claim a duplication percentage before measuring it.
+
+This checkpoint is sufficient for choosing a visual direction; exhaustive
+clone detection, active replacement coverage for all 33 legacy scenarios,
+physical-device accessibility and release readiness remain distinct tasks.
+No runtime code, UI behavior, financial rules or CI job changes are included.
