@@ -1,4 +1,5 @@
 import {
+  BLANK_FILTER_VALUE,
   type Cents,
   FILTER_OPERATION,
   SORT_DIRECTIONS,
@@ -99,6 +100,100 @@ export function buildMoneyRange({ lower, upper }: { lower?: Money; upper?: Money
   if (lower) return { [Op.gte]: lower.toCents() };
   if (upper) return { [Op.lte]: upper.toCents() };
   return null;
+}
+
+/** Keep the special transfer/refund OR under AND so the category OR stays independent. */
+export function buildTransferRefundWhere(input: Parameters<typeof resolveTransferRefundFilters>[0]) {
+  const { resolvedTransferFilter, resolvedRefundFilter, transferCondition, refundCondition } =
+    resolveTransferRefundFilters(input);
+  if (
+    transferCondition &&
+    refundCondition &&
+    resolvedTransferFilter === FILTER_OPERATION.only &&
+    resolvedRefundFilter === FILTER_OPERATION.only
+  ) {
+    return { [Op.and]: [{ [Op.or]: [transferCondition, refundCondition] }] };
+  }
+
+  return { ...transferCondition, ...refundCondition };
+}
+
+/** The caller retains responsibility for the owner-scoped split lookup. */
+export function buildCategoryWhere({
+  categoryIds,
+  transactionIdsWithMatchingSplits,
+}: {
+  categoryIds: string[];
+  transactionIdsWithMatchingSplits: string[];
+}) {
+  if (transactionIdsWithMatchingSplits.length > 0) {
+    return {
+      [Op.or]: [
+        { categoryId: { [Op.in]: categoryIds } },
+        { id: { [Op.in]: transactionIdsWithMatchingSplits } },
+      ],
+    };
+  }
+  return { categoryId: { [Op.in]: categoryIds } };
+}
+
+/** A blank payee selection must not overwrite the top-level category OR. */
+export function buildPayeeFilter({ payeeIds }: { payeeIds?: string[] }) {
+  if (!payeeIds?.length) return {};
+  const realPayeeIds = payeeIds.filter((id) => id !== BLANK_FILTER_VALUE);
+  if (realPayeeIds.length === payeeIds.length) {
+    return { where: { payeeId: { [Op.in]: realPayeeIds } } };
+  }
+  return {
+    andCondition: {
+      [Op.or]: [{ payeeId: null }, ...(realPayeeIds.length ? [{ payeeId: { [Op.in]: realPayeeIds } }] : [])],
+    },
+  };
+}
+
+export function buildAccountWhere({
+  accountIds,
+  excludeAccountIds,
+}: {
+  accountIds?: string[];
+  excludeAccountIds?: string[];
+}) {
+  if (!accountIds?.length && !excludeAccountIds?.length) return {};
+  return {
+    accountId: {
+      ...(accountIds?.length ? { [Op.in]: accountIds } : {}),
+      ...(excludeAccountIds?.length ? { [Op.notIn]: excludeAccountIds } : {}),
+    },
+  };
+}
+
+export function buildDateRange({ startDate, endDate }: { startDate?: string; endDate?: string }) {
+  if (startDate && endDate) return { [Op.between]: [new Date(startDate), new Date(endDate)] as [Date, Date] };
+  if (startDate) return { [Op.gte]: new Date(startDate) };
+  if (endDate) return { [Op.lte]: new Date(endDate) };
+  return null;
+}
+
+/** Called only for nonempty new exclusions; retain the existing inclusion and exclusion semantics. */
+export function mergeTransactionIdExclusions({
+  existing,
+  excludedTransactionIds,
+}: {
+  existing?: Record<symbol, string[]>;
+  excludedTransactionIds: string[];
+}) {
+  const existingExclusions = existing?.[Op.notIn];
+  return {
+    ...existing,
+    [Op.notIn]: existingExclusions
+      ? [...new Set([...existingExclusions, ...excludedTransactionIds])]
+      : excludedTransactionIds,
+  };
+}
+
+export function buildNoteWhere({ noteSearch }: { noteSearch?: string[] }) {
+  if (!noteSearch?.length) return {};
+  return { note: { [Op.or]: noteSearch.map((term) => ({ [Op.iLike]: `%${term}%` })) } };
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

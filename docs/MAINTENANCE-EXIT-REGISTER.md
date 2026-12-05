@@ -52,6 +52,8 @@ triage. Do not confuse a maintenance disposition with public-release approval.
 
 Base: 06725ea. Extract existing transfer/refund filter resolution and the duplicate native/reference Money range expressions into the model-free transactions-query/filter-expressions.ts boundary. Retain the explicit nature-list precedence (including empty-list fallback), legacy flags, resolved enum values for the caller's OR branch, exact Sequelize operators, and Money.toCents rounding including zero and reversed ranges. Four focused unit cases cover these contracts. Query assembly, access scope, transaction writes, hooks, ordering and rollback remain unchanged. No local execution; exact-head CI required. This is a partial seam, not G2.2a closure.
 
+Follow-up from 326c415 (Actions 47559384027, 20/20 successful jobs): isolate model-free transfer/refund OR grouping, category fragment, blank/explicit payee, account include/exclude, date-range, tag/tracker ID exclusion merge and note search. Seven focused cases characterize symbol-keyed where shape, coexistence of category/payee/transfer OR branches, empty and overlapping selections, WIB timestamps without normalization, existing exclusion merge order, and note wildcard semantics. Split lookup access scope, all lookup ordering, policy append, refund/payment/attachment SQL, Money bounds, projection, pagination/sort and write hooks remain in place. No local execution; exact-head CI and integration evidence required; no visual/device acceptance.
+
 ## Complete file-candidate triage from #102 expanded Knip
 
 The [#102 diagnostic](https://github.com/man612/Kasana/actions/runs/47476162542/job/145536135202)

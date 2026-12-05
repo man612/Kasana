@@ -40,8 +40,14 @@ import { hasBalanceRelevantChange } from '@models/transactions-balance-relevance
 import { trashedWhere } from '@models/transactions-query/deletion-where';
 import {
   buildOrderClause,
+  buildAccountWhere,
+  buildCategoryWhere,
+  buildDateRange,
   buildMoneyRange,
-  resolveTransferRefundFilters,
+  buildNoteWhere,
+  buildPayeeFilter,
+  buildTransferRefundWhere,
+  mergeTransactionIdExclusions,
   buildNoneOrAnyJunctionCondition,
   notARefundSql,
   notRefundedSql,
@@ -967,8 +973,13 @@ export const findWithFilters = async ({
     queryInclude.push({ model: Accounts, where: { excludeFromStats: false }, attributes: [], required: true });
   }
 
-  const { resolvedTransferFilter, resolvedRefundFilter, transferCondition, refundCondition } =
-    resolveTransferRefundFilters({ transferFilter, refundFilter, excludeTransfer, excludeRefunds, transferNatures });
+  const transferRefundWhere = buildTransferRefundWhere({
+    transferFilter,
+    refundFilter,
+    excludeTransfer,
+    excludeRefunds,
+    transferNatures,
+  });
 
   const whereClause: WhereOptions<Transactions> = {
     ...(access === 'pre-scoped' ? {} : { userId: access.creator }),
@@ -984,20 +995,7 @@ export const findWithFilters = async ({
     whereClause[Op.and as unknown as string] = andConditions;
   };
 
-  // When both filters are "only", use OR logic so the user can see
-  // "refunds OR transfers" instead of the impossible "refunds AND transfers"
-  if (
-    transferCondition &&
-    refundCondition &&
-    resolvedTransferFilter === FILTER_OPERATION.only &&
-    resolvedRefundFilter === FILTER_OPERATION.only
-  ) {
-    // Wrap in Op.and to avoid conflicting with category filter's Op.or
-    pushAndCondition({ [Op.or]: [transferCondition, refundCondition] });
-  } else {
-    if (transferCondition) Object.assign(whereClause, transferCondition);
-    if (refundCondition) Object.assign(whereClause, refundCondition);
-  }
+  Object.assign(whereClause, transferRefundWhere);
 
   if (excludeRefundTxs) {
     pushAndCondition(literal(notARefundSql({ keepLinksWith: keepRefundsForTxId })));
@@ -1036,56 +1034,17 @@ export const findWithFilters = async ({
       raw: true,
     }).then((results) => [...new Set(results.map((r) => r.transactionId))]);
 
-    if (transactionIdsWithMatchingSplits.length > 0) {
-      // Include transactions where primary category matches OR has splits with matching category
-      whereClause[Op.or as unknown as string] = [
-        { categoryId: { [Op.in]: categoryIds } },
-        { id: { [Op.in]: transactionIdsWithMatchingSplits } },
-      ];
-    } else {
-      // No splits match, just filter by primary categoryId
-      whereClause.categoryId = {
-        [Op.in]: categoryIds,
-      };
-    }
+    Object.assign(whereClause, buildCategoryWhere({ categoryIds, transactionIdsWithMatchingSplits }));
   }
 
-  if (payeeIds && payeeIds.length > 0) {
-    const realPayeeIds = payeeIds.filter((id) => id !== BLANK_FILTER_VALUE);
-    if (realPayeeIds.length === payeeIds.length) {
-      whereClause.payeeId = { [Op.in]: realPayeeIds };
-    } else {
-      pushAndCondition({
-        [Op.or]: [{ payeeId: null }, ...(realPayeeIds.length ? [{ payeeId: { [Op.in]: realPayeeIds } }] : [])],
-      });
-    }
-  }
+  const payeeFilter = buildPayeeFilter({ payeeIds });
+  if (payeeFilter.where) Object.assign(whereClause, payeeFilter.where);
+  if (payeeFilter.andCondition) pushAndCondition(payeeFilter.andCondition);
 
-  if (accountIds && accountIds.length > 0) {
-    whereClause.accountId = {
-      [Op.in]: accountIds,
-    };
-  }
+  Object.assign(whereClause, buildAccountWhere({ accountIds, excludeAccountIds }));
 
-  if (excludeAccountIds && excludeAccountIds.length > 0) {
-    whereClause.accountId = {
-      ...(whereClause.accountId as object | undefined),
-      [Op.notIn]: excludeAccountIds,
-    };
-  }
-
-  if (startDate || endDate) {
-    whereClause.time = {};
-    if (startDate && endDate) {
-      whereClause.time = {
-        [Op.between]: [new Date(startDate), new Date(endDate)],
-      };
-    } else if (startDate) {
-      whereClause.time[Op.gte] = new Date(startDate);
-    } else if (endDate) {
-      whereClause.time[Op.lte] = new Date(endDate);
-    }
-  }
+  const dateRange = buildDateRange({ startDate, endDate });
+  if (dateRange) whereClause.time = dateRange;
 
   const amountRange = buildMoneyRange({ lower: amountGte, upper: amountLte });
   if (amountRange) whereClause.amount = amountRange;
@@ -1166,30 +1125,14 @@ export const findWithFilters = async ({
     }).then((results) => results.map((r) => r.transactionId));
 
     if (excludedTransactionIds.length > 0) {
-      // Merge with existing id exclusions if any
-      if (whereClause.id && (whereClause.id as Record<symbol, string[]>)[Op.notIn]) {
-        const existingExclusions = (whereClause.id as Record<symbol, string[]>)[Op.notIn] as string[];
-        whereClause.id = {
-          ...(whereClause.id as object),
-          [Op.notIn]: [...new Set([...existingExclusions, ...excludedTransactionIds])],
-        };
-      } else {
-        whereClause.id = {
-          ...(whereClause.id as object),
-          [Op.notIn]: excludedTransactionIds,
-        };
-      }
+      whereClause.id = mergeTransactionIdExclusions({
+        existing: whereClause.id as Record<symbol, string[]> | undefined,
+        excludedTransactionIds,
+      });
     }
   }
 
-  // Add note search condition if provided
-  if (noteSearch && noteSearch.length > 0) {
-    whereClause.note = {
-      [Op.or]: noteSearch.map((term) => ({
-        [Op.iLike]: `%${term}%`,
-      })),
-    };
-  }
+  Object.assign(whereClause, buildNoteWhere({ noteSearch }));
 
   // Op.and, never a bare key: the policy clauses must not collide with (or be clobbered
   // by) the caller's own keys and Op.or branches built above.

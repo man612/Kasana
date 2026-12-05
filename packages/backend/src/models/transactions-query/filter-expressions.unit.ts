@@ -1,4 +1,10 @@
-import { FILTER_OPERATION, SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, TRANSACTION_TRANSFER_NATURE } from '@bt/shared/types';
+import {
+  BLANK_FILTER_VALUE,
+  FILTER_OPERATION,
+  SORT_DIRECTIONS,
+  TRANSACTION_SORT_FIELD,
+  TRANSACTION_TRANSFER_NATURE,
+} from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import { ValidationError } from '@js/errors';
@@ -6,12 +12,19 @@ import { Op } from 'sequelize';
 
 import {
   HAS_ATTACHMENTS_SQL,
+  buildAccountWhere,
+  buildCategoryWhere,
+  buildDateRange,
   buildExcludePaymentLegsCondition,
   buildMoneyRange,
   buildNoneOrAnyJunctionCondition,
+  buildNoteWhere,
+  buildPayeeFilter,
   buildOrderClause,
   buildRefundCondition,
   buildRefundPivotCondition,
+  buildTransferRefundWhere,
+  mergeTransactionIdExclusions,
   notARefundSql,
   notRefundedSql,
   resolveTransferRefundFilters,
@@ -104,6 +117,123 @@ describe('transaction filter expressions', () => {
     });
     expect(buildMoneyRange({ lower: Money.fromDecimal('2'), upper: Money.fromDecimal('1') })).toEqual({
       [Op.between]: [200, 100],
+    });
+  });
+
+  it('keeps only/only transfer and refund branches nested under AND, even with an explicit nature list', () => {
+    const transferNatures = [TRANSACTION_TRANSFER_NATURE.transfer_to_loan];
+    expect(
+      buildTransferRefundWhere({ transferFilter: FILTER_OPERATION.only, refundFilter: FILTER_OPERATION.only }),
+    ).toEqual({
+      [Op.and]: [
+        {
+          [Op.or]: [
+            { transferNature: { [Op.ne]: TRANSACTION_TRANSFER_NATURE.not_transfer } },
+            { refundLinked: true },
+          ],
+        },
+      ],
+    });
+    expect(
+      buildTransferRefundWhere({
+        transferFilter: FILTER_OPERATION.only,
+        refundFilter: FILTER_OPERATION.only,
+        transferNatures,
+      }),
+    ).toEqual({
+      [Op.and]: [{ [Op.or]: [{ transferNature: { [Op.in]: transferNatures } }, { refundLinked: true }] }],
+    });
+    expect(buildTransferRefundWhere({ excludeTransfer: true, refundFilter: FILTER_OPERATION.only })).toEqual({
+      transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      refundLinked: true,
+    });
+    expect(buildTransferRefundWhere({})).toEqual({});
+  });
+
+  it('keeps category matches and blank-payee branches independent of transfer/refund grouping', () => {
+    const categoryIds = ['cat1', 'cat2'];
+    expect(buildCategoryWhere({ categoryIds, transactionIdsWithMatchingSplits: [] })).toEqual({
+      categoryId: { [Op.in]: categoryIds },
+    });
+    const category = buildCategoryWhere({ categoryIds, transactionIdsWithMatchingSplits: ['tx1'] });
+    const transferRefund = buildTransferRefundWhere({
+      transferFilter: FILTER_OPERATION.only,
+      refundFilter: FILTER_OPERATION.only,
+    });
+    const payee = buildPayeeFilter({ payeeIds: [BLANK_FILTER_VALUE, 'payee1'] });
+    expect({
+      userId: 7,
+      ...transferRefund,
+      ...category,
+      [Op.and]: [...(transferRefund[Op.and] ?? []), payee.andCondition],
+    }).toEqual({
+      userId: 7,
+      [Op.or]: [{ categoryId: { [Op.in]: categoryIds } }, { id: { [Op.in]: ['tx1'] } }],
+      [Op.and]: [
+        {
+          [Op.or]: [
+            { transferNature: { [Op.ne]: TRANSACTION_TRANSFER_NATURE.not_transfer } },
+            { refundLinked: true },
+          ],
+        },
+        { [Op.or]: [{ payeeId: null }, { payeeId: { [Op.in]: ['payee1'] } }] },
+      ],
+    });
+  });
+
+  it('preserves absent, empty, blank-only and explicit payee filters', () => {
+    expect(buildPayeeFilter({})).toEqual({});
+    expect(buildPayeeFilter({ payeeIds: [] })).toEqual({});
+    expect(buildPayeeFilter({ payeeIds: [BLANK_FILTER_VALUE] })).toEqual({
+      andCondition: { [Op.or]: [{ payeeId: null }] },
+    });
+    expect(buildPayeeFilter({ payeeIds: ['p1', 'p2'] })).toEqual({
+      where: { payeeId: { [Op.in]: ['p1', 'p2'] } },
+    });
+  });
+
+  it('combines account inclusions and exclusions without changing their order or dropping overlaps', () => {
+    expect(buildAccountWhere({})).toEqual({});
+    expect(buildAccountWhere({ accountIds: [], excludeAccountIds: [] })).toEqual({});
+    expect(buildAccountWhere({ accountIds: ['a'] })).toEqual({ accountId: { [Op.in]: ['a'] } });
+    expect(buildAccountWhere({ excludeAccountIds: ['b'] })).toEqual({ accountId: { [Op.notIn]: ['b'] } });
+    expect(buildAccountWhere({ accountIds: ['a', 'b'], excludeAccountIds: ['b'] })).toEqual({
+      accountId: { [Op.in]: ['a', 'b'], [Op.notIn]: ['b'] },
+    });
+  });
+
+  it('preserves exact timestamp boundaries, offsets, one-sided and reversed ranges', () => {
+    const startDate = '2026-12-06T00:00:00+07:00';
+    const endDate = '2026-12-06T23:59:59.999+07:00';
+    const start = new Date('2026-12-05T17:00:00.000Z');
+    const end = new Date('2026-12-06T16:59:59.999Z');
+    expect(buildDateRange({})).toBeNull();
+    expect(buildDateRange({ startDate: '', endDate: '' })).toBeNull();
+    expect(buildDateRange({ startDate })).toEqual({ [Op.gte]: start });
+    expect(buildDateRange({ endDate })).toEqual({ [Op.lte]: end });
+    expect(buildDateRange({ startDate, endDate })).toEqual({ [Op.between]: [start, end] });
+    expect(buildDateRange({ startDate: endDate, endDate: startDate })).toEqual({ [Op.between]: [end, start] });
+  });
+
+  it('retains tracker inclusion and merges exclusions only when a previous exclusion exists', () => {
+    const existing = { [Op.in]: ['tx1'], [Op.notIn]: ['tx2', 'tx3'] };
+    expect(mergeTransactionIdExclusions({ existing, excludedTransactionIds: ['tx3', 'tx4', 'tx4'] })).toEqual({
+      [Op.in]: ['tx1'],
+      [Op.notIn]: ['tx2', 'tx3', 'tx4'],
+    });
+    expect(existing).toEqual({ [Op.in]: ['tx1'], [Op.notIn]: ['tx2', 'tx3'] });
+    expect(mergeTransactionIdExclusions({ existing: { [Op.in]: [] }, excludedTransactionIds: ['tx4', 'tx4'] })).toEqual({
+      [Op.in]: [],
+      [Op.notIn]: ['tx4', 'tx4'],
+    });
+    expect(mergeTransactionIdExclusions({ excludedTransactionIds: ['tx5'] })).toEqual({ [Op.notIn]: ['tx5'] });
+  });
+
+  it('preserves note OR search, including existing wildcard and empty-string semantics', () => {
+    expect(buildNoteWhere({})).toEqual({});
+    expect(buildNoteWhere({ noteSearch: [] })).toEqual({});
+    expect(buildNoteWhere({ noteSearch: ['kopi', '%_', ''] })).toEqual({
+      note: { [Op.or]: [{ [Op.iLike]: '%kopi%' }, { [Op.iLike]: '%%_%' }, { [Op.iLike]: '%%' }] },
     });
   });
 
