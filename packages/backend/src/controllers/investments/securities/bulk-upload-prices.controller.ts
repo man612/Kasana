@@ -63,7 +63,8 @@ export default createController(
       searchResult: SecuritySearchResultSchema,
       prices: z.array(
         z.object({
-          price: z.number().positive().max(1e12), // Max 1 trillion (reasonable upper bound)
+          // SecurityPricings.priceClose is DECIMAL(20, 10): ten integer digits.
+          price: z.number().positive().lt(1e10, 'Price must be less than 10000000000'),
           date: dateBound(),
           currency: currencyCode(),
         }),
