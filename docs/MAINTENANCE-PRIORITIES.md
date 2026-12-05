@@ -6,30 +6,117 @@ inventory for a future Lajur. design system, but do not implement a visual
 redesign, install a component framework or add financial features without a
 separate decision.
 
-The owner subsequently requested a complete maintenance exit. Track actual dispositions and remaining gates in [the maintenance exit register](MAINTENANCE-EXIT-REGISTER.md).
+## Operational roadmap — canonical work queue
 
-## Current sequence
+The owner subsequently requested a complete maintenance exit before choosing
+visual direction. This section is the authoritative execution order and
+current work queue. The [maintenance exit register](MAINTENANCE-EXIT-REGISTER.md)
+retains detailed evidence, including historical counts and individual decisions;
+the [design-system readiness inventory](DESIGN-SYSTEM-READINESS.md) describes
+the existing UI and future design validation, not authorization to start.
+If an earlier report conflicts with this queue, reconcile the evidence and
+record the discrepancy rather than silently dropping work.
 
-1. Verify the current main revision and required CI, review open PRs and record
-   their disposition. Do not bulk merge dependency updates or unfinished work.
-2. Review source, documentation, dependencies, scripts, assets and historical
-   compatibility paths. Remove only proven obsolete material with tests.
-3. Resolve existing defects and security risks within scope; maintain financial
-   integrity and backup/restore compatibility.
-4. Complete a read-only inventory of UI foundations, primitives, patterns and
-   known inconsistencies. Agree on the design direction with the owner.
-5. Only then implement a design system as a separate, staged effort, preserving
-   functionality and user preferences.
+Checkpoint: 5 December 2026, main
+[67a62e5](https://github.com/man612/Kasana/tree/67a62e5f70dfd7c95596ee8d7c256f66fc2eb36c).
+PR #115 is merged. PRs #116 and #117 are open and require verification on
+their final integrated candidates; #81 is held. The checkpoint is historical
+until refreshed against GitHub, not a live CI assertion.
+
+Status vocabulary: OPEN (work remains), ACTIVE (candidate in progress),
+VERIFY (implementation exists but evidence must be refreshed), BLOCKED
+(explicit prerequisite or owner decision required), CLOSED (acceptance
+verified with evidence). A reviewed deferral is a disposition, not proof of
+a fix; record the remaining risk and who approved it. Do not estimate progress
+as a percentage from an unweighted checklist.
+
+### Ordered maintenance gates
+
+Work in this order by default. Independent items may run in parallel if
+their changes do not conflict. An urgent security or financial defect may
+take priority, but the displaced task keeps its ID, status and place in
+the queue. Every gate must be reconciled before G6; a newly discovered defect
+gets an ID under the relevant gate, not an unbounded new roadmap.
+
+| ID | Workstream | Status at checkpoint | Prerequisite / acceptance evidence |
+| --- | --- | --- | --- |
+| G0.1 | Integrate and reconcile open PRs | ACTIVE | #116 and #117: check exact head, all required checks, reviews and base; merge only verified candidates; record post-merge main CI. #81 remains held under G4.3. |
+| G1.1 | Upload financial contracts | ACTIVE | Finish #116 counters and #117 storage bound; then investigate no-override same-payload and concurrent conflicts, UTC anchors, tiny-price rounding and partial writes. Test actual database persistence, counts, boundaries and failure behavior; record any product-policy decision rather than silently changing it. |
+| G1.2 | Other financial integrity | OPEN | Reconcile prior refund, transfer, FX/history, payment, loan, budget, import, investment and ownership tests with the exit register. Prioritize confirmed correctness gaps, verify independent expected values and rollback/concurrency where applicable; no new features. |
+| G2.1 | Large UI modules | ACTIVE | Complete the module-boundary review below. Extract cohesive responsibilities where evidence supports it; preserve rendered markup/style and interaction unless a separately approved defect fix requires a change. Test affected component contracts and browser flows. |
+| G2.2 | Large backend/shared modules | ACTIVE | Inspect highest-priority business modules, model hooks and transactions; extract pure or independently testable responsibilities without changing financial semantics, API or persisted data. Held provider work follows G4.3. |
+| G2.3 | Duplicate code and boundaries | OPEN | Review the existing 745-pair clone map by semantics; distinguish accidental duplication from deliberate isolation, wrappers and schemas. Consolidate only matching contracts with regression coverage. Recheck cycles/import ownership. |
+| G2.4 | Dead code, repository hygiene and legal identity | VERIFY | Re-run source inventory, Knip, locale, docs, attribution and asset checks. Disposition remaining warnings by reachability and operator use; no zero-warning target via suppressions or blind deletion. |
+| G3.1 | Runtime and CI performance | OPEN | Re-measure build/startup, bundle static entry closure, CI critical path and representative data queries with comparable baselines. Preserve required tests and cache/install correctness. Record measured improvement or reason to retain. |
+| G3.2 | Test inventory and skipped contracts | OPEN | Refresh exact frontend/backend/unit/E2E/browser counts; map every active skip/TODO to behavior, evidence, repair or explicit deferral. Prioritize backup restore concurrency, demo lifecycle and core financial cases. Provider-only cases follow G4.3. Never count a skip as a pass. |
+| G4.1 | Security dependencies | BLOCKED | #65 legacy glob remains unresolved despite #115 runtime evidence. Recheck current advisory graph; distinguish patched, unreachable-in-reviewed-paths and unresolved. No force upgrades/dismissals; compatible migration or explicit owner-reviewed deferral required. |
+| G4.2 | Auth, isolation, privacy and recovery | OPEN | Review permissions, tenant boundaries, sessions, outbound data, backups and restore evidence, current CodeQL/security alerts. Resolve actionable critical/high and financial-data risks; document remaining limitations. |
+| G4.3 | Inherited bank providers | BLOCKED | #81/#83 need owner-approved retirement/data disposition. Do not add foreign or Indonesian bank integrations. Do not remove historical account/transaction data, migrations, callbacks or restore compatibility for cosmetic cleanup. |
+| G5.1 | UI foundation inventory | ACTIVE | Reconcile existing semantic tokens, CSS ownership/cascade, primitives, density/breakpoints, navigation, overlays, motion, page patterns, states and actual consumers. Document remaining inconsistencies and migration seams, without choosing new visual values. |
+| G5.2 | Accessibility and interaction baseline | OPEN | Record keyboard/focus/escape, nested overlay, reduced-motion, touch, responsive/reflow and supported theme behavior. Use existing synthetic tests and identify physical-device/screen-reader work that cannot be verified in repository-only mode; do not claim compliance. |
+| G6.1 | Final maintenance exit | OPEN | Refresh every gate against main; verify current required CI, docs, inventory, unresolved alerts, retained/held work and independent evidence. All remaining blockers must be repaired or explicitly dispositioned by the owner before design authorization. |
+| G7.1 | Owner design direction | BLOCKED | G6.1 accepted by owner. Elicit visual/interaction choices and reference screens; document a specification. No inferred approval of palette, framework or styling. |
+| G7.2 | Implement design system | BLOCKED | G7.1 approved. Migrate tokens/shared contracts, primitives, cross-cutting patterns, page pilots then remaining pages in reviewed batches; preserve functionality and preference semantics. |
+| G8.1 | Public release readiness | BLOCKED | Separate release gates: deployment, infrastructure/privacy, registration policy, backups/recovery, operator/legal and real-device validation. Design approval is not release approval. |
+
+### G2 module-boundary backlog (must not disappear)
+
+The latest repository-only tree inspection found 3,520 source candidates
+using the same filter as [source inventory](../scripts/audit-source-inventory.mjs):
+production Vue/JS/TS/CSS under the three packages, excluding named tests,
+translations, migrations, fixtures and mocks. The following are measured
+physical line counts (trimmed trailing whitespace) for a sample of the
+12 largest candidates by blob bytes, not a complete line-count ranking.
+Historical before/after counts and extraction evidence live in the exit
+register. Refresh the inventory at G2 completion.
+
+| Task | Parent / sampled lines | Next review and acceptance |
+| --- | --- | --- |
+| G2.1a | Transaction dialog / 2470 | Review remaining form sections, state orchestration, DOM/transition ownership. Preserve add/edit, split, transfer, refund, attachments, dirty dismissal, nested overlays and mobile behavior. |
+| G2.1b | Balance trend / 1550 | Review D3 rendering, data preparation, tooltip/gesture ownership and animation cleanup. Preserve date/FX/loan semantics, chart geometry, resize and reduced motion. |
+| G2.1c | Subscription detail / 1015 | Review period presentation, editing/payment controls and independent sections; preserve schedule and financial state. |
+| G2.1d | Budget grid / 992; budget plan / 878 | Review repeated row/control presentation and state ownership; preserve assignments, goals, totals and navigation. |
+| G2.1e | Holdings table / 724 | Review row presentation, sorting, action and value boundaries; preserve decimals, holdings and currency semantics. |
+| G2.2a | Transactions model / 1504 | Inspect hooks, associations and SQL/amount helpers; retain transactional ordering and data invariants. Extract only tested seams. |
+| G2.2b | Import/export store / 859; transaction update service / 854 | Review import mapping/orchestration and mutation boundaries; preserve import rollback, permissions, protected fields and paired transfers. |
+| G2.2c | Enable Banking / 2260; SimpleFIN / 1045; Monobank sync queue / 987 | Review as inherited provider paths; held behavior/data retirement under G4.3. Do not refactor for aesthetics alone. |
+| G2.1f / G2.2d | Remaining source candidates | Re-run largest-source inventory; review other files (including CSS, charts, currency migration and create-transaction) by responsibilities and coupling, not only length. Record extract, retain with reason, or approved deferral. |
+
+There is no universal maximum line count. A short file with hidden coupling
+may be worse than a cohesive long module. Generated files, lockfiles,
+translations, migrations and test suites have different responsibilities.
+The gate requires reviewed boundaries, safe extractions and explicit
+dispositions, not arbitrary splitting or reduction in total source lines.
+Do not count the already completed budget helper split as remaining work.
+
+### Continuity and change control
+
+- At the beginning of every maintenance session, read this queue, the exit
+  register, relevant domain docs and current GitHub main/PR/CI state. State
+  the active task IDs and why they are next. Reconcile prior session status;
+  a chat summary or green badge is not an authoritative source.
+- Keep stable task IDs. Update this queue when a task changes status,
+  becomes blocked, is deferred or gains a material subtask. Put detailed
+  evidence and historical measurements in the exit register or linked
+  domain record, not a second competing roadmap. A PR should name the
+  task IDs it addresses and explain its acceptance evidence.
+- Before handing off, record exact baseline and candidate SHAs, PR links,
+  required check results, actual tests/skips, remaining task IDs, next safe
+  action, constraints and owner decisions. Recheck the entire queue before
+  reporting readiness; do not say a stage is finished based on one PR.
+- If a candidate changes base, verify the integrated head again. Use
+  scoped PRs, normal merges, no direct main pushes/force-pushes, no
+  weakening checks to obtain green. Keep repository-only work within
+  available tools; never invent a local test/deployment result.
+- Stop maintenance expansion when G6.1 is accepted; newly proposed
+  enhancements belong to the deferred backlog. Do not start G7 without
+  owner approval or confuse it with G8.
 
 The Indonesia-first banking/import research is a deferred backlog, not
 authorization to build features now. See [issue #83](https://github.com/man612/Kasana/issues/83).
-Do not activate new providers, create bank integrations or build new statement
-parsers in the maintenance phase. Retirement of old integrations must be a
-separately reviewed maintenance decision with safe data handling; do not
-silently remove working behavior. Keep PR #81 on hold pending that decision.
+Do not activate providers or build statement parsers in maintenance.
 PR #80 was closed in favor of smaller reviewed updates; #88, #89 and #91
-are merged. PR #82 was merged normally. See [design-system readiness](DESIGN-SYSTEM-READINESS.md)
-for the later source and CI checkpoint.
+are merged. PR #82 was merged normally. These are historical dispositions.
 
 ## Repository snapshot
 
