@@ -465,3 +465,54 @@ The remaining >500 kB warning is genuine and stays visible. Two VueUse
 annotation warnings are outside application ownership; no suppression.
 No actual browser latency, cache hit or backend performance improvement
 is claimed from these byte counts. Full CI/browser regression mandatory.
+
+## Transaction editor and balance trend ownership after #108
+
+Baseline [f12be17](https://github.com/man612/Kasana/tree/f12be170cec065445ccdb3082839bb59b12015db)
+contains merged #108; its candidate CI passed 20 jobs and Docs, and the
+completed CI build showed zero circular chunk or circular re-export
+warnings (largest JS 668.98 kB, gzip 205.30 kB).
+
+Separate five stateful domains from the two large Vue components while
+preserving their setup call order, template, scoped CSS, query keys,
+watcher options and existing calculation helpers.
+
+| New composable | Lines | New regression cases |
+| --- | ---: | ---: |
+| use-multi-account-editor.ts | 80 | 5 |
+| use-original-amount-suggestion.ts | 72 | 4 |
+| use-optional-field-removal.ts | 106 | 5 |
+| use-balance-trend-spike-panel.ts | 116 | 2 |
+| use-balance-trend-mini-animation.ts | 38 | 3 |
+
+Transaction dialog falls from 2650 to 2474 lines; balance trend from
+1652 to 1550 (physical lines excluding final newline). The five new
+modules have explicit reactive inputs and return only the externally
+used state/actions. The manual-edit predicate is a deferred getter,
+because its computed value is initialized later in the original setup.
+Do not eagerly evaluate that getter during setup.
+Vue compiler-sfc comparison verified both templates and all scoped style
+contents exactly equal to baseline. TypeScript scanner compared 39
+original statement token sequences after extraction, ignoring whitespace,
+comments and trailing delimiter commas, and normalizing the manual-edit
+getter read only; all matched. This is evidence of mechanical
+extraction, not a complete behavioral proof. Keep the original Vue
+component scope for watchers, query observers, animation cleanup and
+DOM ownership. See [Vue composables](https://vuejs.org/guide/reusability/composables.html).
+
+New tests exercise empty/filled/linked payment legs, preserved noneditable
+bank amounts, stale row updates, optional removal and cancellation,
+pending-only attachment clearing, zero original amount, disabled forms,
+actual Vue Query historical-rate boundary and late results, spike panel
+date range/sort/deltas/ARIA/navigation, interpolated paths, reduced
+motion and unmount frame cancellation. Network functions are mocked; no
+live currency service, persistent storage or account data is used.
+Local Vitest targeted regression: 42 active files, 519 passed, 33 legacy
+skipped in the existing inactive suite; all 19 new cases passed.
+Do not count the skipped cases as covered or delete the old suite.
+The two parent files remain large, especially their markup and D3
+rendering. Further extraction should respect DOM ownership, and needs
+browser regression rather than a mechanical line-count target. No
+financial formula, design token, dependency or deployment change.
+
+Initial whole-frontend typecheck found the optionalFieldNames template binding missing from the new return object (six references). Restored it without editing the template; final whole-frontend typecheck and lint passed (2,014 files, zero warnings/errors, i18n keys OK), and the affected five regression cases passed again. Main push CI and Docs for #108 also completed successfully. Full candidate build and browser checks remain CI gates.

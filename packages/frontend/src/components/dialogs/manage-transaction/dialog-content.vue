@@ -1,8 +1,7 @@
 <script lang="ts" setup>
 import CurrencyChip from '@/components/common/currency-chip.vue';
-import { getExchangeRatePair } from '@/api/currencies';
 import { loadTransactionById } from '@/api/transactions';
-import { OUT_OF_WALLET_ACCOUNT_MOCK, VUE_QUERY_CACHE_KEYS } from '@/common/const';
+import { OUT_OF_WALLET_ACCOUNT_MOCK } from '@/common/const';
 import type { FormattedCategory } from '@/common/types';
 import { getMaxLoanPayment, isLoanPaymentPreAnchor } from '@/common/utils/loan-payment';
 import { isMacPlatform } from '@/common/utils/platform';
@@ -53,9 +52,7 @@ import {
   type TransactionLocation,
   type TransactionModel,
 } from '@bt/shared/types';
-import { useQuery } from '@tanstack/vue-query';
 import { createReusableTemplate, useEventListener, watchOnce } from '@vueuse/core';
-import { format } from 'date-fns';
 import {
   CommandIcon,
   CopyIcon,
@@ -120,6 +117,9 @@ import { useTransactionDetails } from './composables/use-transaction-details';
 import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import { useFieldReveal, type MountableField } from './composables/use-field-reveal';
 import { useOptionalFields } from './composables/use-optional-fields';
+import { useMultiAccountEditor } from './composables/use-multi-account-editor';
+import { useOriginalAmountSuggestion } from './composables/use-original-amount-suggestion';
+import { useOptionalFieldRemoval } from './composables/use-optional-field-removal';
 import { formToCreateMorePrefill } from './utils/form-to-create-more-prefill';
 import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
@@ -137,9 +137,8 @@ import {
   isTxEditableAsManual,
   prepopulateForm,
 } from './helpers';
-import { FORM_TYPES, type FormPaymentLeg, type TransactionPrefill, UI_FORM_STRUCT } from './types';
-import { canSuggestOriginalAmount, resolveSuggestedOriginalAmount } from './utils/suggest-original-amount';
-import { hasPaymentParts, isPaymentLegIncomplete, sumMainWithCreatedLegs, sumPaymentRows } from './utils/payment-legs';
+import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
+import { isPaymentLegIncomplete, sumPaymentRows } from './utils/payment-legs';
 
 defineOptions({
   name: 'record-form',
@@ -366,57 +365,8 @@ const isSplitDialogOpen = ref(false);
 
 const hasSplits = computed(() => form.value.splits && form.value.splits.length > 0);
 
-const isMultiAccount = computed(() => form.value.paymentLegs !== undefined);
-const lastPaymentLegs = ref<FormPaymentLeg[]>([]);
-watch(
-  () => form.value.paymentLegs,
-  (legs) => {
-    if (legs) lastPaymentLegs.value = legs;
-  },
-  { flush: 'sync', immediate: true },
-);
-const hasUsedMultiAccount = ref(false);
-// Do not autofocus the numeric input when a previously visible multi-account
-// editor is removed; on phones this would reopen the virtual keyboard.
-watch(
-  isMultiAccount,
-  (active) => {
-    if (active) hasUsedMultiAccount.value = true;
-  },
-  { immediate: true },
-);
-const isSavedMultiAccount = computed(() => hasPaymentParts({ transaction: transaction.value }));
-const hasLinkedPaymentLegs = computed(() => Boolean(form.value.paymentLegs?.some((leg) => leg.isLinked)));
-const showLegErrors = ref(false);
-const confirmDisableMultiAccountOpen = ref(false);
-const setPaymentLegs = (legs: FormPaymentLeg[]) => {
-  if (!isMultiAccount.value) return;
-  form.value.paymentLegs = legs.length ? legs : undefined;
-};
-const disableMultiAccount = () => {
-  // Existing bank-linked transactions retain their recorded amounts.
-  if (isEditableAsManual.value) {
-    form.value.amount = sumMainWithCreatedLegs({
-      mainAmount: form.value.amount,
-      legs: form.value.paymentLegs ?? [],
-      mainCurrencyCode: form.value.account?.currencyCode,
-    });
-  }
-  form.value.paymentLegs = undefined;
-  showLegErrors.value = false;
-};
-const toggleMultiAccount = () => {
-  if (isMultiAccount.value) {
-    if (form.value.paymentLegs?.some((leg) => leg.account || leg.amount != null || leg.isLinked)) {
-      confirmDisableMultiAccountOpen.value = true;
-      return;
-    }
-    disableMultiAccount();
-  } else {
-    showLegErrors.value = false;
-    form.value.paymentLegs = [{ account: null, amount: null }];
-  }
-};
+const { isMultiAccount, lastPaymentLegs, hasUsedMultiAccount, isSavedMultiAccount, hasLinkedPaymentLegs, showLegErrors, confirmDisableMultiAccountOpen, setPaymentLegs, disableMultiAccount, toggleMultiAccount } = useMultiAccountEditor({ form, transaction, isEditableAsManual: () => isEditableAsManual.value });
+
 const splitsTotal = computed(() => {
   if (!form.value.splits) return 0;
   return form.value.splits.reduce((sum, split) => sum + (split.amount ?? 0), 0);
@@ -999,59 +949,7 @@ const { formatCurrencyLabel } = useCurrencyName();
 const currencyOptionLabel = (item: CurrencyModel) =>
   formatCurrencyLabel({ code: item.code, fallbackName: item.currency });
 
-const isOriginalAmountSuggestVisible = computed(
-  () =>
-    !isFormFieldsDisabled.value &&
-    canSuggestOriginalAmount({
-      amount: form.value.amount,
-      accountCurrencyCode: form.value.account?.currencyCode,
-      originalCurrencyCode: form.value.originalCurrency?.code,
-      originalAmount: form.value.originalAmount,
-    }),
-);
-
-const suggestionRateDateStr = computed(() => format(form.value.time, 'yyyy-MM-dd'));
-
-// Background lookup for the inline hint; failures stay silent (no retry, no notification).
-// Uses the pair endpoint, not `useExchangeRates().convert`: convert only knows the
-// user's linked currencies, and the original currency can be any ISO code.
-const suggestionRateQuery = useQuery({
-  queryKey: computed(() => [
-    ...VUE_QUERY_CACHE_KEYS.exchangeRatePair,
-    form.value.account?.currencyCode,
-    form.value.originalCurrency?.code,
-    suggestionRateDateStr.value,
-  ]),
-  // `enabled` guarantees both currency codes are set
-  queryFn: () =>
-    getExchangeRatePair({
-      from: form.value.account!.currencyCode,
-      to: form.value.originalCurrency!.code,
-      date: suggestionRateDateStr.value,
-      silent: true,
-    }),
-  enabled: isOriginalAmountSuggestVisible,
-  // Historical rates for a fixed date never change
-  staleTime: Infinity,
-  retry: false,
-});
-
-const suggestedOriginalAmount = computed(() => {
-  if (!isOriginalAmountSuggestVisible.value) return null;
-  const rate = suggestionRateQuery.data.value?.rate;
-  if (rate == null) return null;
-  return resolveSuggestedOriginalAmount({
-    amount: Number(form.value.amount),
-    rate,
-    currencyDigits: form.value.originalCurrency?.digits,
-  });
-});
-
-const applySuggestedOriginalAmount = () => {
-  if (suggestedOriginalAmount.value != null) {
-    form.value.originalAmount = suggestedOriginalAmount.value;
-  }
-};
+const { isOriginalAmountSuggestVisible, suggestedOriginalAmount, applySuggestedOriginalAmount } = useOriginalAmountSuggestion({ form, isFormFieldsDisabled });
 
 const onDateUpdate = (value: Date) => {
   isDateUserTouched.value = true;
@@ -1256,81 +1154,7 @@ const revealOptionalField = (element: Element) => {
   });
 };
 
-// Reversible optional-column visibility with confirmation before discarding
-// unsaved input. Saved attachments are never deleted by hiding a column.
-const pendingOptionalRemoval = ref<MountableField | null>(null);
-const isOptionalRemovalConfirmOpen = ref(false);
-const optionalFieldNames: Record<MountableField, string> = {
-  tags: 'dialogs.manageTransaction.form.tagsLabel',
-  attachments: 'dialogs.manageTransaction.form.attachments.label',
-  externalUrl: 'dialogs.manageTransaction.form.externalUrlLabel',
-  externalReference: 'dialogs.manageTransaction.form.externalReferenceLabel',
-  location: 'dialogs.manageTransaction.form.location.label',
-  originalAmount: 'dialogs.manageTransaction.form.originalAmountLabel',
-};
-const visibleExtraFields = computed(
-  () => (Object.keys(optionalFieldNames) as MountableField[]).filter((field) => shownFields.value[field]).length,
-);
-const requestedOptionalName = computed(() =>
-  pendingOptionalRemoval.value ? t(optionalFieldNames[pendingOptionalRemoval.value]) : '',
-);
-const isOptionalFilled = (field: MountableField): boolean => {
-  switch (field) {
-    case 'tags':
-      return !!form.value.tagIds?.length;
-    case 'attachments':
-      return pendingAttachments.value.length > 0;
-    case 'externalUrl':
-      return !!form.value.externalUrl?.trim();
-    case 'externalReference':
-      return !!form.value.externalReference?.trim();
-    case 'location':
-      return form.value.latitude != null || form.value.longitude != null;
-    case 'originalAmount':
-      return form.value.originalAmount != null || !!form.value.originalCurrency;
-  }
-};
-const performOptionalRemoval = (field: MountableField) => {
-  hideOptionalField({ field });
-  switch (field) {
-    case 'tags':
-      form.value.tagIds = [];
-      break;
-    case 'attachments':
-      // Only new uploads are cleared; previously saved attachments stay intact.
-      pendingAttachments.value = [];
-      break;
-    case 'externalUrl':
-      form.value.externalUrl = undefined;
-      break;
-    case 'externalReference':
-      form.value.externalReference = undefined;
-      break;
-    case 'location':
-      form.value.latitude = undefined;
-      form.value.longitude = undefined;
-      break;
-    case 'originalAmount':
-      form.value.originalAmount = null;
-      form.value.originalCurrency = null;
-      break;
-  }
-};
-const requestOptionalRemoval = (field: MountableField) => {
-  if (isFormFieldsDisabled.value) return;
-  if (isOptionalFilled(field)) {
-    pendingOptionalRemoval.value = field;
-    isOptionalRemovalConfirmOpen.value = true;
-    return;
-  }
-  performOptionalRemoval(field);
-};
-const confirmOptionalRemoval = () => {
-  const field = pendingOptionalRemoval.value;
-  if (field) performOptionalRemoval(field);
-  pendingOptionalRemoval.value = null;
-  isOptionalRemovalConfirmOpen.value = false;
-};
+const { optionalFieldNames, pendingOptionalRemoval, isOptionalRemovalConfirmOpen, visibleExtraFields, requestedOptionalName, requestOptionalRemoval, confirmOptionalRemoval } = useOptionalFieldRemoval({ form, pendingAttachments, shownFields, hideOptionalField, isFormFieldsDisabled, t });
 
 const {
   canUseClipboard,
