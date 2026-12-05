@@ -125,6 +125,52 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       }
     });
 
+    it('rejects prices beyond database precision before writing any rows', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTPRICEOVERFLOW',
+        name: 'Price Overflow Security',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const pricesBefore = await SecurityPricing.count();
+
+      for (const price of [1e10, 1e12]) {
+        const response = await helpers.bulkUploadSecurityPrices({
+          payload: {
+            searchResult,
+            prices: [
+              { price: 100, date, currency: 'USD' },
+              { price, date, currency: 'USD' },
+            ],
+          },
+        });
+        expect(response.statusCode).toBe(ERROR_CODES.ValidationError);
+        expect(await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } })).toBeNull();
+        expect(await SecurityPricing.count()).toBe(pricesBefore);
+      }
+    });
+
+    it('accepts a representable large price below the database limit', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTPRICELIMIT',
+        name: 'Large Price Security',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const price = 9_999_999_999.99;
+      const response = await helpers.bulkUploadSecurityPrices({
+        payload: { searchResult, prices: [{ price, date, currency: 'USD' }] },
+        raw: true,
+      });
+      expect(response.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      const rows = await SecurityPricing.findAll({ where: { securityId: security!.id } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.priceClose.toDecimalString(10)).toBe('9999999999.9900000000');
+    });
+
     it('rejects payloads the rate and currency checks cannot satisfy', async () => {
       const newestRate = await ExchangeRates.findOne({
         order: [['date', 'DESC']],
@@ -322,6 +368,68 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
 
       expect(securityPrices).toHaveLength(1);
       expect(Number(securityPrices[0]!.priceClose)).toBe(100);
+    });
+
+    it.each([false, undefined])('keeps the first price for a repeated date when override is %s', async (override) => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTDUPINFILE',
+        name: 'Test Repeated Date',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const response = await helpers.bulkUploadSecurityPrices({
+        payload: {
+          searchResult,
+          override,
+          prices: [
+            { date, price: 100, currency: 'USD' },
+            { date, price: 200, currency: 'USD' },
+          ],
+        },
+        raw: true,
+      });
+      expect(response.summary).toEqual({ inserted: 1, duplicates: 1, filtered: 0 });
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      const rows = await SecurityPricing.findAll({ where: { securityId: security!.id } });
+      expect(rows).toHaveLength(1);
+      expect(Number(rows[0]!.priceClose)).toBe(100);
+    });
+
+    it('counts competing uploads of the same date without overwriting the winning price', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTDUPCONCURRENT',
+        name: 'Test Concurrent Price Upload',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+
+      // Establish the security first to isolate the price conflict from
+      // the separate shared-security creation contract.
+      await helpers.bulkUploadSecurityPrices({
+        payload: { searchResult, prices: [{ date, price: 50, currency: 'USD' }] },
+        raw: true,
+      });
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      await SecurityPricing.destroy({ where: { securityId: security!.id } });
+
+      const prices = [100, 200];
+      const responses = await Promise.all(
+        prices.map((price) =>
+          helpers.bulkUploadSecurityPrices({
+            payload: { searchResult, override: false, prices: [{ date, price, currency: 'USD' }] },
+            raw: true,
+          }),
+        ),
+      );
+      expect(responses.map(({ summary }) => summary.inserted).sort()).toEqual([0, 1]);
+      expect(responses.map(({ summary }) => summary.duplicates).sort()).toEqual([0, 1]);
+      expect(responses.every(({ summary }) => summary.filtered === 0)).toBe(true);
+      const winner = responses.findIndex(({ summary }) => summary.inserted === 1);
+      const rows = await SecurityPricing.findAll({ where: { securityId: security!.id } });
+      expect(rows).toHaveLength(1);
+      expect(Number(rows[0]!.priceClose)).toBe(prices[winner]);
     });
 
     it('should override duplicates when override is true', async () => {
