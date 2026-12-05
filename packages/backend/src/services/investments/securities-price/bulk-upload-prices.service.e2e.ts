@@ -96,6 +96,35 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       expect(badCurrencyCode.statusCode).toBe(ERROR_CODES.ValidationError);
     }, 30000);
 
+    it.each([false, true])('rejects impossible calendar dates before any writes (autoFilter=%s)', async (autoFilter) => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTINVALIDDATE',
+        name: 'Invalid Date Security',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const validDate = day(new Date(info.newestDate));
+      const invalidDates = ['2024-02-30', '2023-02-29', '2024-13-01'];
+
+      expect(await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } })).toBeNull();
+      const pricesBefore = await SecurityPricing.count();
+      for (const date of invalidDates) {
+        const response = await helpers.bulkUploadSecurityPrices({
+          payload: {
+            searchResult,
+            autoFilter,
+            prices: [
+              { price: 100, date: validDate, currency: 'USD' },
+              { price: 200, date, currency: 'USD' },
+            ],
+          },
+        });
+        expect(response.statusCode).toBe(ERROR_CODES.ValidationError);
+        expect(await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } })).toBeNull();
+        expect(await SecurityPricing.count()).toBe(pricesBefore);
+      }
+    });
+
     it('rejects payloads the rate and currency checks cannot satisfy', async () => {
       const newestRate = await ExchangeRates.findOne({
         order: [['date', 'DESC']],
