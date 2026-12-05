@@ -425,6 +425,7 @@ import { useRouter } from 'vue-router';
 
 import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
 
+import { generateDateSteps, getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
 import { formatBalanceDelta, formatBalanceDeltaPercent, shouldDisplayBalanceDelta } from './balance-trend-delta';
 import { type BalanceProjection, buildBalanceProjection } from './balance-trend-projection';
 import BalanceTrendSettingsPopover from './components/balance-trend-settings-popover.vue';
@@ -435,31 +436,6 @@ import LoadingState from './components/loading-state.vue';
 import SpikeTransactionsPanel from './components/spike-transactions-panel.vue';
 import WidgetWrapper from './components/widget-wrapper.vue';
 import { type NetWorthComponentBalances, type NetWorthIncludeSettings, composeNetWorth } from './net-worth-composition';
-
-// Calculate it manually so chart will always have first and last ticks (dates)
-function generateDateSteps({
-  datesToShow = 5,
-  fromDate,
-  toDate,
-}: {
-  datesToShow?: number;
-  fromDate: Date;
-  toDate: Date;
-}) {
-  const start = startOfDay(fromDate).getTime();
-  const end = startOfDay(toDate).getTime();
-  const duration = end - start;
-  const dates = [start];
-
-  for (let i = 1; i < datesToShow - 1; i++) {
-    const nextDate = start + (duration * i) / (datesToShow - 1);
-    dates.push(Math.floor(nextDate));
-  }
-
-  dates.push(end);
-
-  return dates;
-}
 
 defineOptions({
   name: 'balance-trend-widget',
@@ -898,9 +874,11 @@ const chartWindowStart = ref<number | null>(null);
 const lastChartWindowStart = computed(() => Math.max(0, chartData.value.length - CHART_WINDOW_POINTS));
 const canPanChart = computed(() => lastChartWindowStart.value > 0);
 const chartWindow = computed(() => {
-  if (!canPanChart.value || chartWindowStart.value === null) return null;
-  const start = Math.min(chartWindowStart.value, lastChartWindowStart.value);
-  return chartData.value.slice(start, start + CHART_WINDOW_POINTS);
+  return getChartWindow({
+    data: chartData.value,
+    start: chartWindowStart.value,
+    windowSize: CHART_WINDOW_POINTS,
+  });
 });
 
 watch(
@@ -916,8 +894,7 @@ const moveChartWindow = ({ points }: { points: number }) => {
   const start = chartWindowStart.value;
   hidePoint();
   inspectedDate.value = null;
-  chartWindowStart.value =
-    start === null ? (points < 0 ? lastStart : 0) : Math.max(0, Math.min(lastStart, start + points));
+  chartWindowStart.value = moveChartWindowStart({ start, lastStart, points });
 };
 
 const resetChartWindow = () => {
