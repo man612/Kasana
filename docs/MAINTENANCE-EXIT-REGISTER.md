@@ -158,3 +158,71 @@ isolated checkout with lifecycle scripts disabled during frontend install.
 No live application or service was started.
 
 Local candidate validation: whole-frontend vue-tsc passed, 559 targeted Vitest tests passed across 36 active files (33 legacy tests still skipped), 11 changed source files had zero oxlint warnings/errors, and 290 local documentation links/anchors in 82 files passed. Expanded Knip reports 24 files, 36 exports, seven types, two enum members and one hint (70 findings versus 82 on #102). No warning suppression was added. Full CI and browser validation remain required.
+
+## Module-boundary batch after #103
+
+Baseline [218ce82](https://github.com/man612/Kasana/tree/218ce82c665e65d1940187d3180c023773753ce3)
+is the merged #103; its main push CI and Docs workflows completed
+successfully. Use the same source candidate filter as the inventory
+(exclude named tests, fixtures, translations, migrations, and mocks).
+A local line-count scan covered all 3,496 preexisting tracked candidates,
+including changed parents in this working tree but excluding newly
+created modules and tests. There are 3,241 files below 300 lines,
+175 at 300–499, 72 at 500–999, six at 1,000–1,999, and two at 2,000+
+after these extractions. These ranges are review priorities, not limits;
+line count is not a complexity metric.
+
+| Existing parent | Before | Candidate |
+| --- | ---: | ---: |
+| manage-transaction/dialog-content.vue | 2814 | 2646 |
+| balance-trend.vue | 1722 | 1650 |
+| subscription-details.vue | 1118 | 1015 |
+| stores/import-export.ts | 1004 | 859 |
+
+488 fewer lines in these four parents. This is not a net reduction in
+repository source lines: explicit interfaces, extracted modules and
+regression tests add lines. Five new production modules (97–205 lines)
+keep the existing orchestration and template contracts:
+
+- use-transaction-validation.ts: dynamic Vuelidate schema, amount presence,
+  transfer target and loan overpayment rules, coordinate/URL validation.
+  Pass the existing reactive inputs and formatter instead of creating a
+  second form or validation instance. The pre-anchor exemption is unchanged.
+- use-transaction-details.ts: clipboard, safe preview URL, location/map
+  actions and picker state; original notification and map opt-in boundaries
+  retained. No physical location or external map service used in tests.
+- balance-trend-series.ts: date/selected balance transformation, loan
+  sign convention, mini geometry, summary and sampled table rows. D3
+  scaling and local day normalization preserved.
+- use-csv-mapping-decisions.ts: reactive type coverage, mapping validity,
+  account-skip-aware category/tag visibility and resolved predicates.
+  Existing import store remains responsible for API orchestration and
+  job progress. Retain positional headers and whole-file row scanning.
+- use-subscription-period-presentation.ts: schedule and installment
+  presentation, same shared clock, status and month grouping. Keep paid
+  and skipped distinct; completed schedule still renders full progress.
+
+Verified by exact text comparison that every non-script part (template,
+style) of the three touched Vue files is unchanged. No design values,
+financial formulas, API shapes, package versions, CI rules, database or
+deployment changed. Extraction follows
+[Vue composables](https://vuejs.org/guide/reusability/composables.html),
+[Vuelidate reactive rules](https://vuelidate-next.netlify.app/api/rules.html)
+and [D3 linear scales](https://d3js.org/d3-scale/linear).
+
+21 new tests: 10 balance series, four transaction validation, three
+transaction details, four subscription period presentation. Initial
+targeted test runs passed 94 cases (21 new, 73 existing import store).
+The remaining large-file review stays open. Highest remaining tracked
+parents: transaction dialog 2646, Enable Banking provider 2260,
+balance trend 1650, transaction model 1623, global CSS 1401, budget
+helpers 1143, SimpleFIN provider 1045, subscription detail 1015.
+Additional 500+ candidates include budget grid/plan, Monobank sync queue,
+base currency migration service, transaction update/create services,
+monthly comparison chart and CSV mapping page. Preserve transaction
+model hooks/association ordering, provider data compatibility and CSS
+cascade when reviewing those; don't split mechanically for a metric.
+
+CI critical-path measurement (#103 candidate run 47477814771): elapsed 7m35s, disposable browser smoke 7.52m, longest backend shard 6.23m, frontend tests 3.05m, backend unit tests 2.25m, dependency cache preparation 0.40m. Jobs already run concurrently. Preserve checks; investigate disposable stack startup and shard balance rather than remove short lint/typecheck jobs. No workflow change made. Initial full candidate typecheck caught a locale-specific translation fixture type mismatch; replaced fixture with the actual useI18n context and the repeated whole-frontend typecheck passed.
+
+Final local preflight: whole frontend typecheck passed, 933 regression tests passed across 55 active files (33 legacy cases still skipped), targeted lint passed on all 13 changed source/test files. The initial full candidate run caught a test fixture type issue before push; the final mounted test passed. No browser/device or backend suite claimed locally.

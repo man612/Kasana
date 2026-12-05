@@ -4,10 +4,7 @@ import { getExchangeRatePair } from '@/api/currencies';
 import { loadTransactionById } from '@/api/transactions';
 import { OUT_OF_WALLET_ACCOUNT_MOCK, VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import type { FormattedCategory } from '@/common/types';
-import { getMaxLoanPayment, isLoanOverpayment, isLoanPaymentPreAnchor } from '@/common/utils/loan-payment';
-import { isHttpUrl } from '@/common/utils/external-url';
-import { roundCoordinate } from '@/common/utils/coordinates';
-import { buildMapUrl } from '@/common/utils/map-url';
+import { getMaxLoanPayment, isLoanPaymentPreAnchor } from '@/common/utils/loan-payment';
 import { isMacPlatform } from '@/common/utils/platform';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import { captureException } from '@/lib/sentry';
@@ -34,7 +31,6 @@ import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
-import { useFormValidation } from '@/composable/form-validator';
 import { useCurrencyName, useFormatCurrency } from '@/composable/formatters';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { formatUIAmount } from '@/js/helpers';
@@ -54,9 +50,8 @@ import {
   type TransactionModel,
 } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
-import { between, helpers, maxLength, minValue, required } from '@vuelidate/validators';
 import { createReusableTemplate, useEventListener, watchOnce } from '@vueuse/core';
-import { endOfDay, format } from 'date-fns';
+import { format } from 'date-fns';
 import {
   CommandIcon,
   CopyIcon,
@@ -116,17 +111,16 @@ import {
 } from './composables';
 import type { TransferDestinationType } from './composables/transfer-form';
 import { useDefaultPaymentType } from './composables/use-default-payment-type';
+import { useTransactionValidation } from './composables/use-transaction-validation';
+import { useTransactionDetails } from './composables/use-transaction-details';
 import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import { useFieldReveal, type MountableField } from './composables/use-field-reveal';
-import { useMapPickerSetting } from './composables/use-map-picker-setting';
 import { useOptionalFields } from './composables/use-optional-fields';
-import { useReverseGeocodedLabel } from './composables/use-reverse-geocoded-label';
 import { formToCreateMorePrefill } from './utils/form-to-create-more-prefill';
 import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
 import { buildFormFingerprint } from './utils/build-form-fingerprint';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
-import { resolveFormLocation } from './utils/resolve-form-location';
 import { useTransactionTemplating } from './composables/use-transaction-templating';
 import { useAutoTagApply } from '@/composable/use-auto-tag-apply';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
@@ -961,137 +955,36 @@ watch(
   },
 );
 
-const isAmountRequired = computed(() => !isAmountFieldDisabled.value);
-const isTargetAmountRequired = computed(
-  () =>
-    isTargetFieldVisible.value &&
-    !isTargetAmountFieldDisabled.value &&
-    // When currencies match, the watcher above mirrors the missing side, so requiring
-    // both would surface a redundant error before the mirror has a chance to run.
-    isCurrenciesDifferent.value,
-);
-
-/**
- * Presence check for the amount fields. Vuelidate's `required` treats 0 as
- * empty, and a zero amount is a real transaction here — an imported Microsoft
- * Money voided cheque lands at 0 and must stay editable — so only a genuinely
- * blank field counts as missing.
- */
-const isAmountFilled = (value: unknown) => value !== null && value !== undefined && value !== '';
-
-// Wrap the entire structure in one computed so the rules lookup inside
-// `getFieldErrorMessage` (which uses lodash get on the original rules object)
-// resolves through `rules.value.form.amount` instead of failing on a nested
-// ComputedRef and silently dropping the error message.
-const validationRules = computed(() => {
-  // Cross-currency loan payments validate targetAmount; same-currency ones validate Amount directly.
-  const loanOverpayRule = helpers.withMessage(
-    () =>
-      t('dialogs.loanPayment.overpayError', {
-        max: formatAmountByCurrencyCode(loanOverpayMax.value, form.value.toAccount?.currencyCode ?? ''),
-      }),
-    (value: unknown) => {
-      if (value == null || value === '') return true;
-      return !isLoanOverpayment({ amount: Number(value), maxPayment: loanOverpayMax.value });
-    },
-  );
-  // A pre-anchor payment is exempt from the overpay guard on the backend (it never
-  // enters the post-anchor balance sum), so mirror that and skip the rule here too.
-  const overpayActive = isLoanOverpayCheckActive.value && !isPreAnchorLoanPayment.value;
-  const overpayOnAmount = overpayActive && !isCurrenciesDifferent.value;
-  const overpayOnTarget = overpayActive && isCurrenciesDifferent.value;
-
-  return {
-    form: {
-      amount: {
-        ...(isAmountRequired.value ? { required: isAmountFilled, minValue: minValue(0) } : {}),
-        ...(overpayOnAmount ? { notOverpay: loanOverpayRule } : {}),
-      },
-      targetAmount: {
-        ...(isTargetAmountRequired.value ? { required: isAmountFilled, minValue: minValue(0) } : {}),
-        ...(overpayOnTarget ? { notOverpay: loanOverpayRule } : {}),
-      },
-      category: {
-        ...(isTransferTx.value ? {} : { required }),
-      },
-      paymentType: {
-        ...(!isTransferTx.value && !isLoanDestination.value && isEditableAsManual.value ? { required } : {}),
-      },
-      time: {
-        ...(isPastDateRequired.value
-          ? {
-              notFutureDate: helpers.withMessage(
-                () => t('dialogs.manageTransaction.form.validation.futureDate'),
-                (value: unknown) => !(value instanceof Date) || value.getTime() <= endOfDay(new Date()).getTime(),
-              ),
-            }
-          : {}),
-      },
-      note: {
-        maxLength: maxLengthRule(1000),
-      },
-      externalUrl: {
-        maxLength: maxLengthRule(2048),
-        httpUrl: helpers.withMessage(
-          () => t('dialogs.manageTransaction.form.validation.httpUrl'),
-          (value: unknown) => !value || (typeof value === 'string' && isHttpUrl(value.trim())),
-        ),
-      },
-      externalReference: {
-        maxLength: maxLengthRule(255),
-      },
-      latitude: {
-        pairedWithLongitude: locationPairRule(() => form.value.longitude),
-        between: helpers.withMessage(
-          () => t('dialogs.manageTransaction.form.validation.latitudeRange'),
-          between(-90, 90),
-        ),
-      },
-      longitude: {
-        pairedWithLatitude: locationPairRule(() => form.value.latitude),
-        between: helpers.withMessage(
-          () => t('dialogs.manageTransaction.form.validation.longitudeRange'),
-          between(-180, 180),
-        ),
-      },
-    },
-  };
+const {
+  isFormValid,
+  getFieldErrorMessage,
+  touchField,
+  amountErrorMessage,
+  categoryErrorMessage,
+  paymentTypeErrorMessage,
+  targetAmountErrorMessage,
+  timeErrorMessage,
+  noteErrorMessage,
+  externalUrlErrorMessage,
+  externalReferenceErrorMessage,
+  latitudeErrorMessage,
+  longitudeErrorMessage,
+} = useTransactionValidation({
+  form,
+  t,
+  formatAmountByCurrencyCode,
+  loanOverpayMax,
+  isAmountFieldDisabled,
+  isTargetFieldVisible,
+  isTargetAmountFieldDisabled,
+  isCurrenciesDifferent,
+  isLoanOverpayCheckActive,
+  isPreAnchorLoanPayment,
+  isTransferTx,
+  isLoanDestination,
+  isEditableAsManual,
+  isPastDateRequired,
 });
-
-function maxLengthRule(max: number) {
-  return helpers.withMessage(() => t('dialogs.manageTransaction.form.validation.maxLength', { max }), maxLength(max));
-}
-
-// Latitude and longitude only make sense as a pair, so an empty one fails while its partner is filled.
-function locationPairRule(partner: () => number | null | undefined) {
-  return helpers.withMessage(
-    () => t('dialogs.manageTransaction.form.validation.locationPair'),
-    (value: unknown) => value != null || partner() == null,
-  );
-}
-
-const { isFormValid, getFieldErrorMessage, touchField } = useFormValidation(
-  { form },
-  validationRules,
-  {},
-  {
-    customValidationMessages: {
-      required: t('dialogs.manageTransaction.form.validation.required'),
-      minValue: t('dialogs.manageTransaction.form.validation.minValue'),
-    },
-  },
-);
-
-const amountErrorMessage = computed(() => getFieldErrorMessage('form.amount'));
-const categoryErrorMessage = computed(() => getFieldErrorMessage('form.category'));
-const paymentTypeErrorMessage = computed(() => getFieldErrorMessage('form.paymentType'));
-const targetAmountErrorMessage = computed(() => getFieldErrorMessage('form.targetAmount'));
-const timeErrorMessage = computed(() => getFieldErrorMessage('form.time'));
-const noteErrorMessage = computed(() => getFieldErrorMessage('form.note'));
-const externalUrlErrorMessage = computed(() => getFieldErrorMessage('form.externalUrl'));
-const externalReferenceErrorMessage = computed(() => getFieldErrorMessage('form.externalReference'));
-const latitudeErrorMessage = computed(() => getFieldErrorMessage('form.latitude'));
-const longitudeErrorMessage = computed(() => getFieldErrorMessage('form.longitude'));
 
 const onAmountBlur = () => {
   touchField('form.amount');
@@ -1435,88 +1328,27 @@ const confirmOptionalRemoval = () => {
   isOptionalRemovalConfirmOpen.value = false;
 };
 
-const canUseClipboard = computed(() => typeof navigator !== 'undefined' && Boolean(navigator.clipboard));
-const pasteExternalUrl = async () => {
-  if (isFormFieldsDisabled.value || !navigator.clipboard?.readText) return;
-  try {
-    const text = (await navigator.clipboard.readText()).trim();
-    if (text) form.value.externalUrl = text;
-  } catch {
-    addErrorNotification(t('dialogs.manageTransaction.form.externalUrlClipboardFailed'));
-  }
-};
-const copyExternalUrl = async () => {
-  const value = form.value.externalUrl?.trim();
-  if (!value || !navigator.clipboard?.writeText) return;
-  try {
-    await navigator.clipboard.writeText(value);
-    addSuccessNotification(t('dialogs.manageTransaction.form.externalUrlCopied'));
-  } catch {
-    addErrorNotification(t('dialogs.manageTransaction.form.externalUrlClipboardFailed'));
-  }
-};
-const clearExternalUrl = () => {
-  form.value.externalUrl = undefined;
-};
-const externalUrlHref = computed(() => {
-  const value = form.value.externalUrl?.trim();
-  return value && isHttpUrl(value) ? value : null;
+const {
+  canUseClipboard,
+  pasteExternalUrl,
+  copyExternalUrl,
+  clearExternalUrl,
+  externalUrlHref,
+  locationMapUrl,
+  isLocating,
+  useCurrentLocation,
+  clearLocation,
+  isMapPickerEnabled,
+  isLocationPickerOpen,
+  locationLabel,
+  applyPickedLocation,
+} = useTransactionDetails({
+  form,
+  isFormFieldsDisabled,
+  t,
+  addErrorNotification,
+  addSuccessNotification,
 });
-
-const locationMapUrl = computed(() => {
-  const location = resolveFormLocation(form.value);
-  return location ? buildMapUrl(location) : null;
-});
-
-const isLocating = ref(false);
-const useCurrentLocation = () => {
-  if (!navigator.geolocation) {
-    addErrorNotification(t('dialogs.manageTransaction.form.location.unsupported'));
-    return;
-  }
-  isLocating.value = true;
-  navigator.geolocation.getCurrentPosition(
-    ({ coords }) => {
-      form.value.latitude = roundCoordinate({ value: coords.latitude });
-      form.value.longitude = roundCoordinate({ value: coords.longitude });
-      isLocating.value = false;
-    },
-    (error) => {
-      const key = error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable';
-      addErrorNotification(t(`dialogs.manageTransaction.form.location.${key}`));
-      isLocating.value = false;
-    },
-    { enableHighAccuracy: true, timeout: 10_000 },
-  );
-};
-const clearLocation = () => {
-  form.value.latitude = null;
-  form.value.longitude = null;
-};
-
-const { enabled: isMapPickerEnabled } = useMapPickerSetting();
-const isLocationPickerOpen = ref(false);
-
-const { label: locationLabel, setKnownLabel: setKnownLocationLabel } = useReverseGeocodedLabel({
-  latitude: computed(() => form.value.latitude),
-  longitude: computed(() => form.value.longitude),
-  enabled: isMapPickerEnabled,
-});
-
-const applyPickedLocation = ({
-  latitude,
-  longitude,
-  label,
-}: {
-  latitude: number;
-  longitude: number;
-  label: string | null;
-}) => {
-  const rounded = { latitude: roundCoordinate({ value: latitude }), longitude: roundCoordinate({ value: longitude }) };
-  form.value.latitude = rounded.latitude;
-  form.value.longitude = rounded.longitude;
-  setKnownLocationLabel({ ...rounded, label });
-};
 
 // Tx prepopulation has to wait for the right category map. For owner-side / unshared txs
 // the global Pinia map is loaded synchronously on app boot; for shared-with-caller txs

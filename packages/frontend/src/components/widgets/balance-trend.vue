@@ -426,6 +426,14 @@ import { useRouter } from 'vue-router';
 import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
 
 import { generateDateSteps, getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
+import {
+  buildBalanceTrendSeries,
+  buildMiniTrend,
+  summarizeBalanceTrend,
+  sampleBalanceTrendRows,
+  type BalanceTypeValue,
+  type ChartPoint,
+} from './balance-trend-series';
 import { formatBalanceDelta, formatBalanceDeltaPercent, shouldDisplayBalanceDelta } from './balance-trend-delta';
 import { type BalanceProjection, buildBalanceProjection } from './balance-trend-projection';
 import BalanceTrendSettingsPopover from './components/balance-trend-settings-popover.vue';
@@ -451,7 +459,6 @@ const CHART_WINDOW_POINTS = 31;
 const SPIKE_TAP_MOVE_LIMIT = 10;
 const TOUCH_TOOLTIP_LINGER_MS = 320;
 
-type BalanceTypeValue = 'total' | 'accounts' | 'portfolios' | 'ventures' | 'vehicles' | 'loans';
 type BalanceTypeOption = { value: BalanceTypeValue; label: string };
 
 const selectedBalanceType = ref<BalanceTypeOption>({
@@ -793,83 +800,13 @@ const periodLabel = computed(() => {
   });
 });
 
-// Chart data based on selected balance type
-const chartData = computed(() => {
-  if (!balanceHistory.value) return [];
-
-  return balanceHistory.value
-    .map((point) => {
-      const effectiveTotal = getEffectiveTotal(point);
-
-      let value: number;
-      switch (selectedBalanceType.value.value) {
-        case 'accounts':
-          value = point.accountsBalance;
-          break;
-        case 'portfolios':
-          value = point.portfoliosBalance;
-          break;
-        case 'ventures':
-          value = point.venturesBalance;
-          break;
-        case 'vehicles':
-          value = point.vehiclesBalance;
-          break;
-        case 'loans':
-          value = -point.loansBalance;
-          break;
-        default:
-          value = effectiveTotal;
-      }
-
-      return {
-        date: startOfDay(parseISO(point.date)).getTime(),
-        value,
-        accountsBalance: point.accountsBalance,
-        portfoliosBalance: point.portfoliosBalance,
-        venturesBalance: point.venturesBalance,
-        vehiclesBalance: point.vehiclesBalance,
-        loansBalance: point.loansBalance,
-        totalBalance: effectiveTotal,
-      };
-    })
-    .filter(({ date, value }) => Number.isFinite(date) && Number.isFinite(value));
-});
-type ChartPoint = (typeof chartData.value)[number];
+const chartData = computed(() =>
+  buildBalanceTrendSeries({ history: balanceHistory.value, balanceType: selectedBalanceType.value.value, getEffectiveTotal }),
+);
 const pointIndices = computed(() => new Map(chartData.value.map(({ date }, index) => [date, index])));
 const nearestPointIndex = d3.bisector<ChartPoint, number>(({ date }) => date).center;
-const miniTrend = computed(() => {
-  const points = chartData.value;
-  if (!points.length) return null;
-  const first = points[0]!;
-  const last = points.at(-1)!;
-  const [low = 0, high = 0] = d3.extent(points, ({ value }) => value);
-  const scaleX = d3.scaleLinear().domain([first.date, last.date]).range([4, 296]);
-  const scaleY = d3.scaleLinear().domain([low, high]).range([42, 6]);
-  return {
-    x: scaleX,
-    y: scaleY,
-    pointCount: points.length,
-    area:
-      d3
-        .area<(typeof points)[number]>()
-        .x(({ date }) => scaleX(date))
-        .y0(44)
-        .y1(({ value }) => scaleY(value))(points) ?? '',
-    path:
-      d3
-        .line<(typeof points)[number]>()
-        .x(({ date }) => scaleX(date))
-        .y(({ value }) => scaleY(value))(points) ?? '',
-    end: { x: scaleX(last.date), y: scaleY(last.value) },
-  };
-});
-const summaryStats = computed(() => {
-  const first = chartData.value[0];
-  const last = chartData.value.at(-1);
-  if (!first || !last || first.date === last.date) return undefined;
-  return { start: first.value, change: last.value - first.value };
-});
+const miniTrend = computed(() => buildMiniTrend(chartData.value));
+const summaryStats = computed(() => summarizeBalanceTrend(chartData.value));
 const chartWindowStart = ref<number | null>(null);
 const lastChartWindowStart = computed(() => Math.max(0, chartData.value.length - CHART_WINDOW_POINTS));
 const canPanChart = computed(() => lastChartWindowStart.value > 0);
@@ -1031,18 +968,9 @@ const protectChartPan = (event: MouseEvent) => {
 };
 
 // Keep the alternative data view compact even for multi-year daily series.
-const chartTableRows = computed(() => {
-  const rows = chartData.value;
-  if (rows.length <= 12) return rows;
-  const lastIndex = rows.length - 1;
-  const sample = Array.from({ length: 12 }, (_, i) => rows[Math.round((i * lastIndex) / 11)]!);
-  const current = inspectedDate.value;
-  const point =
-    current === null || sample.some(({ date }) => date === current)
-      ? undefined
-      : rows.find(({ date }) => date === current);
-  return point ? [...sample, point].sort((left, right) => left.date - right.date) : sample;
-});
+const chartTableRows = computed(() =>
+  sampleBalanceTrendRows({ rows: chartData.value, inspectedDate: inspectedDate.value }),
+);
 
 const { spikePoints } = useSpikeDetection({ chartData, options: spikeSettings });
 
