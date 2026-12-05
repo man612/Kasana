@@ -6,7 +6,7 @@ import SecurityPricing from '@models/investments/security-pricing.model';
 import { exchangeRateProviderRegistry } from '@services/exchange-rates/providers';
 import * as helpers from '@tests/helpers';
 import { startOfDay } from 'date-fns';
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 
 const day = (date: Date) => date.toISOString().split('T')[0]!;
 
@@ -350,6 +350,90 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       expect(Number(rows[0]!.priceClose)).toBe(override ? 200 : 150);
       expect(rows[0]!.source).toBe(override ? 'manual-upload' : 'provider-fixture');
     });
+
+    // Characterization only: document current storage rounding, not a product policy.
+    it.each([
+      { price: 4.9e-11, override: false, stored: '0.0000000000', afterDuplicate: '100.0000000000' },
+      { price: 5e-11, override: false, stored: '0.0000000001', afterDuplicate: '100.0000000000' },
+      { price: 1e-10, override: false, stored: '0.0000000001', afterDuplicate: '100.0000000000' },
+      { price: 4.9e-11, override: true, stored: '0.0000000000', afterDuplicate: '0.0000000000' },
+      { price: 5e-11, override: true, stored: '0.0000000001', afterDuplicate: '0.0000000001' },
+      { price: 1e-10, override: true, stored: '0.0000000001', afterDuplicate: '0.0000000001' },
+    ])(
+      'characterizes tiny price $price -> $stored (override=$override, existing 100 -> $afterDuplicate)',
+      async ({ price, override, stored, afterDuplicate }) => {
+        const searchResult = await helpers.searchSecurityViaFmp({
+          symbol: 'TESTTINYPRICE',
+          name: 'Synthetic Tiny Price Security',
+          currencyCode: 'USD',
+        });
+        const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+        const date = day(new Date(info.newestDate));
+        const payload = { searchResult, override, autoFilter: false, prices: [{ date, price, currency: 'USD' }] };
+
+        expect(await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } })).toBeNull();
+        const first = await helpers.bulkUploadSecurityPrices({ payload, raw: true });
+        expect(first.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+        const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+        expect(security).not.toBeNull();
+
+        // Read the actual PostgreSQL column as text, bypassing Money getters
+        // and any additional rounding in JS or display formatting.
+        const readStored = async () => {
+          const rows = await SecurityPricing.sequelize!.query<{
+            id: string;
+            priceClose: string;
+            source: string;
+            createdAt: Date;
+            updatedAt: Date;
+          }>(
+            `SELECT id, "priceClose"::text AS "priceClose", source, "createdAt", "updatedAt"
+               FROM "SecurityPricings"
+              WHERE "securityId" = $securityId`,
+            { bind: { securityId: security!.id }, type: QueryTypes.SELECT },
+          );
+          expect(rows).toHaveLength(1);
+          return rows[0]!;
+        };
+
+        const inserted = await readStored();
+        expect(inserted.priceClose).toBe(stored);
+        expect(inserted.source).toBe('manual-upload');
+
+        // Establish a known nonzero existing daily price in the same synthetic row.
+        await SecurityPricing.bulkCreate(
+          [
+            {
+              securityId: security!.id,
+              date: new Date(`${date}T00:00:00.000Z`),
+              priceClose: '100',
+              source: 'provider-fixture',
+            },
+          ],
+          { updateOnDuplicate: ['priceClose', 'source'] },
+        );
+        const before = await readStored();
+        expect(before).toMatchObject({
+          id: inserted.id,
+          priceClose: '100.0000000000',
+          source: 'provider-fixture',
+          createdAt: inserted.createdAt,
+        });
+
+        const duplicate = await helpers.bulkUploadSecurityPrices({ payload, raw: true });
+        expect(duplicate.summary).toEqual({ inserted: 0, duplicates: 1, filtered: 0 });
+        const after = await readStored();
+        expect(after).toMatchObject({
+          id: before.id,
+          priceClose: afterDuplicate,
+          source: override ? 'manual-upload' : 'provider-fixture',
+          createdAt: before.createdAt,
+        });
+        if (!override) {
+          expect(after).toEqual(before);
+        }
+      },
+    );
 
     it.each([false, undefined])('should ignore duplicates when override is %s', async (override) => {
       const searchResult = await helpers.searchSecurityViaFmp({
