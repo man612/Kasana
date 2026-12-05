@@ -849,3 +849,8 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+
+## FIN-G0.1-B002 — cross-user transfer ownership persistence (G1.2/G3.2)
+
+Base 06725ea. Existing household cross-user transfer E2E covers creation ownership and balances, denial, membership break and both deletion directions. Strengthen denied unshared destination case to verify source/destination balances and no persisted transaction on either account, with destination observations authenticated as its owner. Extend destination-side deletion mirror to verify both original balances are restored. Existing status and identity assertions retained; no production or policy changes. No local execution; exact-head E2E/full CI required. Author: ChatGPT.

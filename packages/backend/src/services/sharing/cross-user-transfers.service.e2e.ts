@@ -153,6 +153,23 @@ describe('Cross-user transfer (household membership)', () => {
       });
 
       expect(res.statusCode).toBe(ERROR_CODES.NotFoundError);
+      const sourceAfter = await helpers.getAccount({ id: sourceAccount.id, raw: true });
+      expect(sourceAfter.currentBalance).toBe(Number(sourceAccount.currentBalance));
+      expect(await helpers.getAccountTransactionCount({ id: sourceAccount.id, raw: true })).toEqual({
+        transactionCount: 0,
+      });
+
+      const destAfter = await helpers.asUser({
+        cookies: recipient.cookies,
+        fn: () => helpers.getAccount({ id: isolatedDest.id, raw: true }),
+      });
+      expect(destAfter.currentBalance).toBe(Number(isolatedDest.currentBalance));
+      expect(
+        await helpers.asUser({
+          cookies: recipient.cookies,
+          fn: () => helpers.getAccountTransactionCount({ id: isolatedDest.id, raw: true }),
+        }),
+      ).toEqual({ transactionCount: 0 });
     });
   });
 
@@ -314,6 +331,14 @@ describe('Cross-user transfer (household membership)', () => {
         fn: () => helpers.getTransactionById({ id: ctx.oppositeTx.id, raw: true }),
       });
       expect(oppositeAfter).toBeNull();
+
+      const sourceAfter = await helpers.getAccount({ id: ctx.sourceAccount.id, raw: true });
+      expect(sourceAfter.currentBalance).toBe(Number(ctx.sourceAccount.currentBalance));
+      const destAfter = await helpers.asUser({
+        cookies: ctx.recipient.cookies,
+        fn: () => helpers.getAccount({ id: ctx.destAccount.id, raw: true }),
+      });
+      expect(destAfter.currentBalance).toBe(Number(ctx.destAccount.currentBalance));
     });
   });
 });
