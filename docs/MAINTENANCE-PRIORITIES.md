@@ -18,9 +18,10 @@ If an earlier report conflicts with this queue, reconcile the evidence and
 record the discrepancy rather than silently dropping work.
 
 Checkpoint: 5 December 2026, main
-[67a62e5](https://github.com/man612/Kasana/tree/67a62e5f70dfd7c95596ee8d7c256f66fc2eb36c).
-PR #115 is merged. PRs #116 and #117 are open and require verification on
-their final integrated candidates; #81 is held. The checkpoint is historical
+[a706962](https://github.com/man612/Kasana/tree/a70696273c5b8216683e2e981299c99b99fcd5bc).
+PRs #115 and #118 are merged. PRs #116 and #117 passed all required
+checks on their previous heads; their integrated candidates 62e23ce and
+a6fe72e require fresh CI. PR #119 addresses G2.1c; #81 is held. The checkpoint is historical
 until refreshed against GitHub, not a live CI assertion.
 
 Status vocabulary: OPEN (work remains), ACTIVE (candidate in progress),

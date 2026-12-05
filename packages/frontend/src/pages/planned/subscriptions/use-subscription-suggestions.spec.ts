@@ -12,7 +12,9 @@ vi.mock('@/api/subscriptions', () => ({
 }));
 
 const cleanup: Array<() => void> = [];
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+});
 afterEach(() => cleanup.splice(0).forEach((dispose) => dispose()));
 
 function setup() {
@@ -64,7 +66,11 @@ describe('subscription suggestion dialog boundary', () => {
   it('ignores a second load while the first is pending', async () => {
     const { state } = setup();
     let resolve!: (value: Awaited<ReturnType<typeof loadSuggestedMatches>>) => void;
-    vi.mocked(loadSuggestedMatches).mockReturnValue(new Promise((done) => (resolve = done)));
+    vi.mocked(loadSuggestedMatches).mockReturnValue(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
     const pending = state.handleSuggestMatches();
     await state.handleSuggestMatches();
     expect(loadSuggestedMatches).toHaveBeenCalledTimes(1);
