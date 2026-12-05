@@ -8,6 +8,8 @@ import * as helpers from '@tests/helpers';
 import { startOfDay } from 'date-fns';
 import { Op } from 'sequelize';
 
+const day = (date: Date) => date.toISOString().split('T')[0]!;
+
 describe('POST /investments/securities/prices/bulk-upload', () => {
   let originalAdminUsers: string | undefined;
 
@@ -185,6 +187,8 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
         currencyCode: 'USD',
       });
 
+      expect(await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } })).toBeNull();
+
       // Get valid date for USD
       const exchangeRate = await ExchangeRates.findOne({
         where: {
@@ -227,9 +231,16 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
 
       expect(securityPrices).toHaveLength(1);
       expect(Number(securityPrices[0]!.priceClose)).toBe(100.5);
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      expect(security).toMatchObject({
+        symbol: searchResult.symbol,
+        currencyCode: searchResult.currencyCode,
+        providerName: searchResult.providerName,
+      });
+      expect(securityPrices[0]!.securityId).toBe(security!.id);
     });
 
-    it('should ignore duplicates when override is false', async () => {
+    it.each([false, undefined])('should ignore duplicates when override is %s', async (override) => {
       const searchResult = await helpers.searchSecurityViaFmp({
         symbol: 'TESTDUP',
         name: 'Test Duplicate Security',
@@ -267,7 +278,7 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
         payload: {
           searchResult,
           prices: [{ price: 200, date: testDateStr, currency: 'USD' }],
-          override: false,
+          override,
         },
         raw: true,
       });
@@ -336,71 +347,44 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       expect(Number(securityPrices[0]!.priceClose)).toBe(200);
     });
 
-    it.todo('should filter out-of-range dates when autoFilter is true');
-    // const searchResult = helpers.buildSecuritySearchResult({
-    //   symbol: 'TESTFILTER',
-    //   name: 'Test Filter Security',
-    //   currencyCode: 'USD',
-    // });
-
-    // const oldestRate = await ExchangeRates.findOne({
-    //   where: {
-    //     [Op.or]: [{ baseCode: 'USD' }, { quoteCode: 'USD' }],
-    //   },
-    //   order: [['date', 'ASC']],
-    //   attributes: ['date'],
-    //   raw: true,
-    // });
-
-    // const newestRate = await ExchangeRates.findOne({
-    //   where: {
-    //     [Op.or]: [{ baseCode: 'USD' }, { quoteCode: 'USD' }],
-    //   },
-    //   order: [['date', 'DESC']],
-    //   attributes: ['date'],
-    //   raw: true,
-    // });
-
-    // if (!oldestRate || !newestRate) {
-    //   throw new Error('No exchange rates found for USD');
-    // }
-
-    // const validDate = new Date(oldestRate.date);
-    // validDate.setDate(validDate.getDate() + 1);
-
-    // const futureDate = new Date(newestRate.date);
-    // futureDate.setFullYear(futureDate.getFullYear() + 10);
-
-    // const prices = [
-    //   { price: 100, date: validDate.toISOString().split('T')[0]!, currency: 'USD' },
-    //   { price: 200, date: futureDate.toISOString().split('T')[0]!, currency: 'USD' },
-    // ];
-
-    // const response = await helpers.bulkUploadSecurityPrices({
-    //   payload: {
-    //     searchResult,
-    //     prices,
-    //     autoFilter: true,
-    //   },
-    //   // raw: true,
-    // });
-
-    // console.log('response', response);
-
-    // expect(response.summary.inserted).toBe(1);
-    // expect(response.summary.duplicates).toBe(0);
-    // expect(response.summary.filtered).toBe(1);
-
-    // // Verify only valid price was inserted
-    // const securityPrices = await SecurityPricing.findAll({
-    //   where: { source: 'manual-upload' },
-    // });
-
-    // expect(securityPrices).toHaveLength(1);
-    // expect(Number(securityPrices[0]!.priceClose)).toBe(100);
-    // });
-
-    it.todo('should create security from search result if it does not exist');
+    it('filters dates strictly outside the available rate range while retaining both inclusive boundaries', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTFILTER',
+        name: 'Test Filter Security',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const oldest = new Date(info.oldestDate);
+      const newest = new Date(info.newestDate);
+      const before = new Date(oldest.getTime() - 86400000);
+      const after = new Date(newest.getTime() + 86400000);
+      // The test database may have only one valid date.
+      const validDates = [...new Set([day(oldest), day(newest)])];
+      const valid = validDates.map((date, i) => ({ date, price: 100 + i, currency: 'USD' }));
+      const response = await helpers.bulkUploadSecurityPrices({
+        payload: {
+          searchResult,
+          autoFilter: true,
+          prices: [
+            { date: day(before), price: 10, currency: 'USD' },
+            ...valid,
+            { date: day(after), price: 999, currency: 'USD' },
+          ],
+        },
+        raw: true,
+      });
+      expect(response.summary).toEqual({ inserted: valid.length, duplicates: 0, filtered: 2 });
+      expect(day(new Date(response.newOldestDate!))).toBe(validDates[0]);
+      expect(day(new Date(response.newNewestDate!))).toBe(validDates.at(-1));
+      const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+      const rows = await SecurityPricing.findAll({
+        where: { securityId: security!.id, source: 'manual-upload' },
+        order: [['date', 'ASC']],
+      });
+      expect(rows.map((row) => ({ date: day(new Date(row.date)), price: Number(row.priceClose) }))).toEqual(
+        valid.map(({ date, price }) => ({ date, price })),
+      );
+    });
   });
 });
 
@@ -489,6 +473,4 @@ describe('POST /investments/securities/price-upload-info', () => {
       expect(firstResponse.newestDate).toEqual(secondResponse.newestDate);
     });
   });
-
-  it.todo('works correctl when tries to update existing dates w/out override box enabled');
 });

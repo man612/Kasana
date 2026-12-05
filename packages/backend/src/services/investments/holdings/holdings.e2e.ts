@@ -579,7 +579,22 @@ describe('Investment holdings', () => {
       expect(created).toBeNull();
     });
 
-    it.todo('prevents race condition on duplicate (only one succeeds)');
+    it('accepts exactly one concurrent request to create the same holding', async () => {
+      const payload = { portfolioId: investmentPortfolio.id, securityId: vooSecurity.id };
+      const responses = await Promise.all([
+        helpers.createHolding({ payload, raw: false }),
+        helpers.createHolding({ payload, raw: false }),
+      ]);
+      expect(responses.map((response) => response.statusCode).toSorted((a, b) => a - b)).toEqual([
+        201,
+        ERROR_CODES.ConflictError,
+      ]);
+      const holdings = await Holdings.findAll({ where: payload });
+      expect(holdings).toHaveLength(1);
+      expect(holdings[0]!.quantity).toBeNumericEqual(0);
+      expect(holdings[0]!.costBasis).toBeNumericEqual(0);
+      expect(holdings[0]!.currencyCode).toBe(vooSecurity.currencyCode);
+    });
 
     it('stores pence-quoted LSE (GBp) prices as pounds', async () => {
       mockYahoo({

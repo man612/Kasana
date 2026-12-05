@@ -719,3 +719,65 @@ Backend targeted lint passed. These three E2E cases have not run
 locally because the complete isolated backend/database test stack is
 not installed in this checkout. CI must run the full backend suite;
 no pass or closure of the two TODOs is claimed before that run.
+
+## Backend finance contract closure after #112
+
+Baseline [8b8efb9](https://github.com/man612/Kasana/tree/8b8efb93bcf6a5dd07bb6812a401bd66a6dcc30e).
+The [#112 candidate CI](https://github.com/man612/Kasana/actions/runs/47498001896)
+passed 20 jobs and Docs, 4586 frontend tests (zero skips), 79 Chromium
+tests, and 4501 backend E2E tests (31 skipped, 5 todo). All three
+balance-history transfer tests passed. The 33-case legacy frontend
+disposition is now merged and verified. Main push CI was still running
+when this batch began; do not substitute candidate and main runs.
+
+Resolve the five active backend TODOs with four new test cases and a
+stronger existing case:
+
+| Contract | Candidate change |
+| --- | --- |
+| Refund pagination | Real HTTP test creates four linked refunds across two accounts, sets tied timestamps, verifies exact ID ordering, filtered total, disjoint pages, repeat stability, empty page and unfiltered total. |
+| Duplicate holding race | Submit two concurrent HTTP creation requests for the same portfolio/security, expect one 201 and one conflict, exactly one DB row with zero initial quantity/cost. |
+| Price upload range | Retain both inclusive exchange-rate range boundaries (deduplicate the fixture if there is only one date), filter the immediately preceding and following days, assert counters and stored dates/prices. |
+| Create security on upload | Strengthen existing provider-verified search result test: prove security absent before upload, persisted identity and matching price foreign key after upload. |
+| Preserve existing price without override | Extend existing explicit-false case with omitted override (default false); assert original persisted price and duplicate counter. |
+
+Refund query previously used LIMIT/OFFSET without ORDER BY. Add
+createdAt DESC, id DESC to guarantee a unique ordering for an unchanged
+result set, including ties. This is an intentional ordering decision:
+most recently created refund links first, UUID tie-breaker. Does not
+change refund amounts, filters, ownership, joins, or delete visibility.
+Offset pagination still cannot guarantee a fixed snapshot across requests
+while the underlying rows are inserted/deleted. See
+[PostgreSQL LIMIT/OFFSET](https://www.postgresql.org/docs/16/queries-limit.html)
+and [Sequelize query ordering](https://sequelize.org/docs/v6/core-concepts/model-querying-basics/).
+
+Holding creation already runs in withTransaction, and addUserCurrencies
+acquires pg_advisory_xact_lock per user before the duplicate lookup.
+The Holdings composite primary key also protects uniqueness. Do not
+add another lock or change the error handler preemptively; the actual
+parallel HTTP case must verify the expected status/row behavior.
+See [PostgreSQL transaction advisory locks](https://www.postgresql.org/docs/16/explicit-locking.html).
+The test exercises concurrent requests, not a forced interleaving of
+every possible execution schedule.
+
+Local backend lint for all four changed TS files: zero warnings/errors,
+after moving test-only helpers out of nested scopes and using
+nonmutating array sorting. TypeScript transpileModule syntax checks
+passed for four files (not a semantic typecheck). In the existing
+isolated lab, execute the actual getRefundTransactions service with
+Sequelize 6.37.8, synthetic models/associations and intercepted SQL:
+filtered/unfiltered select SQL has correct user predicate, join type,
+unique ORDER BY and LIMIT 2 OFFSET 2; count SQL has no pagination.
+The timestamp-update fixture also generated the expected SET createdAt.
+Delete visibility SQL and database execution were stubbed. This verifies
+query construction, not PostgreSQL results. Full CI E2E/typecheck required.
+
+Only remaining literal it.todo in backend src after this candidate is
+inside the already-skipped provider transaction-sync suite. Do not
+count the five active TODOs as passing until CI. Remaining skipped
+backup restore, demo cleanup and provider sync cases remain open.
+Potential additional price-upload edge cases (duplicate dates inside
+one upload and PostgreSQL upsert inserted-count semantics) need separate
+contract review; this batch does not change price calculations, schema
+or bulk-write behavior. No new features, deployment, dependencies,
+provider removal or visual changes.

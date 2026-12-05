@@ -2,6 +2,7 @@ import { type RecordId, TRANSACTION_TYPES } from '@bt/shared/types';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
+import RefundTransactions from '@models/refund-transactions.model';
 import * as helpers from '@tests/helpers';
 import { addDays } from 'date-fns';
 
@@ -15,6 +16,72 @@ const getTx = async ({ id }: { id: string }) => (await helpers.getTransactionByI
 
 const errorMessage = ({ response }: { response: unknown }) =>
   (response as helpers.CustomResponse<{ message?: string }>).body.response?.message;
+
+const makePair = async (accountId: RecordId) => {
+  const [original] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({
+      accountId,
+      amount: 100,
+      transactionType: TRANSACTION_TYPES.expense,
+    }),
+    raw: true,
+  });
+  const [refund] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({
+      accountId,
+      amount: 25,
+      transactionType: TRANSACTION_TYPES.income,
+    }),
+    raw: true,
+  });
+  await helpers.createSingleRefund({ originalTxId: original.id, refundTxId: refund.id });
+  const link = await RefundTransactions.findOne({ where: { refundTxId: refund.id } });
+  if (!link) throw new Error('Missing refund link');
+  return link;
+};
+
+const buildScenario = async () => {
+  const account = await helpers.createAccount({ raw: true });
+  const rootCategory = (await helpers.getCategoriesList()).find((category) => !category.parentId)!;
+
+  const [originalTx] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({
+      accountId: account.id,
+      categoryId: rootCategory.id,
+      amount: 100,
+      transactionType: TRANSACTION_TYPES.expense,
+    }),
+    raw: true,
+  });
+
+  const [firstRefundTx] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({
+      accountId: account.id,
+      amount: 40,
+      transactionType: TRANSACTION_TYPES.income,
+    }),
+    raw: true,
+  });
+
+  const [secondRefundTx] = await helpers.createTransaction({
+    payload: helpers.buildTransactionPayload({
+      accountId: account.id,
+      amount: 30,
+      transactionType: TRANSACTION_TYPES.income,
+    }),
+    raw: true,
+  });
+
+  for (const refundTx of [firstRefundTx, secondRefundTx]) {
+    const response = await helpers.createSingleRefund({
+      originalTxId: originalTx.id,
+      refundTxId: refundTx.id,
+    });
+    expect(response.statusCode).toBe(200);
+  }
+
+  return { rootCategory, originalTx, firstRefundTx, secondRefundTx };
+};
 
 describe('getRefundTransactions', () => {
   describe('success cases', () => {
@@ -105,22 +172,39 @@ describe('getRefundTransactions', () => {
       });
     }, 20000);
 
-    it.todo('successfully applies pagination');
-    // it('successfully applies pagination', async () => {
-    //   const account = await helpers.createAccount({ raw: true });
-    //   // Create multiple refund transactions here...
-
-    //   const response1 = await helpers.getRefundTransactions({ page: 1, limit: 1 }, true);
-    //   const response2 = await helpers.getRefundTransactions({ page: 2, limit: 1 }, true);
-
-    //   expect(response1.success).toBe(true);
-    //   expect(response2.success).toBe(true);
-    //   expect(response1.data.length).toBe(1);
-    //   expect(response2.data.length).toBe(1);
-    //   expect(response1.data[0].id).not.toBe(response2.data[0].id);
-    //   expect(response1.meta.page).toBe(1);
-    //   expect(response2.meta.page).toBe(2);
-    // });
+    it('returns stable nonoverlapping refund pages, including ties, filters and an empty final page', async () => {
+      const account = await helpers.createAccount({ raw: true });
+      const otherAccount = await helpers.createAccount({ raw: true });
+      const first = await makePair(account.id);
+      const second = await makePair(account.id);
+      const third = await makePair(account.id);
+      const unrelated = await makePair(otherAccount.id);
+      // Force an actual timestamp tie: ordering cannot rely on createdAt alone.
+      const older = new Date('2026-01-01T00:00:00Z');
+      const newer = new Date('2026-01-02T00:00:00Z');
+      await RefundTransactions.update({ createdAt: older }, { where: { id: first.id } });
+      for (const link of [second, third, unrelated]) {
+        await RefundTransactions.update({ createdAt: newer }, { where: { id: link.id } });
+      }
+      const expected = [[second.id, third.id].toSorted().toReversed(), [first.id]].flat();
+      const filtered = { accountId: account.id };
+      const page1 = await helpers.getRefundTransactions({ ...filtered, page: 1, limit: 2 }, true);
+      const page2 = await helpers.getRefundTransactions({ ...filtered, page: 2, limit: 2 }, true);
+      const page3 = await helpers.getRefundTransactions({ ...filtered, page: 3, limit: 2 }, true);
+      expect(page1.meta).toEqual({ total: 3, page: 1, limit: 2 });
+      expect(page2.meta).toEqual({ total: 3, page: 2, limit: 2 });
+      expect(page3.meta).toEqual({ total: 3, page: 3, limit: 2 });
+      expect(page1.data.map((row: { id: string }) => row.id)).toEqual(expected.slice(0, 2));
+      expect(page2.data.map((row: { id: string }) => row.id)).toEqual(expected.slice(2));
+      expect(page3.data).toEqual([]);
+      const repeated = await helpers.getRefundTransactions({ ...filtered, page: 1, limit: 2 }, true);
+      expect(repeated.data).toEqual(page1.data);
+      const all = await helpers.getRefundTransactions({ page: 1, limit: 10 }, true);
+      expect(all.meta.total).toBe(4);
+      expect(all.data.map((row: { id: string }) => row.id)).toEqual(
+        [[second.id, third.id, unrelated.id].toSorted().toReversed(), [first.id]].flat(),
+      );
+    }, 30000);
   });
 
   describe('failure cases', () => {
@@ -287,49 +371,6 @@ describe('removeRefundLink', () => {
   });
 
   describe('original transaction with several refunds', () => {
-    const buildScenario = async () => {
-      const account = await helpers.createAccount({ raw: true });
-      const rootCategory = (await helpers.getCategoriesList()).find((category) => !category.parentId)!;
-
-      const [originalTx] = await helpers.createTransaction({
-        payload: helpers.buildTransactionPayload({
-          accountId: account.id,
-          categoryId: rootCategory.id,
-          amount: 100,
-          transactionType: TRANSACTION_TYPES.expense,
-        }),
-        raw: true,
-      });
-
-      const [firstRefundTx] = await helpers.createTransaction({
-        payload: helpers.buildTransactionPayload({
-          accountId: account.id,
-          amount: 40,
-          transactionType: TRANSACTION_TYPES.income,
-        }),
-        raw: true,
-      });
-
-      const [secondRefundTx] = await helpers.createTransaction({
-        payload: helpers.buildTransactionPayload({
-          accountId: account.id,
-          amount: 30,
-          transactionType: TRANSACTION_TYPES.income,
-        }),
-        raw: true,
-      });
-
-      for (const refundTx of [firstRefundTx, secondRefundTx]) {
-        const response = await helpers.createSingleRefund({
-          originalTxId: originalTx.id,
-          refundTxId: refundTx.id,
-        });
-        expect(response.statusCode).toBe(200);
-      }
-
-      return { rootCategory, originalTx, firstRefundTx, secondRefundTx };
-    };
-
     it('leaves the original flagged as refunded while another refund still points at it', async () => {
       const { originalTx, firstRefundTx, secondRefundTx } = await buildScenario();
 
