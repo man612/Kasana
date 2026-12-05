@@ -59,3 +59,34 @@ No local run; CI must verify. References:
 [transaction isolation](https://www.postgresql.org/docs/16/transaction-iso.html),
 [Sequelize raw queries](https://sequelize.org/docs/v6/core-concepts/raw-queries/),
 [Sequelize 6.37.8 bulkCreate](https://github.com/sequelize/sequelize/blob/v6.37.8/src/model.js).
+
+## G1.1 — UTC daily price identity
+
+Baseline [db63160](https://github.com/man612/Kasana/tree/db631600d35f689f8b0937be711a452bcbcfd05b).
+#117 passed all 20 required checks, including 4513 backend E2E passed
+and 31 skipped; it was merged. #119 remains an independent UI candidate.
+The manual upload took an ISO date-only string (ECMAScript parses it
+at midnight UTC) and then applied date-fns startOfDay in server-local
+time. For example, in Asia/Jakarta 2026-08-27 became
+2026-08-26T17:00:00Z, different from the provider daily anchor.
+The TIMESTAMPTZ unique index compares instants, not calendar labels.
+Reuse startOfDayUtc for the write in both override modes. The existing
+exchange-rate eligibility filter remains unchanged: the historical FX
+loader also uses local startOfDay, so changing range semantics or
+rewriting existing data requires independent evidence/decision.
+
+Two HTTP/database regression cases assert exact timestamp, provider
+refresh deduplication, stable ID, source and value for override off/on.
+Four fresh-process helper tests exercise actual UTC, Jakarta, Los
+Angeles and Sydney TZ settings (Node 24 native type stripping), without
+changing the global Jest timezone. The source helper import is type-only
+to allow direct execution. The HTTP/database suite normally runs in UTC;
+fresh-process coverage proves the shared helper, not a complete non-UTC
+HTTP/database deployment.
+
+No historical repair, FX range change, crypto intraday change, feature,
+schema or dependency change. Audit existing non-midnight manual rows,
+FX date storage/UI display and partial writes separately. No local run.
+References: [MDN Date.parse](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/parse),
+[date-fns startOfDay](https://date-fns.org/v4.2.0/docs/startOfDay),
+[PostgreSQL date/time types](https://www.postgresql.org/docs/16/datatype-datetime.html).

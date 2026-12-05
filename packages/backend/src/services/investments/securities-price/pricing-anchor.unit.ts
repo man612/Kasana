@@ -1,4 +1,7 @@
 import { SECURITY_PROVIDER } from '@bt/shared/types';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { PriceData, toProviderSymbol } from '../data-providers/base-provider';
 import { bucketByUtcDay, startOfDayUtc } from './pricing-anchor';
@@ -12,6 +15,32 @@ const point = ({ iso, close = 1 }: { iso: string; close?: number }): PriceData =
 });
 
 describe('startOfDayUtc', () => {
+  it.each(['UTC', 'Asia/Jakarta', 'America/Los_Angeles', 'Australia/Sydney'])(
+    'anchors a date-only input independently of process TZ=%s',
+    (timezone) => {
+      const moduleUrl = pathToFileURL(join(__dirname, 'pricing-anchor.ts')).href;
+      // Jest exposes a mocked process.env; start a fresh Node process so TZ
+      // is applied by the runtime before importing the actual source helper.
+      const output = execFileSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `import { startOfDayUtc } from ${JSON.stringify(moduleUrl)};
+           const date = new Date('2026-08-27');
+           console.log(JSON.stringify({
+             offset: date.getTimezoneOffset(),
+             anchor: startOfDayUtc(date).toISOString()
+           }));`,
+        ],
+        { env: { ...process.env, TZ: timezone }, encoding: 'utf8' },
+      );
+      const result = JSON.parse(output) as { offset: number; anchor: string };
+      expect(result.anchor).toBe('2026-08-27T00:00:00.000Z');
+      expect(result.offset === 0).toBe(timezone === 'UTC');
+    },
+  );
+
   it('truncates any intraday timestamp to midnight UTC of the same UTC day', () => {
     expect(startOfDayUtc(new Date('2026-08-27T15:35:59.123Z')).toISOString()).toBe('2026-08-27T00:00:00.000Z');
   });

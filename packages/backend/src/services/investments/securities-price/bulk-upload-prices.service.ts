@@ -7,6 +7,7 @@ import { startOfDay } from 'date-fns';
 import { Op, QueryTypes } from 'sequelize';
 
 import { addSecurityFromSearch } from '../securities/add-from-search.service';
+import { startOfDayUtc } from './pricing-anchor';
 
 interface bulkUploadSecurityPrices {
   searchResult: SecuritySearchResult;
@@ -108,7 +109,8 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
   // Prepare data for bulk insert
   const pricingData = filteredPrices.map((p) => ({
     securityId,
-    date: startOfDay(new Date(p.date)),
+    // Match provider daily rows and the unique security/date index, independent of server TZ.
+    date: startOfDayUtc(new Date(p.date)),
     priceClose: p.price.toString(),
     source: 'manual-upload',
   }));
