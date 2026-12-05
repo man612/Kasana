@@ -3,8 +3,8 @@ import { ValidationError } from '@js/errors';
 import ExchangeRates from '@models/exchange-rates.model';
 import SecurityPricing from '@models/investments/security-pricing.model';
 import { exchangeRateProviderRegistry } from '@services/exchange-rates/providers';
-import { format, startOfDay } from 'date-fns';
-import { Op } from 'sequelize';
+import { startOfDay } from 'date-fns';
+import { Op, QueryTypes } from 'sequelize';
 
 import { addSecurityFromSearch } from '../securities/add-from-search.service';
 
@@ -135,31 +135,35 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
       }
     }
   } else {
-    // Ignore duplicates mode
-    const existingPrices = await SecurityPricing.findAll({
-      where: {
-        securityId,
-        date: {
-          [Op.in]: pricingData.map((p) => p.date),
-        },
-      },
-      attributes: ['date'],
-      raw: true,
-    });
-
-    const existingDatesSet = new Set(existingPrices.map((p) => format(new Date(p.date), 'yyyy-MM-dd')));
-
-    const newPrices = pricingData.filter((p) => {
-      const dateStr = format(new Date(p.date), 'yyyy-MM-dd');
-      const isDuplicate = existingDatesSet.has(dateStr);
-      if (isDuplicate) duplicatesCount++;
-      return !isDuplicate;
-    });
-
-    if (newPrices.length > 0) {
-      await SecurityPricing.bulkCreate(newPrices);
-      insertedCount = newPrices.length;
+    // Keep the first proposed price per timestamp when override is off.
+    // The unique index, not a preceding SELECT, decides whether it is new.
+    const byDate = new Map<string, { id: string; date: string; priceClose: string }>();
+    for (const data of pricingData) {
+      const date = data.date.toISOString();
+      if (!byDate.has(date)) {
+        byDate.set(date, { id: SecurityPricing.build(data).id, date, priceClose: data.priceClose });
+      }
     }
+
+    // Sequelize bulkCreate returns input-shaped instances even when conflicts
+    // are ignored. Count the actual rows returned by PostgreSQL instead.
+    const [result] = await SecurityPricing.sequelize!.query<{ count: number }>(
+      `WITH inserted AS (
+         INSERT INTO "SecurityPricings" ("id", "securityId", "date", "priceClose", "source", "createdAt", "updatedAt")
+         SELECT p.id, $securityId::uuid, p.date, p."priceClose", 'manual-upload', $now::timestamptz, $now::timestamptz
+         FROM jsonb_to_recordset($rows::jsonb) AS p(id uuid, date timestamptz, "priceClose" numeric)
+         ORDER BY p.date
+         ON CONFLICT ("securityId", "date") DO NOTHING
+         RETURNING id
+       )
+       SELECT count(*)::integer AS count FROM inserted`,
+      {
+        bind: { securityId, rows: JSON.stringify([...byDate.values()]), now: new Date().toISOString() },
+        type: QueryTypes.SELECT,
+      },
+    );
+    insertedCount = result!.count;
+    duplicatesCount = pricingData.length - insertedCount;
   }
 
   // Get new oldest/newest dates for this security
