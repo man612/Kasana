@@ -879,3 +879,28 @@ in-flight link-submit guard and the lack of cancellation when the route
 changes during a request. These are review candidates, not newly fixed
 behavior. Remaining G2.1c period-mutation, editing and presentation
 boundaries stay open; no claim that all jumbo files are resolved.
+
+## G2.1c — subscription period mutation ownership
+
+Baseline [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+#119 on 8a99c24 passed all required checks before aligning with #120.
+#120 UTC write anchor candidate passed 3960 backend unit and 4515 E2E
+tests (31 E2E skips), including all four fresh-process timezone tests.
+Post-merge main CI remains separate.
+
+Move the existing skip/unlink/revert useMutation blocks, confirmation
+target/description and combined busy state into a feature-local
+useSubscriptionPeriodActions module. Preserve the mark-paid ref in
+the parent, setup order, all callback bodies, translation keys, query
+invalidation timing and exact template/style text. Parent 981 → 919
+physical lines; the new module is 100 lines.
+No new state store, financial rule, API call or visual change.
+
+Ten regression cases use the actual Vue Query plugin and i18n with
+mocked request functions. Verify pending, success, failure, query
+invalidation callback, API error message, fallback translation and
+distinct confirmation consequences. This is not a backend mutation
+or full browser proof. No local execution claimed; CI required.
+See [Vue composables](https://vuejs.org/guide/reusability/composables.html)
+and [Vue Query mutations](https://tanstack.com/query/v5/docs/framework/vue/guides/mutations).
+Remaining G2.1c editing and visual sections stay open.

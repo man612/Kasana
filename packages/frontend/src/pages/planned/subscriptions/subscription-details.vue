@@ -1,12 +1,5 @@
 <script setup lang="ts">
-import {
-  deleteSubscription,
-  loadSubscriptionById,
-  revertSubscriptionPeriod,
-  skipSubscriptionPeriod,
-  toggleSubscriptionActive,
-  unlinkSubscriptionPeriodTransaction,
-} from '@/api/subscriptions';
+import { deleteSubscription, loadSubscriptionById, toggleSubscriptionActive } from '@/api/subscriptions';
 import { loadTransactionById } from '@/api/transactions';
 import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import ResourceNotFound from '@/components/common/resource-not-found.vue';
@@ -23,13 +16,13 @@ import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subscriptions';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { useFormatCurrency } from '@/composable/formatters';
-import { ApiErrorResponseError, isNotFoundError } from '@/js/errors';
+import { isNotFoundError } from '@/js/errors';
 import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
 import { useTagsStore } from '@/stores/tags';
-import { SUBSCRIPTION_PERIOD_STATUSES, SUBSCRIPTION_TYPES, type SubscriptionPeriodModel } from '@bt/shared/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
+import { SUBSCRIPTION_PERIOD_STATUSES, SUBSCRIPTION_TYPES } from '@bt/shared/types';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useNow } from '@vueuse/core';
 import { format, parseISO } from 'date-fns';
 import {
@@ -60,6 +53,7 @@ import EditScheduleDialog from './components/edit-schedule-dialog.vue';
 import LinkedTransactionsSection from './components/linked-transactions-section.vue';
 import SubscriptionMarkPaidDialog from './components/subscription-mark-paid-dialog.vue';
 import SubscriptionTypeBadge from './components/subscription-type-badge.vue';
+import { useSubscriptionPeriodActions } from './use-subscription-period-actions';
 import { useSubscriptionPeriodPresentation } from './use-subscription-period-presentation';
 import { useSubscriptionSuggestions } from './use-subscription-suggestions';
 import { formatFrequency, getTransactionTypePrefix, getTransactionTypeStyles } from './utils';
@@ -251,76 +245,20 @@ function payPeriod({ periodId }: { periodId: string }) {
   markPaidRef.value?.triggerPay({ subscription: subscription.value, periodId });
 }
 
-// Skip period
-const { mutate: skipMutation, isPending: isSkipping } = useMutation({
-  mutationFn: skipSubscriptionPeriod,
-  onSuccess: () => {
-    invalidateQueries();
-    addSuccessNotification(t('planned.subscriptions.periods.notifications.periodSkipped'));
-  },
-  onError(err) {
-    const message =
-      err instanceof ApiErrorResponseError
-        ? err.data.message
-        : t('planned.subscriptions.periods.notifications.skipFailed');
-    addErrorNotification(message ?? t('planned.subscriptions.periods.notifications.skipFailed'));
-  },
+const {
+  skipMutation,
+  unlinkPeriodMutation,
+  revertMutation,
+  revertTarget,
+  revertDescriptionKey,
+  isPeriodActionPending,
+} = useSubscriptionPeriodActions({
+  isMarkingPaid,
+  invalidateQueries,
+  addSuccessNotification,
+  addErrorNotification,
+  t,
 });
-
-// Unlink period transaction
-const { mutate: unlinkPeriodMutation, isPending: isUnlinkingPeriod } = useMutation({
-  mutationFn: unlinkSubscriptionPeriodTransaction,
-  onSuccess: () => {
-    invalidateQueries();
-    addSuccessNotification(t('planned.subscriptions.periods.notifications.transactionUnlinked'));
-  },
-  onError(err) {
-    const message =
-      err instanceof ApiErrorResponseError
-        ? err.data.message
-        : t('planned.subscriptions.periods.notifications.unlinkFailed');
-    addErrorNotification(message ?? t('planned.subscriptions.periods.notifications.unlinkFailed'));
-  },
-});
-
-// Revert period
-const revertTarget = ref<SubscriptionPeriodModel | null>(null);
-const { mutate: revertMutation, isPending: isReverting } = useMutation({
-  mutationFn: revertSubscriptionPeriod,
-  onSuccess: () => {
-    invalidateQueries();
-    revertTarget.value = null;
-    addSuccessNotification(t('planned.subscriptions.periods.notifications.periodReverted'));
-  },
-  onError(err) {
-    const message =
-      err instanceof ApiErrorResponseError
-        ? err.data.message
-        : t('planned.subscriptions.periods.notifications.revertFailed');
-    addErrorNotification(message ?? t('planned.subscriptions.periods.notifications.revertFailed'));
-  },
-});
-
-/**
- * Reverting behaves differently depending on the period's transaction link:
- * - App-generated transaction → deleted (balance restored)
- * - User-linked transaction → only detached
- * - No transaction → period simply returns to unpaid
- */
-const revertDescriptionKey = computed(() => {
-  const period = revertTarget.value;
-  if (period?.transactionId && period.transactionAutoCreated) {
-    return 'planned.subscriptions.periods.dialogs.revertDescriptionDeletesTransaction';
-  }
-  if (period?.transactionId) {
-    return 'planned.subscriptions.periods.dialogs.revertDescriptionUnlinksTransaction';
-  }
-  return 'planned.subscriptions.periods.dialogs.revertDescription';
-});
-
-const isPeriodActionPending = computed(
-  () => isMarkingPaid.value || isSkipping.value || isUnlinkingPeriod.value || isReverting.value,
-);
 
 // Open the transaction linked to a period in the canonical manage-transaction dialog.
 const isMobileView = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
