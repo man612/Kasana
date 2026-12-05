@@ -18,7 +18,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { formatUIAmount, toLocalCurrencyNumber } from '@/js/helpers';
 import SubscriptionMarkPaidDialog from '@/pages/planned/subscriptions/components/subscription-mark-paid-dialog.vue';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { ACCOUNT_TYPES, TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { addDays, isBefore, isFuture, parseISO, startOfDay } from 'date-fns';

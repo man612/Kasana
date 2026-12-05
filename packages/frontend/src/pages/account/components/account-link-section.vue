@@ -17,7 +17,7 @@ import * as Select from '@/components/lib/ui/select';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useFormatCurrency } from '@/composable/formatters';
 import { cn } from '@/lib/utils';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { AccountModel, type LinkResidualTarget } from '@bt/shared/types';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { CheckIcon, Link2Icon } from '@lucide/vue';

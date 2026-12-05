@@ -2,7 +2,7 @@ import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { useNotificationCenter } from '@/components/notification-center';
 import { extractApiErrorMessage, isHandledByApiClient } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { type AI_FEATURE, FEATURE_TRIAL_DAYS, type Feature, getAiFeatureEntitlement } from '@bt/shared/types';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';

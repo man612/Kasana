@@ -22,7 +22,8 @@ import {
 import { usePortfolioCurrencySorting } from '@/composable/data-queries/use-portfolio-currency-sorting';
 import { usePortfolios } from '@/composable/data-queries/portfolios';
 import { useFormValidation } from '@/composable/form-validator';
-import { useAccountsStore, useCurrenciesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { AccountModel, PortfolioModel, TRANSACTION_TYPES, TransactionModel, UserCurrencyModel } from '@bt/shared/types';
 import { X } from '@lucide/vue';
 import { minValue, required } from '@vuelidate/validators';

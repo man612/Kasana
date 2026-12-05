@@ -23,7 +23,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { ApiErrorResponseError } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { cn } from '@/lib/utils';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import type { AccountModel } from '@bt/shared/types';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';

@@ -13,7 +13,7 @@ import { useAiFeatureAccess } from '@/composable/use-ai-feature-access';
 import type { Period } from '@/composable/use-period-navigation';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { AI_FEATURE } from '@bt/shared/types';
 import { endOfMonth, endOfYear, startOfMonth, startOfYear, subMonths, subYears } from 'date-fns';
 import {

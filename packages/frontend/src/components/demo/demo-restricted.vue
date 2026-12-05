@@ -3,7 +3,7 @@ import type { DemoBlockedFeature } from '@/common/const/demo';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import { trackAnalyticsEvent } from '@/lib/posthog';
 import { cn } from '@/lib/utils';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

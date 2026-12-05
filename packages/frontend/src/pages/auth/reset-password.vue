@@ -67,7 +67,7 @@ import { authClient } from '@/lib/auth-client';
 import { RESET_PASSWORD_TOKEN_STORAGE_KEY } from '@/lib/reset-password-token';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAuthStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
 import { TriangleAlertIcon } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';

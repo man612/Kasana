@@ -1,7 +1,9 @@
 import { useAccountGroupPaths } from '@/composable/data-queries/account-groups';
 import { useBankConnectionsQuery } from '@/composable/data-queries/bank-connections';
 import { usePayeeLookup } from '@/composable/data-queries/payees';
-import { useAccountsStore, useCategoriesStore, useTagsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useTagsStore } from '@/stores/tags';
 import type { AccountModel, AutomationRefType, PayeeLookupItem, RecordId, TagModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { type InjectionKey, computed, inject, provide } from 'vue';

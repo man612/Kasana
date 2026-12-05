@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/lib/ui/checkbox';
 import { useNotificationCenter } from '@/components/notification-center';
 import { isApiErrorWithCode } from '@/js/errors';
 import { ROUTES_NAMES } from '@/routes';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { AccountModel, API_ERROR_CODES } from '@bt/shared/types';
 import { Trash2Icon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';

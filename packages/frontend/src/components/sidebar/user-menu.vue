@@ -4,7 +4,7 @@ import * as Popover from '@/components/lib/ui/popover';
 import { useLogout } from '@/composable/actions/logout';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { BookOpenIcon, ChevronUpIcon, FileTextIcon, LogOutIcon, UserIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { ref } from 'vue';

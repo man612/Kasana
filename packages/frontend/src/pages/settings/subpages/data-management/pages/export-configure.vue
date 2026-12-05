@@ -189,7 +189,7 @@ import { ApiErrorResponseError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import {
   ALL_EXPORT_GROUPS,
   API_ERROR_CODES,

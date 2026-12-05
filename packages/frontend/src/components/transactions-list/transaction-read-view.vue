@@ -7,7 +7,8 @@ import { Button } from '@/components/lib/ui/button';
 import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { useFormatCurrency } from '@/composable/formatters';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore, useCategoriesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import {
   ACCOUNT_CATEGORIES,
   TRANSACTION_TRANSFER_NATURE,

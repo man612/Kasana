@@ -6,7 +6,7 @@ import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { useIdleEnabled } from '@/composable/use-idle-enabled';
 import { useSidebarSections } from '@/composable/use-sidebar-sections';
 import { partitionLoans } from '@/pages/loans/utils/partition-loans';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_CATEGORIES, AccountModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';

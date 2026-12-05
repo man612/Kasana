@@ -22,7 +22,7 @@ import { Separator } from '@/components/lib/ui/separator';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useCopyInviteLink } from '@/composable/use-copy-invite-link';
 import { extractApiErrorMessage } from '@/js/errors';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { useOnboardingStore } from '@/stores/onboarding';
 import {
   RESOURCE_TYPES,

@@ -8,7 +8,7 @@ import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { FEATURES, PLANS } from '@bt/shared/types';
 import { Trash2Icon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';

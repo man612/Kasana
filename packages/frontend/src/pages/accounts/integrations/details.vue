@@ -387,7 +387,7 @@ import { useSyncStatus } from '@/composable/use-sync-status';
 import { ApiErrorResponseError, isNotFoundError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { BANK_PROVIDER_TYPE, DEACTIVATION_REASON } from '@bt/shared/types';
 import { API_ERROR_CODES } from '@bt/shared/types/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';

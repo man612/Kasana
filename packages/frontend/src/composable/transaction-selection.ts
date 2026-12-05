@@ -1,4 +1,4 @@
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { TransactionModel, sumTransactionTotals } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { computed, ref, triggerRef, watch } from 'vue';

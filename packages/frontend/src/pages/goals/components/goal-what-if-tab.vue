@@ -7,7 +7,7 @@ import { Slider } from '@/components/lib/ui/slider';
 import { useFormatCurrency } from '@/composable';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { cn } from '@/lib/utils';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { FULL_SHARE, accountGoalValue, etaDate, roundShare } from '@bt/shared/goals/goal-math';
 import type { GoalModel, GoalProgress, RecordId } from '@bt/shared/types';
 import { parseISO } from 'date-fns';

@@ -5,7 +5,7 @@ import { AI_ALLOWANCE_TEXT_CLASS, useAiAllowance } from '@/composable/use-ai-all
 import { useIsAiUsageExitPage } from '@/composable/use-close-dialog-when';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { CalendarIcon, PlugIcon, SparklesIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';

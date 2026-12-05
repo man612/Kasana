@@ -19,7 +19,7 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useAccountAccess } from '@/composable/use-account-access';
 import { useCopyInviteLink } from '@/composable/use-copy-invite-link';
 import { ApiErrorResponseError } from '@/js/errors';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import {
   type AccountModel,
   RESOURCE_TYPES,

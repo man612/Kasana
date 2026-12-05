@@ -9,7 +9,7 @@ import { useFormatCurrency } from '@/composable';
 import { usePortfolioBalances } from '@/composable/data-queries/portfolio-balances';
 import { useExchangeCurrency } from '@/composable/data-queries/portfolio-transfers';
 import { useFormValidation } from '@/composable/form-validator';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import type { CurrencyModel, PortfolioModel, UserCurrencyModel } from '@bt/shared/types';
 import { format as formatDate } from 'date-fns';
 import { minValue, required } from '@vuelidate/validators';

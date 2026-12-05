@@ -2,7 +2,7 @@ import type { LoanApi } from '@/api/loans';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import { captureException } from '@/lib/sentry';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_STATUSES } from '@bt/shared/types';
 import { useQueryClient } from '@tanstack/vue-query';
 import { ref } from 'vue';

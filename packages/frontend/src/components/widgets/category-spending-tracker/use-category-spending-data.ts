@@ -1,6 +1,6 @@
 import { getMonthlySpendingsByCategoriesByType, getSpendingsByCategoriesByType } from '@/api';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import { useRootStore } from '@/stores';
+import { useRootStore } from '@/stores/root';
 import { type RecordId } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';

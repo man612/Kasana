@@ -19,7 +19,9 @@ import { identifyUser, resetUser, startSessionRecording, trackAnalyticsEvent } f
 import { collectPersistedQueryGarbage, resetQueryCaches } from '@/lib/query-persister';
 import { captureException, clearSentryUser, setSentryUser } from '@/lib/sentry';
 import { ROUTES_NAMES, router } from '@/routes';
-import { useCategoriesStore, useCurrenciesStore, useUserStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useCurrenciesStore } from '@/stores/currencies';
+import { useUserStore } from '@/stores/user';
 import { API_ERROR_CODES, OAUTH_PROVIDER, USER_ROLES, UserInfoResponse } from '@bt/shared/types';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';

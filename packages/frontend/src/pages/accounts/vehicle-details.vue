@@ -343,7 +343,8 @@ import OverrideHistoryCard from '@/pages/accounts/components/vehicle-details/ove
 import VehicleAmount from '@/pages/accounts/components/vehicle-details/vehicle-amount.vue';
 import { buildDepreciationTimeline, getSalvageFloorValue } from '@/pages/accounts/utils/depreciation-math';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore, useCurrenciesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { DEPRECIATION_PRESET } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { ArrowDownRightIcon, ArrowUpRightIcon, CarIcon, Trash2Icon, TrendingDownIcon } from '@lucide/vue';

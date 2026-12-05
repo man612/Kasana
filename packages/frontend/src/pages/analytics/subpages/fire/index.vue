@@ -194,7 +194,7 @@ import { cn } from '@/lib/utils';
 import { useDashboardLayout } from '@/pages/dashboard/composables/use-dashboard-layout';
 import { ANALYTICS_HEADER_ACTIONS_ID } from '@/pages/analytics/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { FEATURES, type FireSettings } from '@bt/shared/types';
 import { ChevronDownIcon, LayoutDashboardIcon, XIcon } from '@lucide/vue';
 import { useDebounceFn, useLocalStorage } from '@vueuse/core';

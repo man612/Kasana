@@ -32,7 +32,7 @@ import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import { useDateLocale } from '@/composable/use-date-locale';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import * as d3 from 'd3';
 import { useResizeObserver } from '@vueuse/core';
 import { storeToRefs } from 'pinia';

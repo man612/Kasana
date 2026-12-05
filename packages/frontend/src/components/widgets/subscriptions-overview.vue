@@ -21,7 +21,8 @@ import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useCurrenciesStore, useRootStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
+import { useRootStore } from '@/stores/root';
 import {
   type SubscriptionDueStatus,
   getSubscriptionDueStatus,

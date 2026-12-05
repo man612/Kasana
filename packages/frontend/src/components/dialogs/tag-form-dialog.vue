@@ -134,7 +134,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/lib/ui/ta
 import { useNotificationCenter } from '@/components/notification-center';
 import { useFormatCurrency } from '@/composable';
 import { ApiErrorResponseError } from '@/js/errors';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import {
   TAG_REMINDER_FREQUENCIES,
   TAG_REMINDER_TYPES,

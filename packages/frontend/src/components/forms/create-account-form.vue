@@ -23,7 +23,7 @@ import { NotificationType, useNotificationCenter } from '@/components/notificati
 import { useFormValidation } from '@/composable/form-validator';
 import * as validators from '@/js/helpers/validators';
 import { trackAnalyticsEvent } from '@/lib/posthog';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { ACCOUNT_CATEGORIES, isDedicatedFlowAccountCategory, type AccountModel } from '@bt/shared/types';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';

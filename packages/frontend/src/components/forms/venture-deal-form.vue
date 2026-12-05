@@ -12,7 +12,7 @@ import { fractionToPercentInput, isPercentInputValid, percentInputToFraction } f
 import { isPositiveDecimal } from '@/common/utils/validators';
 import { useCreateVentureDeal, useUpdateVentureDeal } from '@/composable/data-queries/venture/deals';
 import { useVenturePlatforms } from '@/composable/data-queries/venture/platforms';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { VENTURE_SPV_SUBTYPE, type VentureDealModel, type VenturePlatformModel } from '@bt/shared/types';
 import { format } from 'date-fns';
 import { computed, reactive, watch } from 'vue';

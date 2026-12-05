@@ -60,7 +60,7 @@ import InputField from '@/components/fields/input-field.vue';
 import { Switch } from '@/components/lib/ui/switch';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import {
   UNREALIZED_LOSS_ALERT_DEFAULTS,
   UNREALIZED_LOSS_ALERT_LIMITS,

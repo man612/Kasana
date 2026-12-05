@@ -11,7 +11,7 @@ import {
 } from '@/composable/use-projected-balance';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { CalendarClockIcon } from '@lucide/vue';
 import { useElementVisibility, useScroll } from '@vueuse/core';
 import { storeToRefs } from 'pinia';

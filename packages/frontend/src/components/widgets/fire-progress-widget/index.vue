@@ -14,7 +14,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { formatDuration } from '@/js/helpers/format-duration';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { FEATURES } from '@bt/shared/types';
 import { ArrowUpRightIcon, CheckIcon, FlameIcon, LockIcon, TargetIcon, TriangleAlertIcon } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';

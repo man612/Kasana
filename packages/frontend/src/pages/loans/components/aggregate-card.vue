@@ -60,7 +60,7 @@ import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { useFormatCurrency } from '@/composable/formatters';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { cn } from '@/lib/utils';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { compareAsc, parseISO } from 'date-fns';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';

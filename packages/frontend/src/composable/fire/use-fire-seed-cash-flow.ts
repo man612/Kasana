@@ -1,6 +1,6 @@
 import { getCashFlow } from '@/api/stats';
 import { QUERY_CACHE_STALE_TIME, VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { useQuery } from '@tanstack/vue-query';
 import { format } from 'date-fns';
 import { storeToRefs } from 'pinia';

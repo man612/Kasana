@@ -7,7 +7,7 @@ import { QUERY_CACHE_STALE_TIME, VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { useFormatCurrency } from '@/composable';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { cn } from '@/lib/utils';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { TRACKER_LIMIT_KINDS, type TrackerModel, type TrackerStatsResponse } from '@bt/shared/types';
 import { BarChart3Icon, TriangleAlertIcon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';

@@ -138,7 +138,7 @@ import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { formatExchangeRateDisplay } from './currency-row/format-exchange-rate-display';
 import { Collapsible, CollapsibleContent } from '@/components/lib/ui/collapsible';
 import { cn } from '@/lib/utils';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { useQueryClient } from '@tanstack/vue-query';
 import { ChevronDownIcon, CoinsIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

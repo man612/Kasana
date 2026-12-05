@@ -263,7 +263,7 @@ import { trackAnalyticsEvent } from '@/lib/posthog';
 import { captureException } from '@/lib/sentry';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { EXTERNAL_URLS } from '@bt/shared/const/external-urls';
 import { API_ERROR_CODES, BILLING_CYCLES, type BillingCycle, type BillingTier } from '@bt/shared/types';
 import { CheckIcon, ClockIcon, LoaderCircleIcon } from '@lucide/vue';

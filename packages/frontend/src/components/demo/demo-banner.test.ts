@@ -1,6 +1,7 @@
 import { DEMO_SESSION_EXPIRED_REASON } from '@/common/const';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAuthStore, useUserStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
+import { useUserStore } from '@/stores/user';
 import { DEMO_EXPIRY_HOURS } from '@bt/shared/const/demo';
 import { UserInfoResponse, type RecordId } from '@bt/shared/types';
 import { createTestingPinia } from '@pinia/testing';

@@ -157,7 +157,7 @@ import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { useChartColors } from '@/composable/charts/chart-colors';
 import { useAnimatedNumber } from '@/composable/use-animated-number';
 import type { Period } from '@/composable/use-period-navigation';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { useElementSize, useLocalStorage } from '@vueuse/core';
 import { ChevronDownIcon, SlidersHorizontalIcon } from '@lucide/vue';

@@ -336,3 +336,37 @@ warnings, plus third-party annotation warnings; these were also present
 in the #105 baseline build log (42 circular warnings). Do not suppress
 them: measure and resolve dependency cycles and bundle ownership as a
 separate performance gate. No production deployment or dependency changes.
+
+## Store import ownership after #106
+
+Baseline [ab1170e](https://github.com/man612/Kasana/tree/ab1170e956f6243903c797de092da6006ee07228)
+contains merged #106. Its main push CI and Docs succeeded. The #106 candidate
+build emitted 42 circular chunk re-export warnings, all naming
+src/stores/index.ts and the actual owning store (auth, root, onboarding or
+tags). Remove the eight-store re-export entry point and use direct imports
+throughout the frontend. Preserve all store definitions and call sites.
+Local comparison of every changed source path against the original tree
+verified 207 import declarations with 281 bindings, 206 files whose only
+changes are import declarations, four test files with explicit mock-boundary
+adjustments, and one removed barrel (211 source paths total). The four mock
+files preserve the existing mock factories, including the real user store in
+the auth suite. No production logic, API, template, style or finance changes.
+Oxlint now rejects the two old alias entry points; an isolated negative
+fixture produced the expected restricted-import error, and the full lint
+passed on 2,001 files with zero warnings/errors. Whole frontend vue-tsc and
+53 targeted cases passed (auth, demo, AI feature access, transaction
+templating and balance adjustment). This does not prove the absence of all
+cycles; the specific Rollup warnings must be remeasured from a complete build.
+
+Baseline largest JS chunk was 830.20 kB minified / 255.57 kB gzip; Sentry's
+dynamic chunk was 449.85 kB / 149.63 kB gzip. Source-map original source
+lengths suggest the largest initial chunk contains mixed application code
+and framework dependencies; these are not minified contribution measurements.
+Sentry is already conditionally imported when a DSN exists. Do not disable
+telemetry or change vendor chunk placement merely to lower a size warning.
+Build graph, initial transfer and lazy chunk costs need separate evaluation.
+The first local build was interrupted when the remote session disconnected;
+the working tree survived intact. Repeat sequentially, not concurrently
+with vue-tsc. No deployment or live data used.
+
+Sequential build retry transformed 8,018 modules, emitted zero of the 42 baseline circular re-export warnings, but retained the preexisting index -> lucide-icons -> index cycle and two third-party VueUse annotation warnings. Rendering subsequently exhausted the default Node heap (fatal JavaScript heap out of memory); no completed bundle or final size comparison is claimed. CI frontend jobs already allocate 4 GiB. Publish as draft for full CI rather than repeat heavy local builds after the remote interruption. All 53 targeted tests, frontend typecheck, full lint, negative lint fixture and exact import-only comparison passed. The large-bundle and Lucide cycle findings remain open.

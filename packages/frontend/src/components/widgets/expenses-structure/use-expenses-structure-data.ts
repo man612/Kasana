@@ -5,7 +5,7 @@ import { getLevelCategoryIds } from '@/common/utils/category-tree';
 import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { calculatePercentageDifference } from '@/js/helpers';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import {
   differenceInDays,

@@ -2,7 +2,7 @@
 import { VERBOSE_PAYMENT_TYPES } from '@/common/const';
 import PaymentMethodDialog from '@/components/fields/payment-method-dialog.vue';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import type { AccountModel, PAYMENT_TYPES } from '@bt/shared/types';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';

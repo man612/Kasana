@@ -18,7 +18,7 @@ const { gated, userStore, invalidateQueries, addErrorNotification, captureExcept
   };
 });
 
-vi.mock('@/stores', () => ({ useUserStore: () => userStore }));
+vi.mock('@/stores/user', () => ({ useUserStore: () => userStore }));
 vi.mock('@tanstack/vue-query', () => ({ useQueryClient: () => ({ invalidateQueries }) }));
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),

@@ -6,7 +6,7 @@ import Button from '@/components/lib/ui/button/Button.vue';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { usePrioritizedCurrencies } from '@/composable/data-queries/prioritized-currencies';
 import { useCurrencyName } from '@/composable/formatters';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import type { AccountModel, CurrencyModel, SubscriptionMatchingRule } from '@bt/shared/types';
 import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { PlusIcon, Trash2Icon } from '@lucide/vue';

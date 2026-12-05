@@ -117,7 +117,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/pop
 import { Switch } from '@/components/lib/ui/switch';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useWidgetConfigFlag } from '@/components/widgets/use-include-planned-config';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import type { TagModel } from '@bt/shared/types';
 import { ArrowLeftIcon, ChevronRightIcon, SettingsIcon } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';

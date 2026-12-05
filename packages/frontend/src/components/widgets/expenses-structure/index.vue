@@ -147,7 +147,7 @@ import { useIncludePlannedConfig, useWidgetConfigFlag } from '@/components/widge
 import { useFormatCurrency } from '@/composable';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { ArrowUpRightIcon, ChartPieIcon, ChevronLeftIcon, ListIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';

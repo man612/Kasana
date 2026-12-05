@@ -132,7 +132,7 @@ import { useFormatCurrency } from '@/composable';
 import { assignSiblingColors } from '@/composable/charts/assign-sibling-colors';
 import { type Period, getPrevPeriod } from '@/composable/use-period-navigation';
 import { cn } from '@/lib/utils';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { ArrowDownIcon, ArrowUpIcon, MinusIcon } from '@lucide/vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { useElementBounding, useSessionStorage } from '@vueuse/core';

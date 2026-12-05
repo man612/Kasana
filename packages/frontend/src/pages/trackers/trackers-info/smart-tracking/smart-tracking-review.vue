@@ -9,7 +9,8 @@ import { NotificationType, useNotificationCenter } from '@/components/notificati
 import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { formatUIAmount } from '@/js/helpers';
 import { cn } from '@/lib/utils';
-import { useAccountsStore, useCategoriesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import {
   type TrackerModel,
   type ResolveTrackerSuggestionsBody,

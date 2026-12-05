@@ -86,7 +86,7 @@
 import HintIcon from '@/components/common/hint-icon.vue';
 import { useCreatePayee, useUpdatePayee } from '@/composable/data-queries/payees';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import type { FormattedCategory } from '@/common/types';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import CategorySelectField from '@/components/fields/category-select-field.vue';

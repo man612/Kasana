@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import TagIcon from '@/components/common/icons/tag-icon.vue';
 import { cn } from '@/lib/utils';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { EmbeddedCategoryModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';

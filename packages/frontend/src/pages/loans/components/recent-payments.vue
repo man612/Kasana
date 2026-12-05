@@ -97,7 +97,7 @@ import TransactionDetailsModal from '@/components/transactions-list/transaction-
 import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { captureException } from '@/lib/sentry';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
 import { Loader2Icon } from '@lucide/vue';
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';

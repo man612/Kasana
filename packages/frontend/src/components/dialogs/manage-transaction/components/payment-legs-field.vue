@@ -8,7 +8,7 @@ import FormattedAmountField from '@/components/fields/formatted-amount-field.vue
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { formatUIAmount } from '@/js/helpers';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { type AccountModel, MAX_PAYMENT_LEGS, type TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
 import { InfoIcon, Link2OffIcon, LinkIcon, LockIcon, PlusIcon, XIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

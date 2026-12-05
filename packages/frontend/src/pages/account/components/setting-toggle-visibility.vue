@@ -3,7 +3,7 @@ import { Switch } from '@/components/lib/ui/switch';
 import HintIcon from '@/components/common/hint-icon.vue';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useAccountAccess } from '@/composable/use-account-access';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { AccountModel } from '@bt/shared/types';
 import { debounce } from 'lodash-es';
 import { reactive, toRef, watch, watchEffect } from 'vue';

@@ -271,7 +271,7 @@ import { ROUTES_NAMES } from '@/routes/constants';
 import type { PayeeSortBy, PayeeSortDir } from '@/api/payees';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import { cn } from '@/lib/utils';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import type { RecordId } from '@bt/shared/types';
 import { ArrowDownIcon, ArrowUpIcon, PackageOpenIcon } from '@lucide/vue';
 import { useElementSize, useLocalStorage } from '@vueuse/core';

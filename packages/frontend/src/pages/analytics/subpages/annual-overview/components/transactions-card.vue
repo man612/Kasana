@@ -40,7 +40,7 @@ import { type PillTabItem, PillTabs } from '@/components/lib/ui/pill-tabs';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import TransactionsList from '@/components/transactions-list/transactions-list.vue';
 import { type Period } from '@/composable/use-period-navigation';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD } from '@bt/shared/types';
 import { Loader2Icon } from '@lucide/vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';

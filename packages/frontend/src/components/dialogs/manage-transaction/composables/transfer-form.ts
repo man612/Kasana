@@ -1,5 +1,6 @@
 import { OUT_OF_WALLET_ACCOUNT_MOCK } from '@/common/const';
-import { useAccountsStore, useCurrenciesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { Ref, computed, watch } from 'vue';

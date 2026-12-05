@@ -8,7 +8,7 @@ import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { formatUIAmount } from '@/js/helpers';
 import { cn } from '@/lib/utils';
 import { useDateLocale } from '@/composable/use-date-locale';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { type RecordId, TRANSACTION_TYPES, type TrackerPendingSuggestion } from '@bt/shared/types';
 import { useMutation } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';

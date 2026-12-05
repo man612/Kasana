@@ -1,5 +1,7 @@
 import { getOAuthAuthorizeUrl } from '@/api/mcp';
-import { useAuthStore, useCurrenciesStore, useUserStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
+import { useCurrenciesStore } from '@/stores/currencies';
+import { useUserStore } from '@/stores/user';
 import { storeToRefs } from 'pinia';
 import { NavigationGuard } from 'vue-router';
 

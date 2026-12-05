@@ -29,7 +29,7 @@ import { ApiErrorResponseError, isNotFoundError } from '@/js/errors';
 import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import {
   SUBSCRIPTION_PERIOD_STATUSES,
   SUBSCRIPTION_TYPES,

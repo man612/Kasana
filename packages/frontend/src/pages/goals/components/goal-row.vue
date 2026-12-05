@@ -3,7 +3,7 @@ import { useFormatCurrency } from '@/composable';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { FULL_SHARE } from '@bt/shared/goals/goal-math';
 import type { GoalModel } from '@bt/shared/types';
 import { compact } from 'lodash-es';

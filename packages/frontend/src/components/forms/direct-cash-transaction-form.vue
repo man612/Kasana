@@ -23,7 +23,8 @@ import {
 import { usePortfolioCurrencySorting } from '@/composable/data-queries/use-portfolio-currency-sorting';
 import { useFormValidation } from '@/composable/form-validator';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
-import { useAccountsStore, useCurrenciesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCurrenciesStore } from '@/stores/currencies';
 import type { AccountModel, PortfolioModel, TransactionModel, UserCurrencyModel } from '@bt/shared/types';
 import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { ArrowDownIcon, ArrowUpIcon, X } from '@lucide/vue';

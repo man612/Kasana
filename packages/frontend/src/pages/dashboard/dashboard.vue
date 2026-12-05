@@ -75,7 +75,7 @@ import PageWrapper from '@/components/common/page-wrapper.vue';
 import DashboardOnboarding from '@/components/widgets/dashboard-onboarding.vue';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { getPayPeriod } from '@/composable/use-period-navigation';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { useIsFetching } from '@tanstack/vue-query';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { isSameDay, isValid, parseISO } from 'date-fns';

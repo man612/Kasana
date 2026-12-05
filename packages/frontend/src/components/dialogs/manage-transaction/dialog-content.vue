@@ -36,7 +36,11 @@ import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-br
 import { formatUIAmount } from '@/js/helpers';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore, useCategoriesStore, useCurrenciesStore, useTagsStore, useUserStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useCurrenciesStore } from '@/stores/currencies';
+import { useTagsStore } from '@/stores/tags';
+import { useUserStore } from '@/stores/user';
 import {
   isDedicatedFlowAccountCategory,
   isTwoLegTransfer,

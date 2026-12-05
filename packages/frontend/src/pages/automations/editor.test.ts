@@ -4,7 +4,7 @@ import * as payeesApi from '@/api/payees';
 import * as automationsApi from '@/api/transaction-automations';
 import CategorySelectField from '@/components/fields/category-select-field.vue';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import { TRANSACTION_TYPES, type TransactionAutomationModel } from '@bt/shared/types';
 import { createTestingPinia } from '@pinia/testing';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';

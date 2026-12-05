@@ -1,5 +1,5 @@
 import { useAiSettings } from '@/composable/data-queries/ai-settings';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { type AI_FEATURE, getAiFeatureEntitlement } from '@bt/shared/types';
 import { computed } from 'vue';
 

@@ -7,7 +7,7 @@ import TagSelectField from '@/components/fields/tag-select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import {
   AUTOMATION_LIMITS,

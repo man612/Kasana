@@ -19,7 +19,7 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useTrackerAccess } from '@/composable/use-tracker-access';
 import { useCopyInviteLink } from '@/composable/use-copy-invite-link';
 import { ApiErrorResponseError } from '@/js/errors';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import {
   type TrackerModel,
   RESOURCE_TYPES,

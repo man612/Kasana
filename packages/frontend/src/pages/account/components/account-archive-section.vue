@@ -4,7 +4,7 @@ import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.v
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { Button } from '@/components/lib/ui/button';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_STATUSES, AccountModel } from '@bt/shared/types';
 import { ArchiveIcon, ArchiveRestoreIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';

@@ -5,7 +5,7 @@ import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { useInvalidatingMutation } from '@/composable/data-queries/use-invalidating-mutation';
 import { TRASH_INVALIDATE_KEYS, TRASH_INVALIDATE_ON_SETTLE_KEYS } from '@/composable/use-notify-trashed';
 import { formatUIAmount } from '@/js/helpers';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import {
   TRANSACTION_TRANSFER_NATURE,
   TRANSACTION_TYPES,

@@ -1,5 +1,5 @@
 import { ROUTES_NAMES } from '@/routes';
-import { useAuthStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
 import { useRouter } from 'vue-router';
 
 export const useLogout = () => {

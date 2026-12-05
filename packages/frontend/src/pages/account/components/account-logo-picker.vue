@@ -4,7 +4,7 @@ import EntityLogoPicker from '@/components/common/entity-logo-picker.vue';
 import { toLogoPayload } from '@/components/common/logo-selection';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import type { EntityLogoPayload } from '@bt/shared/types';
 import { PencilIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

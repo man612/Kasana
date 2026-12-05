@@ -270,7 +270,9 @@ import {
   isAccountScopedPaymentRow,
 } from '@/components/dialogs/manage-transaction/utils/payment-legs';
 import { formatUIAmount } from '@/js/helpers';
-import { useAccountsStore, useCategoriesStore, useUserStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useUserStore } from '@/stores/user';
 import {
   isTwoLegTransfer,
   ACCOUNT_CATEGORIES,

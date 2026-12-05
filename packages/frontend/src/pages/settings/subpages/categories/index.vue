@@ -213,7 +213,7 @@ import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { ApiErrorResponseError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { buildCategoriesObjectGraph, findFormattedCategoryById } from '@/stores/categories/helpers';
 import {
   CATEGORY_ORDER_ROOT_KEY,

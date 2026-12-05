@@ -17,7 +17,7 @@ import { useDeleteLoan, useLoanById } from '@/composable/data-queries/loans';
 import { isApiErrorWithCode } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_STATUSES, API_ERROR_CODES } from '@bt/shared/types';
 import { useQueryClient } from '@tanstack/vue-query';
 import {

@@ -5,7 +5,7 @@ import InputField from '@/components/fields/input-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { useShareInvitationDialog } from '@/composable/use-share-invitation-dialog';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { type TrackerModel, RESOURCE_TYPES } from '@bt/shared/types';
 import { useVModel } from '@vueuse/core';
 import { storeToRefs } from 'pinia';

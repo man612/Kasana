@@ -2,7 +2,7 @@
 import FieldLabel from '@/components/fields/components/field-label.vue';
 import * as Select from '@/components/lib/ui/select';
 import { useCurrencyName } from '@/composable';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 

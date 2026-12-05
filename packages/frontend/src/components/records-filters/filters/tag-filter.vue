@@ -89,7 +89,7 @@
 import TagIcon from '@/components/common/icons/tag-icon.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
 import * as Combobox from '@/components/lib/ui/combobox';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import { BLANK_FILTER_VALUE, type RecordId } from '@bt/shared/types';
 import { sameTagSelection } from '@/components/fields/utils/tag-selection';
 import { CheckIcon, ChevronDown, CircleDashedIcon, SearchIcon, XIcon } from '@lucide/vue';

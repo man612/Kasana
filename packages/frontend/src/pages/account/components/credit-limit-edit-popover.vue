@@ -6,7 +6,7 @@ import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useFormValidation } from '@/composable';
 import * as validators from '@/js/helpers/validators';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { AccountModel } from '@bt/shared/types';
 import { PencilIcon } from '@lucide/vue';
 import { ref, watch } from 'vue';
