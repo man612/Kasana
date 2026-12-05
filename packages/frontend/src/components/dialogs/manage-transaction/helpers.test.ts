@@ -32,6 +32,7 @@ import {
   getUnlistedCategoryIds,
   isConnectedAccount,
   isTxEditableAsManual,
+  isTransactionSourceAmountDisabled,
   prepopulateForm,
   resolveFormIsPlanned,
   resolveOriginalCurrencyPair,
@@ -727,5 +728,47 @@ describe('transaction submit missing-field hint', () => {
     expect(missing(form({ paymentLegs: [{ account: null, amount: 5 }] }), true, true)).toBe(true);
     expect(missing(form({ paymentLegs: [{ account: ACCOUNTS[1]!, amount: null }] }), true, true)).toBe(true);
     expect(missing(form({ paymentLegs: [{ account: ACCOUNTS[1]!, amount: 5 }] }), true, true)).toBe(false);
+  });
+});
+
+describe('source amount field permission', () => {
+  const disabled = (overrides: Partial<Parameters<typeof isTransactionSourceAmountDisabled>[0]> = {}) =>
+    isTransactionSourceAmountDisabled({
+      isEditableAsManual: true,
+      isTransferTx: false,
+      transactionType: TRANSACTION_TYPES.expense,
+      sourceAccountId: ACCOUNTS[0]!.id,
+      hasLinkedTransaction: false,
+      ...overrides,
+    });
+  it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+    'protects a synced standalone %s amount',
+    (transactionType) => {
+      expect(disabled({ isEditableAsManual: false, transactionType })).toBe(true);
+      expect(disabled({ transactionType })).toBe(false);
+    },
+  );
+  it('protects the original bank expense side but permits a new manual source for a bank income', () => {
+    expect(disabled({ isEditableAsManual: false, isTransferTx: true })).toBe(true);
+    expect(disabled({ isEditableAsManual: false, isTransferTx: true, transactionType: TRANSACTION_TYPES.income })).toBe(
+      false,
+    );
+  });
+  it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+    'locks the original amount once a %s counterpart is selected',
+    (transactionType) => {
+      expect(disabled({ isTransferTx: true, hasLinkedTransaction: true, transactionType })).toBe(true);
+      expect(disabled({ isTransferTx: true, hasLinkedTransaction: false, transactionType })).toBe(false);
+    },
+  );
+  it('locks the synthetic out-of-wallet source without locking ordinary manual sources', () => {
+    expect(disabled({ isTransferTx: true, sourceAccountId: OUT_OF_WALLET_ACCOUNT_MOCK.id })).toBe(true);
+    expect(disabled({ isTransferTx: true })).toBe(false);
+  });
+  it('allows manual editing of a planned external transaction through the existing editability policy', () => {
+    const tx = buildSystemExpenseTransaction({ isPlanned: true, accountType: ACCOUNT_TYPES.monobank });
+    expect(disabled({ isEditableAsManual: isTxEditableAsManual({ transaction: tx, isRecordExternal: true }) })).toBe(
+      false,
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { TRANSACTION_TYPES } from '@bt/shared/types';
+import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES, type RecordId } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 import Balances from '@models/balances.model';
 import Currencies from '@models/currencies.model';
@@ -512,7 +512,92 @@ describe('Balances service', () => {
       const updatedHistory = helpers.extractResponse(await callGetBalanceHistory(accountData.id));
       expect(updatedHistory[0].amount).toBe(initialBalance - expenseAmount);
     });
-    it.todo('creation transfer transactions');
-    it.todo('updating expense/income => transfer => expense/income');
+
+    async function expectAccountBalance(accountId: RecordId, expected: number) {
+      const account = await helpers.getAccount({ id: accountId, raw: true });
+      expect(Number(account.currentBalance)).toBe(expected);
+      const history: Balances[] = await callGetBalanceHistory(accountId, true);
+      expect(history.length).toBeGreaterThan(0);
+      expect(Number(history.at(-1)!.amount)).toBe(expected);
+    }
+
+    it('moves a same-currency transfer between accounts without changing their combined balance', async () => {
+      const { accountData: source } = await buildAccount({ accountInitialBalance: 1000 });
+      const { accountData: target } = await buildAccount({ accountInitialBalance: 500 });
+      const [expense, income] = await helpers.createTransaction({
+        payload: helpers.buildTransactionPayload({
+          accountId: source.id,
+          transactionType: TRANSACTION_TYPES.expense,
+          amount: 125,
+          transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+          destinationAccountId: target.id,
+          destinationAmount: 125,
+        }),
+        raw: true,
+      });
+      expect(expense).toMatchObject({ accountId: source.id, transactionType: TRANSACTION_TYPES.expense });
+      expect(income).toMatchObject({
+        accountId: target.id,
+        transactionType: TRANSACTION_TYPES.income,
+        transferId: expense.transferId,
+      });
+      expect(expense.transferId).toBeTruthy();
+      expect(Number(expense.amount)).toBe(125);
+      expect(Number(income!.amount)).toBe(125);
+      await expectAccountBalance(source.id, 875);
+      await expectAccountBalance(target.id, 625);
+    });
+
+    it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+      'maintains account balances and history when converting %s to a transfer and back',
+      async (direction) => {
+        const { accountData: primary } = await buildAccount({ accountInitialBalance: 1000 });
+        const { accountData: counterpart } = await buildAccount({ accountInitialBalance: 500 });
+        const isExpense = direction === TRANSACTION_TYPES.expense;
+        const expectedPrimary = isExpense ? 900 : 1100;
+        const expectedCounterpart = isExpense ? 600 : 400;
+        const [original] = await helpers.createTransaction({
+          payload: helpers.buildTransactionPayload({ accountId: primary.id, transactionType: direction, amount: 100 }),
+          raw: true,
+        });
+        await expectAccountBalance(primary.id, expectedPrimary);
+        await expectAccountBalance(counterpart.id, 500);
+        const [linked, opposite] = await helpers.updateTransaction({
+          id: original.id,
+          payload: {
+            transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+            destinationAccountId: counterpart.id,
+            destinationAmount: 100,
+          },
+          raw: true,
+        });
+        expect(linked.id).toBe(original.id);
+        expect(linked.transferId).toBeTruthy();
+        expect(opposite).toMatchObject({
+          accountId: counterpart.id,
+          transferId: linked.transferId,
+          transactionType: isExpense ? TRANSACTION_TYPES.income : TRANSACTION_TYPES.expense,
+        });
+        expect(Number(linked.amount)).toBe(100);
+        expect(Number(opposite!.amount)).toBe(100);
+        await expectAccountBalance(primary.id, expectedPrimary);
+        await expectAccountBalance(counterpart.id, expectedCounterpart);
+
+        const result = await helpers.updateTransaction({
+          id: original.id,
+          payload: { transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer },
+        });
+        expect(result.statusCode).toBe(200);
+        const rows = await helpers.getTransactionsByIds({ ids: [original.id, opposite!.id], raw: true });
+        expect(rows).toHaveLength(2);
+        for (const row of rows!) {
+          expect(row.transferId).toBeNull();
+          expect(row.transferNature).toBe(TRANSACTION_TRANSFER_NATURE.not_transfer);
+          expect(Number(row.amount)).toBe(100);
+        }
+        await expectAccountBalance(primary.id, expectedPrimary);
+        await expectAccountBalance(counterpart.id, expectedCounterpart);
+      },
+    );
   });
 });
