@@ -857,3 +857,6 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+
+G2.2a fixture correction: da50d34 Actions 47564997771 failed backend typecheck (job 145814772568, TS2322: mock transactionId string is not the branded RecordId); backend unit job 145814772656 was cancelled, not a test result. Correct the fixture via the canonical generateRandomRecordId helper and derive the Jest mock signature from the actual lookup adapter parameter type. Keep all six cases and their query assertions; no production changes. Fresh exact-head typecheck, unit execution and complete CI required.

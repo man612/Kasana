@@ -1,7 +1,8 @@
 import { BLANK_FILTER_VALUE, FILTER_OPERATION, TRANSACTION_TRANSFER_NATURE } from '@bt/shared/types';
+import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { Money } from '@common/types/money';
 import { describe, expect, it, jest } from '@jest/globals';
-import { type FindOptions, Op } from 'sequelize';
+import { Op } from 'sequelize';
 
 import { buildFindWithFiltersWhere, type FindWithFiltersWhereOptions } from './find-with-filters-where';
 
@@ -13,7 +14,8 @@ const baseFilters: FindWithFiltersWhereOptions = {
 const id = '11111111-1111-4111-8111-111111111111';
 const sql = (value: unknown) => (value as { val: string }).val;
 const and = (value: unknown) => (value as { [Op.and]: unknown[] })[Op.and];
-const lookup = () => jest.fn<(options: FindOptions) => Promise<{ transactionId: string }[]>>().mockResolvedValue([]);
+type ReadLookup = Parameters<typeof buildFindWithFiltersWhere>[0]['lookups']['findSplits'];
+const lookup = () => jest.fn<ReadLookup>().mockResolvedValue([]);
 const setup = () => ({ findSplits: lookup(), findTrackers: lookup(), findTags: lookup() });
 
 describe('findWithFilters where assembly', () => {
@@ -34,19 +36,23 @@ describe('findWithFilters where assembly', () => {
   it('retains creator-scoped split lookup, deduplication, and sequential junction queries with independent OR branches', async () => {
     const lookups = setup();
     const order: string[] = [];
+    const splitId = generateRandomRecordId();
+    const includedId = generateRandomRecordId();
+    const excludedId = generateRandomRecordId();
+    const tagExcludedId = generateRandomRecordId();
     lookups.findSplits.mockImplementation(async () => {
       order.push('splits');
-      return [{ transactionId: 'split1' }, { transactionId: 'split1' }];
+      return [{ transactionId: splitId }, { transactionId: splitId }];
     });
     lookups.findTrackers.mockImplementation(async (options) => {
       const where = options.where as { trackerId: { [Op.in]: string[] } };
       const included = where.trackerId[Op.in][0] === 'tracker-in';
       order.push(included ? 'tracker-in' : 'tracker-out');
-      return included ? [{ transactionId: 'tx1' }] : [{ transactionId: 'tx2' }];
+      return included ? [{ transactionId: includedId }] : [{ transactionId: excludedId }];
     });
     lookups.findTags.mockImplementation(async () => {
       order.push('tag-out');
-      return [{ transactionId: 'tx2' }, { transactionId: 'tx3' }];
+      return [{ transactionId: excludedId }, { transactionId: tagExcludedId }];
     });
     const result = await buildFindWithFiltersWhere({
       filters: {
@@ -84,7 +90,7 @@ describe('findWithFilters where assembly', () => {
     });
     expect(result.whereClause).toEqual({
       userId: 7,
-      [Op.or]: [{ categoryId: { [Op.in]: ['cat1'] } }, { id: { [Op.in]: ['split1'] } }],
+      [Op.or]: [{ categoryId: { [Op.in]: ['cat1'] } }, { id: { [Op.in]: [splitId] } }],
       [Op.and]: [
         { [Op.or]: [{ transferNature: { [Op.ne]: TRANSACTION_TRANSFER_NATURE.not_transfer } }, { refundLinked: true }] },
         { [Op.or]: [{ payeeId: null }, { payeeId: { [Op.in]: ['payee1'] } }] },
@@ -95,7 +101,7 @@ describe('findWithFilters where assembly', () => {
       accountId: { [Op.in]: ['acc1'], [Op.notIn]: ['acc2'] },
       amount: { [Op.gte]: 0 },
       refAmount: { [Op.lte]: 1235 },
-      id: { [Op.in]: ['tx1'], [Op.notIn]: ['tx2', 'tx3'] },
+      id: { [Op.in]: [includedId], [Op.notIn]: [excludedId, tagExcludedId] },
       note: { [Op.or]: [{ [Op.iLike]: '%kopi%' }] },
     });
     const conditions = and(result.whereClause);
