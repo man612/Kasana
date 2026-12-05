@@ -1486,6 +1486,91 @@ describe('useImportExportStore – resolve-step extraction cache', () => {
     expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1);
   });
 
+  it('refreshes source lists and prunes only stale mappings while preserving live decisions', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.columnMapping.category = { option: CategoryOptionValue.mapDataSourceColumn, columnName: 'category' };
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    store.accountMapping = { Checking: { action: 'skip' }, Old: { action: 'create-new', currentBalance: null } };
+    store.categoryMapping = { Food: { action: 'link-existing', categoryId: 'cat-1' }, Old: { action: 'create-new' } };
+    store.tagMapping = { food: { action: 'skip' }, old: { action: 'create-new' } };
+
+    mockExtractUniqueValuesApi.mockResolvedValueOnce({
+      sourceAccounts: [{ name: 'Checking', currency: 'IDR' }],
+      sourceCategories: ['Food', 'Travel'],
+      sourceTags: ['food', 'work'],
+      currencyMismatchWarning: 'fixture warning',
+    });
+
+    await store.extractUniqueValues();
+
+    expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Checking', currency: 'IDR' }]);
+    expect(store.uniqueCategoriesInCSV).toEqual(['Food', 'Travel']);
+    expect(store.uniqueTagsInCSV).toEqual(['food', 'work']);
+    expect(store.accountMapping).toEqual({ Checking: { action: 'skip' } });
+    expect(store.categoryMapping).toEqual({ Food: { action: 'link-existing', categoryId: 'cat-1' } });
+    expect(store.tagMapping).toEqual({ food: { action: 'skip' } });
+    expect(store.currencyMismatchWarning).toBe('fixture warning');
+    expect(store.extractError).toBeNull();
+    expect(store.isExtracting).toBe(false);
+  });
+
+  it('retains inactive category choices but prunes stale accounts and tags on extraction', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.categoryMapping = { Old: { action: 'create-new' } };
+    store.accountMapping = { Old: { action: 'skip' } };
+    store.tagMapping = { old: { action: 'skip' } };
+    store.currencyMismatchWarning = 'old warning';
+
+    await store.extractUniqueValues();
+
+    expect(store.categoryMapping).toEqual({ Old: { action: 'create-new' } });
+    expect(store.accountMapping).toEqual({});
+    expect(store.tagMapping).toEqual({});
+    expect(store.currencyMismatchWarning).toBeNull();
+  });
+
+  it('keeps a failed extraction retryable and blocks account resolution until a successful retry', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    mockExtractUniqueValuesApi.mockRejectedValueOnce(new Error('temporary failure'));
+
+    await store.prepareResolveStep();
+
+    expect(store.extractError).not.toBeNull();
+    expect(store.isExtracting).toBe(false);
+    expect(store.isResolveAccountsStepValid).toBe(false);
+    expect(store.currentStepKey).toBe('upload');
+    expect(mockExecuteImportApi).not.toHaveBeenCalled();
+
+    await store.prepareResolveStep();
+
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+    expect(store.extractError).toBeNull();
+    expect(store.isResolveAccountsStepValid).toBe(true);
+    expect(store.accountMapping.Checking).toEqual({ action: 'create-new', currentBalance: null });
+  });
+
+  it('resets extraction state and cached column identity before reusing the same mapping', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    await store.prepareResolveStep();
+    store.extractError = 'fixture error';
+    store.tagsLoadFailed = true;
+    store.currencyMismatchWarning = 'fixture warning';
+
+    store.reset();
+
+    expect(store.extractError).toBeNull();
+    expect(store.tagsLoadFailed).toBe(false);
+    expect(store.currencyMismatchWarning).toBeNull();
+    expect(store.isExtracting).toBe(false);
+    seedAccountColumn(store);
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+  });
+
   it('re-extracts once a mapped column changes', async () => {
     const store = useImportExportStore();
     seedAccountColumn(store);
