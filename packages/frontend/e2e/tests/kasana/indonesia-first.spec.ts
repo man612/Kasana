@@ -151,8 +151,8 @@ test.describe('Kasana Indonesia-first browser smoke (disposable stack only)', ()
         // Mobile 100% and desktop 80% use rem typography, never root zoom.
         // Root zoom previously clipped fullscreen panels and displaced portals.
         const viewportGeometry = await deepLink.evaluate(() => {
-          const shell = document.querySelector<HTMLElement>('.h-dvh');
-          const shellRect = shell?.getBoundingClientRect();
+          const appShell = document.querySelector<HTMLElement>('.h-dvh');
+          const shellRect = appShell?.getBoundingClientRect();
           return {
             rootZoom: getComputedStyle(document.documentElement).zoom,
             overflow: Math.max(document.body.scrollWidth, document.documentElement.scrollWidth) - innerWidth,
