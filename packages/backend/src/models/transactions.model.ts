@@ -1,10 +1,7 @@
 import {
   ACCOUNT_CATEGORIES,
   ACCOUNT_TYPES,
-  BLANK_FILTER_VALUE,
   CategorizationMeta,
-  CATEGORIZATION_SOURCE,
-  FILTER_OPERATION,
   PAYMENT_TYPES,
   RecordId,
   SORT_DIRECTIONS,
@@ -38,40 +35,10 @@ import TransactionSplits from '@models/transaction-splits.model';
 import TransactionTags from '@models/transaction-tags.model';
 import { hasBalanceRelevantChange } from '@models/transactions-balance-relevance';
 import { trashedWhere } from '@models/transactions-query/deletion-where';
-import {
-  buildOrderClause,
-  buildAccountWhere,
-  buildCategoryWhere,
-  buildDateRange,
-  buildMoneyRange,
-  buildNoteWhere,
-  buildPayeeFilter,
-  buildTransferRefundWhere,
-  mergeTransactionIdExclusions,
-  buildNoneOrAnyJunctionCondition,
-  notARefundSql,
-  notRefundedSql,
-  buildRefundPivotCondition,
-  buildExcludePaymentLegsCondition,
-  HAS_ATTACHMENTS_SQL,
-} from '@models/transactions-query/filter-expressions';
-import {
-  BalanceAdjustmentsPolicy,
-  CompletenessPolicy,
-  ExcludedAccountsPolicy,
-  PlannedPolicy,
-  WhereAccessPolicy,
-} from '@models/transactions-query/policies';
-// `where-builders` is model-free by design, so the model can share the boundary's policy
-// clauses without an import cycle through `transactions-query/index`.
-import {
-  balanceAdjustmentsWhere,
-  callerFrame,
-  capPolicy,
-  completenessToPagination,
-  isEmptyFragment,
-  plannedWhere,
-} from '@models/transactions-query/where-builders';
+import { HAS_ATTACHMENTS_SQL, buildOrderClause } from '@models/transactions-query/filter-expressions';
+import { type FindWithFiltersWhereOptions, buildFindWithFiltersWhere } from '@models/transactions-query/find-with-filters-where';
+import { CompletenessPolicy, ExcludedAccountsPolicy } from '@models/transactions-query/policies';
+import { callerFrame, capPolicy, completenessToPagination } from '@models/transactions-query/where-builders';
 import Users from '@models/users.model';
 import { updateAccountBalanceForChangedTx } from '@services/accounts/update-balance-for-changed-tx';
 import {
@@ -79,9 +46,7 @@ import {
   FindAttributeOptions,
   Includeable,
   ProjectionAlias,
-  WhereOptions,
   literal,
-  where as sequelizeWhere,
 } from 'sequelize';
 import {
   Table,
@@ -886,81 +851,19 @@ export const findWithFilters = async ({
   categorizationSource,
   categorizedAt,
   batchId,
-}: {
-  /** How planned rows are treated. `{ visibleTo }` keeps other users' plans out while leaving the caller's own visible. */
-  planned: PlannedPolicy;
-  /** Row-visibility scope; `'pre-scoped'` when the caller narrowed the rows upstream. */
-  access: WhereAccessPolicy;
+}: FindWithFiltersWhereOptions & {
   /** Result completeness. No default: every caller states whether it needs the full set. */
   completeness: CompletenessPolicy;
-  /** Whether balance-adjustment rows (`externalData.balanceAdjustment`) count. No default. */
-  balanceAdjustments: BalanceAdjustmentsPolicy;
   /** `'exclude'` INNER JOINs Accounts to drop rows on accounts flagged `excludeFromStats`. */
   excludedAccounts?: ExcludedAccountsPolicy;
-  accountType?: ACCOUNT_TYPES;
-  transactionType?: TRANSACTION_TYPES;
-  accountIds?: string[];
-  /** Filter: exclude transactions from these account IDs */
-  excludeAccountIds?: string[];
-  trackerIds?: string[];
-  excludedTrackerIds?: string[];
-  tagIds?: string[];
-  excludedTagIds?: string[];
   order?: SORT_DIRECTIONS;
   /** Sort field; defaults to `time`. Name-based fields sort via correlated subqueries. */
   sortBy?: TRANSACTION_SORT_FIELD;
-  /**
-   * Exact set of transfer natures to include (e.g. `not_transfer` + selected transfer
-   * kinds). When present, supersedes `transferFilter`/`excludeTransfer` — the caller
-   * fully describes which natures it wants.
-   */
-  transferNatures?: TRANSACTION_TRANSFER_NATURE[];
   /** Adds splits, tags, groups and a `hasAttachments` flag. The flag costs an EXISTS
    *  subquery per row, so only client-facing reads ask for it. */
   fullShape?: boolean;
   isRaw?: boolean;
-  excludeTransfer?: boolean;
-  excludeRefunds?: boolean;
-  /** Excludes the refund side of refund links — those rows can never be linked again.
-   *  Originals that merely HAVE refunds stay (partial refunds are allowed). */
-  excludeRefundTxs?: boolean;
-  /** With `excludeRefundTxs`: keep refunds linked to this original, so an edit dialog
-   *  can still list and deselect its own links. */
-  keepRefundsForTxId?: string;
-  /** Excludes the original side of refund links: a row picked as a refund can't also be
-   *  an original (`validateRefundLinks` rejects refund-of-refund). */
-  excludeRefundedTxs?: boolean;
-  /** Local-day bounds of the transaction being linked (always both). Rows dated on or before
-   *  that day are kept only if they can still be an original, later rows only if they can
-   *  still be a refund; `keepRefundsForTxId` names the pivot tx so its own links don't count. */
-  refundPivotFrom?: string;
-  refundPivotTo?: string;
-  /** Absent = both, `true` = only rows carrying attachments, `false` = only rows without. */
-  hasAttachment?: boolean;
-  /** Account ids: drops a multi-account payment's legs whose main row sits on one of
-   *  them, leaving the main row to stand for the whole payment. */
-  excludePaymentLegsWithMainIn?: string[];
-  transferFilter?: FILTER_OPERATION;
-  refundFilter?: FILTER_OPERATION;
-  startDate?: string;
-  endDate?: string;
-  /** Filter: amount >= this value */
-  amountGte?: Money;
-  /** Filter: amount <= this value */
-  amountLte?: Money;
-  /** Filter: refAmount >= this value - for cross-currency matching */
-  refAmountGte?: Money;
-  /** Filter: refAmount <= this value - for cross-currency matching */
-  refAmountLte?: Money;
-  categoryIds?: string[];
-  payeeIds?: string[];
-  noteSearch?: string[]; // array of keywords
   attributes?: (keyof Transactions)[];
-  categorizationSource?: CATEGORIZATION_SOURCE;
-  /** Exact `categorizationMeta.categorizedAt` stamp, which identifies one categorization run. */
-  categorizedAt?: string;
-  /** Filter to only transactions from one import batch (`externalData.importDetails.batchId`). */
-  batchId?: string;
 }) => {
   const cap = capPolicy({ completeness });
   // Created before the first await so the stack still holds the frames of the site that
@@ -973,194 +876,51 @@ export const findWithFilters = async ({
     queryInclude.push({ model: Accounts, where: { excludeFromStats: false }, attributes: [], required: true });
   }
 
-  const transferRefundWhere = buildTransferRefundWhere({
-    transferFilter,
-    refundFilter,
-    excludeTransfer,
-    excludeRefunds,
-    transferNatures,
+  const { whereClause, refundPivotReplacements } = await buildFindWithFiltersWhere({
+    filters: {
+      planned,
+      access,
+      balanceAdjustments,
+      accountType,
+      accountIds,
+      excludeAccountIds,
+      trackerIds,
+      excludedTrackerIds,
+      tagIds: requestedTagIds,
+      excludedTagIds,
+      transferNatures,
+      transactionType,
+      excludeTransfer,
+      excludeRefunds,
+      excludeRefundTxs,
+      keepRefundsForTxId,
+      excludeRefundedTxs,
+      refundPivotFrom,
+      refundPivotTo,
+      hasAttachment,
+      excludePaymentLegsWithMainIn,
+      transferFilter,
+      refundFilter,
+      startDate,
+      endDate,
+      amountGte,
+      amountLte,
+      refAmountGte,
+      refAmountLte,
+      categoryIds,
+      payeeIds,
+      noteSearch,
+      categorizationSource,
+      categorizedAt,
+      batchId,
+    },
+    lookups: {
+      findSplits: (options) => TransactionSplits.findAll(options),
+      findTrackers: (options) => TrackerTransactions.findAll(options),
+      findTags: (options) => TransactionTags.findAll(options),
+    },
   });
 
-  const whereClause: WhereOptions<Transactions> = {
-    ...(access === 'pre-scoped' ? {} : { userId: access.creator }),
-    ...removeUndefinedKeys({
-      accountType,
-      transactionType,
-    }),
-  };
-
-  const pushAndCondition = (condition: WhereOptions<Transactions>) => {
-    const andConditions = (whereClause[Op.and as unknown as string] as unknown[] | undefined) ?? [];
-    andConditions.push(condition);
-    whereClause[Op.and as unknown as string] = andConditions;
-  };
-
-  Object.assign(whereClause, transferRefundWhere);
-
-  if (excludeRefundTxs) {
-    pushAndCondition(literal(notARefundSql({ keepLinksWith: keepRefundsForTxId })));
-  }
-
-  if (excludeRefundedTxs) {
-    pushAndCondition(literal(notRefundedSql({})));
-  }
-
-  const refundPivotReplacements =
-    refundPivotFrom && refundPivotTo
-      ? { refundPivotFrom: new Date(refundPivotFrom), refundPivotTo: new Date(refundPivotTo) }
-      : undefined;
-  if (refundPivotReplacements) {
-    pushAndCondition(buildRefundPivotCondition({ pivotTxId: keepRefundsForTxId }));
-  }
-
-  if (excludePaymentLegsWithMainIn?.length) {
-    pushAndCondition(buildExcludePaymentLegsCondition({ mainAccountIds: excludePaymentLegsWithMainIn }));
-  }
-
-  if (hasAttachment !== undefined) {
-    pushAndCondition(literal(`${hasAttachment ? '' : 'NOT '}${HAS_ATTACHMENTS_SQL}`));
-  }
-
-  if (categoryIds && categoryIds.length > 0) {
-    // Find transactions that have splits with any of the requested category IDs.
-    // Under `access: 'pre-scoped'` we widen the lookup to any user's splits — the caller's
-    // upstream scoping (accessible accountIds / tracker ids) constrains the final rows, so
-    // this stays safe.
-    const splitsWhere: Record<string, unknown> = { categoryId: { [Op.in]: categoryIds } };
-    if (access !== 'pre-scoped') splitsWhere.userId = access.creator;
-    const transactionIdsWithMatchingSplits = await TransactionSplits.findAll({
-      attributes: ['transactionId'],
-      where: splitsWhere,
-      raw: true,
-    }).then((results) => [...new Set(results.map((r) => r.transactionId))]);
-
-    Object.assign(whereClause, buildCategoryWhere({ categoryIds, transactionIdsWithMatchingSplits }));
-  }
-
-  const payeeFilter = buildPayeeFilter({ payeeIds });
-  if (payeeFilter.where) Object.assign(whereClause, payeeFilter.where);
-  if (payeeFilter.andCondition) pushAndCondition(payeeFilter.andCondition);
-
-  Object.assign(whereClause, buildAccountWhere({ accountIds, excludeAccountIds }));
-
-  const dateRange = buildDateRange({ startDate, endDate });
-  if (dateRange) whereClause.time = dateRange;
-
-  const amountRange = buildMoneyRange({ lower: amountGte, upper: amountLte });
-  if (amountRange) whereClause.amount = amountRange;
-
-  const refAmountRange = buildMoneyRange({ lower: refAmountGte, upper: refAmountLte });
-  if (refAmountRange) whereClause.refAmount = refAmountRange;
-
-  const hasBlankTracker = !!trackerIds?.includes(BLANK_FILTER_VALUE);
-  if (hasBlankTracker) {
-    pushAndCondition(
-      buildNoneOrAnyJunctionCondition({
-        ids: trackerIds!.filter((id) => id !== BLANK_FILTER_VALUE),
-        paramName: 'trackerIds',
-        junctionTable: 'TrackerTransactions',
-        alias: 'bt',
-        column: 'trackerId',
-      }),
-    );
-  } else if (trackerIds?.length) {
-    const trackerTransactionIds = await TrackerTransactions.findAll({
-      attributes: ['transactionId'],
-      where: {
-        trackerId: { [Op.in]: trackerIds },
-      },
-      raw: true,
-    }).then((results) => results.map((r) => r.transactionId));
-
-    whereClause.id = {
-      ...(whereClause.id as object),
-      [Op.in]: trackerTransactionIds,
-    };
-  }
-
-  if (excludedTrackerIds?.length) {
-    const excludedTransactionIds = await TrackerTransactions.findAll({
-      attributes: ['transactionId'],
-      where: {
-        trackerId: {
-          [Op.in]: excludedTrackerIds,
-        },
-      },
-      raw: true,
-    }).then((results) => results.map((r) => r.transactionId));
-
-    if (excludedTransactionIds.length > 0) {
-      whereClause.id = {
-        ...(whereClause.id as object),
-        [Op.notIn]: excludedTransactionIds,
-      };
-    }
-  }
-
-  const hasBlankTag = !!requestedTagIds?.includes(BLANK_FILTER_VALUE);
-  const tagIds = hasBlankTag ? requestedTagIds!.filter((id) => id !== BLANK_FILTER_VALUE) : requestedTagIds;
-  if (hasBlankTag || tagIds?.length) {
-    pushAndCondition(
-      buildNoneOrAnyJunctionCondition({
-        ids: tagIds!,
-        paramName: 'tagIds',
-        junctionTable: 'TransactionTags',
-        alias: 'tt',
-        column: 'tagId',
-        allowNone: hasBlankTag,
-      }),
-    );
-  }
-
-  // Exclude transactions with specific tags
-  if (excludedTagIds?.length) {
-    const excludedTransactionIds = await TransactionTags.findAll({
-      attributes: ['transactionId'],
-      where: {
-        tagId: {
-          [Op.in]: excludedTagIds,
-        },
-      },
-      raw: true,
-    }).then((results) => results.map((r) => r.transactionId));
-
-    if (excludedTransactionIds.length > 0) {
-      whereClause.id = mergeTransactionIdExclusions({
-        existing: whereClause.id as Record<symbol, string[]> | undefined,
-        excludedTransactionIds,
-      });
-    }
-  }
-
-  Object.assign(whereClause, buildNoteWhere({ noteSearch }));
-
-  // Op.and, never a bare key: the policy clauses must not collide with (or be clobbered
-  // by) the caller's own keys and Op.or branches built above.
-  for (const fragment of [plannedWhere({ policy: planned }), balanceAdjustmentsWhere({ policy: balanceAdjustments })]) {
-    if (isEmptyFragment(fragment)) continue;
-
-    const existingAnd = whereClause[Op.and as unknown as string] as unknown[] | undefined;
-    whereClause[Op.and as unknown as string] = existingAnd ? [...existingAnd, fragment] : [fragment];
-  }
-
-  // Filter by categorization source (stored in JSONB field)
-  if (categorizationSource) {
-    whereClause['categorizationMeta.source'] = categorizationSource;
-  }
-
-  if (categorizedAt) {
-    whereClause['categorizationMeta.categorizedAt'] = categorizedAt;
-  }
-
-  if (batchId) {
-    // Must match the index expression in migration
-    // 20251229000000-add-index-external-data-import-details exactly
-    // (`"externalData"->'importDetails'->>'batchId'`) - Sequelize's dotted-key
-    // shorthand compiles to `#>>` instead and would skip the index.
-    const batchIdMatch = sequelizeWhere(literal(`"Transactions"."externalData"->'importDetails'->>'batchId'`), batchId);
-    const existingAnd = whereClause[Op.and as unknown as string] as unknown[] | undefined;
-    whereClause[Op.and as unknown as string] = existingAnd ? [...existingAnd, batchIdMatch] : [batchIdMatch];
-  }
   const { limit, offset } = completenessToPagination({ completeness });
 
   const hasAttachmentsAttribute: ProjectionAlias = [literal(HAS_ATTACHMENTS_SQL), 'hasAttachments'];
