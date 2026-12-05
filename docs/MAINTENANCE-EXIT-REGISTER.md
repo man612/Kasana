@@ -813,3 +813,39 @@ are reported as duplicates. See [Sequelize v6 Model.upsert](https://sequelize.or
 and [PostgreSQL INSERT](https://www.postgresql.org/docs/16/sql-insert.html).
 Resolve these in a separate contract-focused batch; do not silently
 choose a duplicate-winner or atomicity policy.
+
+## Override price-upload counters after #114
+
+Baseline [aa328ab](https://github.com/man612/Kasana/tree/aa328ab9afc8ae2828a4e721d4f1923c0c75abd8).
+The #114 candidate passed all required checks and was merged; verify
+post-merge CI separately.
+
+The Sequelize 6.37.8 PostgreSQL adapter explicitly returns null for
+the upsert created flag. The previous counter therefore classified
+every override write as a duplicate, even when the database inserted a
+new row. The frontend reports this counter to the administrator.
+
+Use the existing model's UUID default to generate a candidate ID
+and compare it with the stored ID returned by the atomic upsert.
+Explicit conflictFields identify (securityId, date). Explicit update
+fields exclude the primary key and creation timestamp, preserving
+existing row identity; Sequelize adds updatedAt as before. This uses
+the actual returned row, not a preceding SELECT, so a competing
+insert cannot turn a stale existence check into an incorrect count.
+The generated UUID is assumed unique, as elsewhere in the application.
+The PostgreSQL adapter's RETURNING behavior and field selection were
+reviewed against the exact vendor source:
+[Model.upsert](https://sequelize.org/api/v6/class/src/model.js~model#static-method-upsert),
+[Sequelize v6.37.8 model](https://github.com/sequelize/sequelize/blob/v6.37.8/src/model.js),
+[query interface](https://github.com/sequelize/sequelize/blob/v6.37.8/src/dialects/abstract/query-interface.js),
+[PostgreSQL adapter](https://github.com/sequelize/sequelize/blob/v6.37.8/src/dialects/postgres/query.js),
+and [PostgreSQL INSERT](https://www.postgresql.org/docs/16/sql-insert.html).
+
+Extend the HTTP/database override test to prove the first write counts
+as inserted, the second counts as a duplicate/update, and ID and
+createdAt are preserved. Add same-request duplicate-date coverage
+for the existing sequential override semantics (last write wins).
+No change to the existing per-row partial-success behavior, date
+normalization, prices, schema or no-override behavior. The no-override
+bulk collision and timezone audit remain separate. CI must execute
+these cases; no local test run claimed.
