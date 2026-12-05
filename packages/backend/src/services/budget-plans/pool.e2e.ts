@@ -770,7 +770,7 @@ describe('Budget plan pool: foreign currency', () => {
   const YESTERDAY = subDays(TODAY, 1);
   const epoch = new Date(`${helpers.budgetPeriodStart({ monthsAgo: 2 })}T00:00:00.000Z`);
   const DEPOSIT_DATE = subDays(epoch, 5);
-  const SEEDED_DATES = [DEPOSIT_DATE, YESTERDAY, TODAY];
+  const SEEDED_DATES = [DEPOSIT_DATE, epoch, YESTERDAY, TODAY];
 
   afterEach(async () => {
     await helpers.clearExchangeRatesForDates({ dates: SEEDED_DATES });
@@ -780,6 +780,12 @@ describe('Budget plan pool: foreign currency', () => {
     await helpers.seedInrAedRates({
       depositDate: DEPOSIT_DATE,
       laterDates: [YESTERDAY, TODAY],
+    });
+    // Opening cash is revalued at poolFrom, not the deposit date. Pin that
+    // day too so unrelated historical market rows cannot change the opening.
+    await helpers.seedUsdExchangeRates({
+      date: epoch,
+      ratesPerUsd: { AED: helpers.AED_PER_USD, INR: helpers.INR_PER_USD_AT_DEPOSIT },
     });
     await helpers.addUserCurrencies({ currencyCodes: ['INR'] });
     const account = await helpers.createAccount({
