@@ -49,3 +49,53 @@ toolchain regression. Verify the Vue compiler/runtime family separately.
 Review new Dependabot PRs and run required checks before merging. Close the
 superseded #80 only after the replacement policy is active on main; preserve
 its failure logs and history.
+
+## 5 December follow-up: CVE-2026-144291 and legacy glob
+
+[GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)
+lists glob <=14.0.5 as affected; 14.0.6 is the first patched version.
+The technical report tested 14.0.4, not earlier versions. The previous
+zero-match npm audit is historical. [Dependabot #65](https://github.com/man612/Kasana/security/dependabot/65)
+is open for runtime transitive 7.2.0.
+
+Baseline [12d8906](https://github.com/man612/Kasana/tree/12d89062631a4031b8a8f6210d42d272cb7cdd58):
+two patched 14.0.6 copies (Sentry and js-beautify), root 7.2.3
+(ExcelJS archive/stream dependencies and Jest), and 7.2.0 under
+sequelize-typescript. Registry latest on the audit date: sequelize-typescript
+2.1.6 (glob 7.2.0), ExcelJS 4.4.0 (archiver ^5, unzipper ^0.10).
+No compatible patched glob 7 release was found. Do not force all consumers
+across major versions without a separately tested migration.
+
+Inspected installed source in an isolated Windows lab (Node 24.21.0).
+Glob 7 creates ignore matchers before resolving cwd/root; the modern root
+interpolation mechanism differs. Sequelize TypeScript getModels calls
+glob.sync/hasMagic for string paths, while Lajur models/index.ts passes
+an explicit class array. ExcelJS streaming WorkbookWriter generates ZIP
+entries; its archive utilities also expose legacy file expansion functions.
+No user-supplied absolute glob ignore path was identified in reviewed
+application source.
+
+Two isolated tests passed with synthetic files and data:
+
+| Package | Relative ignore, both roots | Absolute ignore, plain root | Absolute ignore, brace root |
+| --- | --- | --- | --- |
+| glob 7.2.0 | excludes dummy file | includes dummy file | includes dummy file |
+| glob 7.2.3 | excludes dummy file | includes dummy file | includes dummy file |
+| glob 14.0.4 | excludes dummy file | excludes dummy file | includes dummy file |
+| glob 14.0.6 | excludes dummy file | excludes dummy file | excludes dummy file |
+
+The modern regression and patch were reproduced. The legacy result is
+not brace-specific in this Windows fixture; it is not proof of immunity
+or a real Lajur exposure. A separate instrumented CommonJS test recorded
+zero legacy glob calls during explicit model resolution and a streaming
+ExcelJS write/read roundtrip with a synthetic numeric cell. The lab used
+exact top-level versions, not the full committed dependency graph; no
+database or application startup was performed. These are sampled paths.
+
+Decision: retain existing overrides and floors; report unpatched legacy
+glob entries as UNRESOLVED. Keep alert #65 open. No dismissal, suppression,
+audit bypass, dependency upgrade or risk acceptance is implied. The
+selected-floor checker is not a full security clearance. Reassess with
+upstream releases and a separately tested migration (database startup
+and migrations, Excel export, Jest, production-only audit) before public
+release. Do not add user-controlled glob patterns or roots.
