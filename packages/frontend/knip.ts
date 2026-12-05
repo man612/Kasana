@@ -15,7 +15,6 @@ const config: KnipConfig = {
     'src/lib/service-worker.js',
   ],
   ignore: [
-    'wallaby.js',
     'tests/**/**',
     'e2e/**/**',
     // Shared primitive retention policy; the separate audit config exposes this area.

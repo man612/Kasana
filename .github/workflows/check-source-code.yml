@@ -45,6 +45,8 @@ jobs:
           node scripts/security-lockfile-check.mjs
           node --test scripts/security-lockfile-check.test.mjs scripts/setup-e2e-tests.test.mjs scripts/security-log-format.test.mjs scripts/check-public-deployment-env.test.mjs scripts/check-public-deployment-sources.test.mjs scripts/security-private-api-cache.test.mjs scripts/finance-fx-snapshot-diff.test.mjs
       - uses: ./.github/actions/prepare-local-env
+      - name: Verify supported locale inventory
+        run: node scripts/check-locale-inventory.mjs
       - name: Verify trial packaging contract
         run: bash self-hosting/tests/package-instabox-image.test.sh
       - name: Verify installation failure modes
@@ -107,7 +109,7 @@ jobs:
           node --test packages/frontend/scripts/audit-ui-references.test.mjs
           node packages/frontend/scripts/audit-ui-references.mjs
           # Conservative regression guard for the retired, unreferenced feedback decoration.
-          if git grep -n -i -E 'reddit-icon|redditicon|feedback-icon|feedbackicon|use-feedback-attention|usefeedbackattention' -- packages/frontend/src packages/frontend/e2e packages/frontend/tests; then
+          if git grep -n -i -E 'reddit-icon|redditicon|feedback-icon|feedbackicon|use-feedback-attention|usefeedbackattention|feedback-pulse' -- packages/frontend/src packages/frontend/e2e packages/frontend/tests; then
             echo 'Retired feedback decoration still has a source/test reference; review before merging.'
             exit 1
           else
