@@ -75,7 +75,7 @@ register. Refresh the inventory at G2 completion.
 | G2.1a | Transaction dialog / 2470 | Review remaining form sections, state orchestration, DOM/transition ownership. Preserve add/edit, split, transfer, refund, attachments, dirty dismissal, nested overlays and mobile behavior. |
 | G2.1b | Balance trend / 1550 | Review D3 rendering, data preparation, tooltip/gesture ownership and animation cleanup. Preserve date/FX/loan semantics, chart geometry, resize and reduced motion. |
 | G2.1c | Subscription detail / 1015 | Review period presentation, editing/payment controls and independent sections; preserve schedule and financial state. |
-| G2.1d | Budget grid / 969; budget plan / 857 | ACTIVE: grid section/collapse and plan line-dialog ownership extracted; verify candidate tests. Remaining group/line mutations, selection drawer and presentation templates require review; preserve assignments, goals, totals and navigation. |
+| G2.1d | Budget grid / 889; budget plan / 814 | ACTIVE: sections/collapse and line-editor input seams verified on c252d78; group/line actions and selection-panel state extracted in next candidate. Retain coupled row/card templates pending browser/focus evidence. Verify new head before integration. |
 | G2.1e | Holdings table / 724 | Review row presentation, sorting, action and value boundaries; preserve decimals, holdings and currency semantics. |
 | G2.2a | Transactions model / 1504 | Inspect hooks, associations and SQL/amount helpers; retain transactional ordering and data invariants. Extract only tested seams. |
 | G2.2b | Import/export store / 859; transaction update service / 854 | Review import mapping/orchestration and mutation boundaries; preserve import rollback, permissions, protected fields and paired transfers. |

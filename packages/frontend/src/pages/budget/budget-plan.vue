@@ -60,16 +60,14 @@ import LineActionsMenu from './components/line-actions-menu.vue';
 import PlanSettingsSheet from './components/plan-settings-sheet.vue';
 import { useBudgetLineDialog } from './composables/use-budget-line-dialog';
 import { ROW_BAR_MODES, type RowBarMode, useGridDisplayOptions } from './composables/use-grid-display-options';
-import { useLineSelection } from './composables/use-line-selection';
+import { useBudgetSelectionPanel } from './composables/use-budget-selection-panel';
 import { useFrameLayout } from './composables/use-panel-layout';
 import {
   amountToneClass,
   goalPeriodUnit,
-  groupLines,
   headerStats,
   lineIdsWithHistory,
   periodProgress,
-  sumLineTotals,
 } from './helpers';
 
 const { t } = useI18n();
@@ -83,7 +81,6 @@ const planId = computed(() => String(route.params.planId));
 
 const isSettingsOpen = ref(false);
 const isLayoutOpen = ref(false);
-const isPanelSheetOpen = ref(false);
 const frameRef = ref<HTMLElement | null>(null);
 // The desktop stats strip wraps at some widths, so everything sticking below it reads its measured height.
 const stripRef = ref<HTMLElement | null>(null);
@@ -99,20 +96,10 @@ const { panelWidth, panelOpen, startResize, isNarrow, isPanelAttached, isPanelFl
 // Sits right under the sticky page title row, which is h-11.
 const FRAME_STICKY_CLASS = 'sticky top-[calc(var(--header-height)+2.75rem)]';
 
-const selectMode = ref(false);
-watch(isNarrow, (narrow) => {
-  if (!narrow) selectMode.value = false;
-});
-
 const [DefineOptionsMenu, OptionsMenu] = createReusableTemplate();
 const [DefineSettingsButton, SettingsButton] = createReusableTemplate();
 const [DefineMobileToolbar, MobileToolbar] = createReusableTemplate();
 const [DefineProgressLabel, ProgressLabel] = createReusableTemplate();
-
-const togglePanel = () => {
-  if (isNarrow.value) isPanelSheetOpen.value = true;
-  else panelOpen.value = !panelOpen.value;
-};
 
 const ROW_BAR_OPTIONS = ROW_BAR_MODES.map((value) => ({
   value,
@@ -243,47 +230,21 @@ const unbudgetedTotal = computed(() =>
   (view.value?.unbudgeted ?? []).reduce((sum, entry) => sum + Math.abs(entry.activity), 0),
 );
 
-const orderedLineIds = computed(() => {
-  if (!view.value) return [];
-  const { ungrouped, groups } = groupLines({
-    lines: view.value.lines,
-    groups: view.value.groups,
-  });
-  return [...ungrouped, ...groups.flatMap((section) => section.lines)].map((line) => line.lineId);
-});
-const selection = useLineSelection({ orderedIds: orderedLineIds });
-const selectedLines = computed(() => {
-  const ids = new Set(selection.selectedIds.value);
-  return (view.value?.lines ?? []).filter((line) => ids.has(line.lineId));
-});
-
-const openPanelIfHidden = () => {
-  if (!selection.count.value) return;
-  if (isNarrow.value) isPanelSheetOpen.value = true;
-  else panelOpen.value = true;
-};
-
-const toggleLine = ({ lineId }: { lineId: string }) => {
-  selection.select({ lineId });
-  openPanelIfHidden();
-};
-
-const openOverviewSheet = () => {
-  if (!selectMode.value) selection.clear();
-  isPanelSheetOpen.value = true;
-};
-
-const exitSelectMode = () => {
-  selectMode.value = false;
-  selection.clear();
-};
-
-// In select mode the drawer only previews the selection, so closing it keeps the checkboxes.
-watch(isPanelSheetOpen, (open) => {
-  if (!open && !selectMode.value) selection.clear();
-});
-
-const selectedLine = computed(() => (selectedLines.value.length === 1 ? selectedLines.value[0] : undefined));
+const {
+  isPanelSheetOpen,
+  selectMode,
+  togglePanel,
+  orderedLineIds,
+  selection,
+  selectedLines,
+  openPanelIfHidden,
+  toggleLine,
+  openOverviewSheet,
+  exitSelectMode,
+  selectedLine,
+  selectionAvailable,
+  panelTabAvailable,
+} = useBudgetSelectionPanel({ view, isNarrow, panelOpen });
 
 const gridRef = ref<InstanceType<typeof BudgetLinesGrid> | null>(null);
 // Archive and delete confirm in their own dialog, so the drawer steps aside for them.
@@ -294,10 +255,6 @@ const pickDrawerLineAction = ({ action }: { action: 'edit' | 'archive' | 'delete
   gridRef.value?.pickMenuAction({ line, action });
 };
 
-const selectionAvailable = computed(() => sumLineTotals({ lines: selectedLines.value }).available);
-const panelTabAvailable = computed(() =>
-  selectedLines.value.length ? selectionAvailable.value : (view.value?.header.totalAvailable ?? 0),
-);
 const overviewStats = computed(() => (view.value ? headerStats({ view: view.value }) : undefined));
 
 onKeyStroke('Escape', (event) => {
