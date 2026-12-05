@@ -5,7 +5,7 @@ This document records design and implementation decisions made while adapting Mo
 ## Replaceable product identity
 
 - Application identity lives in `packages/frontend/src/common/brand.ts` (name, tagline, description).
-- Brand colors and UI scale live in `packages/frontend/src/styles/global.css`, including `--kasana-brand-*` tokens and `--kasana-ui-scale`; the initial scale is `0.8`.
+- Brand colors and UI scale live in `packages/frontend/src/styles/base-density.css` (imported by `global.css`). The base scale is 1 below 768px and 0.8 at desktop widths; existing account accent selection defaults to blue.
 - HTML/PWA metadata lives in `packages/frontend/index.html`, `packages/frontend/public/site.webmanifest`, and the related favicon/icon files.
 - Revisit all these locations if the final product name changes. **Do not remove** original copyright notices, AGPL licensing, or upstream author attribution.
 - Income/expense colors communicate financial meaning. They do not automatically need to follow changes in brand colors.

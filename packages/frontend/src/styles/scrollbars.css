@@ -1,0 +1,78 @@
+/* Neutral, opaque scrollbar track/thumb regardless of the account accent. */
+:root {
+  --app-scrollbar-track: #e4e5e8;
+  --app-scrollbar-thumb: #868a92;
+  --app-scrollbar-thumb-hover: #5f636b;
+}
+.dark {
+  --app-scrollbar-track: #292a2d;
+  --app-scrollbar-thumb: #797b80;
+  --app-scrollbar-thumb-hover: #abaeb3;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-scrollbar-thumb) var(--app-scrollbar-track);
+}
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--app-scrollbar-track);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--app-scrollbar-thumb);
+  border: 2px solid var(--app-scrollbar-track);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--app-scrollbar-thumb-hover);
+}
+*::-webkit-scrollbar-corner {
+  background: var(--app-scrollbar-track);
+}
+
+.lajur-info-reveal-enter-active,
+.lajur-info-reveal-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+.lajur-info-reveal-enter-from,
+.lajur-info-reveal-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lajur-info-reveal-enter-active,
+  .lajur-info-reveal-leave-active {
+    transition: none;
+  }
+}
+
+/* Modal scrollbars belong to their content viewport, not the entire dialog.
+   Reserve a thin internal gutter so they never cover the footer or close icon. */
+.lajur-dialog-scroll {
+  min-height: 0;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* Dashboard widget sizes use discrete CSS Grid spans. Animate each named view
+   transition's snapshot geometry, but never animate the root page or remount a chart. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0s;
+}
+::view-transition-group(*) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+  }
+}

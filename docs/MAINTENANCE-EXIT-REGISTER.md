@@ -272,3 +272,67 @@ suites and CSS/design foundations remain open. No CI weakening, package
 change, production deployment or design system change.
 
 Final whole-frontend vue-tsc passed after the test split. The first test-split precondition counted 41 instead of 42 suites and stopped before writing any files; after correcting the count, the token equivalence and all 166 budget cases passed. No tests were dropped.
+
+## CSS ownership, query boundary and rate-limit regression batch after #105
+
+Baseline [79a0b02](https://github.com/man612/Kasana/tree/79a0b021580cd6be7409cd43cfc185c10d5e99d1)
+contains merged #105; its candidate CI passed all 20 jobs and Docs.
+
+Keep global.css as the stable entry point (15 lines; still used by main.ts,
+components.json, and vehicle-details.vue's reference). Split the original
+1,401-line file into eight ordered imports at PostCSS root-node boundaries:
+theme-bridge (141), base-density (133), motion-core (193), scrollbars (78),
+overlay-motion (138), theme-tokens (254), utilities-focus (125),
+motion-components (325). The original initial imports stay first.
+Each extracted range was initially unmodified, including comments, and reassembling
+the ranges and original prefix reproduced the old CSS exactly. The final staged whitespace check required trimming seven trailing blank lines; compiler equivalence passed again.
+Using the installed Tailwind node compiler and oxide scanner with the
+same 28,158 utility candidates, both entry-point versions generated
+exactly 423,985 identical bytes. The real vehicle-details scoped style
+also compiled identically (2,722 bytes) when referencing either entry.
+These checks prove equivalence for the measured compiler inputs;
+full Vite build and browser checks remain necessary. Do not alphabetize
+or regroup imports: the cascade and relative ordering matter.
+No token, radius, theme, motion timing or breakpoint changed.
+See [Tailwind imports and reference](https://tailwindcss.com/docs/functions-and-directives)
+and [compatibility](https://tailwindcss.com/docs/compatibility).
+Documentation now identifies the actual token and motion files.
+
+Extract 11 top-level statements (eight public expressions plus three
+internal helpers/constants) from transactions.model.ts into model-free
+transactions-query/filter-expressions.ts. The model shrinks from 1,623
+to 1,504 lines; preserve buildOrderClause as a named model re-export.
+Token comparison after formatting, ignoring only the new export modifiers
+and imports, matched all 11 statements. Existing decorated model class,
+hooks, balances, associations and findWithFilters orchestration are
+unchanged. Nine active Jest cases check stable sort, null handling,
+refund policy, junction membership, invalid UUID rejection, refund
+direction/pivot, and payment-leg/attachment conditions. Actual SQL
+execution and authorization regressions require the existing PostgreSQL CI.
+
+Replace the 15 skipped ApiKeyRateLimitService unit cases with 20 active
+Redis-contract cases using Jest fake timers, including independent expected
+UTC February/leap-year TTLs, missing keys, default/supplied reason,
+provider/key-suffix separation, clear/filter behavior and Redis errors.
+Use explicit mocks and original production service; no service code or
+persistent key format changed. A real Redis SETEX rejects zero expiration:
+the sub-second month-end behavior is now characterized, not silently fixed.
+Suffix collisions and the actual Redis expiry/integration contract remain
+open. See [Jest 29 timer controls](https://jestjs.io/docs/29.7/jest-object)
+and [Redis SETEX](https://redis.io/docs/latest/commands/setex/).
+No real API key, Redis or database connection used.
+
+Local isolated lab installed Jest 29.7.0, ts-jest 29.1.2, TypeScript 5.9.3,
+Sequelize 6.37.8 and date-fns 4.3.0 with lifecycle scripts disabled.
+Used repository source, existing unit setup, actual Sequelize literals
+and a narrow Jest config matching the repository transform/aliases.
+Both runs passed 29/29 with --detectOpenHandles. This is a targeted
+transpile-only lab, not the full backend installation/typecheck or full
+repository Jest config. Four changed backend files lint clean.
+Frontend Vite production build passed (8,019 modules, 93 seconds);
+full vue-tsc/backend typecheck and real browser/database tests remain CI
+requirements. The build reported circular re-export/chunk and large-bundle
+warnings, plus third-party annotation warnings; these were also present
+in the #105 baseline build log (42 circular warnings). Do not suppress
+them: measure and resolve dependency cycles and bundle ownership as a
+separate performance gate. No production deployment or dependency changes.
