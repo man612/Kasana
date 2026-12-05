@@ -88,7 +88,8 @@ describe('subscription period action boundary', () => {
     state[action](params);
     try {
       await vi.waitFor(() => {
-        expect(api).toHaveBeenCalledExactlyOnceWith(params);
+        expect(api).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(api).mock.calls[0]?.[0]).toEqual(params);
         expect(state.isPeriodActionPending.value).toBe(true);
       });
       expect(invalidateQueries).not.toHaveBeenCalled();
