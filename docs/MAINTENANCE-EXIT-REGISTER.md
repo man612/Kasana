@@ -849,3 +849,8 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+
+## FIN-G0.1-B002 — refund revalidation and rollback evidence (G1.2/G2.2b/G3.2)
+
+Base 06725ea. Existing partial-refund E2E already covers concurrent shares, amount/split/type/currency/transfer revalidation and failed replacement. Strengthen its two existing rollback cases to assert original link identity and flags, failed note/amount rollback, account balances and no residual transfer leg; add one synthetic legacy over-allocation case (direct fixture-only link update), showing metadata-only edit is accepted but a relevant amount edit fails and leaves the link, note and balance intact. This exercises the actual HTTP/updateTransaction/withTransaction consumer, not only the extracted predicate. No production code, policy, Money or ACL changes. Existing concurrency tests retained; no redundant duplicate tests. Exact-head E2E and full CI required; no local execution. Author: ChatGPT.
