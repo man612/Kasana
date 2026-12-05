@@ -59,7 +59,11 @@ async function pickCategory(page: Page, form: Locator) {
     .getByRole('textbox', { name: /Cari kategori|Search category/i })
     .or(page.getByRole('searchbox', { name: /Cari kategori|Search category/i }))
     .fill(CATEGORY);
-  await page.getByRole('option', { name: CATEGORY, exact: true }).click();
+  // The tree/search mode changes row keys to refresh Reka item attributes.
+  // Wait for the old node to leave instead of choosing an arbitrary duplicate.
+  const option = page.getByRole('option', { name: CATEGORY, exact: true });
+  await expect(option).toHaveCount(1);
+  await option.click();
   await expect(form.getByRole('button', { name: /^(Pilih kategori|Select category)$/i })).toContainText(CATEGORY);
 }
 
@@ -280,6 +284,8 @@ for (const initial of ['expense', 'income'] as const) {
         await expect(link).toHaveCount(0);
         await expect(unlink).toHaveCount(0);
 
+        const submit = form.getByRole('button', { name: /^(Sunting transaksi|Edit transaction)$/i });
+        await expect(submit).toBeEnabled();
         const linking = page.waitForResponse(
           (response) =>
             new URL(response.url()).pathname.endsWith('/transactions/link') && response.request().method() === 'PUT',

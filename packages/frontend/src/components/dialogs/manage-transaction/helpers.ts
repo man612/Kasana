@@ -16,6 +16,25 @@ import type { TransferDestinationType } from './composables/transfer-form';
 import { FORM_TYPES, type FormSplit, UI_FORM_STRUCT } from './types';
 import { hasPaymentParts, paymentPartsToFormLegs } from './utils/payment-legs';
 
+/** Presentation-only missing-field hint; linked records already provide the destination. */
+export function hasMissingRequiredTransactionFields({
+  form,
+  isMultiAccount,
+  hasLinkedTransaction,
+}: {
+  form: UI_FORM_STRUCT;
+  isMultiAccount: boolean;
+  hasLinkedTransaction: boolean;
+}): boolean {
+  if (isMultiAccount)
+    return (
+      !form.account || !form.paymentLegs?.length || form.paymentLegs.some((leg) => !leg.account || leg.amount == null)
+    );
+  if (!form.account || form.amount == null) return true;
+  if (form.type !== FORM_TYPES.transfer) return !form.category;
+  return !hasLinkedTransaction && !form.toAccount && !form.toPortfolio;
+}
+
 export const getDestinationAccount = ({
   isRecordExternal,
   sourceTransaction,

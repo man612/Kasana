@@ -616,3 +616,31 @@ CI still required. Keep all 33 skipped historical cases pending actual
 execution and explicit disposition of remaining external/guarded
 and cross-currency integration gaps. No production financial code,
 visual style, dependency or CI configuration change.
+
+## PR #111 first browser CI correction
+
+Run [47495065544](https://github.com/man612/Kasana/actions/runs/47495065544),
+job 145596204774, produced 75 passed / 4 failed browser cases.
+Two category selections saw two matching options when tree/search mode
+remounted keyed rows. Wait for exactly one matching option using
+Playwright's auto-retrying toHaveCount assertion, retaining the exact
+persisted category-ID assertion. Do not arbitrarily choose a duplicate,
+force-click, disable animations, add retries or extend global timeouts.
+See [Playwright assertions](https://playwright.dev/docs/test-assertions).
+
+Both linking directions reached the selected counterpart but submit was
+reported aria-disabled. The presentation-only hasRequiredMissing
+computed still demanded a destination account/portfolio although the
+link UI intentionally hides those controls and submits the selected
+existing transaction ID. Extract its existing completeness predicate
+into hasMissingRequiredTransactionFields and recognize a linked
+counterpart as the transfer destination. Preserve all other existing
+checks, actual Vuelidate validation, mutation logic and server-side
+authorization. Six added helper cases cover linking/removal, missing
+source/amount, zero amount, explicit destination/out-of-wallet,
+standalone categories and multi-account completeness. Assert the
+actual browser submit becomes enabled before listening for the link
+response. Local targeted Vitest: 115/115 across five files. No browser
+pass claimed for the corrected candidate until CI runs.
+
+Final local whole-frontend and E2E typechecks passed, frontend lint 2018 files zero warnings/errors with i18n keys OK, all eight modified smoke cases collected, docs and identity passed.
