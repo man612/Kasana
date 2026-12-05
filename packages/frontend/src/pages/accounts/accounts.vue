@@ -267,7 +267,7 @@ import { collectGroupAccounts, flattenAccounts } from '@/components/sidebar/acco
 import { useAccountGroupsQuery } from '@/composable/data-queries/account-groups';
 import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { useProjectedBalance } from '@/composable/use-projected-balance';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, AccountModel } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { CarIcon, ChevronDownIcon, LandmarkIcon, PlusIcon } from '@lucide/vue';

@@ -1,6 +1,7 @@
 import { VERBOSE_PAYMENT_TYPES } from '@/common/const';
 import type { FormattedCategory } from '@/common/types';
-import { useCurrenciesStore, useTagsStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
+import { useTagsStore } from '@/stores/tags';
 import {
   ACCOUNT_STATUSES,
   ACCOUNT_TYPES,
@@ -38,13 +39,15 @@ vi.mock('@/composable/data-queries/transaction-templates', async () => {
   };
 });
 
-vi.mock('@/stores', async () => {
+vi.mock('@/stores/tags', async () => {
   const { defineStore } = await import('pinia');
   const { ref: vueRef } = await import('vue');
-  return {
-    useTagsStore: defineStore('tags', () => ({ tags: vueRef([]), isFetched: vueRef(false) })),
-    useCurrenciesStore: defineStore('currencies', () => ({ systemCurrencies: vueRef([{ code: 'USD' }]) })),
-  };
+  return { useTagsStore: defineStore('tags', () => ({ tags: vueRef([]), isFetched: vueRef(false) })) };
+});
+vi.mock('@/stores/currencies', async () => {
+  const { defineStore } = await import('pinia');
+  const { ref: vueRef } = await import('vue');
+  return { useCurrenciesStore: defineStore('currencies', () => ({ systemCurrencies: vueRef([{ code: 'USD' }]) })) };
 });
 
 const ACCOUNT_ID = '00000000-0000-0000-0000-0000000000a1' as RecordId;

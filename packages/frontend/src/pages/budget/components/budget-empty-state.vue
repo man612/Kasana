@@ -4,7 +4,7 @@ import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
 import { useFormatCurrency } from '@/composable';
 import { cn } from '@/lib/utils';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import {

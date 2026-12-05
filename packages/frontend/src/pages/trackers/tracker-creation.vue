@@ -6,7 +6,7 @@ import LogoSquareField from '@/components/common/logo-square-field.vue';
 import DateField from '@/components/fields/date-field.vue';
 import InputField from '@/components/fields/input-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import Button from '@/components/lib/ui/button/Button.vue';
 import { useNotificationCenter } from '@/components/notification-center';
 import { trackAnalyticsEvent } from '@/lib/posthog';

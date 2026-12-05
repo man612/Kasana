@@ -9,7 +9,7 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useDeleteAutomation, useTransactionAutomations } from '@/composable/data-queries/transaction-automations';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import type { TransactionAutomationModel } from '@bt/shared/types';
 import { PlusIcon, ZapIcon } from '@lucide/vue';
 import { useLocalStorage } from '@vueuse/core';

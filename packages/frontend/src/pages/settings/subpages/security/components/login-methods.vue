@@ -238,7 +238,8 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useAuthFeatures } from '@/composable';
 import { UnexpectedError, getAuthErrorMessage } from '@/js/errors';
 import { authClient } from '@/lib/auth-client';
-import { useAuthStore, useUserStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
+import { useUserStore } from '@/stores/user';
 import { OAUTH_PROVIDER, OAUTH_PROVIDERS_LIST } from '@bt/shared/types';
 import {
   AlertTriangleIcon,

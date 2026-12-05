@@ -6,7 +6,7 @@ import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { formatCompactUIAmount, formatUIAmount } from '@/js/helpers';
 import { cn } from '@/lib/utils';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { TRANSACTION_TYPES, TransactionModel, TransactionSplitModel } from '@bt/shared/types';
 import { CheckIcon, SplitIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

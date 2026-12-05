@@ -7,7 +7,7 @@ import InputField from '@/components/fields/input-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { useInvalidatingMutation } from '@/composable/data-queries/use-invalidating-mutation';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { BUDGET_PLAN_NAME_MAX_LENGTH, type BudgetPlanLineEntry, type BudgetPlanLineGroup } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';

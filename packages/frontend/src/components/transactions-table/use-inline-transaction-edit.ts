@@ -14,7 +14,7 @@ import {
   isApiErrorWithCode,
 } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import { API_ERROR_CODES, type TransactionModel, type UpdateTransactionBody } from '@bt/shared/types';
 import { useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';

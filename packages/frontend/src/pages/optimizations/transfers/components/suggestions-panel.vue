@@ -4,7 +4,7 @@ import TransactionRecord from '@/components/transactions-list/transaction-record
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { formatUIAmount } from '@/js/helpers';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import type { TransactionModel, BulkTransferScanItem, BulkTransferScanMatch } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { useLocalStorage } from '@vueuse/core';

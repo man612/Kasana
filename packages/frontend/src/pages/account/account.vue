@@ -147,7 +147,7 @@ import { useTransactionTimeGrouping } from '@/components/transactions-list/use-t
 import TransactionsList from '@/components/transactions-list/transactions-list.vue';
 import TransactionRecordSkeleton from '@/components/transactions-list/transaction-record-skeleton.vue';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_CATEGORIES } from '@bt/shared/types';
 import { TableIcon } from '@lucide/vue';
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';

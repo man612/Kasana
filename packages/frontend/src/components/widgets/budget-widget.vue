@@ -23,7 +23,7 @@ import {
   periodSpend,
 } from '@/pages/budget/helpers';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useRootStore } from '@/stores';
+import { useRootStore } from '@/stores/root';
 import type { BudgetPlanPeriodViewLine } from '@bt/shared/types';
 import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronRightIcon, SettingsIcon, WalletIcon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';

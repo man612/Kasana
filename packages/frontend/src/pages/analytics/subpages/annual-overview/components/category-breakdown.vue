@@ -131,7 +131,7 @@ import DonutChart from '@/components/common/charts/donut-chart.vue';
 import { Button } from '@/components/lib/ui/button';
 import { type PillTabItem, PillTabs } from '@/components/lib/ui/pill-tabs';
 import { useFormatCurrency } from '@/composable';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import type { RecordId, GetSpendingsByCategoriesReturnType } from '@bt/shared/types';
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, Loader2Icon, MinusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

@@ -1,4 +1,4 @@
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 

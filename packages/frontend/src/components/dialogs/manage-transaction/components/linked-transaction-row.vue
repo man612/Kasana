@@ -3,7 +3,7 @@ import CategoryCircle from '@/components/common/category-circle.vue';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { formatUIAmount } from '@/js/helpers';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
 import { XIcon } from '@lucide/vue';
 import { format } from 'date-fns';

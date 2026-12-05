@@ -159,7 +159,7 @@ import { email, required } from '@/js/helpers/validators';
 import { APP_BRAND } from '@/common/brand';
 import { getLastLoginMethod } from '@/lib/last-login-method';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAuthStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
 import { OAUTH_PROVIDER } from '@bt/shared/types';
 import { ShieldUserIcon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';

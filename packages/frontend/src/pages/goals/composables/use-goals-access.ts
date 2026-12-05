@@ -1,5 +1,5 @@
 import { useFeatureTrialAccess } from '@/composable/use-ai-feature-access';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { FEATURES } from '@bt/shared/types';
 import { computed } from 'vue';
 

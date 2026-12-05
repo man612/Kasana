@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/lib/ui/button';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import {
   AUTOMATION_LIMITS,
   type AutomationCondition,

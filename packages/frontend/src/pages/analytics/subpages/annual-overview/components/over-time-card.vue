@@ -61,7 +61,7 @@ import { QUERY_CACHE_STALE_TIME, VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { type MetricType } from '@/common/utils/analytics-metric';
 import { type PillTabItem, PillTabs } from '@/components/lib/ui/pill-tabs';
 import { type Period } from '@/composable/use-period-navigation';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { Loader2Icon } from '@lucide/vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { useSessionStorage } from '@vueuse/core';

@@ -3,7 +3,7 @@ import {
   type GroupBaseTotal,
   sumAccountsBaseBalance,
 } from '@/components/sidebar/accounts-view/helpers/account-totals';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 

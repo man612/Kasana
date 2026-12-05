@@ -36,7 +36,8 @@
 <script setup lang="ts">
 import { loadUserCurrenciesExchangeRates } from '@/api/currencies';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import { useAccountsStore, useCurrenciesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { useQuery } from '@tanstack/vue-query';
 import { CoinsIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

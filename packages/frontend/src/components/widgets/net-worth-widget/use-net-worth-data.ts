@@ -2,7 +2,7 @@ import { getCombinedBalanceHistory } from '@/api/stats';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { captureException } from '@/lib/sentry';
-import { useRootStore } from '@/stores';
+import { useRootStore } from '@/stores/root';
 import { useQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { type Ref, computed, watch } from 'vue';

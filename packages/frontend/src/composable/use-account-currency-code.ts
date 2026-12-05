@@ -1,4 +1,4 @@
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { AccountModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { type Ref, computed } from 'vue';

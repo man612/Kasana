@@ -72,7 +72,7 @@ import MultiSelectField from '@/components/fields/multi-select-field.vue';
 import MultiSelectItem from '@/components/fields/multi-select-item.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { CheckIcon, CircleOffIcon, MinusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { ListboxContent } from 'reka-ui';

@@ -56,7 +56,7 @@ import Button from '@/components/lib/ui/button/Button.vue';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/lib/ui/tabs';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { API_ERROR_CODES } from '@bt/shared/types';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';

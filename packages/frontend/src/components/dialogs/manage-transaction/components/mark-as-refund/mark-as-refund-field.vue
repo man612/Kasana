@@ -3,7 +3,7 @@ import type { RefundRole } from '@/api/transactions';
 import FieldLabel from '@/components/fields/components/field-label.vue';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { cn } from '@/lib/utils';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { SplitIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

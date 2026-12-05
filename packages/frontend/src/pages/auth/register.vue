@@ -123,7 +123,7 @@ import { OAuthProviderNotConfiguredError, getAuthErrorMessage } from '@/js/error
 import { email, minLength, required, sameAs } from '@/js/helpers/validators';
 import { PASSWORD_MIN_LENGTH } from '@bt/shared/const/auth';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAuthStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
 import { OAUTH_PROVIDER } from '@bt/shared/types';
 import { ShieldUserIcon } from '@lucide/vue';
 import { useMutation } from '@tanstack/vue-query';

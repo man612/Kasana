@@ -7,7 +7,7 @@ import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
 import { Button } from '@/components/lib/ui/button';
 import * as Dialog from '@/components/lib/ui/dialog';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import { type TagModel } from '@bt/shared/types';
 import { CheckIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

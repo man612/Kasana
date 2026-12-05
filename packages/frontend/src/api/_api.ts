@@ -9,7 +9,7 @@ import * as errors from '@/js/errors';
 import { reportApiAvailability } from '@/lib/api-availability';
 import { router } from '@/routes';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAuthStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
 import type { BaseCurrencyChangeStatus } from '@bt/shared/types';
 import { API_ERROR_CODES, API_RESPONSE_STATUS } from '@bt/shared/types/api';
 

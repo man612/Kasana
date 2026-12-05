@@ -6,7 +6,9 @@ import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { useNotificationCenter } from '@/components/notification-center';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore, useCategoriesStore, useUserStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useUserStore } from '@/stores/user';
 import {
   API_ERROR_CODES,
   type HouseholdSharePermission,

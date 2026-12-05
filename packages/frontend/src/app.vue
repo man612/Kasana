@@ -29,7 +29,10 @@ import { useAiCategorizationEvents } from '@/composable/use-ai-categorization-ev
 import { useSSE } from '@/composable/use-sse';
 import { currencyDisplayPreference } from '@/js/helpers';
 import { ROUTES_NAMES } from '@/routes';
-import { useAuthStore, useCurrenciesStore, useRootStore, useUserStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
+import { useCurrenciesStore } from '@/stores/currencies';
+import { useRootStore } from '@/stores/root';
+import { useUserStore } from '@/stores/user';
 import { identifyColorThemeForUser } from '@/common/utils/color-theme';
 import { identifyAccentThemeForUser } from '@/common/utils/accent-theme';
 import { storeToRefs } from 'pinia';

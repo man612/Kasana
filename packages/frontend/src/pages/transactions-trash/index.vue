@@ -8,7 +8,7 @@ import { ROUTES_NAMES } from '@/routes/constants';
 import TransactionRecordSkeleton from '@/components/transactions-list/transaction-record-skeleton.vue';
 import ErrorState from '@/components/widgets/components/error-state.vue';
 import { cn } from '@/lib/utils';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { TRANSACTION_TRASH_RETENTION_DAYS, type RecordId, type TrashEntry } from '@bt/shared/types';
 import { ArrowLeftIcon, ClockIcon, RotateCcwIcon, Trash2Icon } from '@lucide/vue';
 import { useElementSize, useNow } from '@vueuse/core';

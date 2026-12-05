@@ -23,7 +23,7 @@ import { useFormatCurrency } from '@/composable';
 import { isResourceMissingError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import type { BudgetPlanLineEntry, BudgetPlanPeriodViewLine } from '@bt/shared/types';
 import {
   BookOpenIcon,

@@ -8,7 +8,7 @@ import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useInvalidatingMutation } from '@/composable/data-queries/use-invalidating-mutation';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { cn } from '@/lib/utils';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { BUDGET_PLAN_TRASH_RETENTION_DAYS, type BudgetPlanModel } from '@bt/shared/types';
 import { Loader2Icon, Trash2Icon, TriangleAlertIcon, Undo2Icon } from '@lucide/vue';
 import { parseISO } from 'date-fns';

@@ -89,7 +89,7 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { CATEGORY_TYPES } from '@bt/shared/types';
 import { SearchIcon, XIcon } from '@lucide/vue';
 import { useVModel } from '@vueuse/core';

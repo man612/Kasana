@@ -42,14 +42,12 @@ vi.mock('@/lib/posthog', () => ({
 vi.mock('@/lib/sentry', () => ({ captureException: vi.fn(), clearSentryUser: vi.fn(), setSentryUser: vi.fn() }));
 vi.mock('@/components/notification-center', () => ({ dismissPersistentNotifications: vi.fn() }));
 vi.mock('@tanstack/vue-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), prefetchQuery }) }));
-vi.mock('@/stores', async () => {
-  const { useUserStore: realUserStore } = await import('./user');
-  return {
-    useUserStore: realUserStore,
-    useCategoriesStore: () => ({ loadCategories: vi.fn(), resetCategories: vi.fn() }),
-    useCurrenciesStore: () => ({ loadBaseCurrency: vi.fn(), loadCurrencies: vi.fn().mockResolvedValue(undefined) }),
-  };
-});
+vi.mock('@/stores/categories/categories', () => ({
+  useCategoriesStore: () => ({ loadCategories: vi.fn(), resetCategories: vi.fn() }),
+}));
+vi.mock('@/stores/currencies', () => ({
+  useCurrenciesStore: () => ({ loadBaseCurrency: vi.fn(), loadCurrencies: vi.fn().mockResolvedValue(undefined) }),
+}));
 
 describe('useAuthStore login', () => {
   beforeEach(() => {

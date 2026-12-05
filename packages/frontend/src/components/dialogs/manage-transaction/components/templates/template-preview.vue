@@ -10,7 +10,7 @@ import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { formatUIAmount } from '@/js/helpers';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import { TRANSACTION_TYPES, type TransactionTemplateModel } from '@bt/shared/types';
 import { PencilIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

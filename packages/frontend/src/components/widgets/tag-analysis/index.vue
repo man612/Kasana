@@ -109,7 +109,7 @@ import { ROUTES_NAMES } from '@/routes';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
 import { cn } from '@/lib/utils';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import { FILTER_OPERATION, TRANSACTION_TYPES, type TagModel } from '@bt/shared/types';
 import { ChartPieIcon, TagsIcon } from '@lucide/vue';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';

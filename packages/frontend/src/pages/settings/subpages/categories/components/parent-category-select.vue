@@ -35,7 +35,7 @@
 import { type FormattedCategory } from '@/common/types';
 import CategoryCircle from '@/components/common/category-circle.vue';
 import SelectField from '@/components/fields/select-field.vue';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { MAX_CATEGORIES_NESTING, type RecordId } from '@bt/shared/types';
 import { CornerDownRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

@@ -2,7 +2,7 @@
 import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { storeToRefs } from 'pinia';
 
 const { canSeeBilling, budgetTrial } = storeToRefs(useUserStore());

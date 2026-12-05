@@ -14,7 +14,7 @@ import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidatingMutation } from '@/composable/data-queries/use-invalidating-mutation';
 import { cn } from '@/lib/utils';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import {
   ATTACHMENTS_MAX_PER_TRANSACTION,
   ATTACHMENT_MAX_FILE_BYTES,

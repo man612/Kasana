@@ -192,7 +192,7 @@ import { useMobileSidebarGesture } from '@/components/sidebar/use-mobile-sidebar
 import { useCssVarFromElementSize } from '@/composable/use-css-var-from-element-size';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import {
   ArrowLeftIcon,
   ChevronDownIcon,

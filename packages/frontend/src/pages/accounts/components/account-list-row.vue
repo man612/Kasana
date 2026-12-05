@@ -81,7 +81,7 @@ import { useSyncStatus } from '@/composable/use-sync-status';
 import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { ACCOUNT_CATEGORIES, AccountModel } from '@bt/shared/types';
 import { ChevronRightIcon, HomeIcon, TriangleAlertIcon, UsersIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

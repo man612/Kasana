@@ -55,7 +55,7 @@ vi.mock('pinia', async (importOriginal) => {
   };
 });
 
-vi.mock('@/stores', async () => {
+vi.mock('@/stores/currencies', async () => {
   const { ref } = await import('vue');
   return {
     useCurrenciesStore: () => ({

@@ -3,7 +3,7 @@ import type { VehicleModel } from '@/api/vehicles';
 import type { AccountGroups } from '@/common/types/models';
 import { sumAccountsBaseBalance } from '@/components/sidebar/accounts-view/helpers/account-totals';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import type { AccountModel } from '@bt/shared/types';
 import { useLocalStorage } from '@vueuse/core';
 import { storeToRefs } from 'pinia';

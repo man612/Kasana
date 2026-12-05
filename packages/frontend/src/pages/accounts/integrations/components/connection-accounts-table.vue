@@ -118,7 +118,7 @@ import UiButton from '@/components/lib/ui/button/Button.vue';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { toLocalCurrencyNumber } from '@/js/helpers';
 import { ROUTES_NAMES } from '@/routes';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { PlusIcon, TriangleAlertIcon, WalletIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';

@@ -1,5 +1,5 @@
 import { formatCompactFiat, formatCompactUIAmount, formatShortFiat, formatUIAmount } from '@/js/helpers';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 

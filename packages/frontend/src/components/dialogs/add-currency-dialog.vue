@@ -6,7 +6,7 @@ import { Button } from '@/components/lib/ui/button';
 import * as Select from '@/components/lib/ui/select';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useCurrencyName } from '@/composable';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { ref } from 'vue';

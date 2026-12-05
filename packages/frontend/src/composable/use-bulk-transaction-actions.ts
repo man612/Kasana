@@ -1,6 +1,6 @@
 import type { TransactionFilterParams } from '@/api/transactions';
 import type { BulkEditFormValues } from '@/components/transactions-list/bulk-edit-dialog.vue';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import {
   ACCOUNT_TYPES,
   type AccountModel,

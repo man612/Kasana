@@ -5,7 +5,7 @@ import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { useCurrencyName } from '@/composable';
 import { useLinkedCurrencyGroup } from '@/composable/use-linked-currency-group';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { type CurrencyModel, type ExtractedInvoice, TRANSACTION_TYPES } from '@bt/shared/types';
 import { format, parseISO } from 'date-fns';
 import { storeToRefs } from 'pinia';

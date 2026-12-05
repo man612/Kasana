@@ -3,7 +3,7 @@ import type { TransactionDialogSession } from '@/components/dialogs/manage-trans
 import { useNotificationCenter } from '@/components/notification-center';
 import { i18n } from '@/i18n';
 import { captureException } from '@/lib/sentry';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import {
   isTwoLegTransfer,
   ACCOUNT_CATEGORIES,

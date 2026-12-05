@@ -331,7 +331,8 @@ import {
 } from '@/composable/data-queries/payees';
 import { useBaseCurrency } from '@/composable/data-queries/currencies';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useCategoriesStore, useTagsStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useTagsStore } from '@/stores/tags';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import CategoryCircle from '@/components/common/category-circle.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';

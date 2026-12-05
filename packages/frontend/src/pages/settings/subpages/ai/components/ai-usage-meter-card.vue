@@ -4,7 +4,7 @@ import { Button } from '@/components/lib/ui/button';
 import { AI_ALLOWANCE_TEXT_CLASS, useAiAllowance } from '@/composable/use-ai-allowance';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { storeToRefs } from 'pinia';
 
 const { allowance, usedPercent, tone, resetDate } = useAiAllowance();

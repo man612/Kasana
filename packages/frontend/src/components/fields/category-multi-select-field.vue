@@ -91,7 +91,7 @@ import FieldLabel from '@/components/fields/components/field-label.vue';
 import CategoryItem from '@/components/fields/category-multi-select-item.vue';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
 import { cn } from '@/lib/utils';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { CATEGORY_TYPES } from '@bt/shared/types';
 import { ChevronsUpDownIcon, SearchIcon, XIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

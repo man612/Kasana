@@ -2,7 +2,7 @@
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import {
   RECONCILIATION_MERGE_MAX,
   RECONCILIATION_REMOVE_MAX,

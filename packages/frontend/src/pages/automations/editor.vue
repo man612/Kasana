@@ -20,7 +20,7 @@ import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-br
 import { extractApiErrorMessage } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import {
   type AutomationAction,
   type AutomationConditions,

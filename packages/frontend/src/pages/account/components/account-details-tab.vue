@@ -11,7 +11,7 @@ import * as Tabs from '@/components/lib/ui/tabs';
 import { useAccountAccess } from '@/composable/use-account-access';
 import { useAccountCurrencyCode } from '@/composable/use-account-currency-code';
 import { formatUIAmount } from '@/js/helpers';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { ACCOUNT_TYPES, AccountModel, isDedicatedFlowAccountCategory } from '@bt/shared/types';
 import { ChevronDownIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

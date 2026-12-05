@@ -8,7 +8,7 @@
 
 <script setup lang="ts">
 import CategoryCircle from '@/components/common/category-circle.vue';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 

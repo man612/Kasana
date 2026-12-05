@@ -211,7 +211,7 @@ import { type PillTabItem, PillTabs } from '@/components/lib/ui/pill-tabs';
 import { useCurrencyName } from '@/composable';
 import { formatUIAmount } from '@/js/helpers';
 import { cn } from '@/lib/utils';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { useImportYnabStore } from '@/stores/import-ynab';
 import { type CurrencyModel, YNAB_FLAG_HEX, type YnabParseTransaction, type YnabParseTransfer } from '@bt/shared/types';
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';

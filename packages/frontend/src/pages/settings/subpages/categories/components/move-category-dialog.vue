@@ -28,7 +28,7 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { useNotificationCenter } from '@/components/notification-center';
 import { ApiErrorResponseError } from '@/js/errors';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { type RecordId } from '@bt/shared/types';
 import { LoaderCircleIcon } from '@lucide/vue';
 import { useVModel } from '@vueuse/core';

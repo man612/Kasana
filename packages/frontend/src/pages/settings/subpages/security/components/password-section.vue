@@ -119,7 +119,7 @@ import { getAuthErrorMessage } from '@/js/errors';
 import { minLength, required, sameAs } from '@/js/helpers/validators';
 import { PASSWORD_MIN_LENGTH } from '@bt/shared/const/auth';
 import { authClient, setPassword } from '@/lib/auth-client';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { AlertCircleIcon, Loader2Icon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref } from 'vue';

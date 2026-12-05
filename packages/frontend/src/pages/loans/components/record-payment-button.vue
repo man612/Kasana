@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type LoanApi } from '@/api/loans';
 import { Button } from '@/components/lib/ui/button';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { PlusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';

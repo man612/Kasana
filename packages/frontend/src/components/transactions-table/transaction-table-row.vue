@@ -289,7 +289,9 @@ import { useFittingChips } from '@/composable/use-fitting-chips';
 import { formatUIAmount } from '@/js/helpers';
 import { isPlanMatchWindowExpired } from '@/common/utils/planned-transactions';
 import { cn } from '@/lib/utils';
-import { useAccountsStore, useCategoriesStore, useUserStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useUserStore } from '@/stores/user';
 import {
   CATEGORIZATION_SOURCE,
   isTwoLegTransfer,

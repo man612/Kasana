@@ -2,7 +2,7 @@
 import SelectField from '@/components/fields/select-field.vue';
 import { useCurrencyName } from '@/composable';
 import { useLinkedCurrencyGroup } from '@/composable/use-linked-currency-group';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import type { CurrencyModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';

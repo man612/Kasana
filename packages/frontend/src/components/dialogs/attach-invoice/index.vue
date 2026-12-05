@@ -27,7 +27,9 @@ import { formatUIAmount } from '@/js/helpers';
 import { trackAnalyticsEvent } from '@/lib/posthog';
 import { captureException } from '@/lib/sentry';
 import { cn } from '@/lib/utils';
-import { useAccountsStore, useCurrenciesStore, useUserStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCurrenciesStore } from '@/stores/currencies';
+import { useUserStore } from '@/stores/user';
 import {
   AI_FEATURE,
   ATTACHMENT_MAX_FILE_BYTES,

@@ -13,7 +13,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { isResourceMissingError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { etaDate } from '@bt/shared/goals/goal-math';
 import type { RecordId } from '@bt/shared/types';
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from '@lucide/vue';

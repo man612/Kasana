@@ -136,7 +136,7 @@ import { fileToBase64 } from '@/common/utils/file-to-base64';
 import { BackupDownloadFailedError, useBackupDownload } from '@/composable/data-queries/backup';
 import { ApiErrorResponseError, isApiErrorWithCode } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { API_ERROR_CODES, FEATURES } from '@bt/shared/types';
 import { AlertTriangleIcon, DownloadIcon, KeyRoundIcon, LandmarkIcon, LoaderCircleIcon, UploadIcon } from '@lucide/vue';
 import { ref } from 'vue';

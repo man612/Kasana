@@ -147,7 +147,7 @@ import { useAfterMountTransition } from '@/composable/use-after-mount-transition
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
-import { useUserStore } from '@/stores';
+import { useUserStore } from '@/stores/user';
 import { useElementSize, useLocalStorage } from '@vueuse/core';
 import {
   BookOpenIcon,

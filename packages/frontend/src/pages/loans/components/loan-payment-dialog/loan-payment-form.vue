@@ -24,7 +24,9 @@ import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs
 import { useFormValidation } from '@/composable/form-validator';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { useFormatCurrency } from '@/composable/formatters';
-import { useAccountsStore, useCategoriesStore, useCurrenciesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { AccountModel, type TransactionModel } from '@bt/shared/types';
 import { helpers, minValue, required } from '@vuelidate/validators';
 import { HandCoinsIcon } from '@lucide/vue';

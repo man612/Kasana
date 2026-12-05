@@ -7,7 +7,7 @@ import { Label } from '@/components/lib/ui/label';
 import { Switch } from '@/components/lib/ui/switch';
 import { useFormatCurrency } from '@/composable';
 import WizardStepper from '@/components/common/wizard-stepper.vue';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import {
   BUDGET_SUGGESTION_DETAILS,
   BUDGET_SUGGESTION_EATS_OUT,

@@ -3,7 +3,7 @@ import { ACCOUNT_CATEGORIES_TRANSLATION_KEYS } from '@/common/const';
 import OptionPickerDialog from '@/components/fields/option-picker-dialog.vue';
 import { useNotificationCenter } from '@/components/notification-center';
 import { getAccountTypeIcon, getAccountTypeTintedChipClass } from '@/pages/accounts/account-type-presentation';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_CATEGORIES, type AccountModel, isDedicatedFlowAccountCategory } from '@bt/shared/types';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';

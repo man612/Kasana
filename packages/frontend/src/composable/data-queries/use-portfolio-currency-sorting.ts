@@ -1,6 +1,6 @@
 import { useFormatCurrency } from '@/composable';
 import { usePortfolioBalances } from '@/composable/data-queries/portfolio-balances';
-import { useCurrenciesStore } from '@/stores';
+import { useCurrenciesStore } from '@/stores/currencies';
 import type { UserCurrencyModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { type MaybeRefOrGetter, computed } from 'vue';

@@ -73,7 +73,7 @@ import TagIcon from '@/components/common/icons/tag-icon.vue';
 import TagFormDialog from '@/components/dialogs/tag-form-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
-import { useTagsStore } from '@/stores';
+import { useTagsStore } from '@/stores/tags';
 import { TagModel } from '@bt/shared/types';
 import { BellIcon, ChevronRightIcon, PlusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';

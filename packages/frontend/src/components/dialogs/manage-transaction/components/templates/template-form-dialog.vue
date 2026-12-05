@@ -25,7 +25,7 @@ import {
 import { useFormValidation } from '@/composable/form-validator';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { isApiErrorWithCode } from '@/js/errors';
-import { useCategoriesStore } from '@/stores';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import {
   API_ERROR_CODES,

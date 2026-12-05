@@ -285,7 +285,8 @@ import { cn } from '@/lib/utils';
 import AnnualReturnField from '@/pages/analytics/components/annual-return-field.vue';
 import { CUSTOM_INDICATOR_ID, getIndicatorById } from '@/pages/analytics/utils/market-indicators';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useAccountsStore, useCategoriesStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
+import { useCategoriesStore } from '@/stores/categories/categories';
 import {
   ACCOUNT_STATUSES,
   FIRE_DEFAULTS,

@@ -12,7 +12,7 @@ import UtilizationBar from '@/pages/trackers/components/utilization-bar.vue';
 import { getTrackerTimeStatus } from '@/pages/trackers/tracker-time-status';
 import { utilizationClasses } from '@/pages/trackers/utilization-classes';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { useRootStore } from '@/stores';
+import { useRootStore } from '@/stores/root';
 import { TRACKER_STATUSES } from '@bt/shared/types';
 import { ArrowUpRightIcon, TargetIcon } from '@lucide/vue';
 import { useQueries, useQuery } from '@tanstack/vue-query';

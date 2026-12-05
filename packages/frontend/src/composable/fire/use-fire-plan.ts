@@ -1,7 +1,7 @@
 import { getCashFlow, getNetWorthHistory, getVentureContributions } from '@/api/stats';
 import { QUERY_CACHE_STALE_TIME, VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { usePortfoliosAnnualizedReturns } from '@/composable/data-queries/portfolios-annualized-returns';
-import { useAccountsStore } from '@/stores';
+import { useAccountsStore } from '@/stores/accounts';
 import { type FireSettings, isPortfolioIndicatorId, type CashFlowPeriodData } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { format, parseISO, startOfMonth, subMonths } from 'date-fns';
