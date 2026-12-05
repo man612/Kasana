@@ -396,7 +396,8 @@ import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
 import { compareBalancePeriods } from './compare-balance-periods';
-import { ROUTES_NAMES } from '@/routes/constants';
+import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
+import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
 import { loadCombinedBalanceTrendData } from '@/services/stats';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
@@ -405,7 +406,7 @@ import { SORT_DIRECTIONS } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
 import * as d3 from 'd3';
-import { differenceInDays, endOfDay, format, min, startOfDay, subDays, parseISO } from 'date-fns';
+import { differenceInDays, endOfDay, format, min, startOfDay, subDays } from 'date-fns';
 import { ChartLineIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
@@ -413,17 +414,14 @@ import {
   computed,
   inject,
   nextTick,
-  onBeforeUnmount,
   onMounted,
   onUnmounted,
   reactive,
   ref,
-  shallowRef,
   useId,
   watch,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 
 import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
 
@@ -1051,86 +1049,7 @@ const gradientId = `balance-trend-${useId()}`;
 
 const isPortfolioMode = computed(() => selectedBalanceType.value.value === 'portfolios');
 
-// Spike panel state
-const router = useRouter();
-const spikeAnchor = shallowRef<SVGCircleElement>();
-
-const spikePanel = reactive({
-  visible: false,
-  spikePoint: null as SpikePoint | null,
-  accountsDelta: 0,
-  portfoliosDelta: 0,
-  deltaPercent: null as number | null,
-});
-
-const spikeDateLabel = computed(() => {
-  if (!spikePanel.spikePoint) return '';
-  return formatDate(spikePanel.spikePoint.date, 'PP');
-});
-
-const selectedSpikeDate = ref<string | null>(null);
-
-const { data: spikeTransactions, isLoading: isSpikeTransactionsLoading } = useQuery({
-  queryKey: ['spike-transactions', selectedSpikeDate],
-  queryFn: async () => {
-    if (!selectedSpikeDate.value) return [];
-    const dateStart = startOfDay(parseISO(selectedSpikeDate.value));
-    const dateEnd = endOfDay(parseISO(selectedSpikeDate.value));
-    const transactions = await loadTransactions({
-      offset: 0,
-      limit: 20,
-      from: dateStart.toISOString(),
-      to: dateEnd.toISOString(),
-    });
-    // Sort by highest refAmount (base currency) so the biggest transactions show first
-    return transactions.sort((a, b) => Math.abs(b.refAmount) - Math.abs(a.refAmount));
-  },
-  enabled: computed(() => spikePanel.visible && selectedSpikeDate.value !== null),
-  staleTime: Infinity,
-});
-
-function openSpikePanel({ marker, spike }: { marker: SVGCircleElement; spike: SpikePoint }) {
-  spikeAnchor.value = marker;
-  marker.setAttribute('aria-expanded', 'true');
-  spikePanel.spikePoint = spike;
-
-  // Compute per-component deltas from chartData
-  const spikeIndex = pointIndices.value.get(spike.date) ?? 0;
-  const priorValue = chartData.value[spikeIndex - 1]?.value;
-  spikePanel.deltaPercent = compareBalancePeriods({ current: spike.value, previous: priorValue }).percent;
-  if (spikeIndex > 0) {
-    const curr = chartData.value[spikeIndex]!;
-    const prev = chartData.value[spikeIndex - 1]!;
-    spikePanel.accountsDelta = curr.accountsBalance - prev.accountsBalance;
-    spikePanel.portfoliosDelta = curr.portfoliosBalance - prev.portfoliosBalance;
-  } else {
-    spikePanel.accountsDelta = 0;
-    spikePanel.portfoliosDelta = 0;
-  }
-
-  hidePoint();
-  spikePanel.visible = true;
-
-  // Trigger transaction fetch by setting the date
-  selectedSpikeDate.value = format(spike.date, 'yyyy-MM-dd');
-}
-
-function closeSpikePanel() {
-  spikePanel.visible = false;
-  spikeAnchor.value?.setAttribute('aria-expanded', 'false');
-}
-
-function navigateToSpikeTransactions() {
-  if (!spikePanel.visible || !spikePanel.spikePoint) return;
-  const dateStr = format(new Date(spikePanel.spikePoint.date), 'yyyy-MM-dd');
-
-  closeSpikePanel();
-  showDetails.value = false;
-  router.push({
-    name: ROUTES_NAMES.transactions,
-    query: { start: dateStr, end: dateStr },
-  });
-}
+const { spikeAnchor, spikePanel, spikeDateLabel, spikeTransactions, isSpikeTransactionsLoading, openSpikePanel, closeSpikePanel, navigateToSpikeTransactions } = useBalanceTrendSpikePanel({ chartData, pointIndices, formatDate, hidePoint, showDetails });
 
 function handleDocumentClick(event: MouseEvent) {
   const target = event.target as Element;
@@ -1604,29 +1523,8 @@ watch(
 
 watch(chartWindow, scheduleChartRender, { flush: 'post' });
 
-const miniAnimation = shallowRef<{ path: string; area: string }>();
-let miniFrame = 0;
-watch(miniTrend, (next, previous) => {
-  cancelAnimationFrame(miniFrame);
-  const visible = miniAnimation.value ?? previous;
-  miniAnimation.value = undefined;
-  if (!visible || !next || next.pointCount !== previous?.pointCount || motion.value === 'reduce') return;
-  const line = d3.interpolateString(visible.path, next.path);
-  const area = d3.interpolateString(visible.area, next.area);
-  const start = performance.now();
-  const renderMiniFrame = (time: number) => {
-    const progress = Math.min(1, (time - start) / 240);
-    if (progress >= 1) {
-      miniAnimation.value = undefined;
-      return;
-    }
-    const step = d3.easeCubicOut(progress);
-    miniAnimation.value = { path: line(step), area: area(step) };
-    miniFrame = requestAnimationFrame(renderMiniFrame);
-  };
-  miniFrame = requestAnimationFrame(renderMiniFrame);
-});
-onBeforeUnmount(() => cancelAnimationFrame(miniFrame));
+const { miniAnimation } = useBalanceTrendMiniAnimation({ miniTrend, motion });
+
 </script>
 
 <style scoped>
