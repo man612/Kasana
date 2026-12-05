@@ -120,12 +120,15 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
   if (override) {
     // Upsert mode - update existing records
     for (const data of pricingData) {
-      // No need to wrap in transaction, it's alright to keep what was upserted
-      // if anything else fails.
-      // TODO: consider some "ignore on conflict" or "override on conflict" based
-      // on "override" flag
-      const [, created] = await SecurityPricing.upsert(data);
-      if (created) {
+      // PostgreSQL's Sequelize upsert created flag is always null. Generate the
+      // candidate primary key using the model default and compare it with the
+      // ID returned by the atomic upsert. Never replace an existing row's ID.
+      const id = SecurityPricing.build(data).id;
+      const [stored] = await SecurityPricing.upsert(
+        { ...data, id },
+        { conflictFields: ['securityId', 'date'], fields: ['priceClose', 'source'], returning: true },
+      );
+      if (stored.id === id) {
         insertedCount++;
       } else {
         duplicatesCount++;
