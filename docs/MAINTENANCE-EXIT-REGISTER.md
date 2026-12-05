@@ -48,6 +48,24 @@ Separate public-release issues remain: #49 infrastructure/privacy, #51 atomic
 signup cap, #45 migration snapshots, #56 release UX gate, and #25 dependency
 triage. Do not confuse a maintenance disposition with public-release approval.
 
+## G2.2a — transaction filter expressions (independent candidate)
+
+Base: 06725ea. Extract existing transfer/refund filter resolution and the duplicate native/reference Money range expressions into the model-free transactions-query/filter-expressions.ts boundary. Retain the explicit nature-list precedence (including empty-list fallback), legacy flags, resolved enum values for the caller's OR branch, exact Sequelize operators, and Money.toCents rounding including zero and reversed ranges. Four focused unit cases cover these contracts. Query assembly, access scope, transaction writes, hooks, ordering and rollback remain unchanged. No local execution; exact-head CI required. This is a partial seam, not G2.2a closure.
+
+Follow-up from 326c415 (Actions 47559384027, 20/20 successful jobs): isolate model-free transfer/refund OR grouping, category fragment, blank/explicit payee, account include/exclude, date-range, tag/tracker ID exclusion merge and note search. Seven focused cases characterize symbol-keyed where shape, coexistence of category/payee/transfer OR branches, empty and overlapping selections, WIB timestamps without normalization, existing exclusion merge order, and note wildcard semantics. Split lookup access scope, all lookup ordering, policy append, refund/payment/attachment SQL, Money bounds, projection, pagination/sort and write hooks remain in place. No local execution; exact-head CI and integration evidence required; no visual/device acceptance.
+
+Follow-up from 70eea68 (Actions 47561999661, 20/20 successful jobs; unit job 145805295589, 3971 passed per handoff): extract the cohesive read-only predicate assembly into find-with-filters-where.ts, injecting the three existing junction lookup adapters from the model rather than importing association models into the builder. The predicate body is text-identical except for the three lookup call targets; retain sequential reads, creator/pre-scoped split behavior, AND/OR nesting, Money, refund/payment/attachment SQL, policy append and import index expression. Six focused tests exercise the actual builder with query-call assertions, mixed filters, blank membership, empty tracker results, pivot bindings and failure propagation. The final findAll, association includes, pagination/sorting, cap probe, write hooks and rollback remain in the model. One async boundary is introduced around read predicate assembly; no lookup parallelization. No local execution; exact-head CI required. Retain write/association boundaries pending dedicated transaction/rollback evidence, not a LOC target.
+
+## G2.2b — CSV import review and execution selection (independent candidate)
+
+Base: 06725ea. Extract the CSV review projection and execution-selection mapping into use-csv-import-review.ts. Share duplicate skip calculation without changing source row indices, parse-level counts, account skip filtering, visible category/tag decisions or omitted tag mapping semantics. The store retains all state refs, mapping validity, raw CSV and timezone payload, enqueuing, preset persistence, progress watchdog, cache refresh and reset; backend write/rollback behavior is unchanged. Two added store-level regressions exercise combined duplicate/account skips and non-destructive category/tag projection including unskip and deselection. Existing store suite remains intact. No local run; exact-head CI required. Transaction-update mutation boundaries remain a separate G2.2b seam.
+
+Follow-up from 8e7921d (Actions 47570894057 20/20; Docs 47570894175; frontend job 145833325584 explicitly reports import-export.test.ts 75 passed, including the two added cases): extract resolve preparation and its cache/error/reset state into use-csv-resolve-preparation.ts. Keep the same state refs exposed to the store, mapping objects, guarded extraction, in-place pruning, link-target loading order and non-destructive auto-match. Four additional store-level cases cover retained choices, inactive category behavior, extraction failure/retry and cache reset. Execute action text is identical; no backend/policy changes. No local execution; fresh exact-head CI required. Existing in-flight extraction semantics are retained, not a new concurrency policy.
+
+## G2.2b — Transaction update refund-state predicate (independent candidate)
+
+Base: 06725ea. Isolate the existing refund revalidation trigger into refund-state-change.ts, with a structural read snapshot rather than an instantiated Sequelize model. Predicate body and the entire service body following the extracted declaration are unchanged, including the call to validateRefundLinks after syncPaymentLegs inside withTransaction. Eight focused unit cases characterize unrelated edits, explicit null/empty refund requests, Money equality and cent changes, actual currency changes, transaction type/nature/planned changes, split order and metadata, split mutations and empty/absent splits. This does not change refund policy, ACL/protected fields, transfer-pair handling, lock order, persistence or rollback. No local execution; exact-head CI and existing integration suites required. Do not extract write orchestration merely to reduce lines; retain pending-refund callbacks and transaction boundaries until dedicated ordering/rollback evidence supports a safe seam.
+
 ## Complete file-candidate triage from #102 expanded Knip
 
 The [#102 diagnostic](https://github.com/man612/Kasana/actions/runs/47476162542/job/145536135202)
@@ -849,3 +867,126 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+## G2.1c — subscription suggestion ownership after #118
+
+Baseline [a706962](https://github.com/man612/Kasana/tree/a70696273c5b8216683e2e981299c99b99fcd5bc).
+#118 canonical roadmap merged with all required checks passed.
+#116/#117 were green on the preceding base and are being revalidated
+after integrating that roadmap. Independent UI work can proceed without
+changing the financial service or its tests.
+
+Move the suggested-transaction dialog's four refs and three actions to
+use-subscription-suggestions.ts. Preserve the existing load guard,
+selection reset only after successful load, Set replacement, selected-ID
+payload order, notification keys, invalidation callback and retry behavior.
+Inputs are the existing reactive subscription ID, invalidation function,
+notifications and translation function. The page keeps rendering and
+dialog ownership; the extracted module is not a new global store.
+Exact source comparison of everything after the closing script tag
+matched: no template or CSS changes. Parent 1015 → 981 physical
+lines (trailing whitespace trimmed); not a net source-line reduction.
+The load/selection/link action bodies are mechanically moved, not
+rewritten. Five regression cases mount a Vue setup with actual i18n
+and mocked API boundary; no live account data. Test loading guard,
+failed load/retry, selection identity, empty link guard and success/failure
+invalidation/closing. No local execution claimed; CI required.
+
+Existing behavior is preserved, including the lack of a separate
+in-flight link-submit guard and the lack of cancellation when the route
+changes during a request. These are review candidates, not newly fixed
+behavior. Remaining G2.1c period-mutation, editing and presentation
+boundaries stay open; no claim that all jumbo files are resolved.
+
+## G2.1c — subscription period mutation ownership
+
+Baseline [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+#119 on 8a99c24 passed all required checks before aligning with #120.
+#120 UTC write anchor candidate passed 3960 backend unit and 4515 E2E
+tests (31 E2E skips), including all four fresh-process timezone tests.
+Post-merge main CI remains separate.
+
+Move the existing skip/unlink/revert useMutation blocks, confirmation
+target/description and combined busy state into a feature-local
+useSubscriptionPeriodActions module. Preserve the mark-paid ref in
+the parent, setup order, all callback bodies, translation keys, query
+invalidation timing and exact template/style text. Parent 981 → 919
+physical lines; the new module is 100 lines.
+No new state store, financial rule, API call or visual change.
+
+Ten regression cases use the actual Vue Query plugin and i18n with
+mocked request functions. Verify pending, success, failure, query
+invalidation callback, API error message, fallback translation and
+distinct confirmation consequences. This is not a backend mutation
+or full browser proof. No local execution claimed; CI required.
+See [Vue composables](https://vuejs.org/guide/reusability/composables.html)
+and [Vue Query mutations](https://tanstack.com/query/v5/docs/framework/vue/guides/mutations).
+Remaining G2.1c editing and visual sections stay open.
+
+## G2.1d — budget grid and plan control boundaries
+
+Baseline [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+Independent of draft #119 and #121. #121 at 1616e9f ran all six tiny-price
+characterizations successfully in synthetic PostgreSQL (Actions 47538587663,
+shard 2 job 145731619336); below-half-unit rounds to zero and override can
+replace 100 with zero. This is evidence, not an approved price policy.
+
+Move grid section projection and existing collapse controls into
+use-budget-grid-sections.ts, reusing groupLines, sumLineTotals and
+useCollapsedGroups unchanged. Move add/edit line dialog state and
+prefill action into use-budget-line-dialog.ts; current plan metadata
+continues to override period metadata. Both extracted inputs are reactive.
+No assignment, goal, archive mutation, period navigation, currency formatter
+or shared helper change. Exact template/style comparison for both parents
+matched. Grid 992 → 969 and plan 878 → 857 physical lines;
+this is responsibility separation rather than net source deletion.
+Eight focused cases cover grouping/order/empty/unknown groups, base-currency
+amount totals, reactive replacement, plan-scoped collapse controls and
+editor reset/prefill/metadata precedence. These are composable tests, not
+physical mobile or Rupiah display verification. No local run claimed.
+Remaining group/line mutations, selection drawer and reusable template
+boundaries are retained for review; no claim G2.1d is complete.
+
+## G2.1d — grid action and selection-panel ownership
+
+Candidate c252d78 passed all 20 jobs in 47539899734; frontend job
+145735725639 explicitly reports 4/4 grid section and 4/4 dialog tests.
+Move group menu/delete and single/bulk archive dialog state/actions to
+use-budget-grid-actions.ts, preserving existing useInvalidatingMutation
+calls, guards, partial-success selection handling and query keys. Keep
+suggestion flow, delete dialog internals and goal editor unchanged.
+Move selection/drawer/panel state and totals projection to
+use-budget-selection-panel.ts, retaining page DOM refs, Escape handler
+and drawer-to-grid handoff. The watchers retain their existing flush
+behavior; the same useLineSelection and financial helpers remain in use.
+Both parent templates/styles compared byte-for-byte and match.
+Grid 969 → 889 and plan 857 → 814 lines; this is not a net LOC target.
+Nine focused tests cover menu routing, group pending/guard, single archive
+failure/retry, bulk full/partial success, selection order and totals,
+mobile drawer close/preview, overview and desktop transition. Real Vue Query
+and i18n with mocked API; no local run or physical device validation.
+Retain reusable row/card templates in the parent for now: scoped slots,
+focus, event propagation, context menu and responsive overlay ownership
+are coupled; browser/visual evidence required before extracting. No financial
+policy, currency formatter, navigation or assignment/goal changes.
+
+## G2.1e — Holdings table row ownership
+
+Independent candidate from [06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a), not from #122. Extract existing sort refs/toggle, closed expansion and visible row projection into use-holding-table-rows.ts. Existing groupHoldings and sortHoldings helpers remain unchanged. Currency conversion/formatting, PrecisionNumber, native/display price and value calculations, gains, delete/transaction actions, row expansion, scrolling and all template/style text remain identical. Parent 724 → 670 lines. Four focused reactive tests cover sort direction, pinning, tiny nonzero holding, closed rows, filter transitions and exact input decimal/currency preservation. No precision or sorting policy change: existing Number-based helper semantics (including mixed-currency comparison and ties) remain as before. Baseline 8b3bb689: Actions 47541775074 reported 20 successful jobs; Docs 47541775077 passed per handoff. Follow-up extracts action targets, transaction dialog state and delete confirmation/mutation into use-holding-table-actions.ts, retaining the existing Vue Query mutation, translated notifications, error context and matching row collapse. A synchronous in-flight guard supplements the existing pending-disabled confirmation to reject duplicate invocation. Five focused tests cover empty/changed selection, no-target and dismissed/reopened confirmation, success and matching expansion, failure and retry, and pending/duplicate calls. Template (including focus/form/empty-state bindings) and money-formatting block are byte-identical to the preceding candidate; no new formatter or currency policy. Actual browser focus/device acceptance remains open. No local test run; exact-head CI required. Keep independent of #122. #121 tiny price evidence is not approval of any new price policy.
+
+
+G2.2a fixture correction: da50d34 Actions 47564997771 failed backend typecheck (job 145814772568, TS2322: mock transactionId string is not the branded RecordId); backend unit job 145814772656 was cancelled, not a test result. Correct the fixture via the canonical generateRandomRecordId helper and derive the Jest mock signature from the actual lookup adapter parameter type. Keep all six cases and their query assertions; no production changes. Fresh exact-head typecheck, unit execution and complete CI required.
+
+
+## FIN-G0.1-B001 — integration candidate receipt
+
+Task IDs: G0.1, G2.1c–e, G2.2a–b. Base: 06725ea9133180610cc54ee7b85719c202b4f99a.
+
+- #119: 82b11467d18463f0b6bbea8ad4ea8aa0d28607de; individual required CI 20/20 and Docs PASS.
+- #122: c429318fe5a68e01dfcc0018a53d33e0d34d5989; individual required CI 20/20 and Docs PASS.
+- #123: 045f373f53ac520d43621c1d6980028b9911f71b; individual required CI 20/20 and Docs PASS.
+- #124: 748f47951396abd5540358de63b09d639217ab90; individual required CI 20/20 and Docs PASS.
+- #125: 8b254c68ea8579df32ab4bdb8c0b5e28a5483939; individual required CI 20/20 and Docs PASS.
+- #126: d8b1d9a487dbe555126a18a8cdc4ad94a4b87fdd; individual required CI 20/20 and Docs PASS.
+
+Retain every non-document changed blob exactly from the six candidate heads; reconcile register insertions and non-overlapping priorities edits without deleting historical evidence. #121 remains separate; #81 remains held. Combined candidate is not a maintenance-exit or merge authorization. Combined exact-head required checks, Docs, relevant unit/E2E/browser evidence, review and owner acceptance remain pending. Main exposes 20 required status checks; full protection details unavailable (403); source PR reviews empty at preparation. No local/physical device execution. Author: ChatGPT (repository integration), batch FIN-G0.1-B001.

@@ -18,10 +18,11 @@ If an earlier report conflicts with this queue, reconcile the evidence and
 record the discrepancy rather than silently dropping work.
 
 Checkpoint: 5 December 2026, main
-[67a62e5](https://github.com/man612/Kasana/tree/67a62e5f70dfd7c95596ee8d7c256f66fc2eb36c).
-PR #115 is merged. PRs #116 and #117 are open and require verification on
-their final integrated candidates; #81 is held. The checkpoint is historical
-until refreshed against GitHub, not a live CI assertion.
+[06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+PRs #115, #116, #117, #118 and #120 are merged. PR #119 passed all
+required checks on 8a99c24, was aligned with main, and now includes the
+next G2.1c extraction; fresh CI required. #81 remains held. This
+checkpoint is historical until refreshed against GitHub.
 
 Status vocabulary: OPEN (work remains), ACTIVE (candidate in progress),
 VERIFY (implementation exists but evidence must be refreshed), BLOCKED
@@ -40,8 +41,8 @@ gets an ID under the relevant gate, not an unbounded new roadmap.
 
 | ID | Workstream | Status at checkpoint | Prerequisite / acceptance evidence |
 | --- | --- | --- | --- |
-| G0.1 | Integrate and reconcile open PRs | ACTIVE | #116 and #117: check exact head, all required checks, reviews and base; merge only verified candidates; record post-merge main CI. #81 remains held under G4.3. |
-| G1.1 | Upload financial contracts | ACTIVE | #116 counters merged; #117 candidate includes storage bound and no-override same-payload/concurrent price conflict repair. Verify CI, then investigate UTC anchors, tiny-price rounding, concurrent new-security creation and partial writes. Test actual database persistence, counts, boundaries and failure behavior; record any product-policy decision rather than silently changing it. |
+| G0.1 | Integrate and reconcile open PRs | ACTIVE | #119: check exact head, all required checks, reviews and base; merge only verified candidates; record post-merge main CI. #81 remains held under G4.3. |
+| G1.1 | Upload financial contracts | ACTIVE | #116/#117/#120 merged; storage bounds, counters, existing-security concurrent inserts and UTC write anchor tests passed. Review historical FX date semantics, tiny-price rounding, concurrent new-security creation and partial writes. Test actual database persistence, counts, boundaries and failure behavior; record any product-policy decision rather than silently changing it. |
 | G1.2 | Other financial integrity | OPEN | Reconcile prior refund, transfer, FX/history, payment, loan, budget, import, investment and ownership tests with the exit register. Prioritize confirmed correctness gaps, verify independent expected values and rollback/concurrency where applicable; no new features. |
 | G2.1 | Large UI modules | ACTIVE | Complete the module-boundary review below. Extract cohesive responsibilities where evidence supports it; preserve rendered markup/style and interaction unless a separately approved defect fix requires a change. Test affected component contracts and browser flows. |
 | G2.2 | Large backend/shared modules | ACTIVE | Inspect highest-priority business modules, model hooks and transactions; extract pure or independently testable responsibilities without changing financial semantics, API or persisted data. Held provider work follows G4.3. |
@@ -74,8 +75,8 @@ register. Refresh the inventory at G2 completion.
 | --- | --- | --- |
 | G2.1a | Transaction dialog / 2470 | Review remaining form sections, state orchestration, DOM/transition ownership. Preserve add/edit, split, transfer, refund, attachments, dirty dismissal, nested overlays and mobile behavior. |
 | G2.1b | Balance trend / 1550 | Review D3 rendering, data preparation, tooltip/gesture ownership and animation cleanup. Preserve date/FX/loan semantics, chart geometry, resize and reduced motion. |
-| G2.1c | Subscription detail / 1015 | Review period presentation, editing/payment controls and independent sections; preserve schedule and financial state. |
-| G2.1d | Budget grid / 992; budget plan / 878 | Review repeated row/control presentation and state ownership; preserve assignments, goals, totals and navigation. |
+| G2.1c | Subscription detail / 1015 | ACTIVE: suggestion and period-action lifecycle extracted (1015 → 919 parent lines); verify latest CI. Remaining editing/presentation sections require review; preserve schedule and financial state. |
+| G2.1d | Budget grid / 889; budget plan / 814 | ACTIVE: sections/collapse and line-editor input seams verified on c252d78; group/line actions and selection-panel state extracted in next candidate. Retain coupled row/card templates pending browser/focus evidence. Verify new head before integration. |
 | G2.1e | Holdings table / 724 | Review row presentation, sorting, action and value boundaries; preserve decimals, holdings and currency semantics. |
 | G2.2a | Transactions model / 1504 | Inspect hooks, associations and SQL/amount helpers; retain transactional ordering and data invariants. Extract only tested seams. |
 | G2.2b | Import/export store / 859; transaction update service / 854 | Review import mapping/orchestration and mutation boundaries; preserve import rollback, permissions, protected fields and paired transfers. |
