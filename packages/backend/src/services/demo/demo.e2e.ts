@@ -15,7 +15,10 @@ import { ASSET_CLASS } from '@bt/shared/types/investments';
 import { VENTURE_DEAL_STATUS } from '@bt/shared/types/venture';
 import { authPool } from '@config/auth';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import Accounts from '@models/accounts.model';
+import Categories from '@models/categories.model';
 import { connection } from '@models/index';
+import Transactions from '@models/transactions.model';
 import Users from '@models/users.model';
 import { extractCookies, listAutomations, listGoals, makeAuthRequest, makeRequest } from '@tests/helpers';
 import { clearMockSession, registerMockSession } from '@tests/mocks/better-auth';
@@ -1065,45 +1068,52 @@ describe('Demo Mode', () => {
       expect(await Users.findByPk(userId)).toBeNull();
     }, 60000); // 60s timeout - demo user creation involves lots of data
 
-    // Skip: This test has issues with Sequelize queries when running in the mocked
-    // environment. The cascade deletion is verified indirectly by cleanupExpiredDemoUsers tests.
-    it.skip('cascade deletes all user data on cleanup', async () => {
+    it('cascade deletes demo accounts, transactions, categories and auth records on cleanup', async () => {
       const { cleanupDemoUser } = await import('./cleanup-demo-users.service');
 
-      // Create a demo user with mock session registration
-      const { userId, sessionToken } = await createDemoUserAndAuth();
+      const { userId, authUserId, sessionToken } = await createDemoUserAndAuth();
 
-      // Verify demo data exists
-      const accountsBefore = await makeRequest({
-        method: 'get',
-        url: '/accounts',
-        raw: true,
-      });
-      expect(accountsBefore.length).toBeGreaterThan(0);
+      try {
+        // Check the actual persisted fixture before deleting it, not just a
+        // successful API response. Model counts use the quoted table names.
+        expect(await Accounts.count({ where: { userId } })).toBeGreaterThan(0);
+        expect(await Transactions.count({ where: { userId } })).toBeGreaterThan(0);
+        expect(await Categories.count({ where: { userId } })).toBeGreaterThan(0);
+        expect((await authPool.query('SELECT id FROM ba_user WHERE id = $1', [authUserId])).rows).toHaveLength(1);
+        expect(
+          (await authPool.query('SELECT id FROM ba_account WHERE "userId" = $1', [authUserId])).rows.length,
+        ).toBeGreaterThan(0);
+      } finally {
+        clearMockSession(sessionToken);
+        global.APP_AUTH_COOKIES = originalAuthCookies;
+        await cleanupDemoUser({ userId });
+      }
 
-      // Clear mock session and restore original cookies before cleanup
-      clearMockSession(sessionToken);
-      global.APP_AUTH_COOKIES = originalAuthCookies;
+      expect(await Users.findByPk(userId)).toBeNull();
+      expect(await Accounts.count({ where: { userId } })).toBe(0);
+      expect(await Transactions.count({ where: { userId } })).toBe(0);
+      expect(await Categories.count({ where: { userId } })).toBe(0);
+      expect((await authPool.query('SELECT id FROM ba_user WHERE id = $1', [authUserId])).rows).toHaveLength(0);
+      expect(
+        (await authPool.query('SELECT id FROM ba_account WHERE "userId" = $1', [authUserId])).rows,
+      ).toHaveLength(0);
+    }, 60000);
 
-      // Manually cleanup the demo user
+    it('does not delete a regular user when the demo cleanup service is called directly', async () => {
+      const { cleanupDemoUser } = await import('./cleanup-demo-users.service');
+      const userRes = await makeRequest({ method: 'get', url: '/user', raw: true });
+      const userId = userRes.id;
+      const before = await Users.findByPk(userId);
+      expect(before).not.toBeNull();
+      expect(before!.role).not.toBe(USER_ROLES.demo);
+
       await cleanupDemoUser({ userId });
 
-      // Verify user is deleted
-      const user = await Users.findByPk(userId);
-      expect(user).toBeNull();
-
-      // Verify accounts are deleted (query directly since user is gone)
-      const [accounts] = await connection.sequelize.query('SELECT * FROM accounts WHERE "userId" = :userId', {
-        replacements: { userId },
-      });
-      expect(accounts).toHaveLength(0);
-
-      // Verify transactions are deleted
-      const [transactions] = await connection.sequelize.query('SELECT * FROM transactions WHERE "userId" = :userId', {
-        replacements: { userId },
-      });
-      expect(transactions).toHaveLength(0);
-    }, 60000); // 60s timeout - demo user creation and cleanup involves lots of data
+      const after = await Users.findByPk(userId);
+      expect(after).not.toBeNull();
+      expect(after!.authUserId).toBe(before!.authUserId);
+      expect(after!.role).toBe(before!.role);
+    });
   });
 
   describe('Template-based Demo Data Integrity', () => {
