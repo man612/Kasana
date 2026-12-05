@@ -849,3 +849,10 @@ No change to the existing per-row partial-success behavior, date
 normalization, prices, schema or no-override behavior. The no-override
 bulk collision and timezone audit remain separate. CI must execute
 these cases; no local test run claimed.
+
+
+## FIN-G0.1-B003 — independent restore and demo cleanup evidence (G3.2)
+
+Base 06725ea9133180610cc54ee7b85719c202b4f99a, separate from the in-flight combined #127 head. Prior combined shard 2 job 145857453254 skipped the restore concurrency placeholder; shard 3 job 145857453284 skipped two demo cleanup cases. Restore already has mocked enqueue-guard unit coverage. Replace the empty skipped E2E with a deterministic waiting-job HTTP case: pause only the Jest-namespaced worker, submit a valid synthetic archive, assert the second same-user request returns 423/locked with no new job or pointer replacement, resume in finally and drain accepted jobs. This proves rejection when a prior job is observable, not simultaneous enqueue atomicity: getJobs and enqueue are separate operations, so a true concurrent submission race and running-window coverage remain open. No lock or queue production changes.
+
+Demo cascade skip used lowercase unquoted accounts/transactions SQL although actual model table names are Accounts/Transactions. Replace with model counts before and after direct cleanup, cover categories and both real ba_user/ba_account records; clear mock session and restore cookies in finally. Add direct regular-user role guard evidence. The signout-hook skip remains: mocked better-auth does not run real session hooks or create real ba_session rows. No claim that all demo-owned tables, real signout, or auth cleanup failure paths are proven. Synthetic fixtures only, no production behavior changes, no local test execution. Exact full CI and Docs required. Author: ChatGPT / Gen3.
