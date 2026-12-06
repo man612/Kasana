@@ -117,7 +117,45 @@ test('G2.1e sorts holding rows, retains expansion and deletes only the explicitl
       [retained.securityId, removed.securityId].sort(),
     );
 
-    await removedRow.getByRole('button', { name: 'Delete holding', exact: true }).click();
+    // Reka restores the keyboard trigger when the alert closes. Focus can open its tooltip
+    // over the preceding row; Escape dismisses that tooltip without moving keyboard focus.
+    await expect(deleteRetained).toBeFocused();
+    const deleteRemoved = removedRow.getByRole('button', { name: 'Delete holding', exact: true });
+    await expect(deleteRetained).toHaveAttribute('data-state', 'instant-open');
+    await expect(deleteRetained).toHaveAttribute('aria-describedby', /.+/);
+    const tooltipId = (await deleteRetained.getAttribute('aria-describedby'))!;
+    const tooltip = page.locator(`[role="tooltip"][id="${tooltipId}"]`);
+    const tooltipSurface = page.locator('[data-dismissable-layer][data-state="instant-open"]').filter({ has: tooltip });
+    await expect(tooltip).toHaveText('Delete holding');
+    await expect(tooltipSurface).toBeVisible();
+    const overlayEvidence = await deleteRemoved.evaluate((target, id) => {
+      const owner = document.activeElement;
+      const surface = document.getElementById(id)?.closest('[data-dismissable-layer]');
+      const rect = target.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return {
+        ownerDescription: owner?.getAttribute('aria-describedby'),
+        ownerLabel: owner?.getAttribute('aria-label'),
+        ownerSymbol: owner?.closest('tr')?.querySelector('[aria-expanded]')?.getAttribute('aria-label'),
+        tooltipId: id,
+        targetSymbol: target.closest('tr')?.querySelector('[aria-expanded]')?.getAttribute('aria-label'),
+        interceptsTarget: Boolean(hit && surface?.contains(hit)),
+      };
+    }, tooltipId);
+    console.log('G2.1e post-cancel tooltip ownership:', JSON.stringify(overlayEvidence));
+    expect(overlayEvidence).toMatchObject({
+      ownerDescription: tooltipId,
+      ownerLabel: 'Delete holding',
+      ownerSymbol: 'ETEST',
+      targetSymbol: 'ISCRL',
+    });
+    await page.keyboard.press('Escape');
+    await expect(tooltipSurface).toHaveCount(0);
+    await expect(tooltip).toHaveCount(0);
+    await expect(deleteRetained).toBeFocused();
+    expect(deletes).toEqual([]);
+
+    await deleteRemoved.click();
     await expect(confirmation.getByText('ISCRL', { exact: true })).toBeVisible();
     const response = page.waitForResponse(
       (result) =>
