@@ -1,5 +1,4 @@
 import {
-  API_ERROR_CODES,
   type AccountMappingValue,
   AccountOptionValue,
   type CategoryMappingConfig,
@@ -30,7 +29,7 @@ import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balanc
 import { useResolveMapping } from '@/composable/use-resolve-mapping';
 import { useWizardSteps } from '@/composable/use-wizard-steps';
 import { i18n } from '@/i18n';
-import { ApiErrorResponseError, NetworkError, extractApiErrorMessage } from '@/js/errors';
+import { NetworkError, extractApiErrorMessage } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import {
   type ColumnMatchResult,
@@ -40,7 +39,9 @@ import {
 import { type ColumnMapping, buildInitialColumnMapping } from '@/pages/import-export/utils/build-initial-mapping';
 import { toColumnMappingConfig } from '@/pages/import-export/utils/column-mapping-config';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
+import { useCsvImportReview } from '@/pages/import-export/composables/use-csv-import-review';
 import { useCsvMappingDecisions } from '@/pages/import-export/composables/use-csv-mapping-decisions';
+import { useCsvResolvePreparation } from '@/pages/import-export/composables/use-csv-resolve-preparation';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
@@ -118,27 +119,6 @@ export const useImportExportStore = defineStore('importExport', () => {
   const categoryMapping = ref<CategoryMappingConfig>({});
   const uniqueTagsInCSV = ref<string[]>([]);
   const tagMapping = ref<TagMappingConfig>({});
-
-  // Currency mismatch warning from backend
-  const currencyMismatchWarning = ref<string | null>(null);
-
-  // Resolve step: extraction + entity-list loading state.
-  const isExtracting = ref<boolean>(false);
-  const extractError = ref<string | null>(null);
-  // Column choices the unique account/category/tag lists were extracted from.
-  // Re-extraction runs only when they change, so both Resolve steps share one fetch.
-  const resolveExtractionKey = computed(() =>
-    JSON.stringify([
-      columnMapping.value.account,
-      columnMapping.value.category,
-      columnMapping.value.tags,
-      columnMapping.value.currency,
-    ]),
-  );
-  const extractedForColumns = ref<string | null>(null);
-  // Set when loading the existing tags list fails, so the Resolve step can warn
-  // that link-to-existing targets may be missing while still letting create/skip through.
-  const tagsLoadFailed = ref<boolean>(false);
 
   // Step 5: Duplicate detection results
   const validRows = ref<ParsedTransactionRow[]>([]);
@@ -378,6 +358,29 @@ export const useImportExportStore = defineStore('importExport', () => {
     resetResolveEntity,
   } = resolveEngine;
 
+  const {
+    currencyMismatchWarning,
+    isExtracting,
+    extractError,
+    tagsLoadFailed,
+    extractUniqueValues,
+    prepareResolveStep,
+    resetResolvePreparation,
+  } = useCsvResolvePreparation({
+    columnMapping,
+    fileContent,
+    detectedDelimiter,
+    uniqueAccountsInCSV,
+    uniqueCategoriesInCSV,
+    uniqueTagsInCSV,
+    accountMapping,
+    categoryMapping,
+    tagMapping,
+    needsCategoryResolution,
+    needsTagResolution,
+    autoMatchResolveValues,
+  });
+
   // A failed extraction leaves the unique lists empty, and `.every()` over an
   // empty list reads as "all resolved" — so both resolve steps must hard-block
   // on the error itself, or Next would walk past the failure to Review.
@@ -421,25 +424,19 @@ export const useImportExportStore = defineStore('importExport', () => {
 
   // ---- Other getters ----
 
-  const rowsToImport = computed(() => {
-    // Get indices of duplicates that user hasn't unmarked (will be skipped)
-    const duplicateIndicesToSkip = new Set(
-      duplicates.value.filter((d) => !unmarkedDuplicateIndices.value.has(d.rowIndex)).map((d) => d.rowIndex),
-    );
-    const skippedAccounts = new Set(skippedAccountNames.value);
-
-    return validRows.value.filter(
-      (row) => !duplicateIndicesToSkip.has(row.rowIndex) && !skippedAccounts.has(row.accountName),
-    );
+  const { importSummary, buildExecutionSelection } = useCsvImportReview({
+    totalRows,
+    validRows,
+    invalidRows,
+    duplicates,
+    unmarkedDuplicateIndices,
+    skippedAccountNames,
+    columnMapping,
+    categoryMapping,
+    tagMapping,
+    visibleCategoriesToResolve,
+    visibleTagsToResolve,
   });
-
-  const importSummary = computed(() => ({
-    totalRows: totalRows.value,
-    validRows: validRows.value.length,
-    invalidRows: invalidRows.value.length,
-    duplicates: duplicates.value.length - unmarkedDuplicateIndices.value.size,
-    willImport: rowsToImport.value.length,
-  }));
 
   // ---- Async actions ----
 
@@ -570,26 +567,7 @@ export const useImportExportStore = defineStore('importExport', () => {
       return;
     }
 
-    // Calculate which duplicates should be skipped
-    const skipDuplicateIndices = duplicates.value
-      .filter((d) => !unmarkedDuplicateIndices.value.has(d.rowIndex))
-      .map((d) => d.rowIndex);
-
-    // Stored decisions for categories and tags hidden by an account skip must not
-    // reach the backend: it would create entities no imported row references.
-    const visibleCategories = new Set(visibleCategoriesToResolve.value);
-    const categoryMappingPayload = Object.fromEntries(
-      Object.entries(categoryMapping.value).filter(([name]) => visibleCategories.has(name)),
-    );
-
-    // Only send tagMapping when a tags column is actually mapped. When the user
-    // deselects the tags column, tagMapping may still hold stale entries; sending
-    // them would make the backend create tags the user opted out of. The backend
-    // treats an omitted tagMapping as "no tags" (see execute-import service).
-    const visibleTags = new Set(visibleTagsToResolve.value);
-    const tagMappingPayload = columnMapping.value.tags
-      ? Object.fromEntries(Object.entries(tagMapping.value).filter(([name]) => visibleTags.has(name)))
-      : undefined;
+    const { skipDuplicateIndices, categoryMappingPayload, tagMappingPayload } = buildExecutionSelection();
 
     isEnqueuing.value = true;
     let response: Awaited<ReturnType<typeof executeImportApi>>;
@@ -635,109 +613,6 @@ export const useImportExportStore = defineStore('importExport', () => {
     });
   };
 
-  // ---- Resolve step engine ----
-
-  /**
-   * Pulls the distinct source/account/tag values out of the CSV via the backend
-   * and seeds the unique* lists the Resolve step renders. Prunes any stored
-   * per-value mapping whose source value no longer appears, so a re-extraction
-   * after the user edits column choices never leaves orphaned entries behind.
-   *
-   * Resolves on success or handled error; never rejects.
-   */
-  const extractUniqueValues = async (): Promise<void> => {
-    const config = toColumnMappingConfig({ mapping: columnMapping.value });
-    if (!config) {
-      extractError.value = i18n.global.t('pages.importExport.resolveValues.extractFailed');
-      return;
-    }
-
-    isExtracting.value = true;
-    extractError.value = null;
-
-    try {
-      const { extractUniqueValues: extractUniqueValuesApi } = await import('@/api/import-export');
-
-      const result = await extractUniqueValuesApi({
-        fileContent: fileContent.value!,
-        delimiter: detectedDelimiter.value,
-        columnMapping: config,
-      });
-
-      uniqueAccountsInCSV.value = result.sourceAccounts;
-      uniqueCategoriesInCSV.value = result.sourceCategories;
-      currencyMismatchWarning.value = result.currencyMismatchWarning || null;
-
-      // Prune stale category mappings for source values that no longer exist.
-      if (needsCategoryResolution.value) {
-        const sourceCategorySet = new Set(result.sourceCategories);
-        Object.keys(categoryMapping.value).forEach((category) => {
-          if (!sourceCategorySet.has(category)) delete categoryMapping.value[category];
-        });
-      }
-
-      // Prune stale tag mappings.
-      uniqueTagsInCSV.value = result.sourceTags;
-      const sourceTagSet = new Set(result.sourceTags);
-      Object.keys(tagMapping.value).forEach((tag) => {
-        if (!sourceTagSet.has(tag)) delete tagMapping.value[tag];
-      });
-
-      // Prune stale account mappings.
-      const sourceAccountNames = new Set(result.sourceAccounts.map((account) => account.name));
-      Object.keys(accountMapping.value).forEach((name) => {
-        if (!sourceAccountNames.has(name)) delete accountMapping.value[name];
-      });
-
-      extractedForColumns.value = resolveExtractionKey.value;
-    } catch (error) {
-      if (
-        error instanceof ApiErrorResponseError &&
-        (error.data.code === API_ERROR_CODES.validationError || error.data.code === API_ERROR_CODES.notFound)
-      ) {
-        // A validation/not-found response describes a fixable data problem — show
-        // its message and don't report it to Sentry (not an unexpected bug).
-        extractError.value = error.data.message ?? null;
-      } else {
-        extractError.value = i18n.global.t('pages.importExport.resolveValues.extractFailed');
-        captureException({ error, context: { scope: 'import-csv:extract-unique-values' } });
-      }
-    } finally {
-      isExtracting.value = false;
-    }
-  };
-
-  /**
-   * Readies either Resolve step: re-extracts unique source values when the column
-   * choices changed, loads the category/tag lists that link targets need, then
-   * auto-matches non-destructively. Each fetch is guarded, so one failure neither
-   * aborts the rest nor rejects the caller.
-   */
-  const prepareResolveStep = async (): Promise<void> => {
-    if (extractedForColumns.value !== resolveExtractionKey.value) {
-      await extractUniqueValues();
-    }
-
-    if (needsCategoryResolution.value && useCategoriesStore().categories.length === 0) {
-      try {
-        await useCategoriesStore().loadCategories();
-      } catch (error) {
-        captureException({ error, context: { scope: 'import-csv:load-categories' } });
-      }
-    }
-
-    if (needsTagResolution.value && useTagsStore().tags.length === 0) {
-      try {
-        await useTagsStore().loadTags();
-      } catch (error) {
-        tagsLoadFailed.value = true;
-        captureException({ error, context: { scope: 'import-csv:load-tags' } });
-      }
-    }
-
-    autoMatchResolveValues({ overwrite: false });
-  };
-
   const reset = () => {
     uploadedFiles.value = [];
     fileContent.value = null;
@@ -756,11 +631,7 @@ export const useImportExportStore = defineStore('importExport', () => {
     categoryMapping.value = {};
     uniqueTagsInCSV.value = [];
     tagMapping.value = {};
-    currencyMismatchWarning.value = null;
-    isExtracting.value = false;
-    extractError.value = null;
-    extractedForColumns.value = null;
-    tagsLoadFailed.value = false;
+    resetResolvePreparation();
     validRows.value = [];
     invalidRows.value = [];
     duplicates.value = [];

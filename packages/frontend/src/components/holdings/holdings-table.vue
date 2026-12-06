@@ -8,14 +8,10 @@ import InvestmentTransactionForm from '@/components/forms/investment-transaction
 import { Button } from '@/components/lib/ui/button';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { useNotificationCenter } from '@/components/notification-center';
-import { useDeleteHolding } from '@/composable/data-queries/holdings';
 import { useFormatCurrency } from '@/composable/formatters';
 import { toLocalNumber } from '@/js/helpers/formatters';
 import { getGainColorClass } from '@/composable/gain-color';
 import { useDateLocale } from '@/composable/use-date-locale';
-import { getApiErrorMessage } from '@/js/errors';
-import { captureException } from '@/lib/sentry';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { ASSET_CLASS, type HoldingModel } from '@bt/shared/types/investments';
 import {
@@ -32,22 +28,20 @@ import {
   Trash2Icon,
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, ref, useId, useTemplateRef } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { ref, useId, useTemplateRef } from 'vue';
 
 import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import SecurityLogo from '@/components/common/security-logo.vue';
 
 import HoldingTransactionsSection from './holding-transactions-section.vue';
 import { useHoldingRowExpansion } from './composables/use-holding-row-expansion';
+import { useHoldingTableActions } from './composables/use-holding-table-actions';
+import { useHoldingTableRows } from './composables/use-holding-table-rows';
 import {
-  type HoldingSortKey,
   getAverageCost,
   getPrice,
   getTotalCost,
-  groupHoldings,
   isPriceStale,
-  sortHoldings,
 } from './utils/holding-display';
 
 // Crypto trades in much smaller units than typical stock fractional shares, so
@@ -71,20 +65,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ (e: 'addSymbol'): void; (e: 'importTransactions'): void; (e: 'clearFilter'): void }>();
 
-const { t } = useI18n();
-const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
-
-const isTransactionModalOpen = ref(false);
-const selectedHolding = ref<HoldingModel | null>(null);
-
-const openTransactionModal = (holding: HoldingModel | null = null) => {
-  selectedHolding.value = holding;
-  isTransactionModalOpen.value = true;
-};
-
-const sortKey = ref<HoldingSortKey>('totalCost');
-const sortDir = ref<'asc' | 'desc'>('desc');
-
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 const { format: formatDate } = useDateLocale();
 const { currencies } = storeToRefs(useCurrenciesStore());
@@ -96,56 +76,7 @@ const formatCurrency = (amount: number, currencyCode: string) => {
   return formatAmountByCurrencyCode(amount, userCurrency.currencyCode);
 };
 
-const toggleSort = (key: HoldingSortKey) => {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortKey.value = key;
-    sortDir.value = 'asc';
-  }
-};
-
-// Collapsible "Closed positions" section, collapsed by default.
-const closedExpanded = ref(false);
-
-const groupedHoldings = computed(() =>
-  groupHoldings({
-    holdings: props.holdings ?? [],
-    sortKey: sortKey.value,
-    sortDir: sortDir.value,
-    justAddedIds: props.justAddedIds,
-  }),
-);
-
-type DisplayRow = { kind: 'holding'; holding: HoldingModel } | { kind: 'closedToggle'; count: number };
-
-/**
- * Flat list of rows to render. While filtering we show every match in one
- * combined sorted list; otherwise just-added rows lead, then active, then a
- * collapsible "Closed positions" toggle and (when expanded) the closed ones.
- */
-const displayRows = computed<DisplayRow[]>(() => {
-  if (props.isFiltering) {
-    return sortHoldings({ holdings: props.holdings ?? [], sortKey: sortKey.value, sortDir: sortDir.value }).map(
-      (holding) => ({ kind: 'holding', holding }),
-    );
-  }
-
-  const { justAdded, active, closed } = groupedHoldings.value;
-  const rows: DisplayRow[] = [
-    ...justAdded.map((holding) => ({ kind: 'holding', holding }) as const),
-    ...active.map((holding) => ({ kind: 'holding', holding }) as const),
-  ];
-
-  if (closed.length > 0) {
-    rows.push({ kind: 'closedToggle', count: closed.length });
-    if (closedExpanded.value) {
-      rows.push(...closed.map((holding) => ({ kind: 'holding', holding }) as const));
-    }
-  }
-
-  return rows;
-});
+const { sortKey, sortDir, toggleSort, closedExpanded, displayRows } = useHoldingTableRows({ props });
 
 const getUnrealizedGain = (holding: HoldingModel) => {
   return {
@@ -177,44 +108,16 @@ const formatMoneyCell = ({
 
 const { isExpanded, toggleExpand, collapseIfMatches } = useHoldingRowExpansion();
 
-// Delete holding flow
-const deleteHoldingMutation = useDeleteHolding();
-const deleteConfirmOpen = ref(false);
-const holdingPendingDelete = ref<HoldingModel | null>(null);
-
-const openDeleteConfirm = (holding: HoldingModel) => {
-  holdingPendingDelete.value = holding;
-  deleteConfirmOpen.value = true;
-};
-
-const confirmDeleteHolding = async () => {
-  const target = holdingPendingDelete.value;
-  if (!target) return;
-  try {
-    await deleteHoldingMutation.mutateAsync({
-      portfolioId: props.portfolioId,
-      securityId: target.securityId,
-      force: true,
-    });
-    addSuccessNotification(t('portfolioDetail.holdingsTable.deleteHolding.success'));
-    collapseIfMatches(target.securityId);
-  } catch (err) {
-    const message = getApiErrorMessage({
-      e: err,
-      t,
-      conflictKey: 'portfolioDetail.holdingsTable.deleteHolding.error',
-      fallbackKey: 'portfolioDetail.holdingsTable.deleteHolding.error',
-    });
-    addErrorNotification(message);
-    captureException({
-      error: err,
-      context: { source: 'confirmDeleteHolding', portfolioId: props.portfolioId, securityId: target.securityId },
-    });
-  } finally {
-    deleteConfirmOpen.value = false;
-    holdingPendingDelete.value = null;
-  }
-};
+const {
+  isTransactionModalOpen,
+  selectedHolding,
+  openTransactionModal,
+  deleteHoldingMutation,
+  deleteConfirmOpen,
+  holdingPendingDelete,
+  openDeleteConfirm,
+  confirmDeleteHolding,
+} = useHoldingTableActions({ props, collapseIfMatches });
 
 const cellStyles = 'py-0.5';
 const theadCellStyles = 'py-2';

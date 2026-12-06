@@ -102,6 +102,7 @@ vi.mock('@/composable/data-queries/user-settings', () => ({
 import * as apiModule from '@/api/import-export';
 import {
   AccountOptionValue,
+  asCents,
   type CategoryMappingPreset,
   CategoryOptionValue,
   type CsvImportSummary,
@@ -1033,6 +1034,99 @@ describe('useImportExportStore – skipped accounts', () => {
     expect(store.importSummary.validRows).toBe(3);
   });
 
+  it('keeps review counts and execute skip indices aligned across duplicate toggles and account skips', async () => {
+    mockExecuteImportApi.mockResolvedValue(EXECUTE_RESPONSE);
+    const store = useImportExportStore();
+    seedAccountAndCategoryColumns(store);
+    store.totalRows = 5;
+    const makeRow = (rowIndex: number, accountName: string): ParsedTransactionRow => ({
+      rowIndex,
+      accountName,
+      date: '2026-01-01T00:00:00.000Z',
+      amount: asCents(12345),
+      description: 'fixture',
+      currencyCode: 'IDR',
+      transactionType: 'expense',
+    });
+    store.validRows = [
+      makeRow(2, 'Checking'),
+      makeRow(5, 'Checking'),
+      makeRow(8, 'Savings'),
+      makeRow(11, 'Savings'),
+    ];
+    store.invalidRows = [{ rowIndex: 14, errors: ['invalid'], rawData: {} }];
+    store.duplicates = [store.validRows[1]!, store.validRows[2]!].map((row) => ({
+      rowIndex: row.rowIndex,
+      importedTransaction: row,
+      existingTransaction: {
+        id: 'existing-' + row.rowIndex,
+        date: row.date,
+        amount: row.amount,
+        note: row.description,
+        accountId: 'acc-1',
+      },
+      matchType: 'exact',
+      confidence: 100,
+    }));
+    store.accountMapping = { Savings: { action: 'skip' } };
+    expect(store.importSummary).toEqual({ totalRows: 5, validRows: 4, invalidRows: 1, duplicates: 2, willImport: 1 });
+
+    store.toggleDuplicateUnmark(5);
+    expect(store.importSummary).toEqual({ totalRows: 5, validRows: 4, invalidRows: 1, duplicates: 1, willImport: 2 });
+    await store.executeImport({ skipUnpriceableIndices: [14] });
+    expect(mockExecuteImportApi).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        skipDuplicateIndices: [8],
+        skipUnpriceableIndices: [14],
+        accountMapping: { Savings: { action: 'skip' } },
+        fileContent: store.fileContent,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    );
+    expect(mockExecuteImportApi.mock.calls[0]![0]).not.toHaveProperty('validRows');
+    expect(store.validRows.map((row) => row.rowIndex)).toEqual([2, 5, 8, 11]);
+    expect(store.duplicates.map((row) => row.rowIndex)).toEqual([5, 8]);
+  });
+
+  it('projects only visible category and tag decisions without deleting stored choices', async () => {
+    mockExecuteImportApi.mockResolvedValue(EXECUTE_RESPONSE);
+    const store = useImportExportStore();
+    seedAccountAndCategoryColumns(store);
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    store.csvDataRowHeaders = ['date', 'amount', 'account', 'category', 'labels'];
+    store.csvDataRows = [
+      ['2026-01-01', '10', 'Checking', 'Food', 'food; shared'],
+      ['2026-01-02', '20', 'Savings', 'Travel', 'travel; shared'],
+    ];
+    store.uniqueTagsInCSV = ['food', 'shared', 'travel'];
+    store.accountMapping = { Savings: { action: 'skip' } };
+    store.categoryMapping = { Food: { action: 'create-new' }, Travel: { action: 'create-new' } };
+    store.tagMapping = { food: { action: 'create-new' }, shared: { action: 'skip' }, travel: { action: 'create-new' } };
+
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        categoryMapping: { Food: { action: 'create-new' } },
+        tagMapping: { food: { action: 'create-new' }, shared: { action: 'skip' } },
+      }),
+    );
+    expect(store.categoryMapping.Travel).toEqual({ action: 'create-new' });
+    expect(store.tagMapping.travel).toEqual({ action: 'create-new' });
+
+    store.accountMapping = {};
+    store.columnMapping.tags = null;
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        categoryMapping: { Food: { action: 'create-new' }, Travel: { action: 'create-new' } },
+        tagMapping: undefined,
+      }),
+    );
+    expect(store.tagMapping.travel).toEqual({ action: 'create-new' });
+  });
+
   it('hides categories used only by skipped accounts and restores them on unskip', () => {
     const store = useImportExportStore();
     seedAccountAndCategoryColumns(store);
@@ -1390,6 +1484,91 @@ describe('useImportExportStore – resolve-step extraction cache', () => {
     await store.prepareResolveStep();
 
     expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes source lists and prunes only stale mappings while preserving live decisions', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.columnMapping.category = { option: CategoryOptionValue.mapDataSourceColumn, columnName: 'category' };
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    store.accountMapping = { Checking: { action: 'skip' }, Old: { action: 'create-new', currentBalance: null } };
+    store.categoryMapping = { Food: { action: 'link-existing', categoryId: 'cat-1' }, Old: { action: 'create-new' } };
+    store.tagMapping = { food: { action: 'skip' }, old: { action: 'create-new' } };
+
+    mockExtractUniqueValuesApi.mockResolvedValueOnce({
+      sourceAccounts: [{ name: 'Checking', currency: 'IDR' }],
+      sourceCategories: ['Food', 'Travel'],
+      sourceTags: ['food', 'work'],
+      currencyMismatchWarning: 'fixture warning',
+    });
+
+    await store.extractUniqueValues();
+
+    expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Checking', currency: 'IDR' }]);
+    expect(store.uniqueCategoriesInCSV).toEqual(['Food', 'Travel']);
+    expect(store.uniqueTagsInCSV).toEqual(['food', 'work']);
+    expect(store.accountMapping).toEqual({ Checking: { action: 'skip' } });
+    expect(store.categoryMapping).toEqual({ Food: { action: 'link-existing', categoryId: 'cat-1' } });
+    expect(store.tagMapping).toEqual({ food: { action: 'skip' } });
+    expect(store.currencyMismatchWarning).toBe('fixture warning');
+    expect(store.extractError).toBeNull();
+    expect(store.isExtracting).toBe(false);
+  });
+
+  it('retains inactive category choices but prunes stale accounts and tags on extraction', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.categoryMapping = { Old: { action: 'create-new' } };
+    store.accountMapping = { Old: { action: 'skip' } };
+    store.tagMapping = { old: { action: 'skip' } };
+    store.currencyMismatchWarning = 'old warning';
+
+    await store.extractUniqueValues();
+
+    expect(store.categoryMapping).toEqual({ Old: { action: 'create-new' } });
+    expect(store.accountMapping).toEqual({});
+    expect(store.tagMapping).toEqual({});
+    expect(store.currencyMismatchWarning).toBeNull();
+  });
+
+  it('keeps a failed extraction retryable and blocks account resolution until a successful retry', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    mockExtractUniqueValuesApi.mockRejectedValueOnce(new Error('temporary failure'));
+
+    await store.prepareResolveStep();
+
+    expect(store.extractError).not.toBeNull();
+    expect(store.isExtracting).toBe(false);
+    expect(store.isResolveAccountsStepValid).toBe(false);
+    expect(store.currentStepKey).toBe('upload');
+    expect(mockExecuteImportApi).not.toHaveBeenCalled();
+
+    await store.prepareResolveStep();
+
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+    expect(store.extractError).toBeNull();
+    expect(store.isResolveAccountsStepValid).toBe(true);
+    expect(store.accountMapping.Checking).toEqual({ action: 'create-new', currentBalance: null });
+  });
+
+  it('resets extraction state and cached column identity before reusing the same mapping', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    await store.prepareResolveStep();
+    store.extractError = 'fixture error';
+    store.tagsLoadFailed = true;
+    store.currencyMismatchWarning = 'fixture warning';
+
+    store.reset();
+
+    expect(store.extractError).toBeNull();
+    expect(store.tagsLoadFailed).toBe(false);
+    expect(store.currencyMismatchWarning).toBeNull();
+    expect(store.isExtracting).toBe(false);
+    seedAccountColumn(store);
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
   });
 
   it('re-extracts once a mapped column changes', async () => {

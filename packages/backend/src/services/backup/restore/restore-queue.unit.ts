@@ -42,7 +42,7 @@ import { acquireBaseCurrencyLock, releaseBaseCurrencyLockIfOwned } from '@servic
 import { createImportJobQueue } from '@services/import-export/core/queue/create-import-job-queue';
 
 import { restoreUserBackup } from './restore-backup.service';
-import { getBackupRestoreStatus, queueBackupRestore } from './restore-queue';
+import { getBackupRestoreStatus, getUserActiveRestoreStatus, queueBackupRestore } from './restore-queue';
 /* eslint-enable import/first */
 
 type AsyncMock = jest.Mock<(...args: never[]) => Promise<unknown>>;
@@ -62,6 +62,8 @@ const getJobMock = factoryBundle.queue.getJob;
 const getJobsMock = factoryBundle.queue.getJobs;
 const enqueueMock = factoryBundle.enqueue;
 const redisSetMock = jest.mocked(redisClient.set) as unknown as AsyncMock;
+const redisGetMock = jest.mocked(redisClient.get) as unknown as AsyncMock;
+const redisDelMock = jest.mocked(redisClient.del) as unknown as AsyncMock;
 const acquireLockMock = jest.mocked(acquireBaseCurrencyLock);
 const releaseLockMock = jest.mocked(releaseBaseCurrencyLockIfOwned);
 const restoreUserBackupMock = jest.mocked(restoreUserBackup) as unknown as AsyncMock;
@@ -80,6 +82,7 @@ const buildJob = ({ state, failedReason }: { state: string; failedReason?: strin
 beforeEach(() => {
   jest.resetAllMocks();
   redisSetMock.mockResolvedValue('OK');
+  redisDelMock.mockResolvedValue(1);
   enqueueMock.mockResolvedValue(undefined);
   releaseLockMock.mockResolvedValue(undefined);
 });
@@ -130,9 +133,66 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     expect(jobId).toMatch(new RegExp(`^backup-restore-${USER_ID}-`));
     expect(enqueueMock).toHaveBeenCalledTimes(1);
   });
+  it('clears the last-job pointer when enqueue fails and propagates the original error', async () => {
+    getJobsMock.mockResolvedValue([]);
+    const failure = new Error('synthetic queue failure');
+    enqueueMock.mockRejectedValueOnce(failure);
+
+    await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
+    expect(redisSetMock).toHaveBeenCalledTimes(1);
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    expect(redisDelMock).toHaveBeenCalledWith(`backup-restore-last-job-${USER_ID}`);
+  });
+});
+
+describe('restore processor lock lifecycle', () => {
+  const jobId = 'synthetic-restore-job';
+  const job = { id: jobId, data: { userId: USER_ID, fileContent: FILE_CONTENT } };
+
+  it('does not restore or release a lock it could not acquire', async () => {
+    acquireLockMock.mockResolvedValue(false);
+    jest.mocked(t).mockReturnValue('currency change in progress');
+
+    await expect(factoryParams.processJob({ job })).rejects.toThrow('currency change in progress');
+    expect(acquireLockMock).toHaveBeenCalledWith({ userId: USER_ID, jobId });
+    expect(restoreUserBackupMock).not.toHaveBeenCalled();
+    expect(releaseLockMock).not.toHaveBeenCalled();
+  });
+
+  it('releases its own lock and preserves the cause when the restore fails', async () => {
+    acquireLockMock.mockResolvedValue(true);
+    const failure = new Error('synthetic restore failure');
+    restoreUserBackupMock.mockRejectedValueOnce(failure);
+
+    await expect(factoryParams.processJob({ job })).rejects.toMatchObject({
+      message: 'Backup restore failed: synthetic restore failure',
+      cause: failure,
+    });
+    expect(restoreUserBackupMock).toHaveBeenCalledTimes(1);
+    expect(restoreUserBackupMock).toHaveBeenCalledWith({
+      userId: USER_ID,
+      fileContent: FILE_CONTENT,
+      onProgress: expect.any(Function),
+    });
+    expect(releaseLockMock).toHaveBeenCalledTimes(1);
+    expect(releaseLockMock).toHaveBeenCalledWith({ userId: USER_ID, jobId });
+  });
 });
 
 describe('getBackupRestoreStatus', () => {
+  it('does not expose or release another user’s job even if the local pointer references it', async () => {
+    const jobId = 'synthetic-foreign-job';
+    const getState = jest.fn(async () => 'failed');
+    getJobMock.mockResolvedValue({ data: { userId: USER_ID + 1 }, getState });
+    redisGetMock.mockResolvedValue(jobId);
+
+    expect(await getBackupRestoreStatus({ userId: USER_ID, jobId })).toBeNull();
+    expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({ state: 'idle' });
+    expect(redisGetMock).toHaveBeenCalledWith(`backup-restore-last-job-${USER_ID}`);
+    expect(getState).not.toHaveBeenCalled();
+    expect(releaseLockMock).not.toHaveBeenCalled();
+  });
+
   it('reports a stalled job with the translated interrupted message and releases its orphaned lock', async () => {
     const jobId = `backup-restore-${USER_ID}-stalled`;
     getJobMock.mockResolvedValue(buildJob({ state: 'failed', failedReason: STALLED_REASON }));
