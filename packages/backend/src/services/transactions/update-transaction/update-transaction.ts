@@ -8,13 +8,11 @@ import { logger } from '@js/utils/logger';
 import * as Accounts from '@models/accounts.model';
 import Categories from '@models/categories.model';
 import Payees from '@models/payees.model';
-import Tags from '@models/tags.model';
 import { deleteSplitsForTransaction } from '@models/transaction-splits.model';
 import * as Transactions from '@models/transactions.model';
 import * as UsersCurrencies from '@models/users-currencies.model';
 import { getUserDefaultCategory } from '@models/users.model';
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
-import { DOMAIN_EVENTS, eventBus } from '@services/common/event-bus';
 import { assertLoanEditAllowed } from '@services/loans/assert-loan-edit-allowed';
 import { deriveImpliedDestinationAmount } from '@services/loans/implied-destination-amount';
 import {
@@ -36,6 +34,7 @@ import {
   assertPlannedStandalone,
   assertPlannedWriteAllowed,
 } from '../planned-matching/assert-planned-invariants';
+import { replaceExplicitTransactionTags } from '../replace-explicit-transaction-tags';
 import { manageSplits } from '../splits';
 import { linkTransactions } from '../transactions-linking';
 import { type UpdateTransactionParams } from '../types';
@@ -692,32 +691,13 @@ export const updateTransaction = withTransaction(
         await deleteSplitsForTransaction({ transactionId: baseTransaction.id });
       }
 
-      // Handle tags
+      // Omitted keeps the associations; null and [] explicitly clear them.
       if (payload.tagIds !== undefined) {
-        if (payload.tagIds === null || payload.tagIds.length === 0) {
-          // Clear all tags
-          await baseTransaction.$set('tags', []);
-        } else {
-          // Validate that all tagIds belong to the current user
-          const userTags = await Tags.findAll({
-            where: { userId: payload.userId, id: payload.tagIds },
-            attributes: ['id'],
-          });
-
-          if (userTags.length !== payload.tagIds.length) {
-            throw new ValidationError({
-              message: t({ key: 'transactions.invalidTagIds' }),
-            });
-          }
-
-          // Set new tags
-          await baseTransaction.$set('tags', payload.tagIds);
-
-          if (payload.tagIds?.length) {
-            // Emit event for real-time reminders check (handled by event listener)
-            eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_TAGGED, { tagIds: payload.tagIds, userId: payload.userId });
-          }
-        }
+        await replaceExplicitTransactionTags({
+          transaction: baseTransaction,
+          userId: payload.userId,
+          tagIds: payload.tagIds ?? [],
+        });
       }
 
       await matchEditedTransactionToSubscriptions({
