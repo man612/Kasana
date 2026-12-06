@@ -23,7 +23,7 @@ import { VENTURE_CASH_FLOW_MODE, VENTURE_EVENT_TYPE } from '@bt/shared/types/ven
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { authPool } from '@config/auth';
 import { t } from '@i18n/index';
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { RateLimitService } from '@services/common/rate-limit.service';
 import {
   acquireBaseCurrencyLock,
@@ -2627,6 +2627,57 @@ describe('Data backup restore (POST /user/backup/restore)', () => {
     expect(retry.statusCode).toBe(200);
     expect(retry.jobId).not.toBe(acceptedJobIds[0]);
     expect((await helpers.waitForRestore({ jobId: retry.jobId! })).status).toBe('completed');
+  }, 60000);
+
+  it('recovers a committed restore when the queue add acknowledgement rejects', async () => {
+    const { accountA, tx } = await seedBasicData();
+    const userId = await getCurrentUserId();
+    const { base64 } = await exportArchive();
+    const accountBefore = await helpers.getAccount({ id: accountA.id, raw: true });
+    let committedJobId: string | undefined;
+
+    await backupRestoreWorker.pause();
+    const add = backupRestoreQueue.add.bind(backupRestoreQueue);
+    // Execute the actual Redis-backed add before injecting a rejected response.
+    // Pausing only the worker keeps the committed job in a deterministic state.
+    const addSpy = jest.spyOn(backupRestoreQueue, 'add').mockImplementationOnce(async (...args) => {
+      const job = await add(...args);
+      committedJobId = job.id;
+      throw new Error('synthetic acknowledgement lost after queue commit');
+    });
+    try {
+      const response = await helpers.restoreBackup({ fileContent: base64 });
+      expect(addSpy).toHaveBeenCalledTimes(1);
+      expect(committedJobId).toBeDefined();
+      expect(response.statusCode).toBe(200);
+      expect(response.jobId).toBe(committedJobId);
+
+      const jobs = await backupRestoreQueue.getJobs(['active', 'waiting', 'delayed']);
+      expect(jobs.filter((job) => job.data.userId === userId).map((job) => job.id)).toEqual([committedJobId]);
+      expect(await helpers.getActiveRestoreStatus({ raw: true })).toMatchObject({
+        state: 'queued',
+        jobId: committedJobId,
+      });
+    } finally {
+      addSpy.mockRestore();
+      backupRestoreWorker.resume();
+      // Drain the actual committed job even when the regression assertion fails.
+      if (committedJobId) {
+        expect((await helpers.waitForRestore({ jobId: committedJobId })).status).toBe('completed');
+      }
+    }
+
+    expect(await helpers.getActiveRestoreStatus({ raw: true })).toMatchObject({
+      state: 'completed',
+      jobId: committedJobId,
+    });
+    expect(await getCurrentUserId()).toBe(userId);
+    expect((await helpers.getAccount({ id: accountA.id, raw: true })).currentBalance).toBe(accountBefore.currentBalance);
+    expect(await helpers.getTransactionById({ id: tx.id, raw: true })).toMatchObject({
+      id: tx.id,
+      amount: tx.amount,
+      accountId: accountA.id,
+    });
   }, 60000);
 
   it('rejects an overlapping restore while the real worker holds the write lock', async () => {

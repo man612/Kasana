@@ -162,12 +162,29 @@ export async function queueBackupRestore({
       throw restoreAlreadyInProgress();
     }
 
-    // Publish before enqueue so reloaded tabs can resolve the job. On failure,
-    // delete only our own pointer, never a newer submission's.
+    // Publish before enqueue so reloaded tabs can resolve the job.
+    let enqueueAttempted = false;
     try {
       await redisClient.set(pointerKey, jobId, 'EX', 24 * 3600);
+      enqueueAttempted = true;
       await enqueue({ userId, jobId, data: { userId, fileContent } });
     } catch (error) {
+      if (enqueueAttempted) {
+        // A rejected acknowledgement does not prove the queue write failed.
+        // Reconcile by the exact generated id; never publish a second job here.
+        const committed = await backupRestoreQueue.getJob(jobId).catch(() => {
+          logger.warn(`[Backup Restore] Could not reconcile enqueue for job ${jobId}; keeping status pointer`);
+          // An unavailable lookup is not evidence of absence.
+          throw error;
+        });
+        if (committed?.data.userId === userId) {
+          logger.warn(`[Backup Restore] Job ${jobId} exists despite enqueue error`);
+          return jobId;
+        }
+      }
+
+      // No owned job was found (or enqueue was never attempted). Remove only
+      // this submission's pointer, never a newer submission's.
       await redisClient.eval(DELETE_IF_OWNED, 1, pointerKey, jobId).catch((rollbackError) => {
         logger.error({
           message: `[Backup Restore] Pointer rollback failed after enqueue error for job ${jobId}`,

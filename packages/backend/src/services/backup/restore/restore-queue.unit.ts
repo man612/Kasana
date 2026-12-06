@@ -155,11 +155,13 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     getJobsMock.mockResolvedValue([]);
     const failure = new Error('synthetic queue failure');
     enqueueMock.mockRejectedValueOnce(failure);
+    getJobMock.mockResolvedValueOnce(undefined);
 
     await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
     expect(pointerWrites()).toHaveLength(1);
     expect(enqueueMock).toHaveBeenCalledTimes(1);
     const jobId = pointerWrites()[0]![1];
+    expect(getJobMock).toHaveBeenCalledWith(jobId);
     expect(pointerDeletes()).toEqual([
       [expect.stringContaining('ARGV[1]'), 1, `backup-restore-last-job-${USER_ID}`, jobId],
     ]);
@@ -175,6 +177,7 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     getJobsMock.mockResolvedValue([]);
     const failure = new Error('synthetic queue failure');
     enqueueMock.mockRejectedValueOnce(failure);
+    getJobMock.mockResolvedValueOnce(undefined);
 
     await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
     const jobId = await queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT });
@@ -188,6 +191,83 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
       data: { userId: USER_ID, fileContent: FILE_CONTENT },
     });
     expect(redisEvalMock.mock.invocationCallOrder[0]!).toBeLessThan(redisSetMock.mock.invocationCallOrder[3]!);
+  });
+
+  it('returns the existing owned job after a rejected enqueue acknowledgement without clearing its pointer', async () => {
+    getJobsMock.mockResolvedValue([]);
+    enqueueMock.mockRejectedValueOnce(new Error('synthetic lost acknowledgement'));
+    getJobMock.mockResolvedValueOnce(buildJob({ state: 'waiting' }));
+
+    const jobId = await queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT });
+
+    expect(pointerWrites()).toEqual([[`backup-restore-last-job-${USER_ID}`, jobId, 'EX', 24 * 3600]]);
+    expect(getJobMock).toHaveBeenCalledTimes(1);
+    expect(getJobMock).toHaveBeenCalledWith(jobId);
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    expect(pointerDeletes()).toHaveLength(0);
+    expect(redisEvalMock).toHaveBeenCalledTimes(1);
+    expect(redisEvalMock).toHaveBeenCalledWith(
+      expect.stringContaining('ARGV[1]'),
+      1,
+      `backup-restore-enqueue-${USER_ID}`,
+      jobId,
+    );
+
+    redisGetMock.mockResolvedValue(jobId);
+    getJobMock.mockResolvedValueOnce(buildJob({ state: 'waiting' }));
+    expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({ state: 'queued', jobId });
+  });
+
+  it('retains the pointer and propagates the original enqueue error if reconciliation is unavailable', async () => {
+    getJobsMock.mockResolvedValue([]);
+    const failure = new Error('synthetic enqueue failure');
+    enqueueMock.mockRejectedValueOnce(failure);
+    getJobMock.mockRejectedValueOnce(new Error('synthetic lookup failure'));
+
+    await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
+    const jobId = pointerWrites()[0]![1];
+    expect(getJobMock).toHaveBeenCalledWith(jobId);
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    expect(pointerDeletes()).toHaveLength(0);
+    expect(redisEvalMock).toHaveBeenCalledTimes(1);
+
+    redisGetMock.mockResolvedValue(jobId);
+    getJobMock.mockResolvedValueOnce(buildJob({ state: 'waiting' }));
+    expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({ state: 'queued', jobId });
+  });
+
+  it('never treats a foreign job as a successful reconciliation', async () => {
+    getJobsMock.mockResolvedValue([]);
+    const failure = new Error('synthetic enqueue failure');
+    enqueueMock.mockRejectedValueOnce(failure);
+    getJobMock.mockResolvedValueOnce({ data: { userId: USER_ID + 1 } });
+
+    await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
+    const jobId = pointerWrites()[0]![1];
+    expect(getJobMock).toHaveBeenCalledWith(jobId);
+    expect(pointerDeletes()).toEqual([
+      [expect.stringContaining('ARGV[1]'), 1, `backup-restore-last-job-${USER_ID}`, jobId],
+    ]);
+  });
+
+  it('does not reconcile a queue write that was never attempted after a pointer write failure', async () => {
+    getJobsMock.mockResolvedValue([]);
+    const failure = new Error('synthetic pointer write failure');
+    redisSetMock.mockResolvedValueOnce('OK').mockRejectedValueOnce(failure);
+
+    await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
+    const jobId = pointerWrites()[0]![1];
+    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(getJobMock).not.toHaveBeenCalled();
+    expect(pointerDeletes()).toEqual([
+      [expect.stringContaining('ARGV[1]'), 1, `backup-restore-last-job-${USER_ID}`, jobId],
+    ]);
+    expect(redisEvalMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('ARGV[1]'),
+      1,
+      `backup-restore-enqueue-${USER_ID}`,
+      jobId,
+    );
   });
 
   it('rejects an overlapping admission before the first request has finished reading the queue', async () => {
