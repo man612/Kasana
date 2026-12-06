@@ -37,7 +37,7 @@ import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
 import { format } from 'date-fns';
 import { randomUUID } from 'node:crypto';
 
-import { backupRestoreWorker } from './restore-queue';
+import { backupRestoreQueue, backupRestoreWorker } from './restore-queue';
 
 type Row = Record<string, unknown>;
 
@@ -2578,6 +2578,56 @@ describe('Data backup restore (POST /user/backup/restore)', () => {
       }
     }
   });
+
+  it('admits only one of two concurrent HTTP restores and preserves the accepted job pointer', async () => {
+    const { accountA, tx } = await seedBasicData();
+    const userId = await getCurrentUserId();
+    const { base64 } = await exportArchive();
+    const accountBefore = await helpers.getAccount({ id: accountA.id, raw: true });
+    const acceptedJobIds: string[] = [];
+
+    await backupRestoreWorker.pause();
+    try {
+      const results = await Promise.all(
+        [base64, base64].map(async (fileContent) => {
+          const result = await helpers.restoreBackup({ fileContent });
+          if (result.jobId) acceptedJobIds.push(result.jobId);
+          return result;
+        }),
+      );
+      expect(results.map((result) => result.statusCode).sort()).toEqual([200, 423]);
+      expect(acceptedJobIds).toHaveLength(1);
+      const winner = acceptedJobIds[0]!;
+      const rejected = results.find((result) => result.statusCode === 423);
+      expect(rejected).toMatchObject({ code: API_ERROR_CODES.locked, jobId: null });
+      const jobs = await backupRestoreQueue.getJobs(['active', 'waiting', 'delayed']);
+      expect(jobs.filter((job) => job.data.userId === userId).map((job) => job.id)).toEqual([winner]);
+      expect(await helpers.getActiveRestoreStatus({ raw: true })).toMatchObject({ state: 'queued', jobId: winner });
+    } finally {
+      backupRestoreWorker.resume();
+      for (const jobId of acceptedJobIds) {
+        expect((await helpers.waitForRestore({ jobId })).status).toBe('completed');
+      }
+    }
+
+    expect(await helpers.getActiveRestoreStatus({ raw: true })).toMatchObject({
+      state: 'completed',
+      jobId: acceptedJobIds[0],
+    });
+    expect(await getCurrentUserId()).toBe(userId);
+    expect((await helpers.getAccount({ id: accountA.id, raw: true })).currentBalance).toBe(accountBefore.currentBalance);
+    expect(await helpers.getTransactionById({ id: tx.id, raw: true })).toMatchObject({
+      id: tx.id,
+      amount: tx.amount,
+      accountId: accountA.id,
+    });
+
+    // A terminal job retained for polling must not permanently block admission.
+    const retry = await helpers.restoreBackup({ fileContent: base64 });
+    expect(retry.statusCode).toBe(200);
+    expect(retry.jobId).not.toBe(acceptedJobIds[0]);
+    expect((await helpers.waitForRestore({ jobId: retry.jobId! })).status).toBe('completed');
+  }, 60000);
 
   it('rejects an overlapping restore while the real worker holds the write lock', async () => {
     const { accountA, tx } = await seedBasicData();

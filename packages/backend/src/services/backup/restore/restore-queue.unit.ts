@@ -21,7 +21,7 @@ jest.mock('@services/import-export/core/queue/create-import-job-queue', () => ({
 // key/value ops the module uses for the per-user last-restore pointer.
 jest.mock('@root/redis-client', () => ({
   __esModule: true,
-  redisClient: { get: jest.fn(), set: jest.fn(), del: jest.fn() },
+  redisClient: { get: jest.fn(), set: jest.fn(), eval: jest.fn() },
   REDIS_KEY_PREFIX: undefined,
 }));
 
@@ -63,7 +63,11 @@ const getJobsMock = factoryBundle.queue.getJobs;
 const enqueueMock = factoryBundle.enqueue;
 const redisSetMock = jest.mocked(redisClient.set) as unknown as AsyncMock;
 const redisGetMock = jest.mocked(redisClient.get) as unknown as AsyncMock;
-const redisDelMock = jest.mocked(redisClient.del) as unknown as AsyncMock;
+const redisEvalMock = jest.mocked(redisClient.eval) as unknown as AsyncMock;
+const pointerWrites = () =>
+  redisSetMock.mock.calls.filter(([key]) => String(key).startsWith('backup-restore-last-job-'));
+const pointerDeletes = () =>
+  redisEvalMock.mock.calls.filter(([, , key]) => String(key).startsWith('backup-restore-last-job-'));
 const acquireLockMock = jest.mocked(acquireBaseCurrencyLock);
 const releaseLockMock = jest.mocked(releaseBaseCurrencyLockIfOwned);
 const restoreUserBackupMock = jest.mocked(restoreUserBackup) as unknown as AsyncMock;
@@ -82,7 +86,7 @@ const buildJob = ({ state, failedReason }: { state: string; failedReason?: strin
 beforeEach(() => {
   jest.resetAllMocks();
   redisSetMock.mockResolvedValue('OK');
-  redisDelMock.mockResolvedValue(1);
+  redisEvalMock.mockResolvedValue(1);
   enqueueMock.mockResolvedValue(undefined);
   releaseLockMock.mockResolvedValue(undefined);
 });
@@ -98,10 +102,17 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     await expect(promise).rejects.toMatchObject({ code: API_ERROR_CODES.locked });
 
     // The guard fires before any pointer write or enqueue.
-    expect(redisSetMock).not.toHaveBeenCalled();
+    expect(pointerWrites()).toHaveLength(0);
     expect(enqueueMock).not.toHaveBeenCalled();
     // The in-flight lookup checks exactly the pre-pickup states.
     expect(getJobsMock).toHaveBeenCalledWith(['active', 'waiting', 'delayed']);
+    const lease = redisSetMock.mock.calls[0]![1];
+    expect(redisEvalMock).toHaveBeenCalledWith(
+      expect.stringContaining('ARGV[1]'),
+      1,
+      `backup-restore-enqueue-${USER_ID}`,
+      lease,
+    );
   });
 
   it('enqueues (writing the pointer and returning the job id) when no restore is in flight', async () => {
@@ -113,7 +124,14 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     expect(jobId).toMatch(new RegExp(`^backup-restore-${USER_ID}-`));
 
     // Pointer is written (24h TTL) before the enqueue so a reloaded tab can resolve it.
+    expect(redisSetMock).toHaveBeenCalledWith(`backup-restore-enqueue-${USER_ID}`, jobId, 'EX', 5 * 60, 'NX');
     expect(redisSetMock).toHaveBeenCalledWith(`backup-restore-last-job-${USER_ID}`, jobId, 'EX', 24 * 3600);
+    expect(redisEvalMock).toHaveBeenCalledWith(
+      expect.stringContaining('ARGV[1]'),
+      1,
+      `backup-restore-enqueue-${USER_ID}`,
+      jobId,
+    );
 
     // The job is actually enqueued with the file content re-shipped in its data.
     expect(enqueueMock).toHaveBeenCalledTimes(1);
@@ -139,9 +157,18 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     enqueueMock.mockRejectedValueOnce(failure);
 
     await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
-    expect(redisSetMock).toHaveBeenCalledTimes(1);
+    expect(pointerWrites()).toHaveLength(1);
     expect(enqueueMock).toHaveBeenCalledTimes(1);
-    expect(redisDelMock).toHaveBeenCalledWith(`backup-restore-last-job-${USER_ID}`);
+    const jobId = pointerWrites()[0]![1];
+    expect(pointerDeletes()).toEqual([
+      [expect.stringContaining('ARGV[1]'), 1, `backup-restore-last-job-${USER_ID}`, jobId],
+    ]);
+    expect(redisEvalMock).toHaveBeenLastCalledWith(
+      expect.stringContaining('ARGV[1]'),
+      1,
+      `backup-restore-enqueue-${USER_ID}`,
+      jobId,
+    );
   });
 
   it('permits a normal retry after an enqueue failure and publishes only the accepted job id', async () => {
@@ -152,15 +179,67 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
     const jobId = await queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT });
 
-    expect(redisSetMock).toHaveBeenCalledTimes(2);
-    expect(redisDelMock).toHaveBeenCalledTimes(1);
+    expect(pointerWrites()).toHaveLength(2);
+    expect(pointerDeletes()).toHaveLength(1);
     expect(redisSetMock).toHaveBeenLastCalledWith(`backup-restore-last-job-${USER_ID}`, jobId, 'EX', 24 * 3600);
     expect(enqueueMock).toHaveBeenLastCalledWith({
       userId: USER_ID,
       jobId,
       data: { userId: USER_ID, fileContent: FILE_CONTENT },
     });
-    expect(redisDelMock.mock.invocationCallOrder[0]!).toBeLessThan(redisSetMock.mock.invocationCallOrder[1]!);
+    expect(redisEvalMock.mock.invocationCallOrder[0]!).toBeLessThan(redisSetMock.mock.invocationCallOrder[3]!);
+  });
+
+  it('rejects an overlapping admission before the first request has finished reading the queue', async () => {
+    redisSetMock.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+    let finishLookup!: () => void;
+    let enteredLookup!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enteredLookup = resolve;
+    });
+    getJobsMock.mockImplementationOnce(async () => {
+      enteredLookup();
+      await new Promise<void>((resolve) => {
+        finishLookup = resolve;
+      });
+      return [];
+    });
+
+    const first = queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT });
+    await entered;
+    try {
+      await expect(queueBackupRestore({ userId: USER_ID, fileContent: 'second-backup' })).rejects.toMatchObject({
+        code: API_ERROR_CODES.locked,
+      });
+      expect(getJobsMock).toHaveBeenCalledTimes(1);
+      expect(pointerWrites()).toHaveLength(0);
+      expect(enqueueMock).not.toHaveBeenCalled();
+      expect(redisEvalMock).not.toHaveBeenCalled();
+    } finally {
+      finishLookup();
+    }
+
+    const jobId = await first;
+    expect(pointerWrites()).toEqual([[`backup-restore-last-job-${USER_ID}`, jobId, 'EX', 24 * 3600]]);
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    expect(pointerDeletes()).toHaveLength(0);
+    expect(redisEvalMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases admission after a failed queue lookup without writing or clearing a pointer', async () => {
+    const failure = new Error('synthetic lookup failure');
+    getJobsMock.mockRejectedValueOnce(failure);
+
+    await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
+    expect(pointerWrites()).toHaveLength(0);
+    expect(pointerDeletes()).toHaveLength(0);
+    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(redisEvalMock).toHaveBeenCalledWith(
+      expect.stringContaining('ARGV[1]'),
+      1,
+      `backup-restore-enqueue-${USER_ID}`,
+      redisSetMock.mock.calls[0]![1],
+    );
   });
 
   it('keeps independent users\' concurrent normal submissions associated with their own pointers', async () => {
@@ -173,7 +252,7 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     ]);
 
     expect(first).not.toBe(second);
-    expect(redisSetMock).toHaveBeenCalledTimes(2);
+    expect(pointerWrites()).toHaveLength(2);
     expect(redisSetMock).toHaveBeenCalledWith(`backup-restore-last-job-${USER_ID}`, first, 'EX', 24 * 3600);
     expect(redisSetMock).toHaveBeenCalledWith(`backup-restore-last-job-${otherUserId}`, second, 'EX', 24 * 3600);
     expect(enqueueMock).toHaveBeenCalledTimes(2);
@@ -187,7 +266,7 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
       jobId: second,
       data: { userId: otherUserId, fileContent: otherFile },
     });
-    expect(redisDelMock).not.toHaveBeenCalled();
+    expect(pointerDeletes()).toHaveLength(0);
   });
 });
 
@@ -270,8 +349,8 @@ describe('getBackupRestoreStatus', () => {
     getJobMock.mockResolvedValue(null);
     expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({ state: 'idle' });
     expect(await getBackupRestoreStatus({ userId: USER_ID, jobId: 'synthetic-expired-job' })).toBeNull();
-    expect(redisSetMock).not.toHaveBeenCalled();
-    expect(redisDelMock).not.toHaveBeenCalled();
+    expect(pointerWrites()).toHaveLength(0);
+    expect(pointerDeletes()).toHaveLength(0);
     expect(releaseLockMock).not.toHaveBeenCalled();
   });
 

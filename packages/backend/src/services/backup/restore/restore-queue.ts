@@ -120,6 +120,25 @@ export { backupRestoreQueue, backupRestoreWorker };
  */
 const buildLastRestoreJobPointerKey = (userId: number): string => `backup-restore-last-job-${userId}`;
 
+// Serialize admission separately from the worker's write lock: holding that
+// lock during enqueue would make the queue scaffold reject its own job.
+const ENQUEUE_LOCK_TTL_SECONDS = 5 * 60;
+const buildEnqueueLockKey = (userId: number): string => `backup-restore-enqueue-${userId}`;
+
+const DELETE_IF_OWNED = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end`;
+
+function restoreAlreadyInProgress(): LockedError {
+  return new LockedError({
+    code: API_ERROR_CODES.locked,
+    message: t({ key: 'backup.restore.errors.alreadyInProgress' }),
+  });
+}
+
 /** Public entry point — the controller calls this after a successful preflight. */
 export async function queueBackupRestore({
   userId,
@@ -128,39 +147,45 @@ export async function queueBackupRestore({
   userId: number;
   fileContent: string;
 }): Promise<string> {
-  // Reject a second restore for the same user while one is still in flight. The
-  // worker's base-currency lock and the route's lock guard cover the running
-  // window; this closes the enqueue→pickup gap where neither is in effect yet.
-  const inflight = await backupRestoreQueue.getJobs(['active', 'waiting', 'delayed']);
-  if (inflight.some((existing) => existing?.data?.userId === userId)) {
-    throw new LockedError({
-      code: API_ERROR_CODES.locked,
-      message: t({ key: 'backup.restore.errors.alreadyInProgress' }),
-    });
-  }
-
-  // Random suffix (no colons — BullMQ rejects them): two restores fired within
-  // the same millisecond would otherwise collide on one id and BullMQ silently
-  // drops the duplicate `add`.
+  // The unique job id also identifies this admission lease.
   const jobId = `backup-restore-${userId}-${randomUUID()}`;
+  const lockKey = buildEnqueueLockKey(userId);
+  const pointerKey = buildLastRestoreJobPointerKey(userId);
+  const acquired = await redisClient.set(lockKey, jobId, 'EX', ENQUEUE_LOCK_TTL_SECONDS, 'NX');
+  if (acquired === null) throw restoreAlreadyInProgress();
 
-  // Point the user at this job before it starts so the user-scoped status endpoint
-  // resolves it after a reload. Rolled back if the enqueue throws, so a stale pointer
-  // can't make a never-started restore look in-flight.
   try {
-    await redisClient.set(buildLastRestoreJobPointerKey(userId), jobId, 'EX', 24 * 3600);
-    await enqueue({ userId, jobId, data: { userId, fileContent } });
-  } catch (error) {
-    await redisClient.del(buildLastRestoreJobPointerKey(userId)).catch((rollbackError) => {
+    // Check inside the lease so two submissions cannot both observe an empty
+    // queue while the lease is held. Retain the check for already accepted jobs.
+    const inflight = await backupRestoreQueue.getJobs(['active', 'waiting', 'delayed']);
+    if (inflight.some((existing) => existing?.data?.userId === userId)) {
+      throw restoreAlreadyInProgress();
+    }
+
+    // Publish before enqueue so reloaded tabs can resolve the job. On failure,
+    // delete only our own pointer, never a newer submission's.
+    try {
+      await redisClient.set(pointerKey, jobId, 'EX', 24 * 3600);
+      await enqueue({ userId, jobId, data: { userId, fileContent } });
+    } catch (error) {
+      await redisClient.eval(DELETE_IF_OWNED, 1, pointerKey, jobId).catch((rollbackError) => {
+        logger.error({
+          message: `[Backup Restore] Pointer rollback failed after enqueue error for job ${jobId}`,
+          error: rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)),
+        });
+      });
+      throw error;
+    }
+
+    return jobId;
+  } finally {
+    await redisClient.eval(DELETE_IF_OWNED, 1, lockKey, jobId).catch((releaseError) => {
       logger.error({
-        message: `[Backup Restore] Pointer rollback failed after enqueue error for job ${jobId}`,
-        error: rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)),
+        message: `[Backup Restore] Admission lock release failed for job ${jobId}`,
+        error: releaseError instanceof Error ? releaseError : new Error(String(releaseError)),
       });
     });
-    throw error;
   }
-
-  return jobId;
 }
 
 /**
