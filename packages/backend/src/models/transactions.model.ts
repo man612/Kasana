@@ -21,7 +21,6 @@ import { ValidationError } from '@js/errors';
 import { removeUndefinedKeys } from '@js/helpers';
 import { logger } from '@js/utils/logger';
 import Accounts, { isBankLinkedAccount } from '@models/accounts.model';
-import Balances from '@models/balances.model';
 import Categories from '@models/categories.model';
 import Currencies from '@models/currencies.model';
 import LoanDetails from '@models/loan-details.model';
@@ -33,14 +32,18 @@ import TransactionGroupItems from '@models/transaction-group-items.model';
 import TransactionGroups, { dissolveUndersizedGroups } from '@models/transaction-groups.model';
 import TransactionSplits from '@models/transaction-splits.model';
 import TransactionTags from '@models/transaction-tags.model';
-import { hasBalanceRelevantChange } from '@models/transactions-balance-relevance';
+import {
+  applyTransactionBalanceAfterCreate,
+  applyTransactionBalanceAfterUpdate,
+  recomputeLoanBalanceForTransfer,
+  withdrawTransactionBalanceBeforeDestroy,
+} from '@models/transactions-balance-hooks';
 import { trashedWhere } from '@models/transactions-query/deletion-where';
 import { HAS_ATTACHMENTS_SQL, buildOrderClause } from '@models/transactions-query/filter-expressions';
 import { type FindWithFiltersWhereOptions, buildFindWithFiltersWhere } from '@models/transactions-query/find-with-filters-where';
 import { CompletenessPolicy, ExcludedAccountsPolicy } from '@models/transactions-query/policies';
 import { callerFrame, capPolicy, completenessToPagination } from '@models/transactions-query/where-builders';
 import Users from '@models/users.model';
-import { updateAccountBalanceForChangedTx } from '@services/accounts/update-balance-for-changed-tx';
 import {
   Op,
   FindAttributeOptions,
@@ -544,163 +547,14 @@ export default class Transactions extends Model {
     });
   }
 
-  // Lazy-imported to avoid a model→service import cycle (same approach as the
-  // vehicle anchor reconcile hook). recomputeLoanBalance no-ops for non-loan
-  // accounts, so callers only need the cheap transfer-nature gate.
-  private static async triggerLoanBalanceRecompute(accountId: string): Promise<void> {
-    const { recomputeLoanBalance } = await import('@services/loans/recompute-loan-balance.service');
-    await recomputeLoanBalance({ loanAccountId: accountId });
-  }
-
   @AfterCreate
   static async updateAccountBalanceAfterCreate(instance: Transactions) {
-    const { accountType, accountId, amount, transactionType } = instance;
-
-    // A planned row records money that hasn't moved yet.
-    if (instance.isPlanned) return;
-
-    if (accountType === ACCOUNT_TYPES.system) {
-      await updateAccountBalanceForChangedTx({
-        accountId,
-        amount,
-        transactionType,
-      });
-    }
-
-    await Balances.handleTransactionChange({ data: instance });
-    // Gate on the nature to keep the recompute off the non-loan hot path.
-    if (instance.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan) {
-      await Transactions.triggerLoanBalanceRecompute(instance.accountId);
-    }
-  }
-
-  /**
-   * Balance effect of an `isPlanned` flip: becoming real applies the amount exactly as
-   * `@AfterCreate` does, going back to planned withdraws it exactly as `@BeforeDestroy`
-   * does. The reverse works off `prevData` — the money sat on the pre-update account.
-   */
-  private static async applyPlannedFlipBalanceChange({
-    newData,
-    prevData,
-    becameReal,
-  }: {
-    newData: Transactions;
-    prevData: Transactions;
-    becameReal: boolean;
-  }): Promise<void> {
-    if (becameReal) {
-      if (newData.accountType === ACCOUNT_TYPES.system) {
-        await updateAccountBalanceForChangedTx({
-          accountId: newData.accountId,
-          amount: newData.amount,
-          transactionType: newData.transactionType,
-        });
-      }
-
-      await Balances.handleTransactionChange({ data: newData });
-      return;
-    }
-
-    if (prevData.accountType === ACCOUNT_TYPES.system) {
-      await updateAccountBalanceForChangedTx({
-        accountId: prevData.accountId,
-        prevAmount: prevData.amount,
-        transactionType: prevData.transactionType,
-        // The row survives the flip, so the ledger-boundary lookup has to be told to
-        // ignore it the same way a delete would.
-        removedTransactionId: newData.id,
-      });
-    }
-
-    await Balances.handleTransactionChange({ data: prevData, isDelete: true });
+    await applyTransactionBalanceAfterCreate(instance);
   }
 
   @AfterUpdate
   static async updateAccountBalanceAfterUpdate(instance: Transactions) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const newData: Transactions = (instance as any).dataValues;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const prevData: Transactions = (instance as any)._previousDataValues;
-
-    // Must run while the money fields are still raw cents — the conversion below
-    // replaces them with Money instances, which no longer compare by value.
-    if (!hasBalanceRelevantChange({ next: newData, prev: prevData })) return;
-
-    // dataValues/previousDataValues are raw DB values (cents integers), not Money.
-    // Convert in-place so downstream code that expects Money objects works correctly.
-    const MONEY_FIELDS = ['amount', 'refAmount', 'commissionRate', 'refCommissionRate', 'cashbackAmount'] as const;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const newRaw = newData as any,
-      prevRaw = prevData as any;
-    for (const field of MONEY_FIELDS) {
-      newRaw[field] = Money.fromCents(newRaw[field]);
-      prevRaw[field] = Money.fromCents(prevRaw[field]);
-    }
-
-    const wasPlanned = Boolean(prevData.isPlanned);
-    const isPlanned = Boolean(newData.isPlanned);
-
-    if (wasPlanned !== isPlanned) {
-      await Transactions.applyPlannedFlipBalanceChange({ newData, prevData, becameReal: wasPlanned });
-      return;
-    }
-
-    // Editing a planned row moves nothing: the money still hasn't happened.
-    if (isPlanned) return;
-
-    const isAccountChanged = newData.accountId !== prevData.accountId;
-
-    if (newData.accountType === ACCOUNT_TYPES.system) {
-      if (isAccountChanged) {
-        // Update old tx
-        await updateAccountBalanceForChangedTx({
-          accountId: prevData.accountId,
-          prevAmount: prevData.amount,
-          transactionType: prevData.transactionType,
-        });
-
-        // Update new tx
-        await updateAccountBalanceForChangedTx({
-          accountId: newData.accountId,
-          amount: newData.amount,
-          transactionType: newData.transactionType,
-        });
-      } else {
-        await updateAccountBalanceForChangedTx({
-          accountId: newData.accountId,
-          amount: newData.amount,
-          prevAmount: prevData.amount,
-          transactionType: newData.transactionType,
-          prevTransactionType: prevData.transactionType,
-        });
-      }
-    }
-
-    const originalData = {
-      accountId: prevData.accountId,
-      amount: prevData.amount,
-      refAmount: prevData.refAmount,
-      time: prevData.time,
-      transactionType: prevData.transactionType,
-      currencyCode: prevData.currencyCode,
-    } as Transactions;
-
-    await Balances.handleTransactionChange({
-      data: newData,
-      prevData: originalData,
-    });
-
-    // Either side of the edit may be a loan-transfer leg (amount/date edits, or
-    // a leg moving onto/off a loan account). Non-loan edits skip entirely.
-    if (
-      newData.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan ||
-      prevData.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_to_loan
-    ) {
-      await Transactions.triggerLoanBalanceRecompute(newData.accountId);
-      if (newData.accountId !== prevData.accountId) {
-        await Transactions.triggerLoanBalanceRecompute(prevData.accountId);
-      }
-    }
+    await applyTransactionBalanceAfterUpdate(instance);
   }
 
   /**
@@ -714,23 +568,7 @@ export default class Transactions extends Model {
 
   @BeforeDestroy
   static async updateAccountBalanceBeforeDestroy(instance: Transactions) {
-    const { accountType, accountId, amount, transactionType } = instance;
-
-    // Planned rows never moved a balance, so there is nothing to take back. A row that is
-    // already soft-deleted had its balance taken back then. Group bookkeeping below still
-    // has to run so groups keep auto-dissolving.
-    if (!instance.isPlanned && !instance.deletedAt) {
-      if (accountType === ACCOUNT_TYPES.system) {
-        await updateAccountBalanceForChangedTx({
-          accountId,
-          prevAmount: amount,
-          transactionType,
-          removedTransactionId: instance.id,
-        });
-      }
-
-      await Balances.handleTransactionChange({ data: instance, isDelete: true });
-    }
+    await withdrawTransactionBalanceBeforeDestroy(instance);
 
     // Capture group membership BEFORE CASCADE deletes the join rows.
     // Stored on the instance so @AfterDestroy can check only the affected groups.
@@ -789,8 +627,7 @@ export default class Transactions extends Model {
   static async recomputeLoanBalanceAfterDestroy(instance: Transactions) {
     // Runs after the row is gone so the deleted leg is excluded from the
     // post-anchor sum. Gated on the nature so non-loan deletes skip the lookup.
-    if (instance.transferNature !== TRANSACTION_TRANSFER_NATURE.transfer_to_loan) return;
-    await Transactions.triggerLoanBalanceRecompute(instance.accountId);
+    await recomputeLoanBalanceForTransfer(instance);
   }
 
   @AfterDestroy
