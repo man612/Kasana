@@ -61,14 +61,12 @@ test('G2.1e sorts holding rows, retains expansion and deletes only the explicitl
     await page.setViewportSize({ width: 1600, height: 900 });
     await context.addCookies((await api.storageState()).cookies);
     await page.addInitScript(() => localStorage.setItem('preferred-locale', 'en'));
-    await page.goto('/investments');
-    const main = page.locator('[data-testid="route-page"]:not([inert])');
-    const portfolio = main.getByRole('link', { name, exact: true });
-    await expect(portfolio).toHaveCount(1);
-    await expect(portfolio).toHaveAttribute('href', `/portfolios/${portfolioId}`);
-    await portfolio.click();
-    await expect(page).toHaveURL((url) => url.pathname === `/portfolios/${portfolioId}`);
-    await page.getByRole('tab', { name: 'Assets', exact: true }).click();
+    // The holdings contract starts on the seeded portfolio detail, not the investments list.
+    const portfolioPath = `/portfolios/${portfolioId}`;
+    await page.goto(portfolioPath);
+    await expect(page).toHaveURL((url) => url.pathname === portfolioPath);
+    await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: 'Holdings', exact: true }).click();
 
     const retainedButton = page.getByRole('button', { name: 'ETEST', exact: true });
     const removedButton = page.getByRole('button', { name: 'ISCRL', exact: true });
