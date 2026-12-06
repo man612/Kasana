@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Request } from '@playwright/test';
 
 import {
   addUserCurrencies,
@@ -105,6 +105,11 @@ test('G2.1e sorts holding rows, retains expansion and deletes only the explicitl
     const deleteRetained = retainedRow.getByRole('button', { name: 'Delete holding', exact: true });
     await deleteRetained.focus();
     await expect(deleteRetained).toBeFocused();
+    await expect(deleteRetained).toHaveAttribute('data-state', 'instant-open');
+    await expect(deleteRetained).toHaveAttribute('aria-describedby', /.+/);
+    const tooltipId = (await deleteRetained.getAttribute('aria-describedby'))!;
+    const tooltip = page.locator(`[role="tooltip"][id="${tooltipId}"]`);
+    await expect(tooltip).toHaveText('Delete holding');
     await page.keyboard.press('Enter');
     const confirmation = page.getByRole('alertdialog', { name: 'Delete holding' });
     await expect(confirmation).toBeVisible();
@@ -117,67 +122,82 @@ test('G2.1e sorts holding rows, retains expansion and deletes only the explicitl
       [retained.securityId, removed.securityId].sort(),
     );
 
-    // Reka restores the keyboard trigger when the alert closes. Focus can open its tooltip
-    // over the preceding row; Escape dismisses that tooltip without moving keyboard focus.
+    // A single Escape restores focus but must not reopen the tooltip over another row.
     await expect(deleteRetained).toBeFocused();
-    const deleteRemoved = removedRow.getByRole('button', { name: 'Delete holding', exact: true });
-    await expect(deleteRetained).toHaveAttribute('data-state', 'instant-open');
-    await expect(deleteRetained).toHaveAttribute('aria-describedby', /.+/);
-    const tooltipId = (await deleteRetained.getAttribute('aria-describedby'))!;
-    const tooltip = page.locator(`[role="tooltip"][id="${tooltipId}"]`);
-    const tooltipSurface = page.locator('[data-dismissable-layer][data-state="instant-open"]').filter({ has: tooltip });
-    await expect(tooltip).toHaveText('Delete holding');
-    await expect(tooltipSurface).toBeVisible();
-    const overlayEvidence = await deleteRemoved.evaluate((target, id) => {
-      const owner = document.activeElement;
-      const surface = document.getElementById(id)?.closest('[data-dismissable-layer]');
-      const rect = target.getBoundingClientRect();
-      const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      return {
-        ownerDescription: owner?.getAttribute('aria-describedby'),
-        ownerLabel: owner?.getAttribute('aria-label'),
-        ownerSymbol: owner?.closest('tr')?.querySelector('[aria-expanded]')?.getAttribute('aria-label'),
-        tooltipId: id,
-        targetSymbol: target.closest('tr')?.querySelector('[aria-expanded]')?.getAttribute('aria-label'),
-        interceptsTarget: Boolean(hit && surface?.contains(hit)),
-      };
-    }, tooltipId);
-    console.log('G2.1e post-cancel tooltip ownership:', JSON.stringify(overlayEvidence));
-    expect(overlayEvidence).toMatchObject({
-      ownerDescription: tooltipId,
-      ownerLabel: 'Delete holding',
-      ownerSymbol: 'ETEST',
-      targetSymbol: 'ISCRL',
-    });
-    await page.keyboard.press('Escape');
-    await expect(tooltipSurface).toHaveCount(0);
+    await expect(deleteRetained).toHaveAttribute('data-state', 'closed');
+    await expect(deleteRetained).not.toHaveAttribute('aria-describedby', /.+/);
     await expect(tooltip).toHaveCount(0);
-    await expect(deleteRetained).toBeFocused();
+    const deleteRemoved = removedRow.getByRole('button', { name: 'Delete holding', exact: true });
+    await expect
+      .poll(() =>
+        deleteRemoved.evaluate((target) => {
+          const rect = target.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          return Boolean(hit && target.contains(hit));
+        }),
+      )
+      .toBe(true);
     expect(deletes).toEqual([]);
 
     await deleteRemoved.click();
     await expect(confirmation.getByText('ISCRL', { exact: true })).toBeVisible();
-    const response = page.waitForResponse(
-      (result) =>
-        result.request().method() === 'DELETE' &&
-        new URL(result.url()).pathname === '/api/v1/investments/holding',
-    );
+    let deleteAccepted = false;
+    const postDeleteReads = new Set<Request>();
+    page.on('request', (request) => {
+      if (
+        deleteAccepted &&
+        request.method() === 'GET' &&
+        new URL(request.url()).pathname === `/api/v1/investments/portfolios/${portfolioId}/holdings`
+      ) {
+        postDeleteReads.add(request);
+      }
+    });
+    const response = page.waitForResponse((result) => {
+      if (
+        result.request().method() !== 'DELETE' ||
+        new URL(result.url()).pathname !== '/api/v1/investments/holding'
+      ) {
+        return false;
+      }
+      deleteAccepted = result.ok();
+      return true;
+    });
+    const listResponse = page.waitForResponse((result) => postDeleteReads.has(result.request()));
     await confirmation.getByRole('button', { name: 'Delete holding', exact: true }).click();
-    expect((await response).ok()).toBe(true);
+    const deletion = await response;
+    expect(deletion.ok()).toBe(true);
+    expect(deletion.request().postDataJSON()).toEqual({ portfolioId, securityId: removed.securityId, force: true });
+    const refetched = await listResponse;
+    expect(refetched.ok()).toBe(true);
+    const payload = await refetched.json();
+    const refreshed: HoldingSnapshot[] = payload.response ?? payload;
+    expect(refreshed.map((item) => item.securityId)).toEqual([retained.securityId]);
+    expect(refreshed[0]).toMatchObject({ quantity: retained.quantity, costBasis: retained.costBasis });
     await expect(confirmation).toBeHidden();
     await expect(removedButton).toHaveCount(0);
     await expect(retainedButton).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator(`[id="${panelId}"]`)).toBeVisible();
 
-    await expect.poll(async () => (await readHoldings(api, portfolioId)).map((item) => item.securityId)).toEqual([
-      retained.securityId,
-    ]);
-    const [after] = await readHoldings(api, portfolioId);
+    const afterRows = await readHoldings(api, portfolioId);
+    expect(afterRows.map((item) => item.securityId)).toEqual([retained.securityId]);
+    const [after] = afterRows;
     expect(after).toMatchObject({
       securityId: retained.securityId,
       quantity: retained.quantity,
       costBasis: retained.costBasis,
     });
+    expect(deletes).toEqual([{ portfolioId, securityId: removed.securityId, force: true }]);
+
+    // New keyboard focus and pointer hover still expose help on the surviving trigger.
+    await ticker.focus();
+    await deleteRetained.focus();
+    await expect(deleteRetained).toBeFocused();
+    await expect(deleteRetained).toHaveAttribute('data-state', 'instant-open');
+    await expect(tooltip).toHaveText('Delete holding');
+    await ticker.focus();
+    await expect(tooltip).toHaveCount(0);
+    await deleteRetained.hover();
+    await expect(tooltip).toHaveText('Delete holding');
     expect(deletes).toEqual([{ portfolioId, securityId: removed.securityId, force: true }]);
   } finally {
     await api.dispose();
