@@ -82,7 +82,24 @@ async function pollSnapshot(user, accept) {
 // Record the HTML-declared static module assets of the actual served build.
 // Vite's default modulepreload graph is included in index.html. This is the
 // declared entry/preload set, NOT a manifest traversal or browser transfer size.
-const html = await (await ok('/')).text();
+// Nginx intentionally redirects the retired landing page to the SPA dashboard.
+// Observe only this unauthenticated canonical redirect; never follow a Location
+// supplied by the server. Do not log an unexpected header (it may contain data).
+const root = await fetch(origin + '/', {
+  method: 'GET',
+  redirect: 'manual',
+  signal: AbortSignal.timeout(60000),
+});
+assert.equal(root.status, 302, 'frontend root must redirect with 302');
+assert(root.headers.get('location') === '/dashboard', 'unexpected frontend canonical redirect target');
+await root.body?.cancel();
+console.log('B006 frontend canonical route: GET / -> 302 /dashboard (verified, not followed)');
+
+// A separate request to the fixed same-origin path keeps the strict redirect
+// policy used by all assets, authentication and data requests intact.
+const shell = await ok('/dashboard');
+assert.match(shell.headers.get('content-type') ?? '', /text\/html/);
+const html = await shell.text();
 const assets = new Set();
 for (const tag of html.match(/<(?:script|link)\b[^>]*>/gi) ?? []) {
   if (!/\btype=["']module["']|\brel=["']modulepreload["']/i.test(tag)) continue;
