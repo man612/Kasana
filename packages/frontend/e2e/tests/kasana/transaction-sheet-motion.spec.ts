@@ -138,4 +138,112 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
     await date.getByTestId('date-dialog-save').tap();
     await expect(dateTrigger).toContainText('17:45:00');
   });
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`keeps nested calendar focus, Escape and draft state at 320px (${reducedMotion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/dashboard');
+      const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
+      await add.tap();
+      const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
+      const dateTrigger = sheet.getByTestId('date-field-calendar-trigger');
+      await expect(dateTrigger).toBeVisible();
+      const originalDate = await dateTrigger.innerText();
+
+      await dateTrigger.tap();
+      const date = page.getByTestId('transaction-date-dialog');
+      const monthTrigger = date.getByTestId('calendar-month-trigger');
+      await expect(date).toBeVisible();
+      await expect(date.getByTestId('date-dialog-save')).toBeDisabled();
+      const originalMonth = await monthTrigger.getAttribute('aria-label');
+      expect(originalMonth).toBeTruthy();
+      await monthTrigger.tap();
+      const picker = page.getByTestId('calendar-month-picker');
+      const cancel = picker.getByRole('button', { name: 'Batal', exact: true });
+      const save = picker.getByRole('button', { name: 'Simpan', exact: true });
+      await expect(picker).toBeVisible();
+      await expect(picker.locator('[data-calendar-picker-title]')).toBeFocused();
+      await expect(save).toBeDisabled();
+
+      // The last enabled action is Cancel; the disabled Save cannot capture Tab.
+      // Check actual wrap in both directions, not just the focus of the first input.
+      await cancel.focus();
+      await page.keyboard.press('Tab');
+      await expect
+        .poll(() => picker.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      await expect(cancel).not.toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(cancel).toBeFocused();
+
+      await expect
+        .poll(() =>
+          picker.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            const footer = [...el.querySelectorAll('button')].at(-1)!.getBoundingClientRect();
+            return (
+              rect.left >= -1 && rect.right <= window.innerWidth + 1 &&
+              rect.top >= -1 && rect.bottom <= window.innerHeight + 1 &&
+              footer.right <= window.innerWidth + 1 && footer.bottom <= window.innerHeight + 1 &&
+              el.scrollWidth <= el.clientWidth + 1
+            );
+          }),
+        )
+        .toBe(true);
+
+      if (reducedMotion === 'reduce') {
+        // Check the effective CSS on the real mounted overlays and selection indicator.
+        // Global motion-core allows 0.01ms for transition/animation completion events.
+        const motion = await picker.evaluate((el) => {
+          const elements = [
+            el,
+            document.querySelector('[data-testid="transaction-date-dialog"]')!,
+            el.querySelector('.calendar-picker-indicator')!,
+          ];
+          const milliseconds = (value: string) =>
+            value.split(',').map((duration) => {
+              const time = duration.trim();
+              return parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
+            });
+          return {
+            reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            bounded: elements.every((element) => {
+              const style = getComputedStyle(element);
+              return [...milliseconds(style.animationDuration), ...milliseconds(style.transitionDuration)].every(
+                (duration) => duration <= 0.02,
+              );
+            }),
+          };
+        });
+        expect(motion).toEqual({ reduced: true, bounded: true });
+      }
+
+      // An unsaved month choice must not change the date dialog or the draft.
+      const alternative = picker
+        .getByTestId('calendar-month-grid')
+        .locator('button[aria-pressed="false"]:not([disabled])')
+        .first();
+      await alternative.tap();
+      await expect(save).toBeEnabled();
+      await page.keyboard.press('Escape');
+      await expect(picker).toBeHidden();
+      await expect(date).toBeVisible();
+      await expect(monthTrigger).toBeFocused();
+      await expect(monthTrigger).toHaveAttribute('aria-label', originalMonth!);
+      await expect(date.getByTestId('date-dialog-save')).toBeDisabled();
+
+      // Reopening the child resets its abandoned month choice.
+      await monthTrigger.tap();
+      await expect(save).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(picker).toBeHidden();
+      await expect(monthTrigger).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(date).toBeHidden();
+      await expect(sheet).toBeVisible();
+      await expect(dateTrigger).toBeFocused();
+      await expect(dateTrigger).toHaveText(originalDate);
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    });
+  }
 });
