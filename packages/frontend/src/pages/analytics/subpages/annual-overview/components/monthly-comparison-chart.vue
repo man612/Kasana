@@ -413,6 +413,8 @@ function bindPeriodKeyboard({
   category?: CashFlowCategoryData;
 }) {
   const key = JSON.stringify([props.granularity, period.periodStart, category?.categoryId ?? null]);
+  const selection = toPeriod(period);
+  const rangeKey = JSON.stringify([selection.from.toISOString(), selection.to.toISOString()]);
   const label = [
     format(parseISO(period.periodStart), PERIOD_FORMATS[props.granularity].tooltip),
     category?.name ?? metricLabel.value,
@@ -420,6 +422,7 @@ function bindPeriodKeyboard({
     t(`analytics.trends.monthlyComparison.show.${props.granularity}`),
   ].join(', ');
   element.setAttribute('data-period-action', key);
+  element.setAttribute('data-period-range', rangeKey);
   element.setAttribute('role', 'button');
   element.setAttribute('tabindex', '0');
   element.setAttribute('aria-label', label);
@@ -459,6 +462,7 @@ const renderChart = () => {
   // of the focused bar, not its previous index in the rendered array.
   const active = document.activeElement;
   const focusedKey = svgRef.value.contains(active) ? active?.getAttribute('data-period-action') : null;
+  const focusedRange = focusedKey ? active?.getAttribute('data-period-range') : null;
   if (focusedKey) handleMouseLeave();
 
   const colors = getColors();
@@ -839,10 +843,16 @@ const renderChart = () => {
       .attr('rx', 3);
   });
 
-  if (focusedKey) {
-    const replacement = Array.from(svgRef.value.querySelectorAll<SVGElement>('[data-period-action]')).find(
-      (element) => element.getAttribute('data-period-action') === focusedKey,
+  // A redraw can change a category segment into an aggregate bar (or vice
+  // versa). Both select the same date range. Keep the exact segment when
+  // possible, otherwise use the first visible action for that same range.
+  // Never pull focus back if another control took it during the redraw.
+  if (focusedKey && focusedRange && document.activeElement === document.body) {
+    const periodActions = Array.from(svgRef.value.querySelectorAll<SVGElement>('[data-period-action]')).filter(
+      (element) => element.getAttribute('data-period-range') === focusedRange,
     );
+    const replacement =
+      periodActions.find((element) => element.getAttribute('data-period-action') === focusedKey) ?? periodActions[0];
     (replacement ?? svgRef.value).focus({ preventScroll: true });
   }
 };
