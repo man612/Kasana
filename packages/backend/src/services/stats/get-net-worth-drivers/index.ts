@@ -1,7 +1,6 @@
 import {
   ACCOUNT_CATEGORIES,
   type Cents,
-  type NetWorthDriversDegraded,
   type NetWorthDriversGranularity,
   type NetWorthDriversPortfolioMeta,
   type NetWorthDriversUnpricedSecurity,
@@ -30,6 +29,7 @@ import { Op } from 'sequelize';
 // `get-combined-balance-history`, deliberately: this report's investment values
 // must agree with the net-worth chart the user reads them next to, and forking
 // the replay would let the two drift apart on every future fix.
+import { buildValuationDegraded } from '../build-valuation-degraded';
 import {
   buildUserRatesMap,
   createFindLatestUsdRate,
@@ -120,27 +120,6 @@ const buildEmptySlice = ({ boundaryDates }: { boundaryDates: string[] }): Invest
     unpricedSecurities: [],
     fxFallbackCurrencies: [],
   };
-};
-
-/**
- * Assemble the `degraded` payload from the two independent data-quality failures,
- * or `undefined` when neither fired. The wire contract forbids an empty object:
- * a truthiness check on `degraded` alone decides whether the client renders a
- * warning, so each inner field is set only when non-empty and the whole object is
- * dropped when both are.
- */
-const buildDegraded = ({
-  unpricedSecurities,
-  fxFallbackCurrencies,
-}: {
-  unpricedSecurities: NetWorthDriversUnpricedSecurity[];
-  fxFallbackCurrencies: string[];
-}): NetWorthDriversDegraded | undefined => {
-  const degraded: NetWorthDriversDegraded = {};
-  if (unpricedSecurities.length > 0) degraded.unpricedSecurities = unpricedSecurities;
-  if (fxFallbackCurrencies.length > 0) degraded.fxFallbackCurrencies = fxFallbackCurrencies;
-
-  return degraded.unpricedSecurities || degraded.fxFallbackCurrencies ? degraded : undefined;
 };
 
 /**
@@ -598,7 +577,7 @@ export const getNetWorthDrivers = async ({
     };
   });
 
-  const degraded = buildDegraded({
+  const degraded = buildValuationDegraded({
     unpricedSecurities: investmentSlice.unpricedSecurities,
     fxFallbackCurrencies: investmentSlice.fxFallbackCurrencies,
   });

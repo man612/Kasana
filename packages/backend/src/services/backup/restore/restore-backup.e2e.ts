@@ -21,9 +21,15 @@ import type { BudgetPlanPeriodView } from '@bt/shared/types';
 import { INVESTMENT_TRANSACTION_CATEGORY } from '@bt/shared/types/investments';
 import { VENTURE_CASH_FLOW_MODE, VENTURE_EVENT_TYPE } from '@bt/shared/types/venture';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
+import { authPool } from '@config/auth';
 import { t } from '@i18n/index';
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { RateLimitService } from '@services/common/rate-limit.service';
+import {
+  acquireBaseCurrencyLock,
+  isBaseCurrencyChangeLocked,
+  releaseBaseCurrencyLockIfOwned,
+} from '@services/currencies/base-currency-lock';
 import { PNG_1X1_BYTES, PNG_1X1_DATA_URL } from '@tests/fixtures/logo-images';
 import * as helpers from '@tests/helpers';
 import { VALID_ANTHROPIC_API_KEY } from '@tests/mocks/anthropic/mock-api';
@@ -2570,6 +2576,93 @@ describe('Data backup restore (POST /user/backup/restore)', () => {
       for (const jobId of acceptedJobIds) {
         expect((await helpers.waitForRestore({ jobId })).status).toBe('completed');
       }
+    }
+  });
+
+  it('rejects an overlapping restore while the real worker holds the write lock', async () => {
+    const { accountA, tx } = await seedBasicData();
+    const userId = await getCurrentUserId();
+    const { base64 } = await exportArchive();
+    const accountBefore = await helpers.getAccount({ id: accountA.id, raw: true });
+    const jobIds: string[] = [];
+    // A separate PostgreSQL connection pins the existing user row. The actual
+    // wipe transaction updates this row before deleting owned data, so the
+    // worker cannot complete before the overlapping HTTP request is sent.
+    const blocker = await authPool.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query("SET LOCAL lock_timeout = '5s'");
+      await blocker.query("SET LOCAL idle_in_transaction_session_timeout = '45s'");
+      const pinned = await blocker.query('SELECT id FROM "Users" WHERE id = $1 FOR UPDATE', [userId]);
+      expect(pinned.rowCount).toBe(1);
+
+      const first = await helpers.restoreBackup({ fileContent: base64 });
+      if (first.jobId) jobIds.push(first.jobId);
+      expect(first.statusCode).toBe(200);
+      expect(first.jobId).not.toBeNull();
+
+      const deadline = Date.now() + 15_000;
+      let status = await helpers.getActiveRestoreStatus({ raw: true });
+      while (status.state !== 'running' || status.phase !== 'wiping') {
+        if (Date.now() >= deadline || status.state === 'completed' || status.state === 'failed') {
+          throw new Error('Restore did not reach its blocked wiping phase');
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        status = await helpers.getActiveRestoreStatus({ raw: true });
+      }
+      expect(status.jobId).toBe(first.jobId);
+      expect(await isBaseCurrencyChangeLocked({ userId })).toBe(true);
+
+      const second = await helpers.restoreBackup({ fileContent: base64 });
+      if (second.jobId) jobIds.push(second.jobId);
+      expect(second.statusCode).toBe(423);
+      expect(second.code).toBe(API_ERROR_CODES.baseCurrencyChangeInProgress);
+      expect(second.jobId).toBeNull();
+      expect(await helpers.getActiveRestoreStatus({ raw: true })).toMatchObject({
+        state: 'running',
+        jobId: first.jobId,
+      });
+    } finally {
+      try {
+        await blocker.query('ROLLBACK');
+      } finally {
+        blocker.release();
+      }
+      // Do not leave a worker or a rejected assertion holding database locks.
+      for (const jobId of jobIds) {
+        expect((await helpers.waitForRestore({ jobId })).status).toBe('completed');
+      }
+    }
+
+    expect(await isBaseCurrencyChangeLocked({ userId })).toBe(false);
+    expect(await getCurrentUserId()).toBe(userId);
+    expect((await helpers.getAccount({ id: accountA.id, raw: true })).currentBalance).toBe(accountBefore.currentBalance);
+    expect(await helpers.getTransactionById({ id: tx.id, raw: true })).toMatchObject({
+      id: tx.id,
+      amount: tx.amount,
+      accountId: accountA.id,
+    });
+  }, 60000);
+
+  it('allows only one of two concurrent real Redis write-lock acquisitions and protects the winner', async () => {
+    const userId = await getCurrentUserId();
+    const first = randomUUID();
+    const second = randomUUID();
+    try {
+      const results = await Promise.all([
+        acquireBaseCurrencyLock({ userId, jobId: first }),
+        acquireBaseCurrencyLock({ userId, jobId: second }),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+      const winner = results[0] ? first : second;
+      const loser = results[0] ? second : first;
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: loser });
+      expect(await isBaseCurrencyChangeLocked({ userId })).toBe(true);
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: winner });
+      expect(await isBaseCurrencyChangeLocked({ userId })).toBe(false);
+    } finally {
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: first });
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: second });
     }
   });
 
