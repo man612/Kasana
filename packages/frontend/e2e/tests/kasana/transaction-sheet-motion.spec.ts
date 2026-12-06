@@ -142,12 +142,16 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`keeps nested calendar focus, Escape and draft state at 320px (${reducedMotion})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
+      // New transactions display a live clock until the user commits a date.
+      // Fix Date only: keep real timers, animation frames and CSS motion running.
+      await page.clock.setFixedTime(new Date('2026-11-23T05:11:15.000Z'));
       await page.goto('/dashboard');
       const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
       await add.tap();
       const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
       const dateTrigger = sheet.getByTestId('date-field-calendar-trigger');
       await expect(dateTrigger).toBeVisible();
+      await expect(dateTrigger).toHaveText('23 Nov 2026 · 12:11:15 WIB');
       const originalDate = await dateTrigger.innerText();
 
       await dateTrigger.tap();
@@ -244,6 +248,12 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
       await expect(dateTrigger).toBeFocused();
       await expect(dateTrigger).toHaveText(originalDate);
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+      // A cancelled choice must also leave the original automatic-time mode
+      // intact. Move Date to a second known instant; the real interval should
+      // update the label. An accidental commit of the first instant fails here.
+      await page.clock.setFixedTime(new Date('2026-11-23T05:12:27.000Z'));
+      await expect(dateTrigger).toHaveText('23 Nov 2026 · 12:12:27 WIB');
     });
   }
 });
