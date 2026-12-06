@@ -25,7 +25,6 @@ import {
   PackageOpenIcon,
   PlusIcon,
   SearchXIcon,
-  Trash2Icon,
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { ref, useId, useTemplateRef } from 'vue';
@@ -33,6 +32,7 @@ import { ref, useId, useTemplateRef } from 'vue';
 import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import SecurityLogo from '@/components/common/security-logo.vue';
 
+import HoldingDeleteButton from './holding-delete-button.vue';
 import HoldingTransactionsSection from './holding-transactions-section.vue';
 import { useHoldingRowExpansion } from './composables/use-holding-row-expansion';
 import { useHoldingTableActions } from './composables/use-holding-table-actions';
@@ -467,17 +467,11 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
                     </div>
                   </td>
                   <td :class="[cellStyles, 'py-1 pr-2 text-right']">
-                    <DesktopOnlyTooltip :content="$t('portfolioDetail.holdingsTable.deleteHolding.ariaLabel')">
-                      <Button
-                        variant="ghost-destructive"
-                        size="icon"
-                        class="size-8"
-                        :aria-label="$t('portfolioDetail.holdingsTable.deleteHolding.ariaLabel')"
-                        @click="openDeleteConfirm(row.holding)"
-                      >
-                        <Trash2Icon class="size-4" />
-                      </Button>
-                    </DesktopOnlyTooltip>
+                    <HoldingDeleteButton
+                      :label="$t('portfolioDetail.holdingsTable.deleteHolding.ariaLabel')"
+                      :dialog-open="deleteConfirmOpen"
+                      @activate="openDeleteConfirm(row.holding)"
+                    />
                   </td>
                 </tr>
                 <!-- Expanded transactions section -->
