@@ -20,7 +20,7 @@ import { addUserCurrencies } from '@services/currencies/add-user-currency';
 import { type OpenImportBatch, withImportBatchRecord } from '@services/import-export/core/import-batch-record';
 import { partitionReconcileAccounts } from '@services/import-export/core/partition-reconcile-accounts';
 import { startBalanceReconciliation } from '@services/import-export/core/reconcile-account-balances';
-import { createAccountsIfNeeded } from '@services/import-export/core/resolve/create-accounts-if-needed';
+import { createAccountsAndOpenImportBatch } from '@services/import-export/core/resolve/create-accounts-if-needed';
 import { createPayeesIfNeeded } from '@services/import-export/core/resolve/create-payees-if-needed';
 import { excludeSkippedAccounts } from '@services/import-export/core/resolve/exclude-skipped-accounts';
 import { signedRowContribution } from '@services/import-export/core/signed-row-contribution';
@@ -159,8 +159,14 @@ async function executeOfxImportImpl({
   ).length;
 
   const fxDate = parsed.dateRange ? new Date(parsed.dateRange.from) : new Date();
-  const { accountNameToId: accountIdByKey, accountsCreated } = await createAccountsIfNeeded({
+  const {
+    accountNameToId: accountIdByKey,
+    accountsCreated,
+    importBatchId,
+  } = await createAccountsAndOpenImportBatch({
     userId,
+    importDetails,
+    openImportBatch,
     accountNames: importableAccounts.map((account) => account.sourceAccountKey),
     accountMapping: mappingWithoutSkipped,
     resolveCurrencyCode: (key) => accountByKey.get(key)?.currency,
@@ -176,11 +182,6 @@ async function executeOfxImportImpl({
   const { capturedAccountIds, createdAccounts } = partitionReconcileAccounts({
     accountNameToId: accountIdByKey,
     accountMapping: mappingWithoutSkipped,
-  });
-  const importBatchId = await openImportBatch({
-    userId,
-    importDetails,
-    createdAccountIds: createdAccounts.map((account) => account.accountId),
   });
   const reconciler = await startBalanceReconciliation({ userId, accountIds: capturedAccountIds });
   const plannedAccountIds = await selectAccountsWithPlannedRows({ accountIds: capturedAccountIds });

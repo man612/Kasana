@@ -18,7 +18,7 @@ import { type OpenImportBatch, withImportBatchRecord } from '@services/import-ex
 import { partitionReconcileAccounts } from '@services/import-export/core/partition-reconcile-accounts';
 import { ImportJobError } from '@services/import-export/core/queue/import-job-error';
 import { startBalanceReconciliation } from '@services/import-export/core/reconcile-account-balances';
-import { createAccountsIfNeeded } from '@services/import-export/core/resolve/create-accounts-if-needed';
+import { createAccountsAndOpenImportBatch } from '@services/import-export/core/resolve/create-accounts-if-needed';
 import { createCategoriesIfNeeded } from '@services/import-export/core/resolve/create-categories-if-needed';
 import { createPayeesIfNeeded } from '@services/import-export/core/resolve/create-payees-if-needed';
 import { createTagsIfNeeded } from '@services/import-export/core/resolve/create-tags-if-needed';
@@ -166,7 +166,7 @@ async function executeImportImpl({
     const mapping = accountMapping[accountName];
     if (mapping?.action !== 'link-existing') continue;
 
-    // A missing/foreign account id fails later in `createAccountsIfNeeded`
+    // A missing/foreign account id fails later in `createAccountsAndOpenImportBatch`
     // with its own actionable error; this guard only owns the currency check.
     const account = await Accounts.getAccountById({ userId, id: mapping.accountId });
     if (!account) continue;
@@ -199,8 +199,10 @@ async function executeImportImpl({
   // the imported rows build its balance up, and the user-entered
   // `currentBalance` target (when present) is forced in `finalize` afterwards.
   const uniqueAccountNames = Array.from(new Set(rowsToImport.map((r) => r.accountName)));
-  const { accountNameToId, accountsCreated } = await createAccountsIfNeeded({
+  const { accountNameToId, accountsCreated, importBatchId } = await createAccountsAndOpenImportBatch({
     userId,
+    importDetails,
+    openImportBatch,
     accountNames: uniqueAccountNames,
     accountMapping: importableMapping,
     resolveCurrencyCode: (accountName) => rowsToImport.find((r) => r.accountName === accountName)?.currencyCode,
@@ -216,11 +218,6 @@ async function executeImportImpl({
   const { capturedAccountIds, createdAccounts } = partitionReconcileAccounts({
     accountNameToId,
     accountMapping: importableMapping,
-  });
-  const importBatchId = await openImportBatch({
-    userId,
-    importDetails,
-    createdAccountIds: createdAccounts.map((account) => account.accountId),
   });
   const reconciler = await startBalanceReconciliation({ userId, accountIds: capturedAccountIds });
 
