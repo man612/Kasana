@@ -55,9 +55,9 @@ const connection = {
 // API-token hash, so each token gets its own rate-limited lane and tokens
 // run in parallel.
 //
-// Bundles are created lazily on first enqueue and re-created at startup via
-// `ensureMonobankQueueRecovery()` so pending jobs in Redis resume processing
-// after a restart, even before any new sync is requested for that token.
+// Bundles are created lazily on first enqueue. Legacy queue recovery is
+// retired; the base-currency drain still discovers existing live queues
+// while this provider remains in the transitional source graph.
 //
 // The JEST_WORKER_ID suffix isolates each parallel test worker's namespace;
 // the tokenHash suffix isolates per-token traffic.
@@ -393,31 +393,6 @@ export async function closeAllMonobankQueueBundles(): Promise<void> {
   bundles.clear();
   await Promise.all(all.map((b) => b.worker.close()));
   await Promise.all(all.map((b) => b.queue.close()));
-}
-
-// Recovery runs at most once per process. Read-side callers await the same
-// promise so they don't act on an empty bundle Map immediately after boot.
-let recoveryPromise: Promise<void> | undefined;
-
-/**
- * Scan Redis for existing per-token queues and re-create their in-memory
- * bundles so workers resume processing pending jobs after a restart.
- *
- * Without this, jobs sitting in Redis for tokens that haven't been re-used
- * since the restart would never be picked up — no worker is bound to that
- * queue name until something calls `getOrCreateBundle` for that token again.
- */
-export function ensureMonobankQueueRecovery(): Promise<void> {
-  if (!recoveryPromise) {
-    recoveryPromise = recoverExistingQueues().catch((error) => {
-      // Reset so a later call can retry; recovery failure shouldn't permanently
-      // wedge the module.
-      recoveryPromise = undefined;
-      logger.error({ message: '[Monobank] Queue recovery scan failed', error: error as Error });
-      throw error;
-    });
-  }
-  return recoveryPromise;
 }
 
 async function recoverExistingQueues(): Promise<void> {
@@ -761,7 +736,7 @@ export async function queueTransactionSync(params: {
  * A jobGroupId lives in exactly one per-token queue (the one that owned the
  * token at enqueue time), but the caller doesn't know which. We scan every
  * known bundle and aggregate — cost scales with active-token count, which is
- * small (one entry per Monobank user with traffic since boot/recovery).
+ * small (one entry per Monobank user with traffic since boot or live discovery).
  */
 export async function getJobGroupProgress({ jobGroupId, userId }: { jobGroupId: string; userId: number }): Promise<{
   totalBatches: number;
@@ -772,8 +747,6 @@ export async function getJobGroupProgress({ jobGroupId, userId }: { jobGroupId: 
   status: 'waiting' | 'active' | 'completed' | 'failed' | 'partial';
   progress?: unknown;
 }> {
-  await ensureMonobankQueueRecovery();
-
   const allBundles = getAllMonobankQueueBundles();
 
   // Fetch jobs by state separately to avoid duplicates
@@ -861,8 +834,6 @@ export async function getActiveJobsForUser(userId: number): Promise<
     status: 'waiting' | 'active';
   }>
 > {
-  await ensureMonobankQueueRecovery();
-
   const allBundles = getAllMonobankQueueBundles();
   const jobsPerBundle = await Promise.all(allBundles.map((b) => b.queue.getJobs(['waiting', 'active'])));
   const jobs = jobsPerBundle.flat();
@@ -933,10 +904,10 @@ export async function getActiveJobsForUser(userId: number): Promise<
  * worker and intentionally skipped — they finish on their own.
  */
 /**
- * Force a fresh recovery scan, bypassing the memoized `ensureMonobankQueueRecovery`,
- * so per-token bundles created since boot — including by another process — are
- * discovered. The base-currency drain calls this before counting a user's
- * in-flight sync jobs.
+ * Discover per-token bundles created since boot, including by another
+ * process. Retained only for the live base-currency drain while Monobank
+ * remains connected to the source graph; status polling must not recover
+ * legacy workers.
  */
 export async function refreshMonobankBundleDiscovery(): Promise<void> {
   await recoverExistingQueues();
@@ -960,8 +931,6 @@ export async function removePendingJobsForUser({
 }: {
   userId: number;
 }): Promise<{ removedAccountIds: string[] }> {
-  await ensureMonobankQueueRecovery();
-
   const allBundles = getAllMonobankQueueBundles();
   const jobsPerBundle = await Promise.all(allBundles.map((b) => b.queue.getJobs(['waiting', 'delayed'])));
   const userJobs = jobsPerBundle.flat().filter((job) => job.data.userId === userId);

@@ -156,6 +156,55 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
   });
 
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`returns keyboard focus after cancelling and confirming discard at 320px (${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/dashboard');
+
+      const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
+      await add.focus();
+      await page.keyboard.press('Enter');
+
+      const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
+      const note = sheet.getByRole('textbox', { name: 'Catatan', exact: true });
+      const close = sheet.getByRole('button', { name: 'Batal', exact: true });
+      const discard = page.getByRole('alertdialog', { name: 'Tutup tanpa menyimpan?' });
+      const keepEditing = discard.getByRole('button', { name: 'Batal', exact: true });
+      const confirm = discard.getByRole('button', { name: 'Buang', exact: true });
+
+      await note.fill('Draft transaksi P003F');
+      await close.focus();
+      await page.keyboard.press('Enter');
+      await expect(keepEditing).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(keepEditing).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(discard).toBeHidden();
+      await expect(close).toBeFocused();
+      await expect(note).toHaveValue('Draft transaksi P003F');
+      await page.keyboard.press('Tab');
+      await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      await expect(close).not.toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(close).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(keepEditing).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(discard).toBeHidden();
+      await expect(sheet).toBeHidden();
+      await expect(add).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(note).toHaveValue('');
+    });
+
     test(`keeps nested calendar focus, Escape and draft state at 320px (${reducedMotion})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
       // Keep the real browser clock: Vue's event invokers compare Date.now()

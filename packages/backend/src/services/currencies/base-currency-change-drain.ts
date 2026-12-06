@@ -72,7 +72,7 @@ async function hasAccountMidSync({ userId }: { userId: number }): Promise<boolea
  * the lock, so the user simply retries.
  */
 export async function drainUserWriters({ userId }: { userId: number }): Promise<void> {
-  // Fresh scan (bypassing the memoized boot recovery) so bundles created since
+  // Fresh scan so bundles created since
   // startup — including by another process — are discovered before we remove/count.
   // A cross-process monobank sync that stays undiscovered would keep writing old-base
   // rows invisibly to the drain, so a failed scan is retried once and then fails the

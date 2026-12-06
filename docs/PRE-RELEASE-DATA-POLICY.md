@@ -18,7 +18,7 @@ any hosted/shared database, credentials, volumes, or real user data.
 | #83 Monobank, Enable Banking, SimpleFIN, Akahu, Walutomat | Owner-approved retirement ACTIVE; not implemented until source/test proof |
 | Lunch Flow | Inactive; no live activation or research credentials |
 | #81 reference-only Monobank transition | Obsolete if exclusively retiring-provider transition; no close or implemented claim before verification |
-| #65 dependency advisory and P002 | Recheck dependency graph after retirement; no incompatible override or repeated P002 |
+| GHSA-c6wh-w8c3-cv3g dependency advisory and P002 | Recheck dependency graph after retirement; no incompatible override or repeated P002 |
 
 OWNER_SCOPE_REMOVED is a scope disposition, not a test pass. MIXED work
 requires retained-contract evidence. Preserve all historical exact
@@ -45,7 +45,7 @@ and record actual evidence, separate from source inspection.
 ## Authority boundaries
 
 Provider retirement and package/lockfile work belongs to this maintenance
-writer. Codex is disjoint on frontend keyboard/focus G5.2. Re-fetch head
+writer. P003F keyboard/focus patch was released to this sole integrator on 7 December; other Codex G5.2 work remains disjoint. Re-fetch head
 and ownership before writes; no duplicate candidates. No merge, deploy,
 shared/hosted reset, real data or credentials, new features, costs,
 required-check weakening or owner-gate waiver. Design direction remains
