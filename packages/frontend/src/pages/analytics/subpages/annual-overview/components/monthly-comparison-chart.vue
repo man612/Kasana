@@ -1,12 +1,17 @@
 <template>
   <div class="flex flex-col">
     <div ref="containerRef" class="relative h-80 w-full">
-      <svg ref="svgRef" :class="['h-full w-full', { 'pointer-events-none': isTooltipInteracting }]"></svg>
+      <svg
+        ref="svgRef"
+        tabindex="-1"
+        :class="['h-full w-full', { 'pointer-events-none': isTooltipInteracting }]"
+      ></svg>
 
       <!-- Tooltip -->
       <div
         v-show="tooltip.visible"
         ref="tooltipRef"
+        data-testid="trends-period-tooltip"
         :class="[
           'absolute',
           !isTouchDevice || tooltip.isAverage ? 'pointer-events-none z-10' : 'pointer-events-auto z-50',
@@ -396,8 +401,65 @@ const formatPeriodLabel = (periodStart: string): string =>
 
 const formatAxisValue = (value: number) => formatAxisCurrency({ value, symbol: getCurrencySymbol() });
 
+// The rendered bar owns its readout and period action. Keyboard activation uses
+// the same selection contract as pointer activation, including on hybrid devices.
+function bindPeriodKeyboard({
+  element,
+  period,
+  category,
+}: {
+  element: SVGElement;
+  period: PeriodWithChange;
+  category?: CashFlowCategoryData;
+}) {
+  const key = JSON.stringify([props.granularity, period.periodStart, category?.categoryId ?? null]);
+  const label = [
+    format(parseISO(period.periodStart), PERIOD_FORMATS[props.granularity].tooltip),
+    category?.name ?? metricLabel.value,
+    formatBaseCurrency(category ? getCategoryAmount(category) : period.value),
+    t(`analytics.trends.monthlyComparison.show.${props.granularity}`),
+  ].join(', ');
+  element.setAttribute('data-period-action', key);
+  element.setAttribute('role', 'button');
+  element.setAttribute('tabindex', '0');
+  element.setAttribute('aria-label', label);
+
+  let keyboardFocus = false;
+  element.addEventListener('focus', () => {
+    keyboardFocus = element.matches(':focus-visible');
+    if (!keyboardFocus) return;
+    isTooltipInteracting.value = false;
+    const rect = element.getBoundingClientRect();
+    const anchor = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+    if (category) handleStackedMouseEnter(anchor, period, category, false);
+    else handleMouseEnter(anchor, period);
+  });
+  element.addEventListener('blur', () => {
+    if (keyboardFocus) handleMouseLeave();
+    keyboardFocus = false;
+  });
+  element.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && tooltip.visible) {
+      event.preventDefault();
+      event.stopPropagation();
+      handleMouseLeave();
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (event.repeat) return;
+      handleMouseLeave();
+      emit('select-period', toPeriod(period));
+    }
+  });
+}
+
 const renderChart = () => {
   if (!svgRef.value || !containerRef.value || chartData.value.length === 0) return;
+
+  // D3 rebuilds the SVG on a period change or resize. Preserve the identity
+  // of the focused bar, not its previous index in the rendered array.
+  const active = document.activeElement;
+  const focusedKey = svgRef.value.contains(active) ? active?.getAttribute('data-period-action') : null;
+  if (focusedKey) handleMouseLeave();
 
   const colors = getColors();
   const svg = d3.select(svgRef.value);
@@ -632,7 +694,10 @@ const renderChart = () => {
             .on('mouseenter', (event: MouseEvent) => handleStackedMouseEnter(event, period, cat))
             .on('mousemove', handleMouseMove)
             .on('mouseleave', handleStackedMouseLeave)
-            .on('click', (event: MouseEvent) => handleBarClick(event, period));
+            .on('click', (event: MouseEvent) => handleBarClick(event, period))
+            .each(function () {
+              bindPeriodKeyboard({ element: this, period, category: cat });
+            });
         } else {
           // Regular rect for other segments (no rounding)
           g.append('rect')
@@ -647,7 +712,10 @@ const renderChart = () => {
             .on('mouseenter', (event: MouseEvent) => handleStackedMouseEnter(event, period, cat))
             .on('mousemove', handleMouseMove)
             .on('mouseleave', handleStackedMouseLeave)
-            .on('click', (event: MouseEvent) => handleBarClick(event, period));
+            .on('click', (event: MouseEvent) => handleBarClick(event, period))
+            .each(function () {
+              bindPeriodKeyboard({ element: this, period, category: cat });
+            });
         }
 
         // Add inner shadow only between segments with the same color
@@ -702,7 +770,11 @@ const renderChart = () => {
       .on('mouseenter', handleMouseEnter)
       .on('mousemove', handleMouseMove)
       .on('mouseleave', handleMouseLeave)
-      .on('click', (event: MouseEvent, d) => handleBarClick(event, d));
+      .on('click', (event: MouseEvent, d) => handleBarClick(event, d))
+      .each(function (d) {
+        // A zero-height bar has no visible pointer target or focus outline.
+        if (d.value !== 0) bindPeriodKeyboard({ element: this, period: d });
+      });
   }
 
   // MoM change badges with background
@@ -766,9 +838,16 @@ const renderChart = () => {
       .attr('fill', colors.averageLabelBg)
       .attr('rx', 3);
   });
+
+  if (focusedKey) {
+    const replacement = Array.from(svgRef.value.querySelectorAll<SVGElement>('[data-period-action]')).find(
+      (element) => element.getAttribute('data-period-action') === focusedKey,
+    );
+    (replacement ?? svgRef.value).focus({ preventScroll: true });
+  }
 };
 
-function handleMouseEnter(event: MouseEvent, d: PeriodWithChange) {
+function handleMouseEnter(event: { clientX: number; clientY: number }, d: PeriodWithChange) {
   // Skip if user is interacting with tooltip
   if (isTooltipInteracting.value) return;
 
@@ -786,7 +865,12 @@ function handleMouseEnter(event: MouseEvent, d: PeriodWithChange) {
   updateTooltipPosition(event);
 }
 
-function handleStackedMouseEnter(event: MouseEvent, period: PeriodWithChange, cat: CashFlowCategoryData) {
+function handleStackedMouseEnter(
+  event: { clientX: number; clientY: number },
+  period: PeriodWithChange,
+  cat: CashFlowCategoryData,
+  highlight = true,
+) {
   // Skip if user is interacting with tooltip
   if (isTooltipInteracting.value) return;
 
@@ -810,8 +894,9 @@ function handleStackedMouseEnter(event: MouseEvent, period: PeriodWithChange, ca
   tooltip.visible = true;
   updateTooltipPosition(event);
 
-  // Reduce opacity of other segments to highlight hovered category
-  if (svgRef.value) {
+  // Reduce opacity of other segments for pointer hover; keyboard focus uses
+  // the outline and readout without starting a chart animation.
+  if (highlight && svgRef.value) {
     const svg = d3.select(svgRef.value);
     svg
       .selectAll('.bar-segment')
@@ -878,3 +963,10 @@ watch([chartData, () => props.metric, locale, () => props.filters, currentTheme]
   flush: 'post',
 });
 </script>
+
+<style scoped>
+svg :deep([data-period-action]:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+</style>
