@@ -75,6 +75,21 @@ describe('mini chart animation', () => {
     expect(s.frames.size).toBe(0);
     expect(s.miniAnimation.value).toBeUndefined();
   });
+  it('stops a running interpolation when reduced motion is enabled', async () => {
+    const s = setup();
+    s.miniTrend.value = s.trend(80);
+    await nextTick();
+    s.tick(120);
+    expect(s.frames.size).toBe(1);
+    expect(s.miniAnimation.value).toBeDefined();
+    s.motion.value = 'reduce';
+    await nextTick();
+    expect(s.frames.size).toBe(0);
+    expect(s.miniAnimation.value).toBeUndefined();
+    s.motion.value = 'no-preference';
+    await nextTick();
+    expect(s.frames.size).toBe(0);
+  });
   it('cancels a pending frame on unmount', async () => {
     const s = setup();
     s.miniTrend.value = s.trend(80);

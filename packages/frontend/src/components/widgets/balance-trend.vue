@@ -396,8 +396,10 @@ import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
 import { compareBalancePeriods } from './compare-balance-periods';
+import { buildBalanceTrendHeadline } from './balance-trend-headline';
 import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
 import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
+import { useBalanceTrendInteraction } from './use-balance-trend-interaction';
 import { loadCombinedBalanceTrendData } from '@/services/stats';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
@@ -410,17 +412,7 @@ import { differenceInDays, endOfDay, format, min, startOfDay, subDays } from 'da
 import { ChartLineIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
-import {
-  computed,
-  inject,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  reactive,
-  ref,
-  useId,
-  watch,
-} from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
@@ -456,8 +448,6 @@ const props = defineProps<{
 const { t, locale } = useI18n();
 const { format: formatDate } = useDateLocale();
 const CHART_WINDOW_POINTS = 31;
-const SPIKE_TAP_MOVE_LIMIT = 10;
-const TOUCH_TOOLTIP_LINGER_MS = 320;
 
 type BalanceTypeOption = { value: BalanceTypeValue; label: string };
 
@@ -801,7 +791,11 @@ const periodLabel = computed(() => {
 });
 
 const chartData = computed(() =>
-  buildBalanceTrendSeries({ history: balanceHistory.value, balanceType: selectedBalanceType.value.value, getEffectiveTotal }),
+  buildBalanceTrendSeries({
+    history: balanceHistory.value,
+    balanceType: selectedBalanceType.value.value,
+    getEffectiveTotal,
+  }),
 );
 const pointIndices = computed(() => new Map(chartData.value.map(({ date }, index) => [date, index])));
 const nearestPointIndex = d3.bisector<ChartPoint, number>(({ date }) => date).center;
@@ -840,57 +834,31 @@ const resetChartWindow = () => {
   chartWindowStart.value = null;
 };
 
-let chartPointer: { id: number; x: number; y: number } | null = null;
-let ignoreChartClick = false;
-let chartTooltipTimer: ReturnType<typeof setTimeout> | undefined;
 let pointSelectedFromTable = false;
 let clearChartHover = () => {};
 let showChartHover: ((point: ChartPoint) => DOMPoint | null) | undefined;
 
-const stopTooltipTimer = () => {
-  clearTimeout(chartTooltipTimer);
-  chartTooltipTimer = undefined;
-};
+const {
+  stopTooltipTimer,
+  cancelHover,
+  finishTooltipPointer,
+  leaveChart,
+  rememberChartPointer,
+  finishChartPointer,
+  cancelChartPointer,
+  queuePointInspection,
+  protectChartPan,
+  scheduleChartRender,
+} = useBalanceTrendInteraction({ hidePoint, render: () => renderChart() });
 
 function hidePoint({ preserveSelection = false }: { preserveSelection?: boolean } = {}) {
   stopTooltipTimer();
-  cancelAnimationFrame(chartHoverFrame);
+  cancelHover();
   tooltip.visible = false;
   if (preserveSelection && pointSelectedFromTable) return;
   pointSelectedFromTable = false;
   clearChartHover();
 }
-
-const finishTooltipPointer = (event: PointerEvent) => {
-  if (!event.isPrimary || event.pointerType === 'mouse') return;
-  stopTooltipTimer();
-  chartTooltipTimer = setTimeout(() => hidePoint(), TOUCH_TOOLTIP_LINGER_MS);
-};
-
-const leaveChart = (event: PointerEvent) => {
-  if (event.pointerType === 'mouse') {
-    hidePoint({ preserveSelection: true });
-  } else if (chartTooltipTimer === undefined) {
-    finishTooltipPointer(event);
-  }
-};
-
-const rememberChartPointer = (event: PointerEvent) => {
-  if (!event.isPrimary || event.button !== 0) return;
-  chartPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  ignoreChartClick = false;
-};
-const finishChartPointer = (event: PointerEvent) => {
-  if (chartPointer?.id !== event.pointerId) return;
-  finishTooltipPointer(event);
-  // A drag may start on an enlarged spike hit target. Only taps and clicks open it.
-  ignoreChartClick = Math.hypot(event.clientX - chartPointer.x, event.clientY - chartPointer.y) >= SPIKE_TAP_MOVE_LIMIT;
-  chartPointer = null;
-};
-const cancelChartPointer = () => {
-  chartPointer = null;
-  hidePoint();
-};
 
 const inspectPoint = ({ point, anchor }: { point: ChartPoint; anchor: { clientX: number; clientY: number } }) => {
   if (tooltip.visible && inspectedDate.value === point.date) return;
@@ -918,13 +886,6 @@ const inspectPoint = ({ point, anchor }: { point: ChartPoint; anchor: { clientX:
   void nextTick(() => {
     if (tooltip.visible && inspectedDate.value === point.date) updateTooltipPosition(anchor);
   });
-};
-
-const queuePointInspection = ({ event, inspect }: { event: PointerEvent; inspect: () => void }) => {
-  if (!event.isPrimary || (event.pointerType !== 'mouse' && !(event.buttons & 1))) return;
-  stopTooltipTimer();
-  cancelAnimationFrame(chartHoverFrame);
-  chartHoverFrame = requestAnimationFrame(inspect);
 };
 
 const inspectMini = (event: PointerEvent) => {
@@ -960,11 +921,6 @@ const selectTablePoint = ({ point }: { point: ChartPoint }) => {
     return;
   }
   showChartHover?.(point);
-};
-const protectChartPan = (event: MouseEvent) => {
-  if (!ignoreChartClick) return;
-  ignoreChartClick = false;
-  event.stopPropagation();
 };
 
 // Keep the alternative data view compact even for multi-year daily series.
@@ -1049,7 +1005,16 @@ const gradientId = `balance-trend-${useId()}`;
 
 const isPortfolioMode = computed(() => selectedBalanceType.value.value === 'portfolios');
 
-const { spikeAnchor, spikePanel, spikeDateLabel, spikeTransactions, isSpikeTransactionsLoading, openSpikePanel, closeSpikePanel, navigateToSpikeTransactions } = useBalanceTrendSpikePanel({ chartData, pointIndices, formatDate, hidePoint, showDetails });
+const {
+  spikeAnchor,
+  spikePanel,
+  spikeDateLabel,
+  spikeTransactions,
+  isSpikeTransactionsLoading,
+  openSpikePanel,
+  closeSpikePanel,
+  navigateToSpikeTransactions,
+} = useBalanceTrendSpikePanel({ chartData, pointIndices, formatDate, hidePoint, showDetails });
 
 function handleDocumentClick(event: MouseEvent) {
   const target = event.target as Element;
@@ -1069,9 +1034,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  clearTimeout(chartTooltipTimer);
-  cancelAnimationFrame(chartRenderFrame);
-  cancelAnimationFrame(chartHoverFrame);
   document.removeEventListener('click', handleDocumentClick);
   document.removeEventListener('keydown', handleEscapeKey);
 });
@@ -1084,13 +1046,11 @@ const getColors = () => {
 const formatAxisValue = (value: number, step?: number) =>
   formatAxisCurrency({ value, symbol: getCurrencySymbol(), currencyCode: baseCurrency.value?.currency?.code, step });
 
-let chartRenderFrame = 0;
-let chartHoverFrame = 0;
 const renderChart = () => {
   showChartHover = undefined;
   clearChartHover = () => {};
   if (!showDetails.value || !svgRef.value || !containerRef.value || chartData.value.length === 0) return;
-  cancelAnimationFrame(chartHoverFrame);
+  cancelHover();
 
   const points = chartWindow.value ?? chartData.value;
   const visibleProjection = chartWindow.value ? null : projection.value;
@@ -1437,52 +1397,14 @@ const renderChart = () => {
   hoverGuide.raise();
 };
 
-const displayBalance = computed(() => {
-  if (!balanceHistory.value || balanceHistory.value.length === 0) return { current: 0, previous: 0 };
-
-  // Get the latest balance entry from current period
-  const latestEntry = balanceHistory.value[balanceHistory.value.length - 1]!;
-
-  // Get the latest (ending) balance from previous period for comparison
-  const prevPeriodLastEntry =
-    prevPeriodBalance.value && prevPeriodBalance.value.length > 0
-      ? prevPeriodBalance.value[prevPeriodBalance.value.length - 1]
-      : null;
-
-  switch (selectedBalanceType.value!.value) {
-    case 'accounts':
-      return {
-        current: latestEntry.accountsBalance || 0,
-        previous: prevPeriodLastEntry?.accountsBalance || 0,
-      };
-    case 'portfolios':
-      return {
-        current: latestEntry.portfoliosBalance || 0,
-        previous: prevPeriodLastEntry?.portfoliosBalance || 0,
-      };
-    case 'ventures':
-      return {
-        current: latestEntry.venturesBalance || 0,
-        previous: prevPeriodLastEntry?.venturesBalance || 0,
-      };
-    case 'vehicles':
-      return {
-        current: latestEntry.vehiclesBalance || 0,
-        previous: prevPeriodLastEntry?.vehiclesBalance || 0,
-      };
-    case 'loans':
-      return {
-        current: -(latestEntry.loansBalance || 0),
-        previous: -(prevPeriodLastEntry?.loansBalance || 0),
-      };
-    case 'total':
-    default:
-      return {
-        current: getEffectiveTotal(latestEntry),
-        previous: prevPeriodLastEntry ? getEffectiveTotal(prevPeriodLastEntry) : 0,
-      };
-  }
-});
+const displayBalance = computed(() =>
+  buildBalanceTrendHeadline({
+    history: balanceHistory.value,
+    previousHistory: prevPeriodBalance.value,
+    balanceType: selectedBalanceType.value.value,
+    getEffectiveTotal,
+  }),
+);
 
 const { displayValue: animatedBalance } = useAnimatedNumber({
   value: computed(() => displayBalance.value.current),
@@ -1502,13 +1424,6 @@ const comparisonTone = computed(() => Math.sign(balancesDiffAbsolute.value ?? 0)
 
 const motion = usePreferredReducedMotion();
 
-const scheduleChartRender = () => {
-  if (chartRenderFrame) return;
-  chartRenderFrame = requestAnimationFrame(() => {
-    chartRenderFrame = 0;
-    renderChart();
-  });
-};
 useResizeObserver(containerRef, scheduleChartRender);
 watch(
   [svgRef, chartData, actualDataPeriod, currentTheme, spikePoints, chartXAxisEnd, projection, showDetails],
@@ -1524,7 +1439,6 @@ watch(
 watch(chartWindow, scheduleChartRender, { flush: 'post' });
 
 const { miniAnimation } = useBalanceTrendMiniAnimation({ miniTrend, motion });
-
 </script>
 
 <style scoped>

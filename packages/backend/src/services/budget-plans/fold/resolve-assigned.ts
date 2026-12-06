@@ -18,14 +18,6 @@ export const assignmentCents = ({
   carryPolicy,
 });
 
-/** The row CHECK rejects an all-null assignment, so an empty one is deleted, never written. */
-export const isEmptyAssignment = ({
-  baselineAmount,
-  overrideAmount,
-  carryPolicy,
-}: Record<keyof AssignmentAmounts, unknown>): boolean =>
-  baselineAmount === null && overrideAmount === null && carryPolicy === null;
-
 /**
  * One step of the sparse-row walk, in integer cents: a baseline recurs until
  * the next one, an override lasts a single period.

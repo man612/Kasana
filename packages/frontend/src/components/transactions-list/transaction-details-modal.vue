@@ -1,6 +1,9 @@
 <script lang="ts" setup>
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
-import type { TransactionDialogSession } from '@/components/dialogs/manage-transaction/composables/transaction-dialog-close';
+import {
+  resolveTransactionDismiss,
+  type TransactionDialogSession,
+} from '@/components/dialogs/manage-transaction/composables/transaction-dialog-close';
 import { loadTransactionById } from '@/api/transactions';
 import { ensureChunkLoaded } from '@/i18n';
 import { captureException } from '@/lib/sentry';
@@ -12,6 +15,7 @@ import * as Dialog from '@/components/lib/ui/dialog';
 import * as Drawer from '@/components/lib/ui/drawer';
 
 import TransactionReadView from './transaction-read-view.vue';
+import { useTransactionDetailModeMotion } from './use-transaction-detail-mode-motion';
 
 const loadLoanPaymentForm = async () => {
   const [component] = await Promise.all([
@@ -50,16 +54,7 @@ const showEditor = computed(() => props.creation || editing.value);
 const preparingEditor = ref(false);
 const refreshingCommit = ref(false);
 const body = ref<HTMLElement | null>(null);
-let bodyMotion: Animation | undefined;
-let heldBody: { element: HTMLElement; height: number } | undefined;
-
-const stopBodyMotion = () => {
-  if (heldBody) heldBody.element.style.removeProperty('height');
-  heldBody = undefined;
-  bodyMotion?.cancel();
-  bodyMotion = undefined;
-};
-onScopeDispose(stopBodyMotion);
+const { stopBodyMotion, prepareModeHeight, animateModeHeight } = useTransactionDetailModeMotion({ body, open });
 let detailLoad: Promise<void> | undefined;
 const loanSession = shallowRef<TransactionDialogSession | null>(null);
 const opener = shallowRef<HTMLElement | null>(null);
@@ -69,6 +64,10 @@ const selected = computed(() => fresh.value ?? props.transaction);
 const opposite = computed(() => freshOpposite.value ?? props.oppositeTransaction);
 let committed = false;
 let requestVersion = 0;
+// A route/component teardown may dispose this scope before the open watcher runs.
+onScopeDispose(() => {
+  requestVersion += 1;
+});
 
 const close = () => {
   open.value = false;
@@ -76,37 +75,8 @@ const close = () => {
 
 const changeMode = ({ edit }: { edit: boolean }) => {
   if (editing.value === edit) return;
-  const element = body.value;
-  const height = element ? Number.parseFloat(getComputedStyle(element).height) : 0;
-  stopBodyMotion();
-  if (element?.animate && height > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    // The outgoing panel leaves before the incoming panel mounts. Keep the
-    // sheet anchored while neither panel contributes to the intrinsic height.
-    heldBody = { element, height };
-    element.style.height = `${height}px`;
-  }
+  prepareModeHeight();
   editing.value = edit;
-};
-
-const animateModeHeight = () => {
-  const held = heldBody;
-  if (!held) return;
-  const { element, height } = held;
-  stopBodyMotion();
-  if (!element.isConnected || !open.value) return;
-  const to = element.offsetHeight;
-  if (Math.abs(to - height) < 2) return;
-  const motion = getComputedStyle(element);
-  const animation = element.animate([{ height: `${height}px` }, { height: `${to}px` }], {
-    duration: Number.parseFloat(motion.getPropertyValue('--kasana-motion-normal')),
-    easing: motion.getPropertyValue('--kasana-motion-ease').trim(),
-  });
-  bodyMotion = animation;
-  void animation.finished
-    .catch(() => undefined)
-    .then(() => {
-      if (bodyMotion === animation) bodyMotion = undefined;
-    });
 };
 
 const returnToRead = () => {
@@ -119,9 +89,14 @@ const requestOpen = (value: boolean) => {
     open.value = true;
     return;
   }
-  if (!open.value || isSaving()) return;
+  if (!open.value) return;
+  const decision = resolveTransactionDismiss({
+    isSaving,
+    hasUnsavedChanges: () => showEditor.value && hasChanges(),
+  });
+  if (decision === 'blocked') return;
   if (!showEditor.value) close();
-  else if (hasChanges()) confirmOpen.value = true;
+  else if (decision === 'confirm') confirmOpen.value = true;
   else returnToRead();
 };
 const requestDismiss = (event: Event) => {

@@ -114,8 +114,8 @@ import type { TransferDestinationType } from './composables/transfer-form';
 import { useDefaultPaymentType } from './composables/use-default-payment-type';
 import { useTransactionValidation } from './composables/use-transaction-validation';
 import { useTransactionDetails } from './composables/use-transaction-details';
-import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
-import { useFieldReveal, type MountableField } from './composables/use-field-reveal';
+import { useFieldReveal } from './composables/use-field-reveal';
+import { useDetailReveal } from './composables/use-detail-reveal';
 import { useOptionalFields } from './composables/use-optional-fields';
 import { useMultiAccountEditor } from './composables/use-multi-account-editor';
 import { useOriginalAmountSuggestion } from './composables/use-original-amount-suggestion';
@@ -123,7 +123,7 @@ import { useOptionalFieldRemoval } from './composables/use-optional-field-remova
 import { formToCreateMorePrefill } from './utils/form-to-create-more-prefill';
 import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
-import { buildFormFingerprint } from './utils/build-form-fingerprint';
+import { useTransactionDraftState } from './composables/use-transaction-draft-state';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
 import { useTransactionTemplating } from './composables/use-transaction-templating';
 import { useAutoTagApply } from '@/composable/use-auto-tag-apply';
@@ -367,7 +367,18 @@ const isSplitDialogOpen = ref(false);
 
 const hasSplits = computed(() => form.value.splits && form.value.splits.length > 0);
 
-const { isMultiAccount, lastPaymentLegs, hasUsedMultiAccount, isSavedMultiAccount, hasLinkedPaymentLegs, showLegErrors, confirmDisableMultiAccountOpen, setPaymentLegs, disableMultiAccount, toggleMultiAccount } = useMultiAccountEditor({ form, transaction, isEditableAsManual: () => isEditableAsManual.value });
+const {
+  isMultiAccount,
+  lastPaymentLegs,
+  hasUsedMultiAccount,
+  isSavedMultiAccount,
+  hasLinkedPaymentLegs,
+  showLegErrors,
+  confirmDisableMultiAccountOpen,
+  setPaymentLegs,
+  disableMultiAccount,
+  toggleMultiAccount,
+} = useMultiAccountEditor({ form, transaction, isEditableAsManual: () => isEditableAsManual.value });
 
 const splitsTotal = computed(() => {
   if (!form.value.splits) return 0;
@@ -945,7 +956,8 @@ const { formatCurrencyLabel } = useCurrencyName();
 const currencyOptionLabel = (item: CurrencyModel) =>
   formatCurrencyLabel({ code: item.code, fallbackName: item.currency });
 
-const { isOriginalAmountSuggestVisible, suggestedOriginalAmount, applySuggestedOriginalAmount } = useOriginalAmountSuggestion({ form, isFormFieldsDisabled });
+const { isOriginalAmountSuggestVisible, suggestedOriginalAmount, applySuggestedOriginalAmount } =
+  useOriginalAmountSuggestion({ form, isFormFieldsDisabled });
 
 const onDateUpdate = (value: Date) => {
   isDateUserTouched.value = true;
@@ -1098,20 +1110,8 @@ watch(isRefundAvailable, (isAvailable) => {
 const refundFieldRef = ref<InstanceType<typeof MarkAsRefundField> | null>(null);
 
 const moreOptionsRef = ref<HTMLElement | null>(null);
-const isAddDetailOpen = ref(false);
-let afterDetailClose: (() => void) | undefined;
-let optionalFieldToReveal: MountableField | undefined;
-const selectDetail = (onSelect: () => void) => {
-  afterDetailClose = onSelect;
-  isAddDetailOpen.value = false;
-};
-const restoreDetailFocus = (event: Event) => {
-  const reveal = afterDetailClose;
-  afterDetailClose = undefined;
-  if (!reveal) return;
-  if (!isMobileView.value) event.preventDefault();
-  void nextTick(reveal);
-};
+const { isAddDetailOpen, selectDetail, restoreDetailFocus, onReveal, revealOptionalField, cancelPendingReveal } =
+  useDetailReveal({ isMobileView });
 
 const {
   shown: shownFields,
@@ -1129,28 +1129,18 @@ const {
   isRefundLinked,
   isOptionalFieldEnabled,
   onLinkRefund: () => refundFieldRef.value!.open(),
-  onReveal: ({ field }) => {
-    optionalFieldToReveal = field;
-  },
+  onReveal,
 });
 
-const revealOptionalField = (element: Element) => {
-  if (!optionalFieldToReveal) return;
-  const selector = `[data-optional-field="${optionalFieldToReveal}"]`;
-  const field = element.matches(selector) ? element : element.querySelector(selector);
-  if (!field) return;
-  optionalFieldToReveal = undefined;
-  const viewport = element.closest<HTMLElement>('.lajur-transaction-scroll');
-  if (!viewport) return;
-  const header = viewport.querySelector('[data-transaction-sticky-header]');
-  requestAnimationFrame(() => {
-    if (!field.isConnected) return;
-    const topInset = Math.max(0, (header?.getBoundingClientRect().bottom ?? 0) - viewport.getBoundingClientRect().top);
-    revealInScrollViewport({ target: field, viewport, topInset });
-  });
-};
-
-const { optionalFieldNames, pendingOptionalRemoval, isOptionalRemovalConfirmOpen, visibleExtraFields, requestedOptionalName, requestOptionalRemoval, confirmOptionalRemoval } = useOptionalFieldRemoval({ form, pendingAttachments, shownFields, hideOptionalField, isFormFieldsDisabled, t });
+const {
+  optionalFieldNames,
+  pendingOptionalRemoval,
+  isOptionalRemovalConfirmOpen,
+  visibleExtraFields,
+  requestedOptionalName,
+  requestOptionalRemoval,
+  confirmOptionalRemoval,
+} = useOptionalFieldRemoval({ form, pendingAttachments, shownFields, hideOptionalField, isFormFieldsDisabled, t });
 
 const {
   canUseClipboard,
@@ -1338,38 +1328,18 @@ const onKeydown = (event: KeyboardEvent) => {
   templating.onKeydown(event);
 };
 
-const trackedFormFingerprint = () =>
-  buildFormFingerprint({
-    form: form.value,
-    destinationType: transferDestinationType.value,
-    linkedTransaction: linkedTransaction.value,
-    pendingAttachments: pendingAttachments.value,
+const { trackedFormFingerprint, initialFormFingerprint, isEditUnchanged, hasUnsavedChanges, isSaving } =
+  useTransactionDraftState({
+    form,
+    transferDestinationType,
+    linkedTransaction,
+    pendingAttachments,
+    hasPrepopulated,
+    isFormCreation,
+    isReadOnly,
+    hasPersisted,
+    isLoading,
   });
-const initialFormFingerprint = ref('');
-// The account/category prefill can finish after mount (especially for shared accounts).
-// Take the baseline only once the initial data has arrived; otherwise merely opening
-// an untouched form can incorrectly show a discard-changes warning.
-watch(
-  hasPrepopulated,
-  async (ready) => {
-    if (!ready) return;
-    await nextTick();
-    initialFormFingerprint.value = trackedFormFingerprint();
-  },
-  { immediate: true },
-);
-const isEditUnchanged = computed(
-  () =>
-    !isFormCreation.value &&
-    Boolean(initialFormFingerprint.value) &&
-    trackedFormFingerprint() === initialFormFingerprint.value,
-);
-const hasUnsavedChanges = () =>
-  !isReadOnly.value &&
-  !hasPersisted.value &&
-  Boolean(initialFormFingerprint.value) &&
-  trackedFormFingerprint() !== initialFormFingerprint.value;
-const isSaving = () => isLoading.value && !hasPersisted.value;
 defineExpose({
   focusAmount: () => (isAmountFieldDisabled.value ? targetAmountFieldRef.value : editableAmountFieldRef.value)?.focus(),
   hasUnsavedChanges,
@@ -1891,8 +1861,8 @@ onUnmounted(() => {
     <div
       data-vaul-no-drag
       class="lajur-transaction-scroll min-h-0 flex-1 overflow-y-auto md:overflow-hidden"
-      @pointerdown="optionalFieldToReveal = undefined"
-      @wheel.passive="optionalFieldToReveal = undefined"
+      @pointerdown="cancelPendingReveal"
+      @wheel.passive="cancelPendingReveal"
     >
       <div class="relative grid grid-cols-1 md:h-full md:min-h-0 md:grid-cols-[450px_minmax(0,1fr)]">
         <div class="min-h-0 px-6 pb-6 md:overflow-y-auto md:overscroll-contain">
