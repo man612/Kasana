@@ -17,6 +17,7 @@ import {
   releaseBaseCurrencyLockIfOwned,
 } from '@services/currencies/base-currency-lock';
 import * as helpers from '@tests/helpers';
+import type { ErrorResponse } from '@tests/helpers/common';
 import { waitForImportBatchDelete } from '@tests/helpers/import-export';
 import { asUser, signUpSecondUser, withoutSession } from '@tests/helpers/share';
 import { getMockedLunchFlowTransactions } from '@tests/mocks/lunchflow/data';
@@ -636,9 +637,13 @@ describe('background delete lock ownership', () => {
         expect(await redisClient.get(lockKey)).toBe(jobId);
         expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toEqual({ state: 'idle' });
         expect(await redisClient.get(lockKey)).toBe(jobId);
-        const guarded = await helpers.createAccount();
+        const guarded = await helpers.makeRequest<ErrorResponse>({
+          method: 'post',
+          url: '/accounts',
+          payload: helpers.buildAccountPayload(),
+        });
         expect(guarded.statusCode).toBe(423);
-        expect(guarded.body.response).toMatchObject({ code: API_ERROR_CODES.baseCurrencyChangeInProgress });
+        expect(guarded.body.response.code).toBe(API_ERROR_CODES.baseCurrencyChangeInProgress);
         expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
           currentBalance: before.currentBalance,
           initialBalance: before.initialBalance,
