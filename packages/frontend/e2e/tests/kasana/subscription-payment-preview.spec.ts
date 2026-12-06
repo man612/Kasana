@@ -170,21 +170,22 @@ test.describe('G2.1c subscription payment preview in the browser', () => {
       expect(new URL(preview.url()).searchParams.get('periodId')).toBe(active.periodId);
       expect((await activePayment).ok()).toBe(true);
 
-      await expect.poll(async () => (await readPeriods(api, active.id)).find((p) => p.id === active.periodId)?.status)
+      await expect
+        .poll(async () => (await readPeriods(api, active.id)).find((p) => p.id === active.periodId)?.status)
         .toBe('paid');
       const activePeriod = (await readPeriods(api, active.id)).find((p) => p.id === active.periodId);
       const stalePeriod = (await readPeriods(api, stale.id)).find((p) => p.id === stale.periodId);
       expect(activePeriod?.transactionId).toBeTruthy();
       expect(stalePeriod).toMatchObject({ status: 'upcoming', transactionId: null });
       const tx = await apiGet({ request: api, path: `/api/v1/transactions?limit=50&accountIds=${accountId}` });
-      expect(tx.response ?? tx).toEqual([
-        expect.objectContaining({
-          id: activePeriod!.transactionId,
-          accountId,
-          transactionType: 'expense',
-          amount: AMOUNT,
-        }),
-      ]);
+      const rows = tx.response ?? tx;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        id: activePeriod!.transactionId,
+        accountId,
+        transactionType: 'expense',
+      });
+      expect(Number(rows[0].amount)).toBe(AMOUNT);
       await expect(paymentDialog(page)).toBeHidden();
       expect(stalePreviewCount).toBe(1);
       expect(posts).toEqual([
