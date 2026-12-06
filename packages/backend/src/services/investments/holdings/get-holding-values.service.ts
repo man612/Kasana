@@ -68,7 +68,11 @@ interface HoldingValue {
  * Gets holdings with dynamically calculated market values based on prices.
  * This replaces the need to store stale value fields in the Holdings model.
  */
-const getHoldingValuesImpl = async ({ portfolioId, date, userId }: GetHoldingValuesParams): Promise<HoldingValue[]> => {
+export const getHoldingValuesUncached = async ({
+  portfolioId,
+  date,
+  userId,
+}: GetHoldingValuesParams): Promise<HoldingValue[]> => {
   // Get all holdings for the portfolio
   const holdings = await Holdings.findAll({
     where: { portfolioId },
@@ -314,7 +318,7 @@ const getHoldingValuesImpl = async ({ portfolioId, date, userId }: GetHoldingVal
 // defined on the level above, since this service is not really callable alone
 // It is read-only, so a run without `withTransaction` leaves nothing to undo.
 
-export const getHoldingValues = withDeduplication(getHoldingValuesImpl, {
+export const getHoldingValues = withDeduplication(getHoldingValuesUncached, {
   keyGenerator: ({ portfolioId, date, userId }) =>
     `holdings-${portfolioId}-${userId || 'no-user'}-${date?.toISOString() || 'latest'}`,
   ttl: 1000, // 1 second cache to handle concurrent requests, yet not that much to be stale
