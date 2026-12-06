@@ -327,6 +327,73 @@ describe('Partial refund links', () => {
     });
   });
 
+  describe('PUT /transactions/:id refund write phases', () => {
+    it.each(['original', 'refund'] as const)(
+      'links against the updated amount and preserves existing links on an empty array (%s)',
+      async (direction) => {
+        const account = await helpers.createAccount({ raw: true });
+        const purchase = await createTx({
+          accountId: account.id,
+          amount: direction === 'original' ? 40 : 100,
+          transactionType: TRANSACTION_TYPES.expense,
+        });
+        const refund = await createTx({
+          accountId: account.id,
+          amount: direction === 'refund' ? 40 : 100,
+          transactionType: TRANSACTION_TYPES.income,
+        });
+        const edited = direction === 'original' ? purchase : refund;
+        const fields =
+          direction === 'original'
+            ? { refundedByTxIds: [{ txId: refund.id, amount: 75 }] }
+            : { refundsTargets: [{ txId: purchase.id, amount: 75 }] };
+
+        // The 75 share cannot fit the old amount of 40. The row must be
+        // updated to 100 before link creation validates either direction.
+        const updated = await helpers.updateTransaction({
+          id: edited.id,
+          payload: { amount: 100, ...fields },
+        });
+        expect(updated.statusCode).toBe(200);
+        for (const id of [purchase.id, refund.id]) {
+          expect(await getTx({ id })).toMatchObject({ amount: 100, refundLinked: true });
+        }
+        const links = await helpers.getRefundsForTransaction({ transactionId: edited.id, raw: true });
+        expect(links).toHaveLength(1);
+        expect(links[0]).toMatchObject({ originalTxId: purchase.id, refundTxId: refund.id, amount: 75 });
+        expect(Number((await helpers.getAccount({ id: account.id, raw: true })).currentBalance)).toBe(
+          Number(account.currentBalance),
+        );
+
+        // [] deliberately differs from null at this boundary. Even the link
+        // row identity must survive; a remove/recreate would change its id.
+        const empty = direction === 'original' ? { refundedByTxIds: [] } : { refundsTargets: [] };
+        const metadataEdit = await helpers.updateTransaction({
+          id: edited.id,
+          payload: { note: 'Keep the existing refund link', ...empty },
+        });
+        expect(metadataEdit.statusCode).toBe(200);
+        expect(await getTx({ id: edited.id })).toMatchObject({
+          amount: 100,
+          refundLinked: true,
+          note: 'Keep the existing refund link',
+        });
+        const after = await helpers.getRefundsForTransaction({ transactionId: edited.id, raw: true });
+        expect(after).toHaveLength(1);
+        expect(after[0]).toMatchObject({
+          id: links[0]!.id,
+          originalTxId: purchase.id,
+          refundTxId: refund.id,
+          amount: 75,
+        });
+        expect((await getTx({ id: direction === 'original' ? refund.id : purchase.id })).refundLinked).toBe(true);
+        expect(Number((await helpers.getAccount({ id: account.id, raw: true })).currentBalance)).toBe(
+          Number(account.currentBalance),
+        );
+      },
+    );
+  });
+
   describe('PUT /transactions/:id with refundsTargets', () => {
     it('creates one link per target, and removes them all on null', async () => {
       const { income, purchaseA, purchaseB } = await setupSplitRefund();

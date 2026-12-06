@@ -8,7 +8,6 @@ import { logger } from '@js/utils/logger';
 import * as Accounts from '@models/accounts.model';
 import Categories from '@models/categories.model';
 import Payees from '@models/payees.model';
-import RefundTransactions from '@models/refund-transactions.model';
 import Tags from '@models/tags.model';
 import { deleteSplitsForTransaction } from '@models/transaction-splits.model';
 import * as Transactions from '@models/transactions.model';
@@ -24,7 +23,6 @@ import {
 } from '@services/sharing/auth/authorize-account-write.service';
 import { ensureUserCurrencyConnected } from '@services/sharing/auth/ensure-currency-connected.service';
 import { settlePeriodOnConfirm } from '@services/subscriptions/settle-period-on-match';
-import * as refundsService from '@services/tx-refunds';
 import { validateRefundLinks } from '@services/tx-refunds/validate-refund-links';
 
 import { withTransaction } from '../../common/with-transaction';
@@ -42,6 +40,7 @@ import { manageSplits } from '../splits';
 import { linkTransactions } from '../transactions-linking';
 import { type UpdateTransactionParams } from '../types';
 import { matchEditedTransactionToSubscriptions } from './match-edited-transaction-to-subscriptions';
+import { prepareRefundReconciliation, relinkRefunds } from './refund-reconciliation';
 import { touchesRefundState } from './refund-state-change';
 
 /**
@@ -289,89 +288,20 @@ const makeBasicBaseTxUpdation = async (
     });
   }
 
-  const removeRefunds = (refunds: RefundTransactions[]) =>
-    Promise.all(
-      refunds.map((refund) =>
-        refundsService.removeRefundLink({
-          originalTxId: refund.originalTxId,
-          refundTxId: refund.refundTxId,
-          userId: newData.userId,
-        }),
-      ),
-    );
+  const reconciliation = await prepareRefundReconciliation({
+    payload: newData,
+    previouslyLinked: prevData.refundLinked,
+  });
 
-  // Track pending refund operations to execute AFTER transaction update
-  // This ensures createSingleRefund validates against the NEW amount and currency
-  let pendingRefundOperation: (() => Promise<void>) | null = null;
-
-  if (newData.refundedByTxIds !== undefined) {
-    const refundsShouldBeRemoved = prevData.refundLinked && newData.refundedByTxIds === null;
-    const refundedByTxIds = newData.refundedByTxIds ?? [];
-
-    if (refundsShouldBeRemoved || refundedByTxIds.length) {
-      const previousRefunds = await refundsService.getRefundsForTransactionById({
-        userId: newData.userId,
-        transactionId: newData.id,
-      });
-      const previousAsOriginal = previousRefunds.filter((refund) => refund.originalTxId === newData.id);
-      await removeRefunds(previousRefunds);
-
-      baseTransactionUpdateParams.refundLinked = refundedByTxIds.length > 0;
-
-      if (refundedByTxIds.length) {
-        // Recreated rather than kept so the structural checks run against the updated row;
-        // a re-listed refund keeps its share and split.
-        pendingRefundOperation = async () => {
-          // Sequential: each link's running-sum check must see the ones created before it.
-          for (const { txId, amount } of refundedByTxIds) {
-            const previousLink = previousAsOriginal.find((refund) => refund.refundTxId === txId);
-            await refundsService.createSingleRefund({
-              originalTxId: newData.id,
-              refundTxId: txId,
-              userId: newData.userId,
-              splitId: previousLink?.splitId ?? undefined,
-              amount: amount === undefined ? (previousLink?.amount ?? null) : amount,
-            });
-          }
-        };
-      }
-    }
-  } else if (newData.refundsTargets !== undefined) {
-    const refundsTargets = newData.refundsTargets ?? [];
-    const targetsShouldBeRemoved = prevData.refundLinked && newData.refundsTargets === null;
-
-    if (targetsShouldBeRemoved || refundsTargets.length) {
-      const previousRefunds = await refundsService.getRefundsForTransactionById({
-        userId: newData.userId,
-        transactionId: newData.id,
-      });
-      await removeRefunds(previousRefunds);
-
-      if (targetsShouldBeRemoved) baseTransactionUpdateParams.refundLinked = false;
-      if (refundsTargets.length) {
-        baseTransactionUpdateParams.refundLinked = true;
-        pendingRefundOperation = async () => {
-          // Sequential: each link's amount check must see the ones created before it.
-          for (const target of refundsTargets) {
-            await refundsService.createSingleRefund({
-              originalTxId: target.txId,
-              refundTxId: newData.id,
-              userId: newData.userId,
-              splitId: target.splitId ?? undefined,
-              amount: target.amount,
-            });
-          }
-        };
-      }
-    }
+  if (reconciliation.kind !== 'unchanged') {
+    baseTransactionUpdateParams.refundLinked = reconciliation.kind === 'replace';
   }
 
-  // Update the transaction first
+  // Links must be recreated against the updated amount and currency, inside
+  // the same outer transaction as unlinking and the remaining write steps.
   const baseTransaction = await Transactions.updateTransactionById(baseTransactionUpdateParams);
-
-  // Now create refund links (validates against the UPDATED refAmount)
-  if (pendingRefundOperation) {
-    await pendingRefundOperation();
+  if (reconciliation.kind === 'replace') {
+    await relinkRefunds(reconciliation.links);
   }
 
   return baseTransaction;
