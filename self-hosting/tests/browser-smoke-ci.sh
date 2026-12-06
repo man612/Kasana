@@ -25,6 +25,8 @@ printf '\nDISABLE_AUTH_RATE_LIMIT=true\n' >> .env
 # The production-mode disposable backend needs the existing E2E fixture gate
 # for synthetic securities (ETEST/ISCRL). Never enable it on operator stacks.
 printf '\nENABLE_TEST_SEEDING_ENDPOINTS=true\n' >> .env
+# Only this fresh CI stack enables demo creation for real-auth lifecycle evidence.
+printf '\nSYSTEM_DEMO_DISABLED=false\n' >> .env
 compose() {
   docker compose -p kasana-browser-ci -f docker-compose.yml -f docker-compose.build.yml -f docker-compose.private.yml "$@"
 }
@@ -41,14 +43,26 @@ cleanup() {
 }
 trap cleanup EXIT
 export NODE_BUILD_HEAP_MB=4096
+phase_start=$SECONDS
 compose build backend
+echo "B005 timing backend-build: $((SECONDS - phase_start))s"
+phase_start=$SECONDS
 compose build frontend
+echo "B005 timing frontend-build: $((SECONDS - phase_start))s"
+phase_start=$SECONDS
 compose up -d --no-build --wait --wait-timeout 300
+echo "B005 timing stack-ready: $((SECONDS - phase_start))s"
 curl --fail --silent http://localhost:8080/version.json >/dev/null
 echo "Disposable Kasana frontend/backend/Postgres/Redis/rates stack is healthy"
+# Native HTTP + read-only DB observations against this disposable project only.
+node "$repo/self-hosting/tests/runtime-evidence-ci.mjs"
 cd "$repo"
+phase_start=$SECONDS
 npm ci
+echo "B005 timing browser-dependencies: $((SECONDS - phase_start))s"
+phase_start=$SECONDS
 npx playwright install --with-deps chromium
+echo "B005 timing chromium-install: $((SECONDS - phase_start))s"
 export PLAYWRIGHT_BASE_URL=http://localhost:8080
 export PLAYWRIGHT_API_BASE_URL=http://localhost:8080
 # Native service-worker registration is production-only, not a Vite dev feature.
