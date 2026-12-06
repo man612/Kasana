@@ -167,11 +167,44 @@ assert(loginSession?.userId === regular.authUserId, 'login session must belong t
 assert(loginSession.id !== signupSession.id, 'signup and explicit login must create distinct sessions');
 await ok('/api/v1/user/currencies/base', { method: 'POST', body: { currencyCode: 'IDR' }, cookie: regularCookie });
 await ok('/api/v1/user/currencies', { method: 'POST', body: { currencies: [{ currencyCode: 'IDR' }] }, cookie: regularCookie });
-await ok('/api/v1/accounts', {
+const accountResult = await (await ok('/api/v1/accounts', {
   method: 'POST', cookie: regularCookie,
   body: { name: 'Synthetic signout account', currencyCode: 'IDR', initialBalance: 12345, creditLimit: 0, accountCategory: 'general' },
+})).json();
+const accountId = accountResult.response?.id ?? accountResult.id;
+assert(typeof accountId === 'string' && accountId.length > 0, 'missing synthetic account id');
+const categoriesResult = await (await ok('/api/v1/categories', { cookie: regularCookie })).json();
+const categories = categoriesResult.response ?? categoriesResult;
+assert(Array.isArray(categories) && categories.length > 0, 'missing synthetic category');
+await ok('/api/v1/transactions', {
+  method: 'POST', cookie: regularCookie,
+  body: {
+    accountId, categoryId: categories[0].id, amount: 125,
+    transactionType: 'expense', transferNature: 'not_transfer', paymentType: 'creditCard',
+    time: new Date().toISOString(), note: 'Synthetic signout persistence',
+  },
 });
 const regularBefore = snapshot(regular.id, regular.authUserId);
+assert(regularBefore.transactions > 0, 'regular transaction fixture must be nonempty');
+
+// Compare persisted financial rows in memory; emit only pass/fail predicates,
+// never their IDs, amounts, notes or returned contents.
+function regularFinancialRows() {
+  return sql('SELECT json_build_object(' +
+    "'accounts', (SELECT json_agg(a ORDER BY a.id) FROM " +
+    '(SELECT id, "currentBalance" FROM "Accounts" WHERE "userId" = ' + regular.id + ') a),' +
+    "'transactions', (SELECT json_agg(t ORDER BY t.id) FROM " +
+    '(SELECT id, "accountId", "categoryId", amount, "transactionType" FROM "Transactions" WHERE "userId" = ' +
+    regular.id + ') t))');
+}
+const originalFinancialRows = regularFinancialRows();
+assert(Array.isArray(originalFinancialRows.accounts) && originalFinancialRows.accounts.length > 0);
+assert(Array.isArray(originalFinancialRows.transactions) && originalFinancialRows.transactions.length > 0);
+function assertFinancialPersistence(stage) {
+  const unchanged = JSON.stringify(regularFinancialRows()) === JSON.stringify(originalFinancialRows);
+  console.log('B008 regular financial persistence ' + JSON.stringify({ stage, unchanged }));
+  assert(unchanged, 'synthetic financial rows changed during ' + stage);
+}
 const signupPresentBefore = sessionExists(regular, signupSession.id);
 const loginPresentBefore = sessionExists(regular, loginSession.id);
 console.log('B007 regular before signout ' + JSON.stringify({
@@ -195,6 +228,7 @@ await signout(demoCookie);
 const deleted = await pollSnapshot(demo, (state) => Object.values(state).every((count) => count === 0));
 assert(Object.values(deleted).every((count) => count === 0));
 assert.deepEqual(snapshot(regular.id, regular.authUserId), regularBefore);
+assertFinancialPersistence('demo cleanup');
 console.log('B005 real demo signout: app, owned accounts/transactions/categories and auth rows deleted; regular fixture untouched');
 
 await signout(regularCookie);
@@ -209,6 +243,7 @@ console.log('B007 regular after login-session signout ' + JSON.stringify({
 assert(!loginPresentAfter, 'explicit login session was not deleted');
 assert(signupPresentAfter, 'signout incorrectly deleted the separate signup session');
 assert.deepEqual(afterLoginSignout, { ...regularBefore, sessions: 1 });
+assertFinancialPersistence('login signout');
 assert((await currentSession(regularCookie)) === null, 'signed-out login session is still accepted by authoritative auth');
 assert((await currentSession(signupCookie))?.session?.id === signupSession.id, 'other session must remain usable');
 
@@ -224,6 +259,7 @@ console.log('B007 regular after both signouts ' + JSON.stringify({
 assert(!signupPresentFinal && !loginPresentFinal, 'both original session rows must be deleted');
 assert((await currentSession(signupCookie)) === null, 'signed-out signup session is still accepted by authoritative auth');
 assert.deepEqual(signedOut, { ...regularBefore, sessions: 0 });
+assertFinancialPersistence('both signouts');
 assert(appIdentity(regular.id).authUserId === regular.authUserId, 'regular auth identity changed');
 assert(appIdentity(regular.id).role === regular.role, 'regular role changed');
 const relogin = sessionCookie(await ok('/api/v1/auth/sign-in/email', {
@@ -234,4 +270,5 @@ assert.equal(signedIn.response.id, regular.id);
 const afterRelogin = snapshot(regular.id, regular.authUserId);
 console.log('B007 regular after relogin ' + JSON.stringify({ counts: afterRelogin }));
 assert.deepEqual(afterRelogin, { ...regularBefore, sessions: 1 });
+assertFinancialPersistence('relogin');
 console.log('B005 real regular signout: both sessions individually removed, app/auth identity and owned data preserved, login succeeds again');

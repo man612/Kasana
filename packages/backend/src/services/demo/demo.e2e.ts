@@ -995,44 +995,9 @@ describe('Demo Mode', () => {
   });
 
   describe('Demo User Cleanup', () => {
-    // Skip: This test requires real better-auth (not mocked) to trigger session hooks
-    // that call cleanupDemoUser(). The mock returns 200 but doesn't run the actual
-    // session deletion flow. Cleanup functionality is tested via cleanupExpiredDemoUsers.
-    it.skip('cleans up demo user on signout', async () => {
-      // Create a demo user with mock session registration
-      const { userId, authUserId, sessionToken } = await createDemoUserAndAuth();
-
-      // Signout - this should trigger demo user cleanup
-      const signoutRes = await makeAuthRequest({
-        method: 'post',
-        url: '/auth/sign-out',
-      });
-
-      expect(signoutRes.statusCode).toBe(200);
-
-      // Clear the mock session since user is being deleted
-      clearMockSession(sessionToken);
-
-      // Wait for async cleanup to complete (cleanup is fire-and-forget)
-      // Use polling with longer timeout to handle variable execution time
-      // Demo users have lots of data to clean up (~1500 transactions)
-      let userDeleted = false;
-      for (let i = 0; i < 100; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 200));
-        const userCheck = await Users.findByPk(userId);
-        if (!userCheck) {
-          userDeleted = true;
-          break;
-        }
-      }
-
-      expect(userDeleted).toBe(true);
-
-      // Verify ba_user is deleted
-      const baUsersResult = await authPool.query('SELECT * FROM ba_user WHERE id = $1', [authUserId]);
-      expect(baUsersResult.rows).toHaveLength(0);
-    }, 60000); // 60 second timeout - demo user creation and cleanup involves lots of data
-
+    // Real HTTP signout is covered by the required disposable-stack
+    // self-hosting/tests/runtime-evidence-ci.mjs (B007 exact run 47595543506).
+    // The Jest Better Auth mock cannot dispatch its actual deletion hook.
     it('cleanupExpiredDemoUsers keeps fresh demo accounts and removes expired ones', async () => {
       // Import the cleanup function directly for testing
       const { cleanupExpiredDemoUsers } = await import('./cleanup-demo-users.service');
@@ -1088,6 +1053,9 @@ describe('Demo Mode', () => {
         global.APP_AUTH_COOKIES = originalAuthCookies;
         await cleanupDemoUser({ userId });
       }
+
+      // Repeating cleanup after a successful cascade is a normal no-op.
+      await expect(cleanupDemoUser({ userId })).resolves.toBeUndefined();
 
       expect(await Users.findByPk(userId)).toBeNull();
       expect(await Accounts.count({ where: { userId } })).toBe(0);
