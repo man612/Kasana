@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { deleteSubscription, loadSubscriptionById, toggleSubscriptionActive } from '@/api/subscriptions';
-import { loadTransactionById } from '@/api/transactions';
+import { loadSubscriptionById } from '@/api/subscriptions';
 import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import ResourceNotFound from '@/components/common/resource-not-found.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
@@ -21,7 +20,7 @@ import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
 import { useTagsStore } from '@/stores/tags';
-import { SUBSCRIPTION_PERIOD_STATUSES, SUBSCRIPTION_TYPES } from '@bt/shared/types';
+import { SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useNow } from '@vueuse/core';
 import { format, parseISO } from 'date-fns';
@@ -45,7 +44,7 @@ import { useRoute, useRouter } from 'vue-router';
 import BrandLogo from '@/components/common/brand-logo.vue';
 import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
 
-import { AUTOMATION_MODES, type AutomationMode, deriveAutomationMode } from './automation-editor-state';
+import { AUTOMATION_MODES } from './automation-editor-state';
 import EditAutomationDialog from './components/edit-automation-dialog.vue';
 import EditBasicsDialog from './components/edit-basics-dialog.vue';
 import EditOrganizeDialog from './components/edit-organize-dialog.vue';
@@ -53,10 +52,12 @@ import EditScheduleDialog from './components/edit-schedule-dialog.vue';
 import LinkedTransactionsSection from './components/linked-transactions-section.vue';
 import SubscriptionMarkPaidDialog from './components/subscription-mark-paid-dialog.vue';
 import SubscriptionTypeBadge from './components/subscription-type-badge.vue';
+import { useSubscriptionDetailActions } from './use-subscription-detail-actions';
+import { useSubscriptionDetailPresentation } from './use-subscription-detail-presentation';
 import { useSubscriptionPeriodActions } from './use-subscription-period-actions';
 import { useSubscriptionPeriodPresentation } from './use-subscription-period-presentation';
 import { useSubscriptionSuggestions } from './use-subscription-suggestions';
-import { formatFrequency, getTransactionTypePrefix, getTransactionTypeStyles } from './utils';
+import { formatFrequency, getTransactionTypeStyles } from './utils';
 
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
@@ -103,14 +104,11 @@ watch(
   { immediate: true },
 );
 
-const currencyFlagFailed = ref(false);
-
 const isActionsOpen = ref(false);
 const isBasicsEditorOpen = ref(false);
 const isScheduleEditorOpen = ref(false);
 const isAutomationEditorOpen = ref(false);
 const isOrganizeEditorOpen = ref(false);
-const isDeleteDialogOpen = ref(false);
 
 const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
 
@@ -120,34 +118,11 @@ const invalidateQueries = () => {
   queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
 };
 
-const handleToggleActive = async () => {
-  if (!subscription.value) return;
-  try {
-    await toggleSubscriptionActive({ id: subscriptionId.value, isActive: !subscription.value.isActive });
-    invalidateQueries();
-  } catch {
-    addErrorNotification(t('planned.subscriptions.toggleError'));
-  }
-};
-
-const handleDelete = async () => {
-  try {
-    await deleteSubscription({ id: subscriptionId.value });
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsList });
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsSummary });
-    addSuccessNotification(t('planned.subscriptions.deleteSuccess'));
-    router.push({ name: ROUTES_NAMES.plannedSubscriptions });
-  } catch {
-    addErrorNotification(t('planned.subscriptions.deleteError'));
-  } finally {
-    isDeleteDialogOpen.value = false;
-  }
-};
-
 const {
   isSuggestDialogOpen,
   suggestedMatches,
   selectedSuggestionIds,
+  isLinking,
   handleSuggestMatches,
   toggleSuggestionSelection,
   handleLinkSelected,
@@ -159,60 +134,25 @@ const {
   t,
 });
 
-const hasMatchingRules = computed(() => {
-  return (subscription.value?.matchingRules?.rules?.length ?? 0) > 0;
-});
-
-const KIND_LABEL_KEYS: Record<SUBSCRIPTION_TYPES, string> = {
-  [SUBSCRIPTION_TYPES.subscription]: 'planned.subscriptions.typeSubscription',
-  [SUBSCRIPTION_TYPES.bill]: 'planned.subscriptions.typeBill',
-  [SUBSCRIPTION_TYPES.installment]: 'planned.subscriptions.typeInstallment',
-};
-
-const formattedAmount = computed(() => {
-  const sub = subscription.value;
-  if (!sub?.expectedAmount || !sub.expectedCurrencyCode) return null;
-  return `${getTransactionTypePrefix(sub.transactionType)}${formatAmountByCurrencyCode(sub.expectedAmount, sub.expectedCurrencyCode)}`;
-});
-
-const remindersSummary = computed(() => {
-  const presets = subscription.value?.remindBefore ?? [];
-  if (!presets.length) return null;
-  return presets.map((preset) => t(`planned.subscriptions.form.remindPresets.${preset}`)).join(', ');
-});
-
-const automationMode = computed(() =>
-  deriveAutomationMode({
-    autoRecord: subscription.value?.autoRecord ?? false,
-    rules: subscription.value?.matchingRules?.rules ?? [],
-  }),
-);
-
-const AUTOMATION_MODE_LABEL_KEYS: Record<AutomationMode, string> = {
-  [AUTOMATION_MODES.match]: 'planned.subscriptions.editors.automation.modeMatchLabel',
-  [AUTOMATION_MODES.record]: 'planned.subscriptions.editors.automation.modeRecordLabel',
-  [AUTOMATION_MODES.manual]: 'planned.subscriptions.editors.automation.modeManualLabel',
-};
-
-/** Tag chips render from the store, so an unloaded store degrades to a plain count. */
-const resolvedTags = computed(() =>
-  (subscription.value?.tagIds ?? []).flatMap((id) => {
-    const tag = tagsStore.getTagById(id);
-    return tag ? [tag] : [];
-  }),
-);
-
-const MAX_VISIBLE_TAGS = 2;
-const visibleTags = computed(() =>
-  resolvedTags.value.length > MAX_VISIBLE_TAGS ? resolvedTags.value.slice(0, 1) : resolvedTags.value,
-);
-const hiddenTagsCount = computed(() => resolvedTags.value.length - visibleTags.value.length);
-
 const { byId: payeesById } = usePayeeLookup();
-const resolvedPayee = computed(() => {
-  const payeeId = subscription.value?.payeeId;
-  if (!payeeId) return null;
-  return payeesById.value.get(payeeId) ?? null;
+const {
+  currencyFlagFailed,
+  hasMatchingRules,
+  KIND_LABEL_KEYS,
+  formattedAmount,
+  remindersSummary,
+  automationMode,
+  AUTOMATION_MODE_LABEL_KEYS,
+  resolvedTags,
+  visibleTags,
+  hiddenTagsCount,
+  resolvedPayee,
+} = useSubscriptionDetailPresentation({
+  subscription,
+  getTagById: tagsStore.getTagById,
+  payeesById,
+  t,
+  formatAmountByCurrencyCode,
 });
 
 const {
@@ -264,24 +204,44 @@ const {
 const isMobileView = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 const { isDialogVisible, editSession, dialogProps, isCompactDialog, handleRecordClick, closeDialog } =
   useManageTransactionDialog();
-const isOpeningTransaction = ref(false);
+const {
+  isDeleteDialogOpen,
+  isDeleting,
+  isToggling,
+  isOpeningTransaction,
+  handleToggleActive,
+  handleDelete,
+  openTransaction,
+} = useSubscriptionDetailActions({
+  subscriptionId,
+  subscription,
+  invalidateQueries,
+  invalidateAfterDelete: () => {
+    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsList });
+    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsSummary });
+  },
+  navigateAfterDelete: () => {
+    router.push({ name: ROUTES_NAMES.plannedSubscriptions });
+  },
+  openLinkedTransaction: (tx) => handleRecordClick([tx, undefined]),
+  addSuccessNotification,
+  addErrorNotification,
+  t,
+});
 
-async function openTransaction({ transactionId }: { transactionId: string }) {
-  if (isOpeningTransaction.value) return;
-  isOpeningTransaction.value = true;
-  try {
-    const tx = await loadTransactionById({ id: transactionId });
-    if (tx) {
-      handleRecordClick([tx, undefined]);
-    } else {
-      addErrorNotification(t('planned.subscriptions.periods.notifications.transactionLoadFailed'));
-    }
-  } catch {
-    addErrorNotification(t('planned.subscriptions.periods.notifications.transactionLoadFailed'));
-  } finally {
-    isOpeningTransaction.value = false;
-  }
-}
+watch(
+  subscriptionId,
+  () => {
+    isActionsOpen.value = false;
+    isBasicsEditorOpen.value = false;
+    isScheduleEditorOpen.value = false;
+    isAutomationEditorOpen.value = false;
+    isOrganizeEditorOpen.value = false;
+    revertTarget.value = null;
+    closeDialog();
+  },
+  { flush: 'sync' },
+);
 </script>
 
 <template>
@@ -329,7 +289,7 @@ async function openTransaction({ transactionId }: { transactionId: string }) {
 
       <!-- Desktop actions -->
       <div class="hidden items-center gap-2 lg:flex">
-        <Button v-if="!isCompleted" variant="outline" size="sm" @click="handleToggleActive">
+        <Button v-if="!isCompleted" variant="outline" size="sm" :disabled="isToggling" @click="handleToggleActive">
           <CirclePauseIcon v-if="subscription.isActive" class="size-4" />
           <RepeatIcon v-else class="size-4" />
           {{
@@ -810,6 +770,7 @@ async function openTransaction({ transactionId }: { transactionId: string }) {
     <!-- Delete Confirmation -->
     <ResponsiveAlertDialog
       v-model:open="isDeleteDialogOpen"
+      :confirm-disabled="isDeleting"
       confirm-variant="destructive"
       :confirm-label="$t('planned.subscriptions.deleteConfirm')"
       @confirm="handleDelete"
@@ -866,7 +827,7 @@ async function openTransaction({ transactionId }: { transactionId: string }) {
           <Button variant="outline" @click="isSuggestDialogOpen = false">
             {{ $t('planned.subscriptions.cancel') }}
           </Button>
-          <Button :disabled="selectedSuggestionIds.size === 0" @click="handleLinkSelected">
+          <Button :disabled="isLinking || selectedSuggestionIds.size === 0" @click="handleLinkSelected">
             <LinkIcon class="size-4" />
             {{ $t('planned.subscriptions.linkSelected', { count: selectedSuggestionIds.size }) }}
           </Button>

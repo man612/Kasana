@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type SubscriptionDetail, updateSubscription } from '@/api/subscriptions';
+import type { SubscriptionDetail } from '@/api/subscriptions';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import DateField from '@/components/fields/date-field.vue';
 import InputField from '@/components/fields/input-field.vue';
@@ -11,7 +11,6 @@ import { Switch } from '@/components/lib/ui/switch';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subscriptions';
 import { useFormValidation } from '@/composable/form-validator';
-import { ApiErrorResponseError } from '@/js/errors';
 import { helpers } from '@/js/helpers/validators';
 import { cn } from '@/lib/utils';
 import {
@@ -22,11 +21,12 @@ import {
   SUBSCRIPTION_FREQUENCIES,
   SUBSCRIPTION_TYPES,
 } from '@bt/shared/types';
-import { useMutation } from '@tanstack/vue-query';
 import { format, parseISO } from 'date-fns';
 import { XIcon } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
 const open = defineModel<boolean>('open', { default: false });
@@ -120,27 +120,19 @@ const { isFormValid, getFieldErrorMessage, touchField } = useFormValidation(
   computed(() => ({ form: validationRules.value })),
 );
 
-const { mutate, isPending } = useMutation({
-  mutationFn: (payload: Parameters<typeof updateSubscription>[0]['payload']) =>
-    updateSubscription({ id: props.subscription.id, payload }),
-  onSuccess: () => {
-    invalidateSubscriptionQueries();
-    addSuccessNotification(t('planned.subscriptions.updateSuccess'));
-    open.value = false;
-  },
-  onError: (err) => {
-    formError.value =
-      err instanceof ApiErrorResponseError
-        ? (err.data.message ?? t('planned.subscriptions.updateError'))
-        : t('planned.subscriptions.updateError');
-  },
+const { mutate, isPending } = useSubscriptionEditorMutation({
+  subscriptionId: computed(() => props.subscription.id),
+  open,
+  formError,
+  invalidateSubscriptionQueries,
+  addSuccessNotification,
+  t,
 });
 
 const toIsoDate = ({ date }: { date: Date }) => format(date, 'yyyy-MM-dd');
 
 const handleSubmit = () => {
-  if (!isFormValid()) return;
-  formError.value = null;
+  if (isPending.value || !isFormValid()) return;
 
   mutate({
     frequency: form.value.frequency,
@@ -148,7 +140,7 @@ const handleSubmit = () => {
     maxOccurrences: form.value.maxOccurrences ?? null,
     startDate: form.value.startDate ? toIsoDate({ date: form.value.startDate }) : toIsoDate({ date: new Date() }),
     endDate: form.value.endDate ? toIsoDate({ date: form.value.endDate }) : null,
-    remindBefore: form.value.remindBefore,
+    remindBefore: [...form.value.remindBefore],
     notifyEmail: form.value.notifyEmail,
   });
 };
