@@ -4,7 +4,7 @@ import { NotFoundError } from '@js/errors';
 import Portfolios from '@models/investments/portfolios.model';
 import { withTransaction } from '@services/common/with-transaction';
 
-import { getHoldingValues } from './get-holding-values.service';
+import { getHoldingValues, getHoldingValuesUncached } from './get-holding-values.service';
 
 const getHoldingsImpl = async ({
   userId,
@@ -26,10 +26,10 @@ const getHoldingsImpl = async ({
     message: t({ key: 'investments.portfolioNotFound' }),
   });
 
-  // Get holdings with calculated market values
-  const holdingValues = (await getHoldingValues({ portfolioId, date, userId })).map(
-    ({ baseRate: _baseRate, ...holding }) => holding,
-  );
+  // The live CRUD list must reflect committed mutations on the very next read.
+  // Reuse the short-lived calculation cache only for dated snapshots.
+  const values = await (date ? getHoldingValues : getHoldingValuesUncached)({ portfolioId, date, userId });
+  const holdingValues = values.map(({ baseRate: _baseRate, ...holding }) => holding);
 
   // Filter by securityId if provided
   if (securityId) {

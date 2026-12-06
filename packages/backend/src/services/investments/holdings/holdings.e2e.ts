@@ -236,6 +236,10 @@ describe('Investment holdings', () => {
       expect(vooHoldingBefore).not.toBeNull();
       expect(vooHoldingBefore!.quantity.isZero()).toBe(false);
 
+      const beforeRead = await helpers.getHoldings({ portfolioId: investmentPortfolio.id, payload: {}, raw: true });
+      expect(beforeRead.map((holding) => holding.securityId).sort()).toEqual([vooSecurity.id, aaplSecurity.id].sort());
+      const retainedBefore = beforeRead.find((holding) => holding.securityId === aaplSecurity.id)!;
+
       // Force-delete VOO holding (would fail without force due to active position)
       const response = await helpers.deleteHolding({
         payload: {
@@ -265,6 +269,14 @@ describe('Investment holdings', () => {
       });
       expect(aaplTxnsAfter).toHaveLength(1);
       expect(aaplTxnsAfter[0]!.id).toBe(aaplBuy.id);
+
+      // Read the current HTTP list immediately after the committed DELETE, without waiting for a cache TTL.
+      const afterRead = await helpers.getHoldings({ portfolioId: investmentPortfolio.id, payload: {}, raw: true });
+      expect(afterRead.map((holding) => holding.securityId)).toEqual([aaplSecurity.id]);
+      expect(afterRead[0]).toMatchObject({
+        quantity: retainedBefore.quantity,
+        costBasis: retainedBefore.costBasis,
+      });
 
       const remainingVooTxn = await InvestmentTransaction.findByPk(vooBuy.id);
       expect(remainingVooTxn).toBeNull();
