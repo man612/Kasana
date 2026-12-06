@@ -143,6 +143,52 @@ describe('queueBackupRestore concurrent-restore enqueue guard', () => {
     expect(enqueueMock).toHaveBeenCalledTimes(1);
     expect(redisDelMock).toHaveBeenCalledWith(`backup-restore-last-job-${USER_ID}`);
   });
+
+  it('permits a normal retry after an enqueue failure and publishes only the accepted job id', async () => {
+    getJobsMock.mockResolvedValue([]);
+    const failure = new Error('synthetic queue failure');
+    enqueueMock.mockRejectedValueOnce(failure);
+
+    await expect(queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT })).rejects.toBe(failure);
+    const jobId = await queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT });
+
+    expect(redisSetMock).toHaveBeenCalledTimes(2);
+    expect(redisDelMock).toHaveBeenCalledTimes(1);
+    expect(redisSetMock).toHaveBeenLastCalledWith(`backup-restore-last-job-${USER_ID}`, jobId, 'EX', 24 * 3600);
+    expect(enqueueMock).toHaveBeenLastCalledWith({
+      userId: USER_ID,
+      jobId,
+      data: { userId: USER_ID, fileContent: FILE_CONTENT },
+    });
+    expect(redisDelMock.mock.invocationCallOrder[0]!).toBeLessThan(redisSetMock.mock.invocationCallOrder[1]!);
+  });
+
+  it('keeps independent users\' concurrent normal submissions associated with their own pointers', async () => {
+    getJobsMock.mockResolvedValue([]);
+    const otherUserId = USER_ID + 1;
+    const otherFile = 'another-synthetic-backup';
+    const [first, second] = await Promise.all([
+      queueBackupRestore({ userId: USER_ID, fileContent: FILE_CONTENT }),
+      queueBackupRestore({ userId: otherUserId, fileContent: otherFile }),
+    ]);
+
+    expect(first).not.toBe(second);
+    expect(redisSetMock).toHaveBeenCalledTimes(2);
+    expect(redisSetMock).toHaveBeenCalledWith(`backup-restore-last-job-${USER_ID}`, first, 'EX', 24 * 3600);
+    expect(redisSetMock).toHaveBeenCalledWith(`backup-restore-last-job-${otherUserId}`, second, 'EX', 24 * 3600);
+    expect(enqueueMock).toHaveBeenCalledTimes(2);
+    expect(enqueueMock).toHaveBeenCalledWith({
+      userId: USER_ID,
+      jobId: first,
+      data: { userId: USER_ID, fileContent: FILE_CONTENT },
+    });
+    expect(enqueueMock).toHaveBeenCalledWith({
+      userId: otherUserId,
+      jobId: second,
+      data: { userId: otherUserId, fileContent: otherFile },
+    });
+    expect(redisDelMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('restore processor lock lifecycle', () => {
@@ -180,6 +226,55 @@ describe('restore processor lock lifecycle', () => {
 });
 
 describe('getBackupRestoreStatus', () => {
+  it('does not report completion until the summary is visible in both status projections', async () => {
+    const jobId = 'synthetic-completed-job';
+    const progress = { phase: 'wiping', insertedRows: 0 };
+    const job = { ...buildJob({ state: 'completed' }), progress };
+    redisGetMock.mockResolvedValue(jobId);
+    getJobMock.mockResolvedValue(job);
+
+    expect(await getBackupRestoreStatus({ userId: USER_ID, jobId })).toEqual({
+      jobId,
+      status: 'processing',
+      progress,
+    });
+    expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({
+      state: 'running',
+      jobId,
+      phase: 'wiping',
+      insertedRows: 0,
+    });
+
+    const summary = { insertedByTable: {}, warnings: [] };
+    getJobMock.mockResolvedValue({ ...job, returnvalue: { summary } });
+    expect(await getBackupRestoreStatus({ userId: USER_ID, jobId })).toEqual({
+      jobId,
+      status: 'completed',
+      progress,
+      summary,
+    });
+    expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({
+      state: 'completed',
+      jobId,
+      summary,
+    });
+    expect(releaseLockMock).not.toHaveBeenCalled();
+  });
+
+  it('returns idle for an absent or expired pointer without modifying persistent state', async () => {
+    redisGetMock.mockResolvedValueOnce(null);
+    expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({ state: 'idle' });
+    expect(getJobMock).not.toHaveBeenCalled();
+
+    redisGetMock.mockResolvedValue('synthetic-expired-job');
+    getJobMock.mockResolvedValue(null);
+    expect(await getUserActiveRestoreStatus({ userId: USER_ID })).toEqual({ state: 'idle' });
+    expect(await getBackupRestoreStatus({ userId: USER_ID, jobId: 'synthetic-expired-job' })).toBeNull();
+    expect(redisSetMock).not.toHaveBeenCalled();
+    expect(redisDelMock).not.toHaveBeenCalled();
+    expect(releaseLockMock).not.toHaveBeenCalled();
+  });
+
   it('does not expose or release another user’s job even if the local pointer references it', async () => {
     const jobId = 'synthetic-foreign-job';
     const getState = jest.fn(async () => 'failed');
