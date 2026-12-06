@@ -34,10 +34,10 @@ const markImportBatchFinished = withTransaction(async ({ importBatchId }: { impo
 
 /**
  * Hands an importer `openImportBatch` and stamps `finishedAt` once the importer
- * returns or throws. The importer must call `openImportBatch` right after its
- * accounts exist, before any later step that can fail: an account created with
- * no batch row cannot be undone. An importer that creates no accounts calls it
- * before its row loop.
+ * returns or throws. Account-creating importers call openImportBatch within
+ * createAccountsAndOpenImportBatch's transaction: account inserts, the batch
+ * row and created-account effects either all commit or all roll back. An
+ * importer that creates no accounts calls it before its row loop.
  */
 export function withImportBatchRecord<P extends { openImportBatch: OpenImportBatch }, R>(
   importer: (params: P) => Promise<R>,

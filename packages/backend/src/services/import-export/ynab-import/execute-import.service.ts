@@ -22,7 +22,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { type OpenImportBatch, withImportBatchRecord } from '../core/import-batch-record';
 import { ImportJobError } from '../core/queue/import-job-error';
-import { createAccountsIfNeeded } from '../core/resolve/create-accounts-if-needed';
+import { createAccountsAndOpenImportBatch } from '../core/resolve/create-accounts-if-needed';
 import { createTwoLevelCategoriesIfNeeded } from '../core/resolve/create-categories-if-needed';
 import { createNamedTagsIfNeeded } from '../core/resolve/create-tags-if-needed';
 import { collectCategories, collectPayees, collectTagsUsed, parseYnabRegister } from './parse-ynab.service';
@@ -132,8 +132,10 @@ async function executeYnabImportImpl({
   for (const ynabAccount of importableAccounts) {
     startingBalanceCentsByName.set(ynabAccount.originalName, Money.fromDecimal(ynabAccount.startingBalance).toCents());
   }
-  const { accountNameToId: accountIdByName, accountsCreated } = await createAccountsIfNeeded({
+  const { accountNameToId: accountIdByName, accountsCreated } = await createAccountsAndOpenImportBatch({
     userId,
+    importDetails,
+    openImportBatch,
     accountNames: importableAccounts.map((a) => a.originalName),
     accountMapping: {},
     alwaysCreate: true,
@@ -142,12 +144,6 @@ async function executeYnabImportImpl({
     resolveInitialBalanceCents: (accountName) => startingBalanceCentsByName.get(accountName) ?? 0,
   });
   summary.accountsCreated = accountsCreated;
-
-  await openImportBatch({
-    userId,
-    importDetails,
-    createdAccountIds: Array.from(accountIdByName.values()),
-  });
 
   // Phase 3: categories. YNAB "Bills > Taxes" becomes parent "Bills" + child
   // "Taxes" under it. Existing same-named categories on the user are reused
