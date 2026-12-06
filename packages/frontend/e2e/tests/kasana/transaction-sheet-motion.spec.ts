@@ -1,7 +1,23 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { id } from 'date-fns/locale';
 
 import { apiPatch, completeOnboarding, createAccount, createAuthenticatedApiContext } from '../../helpers/api-client';
 import { buildTestCredentials } from '../../helpers/test-setup';
+
+// Browser timezone is Asia/Jakarta; use UTC getters on a +07:00 shifted
+// instant so the independent expected label does not depend on runner TZ.
+const wib = (timestamp: number) => new Date(timestamp + 7 * 60 * 60 * 1000);
+const twoDigits = (value: number) => String(value).padStart(2, '0');
+const wibTime = (timestamp: number) => {
+  const date = wib(timestamp);
+  return [date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()].map(twoDigits).join(':');
+};
+const monthName = (date: Date, width: 'wide' | 'abbreviated') =>
+  id.localize.month(date.getUTCMonth() as Parameters<typeof id.localize.month>[0], { width });
+const wibLabel = (timestamp: number) => {
+  const date = wib(timestamp);
+  return `${date.getUTCDate()} ${monthName(date, 'abbreviated')} ${date.getUTCFullYear()} · ${wibTime(timestamp)} WIB`;
+};
 
 test.describe('Lajur. transaction sheet and calendar on mobile', () => {
   test.use({ viewport: { width: 320, height: 568 }, timezoneId: 'Asia/Jakarta', isMobile: true, hasTouch: true });
@@ -142,23 +158,86 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`keeps nested calendar focus, Escape and draft state at 320px (${reducedMotion})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
-      // New transactions display a live clock until the user commits a date.
-      // Fix Date only: keep real timers, animation frames and CSS motion running.
-      await page.clock.setFixedTime(new Date('2026-11-23T05:11:15.000Z'));
+      // Keep the real browser clock: Vue's event invokers compare Date.now()
+      // against attachment timestamps, so a global fixed Date can drop a tap.
       await page.goto('/dashboard');
       const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
       await add.tap();
       const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
       const dateTrigger = sheet.getByTestId('date-field-calendar-trigger');
       await expect(dateTrigger).toBeVisible();
-      await expect(dateTrigger).toHaveText('23 Nov 2026 · 12:11:15 WIB');
-      const originalDate = await dateTrigger.innerText();
 
+      // Independently match the complete WIB label against the actual browser
+      // instant (the visible clock ticks every second). Require forward progress,
+      // not just a matching day or a string that changed for an unknown reason.
+      const readLiveSecond = async () => {
+        const sample = await dateTrigger.evaluate((el) => ({
+          text: el.textContent?.trim(),
+          now: Math.floor(Date.now() / 1000),
+        }));
+        return [sample.now, sample.now - 1, sample.now - 2].find(
+          (second) => wibLabel(second * 1000) === sample.text,
+        ) ?? -1;
+      };
+      let firstLiveSecond = -1;
+      await expect.poll(async () => {
+        firstLiveSecond = await readLiveSecond();
+        return firstLiveSecond;
+      }).toBeGreaterThan(0);
+      await expect.poll(readLiveSecond).toBeGreaterThan(firstLiveSecond);
+
+      // Commit a real past date through the calendar, not by overriding Date
+      // or poking Vue state. The day changes; the dialog preserves its opening
+      // HH:mm:ss. Bound the independent expected timestamp by the actual tap.
+      const beforeOpen = await page.evaluate(() => Date.now());
       await dateTrigger.tap();
       const date = page.getByTestId('transaction-date-dialog');
       const monthTrigger = date.getByTestId('calendar-month-trigger');
+      const dateSave = date.getByTestId('date-dialog-save');
       await expect(date).toBeVisible();
-      await expect(date.getByTestId('date-dialog-save')).toBeDisabled();
+      const afterOpen = await page.evaluate(() => Date.now());
+      await expect(dateSave).toBeDisabled();
+      const openingSeconds = Array.from(
+        { length: Math.floor(afterOpen / 1000) - Math.floor(beforeOpen / 1000) + 1 },
+        (_, index) => (Math.floor(beforeOpen / 1000) + index) * 1000,
+      );
+      const openingMinute = await date.getByTestId('date-dialog-time-input').innerText();
+      const openingInstants = openingSeconds.filter((instant) => wibTime(instant).slice(0, 5) === openingMinute);
+      expect(openingInstants.length).toBeGreaterThan(0);
+      const openingDay = wib(openingInstants[0]!);
+      const pastDay = new Date(Date.UTC(openingDay.getUTCFullYear(), openingDay.getUTCMonth() - 1, 15));
+      await expect(monthTrigger).toContainText(`${monthName(openingDay, 'wide')} ${openingDay.getUTCFullYear()}`);
+      await date.getByTestId('calendar-month-header').getByRole('button').first().tap();
+      const pastMonth = `${monthName(pastDay, 'wide')} ${pastDay.getUTCFullYear()}`;
+      await expect(monthTrigger).toContainText(pastMonth);
+      // v-calendar 3.1.2 renders a full date id and in-month marker per day.
+      const dayId = pastDay.toISOString().slice(0, 10);
+      await date.locator(`.vc-day.id-${dayId}.in-month .vc-day-content`).tap();
+      await expect(dateSave).toBeEnabled();
+      await expect(date.getByTestId('date-dialog-time-input')).toHaveText(openingMinute);
+      await dateSave.tap();
+      await expect(date).toBeHidden();
+
+      const expectedExplicitLabels = openingInstants.map((instant) => {
+        const opening = wib(instant);
+        return wibLabel(
+          pastDay.getTime() + opening.getUTCHours() * 3600000 +
+          opening.getUTCMinutes() * 60000 + opening.getUTCSeconds() * 1000 - 7 * 3600000,
+        );
+      });
+      // All allowed labels represent the same selected historical date and
+      // minute; seconds are bounded by the opening tap, never ignored.
+      await expect.poll(async () => expectedExplicitLabels.includes(await dateTrigger.innerText())).toBe(true);
+      const originalDate = await dateTrigger.innerText();
+      const note = sheet.getByRole('textbox', { name: 'Catatan', exact: true });
+      await note.fill('Draft kalender B011');
+
+      // Exercise the nested overlay on the explicit, dirty draft. The date
+      // must not return to the live default or commit the abandoned month.
+      await dateTrigger.tap();
+      await expect(date).toBeVisible();
+      await expect(monthTrigger).toContainText(pastMonth);
+      await expect(dateSave).toBeDisabled();
       const originalMonth = await monthTrigger.getAttribute('aria-label');
       expect(originalMonth).toBeTruthy();
       await monthTrigger.tap();
@@ -247,13 +326,8 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
       await expect(sheet).toBeVisible();
       await expect(dateTrigger).toBeFocused();
       await expect(dateTrigger).toHaveText(originalDate);
+      await expect(note).toHaveValue('Draft kalender B011');
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
-
-      // A cancelled choice must also leave the original automatic-time mode
-      // intact. Move Date to a second known instant; the real interval should
-      // update the label. An accidental commit of the first instant fails here.
-      await page.clock.setFixedTime(new Date('2026-11-23T05:12:27.000Z'));
-      await expect(dateTrigger).toHaveText('23 Nov 2026 · 12:12:27 WIB');
     });
   }
 });
