@@ -69,14 +69,30 @@ async function signout(cookie) {
   assert(response.headers.getSetCookie().some((line) => /session_token=(?:"")?;/.test(line)),
     'signout did not clear the session cookie');
 }
-async function pollSnapshot(user, accept) {
+// Only query a session ID belonging to the synthetic identity, never its token.
+function sessionExists(user, sessionId) {
+  assert(/^[A-Za-z0-9_-]+$/.test(user.authUserId), 'invalid synthetic auth identifier');
+  assert(typeof sessionId === 'string' && /^[A-Za-z0-9_-]+$/.test(sessionId), 'invalid synthetic session identifier');
+  return sql("SELECT to_json(EXISTS (SELECT 1 FROM ba_session WHERE id = '" +
+    sessionId + "' AND \"userId\" = '" + user.authUserId + "'))");
+}
+
+async function currentSession(cookie) {
+  // Ask Better Auth for an authoritative read rather than accepting its signed
+  // session-data cookie cache. Never log the returned token or identity.
+  return (await (await ok('/api/v1/auth/get-session?disableCookieCache=true&disableRefresh=true', { cookie })).json());
+}
+
+async function pollSnapshot(user, accept, label = 'demo cleanup') {
   const deadline = Date.now() + 30000;
+  let state;
   do {
-    const state = snapshot(user.id, user.authUserId);
+    state = snapshot(user.id, user.authUserId);
     if (accept(state)) return state;
     await new Promise((resolve) => setTimeout(resolve, 150));
   } while (Date.now() < deadline);
-  throw new Error('Synthetic auth cleanup did not reach the expected persisted state');
+  console.error('B007 synthetic snapshot timeout ' + JSON.stringify({ label, counts: state }));
+  throw new Error('Synthetic auth cleanup did not reach the expected persisted state: ' + label);
 }
 
 // Record the HTML-declared static module assets of the actual served build.
@@ -128,13 +144,27 @@ console.log('B005 entry/preload evidence ' + JSON.stringify({
 // account row. It must survive both signouts with its auth identity intact.
 const credentials = { email: 'pw-auth-lifecycle-' + randomUUID() + '@test.local',
   name: 'Synthetic signout user', password: 'E2eTestPass123!' };
-await ok('/api/v1/auth/sign-up/email', { method: 'POST', body: credentials });
+// Signup on this no-email disposable stack also creates a session. Retain its
+// cookie so the test can prove single-session signout without losing the other.
+const signupCookie = sessionCookie(await ok('/api/v1/auth/sign-up/email', { method: 'POST', body: credentials }));
+const signupResponse = await (await ok('/api/v1/user', { cookie: signupCookie })).json();
+const regular = appIdentity(signupResponse.response.id);
+assert.notEqual(regular.role, 'demo');
+const signupSession = (await currentSession(signupCookie))?.session;
+assert(signupSession?.userId === regular.authUserId, 'signup session must belong to synthetic regular user');
+assert(sessionExists(regular, signupSession.id), 'signup session must be persisted');
+const signupBefore = snapshot(regular.id, regular.authUserId);
+console.log('B007 regular after signup ' + JSON.stringify({ counts: signupBefore, signupSessionExists: true }));
+assert.equal(signupBefore.sessions, 1, 'signup must create exactly one session');
+
 const regularCookie = sessionCookie(await ok('/api/v1/auth/sign-in/email', {
   method: 'POST', body: { email: credentials.email, password: credentials.password },
 }));
 const regularResponse = await (await ok('/api/v1/user', { cookie: regularCookie })).json();
-const regular = appIdentity(regularResponse.response.id);
-assert.notEqual(regular.role, 'demo');
+assert(regularResponse.response.id === regular.id, 'login must use the same application identity');
+const loginSession = (await currentSession(regularCookie))?.session;
+assert(loginSession?.userId === regular.authUserId, 'login session must belong to synthetic regular user');
+assert(loginSession.id !== signupSession.id, 'signup and explicit login must create distinct sessions');
 await ok('/api/v1/user/currencies/base', { method: 'POST', body: { currencyCode: 'IDR' }, cookie: regularCookie });
 await ok('/api/v1/user/currencies', { method: 'POST', body: { currencies: [{ currencyCode: 'IDR' }] }, cookie: regularCookie });
 await ok('/api/v1/accounts', {
@@ -142,7 +172,14 @@ await ok('/api/v1/accounts', {
   body: { name: 'Synthetic signout account', currencyCode: 'IDR', initialBalance: 12345, creditLimit: 0, accountCategory: 'general' },
 });
 const regularBefore = snapshot(regular.id, regular.authUserId);
+const signupPresentBefore = sessionExists(regular, signupSession.id);
+const loginPresentBefore = sessionExists(regular, loginSession.id);
+console.log('B007 regular before signout ' + JSON.stringify({
+  counts: regularBefore, signupSessionExists: signupPresentBefore, loginSessionExists: loginPresentBefore,
+}));
 assert(regularBefore.accounts > 0 && regularBefore.sessions > 0 && regularBefore.authAccounts > 0);
+assert.equal(regularBefore.sessions, 2, 'signup and explicit login must both be persisted');
+assert(signupPresentBefore && loginPresentBefore, 'both specific synthetic sessions must exist');
 
 // Real demo creation signs in through Better Auth; no test auth mock is involved.
 const demoResponse = await ok('/api/v1/demo', { method: 'POST', body: {} });
@@ -161,12 +198,40 @@ assert.deepEqual(snapshot(regular.id, regular.authUserId), regularBefore);
 console.log('B005 real demo signout: app, owned accounts/transactions/categories and auth rows deleted; regular fixture untouched');
 
 await signout(regularCookie);
-const signedOut = await pollSnapshot(regular, (state) => state.sessions === 0);
+// Assert the exact session is revoked, not merely that an arbitrary row
+// disappeared. Capture count/boolean evidence even if this predicate fails.
+const afterLoginSignout = snapshot(regular.id, regular.authUserId);
+const signupPresentAfter = sessionExists(regular, signupSession.id);
+const loginPresentAfter = sessionExists(regular, loginSession.id);
+console.log('B007 regular after login-session signout ' + JSON.stringify({
+  counts: afterLoginSignout, signupSessionExists: signupPresentAfter, loginSessionExists: loginPresentAfter,
+}));
+assert(!loginPresentAfter, 'explicit login session was not deleted');
+assert(signupPresentAfter, 'signout incorrectly deleted the separate signup session');
+assert.deepEqual(afterLoginSignout, { ...regularBefore, sessions: 1 });
+assert((await currentSession(regularCookie)) === null, 'signed-out login session is still accepted by authoritative auth');
+assert((await currentSession(signupCookie))?.session?.id === signupSession.id, 'other session must remain usable');
+
+// End the independent signup session too; retain the original zero-sessions
+// invariant and the same owned-row persistence assertion.
+await signout(signupCookie);
+const signedOut = await pollSnapshot(regular, (state) => state.sessions === 0, 'regular after both signouts');
+const signupPresentFinal = sessionExists(regular, signupSession.id);
+const loginPresentFinal = sessionExists(regular, loginSession.id);
+console.log('B007 regular after both signouts ' + JSON.stringify({
+  counts: signedOut, signupSessionExists: signupPresentFinal, loginSessionExists: loginPresentFinal,
+}));
+assert(!signupPresentFinal && !loginPresentFinal, 'both original session rows must be deleted');
+assert((await currentSession(signupCookie)) === null, 'signed-out signup session is still accepted by authoritative auth');
 assert.deepEqual(signedOut, { ...regularBefore, sessions: 0 });
-assert.deepEqual(appIdentity(regular.id), regular);
+assert(appIdentity(regular.id).authUserId === regular.authUserId, 'regular auth identity changed');
+assert(appIdentity(regular.id).role === regular.role, 'regular role changed');
 const relogin = sessionCookie(await ok('/api/v1/auth/sign-in/email', {
   method: 'POST', body: { email: credentials.email, password: credentials.password },
 }));
 const signedIn = await (await ok('/api/v1/user', { cookie: relogin })).json();
 assert.equal(signedIn.response.id, regular.id);
-console.log('B005 real regular signout: session removed, app/auth identity and owned data preserved, login succeeds again');
+const afterRelogin = snapshot(regular.id, regular.authUserId);
+console.log('B007 regular after relogin ' + JSON.stringify({ counts: afterRelogin }));
+assert.deepEqual(afterRelogin, { ...regularBefore, sessions: 1 });
+console.log('B005 real regular signout: both sessions individually removed, app/auth identity and owned data preserved, login succeeds again');
