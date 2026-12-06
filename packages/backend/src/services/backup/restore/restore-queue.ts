@@ -51,6 +51,7 @@ const {
   sseEventType: SSE_EVENT_TYPES.BACKUP_RESTORE_PROGRESS,
   logLabel: 'Backup Restore',
   interruptedMessageKey: INTERRUPTED_MESSAGE_KEY,
+  finishInterruptedImportBatches: false,
   processJob: async ({ job }) => {
     const { userId, fileContent } = job.data;
     const jobId = job.id!;

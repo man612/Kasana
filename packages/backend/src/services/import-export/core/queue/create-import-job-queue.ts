@@ -119,6 +119,9 @@ interface CreateImportJobQueueParams<
    *  The default tells the user to undo the partial import before retrying, so a
    *  job that rolls back as a whole must pass its own key. */
   interruptedMessageKey?: string;
+  /** Only queues that open import batch records may finish interrupted imports.
+   *  Restore and batch deletion reuse this scaffold but do not open those records. */
+  finishInterruptedImportBatches?: boolean;
 }
 
 interface ImportJobQueueBundle<TJobData extends SentryTraceData, TSummary, TProgress extends SSEEventPayload> {
@@ -183,6 +186,7 @@ export function createImportJobQueue<
   logLabel,
   processJob,
   interruptedMessageKey = 'importExport.importInterruptedByServerUpdate',
+  finishInterruptedImportBatches = true,
   buildRunningPayload: providedBuildRunningPayload,
   buildCompletedPayload: providedBuildCompletedPayload,
   buildFailedPayload: providedBuildFailedPayload,
@@ -334,8 +338,9 @@ export function createImportJobQueue<
         userId: job?.data.userId,
       });
       // The killed importer never set finishedAt, and undo refuses unfinished batches.
-      // ponytail: assumes one worker process; with several, scope this to the job's own batch.
-      if (job) {
+      // Non-import jobs must never alter an import's journal.
+      // ponytail: assumes one importer per user; scope to the job's own batch if that changes.
+      if (job && finishInterruptedImportBatches) {
         ImportBatches.update(
           { finishedAt: new Date() },
           { where: { userId: job.data.userId, finishedAt: null } },

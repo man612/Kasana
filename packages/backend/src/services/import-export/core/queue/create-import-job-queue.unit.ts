@@ -43,12 +43,16 @@ const DEFAULT_INTERRUPTED_KEY = 'importExport.importInterruptedByServerUpdate';
 const USER_ID = 42;
 const JOB_ID = 'job-1';
 
-const buildBundle = ({ interruptedMessageKey }: { interruptedMessageKey?: string } = {}) =>
+const buildBundle = ({
+  interruptedMessageKey,
+  finishInterruptedImportBatches,
+}: { interruptedMessageKey?: string; finishInterruptedImportBatches?: boolean } = {}) =>
   createImportJobQueue<TestJobData, { deletedCount: number }, ImportBatchDeleteProgress>({
     baseName: 'unit-test-import',
     sseEventType: SSE_EVENT_TYPES.IMPORT_BATCH_DELETE_PROGRESS,
     logLabel: 'Unit Test',
     interruptedMessageKey,
+    finishInterruptedImportBatches,
     processJob: async () => ({ deletedCount: 0 }),
   });
 
@@ -88,6 +92,19 @@ describe('createImportJobQueue failure reporting', () => {
       { finishedAt: expect.any(Date) },
       { where: { userId: USER_ID, finishedAt: null } },
     );
+  });
+
+  it('reports a stalled non-import job without finishing any import batch', () => {
+    const interruptedMessageKey = 'common.jobInterruptedByServerUpdate';
+    failJob({
+      bundle: buildBundle({ interruptedMessageKey, finishInterruptedImportBatches: false }),
+      error: new Error(STALLED_REASON),
+    });
+
+    expect(batchUpdateMock).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.any(String), { jobId: JOB_ID, userId: USER_ID });
+    expect(logger.error).not.toHaveBeenCalled();
+    expectFailedPayload({ error: interruptedMessageKey, failure: INTERRUPTED_FAILURE });
   });
 
   it('leaves import batches alone on an ordinary failure', () => {

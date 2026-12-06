@@ -42,6 +42,7 @@ const {
   sseEventType: SSE_EVENT_TYPES.IMPORT_BATCH_DELETE_PROGRESS,
   logLabel: 'Import Batch Delete',
   interruptedMessageKey: 'common.jobInterruptedByServerUpdate',
+  finishInterruptedImportBatches: false,
   processJob: async ({ job }) => {
     const { userId, batchId, deleteLinkedTransfers } = job.data;
     const jobId = job.id!;

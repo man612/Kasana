@@ -5,7 +5,9 @@ import {
   asDecimal,
   type RecordId,
 } from '@bt/shared/types';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
+import ImportBatches from '@models/import-batches.model';
+import { backupRestoreQueue, backupRestoreWorker } from '@services/backup/restore/restore-queue';
 import * as helpers from '@tests/helpers';
 import { waitForImportBatchDelete } from '@tests/helpers/import-export';
 import { asUser, signUpSecondUser, withoutSession } from '@tests/helpers/share';
@@ -15,6 +17,9 @@ import {
   getLunchFlowBalanceMock,
   getLunchFlowTransactionsMock,
 } from '@tests/mocks/lunchflow/mock-api';
+import { randomUUID } from 'node:crypto';
+
+import { importBatchDeleteQueue, importBatchDeleteWorker } from './delete-batch-queue';
 
 /** LunchFlow's mock account id used across the bank-data-provider test fixtures. */
 const LUNCHFLOW_EXTERNAL_ACCOUNT_ID = '1001';
@@ -486,6 +491,89 @@ describe('DELETE /import/batch/:batchId', () => {
       expect(afterDelete.initialBalance).toBe(linked.initialBalance);
     }
   });
+});
+
+describe('stalled non-import jobs and unfinished import journals', () => {
+  it('keeps an unfinished import protected after restore and batch-delete failure events', async () => {
+    const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
+    const account = await helpers.createAccount({ raw: true });
+    const summary = await helpers.runCsvImport({
+      accountId: account.id,
+      currencyCode: account.currencyCode,
+      recalculateBalance: false,
+    });
+    const batch = await ImportBatches.findOne({ where: { userId: user.id, batchId: summary.batchId } });
+    expect(batch).not.toBeNull();
+    // Synthetic unfinished journal, backed by real imported rows and balance effects.
+    await batch!.update({ finishedAt: null, importedAt: new Date() });
+    const before = await helpers.getAccount({ id: account.id, raw: true });
+    expect((await helpers.deleteImportBatch({ batchId: summary.batchId })).statusCode).toBe(423);
+
+    // Add real disposable queue jobs, but inject only the failed event. Neither
+    // destructive processor should run; remove both jobs before resuming workers.
+    const stalled = new Error('job stalled more than allowable limit');
+    await backupRestoreWorker.pause();
+    try {
+      await importBatchDeleteWorker.pause();
+      try {
+        const restoreId = `fixture-restore-${randomUUID()}`;
+        const restoreJob = await backupRestoreQueue.add(
+          restoreId,
+          { userId: user.id, fileContent: 'synthetic-never-processed' },
+          { jobId: restoreId },
+        );
+        try {
+          const deleteId = `fixture-delete-${randomUUID()}`;
+          const deleteJob = await importBatchDeleteQueue.add(
+            deleteId,
+            { userId: user.id, batchId: randomUUID(), deleteLinkedTransfers: false },
+            { jobId: deleteId },
+          );
+          try {
+            // Observe the real model call and await it if the old handler makes one;
+            // this avoids a race between the detached update and the assertions.
+            const updateSpy = jest.spyOn(ImportBatches, 'update');
+            try {
+              backupRestoreWorker.emit('failed', restoreJob, stalled, 'active');
+              importBatchDeleteWorker.emit('failed', deleteJob, stalled, 'active');
+              await Promise.all(updateSpy.mock.results.map((result) => result.value));
+              expect(updateSpy).not.toHaveBeenCalled();
+            } finally {
+              updateSpy.mockRestore();
+            }
+          } finally {
+            await deleteJob.remove();
+          }
+        } finally {
+          await restoreJob.remove();
+        }
+      } finally {
+        importBatchDeleteWorker.resume();
+      }
+    } finally {
+      backupRestoreWorker.resume();
+    }
+
+    await batch!.reload();
+    expect(batch!.finishedAt).toBeNull();
+    expect((await helpers.deleteImportBatch({ batchId: summary.batchId })).statusCode).toBe(423);
+    const remaining = await helpers.getTransactions({ batchId: summary.batchId, raw: true });
+    expect(remaining.map((row) => row.id).toSorted()).toEqual(summary.newTransactionIds.toSorted());
+    expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+      currentBalance: before.currentBalance,
+      initialBalance: before.initialBalance,
+    });
+
+    // Only legitimate completion reopens undo; existing reversal behavior is unchanged.
+    await batch!.update({ finishedAt: new Date() });
+    const result = await helpers.deleteImportBatch({ batchId: summary.batchId, raw: true });
+    expect(result.deletedIds.toSorted()).toEqual(summary.newTransactionIds.toSorted());
+    expect(await helpers.getTransactions({ batchId: summary.batchId, raw: true })).toHaveLength(0);
+    expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+      currentBalance: account.currentBalance,
+      initialBalance: account.initialBalance,
+    });
+  }, 60000);
 });
 
 describe('background delete for batches above the sync cap', () => {
