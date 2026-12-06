@@ -1,8 +1,13 @@
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES, type RecordId } from '@bt/shared/types';
+import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
+import Accounts from '@models/accounts.model';
 import Balances from '@models/balances.model';
 import Currencies from '@models/currencies.model';
-import Transactions from '@models/transactions.model';
+import TransactionGroupItems from '@models/transaction-group-items.model';
+import TransactionGroups from '@models/transaction-groups.model';
+import Transactions, { deleteTransactionById, updateTransactionById } from '@models/transactions.model';
+import { withTransaction } from '@services/common/with-transaction';
 import * as helpers from '@tests/helpers';
 import { addDays, addMonths, format, startOfDay, startOfMonth, subDays } from 'date-fns';
 
@@ -80,6 +85,150 @@ describe('Balances service', () => {
         income,
       };
     };
+
+    const persistedBalance = async ({ accountId }: { accountId: RecordId }) => {
+      const account = await Accounts.findByPk(accountId);
+      const history = await Balances.findAll({ where: { accountId }, order: [['date', 'ASC']] });
+      return {
+        current: account!.currentBalance.toCents(),
+        refCurrent: account!.refCurrentBalance.toCents(),
+        history: history.map((row) => ({ id: row.id, date: row.date, cents: row.amount.toCents() })),
+      };
+    };
+
+    it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+      'reverses the previous history contribution on an explicit zero edit (%s)',
+      async (transactionType) => {
+        const { accountData } = await buildAccount({ accountInitialBalance: 1000 });
+        const time = startOfDay(subDays(new Date(), 1)).toISOString();
+        const [tx] = await helpers.createTransaction({
+          payload: helpers.buildTransactionPayload({
+            accountId: accountData.id,
+            amount: 125.25,
+            transactionType,
+            time,
+          }),
+          raw: true,
+        });
+        const nonzero = transactionType === TRANSACTION_TYPES.expense ? 87475 : 112525;
+        const before = await persistedBalance({ accountId: accountData.id });
+        expect(before.current).toBe(nonzero);
+        expect(before.refCurrent).toBe(nonzero);
+        expect(before.history.length).toBeGreaterThanOrEqual(2);
+        expect(before.history.slice(-2).map((row) => row.cents)).toEqual([nonzero, nonzero]);
+
+        // Omission is not zero; a note-only edit leaves every history row intact.
+        expect((await helpers.updateTransaction({ id: tx.id, payload: { note: 'Keep amount' } })).statusCode).toBe(200);
+        expect(await persistedBalance({ accountId: accountData.id })).toEqual(before);
+        expect(await helpers.getTransactionById({ id: tx.id, raw: true })).toMatchObject({
+          id: tx.id,
+          amount: 125.25,
+        });
+
+        expect((await helpers.updateTransaction({ id: tx.id, payload: { amount: 0 } })).statusCode).toBe(200);
+        const zero = await persistedBalance({ accountId: accountData.id });
+        expect(zero.current).toBe(100000);
+        expect(zero.refCurrent).toBe(100000);
+        expect(zero.history).toEqual(before.history.map((row) => ({ ...row, cents: 100000 })));
+        expect(await helpers.getTransactionById({ id: tx.id, raw: true })).toMatchObject({
+          id: tx.id,
+          amount: 0,
+          refAmount: 0,
+          note: 'Keep amount',
+        });
+
+        expect((await helpers.updateTransaction({ id: tx.id, payload: { amount: 125.25 } })).statusCode).toBe(200);
+        expect(await persistedBalance({ accountId: accountData.id })).toEqual(before);
+      },
+    );
+
+    it('applies and withdraws a planned row on the correct account across a combined move and flip', async () => {
+      const { accountData: source } = await buildAccount({ accountInitialBalance: 1000 });
+      const { accountData: destination } = await buildAccount({ accountInitialBalance: 2000 });
+      const [tx] = await helpers.createTransaction({
+        payload: helpers.buildTransactionPayload({
+          accountId: source.id,
+          amount: 125.25,
+          transactionType: TRANSACTION_TYPES.expense,
+        }),
+        raw: true,
+      });
+      const assertBalances = async (sourceCents: number, destinationCents: number) => {
+        for (const [accountId, cents] of [
+          [source.id, sourceCents],
+          [destination.id, destinationCents],
+        ] as const) {
+          const snapshot = await persistedBalance({ accountId });
+          expect(snapshot.current).toBe(cents);
+          expect(snapshot.refCurrent).toBe(cents);
+          expect(snapshot.history.at(-1)!.cents).toBe(cents);
+        }
+      };
+      await assertBalances(87475, 200000);
+      const planned = await helpers.updateTransaction({
+        id: tx.id,
+        payload: { accountId: destination.id, amount: 50.25, isPlanned: true },
+      });
+      expect(planned.statusCode).toBe(200);
+      expect(await helpers.getTransactionById({ id: tx.id, raw: true })).toMatchObject({
+        id: tx.id,
+        accountId: destination.id,
+        amount: 50.25,
+        isPlanned: true,
+      });
+      await assertBalances(100000, 200000);
+
+      expect((await helpers.updateTransaction({ id: tx.id, payload: { isPlanned: false } })).statusCode).toBe(200);
+      await assertBalances(100000, 194975);
+      expect((await helpers.deleteTransaction({ id: tx.id })).statusCode).toBe(200);
+      await assertBalances(100000, 200000);
+      const restored = await helpers.restoreTrash({ transactionIds: [tx.id], raw: true });
+      expect(restored.restoredIds).toEqual([tx.id]);
+      await assertBalances(100000, 194975);
+    });
+
+    it('rolls back balance effects and group dissolution after a later transaction failure', async () => {
+      const { accountData, expense } = await buildAccount({ accountInitialBalance: 1000 });
+      const [first] = await helpers.createTransaction({ payload: { ...expense, amount: 125.25 }, raw: true });
+      const [second] = await helpers.createTransaction({ payload: { ...expense, amount: 50.25 }, raw: true });
+      const group = await helpers.createTransactionGroup({
+        payload: helpers.buildTransactionGroupPayload({ transactionIds: [first.id, second.id] }),
+        raw: true,
+      });
+      const before = await persistedBalance({ accountId: accountData.id });
+      expect(before.current).toBe(82450);
+      const failure = new Error('synthetic failure after balance and association writes');
+
+      await expect(
+        withTransaction(async () => {
+          const updated = await updateTransactionById({
+            id: first.id,
+            userId: accountData.userId,
+            amount: Money.zero(),
+            refAmount: Money.zero(),
+          });
+          expect(updated.amount.toCents()).toBe(0);
+          expect((await persistedBalance({ accountId: accountData.id })).current).toBe(94975);
+
+          await deleteTransactionById({ id: second.id, userId: accountData.userId });
+          expect(await Transactions.findByPk(second.id, { paranoid: false })).toBeNull();
+          expect(await TransactionGroups.findByPk(group.id)).toBeNull();
+          expect(await TransactionGroupItems.count({ where: { groupId: group.id } })).toBe(0);
+          const changed = await persistedBalance({ accountId: accountData.id });
+          expect(changed.current).toBe(100000);
+          expect(changed.refCurrent).toBe(100000);
+          expect(changed.history.at(-1)!.cents).toBe(100000);
+          throw failure;
+        })(),
+      ).rejects.toBe(failure);
+
+      expect(await persistedBalance({ accountId: accountData.id })).toEqual(before);
+      expect((await Transactions.findByPk(first.id))!.amount.toCents()).toBe(12525);
+      expect((await Transactions.findByPk(second.id))!.amount.toCents()).toBe(5025);
+      expect(await TransactionGroups.findByPk(group.id)).not.toBeNull();
+      const members = await TransactionGroupItems.findAll({ where: { groupId: group.id } });
+      expect(members.map((member) => member.transactionId).sort()).toEqual([first.id, second.id].sort());
+    });
 
     it('– adding transactions at the same date', async () => {
       const { accountData, expense, income } = await buildAccount();
