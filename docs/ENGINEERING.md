@@ -6,10 +6,16 @@ Lajur. is an Indonesia-first personal finance application. Keep product code ind
 
 Follow the owner-approved [maintenance priorities](MAINTENANCE-PRIORITIES.md): feature development is paused; keep existing behavior stable during repository cleanup. New product functionality and design-system implementation require a separate owner decision. Maintenance, security, regression fixes and documentation are in scope; do not treat backlog items as approved implementation.
 
+The [7 December pre-release data policy](PRE-RELEASE-DATA-POLICY.md)
+supersedes earlier old-data preservation requirements for this isolated
+pre-release work only. Fresh empty schema and current-operation integrity
+are mandatory. Do not reset shared or hosted instances, delete real data,
+change required checks or treat removed scope as passing.
+
 ## Architecture and financial integrity
 
 - Keep HTTP routes and controllers thin; validate inputs with the existing controller factory and put domain logic in services. Authorize every user-scoped query and write.
-- Use Sequelize and transactions for multi-step mutations. Never edit a migration already deployed; write a forward migration with a compatibility and recovery plan.
+- Use Sequelize and transactions for multi-step mutations. Preserve correct fresh-install schema and migration ordering. Review removal of old-data-only migrations against the pre-release policy; never modify a deployed/shared instance or assume a schema bootstrap passes without executing it.
 - Preserve the Money abstraction and model decorators. Database cent integers and investment decimal strings are not API units. Return decimal amounts from APIs and use decimals in the frontend. Do not bypass model money getters with raw queries without an explicit, tested conversion.
 - Keep shared types grouped by domain in packages/shared. Use existing API envelopes and error types. Avoid duplicate services and speculative abstractions.
 

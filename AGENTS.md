@@ -1,5 +1,8 @@
 # Repository invariants
 
+- Owner decision 7 December 2026: [pre-release data policy](docs/PRE-RELEASE-DATA-POLICY.md) controls current maintenance scope. Validate fresh installs on isolated empty databases; do not preserve disposable old data at the expense of maintenance. Classify removed scope as OWNER_SCOPE_REMOVED, never PASS. No hosted/shared resets.
+- Retire product backup/restore and old-data-only compatibility/recovery, and all five named inherited bank providers; Lunch Flow must remain inactive. Preserve normal import/export, undo/refunds, atomicity, tenant/auth, current schema/security and required CI. Retirement is incomplete until source graph and fresh-install verification pass. Do not remove tests of retained contracts or change required checks.
+
 - Product display name: **Lajur.**, including the period. Repository: `man612/Kasana`. Keep repository URLs, historical records and internal compatibility identifiers stable.
 - For maintenance, read the [canonical operational roadmap](docs/MAINTENANCE-PRIORITIES.md), [exit register](docs/MAINTENANCE-EXIT-REGISTER.md) and current GitHub PR/CI state before selecting work. Use stable task IDs in PRs and handoffs, update status on material changes, and reconcile all gates before declaring design readiness. The owner must approve design direction separately; a prior chat summary is not a roadmap.
 - Read [engineering conventions](docs/ENGINEERING.md) and the relevant package conventions before application changes. User instructions take precedence; do not infer permission to deploy, merge, reset data or publish unrelated work.

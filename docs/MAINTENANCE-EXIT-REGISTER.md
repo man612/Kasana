@@ -1214,3 +1214,20 @@ Process-local only: a different process cannot see this set; real distributed li
 #153 initial `fc8cf80bcd6106749a9d058dc42d5a1b65f8b995` atop frozen #152 `6550ca8ac20e02f812ddaea878c4e5fad890f0a8`: Actions 47700368739 completed 18 success, typecheck 146242918044 FAILED, unit 146242918035 cancelled; Docs 47700368657 PASS. Actual shard 4 146242918130 PASS: live-lock regression (624ms), 1116 passed / 25 skipped; Chromium 146242797080 88/88 (3.5m). These are initial-head results, not a green candidate.
 
 TS2339 at delete-batch.e2e.ts:641:24: the account test helper declares non-raw Express Response (server response, no body property) but returns the Supertest-backed makeRequest response. Replace only the guarded POST with existing typed makeRequest<ErrorResponse>, same /accounts URL, default buildAccountPayload, same 423 and exact nested error code; all lock, status, balance, cleanup and normal undo assertions unchanged. No casts, suppressions, global helper/production edits, or CI changes. Isolated strict tsc 5.8.3 structural reproduction of helper signatures: initial TS2339, corrected PASS; not the repository typecheck. No local checkout/dependencies/Redis/Postgres/Docker; both remote devices offline. Actual corrected-head focused E2E and package typecheck not run locally; full exact CI required. Old head evidence retained, no duplicate PR. Non-force descendant only after current head/base/main and latest PR ownership rechecked. No merge/deploy/P002/owner gate changes.
+
+## OWNER-FRESH-20261207-FIN — scope decision (7 December 2026)
+
+See [pre-release data policy](PRE-RELEASE-DATA-POLICY.md). #153 frozen
+`b9fa414a8fa7d7d7bbcf980dd1a860f53134766b`: Actions 47702493603 20/20, Docs 47702493664 PASS,
+typecheck 146249614224 PASS, unit 146249614272 4020/4020,
+Chromium 146249479183 88/88, shard 4 146249614285 1116 passed / 25 skipped,
+live delete lock regression 559ms. Historical evidence remains intact.
+Main `06725ea9133180610cc54ee7b85719c202b4f99a`.
+#150/#151 restore-only OWNER_SCOPE_REMOVED; #152 mixed (restore side
+removed, batch-delete isolation retained); #153 retained. #83 owner
+approved; #81 obsolete to the extent it only stages retiring providers.
+No implementation/closure claim from this policy. Provider-only
+compatibility and legacy queue recovery removed; current-operation
+atomicity, tenant/auth, undo/refund, normal import/export and fresh schema
+remain required. Existing required checks unchanged. No production/reset,
+merge, deploy, cost, P002 or Codex G5.2 scope edits.
