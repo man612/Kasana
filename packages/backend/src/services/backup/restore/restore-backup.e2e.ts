@@ -31,6 +31,8 @@ import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
 import { format } from 'date-fns';
 import { randomUUID } from 'node:crypto';
 
+import { backupRestoreWorker } from './restore-queue';
+
 type Row = Record<string, unknown>;
 
 const LEGACY_ENDPOINT_BASE_URL = 'http://ollama.home.test/v1';
@@ -2534,11 +2536,42 @@ describe('Data backup restore (POST /user/backup/restore)', () => {
     });
   });
 
-  // A second restore while one is in flight returns 423 (enqueue guard, then the
-  // worker's base-currency lock). Not asserted: the in-process worker finishes a
-  // small test dataset before a second request could observe the in-flight job,
-  // making a real concurrency assertion timing-dependent and flaky here.
-  it.skip('rejects a concurrent restore for the same user (423)', () => {});
+  it('rejects a second restore for the same user while the first is queued (423)', async () => {
+    await seedBasicData();
+    const { base64 } = await exportArchive();
+    const acceptedJobIds: string[] = [];
+
+    // Pause only this test-namespaced worker, not the queue: the first job
+    // must remain in waiting, one of the real enqueue guard's checked states.
+    // This is deterministic and does not rely on racing the restore duration.
+    await backupRestoreWorker.pause();
+    try {
+      const first = await helpers.restoreBackup({ fileContent: base64 });
+      if (first.jobId) acceptedJobIds.push(first.jobId);
+      expect(first.statusCode).toBe(200);
+      expect(first.jobId).not.toBeNull();
+      expect(await helpers.getActiveRestoreStatus({ raw: true })).toMatchObject({
+        state: 'queued',
+        jobId: first.jobId,
+      });
+
+      const second = await helpers.restoreBackup({ fileContent: base64 });
+      if (second.jobId) acceptedJobIds.push(second.jobId);
+      expect(second.statusCode).toBe(423);
+      expect(second.code).toBe(API_ERROR_CODES.locked);
+      expect(second.jobId).toBeNull();
+      expect(await helpers.getActiveRestoreStatus({ raw: true })).toMatchObject({
+        state: 'queued',
+        jobId: first.jobId,
+      });
+    } finally {
+      backupRestoreWorker.resume();
+      // Drain even an unexpectedly accepted second job before test teardown.
+      for (const jobId of acceptedJobIds) {
+        expect((await helpers.waitForRestore({ jobId })).status).toBe('completed');
+      }
+    }
+  });
 
   // The user-scoped status endpoint (no job id) any device polls on boot to learn a
   // restore is in flight and, after it lands, to wipe caches + reload once.
