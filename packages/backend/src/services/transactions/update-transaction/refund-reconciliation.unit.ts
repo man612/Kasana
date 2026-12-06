@@ -1,3 +1,4 @@
+import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { Money } from '@common/types/money';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type RefundTransactions from '@models/refund-transactions.model';
@@ -15,7 +16,21 @@ jest.mock('@services/tx-refunds', () => ({
 const getRefunds = jest.mocked(refundsService.getRefundsForTransactionById);
 const removeLink = jest.mocked(refundsService.removeRefundLink);
 const createLink = jest.mocked(refundsService.createSingleRefund);
-const identity = { id: 'edited-tx', userId: 7 };
+const identity = { id: generateRandomRecordId(), userId: 7 };
+const ids = {
+  a: generateRandomRecordId(),
+  b: generateRandomRecordId(),
+  c: generateRandomRecordId(),
+  kept: generateRandomRecordId(),
+  reset: generateRandomRecordId(),
+  zero: generateRandomRecordId(),
+  removed: generateRandomRecordId(),
+  newRefund: generateRandomRecordId(),
+  splitA: generateRandomRecordId(),
+  splitB: generateRandomRecordId(),
+  oldSplit: generateRandomRecordId(),
+  newSplit: generateRandomRecordId(),
+};
 type RefundFields = Pick<UpdateTransactionParams, 'refundedByTxIds' | 'refundsTargets'>;
 
 const existingLink = (fields: Pick<RefundTransactions, 'originalTxId' | 'refundTxId' | 'splitId' | 'amount'>) =>
@@ -52,14 +67,18 @@ describe('refund reconciliation write phases', () => {
     'unlinks all touching rows for explicit null (%j)',
     async (fields) => {
       getRefunds.mockResolvedValue([
-        existingLink({ originalTxId: identity.id, refundTxId: 'a', splitId: null, amount: null }),
+        existingLink({ originalTxId: identity.id, refundTxId: ids.a, splitId: null, amount: null }),
         existingLink({ originalTxId: null, refundTxId: identity.id, splitId: null, amount: null }),
       ]);
       expect(await prepare(fields)).toEqual({ kind: 'clear' });
       expect(getRefunds).toHaveBeenCalledTimes(1);
       expect(getRefunds).toHaveBeenCalledWith({ userId: identity.userId, transactionId: identity.id });
       expect(removeLink).toHaveBeenCalledTimes(2);
-      expect(removeLink).toHaveBeenCalledWith({ originalTxId: identity.id, refundTxId: 'a', userId: identity.userId });
+      expect(removeLink).toHaveBeenCalledWith({
+        originalTxId: identity.id,
+        refundTxId: ids.a,
+        userId: identity.userId,
+      });
       expect(removeLink).toHaveBeenCalledWith({ originalTxId: null, refundTxId: identity.id, userId: identity.userId });
       expect(createLink).not.toHaveBeenCalled();
     },
@@ -69,17 +88,17 @@ describe('refund reconciliation write phases', () => {
     const share = Money.fromDecimal('125.01');
     const zero = Money.zero();
     getRefunds.mockResolvedValue([
-      existingLink({ originalTxId: identity.id, refundTxId: 'kept', splitId: 'split-a', amount: share }),
-      existingLink({ originalTxId: identity.id, refundTxId: 'reset', splitId: 'split-b', amount: share }),
-      existingLink({ originalTxId: identity.id, refundTxId: 'zero', splitId: null, amount: share }),
-      existingLink({ originalTxId: identity.id, refundTxId: 'removed', splitId: null, amount: null }),
+      existingLink({ originalTxId: identity.id, refundTxId: ids.kept, splitId: ids.splitA, amount: share }),
+      existingLink({ originalTxId: identity.id, refundTxId: ids.reset, splitId: ids.splitB, amount: share }),
+      existingLink({ originalTxId: identity.id, refundTxId: ids.zero, splitId: null, amount: share }),
+      existingLink({ originalTxId: identity.id, refundTxId: ids.removed, splitId: null, amount: null }),
     ]);
     const result = await prepare({
       refundedByTxIds: [
-        { txId: 'kept' },
-        { txId: 'reset', amount: null },
-        { txId: 'zero', amount: zero },
-        { txId: 'new' },
+        { txId: ids.kept },
+        { txId: ids.reset, amount: null },
+        { txId: ids.zero, amount: zero },
+        { txId: ids.newRefund },
       ],
     });
 
@@ -87,10 +106,28 @@ describe('refund reconciliation write phases', () => {
       kind: 'replace',
       direction: 'original',
       links: [
-        { originalTxId: identity.id, refundTxId: 'kept', userId: identity.userId, splitId: 'split-a', amount: share },
-        { originalTxId: identity.id, refundTxId: 'reset', userId: identity.userId, splitId: 'split-b', amount: null },
-        { originalTxId: identity.id, refundTxId: 'zero', userId: identity.userId, splitId: undefined, amount: zero },
-        { originalTxId: identity.id, refundTxId: 'new', userId: identity.userId, splitId: undefined, amount: null },
+        {
+          originalTxId: identity.id,
+          refundTxId: ids.kept,
+          userId: identity.userId,
+          splitId: ids.splitA,
+          amount: share,
+        },
+        {
+          originalTxId: identity.id,
+          refundTxId: ids.reset,
+          userId: identity.userId,
+          splitId: ids.splitB,
+          amount: null,
+        },
+        { originalTxId: identity.id, refundTxId: ids.zero, userId: identity.userId, splitId: undefined, amount: zero },
+        {
+          originalTxId: identity.id,
+          refundTxId: ids.newRefund,
+          userId: identity.userId,
+          splitId: undefined,
+          amount: null,
+        },
       ],
     });
     expect(removeLink).toHaveBeenCalledTimes(4);
@@ -104,17 +141,17 @@ describe('refund reconciliation write phases', () => {
     const zero = Money.zero();
     getRefunds.mockResolvedValue([
       existingLink({
-        originalTxId: 'a',
+        originalTxId: ids.a,
         refundTxId: identity.id,
-        splitId: 'old-split',
+        splitId: ids.oldSplit,
         amount: Money.fromDecimal('50.01'),
       }),
     ]);
     const result = await prepare({
       refundsTargets: [
-        { txId: 'a' },
-        { txId: 'b', splitId: null, amount: null },
-        { txId: 'c', splitId: 'new-split', amount: zero },
+        { txId: ids.a },
+        { txId: ids.b, splitId: null, amount: null },
+        { txId: ids.c, splitId: ids.newSplit, amount: zero },
       ],
     });
 
@@ -122,12 +159,18 @@ describe('refund reconciliation write phases', () => {
       kind: 'replace',
       direction: 'refund',
       links: [
-        { originalTxId: 'a', refundTxId: identity.id, userId: identity.userId, splitId: undefined, amount: undefined },
-        { originalTxId: 'b', refundTxId: identity.id, userId: identity.userId, splitId: undefined, amount: null },
-        { originalTxId: 'c', refundTxId: identity.id, userId: identity.userId, splitId: 'new-split', amount: zero },
+        {
+          originalTxId: ids.a,
+          refundTxId: identity.id,
+          userId: identity.userId,
+          splitId: undefined,
+          amount: undefined,
+        },
+        { originalTxId: ids.b, refundTxId: identity.id, userId: identity.userId, splitId: undefined, amount: null },
+        { originalTxId: ids.c, refundTxId: identity.id, userId: identity.userId, splitId: ids.newSplit, amount: zero },
       ],
     });
-    expect(removeLink).toHaveBeenCalledWith({ originalTxId: 'a', refundTxId: identity.id, userId: identity.userId });
+    expect(removeLink).toHaveBeenCalledWith({ originalTxId: ids.a, refundTxId: identity.id, userId: identity.userId });
     expect(createLink).not.toHaveBeenCalled();
     if (result.kind !== 'replace') throw new Error('expected replacement');
     expect(result.links[2]!.amount).toBe(zero);
@@ -136,9 +179,9 @@ describe('refund reconciliation write phases', () => {
   it('does not start the next link before the prior link settles, and propagates the original failure', async () => {
     const result = await prepare({
       refundsTargets: [
-        { txId: 'a', amount: Money.fromDecimal(10) },
-        { txId: 'b', amount: Money.fromDecimal(20) },
-        { txId: 'c', amount: Money.fromDecimal(30) },
+        { txId: ids.a, amount: Money.fromDecimal(10) },
+        { txId: ids.b, amount: Money.fromDecimal(20) },
+        { txId: ids.c, amount: Money.fromDecimal(30) },
       ],
     });
     if (result.kind !== 'replace') throw new Error('expected replacement');
@@ -158,11 +201,11 @@ describe('refund reconciliation write phases', () => {
 
   it('propagates an unlink failure before a replacement is returned', async () => {
     getRefunds.mockResolvedValue([
-      existingLink({ originalTxId: identity.id, refundTxId: 'a', splitId: null, amount: null }),
+      existingLink({ originalTxId: identity.id, refundTxId: ids.a, splitId: null, amount: null }),
     ]);
     const failure = new Error('synthetic unlink failure');
     removeLink.mockRejectedValueOnce(failure);
-    await expect(prepare({ refundedByTxIds: [{ txId: 'b' }] })).rejects.toBe(failure);
+    await expect(prepare({ refundedByTxIds: [{ txId: ids.b }] })).rejects.toBe(failure);
     expect(createLink).not.toHaveBeenCalled();
   });
 });

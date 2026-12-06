@@ -1,4 +1,11 @@
-import { type RecordId, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
+import {
+  API_ERROR_CODES,
+  API_RESPONSE_STATUS,
+  type RecordId,
+  TRANSACTION_TRANSFER_NATURE,
+  TRANSACTION_TYPES,
+  type TransactionModel,
+} from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
@@ -329,7 +336,7 @@ describe('Partial refund links', () => {
 
   describe('PUT /transactions/:id refund write phases', () => {
     it.each(['original', 'refund'] as const)(
-      'links against the updated amount and preserves existing links on an empty array (%s)',
+      'links against the updated amount and preserves links across direction-specific HTTP edits (%s)',
       async (direction) => {
         const account = await helpers.createAccount({ raw: true });
         const purchase = await createTx({
@@ -365,12 +372,49 @@ describe('Partial refund links', () => {
           Number(account.currentBalance),
         );
 
-        // [] deliberately differs from null at this boundary. Even the link
-        // row identity must survive; a remove/recreate would change its id.
-        const empty = direction === 'original' ? { refundedByTxIds: [] } : { refundsTargets: [] };
+        // The existing HTTP schema accepts [] only in the original direction.
+        // The refund-direction service still treats [] as a no-op, but HTTP
+        // rejects it before the controller can mutate anything.
+        if (direction === 'refund') {
+          const purchaseBefore = await getTx({ id: purchase.id });
+          const refundBefore = await getTx({ id: refund.id });
+          const rejected = await helpers.makeRequest({
+            method: 'put',
+            url: `/transactions/${edited.id}`,
+            payload: { note: 'Rejected refund metadata edit', refundsTargets: [] },
+          });
+          expect(rejected.statusCode).toBe(ERROR_CODES.ValidationError);
+          expect(rejected.body).toMatchObject({
+            status: API_RESPONSE_STATUS.error,
+            response: {
+              code: API_ERROR_CODES.validationError,
+              message: expect.stringContaining('body.refundsTargets:'),
+              validationErrors: [
+                {
+                  code: 'too_small',
+                  origin: 'array',
+                  minimum: 1,
+                  path: ['body', 'refundsTargets'],
+                },
+              ],
+            },
+          });
+          expect(await getTx({ id: purchase.id })).toEqual(purchaseBefore);
+          expect(await getTx({ id: refund.id })).toEqual(refundBefore);
+          expect(await helpers.getRefundsForTransaction({ transactionId: edited.id, raw: true })).toEqual(links);
+          expect(Number((await helpers.getAccount({ id: account.id, raw: true })).currentBalance)).toBe(
+            Number(account.currentBalance),
+          );
+        }
+
+        // Preserve the link identity, not just its amount: a remove/recreate
+        // would change its id. Refund-side metadata must omit the target field.
         const metadataEdit = await helpers.updateTransaction({
           id: edited.id,
-          payload: { note: 'Keep the existing refund link', ...empty },
+          payload: {
+            note: 'Keep the existing refund link',
+            ...(direction === 'original' ? { refundedByTxIds: [] } : {}),
+          },
         });
         expect(metadataEdit.statusCode).toBe(200);
         expect(await getTx({ id: edited.id })).toMatchObject({
