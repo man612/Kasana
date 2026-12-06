@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type SubscriptionDetail, updateSubscription } from '@/api/subscriptions';
+import type { SubscriptionDetail } from '@/api/subscriptions';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { isConnectedAccount } from '@/components/dialogs/manage-transaction/helpers';
 import AccountSelectField from '@/components/fields/account-select-field.vue';
@@ -7,14 +7,14 @@ import Button from '@/components/lib/ui/button/Button.vue';
 import { Callout } from '@/components/lib/ui/callout';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subscriptions';
-import { ApiErrorResponseError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_CATEGORIES, type AccountModel, type SubscriptionMatchingRule } from '@bt/shared/types';
-import { useMutation } from '@tanstack/vue-query';
 import { HandCoinsIcon, SearchCheckIcon, ZapIcon } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 import {
   AUTOMATION_MODES,
@@ -109,20 +109,13 @@ const effectiveRulesCount = computed(() => filterEmptyMatchingRules({ rules: rul
 /** A match with no usable rule would save as an identical payload to manual mode. */
 const isMatchWithoutRules = computed(() => mode.value === AUTOMATION_MODES.match && effectiveRulesCount.value === 0);
 
-const { mutate, isPending } = useMutation({
-  mutationFn: (payload: Parameters<typeof updateSubscription>[0]['payload']) =>
-    updateSubscription({ id: props.subscription.id, payload }),
-  onSuccess: () => {
-    invalidateSubscriptionQueries();
-    addSuccessNotification(t('planned.subscriptions.updateSuccess'));
-    open.value = false;
-  },
-  onError: (err) => {
-    formError.value =
-      err instanceof ApiErrorResponseError
-        ? (err.data.message ?? t('planned.subscriptions.updateError'))
-        : t('planned.subscriptions.updateError');
-  },
+const { mutate, isPending } = useSubscriptionEditorMutation({
+  subscriptionId: computed(() => props.subscription.id),
+  open,
+  formError,
+  invalidateSubscriptionQueries,
+  addSuccessNotification,
+  t,
 });
 
 const isSaveDisabled = computed(
@@ -135,7 +128,7 @@ const isSaveDisabled = computed(
 );
 
 const handleSubmit = () => {
-  formError.value = null;
+  if (isSaveDisabled.value) return;
   mutate(buildAutomationPayload({ mode: mode.value, rules: rules.value, accountId: accountId.value }));
 };
 </script>

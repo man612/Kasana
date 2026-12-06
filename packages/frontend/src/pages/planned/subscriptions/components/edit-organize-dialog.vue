@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type SubscriptionDetail, updateSubscription } from '@/api/subscriptions';
+import type { SubscriptionDetail } from '@/api/subscriptions';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import CategorySelectField from '@/components/fields/category-select-field.vue';
 import PayeeSelectField from '@/components/fields/payee-select-field.vue';
@@ -9,15 +9,15 @@ import Button from '@/components/lib/ui/button/Button.vue';
 import { Callout } from '@/components/lib/ui/callout';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subscriptions';
-import { ApiErrorResponseError } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { useTagsStore } from '@/stores/tags';
 import type { RecordId } from '@bt/shared/types';
-import { useMutation } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
 const open = defineModel<boolean>('open', { default: false });
@@ -69,28 +69,21 @@ const selectedCategory = computed(() => {
   return findCategory(formattedCategories.value);
 });
 
-const { mutate, isPending } = useMutation({
-  mutationFn: (payload: Parameters<typeof updateSubscription>[0]['payload']) =>
-    updateSubscription({ id: props.subscription.id, payload }),
-  onSuccess: () => {
-    invalidateSubscriptionQueries();
-    addSuccessNotification(t('planned.subscriptions.updateSuccess'));
-    open.value = false;
-  },
-  onError: (err) => {
-    formError.value =
-      err instanceof ApiErrorResponseError
-        ? (err.data.message ?? t('planned.subscriptions.updateError'))
-        : t('planned.subscriptions.updateError');
-  },
+const { mutate, isPending } = useSubscriptionEditorMutation({
+  subscriptionId: computed(() => props.subscription.id),
+  open,
+  formError,
+  invalidateSubscriptionQueries,
+  addSuccessNotification,
+  t,
 });
 
 const handleSubmit = () => {
-  formError.value = null;
+  if (isPending.value) return;
   mutate({
     categoryId: (form.value.categoryId || null) as RecordId | null,
     payeeId: (form.value.payeeId || null) as RecordId | null,
-    tagIds: form.value.tagIds as RecordId[],
+    tagIds: [...form.value.tagIds] as RecordId[],
     notes: form.value.notes || null,
   });
 };

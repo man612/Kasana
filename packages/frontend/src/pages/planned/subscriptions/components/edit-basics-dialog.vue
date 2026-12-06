@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type SubscriptionDetail, updateSubscription } from '@/api/subscriptions';
+import type { SubscriptionDetail, updateSubscription } from '@/api/subscriptions';
 import {
   type LogoSelection,
   logoSelectionKey,
@@ -19,14 +19,14 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidateSubscriptionQueries, useResetSubscriptionLogo } from '@/composable/data-queries/subscriptions';
 import { useFormValidation } from '@/composable/form-validator';
 import { useFormatCurrency } from '@/composable/formatters';
-import { ApiErrorResponseError } from '@/js/errors';
 import { helpers, required } from '@/js/helpers/validators';
 import { SUBSCRIPTION_TYPES, TRANSACTION_TYPES } from '@bt/shared/types';
-import { useMutation } from '@tanstack/vue-query';
 import { format, parseISO } from 'date-fns';
 import { ArrowDownIcon, ArrowUpIcon, CreditCardIcon, ReceiptIcon, RepeatIcon } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
 const open = defineModel<boolean>('open', { default: false });
@@ -169,20 +169,13 @@ const { isFormValid, isFormValidQuiet, getFieldErrorMessage, touchField } = useF
   computed(() => ({ form: validationRules.value })),
 );
 
-const { mutate, isPending } = useMutation({
-  mutationFn: (payload: Parameters<typeof updateSubscription>[0]['payload']) =>
-    updateSubscription({ id: props.subscription.id, payload }),
-  onSuccess: () => {
-    invalidateSubscriptionQueries();
-    addSuccessNotification(t('planned.subscriptions.updateSuccess'));
-    open.value = false;
-  },
-  onError: (err) => {
-    formError.value =
-      err instanceof ApiErrorResponseError
-        ? (err.data.message ?? t('planned.subscriptions.updateError'))
-        : t('planned.subscriptions.updateError');
-  },
+const { mutate, isPending } = useSubscriptionEditorMutation({
+  subscriptionId: computed(() => props.subscription.id),
+  open,
+  formError,
+  invalidateSubscriptionQueries,
+  addSuccessNotification,
+  t,
 });
 
 const canSave = computed(() => {
@@ -196,7 +189,7 @@ const canSave = computed(() => {
 
 const toIsoDate = ({ date }: { date: Date }) => format(date, 'yyyy-MM-dd');
 
-const handleSubmit = async () => {
+const handleSubmit = () => {
   if (!canSave.value || !isFormValid()) return;
   formError.value = null;
 
@@ -207,32 +200,35 @@ const handleSubmit = async () => {
   // pin the logo off forever. It runs first so a failure aborts the save.
   const isLogoReset = logoChanged && !form.value.logo;
 
-  if (isLogoReset) {
-    try {
-      await resetLogoMutation.mutateAsync({ id: props.subscription.id });
-    } catch {
-      formError.value = t('planned.subscriptions.updateError');
-      return;
-    }
-  }
-
   const storedDueDate = props.subscription.dueDate;
 
-  mutate({
-    name: form.value.name,
-    type: form.value.type,
-    expectedAmount: form.value.expectedAmount || null,
-    expectedCurrencyCode: form.value.expectedAmount ? form.value.expectedCurrencyCode || null : null,
-    // A payload switching to installment is rejected without a full schedule, so
-    // the stored values ride along when the inline fields stay hidden.
-    ...(isInstallment.value
-      ? {
-          dueDate: form.value.dueDate ? toIsoDate({ date: form.value.dueDate }) : storedDueDate,
-          maxOccurrences: form.value.maxOccurrences ?? props.subscription.maxOccurrences,
+  mutate(
+    {
+      name: form.value.name,
+      type: form.value.type,
+      expectedAmount: form.value.expectedAmount || null,
+      expectedCurrencyCode: form.value.expectedAmount ? form.value.expectedCurrencyCode || null : null,
+      // A payload switching to installment is rejected without a full schedule, so
+      // the stored values ride along when the inline fields stay hidden.
+      ...(isInstallment.value
+        ? {
+            dueDate: form.value.dueDate ? toIsoDate({ date: form.value.dueDate }) : storedDueDate,
+            maxOccurrences: form.value.maxOccurrences ?? props.subscription.maxOccurrences,
+          }
+        : {}),
+      ...(logoChanged && !isLogoReset ? toLogoPayload({ selection: form.value.logo }) : {}),
+    } as Parameters<typeof updateSubscription>[0]['payload'],
+    isLogoReset
+      ? async (id) => {
+          try {
+            await resetLogoMutation.mutateAsync({ id });
+          } catch {
+            // Keep the existing generic editor error for a reset failure.
+            throw new Error('Subscription logo reset failed');
+          }
         }
-      : {}),
-    ...(logoChanged && !isLogoReset ? toLogoPayload({ selection: form.value.logo }) : {}),
-  } as Parameters<typeof updateSubscription>[0]['payload']);
+      : undefined,
+  );
 };
 </script>
 
