@@ -1,12 +1,18 @@
+import { SECURITY_PROVIDER } from '@bt/shared/types/investments';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import ExchangeRates from '@models/exchange-rates.model';
 import Securities from '@models/investments/securities.model';
 import SecurityPricing from '@models/investments/security-pricing.model';
+import { withTransaction } from '@services/common/with-transaction';
 import { exchangeRateProviderRegistry } from '@services/exchange-rates/providers';
+import { addSecurityFromSearch } from '@services/investments/securities/add-from-search.service';
+import { rememberSearchResults } from '@services/investments/securities/verified-search-cache';
 import * as helpers from '@tests/helpers';
 import { startOfDay } from 'date-fns';
 import { Op } from 'sequelize';
+
+import { bulkUploadSecurityPrices } from './bulk-upload-prices.service';
 
 const day = (date: Date) => date.toISOString().split('T')[0]!;
 
@@ -466,6 +472,139 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       const rows = await SecurityPricing.findAll({ where: { securityId: security!.id } });
       expect(rows).toHaveLength(1);
       expect(Number(rows[0]!.priceClose)).toBe(prices[winner]);
+    });
+
+    it.each([
+      { override: false, crossProvider: false },
+      { override: true, crossProvider: false },
+      { override: false, crossProvider: true },
+    ])(
+      'resolves concurrent first uploads to one security (override=$override, crossProvider=$crossProvider)',
+      async ({ override, crossProvider }) => {
+        const searchResult = await helpers.searchSecurityViaFmp({
+          symbol: 'TESTFIRSTUPLOAD',
+          name: 'Concurrent First Upload',
+          currencyCode: 'USD',
+        });
+        const other = crossProvider
+          ? { ...searchResult, providerName: SECURITY_PROVIDER.yahoo, providerSymbol: 'TESTFIRSTUPLOAD.Y' }
+          : searchResult;
+        // Synthetic verified search copy, not an untrusted request or live provider call.
+        if (crossProvider) await rememberSearchResults({ results: [other] });
+
+        const identity = { symbol: searchResult.symbol, currencyCode: 'USD' };
+        expect(await Securities.count({ where: identity })).toBe(0);
+        const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+        const date = day(new Date(info.newestDate));
+        const prices = [100, 200];
+        const responses = await Promise.all(
+          [searchResult, other].map((result, i) =>
+            helpers.bulkUploadSecurityPrices({
+              payload: { searchResult: result, override, prices: [{ date, price: prices[i]!, currency: 'USD' }] },
+              raw: true,
+            }),
+          ),
+        );
+
+        expect(responses.map(({ summary }) => summary.inserted).sort()).toEqual([0, 1]);
+        expect(responses.map(({ summary }) => summary.duplicates).sort()).toEqual([0, 1]);
+        expect(responses.every(({ summary }) => summary.filtered === 0)).toBe(true);
+        const securities = await Securities.findAll({ where: identity });
+        expect(securities).toHaveLength(1);
+        expect([searchResult.providerName, other.providerName]).toContain(securities[0]!.providerName);
+        const rows = await SecurityPricing.findAll({ where: { securityId: securities[0]!.id } });
+        expect(rows).toHaveLength(1);
+        expect(rows[0]!.date.toISOString()).toBe(`${date}T00:00:00.000Z`);
+        const winner = responses.findIndex(({ summary }) => (override ? summary.duplicates : summary.inserted) === 1);
+        expect(rows[0]!.priceClose.toDecimalString(10)).toBe(prices[winner]!.toFixed(10));
+        expect(rows[0]!.source).toBe('manual-upload');
+      },
+    );
+
+    it('releases the first-creation lock on rollback and permits a verified upload retry', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTCREATEROLLBACK',
+        name: 'First Creation Rollback',
+        currencyCode: 'USD',
+      });
+      const identity = { symbol: searchResult.symbol, currencyCode: 'USD' };
+      const failure = new Error('synthetic outer transaction failure');
+      let rolledBackId: string | undefined;
+      await expect(
+        withTransaction(async () => {
+          const { security } = await addSecurityFromSearch({ searchResult, skipPriceFetch: true });
+          rolledBackId = security.id;
+          expect(await Securities.count({ where: identity })).toBe(1);
+          throw failure;
+        })(),
+      ).rejects.toBe(failure);
+      expect(rolledBackId).toBeDefined();
+      expect(await Securities.count({ where: identity })).toBe(0);
+
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const response = await helpers.bulkUploadSecurityPrices({
+        payload: { searchResult, prices: [{ date, price: 125.25, currency: 'USD' }] },
+        raw: true,
+      });
+      expect(response.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+      const securities = await Securities.findAll({ where: identity });
+      expect(securities).toHaveLength(1);
+      expect(securities[0]!.id).not.toBe(rolledBackId);
+      const rows = await SecurityPricing.findAll({ where: { securityId: securities[0]!.id } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.priceClose.toDecimalString(10)).toBe('125.2500000000');
+    });
+
+    it.each([false, true])('preserves the existing price-write failure boundary (override=%s)', async (override) => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTPRICEWRITEFAIL',
+        name: 'Price Write Failure',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const initialDate = day(new Date(info.newestDate));
+      const nextDates = [1, 2].map((offset) => new Date(new Date(initialDate).getTime() + offset * 86400000));
+      try {
+        for (const date of nextDates) await helpers.seedUsdExchangeRates({ date, ratesPerUsd: { EUR: 1 } });
+        const initial = await helpers.bulkUploadSecurityPrices({
+          payload: { searchResult, prices: [{ date: initialDate, price: 50, currency: 'USD' }] },
+          raw: true,
+        });
+        expect(initial.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+        const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+        expect(security).not.toBeNull();
+        const original = await SecurityPricing.findOne({ where: { securityId: security!.id } });
+        expect(original).not.toBeNull();
+
+        // Direct service invocation deliberately reaches the real DECIMAL constraint.
+        // HTTP overflow rejection is already covered separately; no live data is used.
+        await expect(
+          bulkUploadSecurityPrices({
+            searchResult,
+            override,
+            prices: [
+              { date: day(nextDates[0]!), price: 75.25, currency: 'USD' },
+              { date: day(nextDates[1]!), price: 1e10, currency: 'USD' },
+            ],
+          }),
+        ).rejects.toMatchObject({ parent: { code: '22003' } });
+
+        const rows = await SecurityPricing.findAll({
+          where: { securityId: security!.id },
+          order: [['date', 'ASC']],
+        });
+        expect(rows[0]!.id).toBe(original!.id);
+        expect(rows[0]!.createdAt).toEqual(original!.createdAt);
+        expect(rows[0]!.updatedAt).toEqual(original!.updatedAt);
+        expect(rows.map((row) => ({ date: day(row.date), price: row.priceClose.toDecimalString(10) }))).toEqual([
+          { date: initialDate, price: '50.0000000000' },
+          ...(override ? [{ date: day(nextDates[0]!), price: '75.2500000000' }] : []),
+        ]);
+        expect(await Securities.count({ where: { providerSymbol: searchResult.providerSymbol } })).toBe(1);
+      } finally {
+        await helpers.clearExchangeRatesForDates({ dates: nextDates });
+      }
     });
 
     it('should override duplicates when override is true', async () => {
