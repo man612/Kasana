@@ -1261,3 +1261,31 @@ Retire bank-accounts-sync.ts and its seven provider scheduler-specific cases as 
 P003F released by owner/Apollo to sole integrator; Library raw patch FIN-G5.2-P003F.patch materialized, 3029 ASCII bytes; SHA256 7e4d201bb9cf72e5e01ba491172ac8e5fc607d5b35d4698f27fd7a7ae7bd666e verified in container. Exact preimage 39e23eefa540ead73a308d4f78d385965a232384, exact Git postimage 3ae1714b607a75312104323a2e3e7349c50725db independently returned by create_blob. Only packages/frontend/e2e/tests/kasana/transaction-sheet-motion.spec.ts changed by P003F; two discard/cancel keyboard focus scenarios at 320px, both motion settings. Supplied local Chromium 6/6 is not remote acceptance. No other G5.2 work or P002.
 
 No local checkout/dependency tree, Docker/Postgres/Redis executables unavailable. Actual Knip, empty-install migration/Sequelize/login/manual/import/undo verification and current advisory re-scan NOT RUN locally; do not infer success. Registry, routes/callbacks, workers, outbound/config/UI, provider-specific package/lock and backup/restore source remain open. Full exact CI required; fresh-install proof and post-retirement advisory audit remain separate acceptance evidence. No merge, deploy, hosted reset, costs, gate weakening or frozen-ref edits.
+
+### G4.3 / G2.2c — Akahu retirement candidate (7 December 2026)
+
+Baseline: #154 `9430417f34dadba6a41359d343fc6b645bad699a`, Actions
+47710005033 (20/20), Docs 47710005007 (PASS), frozen #153 unchanged.
+Remove Akahu startup registration, provider implementation/client, provider-only
+test helpers and mocks, connector UI and credential-specific UI/payload.
+Unconditional backend retirement policy rejects direct connect and registry
+lookup, including worker callers; stale discovery is filtered in the add
+dialog. No schema, shared account type, shared money, auth or required-check
+changes. Shared identifiers/metadata remain until whole graph reconciliation.
+
+The 26 Akahu flow cases and one Akahu credential-shape frontend case are
+OWNER_SCOPE_REMOVED (provider-specific, not PASS). Keep existing common
+transaction-sync, planned matching, connection ownership, unlink/link balance
+reconciliation, and manual transaction tests. The existing
+`link-balance-reconciliation.e2e.ts` covers forward-only manual history,
+deduplication and unlink/relink; `merge-on-sync.e2e.ts` covers shared
+planned matching and duplicate IDs. New retirement E2E cases cover both
+hosting modes, registry rejection, direct HTTP/no outbound/no connection,
+and manual account/transaction persistence.
+
+This is a staged candidate, not full provider retirement. No local npm/Knip
+or isolated fresh database run (remote desktop offline); exact cumulative
+CI pending. Remaining provider registration, direct Enable Banking routes,
+queues, UI/config, shared type and package/lockfile references require
+separate source graph reconciliation. Lunch Flow legacy registration is
+unchanged, not approved for use. No closure, merge, deploy, or reset.

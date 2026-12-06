@@ -129,11 +129,6 @@
           @connected="handleProviderConnected"
           @cancel="handleCancel"
         />
-        <AkahuConnector
-          v-else-if="selectedProviderType === BANK_PROVIDER_TYPE.AKAHU"
-          @connected="handleProviderConnected"
-          @cancel="handleCancel"
-        />
       </template>
     </PlanRestricted>
   </ResponsiveDialog>
@@ -162,7 +157,6 @@ import { ChevronRightIcon, InfoIcon } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import AkahuConnector from './akahu-connector.vue';
 import EnableBankingConnector from './enable-banking-connector.vue';
 import LunchFlowConnector from './lunchflow-connector.vue';
 import MonobankConnector from './monobank-connector.vue';
@@ -202,7 +196,9 @@ const sortedProviders = computed(() => {
     const index = PROVIDER_DISPLAY_ORDER.indexOf(type);
     return index === -1 ? PROVIDER_DISPLAY_ORDER.length : index;
   };
-  return [...props.providers].sort((a, b) => orderIndex(a.type) - orderIndex(b.type));
+  return props.providers
+    .filter((provider) => provider.type !== BANK_PROVIDER_TYPE.AKAHU)
+    .sort((a, b) => orderIndex(a.type) - orderIndex(b.type));
 });
 
 const MAX_VISIBLE_FLAGS = 3;
@@ -243,6 +239,7 @@ const difficultyDotClass = (difficulty: DifficultyType) =>
   cn('size-1.5 rounded-full', DIFFICULTY_DOT_COLOR[difficulty]);
 
 const handleSelectProvider = (providerType: string) => {
+  if (providerType === BANK_PROVIDER_TYPE.AKAHU) return;
   selectedProviderType.value = providerType;
   currentStep.value = 'connect-provider';
   trackAnalyticsEvent({
