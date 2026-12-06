@@ -32,6 +32,11 @@ export function useBalanceTrendMiniAnimation({
     };
     miniFrame = requestAnimationFrame(renderMiniFrame);
   });
+  watch(motion, (preference) => {
+    if (preference !== 'reduce') return;
+    cancelAnimationFrame(miniFrame);
+    miniAnimation.value = undefined;
+  });
   onBeforeUnmount(() => cancelAnimationFrame(miniFrame));
 
   return { miniAnimation };

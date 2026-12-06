@@ -9,9 +9,9 @@ import { withTransaction } from '@services/common/with-transaction';
 
 import { covers, toRange } from './date-ranges';
 import { findLine, findPlan } from './find-plan';
-import { isEmptyAssignment } from './fold/resolve-assigned';
 import { getPeriodView } from './get-period-view';
 import { ensureCurrentPeriods } from './periods/ensure-periods';
+import { writeAssignment } from './write-assignment';
 
 /** `scope` only affects `amount`: a baseline runs on, an override is one period. */
 interface SetAssignmentParams extends SetBudgetPlanAssignmentPayload {
@@ -63,13 +63,7 @@ const setAssignmentImpl = async ({
 
   if (carryPolicy !== undefined) next.carryPolicy = carryPolicy;
 
-  // The row CHECK is not deferrable, so the final state decides between a
-  // delete and an upsert; "upsert, then delete" would fail.
-  const empty = isEmptyAssignment(next);
-
-  if (existing && empty) await existing.destroy();
-  else if (existing) await existing.update(next);
-  else if (!empty) await BudgetAssignments.create({ periodId, lineId, ...next });
+  await writeAssignment({ lineId, periodId, existing, values: next });
 
   return getPeriodView({ userId, planId, periodId });
 };

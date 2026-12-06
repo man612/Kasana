@@ -1,0 +1,100 @@
+import { onScopeDispose } from 'vue';
+
+const SPIKE_TAP_MOVE_LIMIT = 10;
+const TOUCH_TOOLTIP_LINGER_MS = 320;
+
+/** Pointer arbitration and frame/timer lifecycle. The caller owns geometry,
+ * tooltip contents, selected point, D3 hover guides and rendering. */
+export function useBalanceTrendInteraction({
+  hidePoint,
+  render,
+}: {
+  hidePoint: (options?: { preserveSelection?: boolean }) => void;
+  render: () => void;
+}) {
+  let chartPointer: { id: number; x: number; y: number } | null = null;
+  let ignoreChartClick = false;
+  let chartTooltipTimer: ReturnType<typeof setTimeout> | undefined;
+  let chartRenderFrame: number | undefined;
+  let chartHoverFrame: number | undefined;
+  let disposed = false;
+
+  const stopTooltipTimer = () => {
+    clearTimeout(chartTooltipTimer);
+    chartTooltipTimer = undefined;
+  };
+  const cancelHover = () => {
+    if (chartHoverFrame !== undefined) cancelAnimationFrame(chartHoverFrame);
+    chartHoverFrame = undefined;
+  };
+  const finishTooltipPointer = (event: PointerEvent) => {
+    if (!event.isPrimary || event.pointerType === 'mouse') return;
+    stopTooltipTimer();
+    chartTooltipTimer = setTimeout(() => hidePoint(), TOUCH_TOOLTIP_LINGER_MS);
+  };
+  const leaveChart = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') {
+      hidePoint({ preserveSelection: true });
+    } else if (chartTooltipTimer === undefined) {
+      finishTooltipPointer(event);
+    }
+  };
+  const rememberChartPointer = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    chartPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    ignoreChartClick = false;
+  };
+  const finishChartPointer = (event: PointerEvent) => {
+    if (chartPointer?.id !== event.pointerId) return;
+    finishTooltipPointer(event);
+    // A drag may start on an enlarged spike hit target. Only taps and clicks open it.
+    ignoreChartClick =
+      Math.hypot(event.clientX - chartPointer.x, event.clientY - chartPointer.y) >= SPIKE_TAP_MOVE_LIMIT;
+    chartPointer = null;
+  };
+  const cancelChartPointer = () => {
+    chartPointer = null;
+    hidePoint();
+  };
+  const queuePointInspection = ({ event, inspect }: { event: PointerEvent; inspect: () => void }) => {
+    if (disposed || !event.isPrimary || (event.pointerType !== 'mouse' && !(event.buttons & 1))) return;
+    stopTooltipTimer();
+    cancelHover();
+    chartHoverFrame = requestAnimationFrame(() => {
+      chartHoverFrame = undefined;
+      if (!disposed) inspect();
+    });
+  };
+  const protectChartPan = (event: MouseEvent) => {
+    if (!ignoreChartClick) return;
+    ignoreChartClick = false;
+    event.stopPropagation();
+  };
+  const scheduleChartRender = () => {
+    if (disposed || chartRenderFrame !== undefined) return;
+    chartRenderFrame = requestAnimationFrame(() => {
+      chartRenderFrame = undefined;
+      if (!disposed) render();
+    });
+  };
+  onScopeDispose(() => {
+    disposed = true;
+    stopTooltipTimer();
+    cancelHover();
+    if (chartRenderFrame !== undefined) cancelAnimationFrame(chartRenderFrame);
+    chartRenderFrame = undefined;
+  });
+
+  return {
+    stopTooltipTimer,
+    cancelHover,
+    finishTooltipPointer,
+    leaveChart,
+    rememberChartPointer,
+    finishChartPointer,
+    cancelChartPointer,
+    queuePointInspection,
+    protectChartPan,
+    scheduleChartRender,
+  };
+}

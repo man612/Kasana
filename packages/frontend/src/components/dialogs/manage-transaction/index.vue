@@ -8,6 +8,7 @@ import { createReusableTemplate, useVModel } from '@vueuse/core';
 import { computed, nextTick, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { resolveTransactionDismiss } from './composables/transaction-dialog-close';
 import ManageTransactionDialogContent from './dialog-content.vue';
 import type { TransactionPrefill } from './types';
 
@@ -33,19 +34,22 @@ const contentPrefill = computed(() => nextEntryPrefill.value ?? props.prefill);
 const isDiscardConfirmationOpen = ref(false);
 const hasDirtyForm = () => contentRef.value?.hasUnsavedChanges() === true;
 const isSaving = () => contentRef.value?.isSaving() === true;
+const dismissDecision = () => resolveTransactionDismiss({ isSaving, hasUnsavedChanges: hasDirtyForm });
 const interceptDismiss = (event: Event) => {
-  if (isSaving()) return event.preventDefault();
-  if (!hasDirtyForm()) return;
+  const decision = dismissDecision();
+  if (decision === 'proceed') return;
   event.preventDefault();
-  isDiscardConfirmationOpen.value = true;
+  if (decision === 'confirm') isDiscardConfirmationOpen.value = true;
 };
 const requestOpen = (open: boolean) => {
   if (open) {
     isOpen.value = true;
     return;
   }
-  if (!isOpen.value || isSaving()) return;
-  if (hasDirtyForm()) {
+  if (!isOpen.value) return;
+  const decision = dismissDecision();
+  if (decision === 'blocked') return;
+  if (decision === 'confirm') {
     isDiscardConfirmationOpen.value = true;
     return;
   }

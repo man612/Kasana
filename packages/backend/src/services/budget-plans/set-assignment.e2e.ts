@@ -186,6 +186,34 @@ describe('Budget plan assignment writes', () => {
     expect(await storedRows({ lineId: line.id })).toHaveLength(0);
   });
 
+  it('keeps the row identity for an explicit zero and a policy-only edit, then accepts repeated clears', async () => {
+    const { planId, periods, line } = await setup();
+    const key = { planId, periodId: periods[0]!.id, lineId: line.id };
+    const put = (payload: Parameters<typeof helpers.setBudgetAssignment>[0]['payload']) =>
+      helpers.setBudgetAssignment({ ...key, payload, raw: true });
+    const rows = () => storedRows({ lineId: line.id });
+
+    await put({ scope: 'from_here', amount: 0.01, carryPolicy: 'signed' });
+    const [initial] = await rows();
+    const zero = await put({ scope: 'this_period', amount: 0 });
+    expect(zero.lines[0]).toMatchObject({ assigned: 0, assignedSource: 'override', carryPolicy: 'signed' });
+    const [updated] = await rows();
+    expect(updated!.id).toBe(initial!.id);
+    expect(updated!.baselineAmount?.toCents()).toBe(1);
+    expect(updated!.overrideAmount?.toCents()).toBe(0);
+
+    await put({ scope: 'from_here', amount: null });
+    await put({ scope: 'this_period', amount: null });
+    expect(await rows()).toMatchObject([
+      { id: initial!.id, baselineAmount: null, overrideAmount: null, carryPolicy: 'signed' },
+    ]);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const cleared = await put({ scope: 'this_period', carryPolicy: null });
+      expect(cleared.lines[0]).toMatchObject({ assigned: 0, assignedSource: 'none', carryPolicy: 'none' });
+      expect(await rows()).toHaveLength(0);
+    }
+  });
+
   it('carries a rollover setting into this period and later, and clears it back to the plan default', async () => {
     const { planId, periods, line } = await setup();
 

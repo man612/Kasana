@@ -2,7 +2,7 @@ import { roundCoordinate } from '@/common/utils/coordinates';
 import { isHttpUrl } from '@/common/utils/external-url';
 import { buildMapUrl } from '@/common/utils/map-url';
 import type { useNotificationCenter } from '@/components/notification-center';
-import { computed, ref, type Ref } from 'vue';
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
 import type { useI18n } from 'vue-i18n';
 
 import type { UI_FORM_STRUCT } from '../types';
@@ -23,27 +23,57 @@ export function useTransactionDetails({
   addErrorNotification: ReturnType<typeof useNotificationCenter>['addErrorNotification'];
   addSuccessNotification: ReturnType<typeof useNotificationCenter>['addSuccessNotification'];
 }) {
+  let disposed = false;
+  let pasteVersion = 0;
+  let locationVersion = 0;
+  const isLocating = ref(false);
+  const cancelLocation = () => {
+    locationVersion += 1;
+    isLocating.value = false;
+  };
+  // Invalidate immediately, even if the user changes a value back before the
+  // browser permission prompt resolves. A replaced form is a different draft.
+  watch(
+    [form, () => form.value.externalUrl, isFormFieldsDisabled],
+    () => {
+      pasteVersion += 1;
+    },
+    { flush: 'sync' },
+  );
+  watch([form, () => form.value.latitude, () => form.value.longitude, isFormFieldsDisabled], cancelLocation, {
+    flush: 'sync',
+  });
+  onScopeDispose(() => {
+    disposed = true;
+    pasteVersion += 1;
+    cancelLocation();
+  });
+
   const canUseClipboard = computed(() => typeof navigator !== 'undefined' && Boolean(navigator.clipboard));
   const pasteExternalUrl = async () => {
-    if (isFormFieldsDisabled.value || !navigator.clipboard?.readText) return;
+    if (disposed || isFormFieldsDisabled.value || !navigator.clipboard?.readText) return;
+    const version = ++pasteVersion;
     try {
       const text = (await navigator.clipboard.readText()).trim();
-      if (text) form.value.externalUrl = text;
+      if (!disposed && version === pasteVersion && !isFormFieldsDisabled.value && text) form.value.externalUrl = text;
     } catch {
-      addErrorNotification(t('dialogs.manageTransaction.form.externalUrlClipboardFailed'));
+      if (!disposed && version === pasteVersion) {
+        addErrorNotification(t('dialogs.manageTransaction.form.externalUrlClipboardFailed'));
+      }
     }
   };
   const copyExternalUrl = async () => {
     const value = form.value.externalUrl?.trim();
-    if (!value || !navigator.clipboard?.writeText) return;
+    if (disposed || !value || !navigator.clipboard?.writeText) return;
     try {
       await navigator.clipboard.writeText(value);
-      addSuccessNotification(t('dialogs.manageTransaction.form.externalUrlCopied'));
+      if (!disposed) addSuccessNotification(t('dialogs.manageTransaction.form.externalUrlCopied'));
     } catch {
-      addErrorNotification(t('dialogs.manageTransaction.form.externalUrlClipboardFailed'));
+      if (!disposed) addErrorNotification(t('dialogs.manageTransaction.form.externalUrlClipboardFailed'));
     }
   };
   const clearExternalUrl = () => {
+    pasteVersion += 1;
     form.value.externalUrl = undefined;
   };
   const externalUrlHref = computed(() => {
@@ -56,20 +86,23 @@ export function useTransactionDetails({
     return location ? buildMapUrl(location) : null;
   });
 
-  const isLocating = ref(false);
   const useCurrentLocation = () => {
+    if (disposed || isFormFieldsDisabled.value) return;
     if (!navigator.geolocation) {
       addErrorNotification(t('dialogs.manageTransaction.form.location.unsupported'));
       return;
     }
+    const version = ++locationVersion;
     isLocating.value = true;
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if (disposed || version !== locationVersion || isFormFieldsDisabled.value) return;
         form.value.latitude = roundCoordinate({ value: coords.latitude });
         form.value.longitude = roundCoordinate({ value: coords.longitude });
         isLocating.value = false;
       },
       (error) => {
+        if (disposed || version !== locationVersion || isFormFieldsDisabled.value) return;
         const key = error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable';
         addErrorNotification(t(`dialogs.manageTransaction.form.location.${key}`));
         isLocating.value = false;
@@ -78,6 +111,7 @@ export function useTransactionDetails({
     );
   };
   const clearLocation = () => {
+    cancelLocation();
     form.value.latitude = null;
     form.value.longitude = null;
   };
@@ -100,6 +134,7 @@ export function useTransactionDetails({
     longitude: number;
     label: string | null;
   }) => {
+    cancelLocation();
     const rounded = {
       latitude: roundCoordinate({ value: latitude }),
       longitude: roundCoordinate({ value: longitude }),
