@@ -1231,3 +1231,23 @@ compatibility and legacy queue recovery removed; current-operation
 atomicity, tenant/auth, undo/refund, normal import/export and fresh schema
 remain required. Existing required checks unchanged. No production/reset,
 merge, deploy, cost, P002 or Codex G5.2 scope edits.
+
+### OWNER-FRESH-20261207-FIN — first source retirement slice
+
+Removed the production background scheduler registration/import of the
+hourly bank-account sync cron and the startup Monobank legacy queue recovery
+import/call. No changes to unrelated exchange-rate/subscription jobs or
+their startup. These are actual source-graph cuts, not an environment-only
+test bypass. New required lint-rule suite test checks these entrypoints stay
+absent while retained jobs remain present; equivalent source predicate
+failed on the baseline and passed on the candidate (source-only, not the
+repository Node test runner). Provider registry, manual HTTP/callbacks,
+other provider workers/outbound paths, UI, package/lockfile and product
+backup/restore are not yet retired. Lunch Flow still has legacy registration
+in this candidate; no activation authorized. Do not deploy or treat this
+partial candidate as enforcing the whole policy. Historical #81/#83 remain
+open. Remaining work requires a complete reference graph and mixed-test
+replacement, then actual isolated empty schema/login/manual operations and
+dependency/advisory checks. Both remote devices offline; no complete local
+checkout or dependency installation, no synthetic DB run on this candidate
+yet. Exact cumulative CI required; no test deletion or required-check changes.
