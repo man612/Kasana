@@ -7,6 +7,7 @@ import {
   TRANSACTION_TRANSFER_NATURE,
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
+import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import Accounts from '@models/accounts.model';
@@ -14,6 +15,7 @@ import Balances from '@models/balances.model';
 import TransactionTags from '@models/transaction-tags.model';
 import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
+import { makeRequest } from '@tests/helpers/common';
 import { randomUUID } from 'crypto';
 
 const balanceOf = async ({ id }: { id: string }) =>
@@ -390,7 +392,10 @@ describe('Payment association write boundary', () => {
     const history = await Balances.findAll({ where: { accountId: accountIds }, order: [['id', 'ASC']] });
     const tags = await TransactionTags.findAll({
       where: { transactionId: rows.map((row) => row.id) },
-      order: [['transactionId', 'ASC'], ['tagId', 'ASC']],
+      order: [
+        ['transactionId', 'ASC'],
+        ['tagId', 'ASC'],
+      ],
       raw: true,
     });
     return {
@@ -423,10 +428,7 @@ describe('Payment association write boundary', () => {
     });
     const accountIds = [card.id, cash.id, voucher.id, newCash!.id, newVoucher!.id, foreign.id];
     const before = await snapshot({ accountIds });
-    const desired = [
-      { transactionId: nextLinked.id },
-      { accountId: newVoucher!.id, amount: 8.75 },
-    ];
+    const desired = [{ transactionId: nextLinked.id }, { accountId: newVoucher!.id, amount: 8.75 }];
     const invalid = await helpers.updateTransaction({
       id: main.id,
       payload: {
@@ -472,9 +474,9 @@ describe('Payment association write boundary', () => {
     expect(after.accounts).toEqual(
       before.accounts.map((account) => {
         let cents = account.cents;
-        if (account.id === card.id) cents = 91975;
-        if (account.id === voucher.id) cents = 100000;
-        if (account.id === newVoucher!.id) cents = 99125;
+        if (account.id === card.id) cents = Money.fromCents(91975).toCents();
+        if (account.id === voucher.id) cents = Money.fromCents(100000).toCents();
+        if (account.id === newVoucher!.id) cents = Money.fromCents(99125).toCents();
         return { ...account, cents, refCents: cents };
       }),
     );
@@ -500,7 +502,10 @@ describe('Payment association write boundary', () => {
         fn: () => helpers.createTag({ payload: { name: 'Other user', color: '#000000' }, raw: true }),
       });
       const before = await snapshot({ accountIds });
-      for (const tagIds of [[sharedTag.id, sharedTag.id], [sharedTag.id, foreignTag.id]]) {
+      for (const tagIds of [
+        [sharedTag.id, sharedTag.id],
+        [sharedTag.id, foreignTag.id],
+      ]) {
         const rejected = await helpers.updateTransaction({
           id: main.id,
           payload: { note: 'Must roll back', amount: 99, tagIds },
@@ -513,9 +518,13 @@ describe('Payment association write boundary', () => {
         expect(rejectedCreate.statusCode).toBe(ERROR_CODES.ValidationError);
         expect(await snapshot({ accountIds })).toEqual(before);
       }
-      expect((await helpers.updateTransaction({ id: main.id, payload: { note: 'Omitted tags' } })).statusCode).toBe(200);
+      expect((await helpers.updateTransaction({ id: main.id, payload: { note: 'Omitted tags' } })).statusCode).toBe(
+        200,
+      );
       expect((await snapshot({ accountIds })).tags).toEqual(before.tags);
-      expect((await helpers.updateTransaction({ id: main.id, payload: { tagIds: clear } })).statusCode).toBe(200);
+      // PUT accepts null as well as an empty array; test both wire values directly.
+      const cleared = await makeRequest({ method: 'put', url: `/transactions/${main.id}`, payload: { tagIds: clear } });
+      expect(cleared.statusCode).toBe(200);
       const after = await snapshot({ accountIds });
       expect(after.tags).toEqual([]);
       expect(after.accounts).toEqual(before.accounts);
