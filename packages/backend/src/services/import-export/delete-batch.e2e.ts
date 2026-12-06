@@ -1,13 +1,21 @@
 import {
+  API_ERROR_CODES,
   BANK_PROVIDER_TYPE,
   TRANSACTION_TRANSFER_NATURE,
   TRANSACTION_TYPES,
   asDecimal,
   type RecordId,
 } from '@bt/shared/types';
+import { authPool } from '@config/auth';
 import { describe, expect, it, jest } from '@jest/globals';
 import ImportBatches from '@models/import-batches.model';
+import { redisClient } from '@root/redis-client';
 import { backupRestoreQueue, backupRestoreWorker } from '@services/backup/restore/restore-queue';
+import {
+  acquireBaseCurrencyLock,
+  buildLockKey,
+  releaseBaseCurrencyLockIfOwned,
+} from '@services/currencies/base-currency-lock';
 import * as helpers from '@tests/helpers';
 import { waitForImportBatchDelete } from '@tests/helpers/import-export';
 import { asUser, signUpSecondUser, withoutSession } from '@tests/helpers/share';
@@ -19,7 +27,7 @@ import {
 } from '@tests/mocks/lunchflow/mock-api';
 import { randomUUID } from 'node:crypto';
 
-import { importBatchDeleteQueue, importBatchDeleteWorker } from './delete-batch-queue';
+import { importBatchDeleteQueue, importBatchDeleteWorker, queueImportBatchDelete } from './delete-batch-queue';
 
 /** LunchFlow's mock account id used across the bank-data-provider test fixtures. */
 const LUNCHFLOW_EXTERNAL_ACCOUNT_ID = '1001';
@@ -573,6 +581,110 @@ describe('stalled non-import jobs and unfinished import journals', () => {
       currentBalance: account.currentBalance,
       initialBalance: account.initialBalance,
     });
+  }, 60000);
+});
+
+describe('background delete lock ownership', () => {
+  it('keeps the real write lock through failed and missing queue snapshots while its processor is live', async () => {
+    const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
+    const userId = user.id;
+    const account = await helpers.createAccount({ raw: true });
+    const summary = await helpers.runCsvImport({
+      accountId: account.id,
+      currencyCode: account.currencyCode,
+      recalculateBalance: false,
+    });
+    const before = await helpers.getAccount({ id: account.id, raw: true });
+    const lockKey = buildLockKey(userId);
+    let jobId: string | undefined;
+
+    // Pin the real import journal so the delete worker cannot finish its DB
+    // transaction. Queue directly to test the worker without another 1001-row
+    // fixture; the HTTP threshold and ordinary worker flow have their own tests.
+    const blocker = await authPool.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query("SET LOCAL lock_timeout = '5s'");
+      await blocker.query("SET LOCAL idle_in_transaction_session_timeout = '45s'");
+      const pinned = await blocker.query(
+        'SELECT id FROM "ImportBatches" WHERE "userId" = $1 AND "batchId" = $2 FOR UPDATE',
+        [userId, summary.batchId],
+      );
+      expect(pinned.rowCount).toBe(1);
+      jobId = await queueImportBatchDelete({ userId, batchId: summary.batchId, deleteLinkedTransfers: false });
+      const deadline = Date.now() + 15_000;
+      while ((await redisClient.get(lockKey)) !== jobId) {
+        if (Date.now() >= deadline) throw new Error('Delete worker did not acquire its write lock');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      const job = await importBatchDeleteQueue.getJob(jobId);
+      expect(job).toBeDefined();
+      expect(await job!.getState()).toBe('active');
+
+      // Inject only the poll snapshots, not a crash or a state mutation in Redis.
+      // The actual worker is live and cannot finish while the journal is pinned.
+      const stateSpy = jest.spyOn(job!, 'getState').mockResolvedValue('failed');
+      job!.failedReason = 'job stalled more than allowable limit';
+      const lookupSpy = jest
+        .spyOn(importBatchDeleteQueue, 'getJob')
+        .mockResolvedValueOnce(job)
+        .mockResolvedValueOnce(job)
+        .mockResolvedValueOnce(undefined);
+      try {
+        expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toMatchObject({ state: 'failed', jobId });
+        expect(await redisClient.get(lockKey)).toBe(jobId);
+        expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toEqual({ state: 'idle' });
+        expect(await redisClient.get(lockKey)).toBe(jobId);
+        const guarded = await helpers.createAccount();
+        expect(guarded.statusCode).toBe(423);
+        expect(guarded.body.response).toMatchObject({ code: API_ERROR_CODES.baseCurrencyChangeInProgress });
+        expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+          currentBalance: before.currentBalance,
+          initialBalance: before.initialBalance,
+        });
+      } finally {
+        lookupSpy.mockRestore();
+        stateSpy.mockRestore();
+      }
+    } finally {
+      try {
+        await blocker.query('ROLLBACK');
+      } finally {
+        blocker.release();
+      }
+      if (jobId) {
+        expect(await waitForImportBatchDelete()).toEqual({
+          state: 'completed',
+          jobId,
+          deletedCount: summary.newTransactionIds.length,
+        });
+      }
+    }
+
+    expect(jobId).toBeDefined();
+    expect(await redisClient.get(lockKey)).toBeNull();
+    expect(await helpers.getTransactions({ batchId: summary.batchId, raw: true })).toHaveLength(0);
+    expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+      currentBalance: account.currentBalance,
+      initialBalance: account.initialBalance,
+    });
+
+    // The terminal poll still reconciles an orphan with the exact job id,
+    // but must never clear a different owner's lock.
+    const newerJobId = randomUUID();
+    try {
+      expect(await acquireBaseCurrencyLock({ userId, jobId: jobId! })).toBe(true);
+      expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toMatchObject({ state: 'completed', jobId });
+      expect(await redisClient.get(lockKey)).toBeNull();
+      expect(await acquireBaseCurrencyLock({ userId, jobId: newerJobId })).toBe(true);
+      expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toMatchObject({ state: 'completed', jobId });
+      expect(await redisClient.get(lockKey)).toBe(newerJobId);
+    } finally {
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: jobId! });
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: newerJobId });
+    }
+    expect((await helpers.createAccount()).statusCode).toBe(200);
   }, 60000);
 });
 

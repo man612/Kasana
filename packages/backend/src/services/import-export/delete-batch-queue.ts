@@ -29,6 +29,11 @@ interface ImportBatchDeleteJobData extends SentryTraceData {
 // lock's own TTL; the heartbeat keeps the lock from lapsing mid-transaction.
 const LOCK_HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000;
 
+// A queue job can be marked stalled/failed while its processor is still running.
+// Like backup restore, track local processors until their owned lock is released.
+// This is process-local protection, not a distributed liveness check.
+const jobIdsRunningInThisProcess = new Set<string>();
+
 const logLockError = ({ message, err }: { message: string; err: unknown }) =>
   logger.error({ message, error: err instanceof Error ? err : new Error(String(err)) });
 
@@ -54,6 +59,7 @@ const {
     if (!acquired) {
       throw new Error(t({ key: 'currencies.baseCurrencyChangeInProgress' }));
     }
+    jobIdsRunningInThisProcess.add(jobId);
 
     const heartbeat = setInterval(() => {
       extendBaseCurrencyLockTtlIfOwned({ userId, jobId }).catch((err) =>
@@ -70,6 +76,7 @@ const {
       await releaseBaseCurrencyLockIfOwned({ userId, jobId }).catch((err) =>
         logLockError({ message: `[Import Batch Delete Worker] Lock release failed for job ${jobId}`, err }),
       );
+      jobIdsRunningInThisProcess.delete(jobId);
     }
   },
 });
@@ -119,10 +126,11 @@ export async function getUserActiveImportBatchDeleteStatus({
   const progress = await getImportProgress({ userId, jobId });
   const status = progress?.status ?? 'missing';
 
-  // Every terminal or vanished job must leave the lock free: a worker killed mid-delete
-  // never reaches its `finally`, and the lock would otherwise 423 every write for its
-  // full TTL. Compare-and-delete, so a newer job's lock is never touched.
-  if (status !== 'queued' && status !== 'running') {
+  // Reconcile an orphaned terminal or vanished job, but never release the lock
+  // while its local processor is still deleting rows. BullMQ state alone cannot
+  // distinguish a dead worker from a live processor that lost its queue lock.
+  // Compare-and-delete still protects a newer lock owner.
+  if (status !== 'queued' && status !== 'running' && !jobIdsRunningInThisProcess.has(jobId)) {
     await releaseBaseCurrencyLockIfOwned({ userId, jobId });
   }
 
