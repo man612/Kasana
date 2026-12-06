@@ -294,19 +294,26 @@ describe('Import account and undo-record persistence boundary', () => {
     expect(created!.currentBalance.toCents()).toBe(100_000_000);
     expect(created!.refCurrentBalance.toCents()).toBe(100_000_000);
 
-    const [manual] = await helpers.asUser({
+    const manualCategory = await helpers.asUser({
+      cookies: owner.cookies,
+      fn: () => helpers.addCustomCategory({ name: 'Manual income after IDR import', color: '#008800', raw: true }),
+    });
+    const manualResponse = await helpers.asUser({
       cookies: owner.cookies,
       fn: () =>
-        helpers.createTransaction({
+        helpers.makeRequest<[{ id: string }]>({
+          method: 'post',
+          url: '/transactions',
           payload: helpers.buildTransactionPayload({
             accountId,
-            categoryId: undefined,
+            categoryId: manualCategory.id,
             amount: 125.25,
             transactionType: TRANSACTION_TYPES.income,
           }),
-          raw: true,
         }),
     });
+    expect(manualResponse.statusCode).toBe(200);
+    const [manual] = manualResponse.body.response;
     const foreignUndo = await helpers.deleteImportBatch({ batchId: summary.batchId, raw: true });
     expect(foreignUndo).toEqual({ deletedCount: 0, deletedIds: [] });
     expect(await ImportBatches.findByPk(batch!.id)).not.toBeNull();
