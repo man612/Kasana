@@ -137,8 +137,10 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
 
     await main.getByRole('button', { name: 'Breakdown', exact: true }).click();
     await expect(summary.getByRole('heading', { name: '2 lines selected', exact: true })).toBeVisible();
-    const total = summary.getByText('Available', { exact: true }).locator('..');
-    await expect(total).toContainText(/(?:Rp|IDR)\s*46[,.]000(?:[,.]00)?/);
+    // The selection summary uses two paragraphs; the breakdown uses spans.
+    const total = summary.locator('p').filter({ hasText: /^Available$/ }).locator('..');
+    await expect(total).toHaveCount(1);
+    await expect(total.locator('p + p')).toHaveText(/^(?:Rp|IDR)\s*46[,.]000(?:[,.]00)?$/);
     await page.keyboard.press('Escape');
     await expect(summary).toBeHidden();
     await expect(rent).toBeChecked();
