@@ -2,6 +2,8 @@ import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import Balances from '@models/balances.model';
 import { connection } from '@models/connection';
+import { calculateRefAmount } from '@services/calculate-ref-amount.service';
+import { startOfDay } from 'date-fns';
 import * as helpers from '@tests/helpers';
 import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 
@@ -25,12 +27,31 @@ describe('writeBankBalanceWithHistory (normalized balance writer)', () => {
     await account.update({ creditLimit: Money.fromDecimal('2000') });
     await writeBankBalanceWithHistory({ account, balance: Money.fromDecimal('1500') });
     const before = await helpers.getAccount({ id: account.id, raw: true });
-    expect(Number(before.refCreditLimit)).toBeGreaterThan(0);
+    const measure = (amount: Money) =>
+      calculateRefAmount({
+        amount,
+        userId: account.userId,
+        date: startOfDay(new Date()),
+        baseCode: account.currencyCode,
+        bypassCache: true,
+      });
+    const expectedLimit = await measure(Money.fromDecimal('2000'));
+    const expectedBalance = await measure(Money.fromDecimal('1500'));
+    expect(expectedLimit.toCents()).toBeGreaterThan(1);
+    expect(Number(before.refCreditLimit)).toBe(expectedLimit.toNumber());
+    expect(Number(before.refCurrentBalance)).toBe(expectedBalance.toNumber());
     await connection.sequelize.query('UPDATE "Accounts" SET "refCreditLimit" = 1 WHERE "id" = :id', { replacements: { id: account.id } });
+    expect(Number((await helpers.getAccount({ id: account.id, raw: true })).refCreditLimit)).toBe(0.01);
+    expect(account.refCreditLimit.toCents()).toBe(expectedLimit.toCents());
     await writeBankBalanceWithHistory({ account, balance: Money.fromDecimal('1500') });
     const after = await helpers.getAccount({ id: account.id, raw: true });
     expect(Number(after.currentBalance)).toBe(1500);
     expect(Number(after.refCreditLimit)).toBe(Number(before.refCreditLimit));
     expect(Number(after.refCurrentBalance)).toBe(Number(before.refCurrentBalance));
+    expect(account.refCreditLimit.toCents()).toBe(expectedLimit.toCents());
+    const today = (await Balances.findAll({ where: { accountId: account.id } })).find(
+      (row) => new Date(row.date).toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10),
+    );
+    expect(today?.amount.toCents()).toBe(expectedBalance.toCents());
   });
 });

@@ -32,10 +32,12 @@ export async function writeBankBalanceWithHistory({
 }): Promise<void> {
   const today = startOfDay(new Date());
 
-  // The caller's instance can be stale: sync-created transactions and concurrent
-  // account edits change the row behind it, so read the live values separately.
-  const committed = await Accounts.findByPk(account.id, { attributes: ['id', 'currentBalance', 'creditLimit'] });
-  const creditLimit = committed?.creditLimit ?? account.creditLimit;
+  // Reload the actual write target, not just a separate projection. Sequelize's
+  // instance dirty tracking compares against its own snapshot: a stale instance
+  // can otherwise omit a needed UPDATE when its cached reference amount already
+  // equals the recomputed amount but the persisted column has changed.
+  await account.reload();
+  const creditLimit = account.creditLimit;
 
   const measureSpot = ({ amount }: { amount: Money }) =>
     calculateRefAmount({
@@ -48,7 +50,7 @@ export async function writeBankBalanceWithHistory({
   const refBalance = await measureSpot({ amount: balance });
   const refCreditLimit = creditLimit.isZero() ? Money.zero() : await measureSpot({ amount: creditLimit });
 
-  const previousCents = committed?.currentBalance?.toCents() ?? null;
+  const previousCents = account.currentBalance?.toCents() ?? null;
   const newCents = balance.toCents();
   const signFlipped =
     previousCents !== null && previousCents !== 0 && newCents !== 0 && previousCents > 0 !== newCents > 0;

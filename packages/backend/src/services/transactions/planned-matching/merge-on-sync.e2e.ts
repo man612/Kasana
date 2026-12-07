@@ -18,6 +18,7 @@ import { addDays, format, startOfDay, subDays } from 'date-fns';
 import { Money } from '@common/types/money';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { createTransaction } from '@services/transactions/create-transaction';
+import { calculateRefAmount } from '@services/calculate-ref-amount.service';
 import { linkAndEmitSyncedTransactions } from '@services/bank-data-providers/utils/link-and-emit-synced-transactions';
 import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
@@ -44,7 +45,21 @@ const syncAccount = async ({ accountId, transactions }: { accountId: RecordId; c
   const owner = await helpers.getUserInfo({ raw: true });
   const transactionIds: RecordId[] = [];
   for (const tx of transactions) {
-    const result = await createTransaction({ userId: owner.id, accountId, accountType: ACCOUNT_TYPES.monobank, categoryId: owner.defaultCategoryId, amount: Money.fromCents(Math.abs(tx.amount)), transactionType: tx.amount < 0 ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income, transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer, originalId: tx.id, note: tx.description, externalReference: tx.receiptId, time: tx.time, matchPlanned: true });
+    const result = await createTransaction({
+      userId: owner.id,
+      accountId,
+      accountType: ACCOUNT_TYPES.monobank,
+      categoryId: owner.defaultCategoryId,
+      amount: Money.fromCents(Math.abs(tx.amount)),
+      transactionType: tx.amount < 0 ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+      transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      originalId: tx.id,
+      note: tx.description,
+      externalReference: tx.receiptId,
+      externalData: tx.balance === undefined ? {} : { balance: tx.balance },
+      time: tx.time,
+      matchPlanned: true,
+    });
     if (!result.mergedIntoPlanned) transactionIds.push(result[0]!.id);
   }
   await linkAndEmitSyncedTransactions({ userId: owner.id, accountId, transactionIds });
@@ -158,8 +173,20 @@ describe('Planned transactions – merge on sync', () => {
       const amountOn = ({ day }: { day: Date }) =>
         history.find((entry) => String(entry.date) === format(day, 'yyyy-MM-dd'))?.amount;
 
-      expect(amountOn({ day: plainDay })).toEqual(expect.any(Number));
-      expect(amountOn({ day: mergeDay })).toEqual(expect.any(Number));
+      // Both ordinary and merged rows must file the supplied native cents,
+      // measured at each row's historical FX rate (not a zero placeholder).
+      const owner = await helpers.getUserInfo({ raw: true });
+      const expectedBalance = async (day: Date) =>
+        (await calculateRefAmount({
+          userId: owner.id,
+          amount: Money.fromCents(bankBalance),
+          date: day,
+          baseCode: 'UAH',
+        })).toNumber();
+      expect(amountOn({ day: plainDay })).toBeGreaterThan(0);
+      expect(amountOn({ day: plainDay })).toBe(await expectedBalance(plainDay));
+      expect(amountOn({ day: mergeDay })).toBe(await expectedBalance(mergeDay));
+      expect((await Transactions.findByPk(plan.id))!.externalData?.balance).toBe(bankBalance);
 
       // TRANSACTIONS_SYNCED listeners run after the sync returns; the user's category must
       // survive them.

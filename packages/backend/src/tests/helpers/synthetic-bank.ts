@@ -148,6 +148,9 @@ export async function persistSyntheticExternalRows({ accountId, entries, emitSyn
   for (const entry of entries) {
     const [row] = await createTransaction({
       ...entry,
+      // Persist a normalized metadata object even when no upstream balance was
+      // supplied. Preserve explicit metadata; never invent a closing balance.
+      externalData: entry.externalData ?? {},
       userId: owner.id,
       accountId: account.id,
       accountType: account.type,
