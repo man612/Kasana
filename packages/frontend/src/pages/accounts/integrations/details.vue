@@ -145,9 +145,6 @@
                   {{ $t('pages.integrations.details.summary.accounts') }}
                 </div>
                 <div class="mt-1 text-base font-semibold tabular-nums">{{ accountsStatValue }}</div>
-                <div v-if="totalAvailableCount" class="text-muted-foreground mt-0.5 text-xs">
-                  {{ $t('pages.integrations.details.summary.connectedSub') }}
-                </div>
               </div>
               <div>
                 <div class="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
@@ -207,24 +204,6 @@
           </p>
         </div>
 
-        <!-- Enable Banking is excluded: OAuth credentials can't be re-supplied inline. -->
-        <div
-          v-if="needsReconnect && connectionDetails.providerType !== BANK_PROVIDER_TYPE.ENABLE_BANKING"
-          class="border-destructive/25 bg-destructive/5 text-destructive-text mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm"
-        >
-          <CircleAlertIcon class="size-4 shrink-0" />
-          <p class="min-w-40 flex-1">{{ $t('pages.integrations.authFailure.description') }}</p>
-          <UiButton
-            variant="outline"
-            size="sm"
-            class="w-full @sm/connection:w-auto"
-            @click="isUpdateCredentialsDialogOpen = true"
-          >
-            <KeyRoundIcon class="size-4" />
-            {{ $t('pages.integrations.authFailure.updateButton') }}
-          </UiButton>
-        </div>
-
         <div class="mt-6 mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-2">
             <h2 class="text-muted-foreground text-xs font-semibold tracking-[0.14em] uppercase">
@@ -235,76 +214,17 @@
             </span>
           </div>
 
-          <UiButton
-            v-if="canSyncNow"
-            variant="ghost-primary"
-            size="sm"
-            :disabled="isSyncNowBusy"
-            @click="handleSyncNow"
-          >
-            <RefreshCwIcon :class="cn('size-4', isSyncNowBusy && 'animate-spin')" />
-            {{ $t('pages.integrations.details.connectedAccounts.syncNow') }}
-          </UiButton>
         </div>
 
         <ConnectionAccountsTable
           :accounts="connectionDetails.accounts"
-          :remaining-count="remainingAccountsCount"
+          :remaining-count="null"
           :needs-attention-count="failedSyncCount"
           :total-label="leadTotalLabel"
-          @connect-remaining="openFetchAccountsDialog"
         />
       </div>
 
-      <!-- Update Credentials Dialog -->
-      <Dialog v-model:open="isUpdateCredentialsDialogOpen">
-        <DialogContent class="max-w-md">
-          <DialogHeader class="mb-4">
-            <DialogTitle>{{ $t('pages.integrations.updateCredentials.title') }}</DialogTitle>
-          </DialogHeader>
-          <div class="space-y-4">
-            <InputField
-              v-model="newApiKey"
-              type="password"
-              :label="$t('pages.integrations.updateCredentials.apiKeyLabel')"
-              :placeholder="$t('pages.integrations.updateCredentials.apiKeyPlaceholder')"
-            />
-            <TextareaField
-              v-if="connectionDetails.providerType === BANK_PROVIDER_TYPE.WALUTOMAT"
-              v-model="newPrivateKey"
-              :rows="6"
-              :label="$t('pages.integrations.walutomat.privateKeyLabel')"
-              :placeholder="$t('pages.integrations.walutomat.privateKeyPlaceholder')"
-            />
-          </div>
-          <DialogFooter class="mt-6 grid gap-3 sm:grid-cols-2">
-            <UiButton variant="outline" @click="isUpdateCredentialsDialogOpen = false">
-              {{ $t('common.actions.cancel') }}
-            </UiButton>
-            <UiButton :disabled="!canUpdateCredentials || isUpdatingCredentials" @click="handleUpdateCredentials">
-              {{
-                isUpdatingCredentials
-                  ? $t('pages.integrations.updateCredentials.updatingButton')
-                  : $t('pages.integrations.updateCredentials.updateButton')
-              }}
-            </UiButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </template>
-
-    <!-- Fetch Accounts Dialog -->
-    <ConnectAccountsDialog
-      v-model:open="isFetchAccountsDialogOpen"
-      :accounts="availableAccounts"
-      :is-loading="isLoadingAvailableAccounts"
-      :error-type="availableAccountsErrorType"
-      :connected-external-ids="connectedExternalIds"
-      :provider-name="connectionDetails?.providerName ?? ''"
-      :provider-type="connectionDetails?.providerType"
-      :is-connecting="isSyncingAccounts"
-      @connect="handleSyncSelectedAccounts"
-    />
 
     <!-- Disconnect Dialog -->
     <DisconnectIntegrationDialog
@@ -324,18 +244,9 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  SyncStatus,
-  disconnectProvider,
-  getAvailableAccounts,
-  syncConnection,
-  syncSelectedAccounts,
-  updateConnectionDetails,
-} from '@/api/bank-data-providers';
-import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
+import { SyncStatus, disconnectProvider, updateConnectionDetails } from '@/api/bank-data-providers';
+import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { METAINFO_FROM_TYPE } from '@/common/const/bank-providers';
-import InputField from '@/components/fields/input-field.vue';
-import TextareaField from '@/components/fields/textarea-field.vue';
 import BankConnectionLogo from '@/components/common/bank-connection-logo.vue';
 import BankProviderLogo from '@/components/common/bank-providers/bank-provider-logo.vue';
 import {
@@ -349,7 +260,6 @@ import PageWrapper from '@/components/common/page-wrapper.vue';
 import ResourceNotFound from '@/components/common/resource-not-found.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Card } from '@/components/lib/ui/card';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/lib/ui/dialog';
 import { StatusBadge } from '@/components/lib/ui/status-badge';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
@@ -358,35 +268,28 @@ import { useFormatCurrency } from '@/composable/formatters';
 import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { useSyncStatus } from '@/composable/use-sync-status';
-import { ApiErrorResponseError, isNotFoundError } from '@/js/errors';
+import { isNotFoundError } from '@/js/errors';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
 import { useAccountsStore } from '@/stores/accounts';
-import { BANK_PROVIDER_TYPE, DEACTIVATION_REASON } from '@bt/shared/types';
-import { API_ERROR_CODES } from '@bt/shared/types/api';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
+import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import {
   ArrowLeftIcon,
-  CircleAlertIcon,
   EllipsisIcon,
-  KeyRoundIcon,
   PencilIcon,
-  RefreshCwIcon,
   SearchXIcon,
   TriangleAlertIcon,
   UnlinkIcon,
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-import ConnectAccountsDialog from './components/connect-accounts-dialog.vue';
 import ConnectionAccountsTable from './components/connection-accounts-table.vue';
 import DisconnectIntegrationDialog from './components/disconnect-integration-dialog.vue';
 import EditConnectionNameDialog from './components/edit-connection-name-dialog.vue';
 import IntegrationDetailsSkeleton from './components/integration-details-skeleton.vue';
-import { buildProviderCredentials } from './utils/build-provider-credentials';
 
 const route = useRoute();
 const router = useRouter();
@@ -395,12 +298,8 @@ const { addSuccessNotification, addErrorNotification } = useNotificationCenter()
 const queryClient = useQueryClient();
 
 const connectionId = computed(() => String(route.params.connectionId));
-const isFetchAccountsDialogOpen = ref(false);
 const isDisconnectDialogOpen = ref(false);
 const isEditNameDialogOpen = ref(false);
-const isUpdateCredentialsDialogOpen = ref(false);
-const newApiKey = ref('');
-const newPrivateKey = ref('');
 
 const { format: formatDateLocale, formatDistanceToNow } = useDateLocale();
 const { formatAmountByCurrencyCode, formatBaseCurrency } = useFormatCurrency();
@@ -492,87 +391,8 @@ const summarySubtitle = computed(() => {
   return codes.length > 1 ? `${codes.join(', ')} · ${countLabel}` : countLabel;
 });
 
-// A connection needs manual reconnection either after an auth failure or after a
-// data-backup restore (restored connections come in with an empty credential stub).
-const needsReconnect = computed(
-  () =>
-    connectionDetails.value &&
-    !connectionDetails.value.isActive &&
-    (connectionDetails.value.deactivationReason === DEACTIVATION_REASON.AUTH_FAILURE ||
-      connectionDetails.value.deactivationReason === DEACTIVATION_REASON.RESTORED),
-);
-
-// Mutation for updating credentials
-const { mutate: updateCredentialsMutation, isPending: isUpdatingCredentials } = useMutation({
-  mutationFn: (credentials: Record<string, unknown>) => updateConnectionDetails(connectionId.value, { credentials }),
-  onSuccess: () => {
-    addSuccessNotification(t('pages.integrations.updateCredentials.success'));
-    queryClient.invalidateQueries({
-      predicate: (query) => {
-        const queryKey = query.queryKey as string[];
-        return queryKey.includes(VUE_QUERY_GLOBAL_PREFIXES.bankConnectionChange);
-      },
-    });
-    isUpdateCredentialsDialogOpen.value = false;
-    newApiKey.value = '';
-    newPrivateKey.value = '';
-  },
-  onError: (err) => {
-    const message = err instanceof Error ? err.message : t('pages.integrations.updateCredentials.failed');
-    addErrorNotification(message);
-  },
-});
-
-const canUpdateCredentials = computed(() => {
-  if (!newApiKey.value.trim()) return false;
-  if (connectionDetails.value?.providerType === BANK_PROVIDER_TYPE.WALUTOMAT) {
-    return !!newPrivateKey.value.trim();
-  }
-  return true;
-});
-
-const handleUpdateCredentials = () => {
-  if (!canUpdateCredentials.value) return;
-
-  const credentials = buildProviderCredentials({
-    providerType: connectionDetails.value?.providerType,
-    apiKey: newApiKey.value.trim(),
-    privateKey: newPrivateKey.value.trim(),
-  });
-  updateCredentialsMutation(credentials);
-};
-
-// Loaded eagerly so the "N of M" stat and the connect-remaining count render without
-// opening the dialog. Failures (e.g. expired provider session) just hide the counts.
-const {
-  data: availableAccounts,
-  isLoading: isLoadingAvailableAccounts,
-  error: availableAccountsError,
-} = useQuery({
-  queryKey: [...VUE_QUERY_CACHE_KEYS.bankAvailableExternalAccounts, connectionId],
-  queryFn: () => getAvailableAccounts(connectionId.value),
-  enabled: computed(() => isFetchAccountsDialogOpen.value || !!connectionDetails.value?.isActive),
-  retry: false,
-  staleTime: 5 * 60 * 1000,
-});
-
-const totalAvailableCount = computed(() => availableAccounts.value?.length ?? null);
-
-const remainingAccountsCount = computed(() => {
-  if (!availableAccounts.value) return null;
-  return availableAccounts.value.filter((account) => !isAccountConnected(account.externalId)).length;
-});
-
-const accountsStatValue = computed(() => {
-  const connected = connectionDetails.value?.accounts.length ?? 0;
-  if (totalAvailableCount.value === null) return String(connected);
-  return t('pages.integrations.details.summary.connectedOf', {
-    connected,
-    total: Math.max(totalAvailableCount.value, connected),
-  });
-});
-
-const { accountStatuses, syncStuck, watchSync, fetchStatus } = useSyncStatus();
+const accountsStatValue = computed(() => String(connectionDetails.value?.accounts.length ?? 0));
+const { accountStatuses } = useSyncStatus();
 
 const connectionAccountIds = computed(() => new Set((connectionDetails.value?.accounts ?? []).map((a) => a.id)));
 
@@ -582,88 +402,6 @@ const failedSyncCount = computed(
       (status) => connectionAccountIds.value.has(status.accountId) && status.status === SyncStatus.FAILED,
     ).length,
 );
-
-const canSyncNow = computed(
-  () =>
-    !!connectionDetails.value?.isActive &&
-    !!connectionDetails.value.provider.features.supportsManualSync &&
-    connectionDetails.value.accounts.length > 0,
-);
-
-const isConnectionSyncing = computed(() =>
-  accountStatuses.value.some(
-    (status) =>
-      connectionAccountIds.value.has(status.accountId) &&
-      (status.status === SyncStatus.QUEUED || status.status === SyncStatus.SYNCING),
-  ),
-);
-
-// The sync runs in the background, so its failure is only visible in the statuses.
-watch(isConnectionSyncing, (syncing, wasSyncing) => {
-  if (wasSyncing && !syncing && failedSyncCount.value > 0) {
-    addErrorNotification(t('pages.integrations.details.connectedAccounts.syncFailed'));
-  }
-});
-
-const { mutate: syncNowMutation, isPending: isSyncingNow } = useMutation({
-  mutationFn: async () => {
-    // Subscribe first: a sync that finishes before the SSE connects is never reported.
-    await watchSync();
-    const result = await syncConnection({ connectionId: connectionId.value });
-    // Without this the queued state is only seen if the SSE connection is up.
-    await fetchStatus();
-    return result;
-  },
-  onSuccess: ({ queuedAccounts }) => {
-    // Nothing queued means the cached connection is stale (deactivated or emptied since load).
-    if (queuedAccounts === 0) {
-      queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.bankConnectionChange] });
-      return;
-    }
-    addSuccessNotification(t('pages.integrations.details.connectedAccounts.syncStarted'));
-  },
-  onError: () => {
-    addErrorNotification(t('pages.integrations.details.connectedAccounts.syncFailed'));
-  },
-});
-
-// `syncStuck` frees the button when a finished sync's last status update never arrived.
-const isSyncNowBusy = computed(() => isSyncingNow.value || (isConnectionSyncing.value && !syncStuck.value));
-
-const handleSyncNow = () => syncNowMutation();
-
-// Mutation for syncing selected accounts
-const { mutate: syncAccountsMutation, isPending: isSyncingAccounts } = useMutation({
-  mutationFn: ({
-    externalIds,
-    currencyOverrides,
-  }: {
-    externalIds: string[];
-    currencyOverrides: Record<string, string>;
-  }) => syncSelectedAccounts(connectionId.value, externalIds, currencyOverrides),
-  onSuccess: () => {
-    void watchSync();
-    addSuccessNotification(t('pages.integrations.notifications.connectAccountsSuccess'));
-    queryClient.invalidateQueries({
-      predicate: (query) => {
-        const queryKey = query.queryKey as string[];
-
-        return (
-          queryKey.includes(VUE_QUERY_GLOBAL_PREFIXES.transactionChange) ||
-          queryKey.includes(VUE_QUERY_GLOBAL_PREFIXES.bankConnectionChange) ||
-          queryKey.includes(VUE_QUERY_GLOBAL_PREFIXES.currencies)
-        );
-      },
-    });
-    isFetchAccountsDialogOpen.value = false;
-  },
-  onError: (err) => {
-    // Surface the backend message — e.g. which account still needs a currency.
-    const message =
-      err instanceof Error && err.message ? err.message : t('pages.integrations.notifications.connectAccountsFailed');
-    addErrorNotification(message);
-  },
-});
 
 // Mutation for disconnecting provider
 const { mutate: disconnectMutation, isPending: isDisconnecting } = useMutation({
@@ -705,27 +443,6 @@ const { mutate: updateNameMutation, isPending: isSavingName } = useMutation({
   },
 });
 
-const connectedExternalIds = computed(
-  () => new Set((connectionDetails.value?.accounts ?? []).map((account) => account.externalId)),
-);
-
-const isAccountConnected = (externalId: string): boolean => connectedExternalIds.value.has(externalId);
-
-const availableAccountsErrorType = computed<'forbidden' | 'generic' | null>(() => {
-  if (!availableAccountsError.value) return null;
-  if (
-    availableAccountsError.value instanceof ApiErrorResponseError &&
-    availableAccountsError.value.data.code === API_ERROR_CODES.forbidden
-  ) {
-    return 'forbidden';
-  }
-  return 'generic';
-});
-
-const openFetchAccountsDialog = () => {
-  isFetchAccountsDialogOpen.value = true;
-};
-
 const openDisconnectDialog = () => {
   isDisconnectDialogOpen.value = true;
 };
@@ -736,11 +453,6 @@ const openEditNameDialog = () => {
 
 const handleSaveConnectionName = (providerName: string) => {
   updateNameMutation({ connectionId: connectionId.value, providerName });
-};
-
-const handleSyncSelectedAccounts = (payload: { externalIds: string[]; currencyOverrides: Record<string, string> }) => {
-  if (payload.externalIds.length === 0) return;
-  syncAccountsMutation(payload);
 };
 
 const handleDisconnectConfirm = (removeAssociatedAccounts: boolean) => {

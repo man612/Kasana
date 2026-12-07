@@ -6,8 +6,8 @@
         "titleConnect": "Connect {provider}",
         "selectProviderHint": "Where do you bank? Pick a region to see what works there.",
         "betaBadge": "Beta",
-        "indonesiaNoticeTitle": "Region-specific integrations",
-        "indonesiaNotice": "These providers mainly serve international institutions. For Indonesian banks and e-wallets, create a manual account and import supported statements. Never enter banking passwords into an unsupported third-party provider."
+        "indonesiaNoticeTitle": "Bank integrations unavailable",
+        "indonesiaNotice": "No bank provider is active. Use a manual account and import supported statements. Do not enter bank credentials into third-party services."
       },
       "providers": {
         "monobank": {

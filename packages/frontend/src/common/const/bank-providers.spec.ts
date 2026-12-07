@@ -39,14 +39,9 @@ describe('providerMatchesRegionFilter', () => {
 });
 
 describe('isSelectableBankProvider', () => {
-  it('preserves the existing non-retired setup list', () => {
-    for (const type of [
-      BANK_PROVIDER_TYPE.MONOBANK,
-      BANK_PROVIDER_TYPE.SIMPLEFIN,
-      BANK_PROVIDER_TYPE.WALUTOMAT,
-      BANK_PROVIDER_TYPE.LUNCHFLOW,
-    ]) {
-      expect(isSelectableBankProvider(type)).toBe(true);
+  it('rejects all retired and inactive providers', () => {
+    for (const type of Object.values(BANK_PROVIDER_TYPE)) {
+      expect(isSelectableBankProvider(type)).toBe(false);
     }
   });
 
