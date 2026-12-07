@@ -61,6 +61,7 @@
         "lastActive": "Последняя активность: {date}",
         "noSessions": "Активные сеансы не найдены",
         "loadError": "We couldn't load your active sessions.",
+        "revokeButton": "Завершить сеанс {device}",
         "revokeAllButton": "Выйти из всех остальных сеансов",
         "deviceTypes": {
           "unknownDevice": "Неизвестное устройство",

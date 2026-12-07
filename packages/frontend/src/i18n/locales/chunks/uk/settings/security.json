@@ -61,6 +61,7 @@
         "lastActive": "Остання активність: {date}",
         "noSessions": "Активних сесій не знайдено",
         "loadError": "Не вдалося завантажити активні сесії.",
+        "revokeButton": "Завершити сеанс {device}",
         "revokeAllButton": "Вийти з усіх інших сесій",
         "deviceTypes": {
           "unknownDevice": "Невідомий пристрій",

@@ -61,6 +61,7 @@
         "lastActive": "Last active: {date}",
         "noSessions": "No active sessions found",
         "loadError": "We couldn't load your active sessions.",
+        "revokeButton": "Sign out {device}",
         "revokeAllButton": "Sign out of all other sessions",
         "deviceTypes": {
           "unknownDevice": "Unknown device",

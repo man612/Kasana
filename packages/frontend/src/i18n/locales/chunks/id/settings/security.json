@@ -61,6 +61,7 @@
         "lastActive": "Terakhir aktif: {date}",
         "noSessions": "Tidak ada sesi aktif ditemukan",
         "loadError": "We couldn't load your active sessions.",
+        "revokeButton": "Keluar dari {device}",
         "revokeAllButton": "Keluar dari semua sesi lainnya",
         "deviceTypes": {
           "unknownDevice": "Perangkat Tidak Diketahui",

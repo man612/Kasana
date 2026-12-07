@@ -61,6 +61,7 @@
         "lastActive": "Zuletzt aktiv: {date}",
         "noSessions": "Keine aktiven Sitzungen gefunden",
         "loadError": "Deine aktiven Sitzungen konnten nicht geladen werden.",
+        "revokeButton": "{device} abmelden",
         "revokeAllButton": "Aus allen anderen Sitzungen abmelden",
         "deviceTypes": {
           "unknownDevice": "Unbekanntes Gerät",

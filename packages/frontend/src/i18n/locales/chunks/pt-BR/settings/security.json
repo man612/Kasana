@@ -61,6 +61,7 @@
         "lastActive": "Última atividade: {date}",
         "noSessions": "Nenhuma sessão ativa encontrada",
         "loadError": "Não foi possível carregar suas sessões ativas.",
+        "revokeButton": "Sair de {device}",
         "revokeAllButton": "Sair de todas as outras sessões",
         "deviceTypes": {
           "unknownDevice": "Dispositivo desconhecido",

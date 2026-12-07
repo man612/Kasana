@@ -61,6 +61,7 @@
         "lastActive": "Dernière activité : {date}",
         "noSessions": "Aucune session active trouvée",
         "loadError": "Impossible de charger vos sessions actives.",
+        "revokeButton": "Déconnecter {device}",
         "revokeAllButton": "Déconnecter toutes les autres sessions",
         "deviceTypes": {
           "unknownDevice": "Appareil inconnu",

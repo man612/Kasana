@@ -61,6 +61,7 @@
         "lastActive": "Naposledy aktívna: {date}",
         "noSessions": "Nenašli sa žiadne aktívne relácie",
         "loadError": "Vaše aktívne relácie sa nepodarilo načítať.",
+        "revokeButton": "Odhlásiť {device}",
         "revokeAllButton": "Odhlásiť zo všetkých ostatných relácií",
         "deviceTypes": {
           "unknownDevice": "Neznáme zariadenie",
