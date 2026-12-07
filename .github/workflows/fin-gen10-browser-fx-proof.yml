@@ -44,5 +44,48 @@ jobs:
             -e 's@packages/frontend/e2e/tests/kasana --project chromium --workers=2 --retries=0@packages/frontend/e2e/tests/kasana/transaction-persistence.spec.ts --project chromium --workers=1 --retries=0 --grep "G1.2/G5.2 cross-currency standalone edit and discard"@' \
             self-hosting/tests/browser-smoke-ci.sh > self-hosting/tests/.gen10-browser-driver.sh
           grep -q -- '--grep "G1.2/G5.2 cross-currency standalone edit and discard"' self-hosting/tests/.gen10-browser-driver.sh
+          # Explicit absolute reporter destination; retain the config-relative location
+          # as a guarded fallback for Playwright versions prioritizing reporter options.
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/fin-gen10-fx-raw.json"
           bash self-hosting/tests/.gen10-browser-driver.sh
-          node -e 'const x=require("./playwright-results.json"); console.log(JSON.stringify(x.stats)); if(x.stats.expected!==2||x.stats.unexpected||x.stats.flaky||x.stats.skipped) process.exit(1)'
+          report="$PLAYWRIGHT_JSON_OUTPUT_FILE"
+          if [ ! -s "$report" ]; then
+            report="$GITHUB_WORKSPACE/packages/frontend/playwright-results.json"
+          fi
+          test -s "$report"
+          echo "JSON reporter found: $report"
+          node - "$report" "$RUNNER_TEMP/fin-gen10-fx-summary.json" <<'NODE'
+          const fs = require('node:fs');
+          const [report, output] = process.argv.slice(2);
+          const x = JSON.parse(fs.readFileSync(report, 'utf8'));
+          const { expected, unexpected, flaky, skipped } = x.stats;
+          const tests = [];
+          function visit(suite) {
+            for (const spec of suite.specs ?? []) {
+              for (const test of spec.tests ?? []) {
+                tests.push({ title: spec.title, project: test.projectName, status: test.status,
+                  results: test.results.map(({ status }) => status) });
+              }
+            }
+            for (const child of suite.suites ?? []) visit(child);
+          }
+          for (const suite of x.suites) visit(suite);
+          const prefix = 'G1.2/G5.2 cross-currency standalone edit and discard: ';
+          const names = ['expense', 'income'].map(direction => prefix + direction).sort();
+          if (expected !== 2 || unexpected !== 0 || flaky !== 0 || skipped !== 0 ||
+              tests.length !== 2 || JSON.stringify(tests.map(t => t.title).sort()) !== JSON.stringify(names) ||
+              tests.some(t => t.project !== 'chromium' || t.status !== 'expected' ||
+                t.results.length !== 1 || t.results[0] !== 'passed')) {
+            throw new Error('Expected exactly two named Chromium passes without skips or retries');
+          }
+          const receipt = { checkout: process.env.GITHUB_SHA, stats: { expected, unexpected, flaky, skipped }, tests };
+          fs.writeFileSync(output, JSON.stringify(receipt, null, 2) + '\n');
+          console.log(JSON.stringify(receipt));
+          NODE
+      - name: Upload sanitized assertion receipt only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fin-gen10-fx-assertions-${{ github.sha }}
+          path: ${{ runner.temp }}/fin-gen10-fx-summary.json
+          if-no-files-found: error
+          retention-days: 3
