@@ -311,10 +311,10 @@ assert.deepEqual(storedRows.map((row) => [row.amount, row.refAmount, row.userId,
 console.log('FIN-GEN9 PASS: current IDR expense/refund, exact native and reference cents, persisted owner and balance');
 
 // Synthetic dated FX fixture only: the CI-only Compose project is fresh, no operator
-// connection or current market data is used. Assert the date is unoccupied first.
-assert.equal(sql("SELECT to_json(count(*)) FROM \"ExchangeRates\" WHERE \"date\"::date = '2020-03-15'"), 0);
-assert.equal(sql("WITH inserted AS (INSERT INTO \"ExchangeRates\" (\"baseCode\", \"quoteCode\", \"date\", \"rate\", \"source\") VALUES ('USD','IDR','2020-03-15',16000,'api-layer') RETURNING 1) SELECT to_json(count(*)) FROM inserted"), 1);
-const pair = await api('/currencies/rates/pair?from=IDR&to=USD&date=2020-03-15', ownerOptions);
+// connection or current market data is used. Use a date before the historical bootstrap window and assert it is unoccupied first.
+assert.equal(sql("SELECT to_json(count(*)) FROM \"ExchangeRates\" WHERE \"date\"::date = '1901-03-15'"), 0);
+assert.equal(sql("WITH inserted AS (INSERT INTO \"ExchangeRates\" (\"baseCode\", \"quoteCode\", \"date\", \"rate\", \"source\") VALUES ('USD','IDR','1901-03-15',16000,'api-layer') RETURNING 1) SELECT to_json(count(*)) FROM inserted"), 1);
+const pair = await api('/currencies/rates/pair?from=IDR&to=USD&date=1901-03-15', ownerOptions);
 assert.equal(pair.baseCode, 'IDR');
 assert.equal(pair.quoteCode, 'USD');
 assert(Math.abs(pair.rate - 1 / 16000) < 1e-10, 'synthetic reciprocal IDR precision lost');
