@@ -1,9 +1,11 @@
-import { AI_PROVIDER, BACKUP_FORMAT_VERSION, BANK_PROVIDER_TYPE } from '@bt/shared/types';
+import { AI_PROVIDER, BACKUP_FORMAT_VERSION } from '@bt/shared/types';
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { RateLimitService } from '@services/common/rate-limit.service';
 import * as helpers from '@tests/helpers';
 import { VALID_ANTHROPIC_API_KEY } from '@tests/mocks/anthropic/mock-api';
-import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
+import { seedSyntheticBankConnection } from '@tests/helpers/synthetic-bank';
+
+const SYNTHETIC_BANK_TOKEN = 'synthetic-bank-backup-fixture';
 
 const AI_CONNECTION_MODEL = 'claude-sonnet-5';
 
@@ -19,12 +21,10 @@ describe('Data backup export (POST /user/backup)', () => {
 
   describe('Secrets never leak', () => {
     it('strips bank credentials and AI api keys from every file in the zip', async () => {
-      // Seed a real bank-provider connection through the public API so the true
-      // encryption/storage path runs; its credentials must not travel.
-      await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        raw: true,
+      // Seed encrypted stored metadata; no provider is registered.
+      await seedSyntheticBankConnection({
+        userId: await helpers.getTestUserId(),
+        credentials: { apiToken: SYNTHETIC_BANK_TOKEN },
       });
 
       const aiConnection = await helpers.createAiConnection({
@@ -46,7 +46,7 @@ describe('Data backup export (POST /user/backup)', () => {
       const allText = [...archive.files.values()].map((buf) => buf.toString('utf8')).join('\n');
 
       // Neither raw secret nor the sensitive column/key names appear anywhere.
-      expect(allText).not.toContain(VALID_MONOBANK_TOKEN);
+      expect(allText).not.toContain(SYNTHETIC_BANK_TOKEN);
       expect(allText).not.toContain(VALID_ANTHROPIC_API_KEY);
       expect(allText).not.toContain(aiKeyCiphertext);
       expect(allText).not.toMatch(/"keyEncrypted"/);

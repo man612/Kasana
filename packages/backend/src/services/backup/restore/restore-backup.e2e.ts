@@ -3,7 +3,6 @@ import {
   AI_PROVIDER,
   API_ERROR_CODES,
   BACKUP_FORMAT_VERSION,
-  BANK_PROVIDER_TYPE,
   CATEGORY_ORDER_ROOT_KEY,
   DEACTIVATION_REASON,
   FIRE_HISTORY_BASELINE_MONTH,
@@ -33,7 +32,8 @@ import {
 import { PNG_1X1_BYTES, PNG_1X1_DATA_URL } from '@tests/fixtures/logo-images';
 import * as helpers from '@tests/helpers';
 import { VALID_ANTHROPIC_API_KEY } from '@tests/mocks/anthropic/mock-api';
-import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
+import { seedSyntheticBankConnection, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
+import { ERROR_CODES } from '@js/errors';
 import { format } from 'date-fns';
 import { randomUUID } from 'node:crypto';
 
@@ -540,8 +540,11 @@ describe('Data backup restore (POST /user/backup/restore)', () => {
     });
 
     it('keeps merged and removed bank rows in reconciliation history', async () => {
-      const { account, transactions } = await helpers.monobank.mockTransactions({
-        transactions: [{ amount: -1000 }, { amount: -2000 }, { amount: -3000 }],
+      const { account, transactions } = await seedSyntheticExternalLedger({
+        entries: ['10.00', '20.00', '30.00'].map((amount) => ({
+          amount,
+          transactionType: TRANSACTION_TYPES.expense,
+        })),
       });
       const [survivor, merged, removed] = transactions.filter((tx) => tx.accountId === account.id);
       await helpers.reconciliationMerge({
@@ -1796,16 +1799,16 @@ describe('Data backup restore (POST /user/backup/restore)', () => {
   });
 
   describe('Restored bank connection', () => {
-    it('carries no plaintext secret, comes back needing reauth, and reactivates once credentials are re-supplied', async () => {
-      const connect = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        raw: true,
+    it('carries no plaintext secret, preserves restored state, and rejects retired credentials', async () => {
+      const syntheticToken = 'synthetic-bank-restore-fixture';
+      const connection = await seedSyntheticBankConnection({
+        userId: await getCurrentUserId(),
+        credentials: { apiToken: syntheticToken },
       });
-      const connectionId = connect.connectionId;
+      const connectionId = connection.id;
 
       const { buffer, base64 } = await exportArchive();
-      expect(archiveText({ buffer })).not.toContain(VALID_MONOBANK_TOKEN);
+      expect(archiveText({ buffer })).not.toContain(syntheticToken);
 
       const restore = await helpers.restoreBackup({ fileContent: base64 });
       expect(restore.statusCode).toBe(200);
@@ -1832,24 +1835,15 @@ describe('Data backup restore (POST /user/backup/restore)', () => {
       expect(connections.length).toBeGreaterThan(0);
       for (const conn of connections) expect(conn.credentials).toBeNull();
 
-      // Re-supplying a valid token must clear the reauth state, not just store creds.
-      await helpers.bankDataProviders.updateConnectionDetails({
+      // The retained credential update route cannot reactivate a retired provider.
+      const rejected = await helpers.bankDataProviders.updateConnectionDetails({
         connectionId,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        raw: true,
+        credentials: { apiToken: syntheticToken },
       });
-
-      const reactivated = await helpers.bankDataProviders.getConnectionDetails({ connectionId, raw: true });
-      expect(reactivated.connection.isActive).toBe(true);
-      expect(reactivated.connection.deactivationReason).toBeNull();
-
-      // And it must drop off the sync-status reauth list.
-      const reauthCleared = (await helpers.makeRequest({
-        method: 'get',
-        url: '/bank-data-providers/sync/status',
-        raw: true,
-      })) as { connectionsNeedingReauth: Array<{ connectionId: string }> };
-      expect(reauthCleared.connectionsNeedingReauth.some((c) => c.connectionId === connectionId)).toBe(false);
+      expect(rejected.statusCode).toBe(ERROR_CODES.NotAllowed);
+      const stillRetired = await helpers.bankDataProviders.getConnectionDetails({ connectionId, raw: true });
+      expect(stillRetired.connection.isActive).toBe(false);
+      expect(stillRetired.connection.deactivationReason).toBe(DEACTIVATION_REASON.RESTORED);
     }, 30000);
   });
 
