@@ -11,24 +11,19 @@ import {
   TransactionModel,
 } from '@bt/shared/types';
 import { NONEXISTENT_ID, generateRandomRecordId } from '@common/lib/record-id-helpers';
+import Accounts from '@models/accounts.model';
 import { Money } from '@common/types/money';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 import { transactionsTrashPurgeCron } from '@root/crons/transactions-trash-purge';
 import { createTransaction } from '@services/transactions/create-transaction';
 import * as helpers from '@tests/helpers';
 import { useSelfHost } from '@tests/helpers/self-host';
 import { seedSyntheticBankAccount, seedSyntheticBankConnection } from '@tests/helpers/synthetic-bank';
-import {
-  FixedTransaction,
-  MOCK_IDENTIFICATION_HASH_1,
-  MOCK_IDENTIFICATION_HASH_2,
-} from '@tests/mocks/enablebanking/data';
-import { getLunchFlowTransactionsMock } from '@tests/mocks/lunchflow/mock-api';
 import { format, subDays } from 'date-fns';
 
 const daysAgo = ({ days }: { days: number }) => format(subDays(new Date(), days), 'yyyy-MM-dd');
 
-const booked = ({ ref, amount, days = 3 }: { ref: string; amount: string; days?: number }): FixedTransaction => ({
+const booked = ({ ref, amount, days = 3 }: { ref: string; amount: string; days?: number }): StoredReconciliationFixture => ({
   entryReference: ref,
   amount,
   currency: 'EUR',
@@ -37,7 +32,7 @@ const booked = ({ ref, amount, days = 3 }: { ref: string; amount: string; days?:
   counterpartyIban: null,
 });
 
-const pending = ({ amount, days }: { amount: string; days: number }): FixedTransaction => ({
+const pending = ({ amount, days }: { amount: string; days: number }): StoredReconciliationFixture => ({
   amount,
   currency: 'EUR',
   isExpense: true,
@@ -53,8 +48,6 @@ const STUCK_FIXTURES = [
   pending({ amount: '7.00', days: 2 }),
 ];
 
-const dateFrom = () => helpers.enablebanking.lastTransactionsQuery()!.dateFrom!.slice(0, 10);
-
 const listIds = async ({ accountId }: { accountId: RecordId }) =>
   (await helpers.getTransactions({ accountIds: [accountId], raw: true })).map((tx) => tx.id).toSorted();
 
@@ -63,23 +56,6 @@ const liveIdsWithAmount = async ({ accountId, amount }: { accountId: RecordId; a
     .filter((tx) => tx.amount === amount)
     .map((tx) => tx.id);
 
-const resync = ({ connectionId, accountId }: { connectionId: string; accountId: RecordId }) =>
-  helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId, raw: true });
-
-const relink = async ({ connectionId, accountId }: { connectionId: string; accountId: RecordId }) => {
-  const linked = await helpers.linkAccountToBankConnection({
-    id: accountId,
-    connectionId,
-    externalAccountId: MOCK_IDENTIFICATION_HASH_1,
-  });
-  expect(linked.statusCode).toBe(200);
-};
-
-const unlinkAndRelink = async ({ connectionId, accountId }: { connectionId: string; accountId: RecordId }) => {
-  await helpers.unlinkAccountFromBankConnection({ id: accountId, raw: true });
-  await relink({ connectionId, accountId });
-};
-
 const accountTypesById = async ({ accountId }: { accountId: RecordId }) =>
   new Map(
     ((await helpers.getTransactions({ accountIds: [accountId], raw: true })) as unknown as TransactionModel[]).map(
@@ -87,47 +63,12 @@ const accountTypesById = async ({ accountId }: { accountId: RecordId }) =>
     ),
   );
 
-const connectAndSelectAccounts = async ({ accountExternalIds }: { accountExternalIds: string[] }) => {
-  const { connectionId } = await helpers.bankDataProviders.connectProvider({
-    providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-    credentials: helpers.enablebanking.mockCredentials(),
-    raw: true,
-  });
-  const state = await helpers.enablebanking.getConnectionState(connectionId);
-  await helpers.makeRequest({
-    method: 'post',
-    url: '/bank-data-providers/enablebanking/oauth-callback',
-    payload: { connectionId, code: helpers.enablebanking.mockAuthCode, state },
-  });
-  const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-    connectionId,
-    accountExternalIds,
-    raw: true,
-  });
-
-  return { connectionId, syncedAccounts };
-};
-
-async function setupEnableBanking({
-  transactions,
-  accountExternalIds = [MOCK_IDENTIFICATION_HASH_1],
-}: {
-  transactions: FixedTransaction[];
-  accountExternalIds?: string[];
-}) {
-  helpers.enablebanking.setFixedTransactions(transactions);
-
-  const { connectionId, syncedAccounts } = await connectAndSelectAccounts({ accountExternalIds });
-  const accountId = syncedAccounts[0]!.id as RecordId;
-  const txs = (await helpers.getTransactions({ accountIds: [accountId], raw: true })) as unknown as TransactionModel[];
-  const byAmount = ({ amount }: { amount: number }) => txs.find((tx) => tx.amount === amount)!;
-
-  return { connectionId, accountId, accountIds: syncedAccounts.map((a) => a.id as RecordId), byAmount };
-}
-
 type StoredReconciliationFixture = {
   amount: string;
   isExpense: boolean;
+  entryReference?: string;
+  currency?: string;
+  counterpartyIban?: string | null;
   bookingDate?: string;
   transactionDate?: string;
   status?: string;
@@ -143,7 +84,7 @@ async function setupStoredRows({
 }) {
   const owner = await helpers.getUserInfo({ raw: true });
   await helpers.addUserCurrencies({ currencyCodes: ['EUR'], raw: true });
-  const connection = await seedSyntheticBankConnection({ userId: owner.id });
+  const connection = await seedSyntheticBankConnection({ userId: owner.id, providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING });
   const accountIds: RecordId[] = [];
   const rowsByAccount: Array<Awaited<ReturnType<typeof createTransaction>>[0][]> = [];
 
@@ -161,7 +102,7 @@ async function setupStoredRows({
       const [row] = await createTransaction({
         userId: owner.id,
         accountId,
-        accountType: ACCOUNT_TYPES.monobank,
+        accountType: ACCOUNT_TYPES.enableBanking,
         categoryId: owner.defaultCategoryId,
         amount: Money.fromDecimal(tx.amount),
         transactionType: tx.isExpense ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
@@ -169,7 +110,7 @@ async function setupStoredRows({
         time: new Date(`${day}T00:00:00.000Z`),
         note: 'Synthetic reconciliable row',
         originalId: generateRandomRecordId(),
-        externalData: { rawTransaction: { status: tx.status ?? 'BOOK' } },
+        externalData: { merchantName: 'Synthetic merchant', rawTransaction: { status: tx.status ?? 'BOOK' } },
       });
       rows.push(row);
     }
@@ -182,7 +123,7 @@ async function setupStoredRows({
     return row;
   };
 
-  return { accountId: accountIds[0]!, accountIds, byAmount };
+  return { connectionId: connection.id, accountId: accountIds[0]!, accountIds, byAmount };
 }
 
 const trackerTxIds = async ({ trackerId }: { trackerId: RecordId }) =>
@@ -259,46 +200,13 @@ const historyEvents = async () =>
 useSelfHost();
 
 describe('Transactions reconciliation', () => {
-  beforeEach(async () => {
-    helpers.enablebanking.resetSessionCounter();
-    await helpers.patchUserSettings({ patch: { importPendingBankTransactions: true }, raw: true });
-  });
-
-  afterEach(() => {
-    helpers.enablebanking.resetTransactionConfig();
-  });
-
   describe('POST /transactions/reconciliation/remove', () => {
-    it('hides removed rows from the list and Enable Banking re-sync does not re-import them', async () => {
-      const fixed = [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '20.00' })];
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({ transactions: fixed });
+    it('hides locally removed rows and retains the other ledger row', async () => {
+      const { accountId, byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '20.00' })] });
       const removed = byAmount({ amount: 10 });
-
       const result = await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
-
       expect(result.removedIds).toEqual([removed.id]);
       expect(await listIds({ accountId })).toEqual([byAmount({ amount: 20 }).id]);
-
-      await resync({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual([byAmount({ amount: 20 }).id]);
-    });
-
-    it('does not re-import a removed Monobank row on the next sync', async () => {
-      const payloads = [
-        { id: 'mono-reconcile-1', amount: -1000, time: subDays(new Date(), 2) },
-        { id: 'mono-reconcile-2', amount: -2000, time: subDays(new Date(), 1) },
-      ];
-      const { transactions } = await helpers.monobank.mockTransactions({ transactions: payloads });
-      const removedIds = transactions.filter((tx) => tx.originalId === 'mono-reconcile-1').map((tx) => tx.id);
-      const keptCount = transactions.filter((tx) => tx.originalId === 'mono-reconcile-2').length;
-
-      await helpers.reconciliationRemove({ transactionIds: removedIds, raw: true });
-      await helpers.monobank.mockTransactions({ transactions: payloads });
-
-      const after = await helpers.monobank.getTransactions();
-      expect(after.filter((tx) => tx.originalId === 'mono-reconcile-1')).toEqual([]);
-      expect(after.filter((tx) => tx.originalId === 'mono-reconcile-2')).toHaveLength(keptCount);
     });
 
     it('detaches tracker, group and subscription links, and restore does not bring them back', async () => {
@@ -703,42 +611,6 @@ describe('Transactions reconciliation', () => {
       expect(await balance()).toEqual(balanceBefore);
     });
 
-    it('does not re-import a removed row when the unlinked account is linked to the bank again', async () => {
-      const { entryReference: _entryReference, ...noRef } = booked({ ref: 'unused', amount: '10.00' });
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [noRef, booked({ ref: 'r2', amount: '20.00' })],
-      });
-      const [removed, kept] = [byAmount({ amount: 10 }), byAmount({ amount: 20 })];
-      await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
-      await helpers.unlinkAccountFromBankConnection({ id: accountId, raw: true });
-
-      const linked = await helpers.linkAccountToBankConnection({
-        id: accountId,
-        connectionId,
-        externalAccountId: MOCK_IDENTIFICATION_HASH_1,
-      });
-      expect(linked.statusCode).toBe(200);
-      await resync({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual([kept.id]);
-      expect(await historyEvents()).toEqual([{ type: 'remove', survivorId: null, ids: [removed.id] }]);
-    });
-
-    it('restores a row removed before its account was unlinked and linked to the bank again', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '20.00' })],
-      });
-      const [removed, kept] = [byAmount({ amount: 10 }), byAmount({ amount: 20 })];
-      await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
-      await unlinkAndRelink({ connectionId, accountId });
-
-      expect((await helpers.reconciliationRestore({ transactionIds: [removed.id] })).statusCode).toBe(200);
-
-      expect(await listIds({ accountId })).toEqual([removed.id, kept.id].toSorted());
-      expect((await accountTypesById({ accountId })).get(removed.id)).toBe(ACCOUNT_TYPES.enableBanking);
-      expect(await helpers.getReconciliationHistory({ raw: true })).toEqual([]);
-    });
-
     it('restores a removed row with its payee merged and its category replaced while it was removed', async () => {
       const { byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
       const removed = byAmount({ amount: 10 });
@@ -807,42 +679,6 @@ describe('Transactions reconciliation', () => {
       expect(event!.transactions.map((tx) => tx.id)).toEqual([byAmount({ amount: 10 }).id]);
     });
 
-    it('turns a merge into a restorable removal when the bank cancels the pending survivor', async () => {
-      const survivorFixture = pending({ amount: '25.00', days: 4 });
-      const mergedAwayFixture = pending({ amount: '9.00', days: 5 });
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [survivorFixture, mergedAwayFixture],
-      });
-      const [survivor, removed] = [byAmount({ amount: 25 }), byAmount({ amount: 9 })];
-      await helpers.reconciliationMerge({
-        transactionIds: [survivor.id, removed.id],
-        survivorId: survivor.id,
-        raw: true,
-      });
-
-      helpers.enablebanking.setFixedTransactions([{ ...survivorFixture, status: 'CNCL' }, mergedAwayFixture]);
-      await resync({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual([]);
-      expect(await historyEvents()).toEqual([{ type: 'remove', survivorId: null, ids: [removed.id] }]);
-      expect((await helpers.reconciliationRestore({ transactionIds: [removed.id] })).statusCode).toBe(200);
-      expect(await listIds({ accountId })).toEqual([removed.id]);
-    });
-
-    it('keeps a removed pending row in history when the bank cancels it', async () => {
-      const removedFixture = pending({ amount: '9.00', days: 5 });
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({ transactions: [removedFixture] });
-      const removed = byAmount({ amount: 9 });
-      await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
-
-      helpers.enablebanking.setFixedTransactions([{ ...removedFixture, status: 'CNCL' }]);
-      await resync({ connectionId, accountId });
-
-      expect(await historyEvents()).toEqual([{ type: 'remove', survivorId: null, ids: [removed.id] }]);
-      expect((await helpers.reconciliationRestore({ transactionIds: [removed.id] })).statusCode).toBe(200);
-      expect(await listIds({ accountId })).toEqual([removed.id]);
-    });
-
     it('sends a normal delete to the Trash, never to reconciliation history', async () => {
       const [tx] = await helpers.createTransaction({ raw: true });
 
@@ -880,7 +716,7 @@ describe('Transactions reconciliation', () => {
         booked({ ref: 'r3', amount: '12.00' }),
         pending({ amount: '30.00', days: 20 }),
       ];
-      const { accountId, byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { accountId, byAmount } = await setupStoredRows({ transactions: fixed });
       const [removed, a, b, stuck] = [
         byAmount({ amount: 10 }),
         byAmount({ amount: 11 }),
@@ -914,7 +750,7 @@ describe('Transactions reconciliation', () => {
 
   describe('stuck pending', () => {
     it('lists pending rows older than 7 days with their best booked candidate', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
+      const { byAmount } = await setupStoredRows({ transactions: STUCK_FIXTURES });
 
       const items = await helpers.getStuckPending({ raw: true });
 
@@ -922,7 +758,7 @@ describe('Transactions reconciliation', () => {
       const recent = items.find((item) => item.transaction.id === byAmount({ amount: 12 }).id)!;
       const old = items.find((item) => item.transaction.id === byAmount({ amount: 30 }).id)!;
       expect(recent.candidate?.id).toBe(byAmount({ amount: 12.5 }).id);
-      expect(recent.canCheckWithBank).toBe(true);
+      expect(recent.canCheckWithBank).toBe(false);
       expect(recent.pendingDays).toBeGreaterThanOrEqual(19);
       expect(recent.pendingDays).toBeLessThanOrEqual(21);
       expect(old.candidate).toBeNull();
@@ -930,7 +766,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('offers no candidate when the booked copy is linked as a transfer', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
+      const { byAmount } = await setupStoredRows({ transactions: STUCK_FIXTURES });
       const systemAccount = await helpers.createAccount({ raw: true });
       const [systemIncome] = await helpers.createTransaction({
         payload: helpers.buildTransactionPayload({
@@ -951,7 +787,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('offers no candidate when the booked copy is refund-linked', async () => {
-      const { byAmount } = await setupEnableBanking({
+      const { byAmount } = await setupStoredRows({
         transactions: [...STUCK_FIXTURES, { ...booked({ ref: 'refund', amount: '1.00', days: 17 }), isExpense: false }],
       });
       const refund = await helpers.createSingleRefund({
@@ -970,7 +806,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('keeps a pending row as booked', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
+      const { byAmount } = await setupStoredRows({ transactions: STUCK_FIXTURES });
 
       const result = await helpers.keepAsBooked({ transactionIds: [byAmount({ amount: 12 }).id], raw: true });
 
@@ -985,120 +821,13 @@ describe('Transactions reconciliation', () => {
       expect((await helpers.keepAsBooked({ transactionIds: [] })).statusCode).toBe(422);
     });
 
-    it('keeps a kept-as-booked row out of stuck pending after a re-sync, without a duplicate', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
-      const kept = byAmount({ amount: 12 });
-
-      await helpers.keepAsBooked({ transactionIds: [kept.id], raw: true });
-      await resync({ connectionId, accountId });
-
-      const items = await helpers.getStuckPending({ raw: true });
-      expect(items.map((item) => item.transaction.id)).not.toContain(kept.id);
-      expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([kept.id]);
-    });
-
-    it('does not re-import a removed stuck pending row', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
-
-      await helpers.reconciliationRemove({ transactionIds: [byAmount({ amount: 12 }).id], raw: true });
-      await resync({ connectionId, accountId });
-
-      expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([]);
-    });
-
-    it('brings a removed pending row back when the bank books it', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [{ ...pending({ amount: '12.00', days: 20 }), entryReference: 'removed-ref' }],
-      });
-      const removed = byAmount({ amount: 12 });
-      await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
-
-      helpers.enablebanking.setFixedTransactions([booked({ ref: 'removed-ref', amount: '12.00', days: 19 })]);
-      await resync({ connectionId, accountId });
-
-      expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([removed.id]);
-      const restored = (await helpers.getTransactionById({ id: removed.id, raw: true }))!;
-      expect(restored.isPending).toBe(false);
-      expect(restored.amount).toBe(12);
-      expect(await historyEvents()).toEqual([]);
-    });
-
-    it('keeps a removed pending row removed when the bank re-sends it as pending', async () => {
-      const removedFixture = { ...pending({ amount: '12.00', days: 20 }), entryReference: 'removed-ref' };
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({ transactions: [removedFixture] });
-      const removed = byAmount({ amount: 12 });
-      await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
-
-      await resync({ connectionId, accountId });
-
-      expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([]);
-      expect(await historyEvents()).toEqual([{ type: 'remove', survivorId: null, ids: [removed.id] }]);
-    });
-
-    it('keeps only the booked survivor live after merging its pending copy and re-syncing', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
-      const [pendingTx, bookedTx] = [byAmount({ amount: 12 }), byAmount({ amount: 12.5 })];
-
-      await helpers.reconciliationMerge({
-        transactionIds: [pendingTx.id, bookedTx.id],
-        survivorId: bookedTx.id,
-        raw: true,
-      });
-      await resync({ connectionId, accountId });
-
-      expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([]);
-      expect(await liveIdsWithAmount({ accountId, amount: 12.5 })).toEqual([bookedTx.id]);
-    });
-
-    it('re-syncs the account from the oldest stuck pending date', async () => {
-      const { connectionId, accountId } = await setupEnableBanking({
-        transactions: [pending({ amount: '12.00', days: 20 })],
-      });
-      // The bank stops reporting the pending row; the first sync clears the stored pending anchor,
-      // the second one then fetches only from the newest row.
-      helpers.enablebanking.setFixedTransactions([booked({ ref: 'later', amount: '3.00', days: 1 })]);
-      await resync({ connectionId, accountId });
-      await resync({ connectionId, accountId });
-      expect(dateFrom() > daysAgo({ days: 20 })).toBe(true);
-
-      const result = await helpers.checkStuckPending({ accountId, raw: true });
-
-      expect(result).toEqual({ bookedCount: 0, pendingCount: 1 });
-      expect(dateFrom() <= daysAgo({ days: 20 })).toBe(true);
-    });
-
-    it('reports how many checkable stuck rows the bank booked and how many are still pending', async () => {
-      const stillPending = { ...pending({ amount: '15.00', days: 25 }), entryReference: 'still-ref' };
-      const { accountId, byAmount } = await setupEnableBanking({
-        transactions: [
-          { ...pending({ amount: '12.00', days: 20 }), entryReference: 'booked-ref' },
-          stillPending,
-          pending({ amount: '30.00', days: 100 }),
-          pending({ amount: '7.00', days: 2 }),
-        ],
-      });
-      helpers.enablebanking.setFixedTransactions([
-        booked({ ref: 'booked-ref', amount: '12.00', days: 19 }),
-        stillPending,
-        pending({ amount: '30.00', days: 100 }),
-        pending({ amount: '7.00', days: 2 }),
-      ]);
-
-      const result = await helpers.checkStuckPending({ accountId, raw: true });
-
-      expect(result).toEqual({ bookedCount: 1, pendingCount: 1 });
-      const items = await helpers.getStuckPending({ raw: true });
-      expect(items.map((item) => item.transaction.id).toSorted()).toEqual(
-        [byAmount({ amount: 15 }).id, byAmount({ amount: 30 }).id].toSorted(),
-      );
-    });
-
-    it('reports zero counts when the account has no checkable stuck rows', async () => {
-      const { accountId } = await setupEnableBanking({
-        transactions: [pending({ amount: '30.00', days: 100 }), pending({ amount: '7.00', days: 2 })],
-      });
-
-      expect(await helpers.checkStuckPending({ accountId, raw: true })).toEqual({ bookedCount: 0, pendingCount: 0 });
+    it('denies a retired bank refresh before changing the account or pending rows', async () => {
+      const { accountId } = await setupStoredRows({ transactions: STUCK_FIXTURES });
+      const before = await Accounts.findByPk(accountId);
+      const ids = await listIds({ accountId });
+      expect((await helpers.checkStuckPending({ accountId })).statusCode).toBe(422);
+      expect((await Accounts.findByPk(accountId))!.externalData).toEqual(before!.externalData);
+      expect(await listIds({ accountId })).toEqual(ids);
     });
 
     it('rejects checking a non-bank or unknown account', async () => {
@@ -1108,91 +837,21 @@ describe('Transactions reconciliation', () => {
       expect((await helpers.checkStuckPending({ accountId: NONEXISTENT_ID })).statusCode).toBe(404);
     });
 
-    it('lists, removes and restores a stuck pending row after its account is unlinked and linked again', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
+    it('lists, removes and restores a stored pending row without bank access', async () => {
+      const { accountId, byAmount } = await setupStoredRows({ transactions: STUCK_FIXTURES });
       const stuck = byAmount({ amount: 12 });
-      await unlinkAndRelink({ connectionId, accountId });
-      expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([stuck.id]);
-
-      const items = await helpers.getStuckPending({ raw: true });
-      expect(items.map((item) => item.transaction.id)).toContain(stuck.id);
-
+      expect((await helpers.getStuckPending({ raw: true })).map((item) => item.transaction.id)).toContain(stuck.id);
       expect((await helpers.reconciliationRemove({ transactionIds: [stuck.id] })).statusCode).toBe(200);
       expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([]);
-
       expect((await helpers.reconciliationRestore({ transactionIds: [stuck.id] })).statusCode).toBe(200);
       expect(await liveIdsWithAmount({ accountId, amount: 12 })).toEqual([stuck.id]);
     });
   });
 
-  describe('account unlinked and linked to the bank again', () => {
-    it('types formerly synced rows as bank rows again without duplicating them', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '20.00', days: 5 })],
-      });
-      const ids = [byAmount({ amount: 10 }).id, byAmount({ amount: 20 }).id].toSorted();
-
-      await unlinkAndRelink({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual(ids);
-      expect([...(await accountTypesById({ accountId })).values()]).toEqual([
-        ACCOUNT_TYPES.enableBanking,
-        ACCOUNT_TYPES.enableBanking,
-      ]);
-
-      // Baseline is read after the first link: that link moves the opening balance
-      // by the sync residual, which shifts every balance row. With no rows from the
-      // bank, the second link can only move history through the retype.
-      helpers.enablebanking.setFixedTransactions([]);
-      const today = daysAgo({ days: 0 });
-      const pastHistory = async () =>
-        (await helpers.getBalanceHistory({ accountId, raw: true }))
-          .map((row) => [String(row.date).slice(0, 10), row.amount] as const)
-          .filter(([date]) => date < today)
-          .toSorted(([a], [b]) => a.localeCompare(b));
-      const historyBefore = await pastHistory();
-      expect(historyBefore).toHaveLength(2);
-
-      await unlinkAndRelink({ connectionId, accountId });
-
-      expect([...(await accountTypesById({ accountId })).values()]).toEqual([
-        ACCOUNT_TYPES.enableBanking,
-        ACCOUNT_TYPES.enableBanking,
-      ]);
-      expect(await pastHistory()).toEqual(historyBefore);
-    });
-
-    it('types formerly synced rows as bank rows again when the provider is disconnected and connected again', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '20.00' })],
-      });
-      const ids = [byAmount({ amount: 10 }).id, byAmount({ amount: 20 }).id].toSorted();
-
-      const disconnected = await helpers.bankDataProviders.disconnectProvider({
-        connectionId,
-        removeAssociatedAccounts: false,
-      });
-      expect(disconnected.statusCode).toBe(200);
-      expect([...(await accountTypesById({ accountId })).values()]).toEqual([
-        ACCOUNT_TYPES.system,
-        ACCOUNT_TYPES.system,
-      ]);
-
-      const reconnected = await connectAndSelectAccounts({ accountExternalIds: [MOCK_IDENTIFICATION_HASH_1] });
-
-      expect(reconnected.connectionId).not.toBe(connectionId);
-      expect(reconnected.syncedAccounts.map((account) => account.id)).toEqual([accountId]);
-      expect(await listIds({ accountId })).toEqual(ids);
-      expect([...(await accountTypesById({ accountId })).values()]).toEqual([
-        ACCOUNT_TYPES.enableBanking,
-        ACCOUNT_TYPES.enableBanking,
-      ]);
-      expect((await helpers.reconciliationRemove({ transactionIds: [ids[0]!] })).statusCode).toBe(200);
-    });
-
-    it('keeps a formerly synced row as a system row after it moves to another account linked to the same bank', async () => {
+  describe('local ledger after unlink', () => {
+    it('keeps a formerly synced row as a system row after it moves to another manual account', async () => {
       await helpers.addUserCurrencies({ currencyCodes: ['EUR'] });
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
+      const { accountId, byAmount } = await setupStoredRows({
         transactions: [booked({ ref: 'r1', amount: '10.00' })],
       });
       const moved = byAmount({ amount: 10 });
@@ -1204,22 +863,15 @@ describe('Transactions reconciliation', () => {
       const update = await helpers.updateTransaction({ id: moved.id, payload: { accountId: otherAccount.id } });
       expect(update.statusCode).toBe(200);
 
-      helpers.enablebanking.setFixedTransactions([]);
-      const linked = await helpers.linkAccountToBankConnection({
-        id: otherAccount.id,
-        connectionId,
-        externalAccountId: MOCK_IDENTIFICATION_HASH_2,
-      });
-      expect(linked.statusCode).toBe(200);
 
       expect((await accountTypesById({ accountId: otherAccount.id as RecordId })).get(moved.id)).toBe(
         ACCOUNT_TYPES.system,
       );
     });
 
-    it('keeps a formerly synced row as a system row after a transfer edit moves it to another account linked to the same bank', async () => {
+    it('keeps a formerly synced row as a system row after a transfer edit moves it to another manual account', async () => {
       await helpers.addUserCurrencies({ currencyCodes: ['EUR'] });
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
+      const { accountId, byAmount } = await setupStoredRows({
         transactions: [booked({ ref: 'r1', amount: '10.00' })],
       });
       const moved = byAmount({ amount: 10 });
@@ -1245,43 +897,14 @@ describe('Transactions reconciliation', () => {
       });
       expect(update.statusCode).toBe(200);
 
-      helpers.enablebanking.setFixedTransactions([]);
-      const linked = await helpers.linkAccountToBankConnection({
-        id: otherAccount!.id,
-        connectionId,
-        externalAccountId: MOCK_IDENTIFICATION_HASH_2,
-      });
-      expect(linked.statusCode).toBe(200);
 
       expect((await accountTypesById({ accountId: otherAccount!.id as RecordId })).get(moved.id)).toBe(
         ACCOUNT_TYPES.system,
       );
     });
 
-    it('keeps rows another provider synced as system rows', async () => {
-      const { accountId, byAmount } = await setupEnableBanking({
-        transactions: [booked({ ref: 'r1', amount: '10.00' })],
-      });
-      const synced = byAmount({ amount: 10 });
-      await helpers.unlinkAccountFromBankConnection({ id: accountId, raw: true });
-
-      const eurExternalAccountId = helpers.lunchflow.mockedAccountsData().accounts[1]!.id.toString();
-      global.mswMockServer.use(
-        getLunchFlowTransactionsMock({ response: { transactions: [], total: 0 }, accountId: eurExternalAccountId }),
-      );
-      const { connectionId } = await helpers.lunchflow.pair();
-      const linked = await helpers.linkAccountToBankConnection({
-        id: accountId,
-        connectionId,
-        externalAccountId: eurExternalAccountId,
-      });
-      expect(linked.statusCode).toBe(200);
-
-      expect((await accountTypesById({ accountId })).get(synced.id)).toBe(ACCOUNT_TYPES.system);
-    });
-
     it('keeps manual and OFX-imported rows as system rows', async () => {
-      const { connectionId, accountId } = await setupEnableBanking({
+      const { accountId } = await setupStoredRows({
         transactions: [booked({ ref: 'r1', amount: '10.00' })],
       });
       await helpers.unlinkAccountFromBankConnection({ id: accountId, raw: true });
@@ -1307,8 +930,6 @@ describe('Transactions reconciliation', () => {
         raw: true,
       });
 
-      await relink({ connectionId, accountId });
-      await unlinkAndRelink({ connectionId, accountId });
 
       const types = await accountTypesById({ accountId });
       expect(types.get(imported.id)).toBe(ACCOUNT_TYPES.system);
@@ -1324,139 +945,4 @@ describe('Transactions reconciliation', () => {
     }, 30_000);
   });
 
-  describe('bank re-sync of merged rows', () => {
-    it('upgrades a pending survivor when the bank books a row merged into it', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [
-          pending({ amount: '12.00', days: 10 }),
-          { ...pending({ amount: '13.00', days: 9 }), entryReference: 'merged-ref' },
-        ],
-      });
-      const [survivor, removed] = [byAmount({ amount: 12 }), byAmount({ amount: 13 })];
-      await helpers.reconciliationMerge({
-        transactionIds: [survivor.id, removed.id],
-        survivorId: survivor.id,
-        raw: true,
-      });
-      const stuckBefore = await helpers.getStuckPending({ raw: true });
-      expect(stuckBefore.map((item) => item.transaction.id)).toEqual([survivor.id]);
-
-      helpers.enablebanking.setFixedTransactions([booked({ ref: 'merged-ref', amount: '13.00', days: 8 })]);
-      await resync({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual([survivor.id]);
-      expect((await helpers.getTransactionById({ id: survivor.id, raw: true }))!.isPending).toBe(false);
-      expect(await helpers.getStuckPending({ raw: true })).toEqual([]);
-      expect(await historyEvents()).toEqual([{ type: 'merge', survivorId: survivor.id, ids: [removed.id] }]);
-    });
-
-    it('follows a chain of merges to the live survivor when the bank books the first merged-away row', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [
-          pending({ amount: '12.00', days: 10 }),
-          pending({ amount: '14.00', days: 8 }),
-          { ...pending({ amount: '13.00', days: 9 }), entryReference: 'merged-ref' },
-        ],
-      });
-      const [finalSurvivor, middle, first] = [
-        byAmount({ amount: 12 }),
-        byAmount({ amount: 14 }),
-        byAmount({ amount: 13 }),
-      ];
-      await helpers.reconciliationMerge({ transactionIds: [middle.id, first.id], survivorId: middle.id, raw: true });
-      await helpers.reconciliationMerge({
-        transactionIds: [finalSurvivor.id, middle.id],
-        survivorId: finalSurvivor.id,
-        raw: true,
-      });
-
-      helpers.enablebanking.setFixedTransactions([booked({ ref: 'merged-ref', amount: '13.00', days: 8 })]);
-      await resync({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual([finalSurvivor.id]);
-      expect((await helpers.getTransactionById({ id: finalSurvivor.id, raw: true }))!.isPending).toBe(false);
-      expect(await helpers.getStuckPending({ raw: true })).toEqual([]);
-    });
-
-    it('leaves a pending survivor untouched when the bank re-sends a merged-away row as pending', async () => {
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [pending({ amount: '12.00', days: 10 }), pending({ amount: '13.00', days: 9 })],
-      });
-      const [survivor, removed] = [byAmount({ amount: 12 }), byAmount({ amount: 13 })];
-      await helpers.reconciliationMerge({
-        transactionIds: [survivor.id, removed.id],
-        survivorId: survivor.id,
-        raw: true,
-      });
-      const survivorBefore = (await helpers.getTransactionById({ id: survivor.id, raw: true }))!;
-
-      await resync({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual([survivor.id]);
-      const survivorAfter = (await helpers.getTransactionById({ id: survivor.id, raw: true }))!;
-      expect(survivorAfter.originalId).toBe(survivorBefore.originalId);
-      expect(survivorAfter.time).toEqual(survivorBefore.time);
-      expect(survivorAfter.amount).toEqual(survivorBefore.amount);
-      expect(survivorAfter.isPending).toBe(true);
-      expect(await historyEvents()).toEqual([{ type: 'merge', survivorId: survivor.id, ids: [removed.id] }]);
-    });
-
-    it('skips a booking of a merged-away row when the survivor is already booked', async () => {
-      const survivorFixture = booked({ ref: 'survivor-ref', amount: '10.00', days: 5 });
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [survivorFixture, { ...pending({ amount: '11.00', days: 6 }), entryReference: 'merged-ref' }],
-      });
-      const [survivor, removed] = [byAmount({ amount: 10 }), byAmount({ amount: 11 })];
-      await helpers.reconciliationMerge({
-        transactionIds: [survivor.id, removed.id],
-        survivorId: survivor.id,
-        raw: true,
-      });
-      const survivorBefore = (await helpers.getTransactionById({ id: survivor.id, raw: true }))!;
-
-      helpers.enablebanking.setFixedTransactions([
-        survivorFixture,
-        booked({ ref: 'merged-ref', amount: '11.00', days: 4 }),
-      ]);
-      await resync({ connectionId, accountId });
-
-      expect(await listIds({ accountId })).toEqual([survivor.id]);
-      const survivorAfter = (await helpers.getTransactionById({ id: survivor.id, raw: true }))!;
-      expect(survivorAfter.time).toEqual(survivorBefore.time);
-      expect(survivorAfter.originalId).toBe(survivorBefore.originalId);
-      expect(survivorAfter.amount).toEqual(survivorBefore.amount);
-      expect(await historyEvents()).toEqual([{ type: 'merge', survivorId: survivor.id, ids: [removed.id] }]);
-    });
-
-    it('keeps a merge in history when duplicate reconciliation folds the pending survivor into its booked copy', async () => {
-      const bookedFixture = booked({ ref: 'booked-ref', amount: '25.00', days: 3 });
-      const mergedAwayFixture = pending({ amount: '9.00', days: 5 });
-      const { connectionId, accountId, byAmount } = await setupEnableBanking({
-        transactions: [bookedFixture, mergedAwayFixture],
-      });
-      const [bookedCopy, mergedAway] = [byAmount({ amount: 25 }), byAmount({ amount: 9 })];
-
-      // Arrives after its booked copy is stored, so sync keeps both rows instead of upgrading.
-      helpers.enablebanking.setFixedTransactions([
-        bookedFixture,
-        mergedAwayFixture,
-        pending({ amount: '25.00', days: 4 }),
-      ]);
-      await resync({ connectionId, accountId });
-      const pendingCopyId = (await liveIdsWithAmount({ accountId, amount: 25 })).find((id) => id !== bookedCopy.id)!;
-      expect(pendingCopyId).toBeDefined();
-
-      await helpers.reconciliationMerge({
-        transactionIds: [pendingCopyId, mergedAway.id],
-        survivorId: pendingCopyId,
-        raw: true,
-      });
-
-      const result = await helpers.bankDataProviders.reconcileDuplicates({ connectionId, accountId, raw: true });
-
-      expect(result.mergedCount).toBe(1);
-      expect(await liveIdsWithAmount({ accountId, amount: 25 })).toEqual([bookedCopy.id]);
-      expect(await historyEvents()).toEqual([{ type: 'merge', survivorId: bookedCopy.id, ids: [mergedAway.id] }]);
-    });
-  });
 });

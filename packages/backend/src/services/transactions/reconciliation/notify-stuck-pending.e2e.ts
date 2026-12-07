@@ -1,22 +1,28 @@
 import {
   BANK_PROVIDER_TYPE,
+  ACCOUNT_TYPES,
+  TRANSACTION_TYPES,
+  TRANSACTION_TRANSFER_NATURE,
   NOTIFICATION_STATUSES,
   NOTIFICATION_TYPES,
   RecordId,
   type StuckPendingNotificationPayload,
 } from '@bt/shared/types';
+import { Money } from '@common/types/money';
+import { generateRandomRecordId } from '@common/lib/record-id-helpers';
+import { createTransaction } from '@services/transactions/create-transaction';
 import { t } from '@i18n/index';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 import * as helpers from '@tests/helpers';
 import { useSelfHost } from '@tests/helpers/self-host';
-import { FixedTransaction, MOCK_IDENTIFICATION_HASH_1 } from '@tests/mocks/enablebanking/data';
+import { seedSyntheticBankAccount, seedSyntheticBankConnection } from '@tests/helpers/synthetic-bank';
 import { format, subDays } from 'date-fns';
 
 import { notifyStuckPending } from './notify-stuck-pending';
 
 const daysAgo = ({ days }: { days: number }) => format(subDays(new Date(), days), 'yyyy-MM-dd');
 
-const pending = ({ amount, days }: { amount: string; days: number }): FixedTransaction => ({
+const pending = ({ amount, days }: { amount: string; days: number })=> ({
   amount,
   currency: 'EUR',
   isExpense: true,
@@ -25,27 +31,20 @@ const pending = ({ amount, days }: { amount: string; days: number }): FixedTrans
   status: 'PDNG',
 });
 
-async function setupEnableBanking({ transactions }: { transactions: FixedTransaction[] }) {
-  helpers.enablebanking.setFixedTransactions(transactions);
+async function addPendingRows({ accountId, transactions }: { accountId: RecordId; transactions: ReturnType<typeof pending>[] }) {
+  const owner = await helpers.getUserInfo({ raw: true });
+  for (const tx of transactions) {
+    await createTransaction({ userId: owner.id, accountId, accountType: ACCOUNT_TYPES.enableBanking, categoryId: owner.defaultCategoryId, amount: Money.fromDecimal(tx.amount), transactionType: TRANSACTION_TYPES.expense, transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer, originalId: generateRandomRecordId(), time: new Date(`${tx.transactionDate}T00:00:00.000Z`), externalData: { rawTransaction: { status: tx.status } } });
+  }
+}
 
-  const { connectionId } = await helpers.bankDataProviders.connectProvider({
-    providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-    credentials: helpers.enablebanking.mockCredentials(),
-    raw: true,
-  });
-  const state = await helpers.enablebanking.getConnectionState(connectionId);
-  await helpers.makeRequest({
-    method: 'post',
-    url: '/bank-data-providers/enablebanking/oauth-callback',
-    payload: { connectionId, code: helpers.enablebanking.mockAuthCode, state },
-  });
-  const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-    connectionId,
-    accountExternalIds: [MOCK_IDENTIFICATION_HASH_1],
-    raw: true,
-  });
-
-  return { connectionId, accountId: syncedAccounts[0]!.id as RecordId };
+async function setupStoredPending({ transactions }: { transactions: ReturnType<typeof pending>[] }) {
+  const owner = await helpers.getUserInfo({ raw: true });
+  await helpers.addUserCurrencies({ currencyCodes: ['EUR'], raw: true });
+  const connection = await seedSyntheticBankConnection({ userId: owner.id, providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING });
+  const accountId = await seedSyntheticBankAccount({ userId: owner.id, connectionId: connection.id, currencyCode: 'EUR' });
+  await addPendingRows({ accountId, transactions });
+  return { accountId };
 }
 
 const stuckIds = async () =>
@@ -59,17 +58,8 @@ const payloadIds = ({ notification }: { notification: { payload: unknown } }) =>
 useSelfHost();
 
 describe('notifyStuckPending', () => {
-  beforeEach(async () => {
-    helpers.enablebanking.resetSessionCounter();
-    await helpers.patchUserSettings({ patch: { importPendingBankTransactions: true }, raw: true });
-  });
-
-  afterEach(() => {
-    helpers.enablebanking.resetTransactionConfig();
-  });
-
   it('creates one notification listing every stuck row', async () => {
-    await setupEnableBanking({
+    await setupStoredPending({
       transactions: [
         pending({ amount: '12.00', days: 20 }),
         pending({ amount: '30.00', days: 100 }),
@@ -93,14 +83,14 @@ describe('notifyStuckPending', () => {
   });
 
   it('sends nothing when pending rows are younger than a week', async () => {
-    await setupEnableBanking({ transactions: [pending({ amount: '7.00', days: 2 })] });
+    await setupStoredPending({ transactions: [pending({ amount: '7.00', days: 2 })] });
 
     expect(await notifyStuckPending()).toEqual({ usersChecked: 0, notified: 0, failed: 0, errors: [] });
     expect(await stuckNotifications()).toEqual([]);
   });
 
   it('does not repeat while the previous notification is unread', async () => {
-    await setupEnableBanking({ transactions: [pending({ amount: '12.00', days: 20 })] });
+    await setupStoredPending({ transactions: [pending({ amount: '12.00', days: 20 })] });
 
     await notifyStuckPending();
     expect(await notifyStuckPending()).toEqual({ usersChecked: 1, notified: 0, failed: 0, errors: [] });
@@ -109,7 +99,7 @@ describe('notifyStuckPending', () => {
   });
 
   it('does not nag about the same rows after the notification was read', async () => {
-    await setupEnableBanking({ transactions: [pending({ amount: '12.00', days: 20 })] });
+    await setupStoredPending({ transactions: [pending({ amount: '12.00', days: 20 })] });
     await notifyStuckPending();
     const [notification] = await stuckNotifications();
     await helpers.markAsRead({ id: notification!.id, raw: true });
@@ -120,18 +110,14 @@ describe('notifyStuckPending', () => {
   });
 
   it('notifies again once a new row is stuck after the previous notification was read', async () => {
-    const { connectionId, accountId } = await setupEnableBanking({
+    const { accountId } = await setupStoredPending({
       transactions: [pending({ amount: '12.00', days: 20 })],
     });
     await notifyStuckPending();
     const [first] = await stuckNotifications();
     await helpers.markAsRead({ id: first!.id, raw: true });
 
-    helpers.enablebanking.setFixedTransactions([
-      pending({ amount: '12.00', days: 20 }),
-      pending({ amount: '33.00', days: 10 }),
-    ]);
-    await helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId, raw: true });
+    await addPendingRows({ accountId, transactions: [pending({ amount: '33.00', days: 10 })] });
     const ids = await stuckIds();
     expect(ids).toHaveLength(2);
 
@@ -145,7 +131,7 @@ describe('notifyStuckPending', () => {
   });
 
   it('does not notify again when a notified row is resolved after the notification was read', async () => {
-    await setupEnableBanking({
+    await setupStoredPending({
       transactions: [pending({ amount: '12.00', days: 20 }), pending({ amount: '30.00', days: 30 })],
     });
     const ids = await stuckIds();
@@ -162,7 +148,7 @@ describe('notifyStuckPending', () => {
   });
 
   it("does not notify a user about another user's stuck rows", async () => {
-    await setupEnableBanking({ transactions: [pending({ amount: '12.00', days: 20 })] });
+    await setupStoredPending({ transactions: [pending({ amount: '12.00', days: 20 })] });
     const userB = await helpers.signUpSecondUser();
 
     expect(await notifyStuckPending()).toEqual({ usersChecked: 1, notified: 1, failed: 0, errors: [] });

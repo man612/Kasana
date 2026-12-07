@@ -10,6 +10,7 @@ import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { Money } from '@common/types/money';
 import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
+import { PROVIDER_TO_ACCOUNT_TYPE } from '@services/accounts/restore-relinked-transactions-account-type';
 import { encryptCredentials } from '@services/bank-data-providers/utils/credential-encryption';
 import { linkAndEmitSyncedTransactions } from '@services/bank-data-providers/utils/link-and-emit-synced-transactions';
 import { createTransaction } from '@services/transactions/create-transaction';
@@ -38,12 +39,12 @@ export async function withSyntheticBankOwner<T>(fn: (owner: UserInfoResponse) =>
 }
 
 /** Seed a projection fixture, without invoking any registered provider or making network requests. */
-export async function seedSyntheticBankConnection({ userId, bankName, credentials = {} }: { userId: number; bankName?: string; credentials?: Record<string, string> }) {
+export async function seedSyntheticBankConnection({ userId, bankName, credentials = {}, providerType = BANK_PROVIDER_TYPE.MONOBANK }: { userId: number; bankName?: string; credentials?: Record<string, string>; providerType?: BANK_PROVIDER_TYPE }) {
   const now = new Date();
   return BankDataProviderConnections.create({
     id: generateRandomRecordId(),
     userId,
-    providerType: BANK_PROVIDER_TYPE.MONOBANK,
+    providerType,
     providerName: 'Synthetic connection',
     isActive: true,
     credentials: encryptCredentials(credentials),
@@ -69,13 +70,15 @@ export async function seedSyntheticBankAccount({
   const owner = await getUserInfo({ raw: true });
   if (owner.id !== userId) throw new Error('Synthetic bank account must be created in the owner session');
 
+  const connection = await BankDataProviderConnections.findOne({ where: { id: connectionId, userId } });
+  if (!connection) throw new Error('Synthetic connection must belong to the owner');
   const account = await createAccount({
     payload: buildAccountPayload(currencyCode === undefined ? {} : { currencyCode }),
     raw: true,
   });
   const [updated] = await Accounts.update(
     {
-      type: ACCOUNT_TYPES.monobank,
+      type: PROVIDER_TO_ACCOUNT_TYPE[connection.providerType as BANK_PROVIDER_TYPE],
       bankDataProviderConnectionId: connectionId,
       externalId: `synthetic-${account.id}`,
       externalData: iban === undefined ? {} : { iban },
