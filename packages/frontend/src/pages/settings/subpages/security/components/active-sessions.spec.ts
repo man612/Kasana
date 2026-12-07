@@ -86,6 +86,27 @@ describe('active sessions', () => {
     expect(second!.find('button').attributes('aria-busy')).toBe('false');
   });
 
+  it('exposes the busy state and revokes only the selected non-current session', async () => {
+    mockGetAuthSessions.mockResolvedValueOnce([
+      buildSession({ token: 'current-token' }),
+      buildSession({ token: 'other' }),
+    ]).mockResolvedValueOnce([buildSession({ token: 'current-token' })]);
+    let complete!: (value: { error: null }) => void;
+    mockRevokeSession.mockReturnValueOnce(new Promise<{ error: null }>((resolve) => { complete = resolve; }));
+
+    const wrapper = await mountComponent();
+    const button = wrapper.get('button[aria-label="Sign out Chrome 120"]');
+    await button.trigger('click');
+    expect(mockRevokeSession).toHaveBeenCalledExactlyOnceWith({ token: 'other' });
+    expect(button.attributes('aria-busy')).toBe('true');
+    expect(button.attributes('disabled')).toBeDefined();
+    complete({ error: null });
+    await flushPromises();
+    expect(wrapper.findAll('[data-testid="session-item"]')).toHaveLength(1);
+    expect(wrapper.find('button[aria-label="Sign out Chrome 120"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('shows the error state when the current session cannot be resolved', async () => {
     mockGetSession.mockResolvedValue({ data: null, error: { message: 'boom' } });
     mockGetAuthSessions.mockResolvedValue([buildSession({ token: 'current-token' })]);
