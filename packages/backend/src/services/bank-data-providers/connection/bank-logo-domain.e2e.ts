@@ -1,90 +1,94 @@
-import { ACCOUNT_TYPES, BANK_PROVIDER_TYPE } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
-import Accounts from '@models/accounts.model';
-import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
-import { encryptCredentials } from '@services/bank-data-providers/utils/credential-encryption';
 import * as helpers from '@tests/helpers';
-
-// Exercise the persisted projection, not any provider's OAuth or network
-// protocol. The existing type is only a required schema discriminator.
-const seedConnection = async ({ bankName, withAccount }: { bankName?: string; withAccount: boolean }) => {
-  const connection = await BankDataProviderConnections.create({
-    userId: global.userId,
-    providerType: BANK_PROVIDER_TYPE.MONOBANK,
-    providerName: 'Synthetic connection',
-    isActive: true,
-    credentials: encryptCredentials({}),
-    metadata: bankName === undefined ? {} : { bankName },
-  });
-
-  if (!withAccount) return { connectionId: connection.id, accountId: null };
-
-  const account = await helpers.createAccount({ raw: true });
-  await Accounts.update(
-    {
-      type: ACCOUNT_TYPES.monobank,
-      bankDataProviderConnectionId: connection.id,
-      externalId: `synthetic-${account.id}`,
-    },
-    { where: { id: account.id, userId: global.userId } },
-  );
-
-  return { connectionId: connection.id, accountId: account.id };
-};
+import {
+  seedSyntheticBankAccount,
+  seedSyntheticBankConnection,
+  withSyntheticBankOwner,
+} from '@tests/helpers/synthetic-bank';
 
 describe('bankLogoDomain on bank connection endpoints', () => {
   describe('GET /bank-data-providers/connections', () => {
     it('returns an empty list when the user has no connections', async () => {
-      const { connections } = await helpers.bankDataProviders.listUserConnections({ raw: true });
-      expect(connections).toEqual([]);
+      await withSyntheticBankOwner(async () => {
+        const { connections } = await helpers.bankDataProviders.listUserConnections({ raw: true });
+        expect(connections).toEqual([]);
+      });
     });
 
     it('resolves matched, unmatched and missing bank names', async () => {
-      const matched = await seedConnection({ bankName: 'mBank', withAccount: false });
-      const unmatched = await seedConnection({ bankName: 'Nonexistent Bank XYZ 12345', withAccount: false });
-      const { connectionId: noBankNameId } = await seedConnection({ withAccount: false });
+      await withSyntheticBankOwner(async (owner) => {
+        const matched = await seedSyntheticBankConnection({ userId: owner.id, bankName: 'mBank' });
+        const unmatched = await seedSyntheticBankConnection({
+          userId: owner.id,
+          bankName: 'Nonexistent Bank XYZ 12345',
+        });
+        const noBankName = await seedSyntheticBankConnection({ userId: owner.id });
 
-      const { connections } = await helpers.bankDataProviders.listUserConnections({ raw: true });
+        const { connections } = await helpers.bankDataProviders.listUserConnections({ raw: true });
+        expect(connections).toHaveLength(3);
 
-      expect(connections.find((c) => c.id === matched.connectionId)).toMatchObject({
-        bankName: 'mBank',
-        bankLogoDomain: 'mbank.pl',
+        expect(connections.find((c) => c.id === matched.id)).toMatchObject({
+          bankName: 'mBank',
+          bankLogoDomain: 'mbank.pl',
+        });
+        expect(connections.find((c) => c.id === unmatched.id)).toMatchObject({ bankLogoDomain: null });
+        expect(connections.find((c) => c.id === noBankName.id)).toMatchObject({ bankName: null, bankLogoDomain: null });
       });
-      expect(connections.find((c) => c.id === unmatched.connectionId)).toMatchObject({ bankLogoDomain: null });
-      expect(connections.find((c) => c.id === noBankNameId)).toMatchObject({ bankName: null, bankLogoDomain: null });
     });
   });
 
   describe('GET /bank-data-providers/sync/status', () => {
     it('adds connection id, account logo fields and bankLogoDomain to each account', async () => {
-      const matched = await seedConnection({ bankName: 'mBank', withAccount: true });
-      const noBankName = await seedConnection({ withAccount: true });
+      await withSyntheticBankOwner(async (owner) => {
+        const matched = await seedSyntheticBankConnection({ userId: owner.id, bankName: 'mBank' });
+        const noBankName = await seedSyntheticBankConnection({ userId: owner.id });
+        const matchedAccountId = await seedSyntheticBankAccount({ userId: owner.id, connectionId: matched.id });
+        const noBankNameAccountId = await seedSyntheticBankAccount({ userId: owner.id, connectionId: noBankName.id });
 
-      const { accounts } = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
+        const { accounts } = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
+        expect(accounts).toHaveLength(2);
 
-      expect(accounts.find((a) => a.accountId === matched.accountId)).toMatchObject({
-        bankDataProviderConnectionId: matched.connectionId,
-        bankLogoDomain: 'mbank.pl',
-        logoDomain: null,
-        logoInitials: null,
-        logoColor: null,
-        logoIcon: null,
-        logoImageId: null,
-      });
-      expect(accounts.find((a) => a.accountId === noBankName.accountId)).toMatchObject({
-        bankDataProviderConnectionId: noBankName.connectionId,
-        bankLogoDomain: null,
-      });
+        expect(accounts.find((a) => a.accountId === matchedAccountId)).toMatchObject({
+          bankDataProviderConnectionId: matched.id,
+          bankLogoDomain: 'mbank.pl',
+          logoDomain: null,
+          logoInitials: null,
+          logoColor: null,
+          logoIcon: null,
+          logoImageId: null,
+        });
+        expect(accounts.find((a) => a.accountId === noBankNameAccountId)).toMatchObject({
+          bankDataProviderConnectionId: noBankName.id,
+          bankLogoDomain: null,
+        });
 
-      const otherUser = await helpers.provisionSecondUserWithBaseCurrency();
-      await helpers.asUser({
-        cookies: otherUser.cookies,
-        fn: async () => {
-          expect(await helpers.bankDataProviders.listUserConnections({ raw: true })).toEqual({ connections: [] });
-          const foreignStatus = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
-          expect(foreignStatus.accounts).toEqual([]);
-        },
+        const otherUser = await helpers.provisionSecondUserWithBaseCurrency();
+        await helpers.asUser({
+          cookies: otherUser.cookies,
+          fn: async () => {
+            const otherProfile = await helpers.getUserInfo({ raw: true });
+            expect(otherProfile.id).not.toBe(owner.id);
+            expect(await helpers.bankDataProviders.listUserConnections({ raw: true })).toEqual({ connections: [] });
+            const foreignStatus = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
+            expect(foreignStatus.accounts).toEqual([]);
+          },
+        });
+
+        // Verify that the foreign-session check neither leaked the cookie nor
+        // removed the owner's persisted connections or linked accounts.
+        expect((await helpers.getUserInfo({ raw: true })).id).toBe(owner.id);
+        expect((await helpers.bankDataProviders.listUserConnections({ raw: true })).connections).toHaveLength(2);
+        expect((await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true })).accounts).toHaveLength(2);
       });
+    });
+  });
+
+  it('rejects anonymous access to both projections', async () => {
+    await helpers.withoutSession(async () => {
+      for (const url of ['/bank-data-providers/connections', '/bank-data-providers/sync/status']) {
+        const response = await helpers.makeRequest({ method: 'get', url });
+        expect(response.statusCode).toBe(401);
+      }
     });
   });
 });

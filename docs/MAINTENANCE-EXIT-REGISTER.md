@@ -1413,3 +1413,35 @@ fresh RAM-backed PostgreSQL fallback; initial HTTP sidecar array-envelope
 error corrected on a fresh synthetic identity. No production/shared
 data, credentials or remote writes in P006F. This is baseline acceptance
 evidence only, not current-SHA or full owner gate closure.
+
+### FIN-5837-BANK-FIXTURE-RECOVERY — authenticated neutral fixtures
+
+Exact #154 `5837e44f0e89597312dcd00080694e39712bb690`: Prepare
+146334126474 PASS (required identity guard), Docs 47729114820 PASS;
+Actions 47729114791 17 success, 2 failure, 1 cancelled. Backend typecheck
+146334270110 TS2345 missing id/createdAt/updatedAt on fixture create;
+shard 4 146334270094 1102 passed, 2 failed, 25 skipped, both
+bank-logo-domain.e2e.ts userId notNull; backend unit 146334270164
+CANCELLED. Global integration setup seeds a user/session but does not
+assign global.userId. Resolve a freshly provisioned synthetic owner
+through the existing authenticated profile and persisted email lookup,
+use the canonical branded UUIDv7 generator and explicit timestamps in
+the typed ORM creation API. Scope account attachment by real owner ID
+and assert exactly one affected row. All existing projection assertions
+and foreign-session isolation retained; add exact owner record counts,
+cookie restoration and anonymous 401. No production auth or schema changes.
+
+Add neutral shared-transfer E2E at normalized transaction service boundary
+using the same authenticated fixture: exact-cent confirmed pair/event
+exclusion, pending-to-settled eligibility, ambiguous candidate rejection,
+foreign owner exclusion. No provider calls or registration. All original
+Enable Banking E2Es remain intact until neutral replacement is validated;
+the fixture state transition is not evidence for provider-specific
+booking/dedup. Registry, connect, backend callback, worker and provider
+packages remain open, no Lunch Flow activation. No package/lock changes.
+
+Desktop offline; container git ls-remote failed DNS. No local exact
+typecheck or targeted database E2E execution available. Verify candidate
+typecheck and named suites in exact cumulative required CI, not a rerun
+of the failing SHA. P006F remains f20-only evidence. No freeze changes,
+merge, deploy, data reset or paid resources.
