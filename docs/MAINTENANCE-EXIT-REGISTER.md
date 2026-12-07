@@ -119,7 +119,20 @@ These are candidate changes, not PASS until exact tests verify them.
 Focused driver 47794724138 checks the two backend unit suites,
 frontend session unit suite and all seven wipe E2E cases on
 `a384077bfb2f165347731f64694b0b591dcb79da`.
-No required check changed, no promotion or deployment.
+Focused [run 47794724138](https://github.com/man612/Kasana/actions/runs/47794724138/job/146545512564)
+completed PASS on that exact source: backend unit 2/2 suites, 33/33
+tests (direct Jest, no forced exit or open handle warning); frontend
+session unit 7/7; wipe E2E 1/1 suite, 7/7, including the actual
+cross-owner rollback case. The E2E runner still printed a forced
+worker-exit warning, with zero failed or pending tests. The #156
+baseline unit run reported 39 open handles; other MCP/import/tracker
+queue paths remain unresolved. The new browser assertion is separate
+and requires cumulative verification. The earlier exact #156 browser
+job checked out the synthetic PR merge commit
+`1a8504664eb05908d38c856d161080865a89aff8`, whose tree is identical
+to `b76ac1ae574a8b02d8569c5b59389b999a20b95d`.
+
+No required check changed, no merge or deployment.
 
 ## Historical baseline (#102)
 
