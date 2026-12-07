@@ -35,28 +35,9 @@ export const REDIS_KEYS = {
   accountPriority: (accountId: number | string): string => `account:${accountId}:priority`,
 };
 
-const AUTO_SYNC_PERIOD = 12 * 60 * 60 * 1000;
 // 24 hours for prod, and about infinity for other envs to avoid unneeded syncs
 const STATUS_TTL = (process.env.NODE_ENV === 'production' ? 24 : 3600) * 60 * 60;
 const STALE_SYNC_THRESHOLD = 20 * 60 * 1000; // 20 minutes - if PENDING/SYNCING for longer, consider stale
-
-/**
- * Check if auto-sync is needed based on last sync time
- */
-export async function shouldTriggerAutoSync(userId: number): Promise<boolean> {
-  if (!isRedisReady()) return true; // Default to allowing sync if Redis unavailable
-
-  const lastSyncTime = await redisClient.get(REDIS_KEYS.userLastAutoSync(userId));
-
-  if (!lastSyncTime) {
-    return true; // No previous sync recorded
-  }
-
-  const lastSyncTimestamp = parseInt(lastSyncTime, 10);
-  const timeSinceLastSync = Date.now() - lastSyncTimestamp;
-
-  return timeSinceLastSync >= AUTO_SYNC_PERIOD;
-}
 
 /**
  * Update user's last auto-sync timestamp
@@ -95,7 +76,7 @@ export async function setAccountSyncStatus({
 /**
  * Set the same sync status for several accounts, then emit a single SSE event
  */
-export async function setAccountsSyncStatus({
+async function setAccountsSyncStatus({
   accountIds,
   status,
   error = null,

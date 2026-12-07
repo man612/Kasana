@@ -5,7 +5,7 @@ interface StoredRow {
   externalData: Record<string, unknown> | null;
 }
 
-export interface CounterpartyRow extends StoredRow {
+interface CounterpartyRow extends StoredRow {
   transactionType: TRANSACTION_TYPES;
 }
 
@@ -32,7 +32,7 @@ export function hasSettledStatus({ tx }: { tx: StoredRow }): boolean {
 /** Read the persisted pending/hold contract, independent of the network adapter. */
 const PRE_BOOKING_STATUSES = ['PDNG', 'HOLD'];
 
-export function isPreBookingStatus({ status }: { status: unknown }): boolean {
+function isPreBookingStatus({ status }: { status: unknown }): boolean {
   return typeof status === 'string' && PRE_BOOKING_STATUSES.includes(status);
 }
 
