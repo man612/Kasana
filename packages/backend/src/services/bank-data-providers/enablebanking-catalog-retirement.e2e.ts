@@ -20,7 +20,7 @@ describe('Enable Banking catalog and renewal retirement', () => {
         const response = await helpers.makeRequest({
           method: 'post',
           url: `/bank-data-providers${url}`,
-          payload: helpers.enablebanking.mockCredentials(),
+          payload: { appId: 'retired-test-app', privateKey: 'synthetic-not-a-key' },
         });
         expect(response.statusCode).toBe(404);
       }

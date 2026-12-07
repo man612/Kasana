@@ -18,10 +18,7 @@ import type Tags from '@models/tags.model';
 import type TransactionGroups from '@models/transaction-groups.model';
 import type TransactionSplits from '@models/transaction-splits.model';
 import type Transactions from '@models/transactions.model';
-import {
-  getRawTransactionStatus,
-  isPreBookingStatus,
-} from '@services/bank-data-providers/enablebanking/utils/transaction-metadata';
+import { isPreBookingRow } from '@services/bank-data-providers/utils/stored-transaction-metadata';
 import type { PaymentLegParam, PaymentPart } from '@services/transactions/payment-legs';
 
 // ============================================================================
@@ -289,7 +286,7 @@ export function serializeTransaction(
     isPlanned: tx.isPlanned ?? false,
     ...(tx.externalData?.balanceAdjustment && { isBalanceAdjustment: true }),
     plannedMerge: extractPlannedMerge({ externalData: tx.externalData }),
-    isPending: isPreBookingStatus({ status: getRawTransactionStatus({ externalData: tx.externalData }) }),
+    isPending: isPreBookingRow({ tx }),
     payeeId: tx.payeeId ?? null,
     ...(!tx.payeeId && tx.payeeNameSnapshot && { payeeNameSnapshot: tx.payeeNameSnapshot }),
     payeeLocked: tx.payeeLocked ?? false,

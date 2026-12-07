@@ -19,8 +19,6 @@ const config: KnipConfig = {
   ignore: [
     'config/**',
     'src/migrations/*.js',
-    // Barrel file re-exporting 3rd-party API types - @public is set on source files
-    'src/services/bank-data-providers/enablebanking/types/index.ts',
   ],
   ignoreDependencies: [
     // CLI tool, invoked via npx not imported

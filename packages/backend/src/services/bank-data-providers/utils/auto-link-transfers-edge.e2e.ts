@@ -1,81 +1,49 @@
 import type { RecordId } from '@bt/shared/types';
-import { ACCOUNT_TYPES, BANK_PROVIDER_TYPE, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { describe, expect, it } from '@jest/globals';
 import { DOMAIN_EVENTS, type TransactionsSyncedPayload, eventBus } from '@root/services/common/event-bus';
 import * as helpers from '@tests/helpers';
 import { useSelfHost } from '@tests/helpers/self-host';
-import {
-  FixedTransaction,
-  MOCK_IDENTIFICATION_HASH_1,
-  MOCK_IDENTIFICATION_HASH_2,
-} from '@tests/mocks/enablebanking/data';
+import Transactions from '@models/transactions.model';
+import { persistSyntheticExternalRows, seedSyntheticBankAccount, seedSyntheticBankConnection } from '@tests/helpers/synthetic-bank';
+import { linkAndEmitSyncedTransactions } from './link-and-emit-synced-transactions';
+
+type FixedTransaction = { amount: string; currency: string; isExpense: boolean; bookingDate: string; valueDate: string; entryReference: string; counterpartyIban: string | null; remittanceInformation: string[]; status?: 'BOOK' | 'PDNG' };
 
 useSelfHost();
 
-describe('Enable Banking transfer auto-linking (E2E)', () => {
-  beforeEach(() => {
-    helpers.enablebanking.resetSessionCounter();
-  });
-
-  afterEach(() => {
-    helpers.enablebanking.resetTransactionConfig();
-  });
-
-  // Must match the mocked account details for HASH_1 / HASH_2 (both EUR).
+describe('Normalized transfer matching edge contracts', () => {
+  // Synthetic account identities, never fetched from a bank.
   const MAIN_ACCOUNT_IBAN = 'FI1234567890123456';
   const SAVINGS_ACCOUNT_IBAN = 'FI9876543210987654';
 
-  /** Connects with no transactions so each leg can be synced separately afterwards. */
-  async function setupTwoAccounts(): Promise<{
-    connectionId: string;
-    mainAccountId: RecordId;
-    savingsAccountId: RecordId;
-  }> {
-    helpers.enablebanking.setFixedTransactions([]);
-
-    const connectResult = await helpers.bankDataProviders.connectProvider({
-      providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-      credentials: helpers.enablebanking.mockCredentials(),
-      raw: true,
-    });
-    const state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-    await helpers.makeRequest({
-      method: 'post',
-      url: '/bank-data-providers/enablebanking/oauth-callback',
-      payload: {
-        connectionId: connectResult.connectionId,
-        code: helpers.enablebanking.mockAuthCode,
-        state,
-      },
-    });
-    const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-      connectionId: connectResult.connectionId,
-      accountExternalIds: [MOCK_IDENTIFICATION_HASH_1, MOCK_IDENTIFICATION_HASH_2],
-      raw: true,
-    });
-
-    const main = syncedAccounts.find((a) => a.externalId === MOCK_IDENTIFICATION_HASH_1);
-    const savings = syncedAccounts.find((a) => a.externalId === MOCK_IDENTIFICATION_HASH_2);
-    if (!main || !savings) throw new Error('Expected both mock accounts to be connected');
-
-    return {
-      connectionId: connectResult.connectionId,
-      mainAccountId: main.id,
-      savingsAccountId: savings.id,
-    };
+  async function setupTwoAccounts() {
+    const owner = await helpers.getUserInfo({ raw: true });
+    await helpers.addUserCurrencies({ currencyCodes: ['EUR'], raw: true });
+    const connection = await seedSyntheticBankConnection({ userId: owner.id });
+    const mainAccountId = await seedSyntheticBankAccount({ userId: owner.id, connectionId: connection.id, currencyCode: 'EUR', iban: MAIN_ACCOUNT_IBAN });
+    const savingsAccountId = await seedSyntheticBankAccount({ userId: owner.id, connectionId: connection.id, currencyCode: 'EUR', iban: SAVINGS_ACCOUNT_IBAN });
+    return { connectionId: connection.id, mainAccountId, savingsAccountId };
   }
 
-  async function syncAccountWith({
-    connectionId,
-    accountId,
-    transactions,
-  }: {
-    connectionId: string;
-    accountId: RecordId;
-    transactions: FixedTransaction[];
-  }) {
-    helpers.enablebanking.setFixedTransactions(transactions);
-    await helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId, raw: true });
+  async function syncAccountWith({ accountId, transactions }: { connectionId: string; accountId: RecordId; transactions: FixedTransaction[] }) {
+    const owner = await helpers.getUserInfo({ raw: true });
+    const created: RecordId[] = [];
+    const settled: RecordId[] = [];
+    for (const tx of transactions) {
+      const status = tx.status ?? 'BOOK';
+      const existing = await Transactions.findOne({ where: { userId: owner.id, accountId, originalId: tx.entryReference } });
+      if (existing) {
+        // Fixture state transition only: actual retained matcher below handles the ledger pair.
+        if (status === 'BOOK' && (existing.externalData?.rawTransaction as { status?: string } | undefined)?.status === 'PDNG') {
+          await existing.update({ externalData: { ...existing.externalData, rawTransaction: { status } } });
+          settled.push(existing.id);
+        }
+        continue;
+      }
+      created.push(...await persistSyntheticExternalRows({ accountId, entries: [{ amount: tx.amount, transactionType: tx.isExpense ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income, originalId: tx.entryReference, time: new Date(tx.bookingDate + 'T10:00:00.000Z'), note: tx.remittanceInformation.join(' '), externalData: { ...(tx.isExpense ? { creditorAccount: tx.counterpartyIban } : { debtorAccount: tx.counterpartyIban }), rawTransaction: { status } } }] }));
+    }
+    await linkAndEmitSyncedTransactions({ userId: owner.id, accountId, transactionIds: created, extraAutoLinkCandidateIds: settled });
   }
 
   function listTransactions({ accountId }: { accountId: RecordId }) {

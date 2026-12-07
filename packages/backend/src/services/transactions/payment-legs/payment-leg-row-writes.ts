@@ -7,7 +7,7 @@ import TransactionSplits from '@models/transaction-splits.model';
 import TransactionTags from '@models/transaction-tags.model';
 import { findOneTransaction } from '@models/transactions-query';
 import * as Transactions from '@models/transactions.model';
-import { isPreBookingRow } from '@services/bank-data-providers/enablebanking/utils/transaction-metadata';
+import { isPreBookingRow } from '@services/bank-data-providers/utils/stored-transaction-metadata';
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
 import { Op } from 'sequelize';
 

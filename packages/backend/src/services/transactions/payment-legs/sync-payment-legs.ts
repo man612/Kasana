@@ -5,7 +5,7 @@ import { t } from '@i18n/index';
 import Accounts from '@models/accounts.model';
 import TransactionSplits from '@models/transaction-splits.model';
 import * as Transactions from '@models/transactions.model';
-import { isPreBookingRow } from '@services/bank-data-providers/enablebanking/utils/transaction-metadata';
+import { isPreBookingRow } from '@services/bank-data-providers/utils/stored-transaction-metadata';
 import { withTransaction } from '@services/common/with-transaction';
 import { Op } from 'sequelize';
 

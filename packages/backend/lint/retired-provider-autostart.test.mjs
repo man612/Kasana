@@ -25,3 +25,16 @@ test('retired and inactive bank integrations do not register, schedule or recove
   assert.match(drain, /countActiveImportJobsForUser/);
   assert.match(drain, /await sleep\(GRACE_MS\)/);
 });
+
+test('Enable Banking source and user-IP forwarding are absent while stored ledger consumers remain local', () => {
+  for (const path of ['../src/services/bank-data-providers/enablebanking', '../src/middlewares/attach-psu-context.ts', '../src/tests/helpers/enablebanking.ts', '../src/tests/mocks/enablebanking']) {
+    assert.equal(existsSync(new URL(path, import.meta.url)), false, path);
+  }
+  for (const path of ['../src/routes/accounts.route.ts', '../src/routes/bank-data-providers.route.ts']) {
+    assert.doesNotMatch(readSource(path), /attachPsuContext|attach-psu-context/);
+  }
+  for (const path of ['../src/serializers/transactions.serializer.ts', '../src/services/transactions/payment-legs/payment-leg-row-writes.ts', '../src/services/transactions/payment-legs/sync-payment-legs.ts']) {
+    assert.match(readSource(path), /stored-transaction-metadata/);
+    assert.doesNotMatch(readSource(path), /enablebanking\/utils/);
+  }
+});

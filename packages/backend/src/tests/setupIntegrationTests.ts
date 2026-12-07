@@ -38,7 +38,6 @@ import { createAppUserWithUniqueUsername, seedUserDefaults } from '@services/use
 import { STRIPE_TEST_WEBHOOK_SECRET, extractCookies, makeAuthRequest, makeRequest } from '@tests/helpers';
 import { startOfDay } from 'date-fns';
 
-import { resetSessionCounter } from './mocks/enablebanking/mock-api';
 import { setupMswServer } from './mocks/setup-mock-server';
 import { retryWithBackoff } from './utils/retry-db-operation-with-backoff';
 
@@ -178,9 +177,6 @@ beforeAll(async () => {
 }, 30_000);
 afterEach(() => {
   mswMockServer.resetHandlers();
-  // Reset Enable Banking session counter to ensure test isolation
-  // The counter persists across tests and affects mock responses for reconnection testing
-  resetSessionCounter();
 });
 afterAll(() => mswMockServer.close());
 
