@@ -7,7 +7,6 @@
     </router-view>
 
     <base-currency-change-overlay />
-    <restore-in-progress-overlay />
     <import-batch-delete-overlay />
     <notification-toaster />
     <ConnectionStatus />
@@ -20,7 +19,6 @@ import { closeContextualHelp } from '@/components/common/contextual-help.vue';
 import ConnectionStatus from '@/components/banners/connection-status.vue';
 import BaseCurrencyChangeOverlay from '@/components/common/base-currency-change-overlay.vue';
 import ImportBatchDeleteOverlay from '@/components/common/import-batch-delete-overlay.vue';
-import RestoreInProgressOverlay from '@/components/common/restore-in-progress-overlay.vue';
 import UpdateAvailableBanner from '@/components/common/update-available-banner.vue';
 import NotificationToaster from '@/components/notification-center/notification-toaster.vue';
 import { useExchangeRates } from '@/composable/data-queries/currencies';

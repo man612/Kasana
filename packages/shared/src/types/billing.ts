@@ -48,8 +48,6 @@ export const isTerminalStripeStatus = ({ status }: { status: string }): boolean 
 export const FEATURES = {
   bank_providers: 'bank_providers',
   operator_ai: 'operator_ai',
-  backup_export: 'backup_export',
-  backup_restore: 'backup_restore',
   data_export: 'data_export',
   attachments: 'attachments',
   invoice_matching: 'invoice_matching',
@@ -81,8 +79,6 @@ export interface FeatureTrial {
 }
 
 const ESSENTIAL_FEATURES: readonly Feature[] = [
-  FEATURES.backup_export,
-  FEATURES.backup_restore,
   FEATURES.data_export,
   FEATURES.attachments,
   FEATURES.budget_plan,
@@ -98,8 +94,6 @@ const PLUS_FEATURES: readonly Feature[] = [
 ];
 /** Plus as of launch (2026-09-15), inlined: a feature added to ESSENTIAL_FEATURES later is paid for early adopters. */
 const EARLY_ADOPTER_FEATURES: readonly Feature[] = [
-  FEATURES.backup_export,
-  FEATURES.backup_restore,
   FEATURES.data_export,
   FEATURES.attachments,
   FEATURES.bank_providers,
@@ -140,9 +134,6 @@ export const SEATS_BY_PLAN: Record<Plan, number> = {
   plus: 5,
   early_adopter: 5,
 };
-
-/** Restore stays paid: restoring into a fresh trial account would renew the trial indefinitely. */
-export const TRIAL_EXCLUDED_FEATURES: readonly Feature[] = [FEATURES.backup_restore];
 
 export const TRIAL_DAYS = 40;
 

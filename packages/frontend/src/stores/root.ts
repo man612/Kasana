@@ -1,6 +1,5 @@
 import { useBaseCurrencyChangeStatus } from '@/composable/use-base-currency-change-status';
 import { useImportBatchDeleteJobStatus } from '@/composable/use-import-batch-delete-job-status';
-import { useRestoreJobStatus } from '@/composable/use-restore-job-status';
 import { captureException } from '@/lib/sentry';
 import { useAuthStore } from '@/stores/auth';
 import { useCategoriesStore } from '@/stores/categories/categories';
@@ -36,7 +35,6 @@ export const useRootStore = defineStore('root', () => {
           currenciesStore.loadCurrencies(),
           ...(isBaseCurrencyExists.value ? [] : [currenciesStore.loadBaseCurrency()]),
           useBaseCurrencyChangeStatus().checkOnBoot(),
-          useRestoreJobStatus().checkOnBoot(),
           useImportBatchDeleteJobStatus().checkOnBoot(),
         ]);
 
