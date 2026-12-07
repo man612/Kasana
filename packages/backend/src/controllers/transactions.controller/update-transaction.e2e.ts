@@ -5,6 +5,7 @@ import { ERROR_CODES } from '@js/errors';
 import Transactions from '@models/transactions.model';
 import { EXTERNAL_ACCOUNT_RESTRICTED_UPDATION_FIELDS } from '@services/transactions/update-transaction';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 describe('Update transaction controller', () => {
   it('should reject negative amount', async () => {
@@ -366,8 +367,7 @@ describe('Update transaction controller', () => {
 
   describe('updates external transactions to transfer and vice versa', () => {
     it('updates external expense and income transactions to transfer and back', async () => {
-      await helpers.monobank.pair();
-      const { transactions } = await helpers.monobank.mockTransactions();
+      const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
 
       for (const transactionType of [TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income]) {
         const externalTransaction = transactions.find((item) => item.transactionType === transactionType);
@@ -460,8 +460,7 @@ describe('Update transaction controller', () => {
     }, 30000);
 
     it('updates external expense and income to transfer_out_wallet without transactionType', async () => {
-      await helpers.monobank.pair();
-      const { transactions } = await helpers.monobank.mockTransactions();
+      const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
 
       for (const transactionType of [TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income]) {
         const externalTransaction = transactions.find((item) => item.transactionType === transactionType);
@@ -494,8 +493,7 @@ describe('Update transaction controller', () => {
     });
 
     it('throws error when trying to make invalid actions', async () => {
-      await helpers.monobank.pair();
-      const { transactions } = await helpers.monobank.mockTransactions();
+      const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
 
       const incomeTransaction = transactions.find((item) => item.transactionType === TRANSACTION_TYPES.income);
       const expenseTransaction = transactions.find((item) => item.transactionType === TRANSACTION_TYPES.expense);
@@ -536,7 +534,7 @@ describe('Update transaction controller', () => {
       (await helpers.getTransactionById({ id, raw: true }))?.accountId;
 
     it('rejects converting a transaction into a transfer whose destination is a bank-linked account', async () => {
-      const { account: bankAccount } = await helpers.lunchflow.mockTransactions();
+      const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
       const manualAccount = await helpers.createAccount({ raw: true });
       const [tx] = await helpers.createTransaction({
         payload: helpers.buildTransactionPayload({ accountId: manualAccount.id, amount: 10 }),
@@ -561,7 +559,7 @@ describe('Update transaction controller', () => {
     });
 
     it('rejects changing a transfer destination to a bank-linked account', async () => {
-      const { account: bankAccount } = await helpers.lunchflow.mockTransactions();
+      const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
       const [accountA, accountB] = await Promise.all([
         helpers.createAccount({ raw: true }),
         helpers.createAccount({ raw: true }),
@@ -586,7 +584,7 @@ describe('Update transaction controller', () => {
     });
 
     it('rejects moving a linked bank transaction off its account through the manual leg', async () => {
-      const { account: bankAccount, transactions } = await helpers.lunchflow.mockTransactions();
+      const { account: bankAccount, transactions } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
       const bankTx = transactions.find((tx) => tx.accountId === bankAccount.id)!;
       expect(bankTx).toBeDefined();
       const [accountA, accountC] = await Promise.all([
@@ -1386,9 +1384,9 @@ describe('Update transaction controller', () => {
     });
 
     it('bank-connected income leg: a no-op save from the edit dialog does not flip the expense leg to income', async () => {
-      await helpers.monobank.pair();
-      const { account: monobankAccount, transactions } = await helpers.monobank.mockTransactions({
-        transactions: [{ amount: 1840000 }],
+      const { account: monobankAccount, transactions } = await seedSyntheticExternalLedger({
+        currencyCode: 'UAH',
+        entries: [{ amount: '18400', transactionType: TRANSACTION_TYPES.income }],
       });
       const externalIncome = transactions.find(
         (tx) => tx.accountId === monobankAccount.id && tx.transactionType === TRANSACTION_TYPES.income,

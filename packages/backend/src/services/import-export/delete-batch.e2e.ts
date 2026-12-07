@@ -1,9 +1,7 @@
 import {
   API_ERROR_CODES,
-  BANK_PROVIDER_TYPE,
   TRANSACTION_TRANSFER_NATURE,
   TRANSACTION_TYPES,
-  asDecimal,
   type RecordId,
 } from '@bt/shared/types';
 import { authPool } from '@config/auth';
@@ -20,44 +18,10 @@ import * as helpers from '@tests/helpers';
 import type { ErrorResponse } from '@tests/helpers/common';
 import { waitForImportBatchDelete } from '@tests/helpers/import-export';
 import { asUser, signUpSecondUser, withoutSession } from '@tests/helpers/share';
-import { getMockedLunchFlowTransactions } from '@tests/mocks/lunchflow/data';
-import {
-  VALID_LUNCHFLOW_API_KEY,
-  getLunchFlowBalanceMock,
-  getLunchFlowTransactionsMock,
-} from '@tests/mocks/lunchflow/mock-api';
+import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 import { randomUUID } from 'node:crypto';
 
 import { importBatchDeleteQueue, importBatchDeleteWorker, queueImportBatchDelete } from './delete-batch-queue';
-
-/** LunchFlow's mock account id used across the bank-data-provider test fixtures. */
-const LUNCHFLOW_EXTERNAL_ACCOUNT_ID = '1001';
-
-/** Connects a USD account to LunchFlow, turning it bank-linked after its import. */
-async function linkAccountToLunchFlow({ accountId }: { accountId: string }) {
-  const { connectionId } = await helpers.bankDataProviders.connectProvider({
-    providerType: BANK_PROVIDER_TYPE.LUNCHFLOW,
-    credentials: { apiKey: VALID_LUNCHFLOW_API_KEY },
-    raw: true,
-  });
-  global.mswMockServer.use(
-    getLunchFlowTransactionsMock({
-      response: getMockedLunchFlowTransactions(0),
-      accountId: LUNCHFLOW_EXTERNAL_ACCOUNT_ID,
-    }),
-    getLunchFlowBalanceMock({
-      accountId: LUNCHFLOW_EXTERNAL_ACCOUNT_ID,
-      response: { balance: { amount: asDecimal(0), currency: 'USD' } },
-    }),
-  );
-  const linkResponse = await helpers.linkAccountToBankConnection({
-    id: accountId,
-    connectionId,
-    externalAccountId: LUNCHFLOW_EXTERNAL_ACCOUNT_ID,
-    raw: false,
-  });
-  expect(linkResponse.statusCode).toBe(200);
-}
 
 describe('DELETE /import/batch/:batchId', () => {
   it('deletes every transaction of the batch and restores the account balance', async () => {
@@ -339,7 +303,7 @@ describe('DELETE /import/batch/:batchId', () => {
     });
     const summary = await helpers.runCsvImport({ accountId: account.id, currencyCode: 'USD' });
 
-    await linkAccountToLunchFlow({ accountId: account.id });
+    await attachSyntheticBankAccount({ accountId: account.id });
 
     const response = await helpers.deleteImportBatch({ batchId: summary.batchId });
     expect(response.statusCode).toBe(422);
@@ -359,7 +323,7 @@ describe('DELETE /import/batch/:batchId', () => {
       payload: { transactionIds: summary.newTransactionIds },
     });
     expect(manualDelete.statusCode).toBe(200);
-    await linkAccountToLunchFlow({ accountId: created.id });
+    await attachSyntheticBankAccount({ accountId: created.id });
 
     const historyBeforeUndo = await helpers.getBatchesHistory({ raw: true });
     expect(historyBeforeUndo.items.map((item) => item.batchId)).toEqual([summary.batchId]);
@@ -779,7 +743,7 @@ describe('background delete for batches above the sync cap', () => {
       });
       expect(summary.newTransactionIds).toHaveLength(OVERSIZED_BATCH_ROWS);
 
-      await linkAccountToLunchFlow({ accountId: account.id });
+      await attachSyntheticBankAccount({ accountId: account.id });
 
       const response = await helpers.deleteImportBatch({ batchId: summary.batchId });
       expect(response.statusCode).toBe(422);

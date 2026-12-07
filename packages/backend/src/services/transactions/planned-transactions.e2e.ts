@@ -12,6 +12,7 @@ import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import ResourceShares from '@models/resource-shares.model';
 import * as helpers from '@tests/helpers';
+import { attachSyntheticBankAccount, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 import { addDays, format, subYears } from 'date-fns';
 
 const FUTURE_TIME = () => addDays(new Date(), 5).toISOString();
@@ -40,8 +41,7 @@ const seedHouseholdMember = async ({ ownerUserId }: { ownerUserId: number }) => 
 };
 
 const createMonobankAccount = async () => {
-  await helpers.monobank.pair();
-  const { account } = await helpers.monobank.mockTransactions();
+  const { account } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
   return account;
 };
 
@@ -496,7 +496,7 @@ describe('Planned transactions', () => {
         }),
         raw: true,
       });
-      await helpers.lunchflow.linkManualAccount({ accountId: account.id });
+      await attachSyntheticBankAccount({ accountId: account.id });
       const balanceBefore = await getBalance({ accountId: account.id });
 
       const response = await helpers.updateTransaction({ id: tx.id, payload: { isPlanned: true } });

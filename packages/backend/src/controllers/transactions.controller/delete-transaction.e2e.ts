@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
+import { attachSyntheticBankAccount, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 describe('Delete transaction controller', () => {
   it('should return validation error if no data passed', async () => {
@@ -103,8 +104,7 @@ describe('Delete transaction controller', () => {
   });
   describe('transactions from external accounts', () => {
     it('cannot delete transactions from external account', async () => {
-      await helpers.monobank.pair();
-      const { transactions } = await helpers.monobank.mockTransactions();
+      const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
       const incomeTransaction = transactions.find((item) => item.transactionType === TRANSACTION_TYPES.income);
 
       const res = await helpers.deleteTransaction({
@@ -120,7 +120,7 @@ describe('Delete transaction controller', () => {
         payload: helpers.buildTransactionPayload({ accountId: account.id }),
         raw: true,
       });
-      await helpers.lunchflow.linkManualAccount({ accountId: account.id });
+      await attachSyntheticBankAccount({ accountId: account.id });
 
       const res = await helpers.deleteTransaction({ id: tx.id });
 
@@ -140,7 +140,7 @@ describe('Delete transaction controller', () => {
         },
         raw: true,
       });
-      await helpers.lunchflow.linkManualAccount({ accountId: linkedAccount.id });
+      await attachSyntheticBankAccount({ accountId: linkedAccount.id });
 
       const res = await helpers.deleteTransaction({ id: manualLeg!.id });
 

@@ -1,11 +1,21 @@
-import { ACCOUNT_TYPES, BANK_PROVIDER_TYPE, type RecordId, type UserInfoResponse } from '@bt/shared/types';
+import {
+  ACCOUNT_TYPES,
+  BANK_PROVIDER_TYPE,
+  type RecordId,
+  TRANSACTION_TRANSFER_NATURE,
+  TRANSACTION_TYPES,
+  type UserInfoResponse,
+} from '@bt/shared/types';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
+import { Money } from '@common/types/money';
 import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import { encryptCredentials } from '@services/bank-data-providers/utils/credential-encryption';
+import { createTransaction } from '@services/transactions/create-transaction';
 
-import { buildAccountPayload, createAccount } from './account';
+import { buildAccountPayload, createAccount, createAccountWithNewCurrency, getAccount } from './account';
 import { asUser, findAppUserByEmail, provisionSecondUserWithBaseCurrency } from './share';
+import { getTransactions } from './transactions';
 import { getUserInfo } from './user';
 
 /** A fresh, authenticated synthetic owner; never assume a numeric user id or leak cookies. */
@@ -73,4 +83,63 @@ export async function seedSyntheticBankAccount({
   if (updated !== 1) throw new Error('Synthetic bank account was not attached to its owner connection');
 
   return account.id;
+}
+
+/**
+ * Model only the persisted linked-account boundary, not a provider connection
+ * protocol. Use the authenticated owner's existing manual account and leave
+ * all ledger amounts, transaction types and balances untouched.
+ */
+export async function attachSyntheticBankAccount({ accountId }: { accountId: string }) {
+  const owner = await getUserInfo({ raw: true });
+  const account = await Accounts.findOne({ where: { id: accountId, userId: owner.id } });
+  if (!account || account.type !== ACCOUNT_TYPES.system || account.bankDataProviderConnectionId) {
+    throw new Error('Synthetic linked-account fixture requires an owned manual account');
+  }
+  const connection = await seedSyntheticBankConnection({ userId: owner.id });
+  await account.update({
+    type: ACCOUNT_TYPES.monobank,
+    bankDataProviderConnectionId: connection.id,
+    externalId: `synthetic-${account.id}`,
+  });
+  return { account, connection };
+}
+
+/**
+ * Seed settled external ledger rows through the real normalized write service.
+ * No provider registration, mocked external HTTP, queue or sleep.
+ */
+export async function seedSyntheticExternalLedger({
+  currencyCode,
+  entries = [
+    { amount: '125.50', transactionType: TRANSACTION_TYPES.expense },
+    { amount: '240.75', transactionType: TRANSACTION_TYPES.income },
+  ],
+}: {
+  currencyCode?: string;
+  entries?: { amount: string; transactionType: TRANSACTION_TYPES; time?: Date }[];
+} = {}) {
+  const owner = await getUserInfo({ raw: true });
+  const manual = currencyCode
+    ? (await createAccountWithNewCurrency({ currency: currencyCode })).account
+    : await createAccount({ raw: true });
+  const { account } = await attachSyntheticBankAccount({ accountId: manual.id });
+  for (const entry of entries) {
+    await createTransaction({
+      userId: owner.id,
+      accountId: account.id,
+      accountType: ACCOUNT_TYPES.monobank,
+      categoryId: owner.defaultCategoryId,
+      transactionType: entry.transactionType,
+      transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+      amount: Money.fromDecimal(entry.amount),
+      time: entry.time ?? new Date(),
+      originalId: generateRandomRecordId(),
+      note: 'Synthetic external ledger row',
+    });
+  }
+  return {
+    account: await getAccount({ id: account.id, raw: true }),
+    transactions: await getTransactions({ accountIds: [account.id], raw: true }),
+  };
 }
