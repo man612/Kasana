@@ -116,7 +116,7 @@ jobs:
             packages/backend/src/services/loans/planned-payment-legs.e2e.ts \
             packages/backend/src/services/transactions/planned-matching/merge-on-import.e2e.ts \
             packages/backend/src/services/user/product-backup-retirement.e2e.ts \
-            packages/backend/src/services/user/wipe-user-data.e2e.ts \
+            packages/backend/src/services/user/wipe-user-data.service.e2e.ts \
             --json --outputFile=/tmp/fin-gen9-focused.json
           docker compose -p bt-test-kasana -f docker/test/backend/docker-compose.yml exec -T test-runner cat /tmp/fin-gen9-focused.json > "$RUNNER_TEMP/fin-gen9-focused.json"
           node -e 'const x=require(process.argv[1]); console.log(JSON.stringify({totalSuites:x.numTotalTestSuites,passedSuites:x.numPassedTestSuites,failedSuites:x.numFailedTestSuites,totalTests:x.numTotalTests,passedTests:x.numPassedTests,failedTests:x.numFailedTests,pendingTests:x.numPendingTests})); if(x.numTotalTestSuites!==9||x.numPassedTestSuites!==9||x.numFailedTests!==0||x.numPendingTests!==0||!x.numTotalTests) process.exit(1)' "$RUNNER_TEMP/fin-gen9-focused.json"
