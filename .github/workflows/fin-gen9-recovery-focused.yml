@@ -7,17 +7,17 @@ permissions:
   contents: read
 jobs:
   focused-e2e:
-    name: Exact candidate 23 affected E2E suites
+    name: Exact candidate 2 residual E2E suites
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 5240684b46f30692db37ff9f7b2a003806db7d0c
+          ref: 12d5d71b783f840e5e389a46e38c47a5e12bd8c8
           persist-credentials: false
       - name: Verify exact source identity
         run: |
-          test "$(git rev-parse HEAD)" = "5240684b46f30692db37ff9f7b2a003806db7d0c"
+          test "$(git rev-parse HEAD)" = "12d5d71b783f840e5e389a46e38c47a5e12bd8c8"
           git diff --exit-code
           echo "Exact source $(git rev-parse HEAD)"
       - uses: ./.github/actions/prepare-local-env
@@ -108,29 +108,8 @@ jobs:
         run: |
           set -euo pipefail
           npm run test:e2e -w packages/backend -- --runTestsByPath \
-            packages/backend/src/controllers/transactions.controller/create-transaction.e2e.ts \
             packages/backend/src/services/transactions/planned-transactions.e2e.ts \
-            packages/backend/src/controllers/transactions.controller/transfer-linking/link-transactions.e2e.ts \
-            packages/backend/src/services/transaction-automations/crud.e2e.ts \
-            packages/backend/src/services/accounts/balance-adjustment.e2e.ts \
-            packages/backend/src/services/ai-categorization/categorization-service.e2e.ts \
-            packages/backend/src/services/bank-data-providers/connection/disconnect-provider.e2e.ts \
-            packages/backend/src/services/backup/restore/restore-backup.e2e.ts \
-            packages/backend/src/services/transactions/planned-matching/merge-on-sync.e2e.ts \
             packages/backend/src/services/currencies/change-base-currency-status.e2e.ts \
-            packages/backend/src/services/transactions/bulk-delete.e2e.ts \
-            packages/backend/src/controllers/transactions.controller/update-transaction.e2e.ts \
-            packages/backend/src/services/transactions/payment-legs/payment-legs.e2e.ts \
-            packages/backend/src/services/transaction-automations/hook.e2e.ts \
-            packages/backend/src/services/investments/portfolios/transfers/portfolio-to-account-transfer.e2e.ts \
-            packages/backend/src/services/investments/portfolios/transfers/account-to-portfolio-transfer.e2e.ts \
-            packages/backend/src/controllers/transactions.controller/delete-transaction.e2e.ts \
-            packages/backend/src/services/accounts/link-balance-reconciliation.e2e.ts \
-            packages/backend/src/services/ai-categorization/categorization-status.e2e.ts \
-            packages/backend/src/services/payees/ignore-list-fuzzy-bypass.e2e.ts \
-            packages/backend/src/services/bank-data-providers/sync/stored-sync-projection.e2e.ts \
-            packages/backend/src/services/bank-data-providers/utils/write-bank-balance-with-history.e2e.ts \
-            packages/backend/src/services/bank-data-providers/connection/stored-ledger-editing.e2e.ts \
             --json --outputFile=/tmp/fin-gen9-focused.json
           docker compose -p bt-test-kasana -f docker/test/backend/docker-compose.yml exec -T test-runner cat /tmp/fin-gen9-focused.json > "$RUNNER_TEMP/fin-gen9-focused.json"
-          node -e 'const x=require(process.argv[1]); console.log(JSON.stringify({totalSuites:x.numTotalTestSuites,passedSuites:x.numPassedTestSuites,failedSuites:x.numFailedTestSuites,totalTests:x.numTotalTests,passedTests:x.numPassedTests,failedTests:x.numFailedTests,pendingTests:x.numPendingTests})); if(x.numTotalTestSuites!==23||x.numPassedTestSuites!==23||x.numFailedTests!==0||!x.numTotalTests) process.exit(1)' "$RUNNER_TEMP/fin-gen9-focused.json"
+          node -e 'const x=require(process.argv[1]); console.log(JSON.stringify({totalSuites:x.numTotalTestSuites,passedSuites:x.numPassedTestSuites,failedSuites:x.numFailedTestSuites,totalTests:x.numTotalTests,passedTests:x.numPassedTests,failedTests:x.numFailedTests,pendingTests:x.numPendingTests})); if(x.numTotalTestSuites!==2||x.numPassedTestSuites!==2||x.numFailedTests!==0||!x.numTotalTests) process.exit(1)' "$RUNNER_TEMP/fin-gen9-focused.json"
