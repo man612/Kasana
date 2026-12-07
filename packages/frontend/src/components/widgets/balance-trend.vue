@@ -417,7 +417,8 @@ import { useI18n } from 'vue-i18n';
 
 import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
 
-import { generateDateSteps, getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
+import { getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
+import { layoutBalanceTrendAxes } from './balance-trend-axis-layout';
 import {
   buildBalanceTrendSeries,
   buildMiniTrend,
@@ -1058,61 +1059,20 @@ const renderChart = () => {
   const svg = d3.select(svgRef.value);
   svg.selectAll('*').remove();
 
-  const width = containerRef.value.clientWidth;
-  const height = containerRef.value.clientHeight;
-  const isMobile = width < 500;
-
-  // Use the same value universe for Y-axis label width and Y-axis domain.
-  // Projection can exceed historical values; otherwise its larger labels clip
-  // against the left side on narrow Android viewports.
-  const yValues = [...points.map((d) => d.value), ...(visibleProjection?.points.map((p) => p.value) ?? [])];
-  const [dataMin = 0, dataMax = 0] = d3.extent(yValues);
-  const approxTickStep = Math.max(1, (dataMax - dataMin) / 4 || 500);
-  const longestLabel = Math.max(
-    6,
-    ...[dataMin, dataMin + approxTickStep, dataMax].map((value) => formatAxisValue(value, approxTickStep).length),
-  );
-  const margin = {
-    top: 10,
-    right: isMobile ? 46 : 40,
-    bottom: 35,
-    left: Math.min(Math.max(isMobile ? 56 : 64, Math.ceil(longestLabel * 6.5 + 16)), width * 0.4),
-  };
-  const innerWidth = width - margin.left - margin.right;
-  const innerHeight = height - margin.top - margin.bottom;
-
-  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-  // Calculate x-axis ticks - limit to 6-7 max
-  const pixelsPerTick = isMobile ? 80 : 120;
-  const ticksAmount = Math.min(7, Math.max(2, Math.round(innerWidth / pixelsPerTick)));
   const fromDate = chartWindow.value ? new Date(points[0]!.date) : actualDataPeriod.value.from;
   const toDate = chartWindow.value ? new Date(points.at(-1)!.date) : chartXAxisEnd.value;
+  const { isMobile, margin, innerWidth, innerHeight, xAxisTicks, xScale, yScale, yTickStep, yTickValues } =
+    layoutBalanceTrendAxes({
+      width: containerRef.value.clientWidth,
+      height: containerRef.value.clientHeight,
+      points,
+      projectedPoints: visibleProjection?.points ?? [],
+      fromDate,
+      toDate,
+      formatAxisValue,
+    });
+  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
   const visibleSpikes = spikePoints.value.filter((point) => point.date >= +fromDate && point.date <= +toDate);
-  const xAxisTicks = generateDateSteps({ datesToShow: ticksAmount, fromDate, toDate });
-
-  // X scale
-  const xScale = d3
-    .scaleLinear()
-    .domain([xAxisTicks[0]!, xAxisTicks[xAxisTicks.length - 1]!])
-    .range([0, innerWidth]);
-
-  // Y scale - limit to 5 ticks. Projected points count as data: a projection landing
-  // above the real maximum must not exit the plot.
-  const yMin = dataMin;
-  const yMax = dataMax;
-  const yPadding = (yMax - yMin) * 0.1 || 1000;
-  const yScale = d3
-    .scaleLinear()
-    .domain([yMin - yPadding, yMax + yPadding])
-    .nice(5)
-    .range([innerHeight, 0]);
-
-  // Calculate exactly 5 tick values
-  const yDomain = yScale.domain();
-  const yTickCount = 5;
-  const yTickStep = (yDomain[1]! - yDomain[0]!) / (yTickCount - 1);
-  const yTickValues = Array.from({ length: yTickCount }, (_, i) => yDomain[0]! + i * yTickStep);
 
   // Grid lines - exactly 5 ticks
   g.append('g')
