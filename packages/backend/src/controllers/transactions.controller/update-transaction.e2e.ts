@@ -87,6 +87,64 @@ describe('Update transaction controller', () => {
     expect(baseTx.amount).toStrictEqual(createdTransaction.amount);
     expect(baseTx.refAmount).toEqualRefValue(Number(createdTransaction.amount) * currencyRate!.rate);
   });
+  it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+    'moves a standalone %s into the reference currency without restating amount',
+    async (transactionType) => {
+      const destination = await helpers.createAccount({ raw: true });
+      const { account: source } = await helpers.createAccountWithNewCurrency({ currency: 'UAH' });
+      const [created] = await helpers.createTransaction({
+        payload: helpers.buildTransactionPayload({
+          accountId: source.id,
+          amount: 100,
+          transactionType,
+        }),
+        raw: true,
+      });
+      expect(created.currencyCode).toBe('UAH');
+      expect(created.refAmount).not.toBe(100);
+      const snapshot = async () => ({
+        row: await helpers.getTransactionById({ id: created.id, raw: true }),
+        sourceBalance: Number((await helpers.getAccount({ id: source.id, raw: true })).currentBalance),
+        destinationBalance: Number((await helpers.getAccount({ id: destination.id, raw: true })).currentBalance),
+      });
+      const before = await snapshot();
+
+      // Split validation runs after the base write: failure must roll back
+      // the currency, reference amount, note and both account balances.
+      const denied = await helpers.updateTransaction({
+        id: created.id,
+        payload: {
+          accountId: destination.id,
+          note: 'Invalid combined move',
+          splits: [{ categoryId: global.DEFAULT_CATEGORY_ID, amount: 101 }],
+        },
+      });
+      expect(denied.statusCode).toBe(ERROR_CODES.ValidationError);
+      expect(await snapshot()).toEqual(before);
+
+      const [updated] = await helpers.updateTransaction({
+        id: created.id,
+        payload: { accountId: destination.id, note: 'Valid combined move' },
+        raw: true,
+      });
+      const after = await snapshot();
+      const expected = {
+        id: created.id,
+        accountId: destination.id,
+        currencyCode: global.BASE_CURRENCY.code,
+        amount: 100,
+        refAmount: 100,
+        transactionType,
+        note: 'Valid combined move',
+      };
+      expect(updated).toMatchObject(expected);
+      expect(after.row).toMatchObject(expected);
+      const delta = transactionType === TRANSACTION_TYPES.expense ? -100 : 100;
+      expect(after.sourceBalance).toBe(before.sourceBalance - delta);
+      expect(after.destinationBalance).toBe(before.destinationBalance + delta);
+    },
+  );
+
   it('should create transfer tx for ref + non-ref tx, and change destination non-ref account to another non-ref account', async () => {
     const baseAccount = await helpers.createAccount({ raw: true });
     const { account: accountUAH } = await helpers.createAccountWithNewCurrency({

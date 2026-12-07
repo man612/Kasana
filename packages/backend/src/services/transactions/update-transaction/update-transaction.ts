@@ -269,6 +269,18 @@ const makeBasicBaseTxUpdation = async (
     baseTransactionUpdateParams.externalData = clearOriginalSourceProvider({ externalData: prevData.externalData });
   }
 
+  // Moving a standalone row into the reference currency makes its native
+  // amount the reference amount, even when PATCH omits amount. Transfer pairs
+  // keep their own shared-reference calculation in mutateTransferPair.
+  if (
+    isBaseTxAccountChanged &&
+    prevData.currencyCode !== baseTransactionUpdateParams.currencyCode &&
+    defaultUserCurrency.code === baseTransactionUpdateParams.currencyCode &&
+    !isTwoLegTransfer(newData.transferNature ?? prevData.transferNature)
+  ) {
+    baseTransactionUpdateParams.refAmount = baseTransactionUpdateParams.amount;
+  }
+
   if (defaultUserCurrency.code !== baseTransactionUpdateParams.currencyCode) {
     baseTransactionUpdateParams.refAmount = await calculateRefAmount({
       userId: newData.userId,
