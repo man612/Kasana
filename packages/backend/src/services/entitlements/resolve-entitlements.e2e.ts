@@ -274,19 +274,6 @@ describe('Entitlements resolution (GET /user)', () => {
   });
 
   describe('gated routes', () => {
-    it('allows POST /user/backup for a trial user but rejects POST /user/backup/restore', async () => {
-      await helpers.setUserBilling({
-        trialEndsAt: new Date(Date.now() + 10 * DAY),
-      });
-
-      const exported = await helpers.exportBackup();
-      expect(exported.statusCode).toBe(200);
-
-      const restored = await helpers.restoreBackup({ fileContent: 'irrelevant' });
-      expect(restored.statusCode).toBe(402);
-      expect(restored.code).toBe(API_ERROR_CODES.planRequired);
-    });
-
     it('rejects bank-provider writes for a granted essential plan but not for plus', async () => {
       await helpers.setUserBilling({ plan: PLANS.essential });
 

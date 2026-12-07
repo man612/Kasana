@@ -74,19 +74,17 @@ const CREATOR_SCOPED_TABLES = new Set<OwnedDataName>(['transactions', 'transacti
 const WIPE_ORDER = OWNED_DATA_TABLES.toReversed();
 
 /**
- * Destroy of everything a user OWNS, minus the reseed. Two callers: wipe-data
- * (reseeds defaults afterwards) and backup-restore (inserts the backup's own
- * tables afterwards, no reseed). Must run inside a transaction — both callers
- * invoke it from `runUserDestroyLifecycle`'s `destroyInTx` hook so the
+ * Destroy everything a user OWNS, before the retained wipe flow reseeds defaults.
+ * Must run inside the transaction supplied by the user-destroy lifecycle, so the
  * surrounding spine handles share-target snapshots and notification fan-out.
  *
  * Walks the ownership registry's `userColumn` tables; `viaParent` children go
  * with their parents via FK cascade. Leaves the Users + `ba_user` rows intact
  * (identity is preserved); only the domain data + per-user settings go.
  */
-export const destroyUserOwnedData = async ({ user }: { user: Users.default }) => {
+const destroyUserOwnedData = async ({ user }: { user: Users.default }) => {
   // Break Users → Categories FK before the Categories rows go. The caller repoints
-  // `defaultCategoryId` afterwards (reseed for wipe, restored value for backup).
+  // `defaultCategoryId` afterwards during reseed.
   // totalBalance gets recomputed from accounts on demand; zero it as the baseline.
   await Users.default.update({ defaultCategoryId: null, totalBalance: 0 }, { where: { id: user.id } });
 

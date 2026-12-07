@@ -61,7 +61,6 @@ const GUARD_EXEMPT_ROUTES = new Set<string>([
   'DELETE /api/v1/user/settings/ai/features/:feature',
   'DELETE /api/v1/user/settings/mcp/connected-apps/:clientId',
   'PATCH /api/v1/user/settings',
-  'POST /api/v1/user/backup',
   'POST /api/v1/user/data-export',
   'POST /api/v1/user/feature-trials/:feature',
   'POST /api/v1/user/settings/ai/connections',

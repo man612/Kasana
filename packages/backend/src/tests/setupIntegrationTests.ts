@@ -12,7 +12,6 @@ import { loadCurrencyRatesJob } from '@root/crons/exchange-rates';
 import { REDIS_KEY_PREFIX, redisClient, redisReady } from '@root/redis-client';
 import { categorizationQueue, categorizationWorker } from '@services/ai-categorization/categorization-queue';
 import { flushAllPendingCategorizationBuffers } from '@services/ai-categorization/event-listeners';
-import { backupRestoreQueue, backupRestoreWorker } from '@services/backup/restore/restore-queue';
 
 import { logoResolutionQueue, logoResolutionWorker } from '@services/brand-logos';
 import { baseCurrencyChangeQueue, baseCurrencyChangeWorker } from '@services/currencies/base-currency-change-queue';
@@ -495,8 +494,6 @@ async function closeAllE2eResources() {
     await csvImportQueue.close();
     await statementImportWorker.close();
     await statementImportQueue.close();
-    await backupRestoreWorker.close();
-    await backupRestoreQueue.close();
     await importBatchDeleteWorker.close();
     await importBatchDeleteQueue.close();
     await logoResolutionWorker.close();

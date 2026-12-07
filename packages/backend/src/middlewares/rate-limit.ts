@@ -245,19 +245,6 @@ const perUserNonDevRateLimit = ({
 export const dataExportRateLimit = perUserNonDevRateLimit({ prefix: 'data-export' });
 
 /**
- * Backup export rate limit. A backup dumps every user-owned table as raw JSON and
- * DEFLATE-compresses it on the API thread, tying up the event loop.
- */
-export const backupRateLimit = perUserNonDevRateLimit({ prefix: 'backup' });
-
-/**
- * Backup restore rate limit. A restore wipes and re-inserts every user-owned table in one
- * transaction, far heavier than an export, and its own key keeps downloads and restores
- * from draining a shared budget.
- */
-export const backupRestoreRateLimit = perUserNonDevRateLimit({ prefix: 'backup-restore' });
-
-/**
  * Billing rate limit. Every checkout/portal call mints a Stripe session, so this bounds
  * how fast a hijacked session or a stuck frontend can hammer Stripe on a user's behalf.
  */

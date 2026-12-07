@@ -31,7 +31,6 @@ describe('isUntracedPollingTransaction', () => {
     'GET /api/v1/notifications/unread-count',
     'GET /api/v1/bank-data-providers/sync/status',
     'GET /api/v1/user/ai/categorization/status',
-    'GET /api/v1/user/backup/restore/status',
     'GET /api/v1/user/currencies/change-base/status',
     'GET /api/v1/import/batch-delete/status',
     'GET https://api.moneymatter.app/api/v1/notifications/unread-count',
