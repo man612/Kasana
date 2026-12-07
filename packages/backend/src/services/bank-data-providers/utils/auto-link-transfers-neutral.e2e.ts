@@ -36,6 +36,7 @@ const writeLeg = async ({
   amount = '150.25',
   counterparty,
   status = 'BOOK',
+  time = new Date('2026-01-15T10:00:00.000Z'),
 }: {
   owner: UserInfoResponse;
   accountId: RecordId;
@@ -43,6 +44,7 @@ const writeLeg = async ({
   amount?: string;
   counterparty?: string;
   status?: 'BOOK' | 'PDNG';
+  time?: Date;
 }) => {
   const [row] = await createTransaction({
     userId: owner.id,
@@ -52,7 +54,7 @@ const writeLeg = async ({
     transactionType,
     transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
     amount: Money.fromDecimal(amount),
-    time: new Date('2026-01-15T10:00:00.000Z'),
+    time,
     note: 'Synthetic transfer',
     originalId: generateRandomRecordId(),
     externalData: {
@@ -179,6 +181,91 @@ describe('Shared transfer matcher without provider protocol fixtures', () => {
       await Promise.all([expense.reload(), foreign.reload()]);
       expect(expense.transferNature).toBe(TRANSACTION_TRANSFER_NATURE.not_transfer);
       expect(foreign.transferNature).toBe(TRANSACTION_TRANSFER_NATURE.not_transfer);
+    });
+  });
+
+  it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+    'matches a confirmed normalized %s leg in either direction',
+    async (transactionType) => {
+      await withSyntheticBankOwner(async (owner) => {
+        const { source, target } = await createAccounts(owner);
+        const opposite =
+          transactionType === TRANSACTION_TYPES.expense ? TRANSACTION_TYPES.income : TRANSACTION_TYPES.expense;
+        const first = await writeLeg({ owner, accountId: source, transactionType, counterparty: 'FI-TARGET' });
+        const second = await writeLeg({
+          owner,
+          accountId: target,
+          transactionType: opposite,
+          counterparty: 'FI-SOURCE',
+        });
+        expect(await autoLinkTransfers({ userId: owner.id, transactionIds: [first.id] })).toEqual(
+          new Set([first.id, second.id]),
+        );
+        await Promise.all([first.reload(), second.reload()]);
+        expect(first.transferId).toBeTruthy();
+        expect(first.transferId).toBe(second.transferId);
+        expect(first.amount.toCents()).toBe(15025);
+        expect(second.amount.toCents()).toBe(15025);
+      });
+    },
+  );
+
+  it.each(['amount', 'date', 'iban', 'pending', 'refund'] as const)(
+    'does not link a normalized counterpart with incompatible %s',
+    async (reason) => {
+      await withSyntheticBankOwner(async (owner) => {
+        const { source, target } = await createAccounts(owner);
+        const first = await writeLeg({
+          owner,
+          accountId: source,
+          transactionType: TRANSACTION_TYPES.expense,
+          counterparty: reason === 'iban' ? 'FI-WRONG' : 'FI-TARGET',
+        });
+        const second = await writeLeg({
+          owner,
+          accountId: target,
+          transactionType: TRANSACTION_TYPES.income,
+          amount: reason === 'amount' ? '150.24' : '150.25',
+          time: reason === 'date' ? new Date('2026-01-20T10:00:00.000Z') : undefined,
+          status: reason === 'pending' ? 'PDNG' : 'BOOK',
+        });
+        if (reason === 'refund') await second.update({ refundLinked: true });
+        expect(await autoLinkTransfers({ userId: owner.id, transactionIds: [first.id] })).toEqual(new Set());
+        await Promise.all([first.reload(), second.reload()]);
+        expect(first.transferNature).toBe(TRANSACTION_TRANSFER_NATURE.not_transfer);
+        expect(second.transferNature).toBe(TRANSACTION_TRANSFER_NATURE.not_transfer);
+        expect(first.transferId).toBeNull();
+        expect(second.transferId).toBeNull();
+        expect(first.amount.toCents()).toBe(15025);
+        expect(second.amount.toCents()).toBe(reason === 'amount' ? 15024 : 15025);
+      });
+    },
+  );
+
+  it('matches the unique candidate and leaves a rival outside the date window unchanged', async () => {
+    await withSyntheticBankOwner(async (owner) => {
+      const { source, target } = await createAccounts(owner);
+      const near = await writeLeg({
+        owner,
+        accountId: source,
+        transactionType: TRANSACTION_TYPES.expense,
+        counterparty: 'FI-TARGET',
+      });
+      const far = await writeLeg({
+        owner,
+        accountId: source,
+        transactionType: TRANSACTION_TYPES.expense,
+        counterparty: 'FI-TARGET',
+        time: new Date('2025-12-01T10:00:00.000Z'),
+      });
+      const income = await writeLeg({ owner, accountId: target, transactionType: TRANSACTION_TYPES.income });
+      expect(await autoLinkTransfers({ userId: owner.id, transactionIds: [near.id, far.id] })).toEqual(
+        new Set([near.id, income.id]),
+      );
+      await Promise.all([near.reload(), far.reload(), income.reload()]);
+      expect(near.transferId).toBeTruthy();
+      expect(near.transferId).toBe(income.transferId);
+      expect(far.transferId).toBeNull();
     });
   });
 });
