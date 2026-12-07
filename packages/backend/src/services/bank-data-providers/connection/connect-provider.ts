@@ -4,7 +4,6 @@ import { NotAllowedError } from '@js/errors';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import { withTransaction } from '@root/services/common/with-transaction';
 
-import { EnableBankingProvider } from '../enablebanking';
 import { isProviderAvailableForUser } from '../provider-availability';
 import { bankProviderRegistry } from '../registry';
 
@@ -34,19 +33,9 @@ export const connectProvider = withTransaction(
       await BankDataProviderConnections.update({ providerName: providerName }, { where: { id: connectionId } });
     }
 
-    // For Enable Banking, get the authorization URL
-    let authUrl: string | undefined;
-    if (providerType === BANK_PROVIDER_TYPE.ENABLE_BANKING) {
-      const enableBankingProvider = provider as EnableBankingProvider;
-      authUrl = await enableBankingProvider.getAuthorizationUrl(connectionId);
-    }
-
     return {
       connectionId,
-      authUrl,
-      message: authUrl
-        ? 'Connection created. Please authorize access via the provided URL.'
-        : 'Provider connected successfully',
+      message: 'Provider connected successfully',
     };
   },
 );

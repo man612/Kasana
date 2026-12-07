@@ -4,11 +4,9 @@ import { t } from '@i18n/index';
 import { logger } from '@js/utils/logger';
 import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
-import { isBaseCurrencyChangeLocked } from '@services/currencies/base-currency-lock';
 
 import { enqueueAccountSync } from './account-sync-queue';
 import { type AccountWithConnection, getUserBankAccounts } from './get-user-sync-status';
-import { shouldTriggerAutoSync, updateLastAutoSync } from './sync-status-tracker';
 
 // Re-export for backwards compatibility
 export { getUserAccountsSyncStatus } from './get-user-sync-status';
@@ -99,28 +97,7 @@ export async function queueConnectionSync({
   return { totalAccounts: accountIds.length, queuedAccounts: accountIds.length };
 }
 
-/**
- * Check if auto-sync should be triggered and execute if needed
- * Returns sync result if sync was triggered, null if skipped
- */
-export async function checkAndTriggerAutoSync(userId: number): Promise<SyncResult | null> {
-  // A base-currency recalculation is rewriting this user's ref* amounts; kicking
-  // a fresh sync now would race the migration and commit old-base rows. Skip —
-  // the next /sync/check tick after the lock clears triggers it.
-  if (await isBaseCurrencyChangeLocked({ userId })) {
-    return null;
-  }
-
-  const shouldSync = await shouldTriggerAutoSync(userId);
-
-  if (!shouldSync) {
-    return null;
-  }
-
-  const result = await syncAllUserAccounts(userId);
-
-  // Only after a successful enqueue, so a failed attempt is retried by the next tick.
-  await updateLastAutoSync(userId);
-
-  return result;
+/** No bank integration is active; periodic UI checks must not enqueue or persist sync state. */
+export async function checkAndTriggerAutoSync(_userId: number): Promise<SyncResult | null> {
+  return null;
 }

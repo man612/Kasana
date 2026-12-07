@@ -3,7 +3,7 @@ import { t } from '@i18n/index';
 import { NotAllowedError } from '@js/errors';
 import { logger } from '@js/utils';
 
-import { BaseBankDataProvider } from './base-provider';
+import type { BaseBankDataProvider } from './base-provider';
 import { isProviderRetired } from './retired-providers';
 import { ProviderMetadata } from './types';
 

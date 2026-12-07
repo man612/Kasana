@@ -3,16 +3,12 @@ import connectProvider from '@controllers/bank-data-providers/connections/connec
 import connectSelectedAccounts from '@controllers/bank-data-providers/connections/connect-selected-accounts';
 import disconnectProvider from '@controllers/bank-data-providers/connections/disconnect-provider';
 import getConnectionDetails from '@controllers/bank-data-providers/connections/get-connection-details';
-import getSyncJobProgress from '@controllers/bank-data-providers/connections/get-sync-job-progress';
-import listActiveSyncJobs from '@controllers/bank-data-providers/connections/list-active-sync-jobs';
 import listExternalAccounts from '@controllers/bank-data-providers/connections/list-external-accounts';
 import listUserConnections from '@controllers/bank-data-providers/connections/list-user-connections';
 import loadTransactionsForPeriod from '@controllers/bank-data-providers/connections/load-transactions-for-period';
-import reconcileDuplicatesForAccount from '@controllers/bank-data-providers/connections/reconcile-duplicates-for-account';
 import syncConnection from '@controllers/bank-data-providers/connections/sync-connection';
 import syncTransactionsForAccount from '@controllers/bank-data-providers/connections/sync-transactions-for-account';
 import updateConnectionDetails from '@controllers/bank-data-providers/connections/update-connection-details';
-import oauthCallback from '@controllers/bank-data-providers/enablebanking/oauth-callback';
 import * as providersController from '@controllers/bank-data-providers/providers.controller';
 import checkSync from '@controllers/bank-data-providers/sync/check-sync';
 import getSyncStatus from '@controllers/bank-data-providers/sync/get-sync-status';
@@ -93,13 +89,6 @@ router.post(
   syncConnection,
 );
 router.post(
-  '/connections/:connectionId/reconcile-duplicates',
-  requireFeature(FEATURES.bank_providers),
-  blockDemoUsers,
-  checkBaseCurrencyLock,
-  reconcileDuplicatesForAccount,
-);
-router.post(
   '/connections/:connectionId/load-transactions-for-period',
   requireFeature(FEATURES.bank_providers),
   blockDemoUsers,
@@ -107,8 +96,6 @@ router.post(
   attachPsuContext,
   loadTransactionsForPeriod,
 );
-router.get('/connections/:connectionId/sync-job-progress', getSyncJobProgress);
-router.get('/active-sync-jobs', listActiveSyncJobs);
 
 // Bulk account sync endpoints
 router.get('/sync/check', requireFeature(FEATURES.bank_providers), blockDemoUsers, checkSync);
@@ -121,15 +108,5 @@ router.post(
   triggerSync,
 );
 router.get('/sync/status', blockDemoUsers, getSyncStatus);
-
-// Remaining Enable Banking OAuth flow
-router.post(
-  '/enablebanking/oauth-callback',
-  requireFeature(FEATURES.bank_providers),
-  blockDemoUsers,
-  checkBaseCurrencyLock,
-  attachPsuContext,
-  oauthCallback,
-);
 
 export default router;

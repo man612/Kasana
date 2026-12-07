@@ -49,6 +49,9 @@ const disconnectProviderInTx = withTransaction(
       message: t({ key: 'errors.connectionNotFound' }),
     });
 
+    // Resolve before any account/share/automation mutation or notification.
+    const provider = bankProviderRegistry.get(connection.providerType as BANK_PROVIDER_TYPE);
+
     const linkedAccounts = await Accounts.findAll({
       where: {
         userId,
@@ -105,7 +108,6 @@ const disconnectProviderInTx = withTransaction(
       label: connection.providerName,
     });
 
-    const provider = bankProviderRegistry.get(connection.providerType as BANK_PROVIDER_TYPE);
     await provider.disconnect(connectionId);
 
     return { cleanups };
