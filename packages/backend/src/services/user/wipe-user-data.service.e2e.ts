@@ -17,7 +17,7 @@ import Trackers from '@models/trackers.model';
 import TransactionTemplateTags from '@models/transaction-template-tags.model';
 import Transactions from '@models/transactions.model';
 import Users from '@models/users.model';
-import { BACKUP_TABLES, type BackupFileName } from '@services/backup/registry';
+import { OWNED_DATA_TABLES, type OwnedDataName } from '@services/user/owned-data-registry';
 import * as helpers from '@tests/helpers';
 import { randomUUID } from 'crypto';
 
@@ -98,16 +98,16 @@ describe('User data wipe (POST /user/wipe-data)', () => {
     expect(wipeRes.statusCode).toBe(200);
     expect(wipeRes.body.status).toBe(API_RESPONSE_STATUS.success);
 
-    // Every owner-scoped table in the backup registry must be empty, including
+    // Every owner-scoped table in the ownership registry must be empty, including
     // paranoid ones (`paranoid: false` surfaces soft-deleted leftovers). Categories
     // and tags are reseeded below, so they are checked by id instead; the reseed also
     // writes a fresh settings row pointing at the new income category.
-    const reseeded = new Set<BackupFileName>(['categories', 'tags', 'user-settings']);
+    const reseeded = new Set<OwnedDataName>(['categories', 'tags', 'user-settings']);
     const leftovers: string[] = [];
-    for (const def of BACKUP_TABLES) {
-      if (def.scope.strategy !== 'userColumn' || reseeded.has(def.fileName)) continue;
+    for (const def of OWNED_DATA_TABLES) {
+      if (def.scope.strategy !== 'userColumn' || reseeded.has(def.name)) continue;
       if (await def.model.count({ where: { [def.scope.column]: userId }, paranoid: false }))
-        leftovers.push(def.fileName);
+        leftovers.push(def.name);
     }
     expect(leftovers).toEqual([]);
     expect(await BudgetPlans.findAll({ where: { userId }, paranoid: false })).toHaveLength(0);
