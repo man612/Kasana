@@ -272,3 +272,129 @@ console.log('B007 regular after relogin ' + JSON.stringify({ counts: afterRelogi
 assert.deepEqual(afterRelogin, { ...regularBefore, sessions: 1 });
 assertFinancialPersistence('relogin');
 console.log('B005 real regular signout: both sessions individually removed, app/auth identity and owned data preserved, login succeeds again');
+
+// FIN-GEN9 retained ledger acceptance, on the same disposable production stack.
+// The regular owner was signed up, authenticated, and onboarded above using
+// actual Better Auth (not the Jest mock). All IDs remain in memory.
+const api = async (path, options) => (await (await ok('/api/v1' + path, options)).json()).response;
+const ownerOptions = { cookie: relogin };
+const readAccount = () => api('/accounts/' + accountId, ownerOptions);
+const beforeExpense = await readAccount();
+assert.equal(beforeExpense.currencyCode, 'IDR');
+const createLedgerRow = async (amount, transactionType, note) => {
+  const rows = await api('/transactions', {
+    method: 'POST', cookie: relogin,
+    body: { accountId, categoryId: categories[0].id, amount, transactionType,
+      transferNature: 'not_transfer', paymentType: 'creditCard', time: new Date().toISOString(), note },
+  });
+  assert(Array.isArray(rows) && rows[0]?.id);
+  assert.equal(rows[0].amount, amount);
+  assert.equal(rows[0].refAmount, amount);
+  return rows[0];
+};
+const expense = await createLedgerRow(125.37, 'expense', 'Synthetic retained expense');
+const refund = await createLedgerRow(25.12, 'income', 'Synthetic retained refund');
+const refundLink = await api('/transactions/refund', {
+  method: 'POST', cookie: relogin, body: { originalTxId: expense.id, refundTxId: refund.id },
+});
+assert.equal(refundLink.originalTxId, expense.id);
+assert.equal(refundLink.refundTxId, refund.id);
+const afterRefund = await readAccount();
+const cents = (amount) => Math.round(Number(amount) * 100);
+assert.equal(cents(afterRefund.currentBalance), cents(beforeExpense.currentBalance) - 12537 + 2512);
+assert.equal(cents(afterRefund.refCurrentBalance), cents(afterRefund.currentBalance));
+assert(/^[a-zA-Z0-9_-]+$/.test(expense.id) && /^[a-zA-Z0-9_-]+$/.test(refund.id));
+const storedRows = sql('SELECT json_agg(t ORDER BY t.amount) FROM (SELECT amount, "refAmount", "userId", "transactionType" FROM "Transactions" WHERE id IN (' +
+  "'" + expense.id + "','" + refund.id + "')) t");
+assert.deepEqual(storedRows.map((row) => [row.amount, row.refAmount, row.userId, row.transactionType]),
+  [[2512, 2512, regular.id, 'income'], [12537, 12537, regular.id, 'expense']]);
+console.log('FIN-GEN9 PASS: current IDR expense/refund, exact native and reference cents, persisted owner and balance');
+
+// Synthetic dated FX fixture only: the CI-only Compose project is fresh, no operator
+// connection or current market data is used. Use a date before the historical bootstrap window and assert it is unoccupied first.
+assert.equal(sql("SELECT to_json(count(*)) FROM \"ExchangeRates\" WHERE \"date\"::date = '1901-03-15'"), 0);
+assert.equal(sql("WITH inserted AS (INSERT INTO \"ExchangeRates\" (\"baseCode\", \"quoteCode\", \"date\", \"rate\", \"source\") VALUES ('USD','IDR','1901-03-15',16000,'api-layer') RETURNING 1) SELECT to_json(count(*)) FROM inserted"), 1);
+const pair = await api('/currencies/rates/pair?from=IDR&to=USD&date=1901-03-15', ownerOptions);
+assert.equal(pair.baseCode, 'IDR');
+assert.equal(pair.quoteCode, 'USD');
+assert(Math.abs(pair.rate - 1 / 16000) < 1e-10, 'synthetic reciprocal IDR precision lost');
+console.log('FIN-GEN9 PASS: synthetic IDR/USD reciprocal 0.0000625');
+
+// Fresh catalog and connection state must stay empty despite direct requests.
+assert.deepEqual(await api('/bank-data-providers', ownerOptions), { providers: [] });
+assert.deepEqual(await api('/bank-data-providers/connections', ownerOptions), { connections: [] });
+for (const provider of ['akahu', 'enable-banking', 'monobank', 'simplefin', 'walutomat', 'lunchflow']) {
+  const denied = await request('/api/v1/bank-data-providers/' + provider + '/connect', {
+    method: 'POST', cookie: relogin, body: { credentials: { apiToken: 'synthetic-retired-test' } },
+  });
+  assert.equal(denied.status, 405, 'retired connection request did not fail closed: ' + provider);
+}
+assert.deepEqual(await api('/bank-data-providers/connections', ownerOptions), { connections: [] });
+const syncCheck = await api('/bank-data-providers/sync/check', ownerOptions);
+assert.equal(syncCheck.syncTriggered, false);
+assert.equal(sql('SELECT to_json(count(*)) FROM "BankDataProviderConnections" WHERE "userId" = ' + regular.id), 0);
+console.log('FIN-GEN9 PASS: all six providers denied, catalog and owned connections empty, auto-sync false');
+
+// Import two current rows (after the existing ledger boundary) using the same
+// authenticated HTTP contract as the UI. No direct finance-table writes.
+const today = new Date(Date.now() + 60000).toISOString().slice(0, 10);
+const { jobId } = await api('/import/csv/execute', {
+  method: 'POST', cookie: relogin,
+  body: {
+    fileContent: ['Date,Amount,Description,Category,Account,Currency,Type',
+      today + ',10.11,Synthetic coffee,,A,IDR,expense',
+      today + ',20.22,Synthetic lunch,,A,IDR,expense'].join('\n'),
+    delimiter: ',', columnMapping: { date: 'Date', dateFieldOrder: 'month-first', amount: 'Amount',
+      description: 'Description', category: { option: 'map-data-source-column', columnName: 'Category' },
+      currency: { option: 'data-source-column', columnName: 'Currency' },
+      transactionType: { option: 'data-source-column', columnName: 'Type', incomeValues: ['income'], expenseValues: ['expense'] },
+      account: { option: 'data-source-column', columnName: 'Account' } },
+    accountMapping: { A: { action: 'link-existing', accountId } },
+    categoryMapping: {}, skipDuplicateIndices: [], recalculateBalance: true,
+  },
+});
+assert(typeof jobId === 'string' && jobId.startsWith('csv-import-'));
+let progress;
+for (let attempt = 0; attempt < 200; attempt++) {
+  progress = await api('/import/csv/execute/status/' + encodeURIComponent(jobId), ownerOptions);
+  if (progress.status === 'completed' || progress.status === 'failed') break;
+  await new Promise((resolve) => setTimeout(resolve, 150));
+}
+assert.equal(progress?.status, 'completed');
+const summary = progress.summary;
+assert.equal(summary.imported, 2);
+assert.equal(summary.skipped, 0);
+assert.deepEqual(summary.errors, []);
+assert.equal(summary.newTransactionIds.length, 2);
+assert(/^[a-zA-Z0-9_-]+$/.test(summary.batchId));
+const importedBefore = await readAccount();
+const beforeUndo = regularFinancialRows();
+
+// Real second identity, not an alternate cookie for the same owner.
+const outsiderCookie = sessionCookie(await ok('/api/v1/auth/sign-up/email', {
+  method: 'POST', body: { email: 'pw-tenant-' + randomUUID() + '@test.local', name: 'Synthetic outsider', password: 'E2eTestPass123!' },
+}));
+const outsider = await api('/user', { cookie: outsiderCookie });
+assert.notEqual(outsider.id, regular.id);
+await api('/user/currencies/base', { method: 'POST', cookie: outsiderCookie, body: { currencyCode: 'IDR' } });
+// GET-by-id intentionally returns HTTP 200 + null for a missing or unshared row.
+const deniedRead = await api('/accounts/' + accountId, { cookie: outsiderCookie });
+assert.equal(deniedRead, null, 'unshared account must not be returned');
+const foreignUndo = await api('/import/batch/' + summary.batchId, { method: 'DELETE', cookie: outsiderCookie });
+assert.deepEqual(foreignUndo, { deletedCount: 0, deletedIds: [] });
+assert.deepEqual(regularFinancialRows(), beforeUndo);
+assert.equal(cents((await readAccount()).currentBalance), cents(importedBefore.currentBalance));
+
+const undo = await api('/import/batch/' + summary.batchId, { method: 'DELETE', cookie: relogin });
+assert.equal(undo.deletedCount, 2);
+assert.deepEqual(undo.deletedIds.toSorted(), summary.newTransactionIds.toSorted());
+const afterUndo = await readAccount();
+for (const field of ['initialBalance', 'currentBalance', 'refInitialBalance', 'refCurrentBalance']) {
+  assert.equal(cents(afterUndo[field]), cents(afterRefund[field]), field + ' not restored after CSV undo');
+}
+const retainedRows = regularFinancialRows();
+assert(retainedRows.transactions.some((row) => row.id === expense.id));
+assert(retainedRows.transactions.some((row) => row.id === refund.id));
+assert(!retainedRows.transactions.some((row) => summary.newTransactionIds.includes(row.id)));
+await signout(outsiderCookie);
+console.log('FIN-GEN9 PASS: current CSV import and exact undo, cross-owner read/undo denied, retained expense/refund preserved');
