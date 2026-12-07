@@ -1,0 +1,47 @@
+# Diagnostic ref only; never integrate this workflow into product branches.
+name: FIN-GEN9 fresh production proof
+on:
+  push:
+    branches: [review/fin-gen9-fresh-proof-diagnostic]
+permissions:
+  contents: read
+jobs:
+  fresh-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 45c49123efc7946d3878b6bfd266db3f9537a187
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "45c49123efc7946d3878b6bfd266db3f9537a187"
+          git diff --exit-code
+          echo "Exact source $(git rev-parse HEAD)"
+          node --test packages/backend/lint/retired-provider-autostart.test.mjs
+          node scripts/check-public-identity.mjs
+      - name: Measure build disk
+        id: build-disk
+        run: bash self-hosting/tests/ci-build-disk.sh
+      - name: Reclaim unused runner disk
+        if: steps.build-disk.outputs.cleanup == 'true'
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - name: Fresh production-only stack and native HTTP proof
+        run: |
+          set -euo pipefail
+          # Reuse the complete stack preparation, guarded cleanup, and HTTP evidence
+          # script. Do not rerun Playwright here; the unchanged required CI owns it.
+          awk '{ print } /^node "\$repo\/self-hosting\/tests\/runtime-evidence-ci.mjs"$/ { found=1; exit } END { if (!found) exit 1 }' self-hosting/tests/browser-smoke-ci.sh > self-hosting/tests/.fresh-proof-driver.sh
+          bash self-hosting/tests/.fresh-proof-driver.sh
