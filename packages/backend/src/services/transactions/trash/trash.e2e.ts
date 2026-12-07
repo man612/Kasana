@@ -11,6 +11,7 @@ import { NONEXISTENT_ID } from '@common/lib/record-id-helpers';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import * as helpers from '@tests/helpers';
+import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 import { addDays, subDays } from 'date-fns';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -502,7 +503,7 @@ describe('Transactions Trash', () => {
       const tx = await createExpense({ accountId: account.id });
       await trash({ id: tx.id });
 
-      await helpers.lunchflow.linkManualAccount({ accountId: account.id });
+      await attachSyntheticBankAccount({ accountId: account.id });
 
       const response = await helpers.restoreTrash({ transactionIds: [tx.id] });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import SubscriptionPeriods from '@models/subscription-periods.model';
 import * as helpers from '@tests/helpers';
+import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 import { addMonths, format } from 'date-fns';
 
 /** Returns a date string N months from today, on the given day-of-month. */
@@ -265,7 +266,7 @@ describe('POST /subscriptions/:id/periods/:periodId/revert (create-mode)', () =>
     expect(paid.transactionAutoCreated).toBe(true);
     const generatedTxId = paid.transactionId!;
 
-    await helpers.lunchflow.linkManualAccount({ accountId: account.id });
+    await attachSyntheticBankAccount({ accountId: account.id });
     const txBefore = await helpers.getTransactionById({ id: generatedTxId, raw: true });
 
     const revertRes = await helpers.revertSubscriptionPeriod({

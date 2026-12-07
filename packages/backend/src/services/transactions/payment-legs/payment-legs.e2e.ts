@@ -15,6 +15,7 @@ import Balances from '@models/balances.model';
 import TransactionTags from '@models/transaction-tags.model';
 import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 import { makeRequest } from '@tests/helpers/common';
 import { randomUUID } from 'crypto';
 
@@ -302,8 +303,7 @@ describe('Multi-account payments', () => {
   });
 
   it('adds a manual account to a bank-synced row, but never a bank account as a linked row', async () => {
-    await helpers.monobank.pair();
-    const { account: bankAccount } = await helpers.monobank.mockTransactions();
+    const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
     const [synced] = (await helpers.getTransactions({ accountIds: [bankAccount.id], raw: true }))!;
     const voucher = await helpers.createAccount({
       payload: helpers.buildAccountPayload({ currencyCode: bankAccount.currencyCode, initialBalance: 1000 }),
@@ -753,8 +753,7 @@ describe('Multi-account payments v2', () => {
   });
 
   it('keeps re-copying to a linked bank row without re-checking its account', async () => {
-    await helpers.monobank.pair();
-    const { account: bankAccount } = await helpers.monobank.mockTransactions();
+    const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
     const [synced] = (await helpers.getTransactions({ accountIds: [bankAccount.id], raw: true }))!;
     const card = await helpers.createAccount({
       payload: helpers.buildAccountPayload({ currencyCode: bankAccount.currencyCode, initialBalance: 1000 }),

@@ -5,6 +5,7 @@ import { ERROR_CODES } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import Portfolios from '@models/investments/portfolios.model';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 describe('Portfolio to Account Transfer (POST /investments/portfolios/:id/transfer/to-account)', () => {
   let portfolio: Portfolios;
@@ -187,7 +188,7 @@ describe('Portfolio to Account Transfer (POST /investments/portfolios/:id/transf
   }, 30000);
 
   it('should reject a bank-linked destination account when no existing transaction is linked', async () => {
-    const { account: bankAccount } = await helpers.lunchflow.mockTransactions();
+    const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
     const rowsBefore = (await helpers.getTransactions({ accountIds: [bankAccount.id], raw: true })).length;
 
     const response = await helpers.portfolioToAccountTransfer({
