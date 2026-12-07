@@ -1250,6 +1250,76 @@ describe('Update transaction controller', () => {
 
       expect(result.statusCode).toBe(ERROR_CODES.NotFoundError);
     });
+
+    it('preserves a locked payee and both account balances when a combined edit names a foreign payee', async () => {
+      const ownerPayee = await helpers.createPayee({
+        payload: helpers.buildPayeePayload({ name: 'Owned payee before edit' }),
+        raw: true,
+      });
+      const nextPayee = await helpers.createPayee({
+        payload: helpers.buildPayeePayload({ name: 'Owned payee after edit' }),
+        raw: true,
+      });
+      const source = await helpers.createAccount({ raw: true });
+      const destination = await helpers.createAccount({ raw: true });
+      const [tx] = await helpers.createTransaction({
+        payload: helpers.buildTransactionPayload({
+          accountId: source.id,
+          amount: 100,
+          transactionType: TRANSACTION_TYPES.expense,
+        }),
+        raw: true,
+      });
+      const assigned = await helpers.updateTransaction({ id: tx.id, payload: { payeeId: ownerPayee.id } });
+      expect(assigned.statusCode).toBe(200);
+
+      const snapshot = async () => ({
+        row: await helpers.getTransactionById({ id: tx.id, raw: true }),
+        sourceBalance: (await helpers.getAccount({ id: source.id, raw: true })).currentBalance,
+        destinationBalance: (await helpers.getAccount({ id: destination.id, raw: true })).currentBalance,
+      });
+      const before = await snapshot();
+      expect(before.row).toMatchObject({
+        payeeId: ownerPayee.id,
+        payeeLocked: true,
+        amount: 100,
+        accountId: source.id,
+      });
+
+      const foreign = await helpers.provisionSecondUserWithBaseCurrency();
+      const foreignPayee = await helpers.asUser({
+        cookies: foreign.cookies,
+        fn: () =>
+          helpers.createPayee({
+            payload: helpers.buildPayeePayload({ name: 'Unrelated payee' }),
+            raw: true,
+          }),
+      });
+      expect(foreignPayee.id).not.toBe(ownerPayee.id);
+
+      const edit = { accountId: destination.id, amount: 125, note: 'Move and edit transaction' };
+      const denied = await helpers.updateTransaction({
+        id: tx.id,
+        payload: { ...edit, payeeId: foreignPayee.id, payeeLocked: false },
+      });
+      expect(denied.statusCode).toBe(ERROR_CODES.NotFoundError);
+      expect(await snapshot()).toEqual(before);
+
+      const accepted = await helpers.updateTransaction({
+        id: tx.id,
+        payload: { ...edit, payeeId: nextPayee.id },
+      });
+      expect(accepted.statusCode).toBe(200);
+      const after = await snapshot();
+      expect(after.row).toMatchObject({
+        id: tx.id,
+        ...edit,
+        payeeId: nextPayee.id,
+        payeeLocked: true,
+      });
+      expect(Number(after.sourceBalance)).toBe(Number(before.sourceBalance) + 100);
+      expect(Number(after.destinationBalance)).toBe(Number(before.destinationBalance) - 125);
+    });
   });
 
   describe('editing a two-leg transfer keeps one expense and one income leg', () => {
