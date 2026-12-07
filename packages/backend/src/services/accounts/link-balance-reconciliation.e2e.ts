@@ -22,10 +22,19 @@ const seedGap = async ({ target, bankBalance, withIncome = false, pendingAbsorb 
     ...account.externalData,
     bankConnection: {
       linkedAt: new Date().toISOString(),
-      balanceReconciliation: { previousBalance: 100000, bankBalance: Number(bankBalance) * 100, difference: Number(bankBalance) * 100 - 100000, residualTarget: target, pendingAbsorb },
+      linkingStrategy: 'forward-only',
+      balanceReconciliation: {
+        systemBalance: 100000,
+        externalBalance: Money.fromDecimal(bankBalance).toCents(),
+        difference: Money.fromDecimal(bankBalance).toCents() - 100000,
+        adjustmentTransactionId: null,
+        residualTarget: target,
+        pendingAbsorb,
+      },
     },
   } });
   if (withIncome) await persistSyntheticExternalRows({ accountId: account.id, entries: [{ amount: '100', transactionType: TRANSACTION_TYPES.income }] });
+  await account.reload();
   await writeBankBalanceWithHistory({ account, balance: Money.fromDecimal(bankBalance) });
   return { account, userId: owner.id };
 };
