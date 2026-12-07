@@ -1,5 +1,5 @@
 # Diagnostic-only workflow. Never merge this ref or workflow into the product lineage.
-name: FIN-GEN9 retained residual focused
+name: FIN-GEN10 transaction update focused
 on:
   push:
     branches: [review/fin-gen9-retained-residual-focused]
@@ -7,26 +7,20 @@ permissions:
   contents: read
 jobs:
   focused-e2e:
-    name: Exact residual unit and financial rollback E2E
+    name: Exact transaction update and financial rollback E2E
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a384077bfb2f165347731f64694b0b591dcb79da
+          ref: ff4d58905404a57682cdf257459c3686b73e1849
           persist-credentials: false
       - name: Verify exact source identity
         run: |
-          test "$(git rev-parse HEAD)" = "a384077bfb2f165347731f64694b0b591dcb79da"
+          test "$(git rev-parse HEAD)" = "ff4d58905404a57682cdf257459c3686b73e1849"
           git diff --exit-code
           echo "Exact source $(git rev-parse HEAD)"
       - uses: ./.github/actions/prepare-local-env
-      - name: Focused backend reader and automation unit tests
-        run: |
-          cd packages/backend
-          NODE_ENV=test TZ=UTC timeout 120s npx jest -c jest.config.unit.ts --runInBand --detectOpenHandles --runTestsByPath src/services/payees/extract-raw-merchant.unit.ts src/services/transaction-automations/evaluate-conditions.unit.ts
-      - name: Focused frontend session tests
-        run: npm run test:unit -w packages/frontend -- --run src/pages/settings/subpages/security/components/active-sessions.spec.ts
       - name: Make backend env file
         uses: SpicyPizza/create-envfile@ace6d4f5d7802b600276c23ca417e669f1a06f6f # v2.0.3
         with:
@@ -114,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run test:e2e -w packages/backend -- --runTestsByPath \
-            packages/backend/src/services/user/wipe-user-data.service.e2e.ts \
-            --json --outputFile=/tmp/fin-gen9-focused.json
-          docker compose -p bt-test-kasana -f docker/test/backend/docker-compose.yml exec -T test-runner cat /tmp/fin-gen9-focused.json > "$RUNNER_TEMP/fin-gen9-focused.json"
-          node -e 'const x=require(process.argv[1]); console.log(JSON.stringify({totalSuites:x.numTotalTestSuites,passedSuites:x.numPassedTestSuites,failedSuites:x.numFailedTestSuites,totalTests:x.numTotalTests,passedTests:x.numPassedTests,failedTests:x.numFailedTests,pendingTests:x.numPendingTests})); if(x.numTotalTestSuites!==1||x.numPassedTestSuites!==1||x.numFailedTests!==0||x.numPendingTests!==0||x.numTotalTests!==7) process.exit(1)' "$RUNNER_TEMP/fin-gen9-focused.json"
+            packages/backend/src/controllers/transactions.controller/update-transaction.e2e.ts \
+            --json --outputFile=/tmp/fin-gen10-txn-focused.json
+          docker compose -p bt-test-kasana -f docker/test/backend/docker-compose.yml exec -T test-runner cat /tmp/fin-gen10-txn-focused.json > "$RUNNER_TEMP/fin-gen10-txn-focused.json"
+          node -e 'const x=require(process.argv[1]); console.log(JSON.stringify({totalSuites:x.numTotalTestSuites,passedSuites:x.numPassedTestSuites,failedSuites:x.numFailedTestSuites,totalTests:x.numTotalTests,passedTests:x.numPassedTests,failedTests:x.numFailedTests,pendingTests:x.numPendingTests})); if(x.numTotalTestSuites!==1||x.numPassedTestSuites!==1||x.numFailedTests!==0||x.numPendingTests!==0||x.numTotalTests!==x.numPassedTests||x.testResults.flatMap(s=>s.assertionResults).filter(t=>t.status==="passed"&&t.title.includes("into the reference currency without restating amount")).length!==2) process.exit(1)' "$RUNNER_TEMP/fin-gen10-txn-focused.json"
