@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 import {
+  addUserCurrencies,
   apiGet,
+  apiPut,
   completeOnboarding,
   createAccount,
   createCategory,
@@ -22,6 +24,8 @@ const AMOUNT = 12_500;
 interface SavedTransaction {
   id: string;
   amount: number | string;
+  refAmount: number | string;
+  currencyCode: string;
   transactionType: 'expense' | 'income';
   accountId: string;
   categoryId: string | null;
@@ -354,4 +358,136 @@ for (const initial of ['expense', 'income'] as const) {
       }
     },
   );
+}
+
+for (const direction of ['expense', 'income'] as const) {
+  test('G1.2/G5.2 cross-currency standalone edit and discard: ' + direction, async ({ page, playwright }) => {
+    const credentials = buildTestCredentials({ prefix: 'tx-fx-edit' });
+    await signUpAndVerify({ creds: credentials });
+    const api = await signInViaApi({ playwright, email: credentials.email, password: credentials.password });
+    const note = 'Standalone FX ' + direction;
+    const foreignName = 'Synthetic USD wallet';
+    const baseName = 'Synthetic IDR wallet';
+    const delta = direction === 'expense' ? -100 : 100;
+
+    try {
+      await completeOnboarding({ request: api, currencyCode: 'IDR' });
+      await addUserCurrencies({ request: api, currencyCode: 'USD' });
+      // Owner-specific synthetic rate: no live market values or shared DB mutation.
+      await apiPut({ request: api, path: '/api/v1/user/currency', data: { currencyCode: 'USD', liveRateUpdate: false } });
+      await apiPut({
+        request: api,
+        path: '/api/v1/user/currency/rates',
+        data: { pairs: [
+          { baseCode: 'USD', quoteCode: 'IDR', rate: 4 },
+          { baseCode: 'IDR', quoteCode: 'USD', rate: 0.25 },
+        ] },
+      });
+      const sourceId = extractId(
+        await createAccount({ request: api, name: foreignName, currencyCode: 'USD', initialBalance: 1000 }),
+      );
+      const targetId = extractId(
+        await createAccount({ request: api, name: baseName, currencyCode: 'IDR', initialBalance: 5000 }),
+      );
+      const id = extractId(
+        await createTransaction({ request: api, accountId: sourceId, amount: 100, transactionType: direction, note }),
+      );
+      const snapshot = async () => {
+        const tx = await getTransaction({ request: api, id });
+        const accounts = await apiGet({ request: api, path: '/api/v1/accounts' });
+        const rows = accounts.response ?? accounts;
+        const balance = (accountId: string) => {
+          const account = rows.find((row: { id: string }) => row.id === accountId);
+          expect(account).toBeTruthy();
+          return [Number(account.currentBalance), Number(account.refCurrentBalance)];
+        };
+        const row = (tx.response ?? tx) as SavedTransaction;
+        return {
+          row: {
+            id: row.id, accountId: row.accountId, currencyCode: row.currencyCode,
+            amount: Number(row.amount), refAmount: Number(row.refAmount),
+            transactionType: row.transactionType, note: row.note, transferNature: row.transferNature,
+          },
+          source: balance(sourceId),
+          target: balance(targetId),
+        };
+      };
+      const before = await snapshot();
+      expect(before).toEqual({
+        row: { id, accountId: sourceId, currencyCode: 'USD', amount: 100, refAmount: 400,
+          transactionType: direction, note, transferNature: 'not_transfer' },
+        source: [1000 + delta, 4000 + delta * 4],
+        target: [5000, 5000],
+      });
+
+      await page.context().addCookies((await api.storageState()).cookies);
+      await page.goto('/transactions', { waitUntil: 'domcontentloaded' });
+      const writes: unknown[] = [];
+      page.on('request', (request) => {
+        if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/transactions/' + id)) {
+          writes.push(request.postDataJSON());
+        }
+      });
+
+      const form = await openEdit(page, note);
+      const trigger = form.getByTestId('transaction-account-section').locator('[data-test="account-select-trigger"]');
+      const submit = form.getByRole('button', { name: /^(Sunting transaksi|Edit transaction)$/i });
+      const discard = page.getByRole('alertdialog').filter({ hasText: /Tutup tanpa menyimpan|Close without saving/i });
+      await expect(trigger).toContainText(foreignName);
+      await expect(amountInput(form)).toHaveValue('100');
+      await expect(form.getByTestId('transaction-amount-date-stack')).toContainText('USD');
+      await pickAccount(page, trigger, new RegExp(baseName));
+      await expect(trigger).toContainText(baseName);
+      await expect(amountInput(form)).toHaveValue('100');
+      await expect(submit).toBeEnabled();
+
+      // Cancel the confirmation, retaining the entire dirty cross-currency draft.
+      await page.keyboard.press('Escape');
+      await expect(discard).toBeVisible();
+      await discard.getByRole('button', { name: /^(Batal|Cancel)$/i }).click();
+      await expect(discard).toBeHidden();
+      await expect(trigger).toContainText(baseName);
+      await expect(amountInput(form)).toHaveValue('100');
+      expect(writes).toEqual([]);
+      expect(await snapshot()).toEqual(before);
+
+      const saved = page.waitForResponse((response) =>
+        new URL(response.url()).pathname.endsWith('/transactions/' + id) && response.request().method() === 'PUT',
+      );
+      await submit.click();
+      expect((await saved).ok()).toBe(true);
+      await expect(form).toBeHidden();
+      await expect(discard).toBeHidden();
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toMatchObject({ accountId: targetId, amount: 100 });
+      const after = {
+        row: { ...before.row, accountId: targetId, currencyCode: 'IDR', refAmount: 100 },
+        source: [1000, 4000],
+        target: [5000 + delta, 5000 + delta],
+      };
+      expect(await snapshot()).toEqual(after);
+      expect(await readAccountTransactions(api, sourceId)).toHaveLength(0);
+      expect(await readAccountTransactions(api, targetId)).toHaveLength(1);
+
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const row = page.locator('[data-transaction-row]').filter({ hasText: note });
+      await expect(row).toBeVisible();
+      await row.tap({ noWaitAfter: true });
+      const details = page.getByTestId('transaction-read-view');
+      await expect(details.getByText(baseName, { exact: true })).toBeVisible();
+      await expect(details.locator('p.text-2xl')).toHaveText(/^(?:Rp|IDR)\s*100$/);
+      await details.getByRole('button', { name: /^(Sunting|Edit)$/i }).tap({ noWaitAfter: true });
+      await expect(form).toBeVisible();
+      await expect(trigger).toContainText(baseName);
+      await expect(amountInput(form)).toHaveValue('100');
+      await expect(submit).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(form).toBeHidden();
+      await expect(discard).toBeHidden();
+      expect(writes).toHaveLength(1);
+      expect(await snapshot()).toEqual(after);
+    } finally {
+      await api.dispose();
+    }
+  });
 }

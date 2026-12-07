@@ -1,0 +1,48 @@
+# Diagnostic ref only; never integrate this workflow into product branches.
+name: FIN-GEN10 browser FX focused
+on:
+  push:
+    branches: [review/fin-gen10-browser-fx-proof]
+permissions:
+  contents: read
+jobs:
+  browser-fx:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code
+          echo "Exact source $(git rev-parse HEAD)"
+          node scripts/check-public-identity.mjs
+      - name: Measure build disk
+        id: build-disk
+        run: bash self-hosting/tests/ci-build-disk.sh
+      - name: Reclaim unused runner disk
+        if: steps.build-disk.outputs.cleanup == 'true'
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - name: Run only cross-currency dialog cases on the disposable full app
+        run: |
+          set -euo pipefail
+          sed -e '/^node "\$repo\/self-hosting\/tests\/runtime-evidence-ci.mjs"$/d' \
+            -e 's@packages/frontend/e2e/tests/kasana --project chromium --workers=2 --retries=0@packages/frontend/e2e/tests/kasana/transaction-persistence.spec.ts --project chromium --workers=1 --retries=0 --grep "G1.2/G5.2 cross-currency standalone edit and discard"@' \
+            self-hosting/tests/browser-smoke-ci.sh > self-hosting/tests/.gen10-browser-driver.sh
+          grep -q -- '--grep "G1.2/G5.2 cross-currency standalone edit and discard"' self-hosting/tests/.gen10-browser-driver.sh
+          bash self-hosting/tests/.gen10-browser-driver.sh
+          node -e 'const x=require("./playwright-results.json"); console.log(JSON.stringify(x.stats)); if(x.stats.expected!==2||x.stats.unexpected||x.stats.flaky||x.stats.skipped) process.exit(1)'
