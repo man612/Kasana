@@ -1289,3 +1289,40 @@ CI pending. Remaining provider registration, direct Enable Banking routes,
 queues, UI/config, shared type and package/lockfile references require
 separate source graph reconciliation. Lunch Flow legacy registration is
 unchanged, not approved for use. No closure, merge, deploy, or reset.
+
+### FIN-154-AKAHU-CI-RECOVERY — UTC reference per pending-sync fixture
+
+Exact #154 `bd773e4d7cb8923915936230a44adf39b70b467a`: Docs
+47719161773 PASS; Actions 47719161770 19/20. Shard 1 job 146302615658
+failed one case (1180 passed): enablebanking-flow.e2e.ts:3046 expected
+2026-12-05, received 2026-12-04 at 00:00:14 UTC on 7 December.
+The describe-scoped newerBooked was built on 6 December; later assertions
+read Date.now() again on 7 December, including Jest retries. Keep the
+two-day booked anchor, ten-day recent pending and twenty-day stale pending
+fixtures. Build each scenario inside the test/helper with one reference
+instant and assert against the independently generated input dates, never
+against the observed provider response. Preserve all cases, assertions,
+production logic and required checks; also anchor the adjacent oldest
+pending test to one instant. A standalone Node arithmetic check reproduced
+the old midnight mismatch and preserved both relative offsets on either
+side of midnight; this is not an executed application E2E.
+
+Akahu retirement E2E 3/3 PASS in shard 4 job 146302615592 (771, 476,
+641 ms), including no outbound/no connection and manual transaction
+persistence. Backend Knip 146302615575 PASS; frontend Knip 146302615618
+job PASS, with residual warnings (not zero-warning closure). All E2E
+shards used a cached migrated template dump, not a fresh migration.
+Browser job 146302476534 PASS 90/90; real demo/regular auth lifecycle
+and B008 regular financial persistence across demo cleanup, signout and
+relogin recorded unchanged. Full owner fresh-empty migration gate still
+open; no actual local npm ls/Knip/fresh DB run, desktop offline.
+
+Full Enable Banking retirement is not safe in this batch: the shared
+merge-on-sync.e2e.ts uses its OAuth and fixed transaction fixtures for
+planned confirmation, subscription settlement, receipt IDs, dedup,
+household visibility and cancellation/split preservation. The
+bank-logo-domain.e2e.ts also depends on its credentials and callback.
+Replace retained mixed tests with neutral equivalents before cutting that
+graph; do not remove the failing test to obtain green. No provider
+activation, production change, dependency removal, frozen ref edit,
+merge or deploy. Exact cumulative CI pending.

@@ -28,7 +28,8 @@ import { SyncStatus } from '../sync/sync-status-tracker';
 
 // getExchangeRate pivots through USD and truncates the rate to 5 decimals.
 const EUR_TO_AED = Math.trunc((AED_PER_USD / EUR_PER_USD) * 100_000) / 100_000;
-const utcDateDaysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().split('T')[0]!;
+const utcDateDaysAgo = (referenceTime: number, days: number) =>
+  new Date(referenceTime - days * 86_400_000).toISOString().split('T')[0]!;
 
 /**
  * Create a fully-active EnableBanking connection with one linked account.
@@ -2984,42 +2985,49 @@ describe('Enable Banking Data Provider E2E', () => {
     });
 
     it('keeps fetching from the oldest pending payment until it books', async () => {
-      const utcDaysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().split('T')[0]!;
+      const referenceTime = Date.now();
+      const bookedDate = utcDateDaysAgo(referenceTime, 2);
+      const pendingDate = utcDateDaysAgo(referenceTime, 10);
       const newerBooked: FixedTransaction = {
         amount: '10.00',
         currency: 'EUR',
         isExpense: true,
         entryReference: 'newer_booked',
-        bookingDate: utcDaysAgo(2),
+        bookingDate: bookedDate,
       };
-      const olderPending: FixedTransaction = { ...CARD_PENDING, transactionDate: utcDaysAgo(10) };
+      const olderPending: FixedTransaction = { ...CARD_PENDING, transactionDate: pendingDate };
       helpers.enablebanking.setFixedTransactions([newerBooked, olderPending]);
       const { connectionId, accountId } = await setupActiveConnection();
       const sync = () => helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId, raw: true });
 
       await sync();
-      expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(utcDaysAgo(10));
+      expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(pendingDate);
 
       helpers.enablebanking.setFixedTransactions([newerBooked, { ...olderPending, status: 'BOOK' }]);
       await sync();
       expect(await Transactions.count({ where: { accountId } })).toBe(2);
 
       await sync();
-      expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(utcDaysAgo(2));
+      expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(bookedDate);
     });
 
     describe('when the bank drops a stored pending payment before listing its booked copy', () => {
-      const newerBooked: FixedTransaction = {
-        amount: '10.00',
-        currency: 'EUR',
-        isExpense: true,
-        entryReference: 'newer_booked',
-        bookingDate: utcDateDaysAgo(2),
-      };
-
       const syncWithBankGap = async ({ pendingDaysAgo }: { pendingDaysAgo: number }) => {
+        // Rebuild the dates on every test attempt, using one UTC reference even
+        // if the asynchronous connection and sync cross midnight.
+        const referenceTime = Date.now();
+        const bookedDate = utcDateDaysAgo(referenceTime, 2);
+        const pendingDate = utcDateDaysAgo(referenceTime, pendingDaysAgo);
+        const newerBooked: FixedTransaction = {
+          amount: '10.00',
+          currency: 'EUR',
+          isExpense: true,
+          entryReference: 'newer_booked',
+          bookingDate: bookedDate,
+        };
+        const olderPending: FixedTransaction = { ...CARD_PENDING, transactionDate: pendingDate };
+
         await helpers.patchUserSettings({ patch: { importPendingBankTransactions: true }, raw: true });
-        const olderPending: FixedTransaction = { ...CARD_PENDING, transactionDate: utcDateDaysAgo(pendingDaysAgo) };
         helpers.enablebanking.setFixedTransactions([newerBooked, olderPending]);
         const { connectionId, accountId } = await setupActiveConnection();
         const sync = () => helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId, raw: true });
@@ -3030,20 +3038,20 @@ describe('Enable Banking Data Provider E2E', () => {
         helpers.enablebanking.setFixedTransactions([newerBooked, { ...olderPending, status: 'BOOK' }]);
         await sync();
 
-        return { accountId };
+        return { accountId, bookedDate, pendingDate };
       };
 
       it('still fetches from the stored pending row and books it', async () => {
-        const { accountId } = await syncWithBankGap({ pendingDaysAgo: 10 });
+        const { accountId, pendingDate } = await syncWithBankGap({ pendingDaysAgo: 10 });
 
-        expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(utcDateDaysAgo(10));
+        expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(pendingDate);
         expect(await listIsPending({ accountId })).toEqual([false, false]);
       });
 
       it('ignores a stored pending row older than 14 days', async () => {
-        await syncWithBankGap({ pendingDaysAgo: 20 });
+        const { bookedDate } = await syncWithBankGap({ pendingDaysAgo: 20 });
 
-        expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(utcDateDaysAgo(2));
+        expect(helpers.enablebanking.lastTransactionsQuery()?.dateFrom).toBe(bookedDate);
       });
     });
 
