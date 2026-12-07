@@ -12,11 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 831fc0176c9dabe87b9bdcc78ba59254e41d376f
+          ref: 66f9b5b9477f2d0d5d4804049878e2e8bee8e3a3
           persist-credentials: false
       - name: Verify exact candidate
         run: |
-          test "$(git rev-parse HEAD)" = "831fc0176c9dabe87b9bdcc78ba59254e41d376f"
+          test "$(git rev-parse HEAD)" = "66f9b5b9477f2d0d5d4804049878e2e8bee8e3a3"
           git diff --exit-code
           echo "Exact source $(git rev-parse HEAD)"
           node --test packages/backend/lint/retired-provider-autostart.test.mjs
