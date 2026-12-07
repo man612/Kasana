@@ -159,50 +159,83 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
     test(`returns keyboard focus after cancelling and confirming discard at 320px (${reducedMotion})`, async ({
       page,
     }) => {
-      await page.emulateMedia({ reducedMotion });
-      await page.goto('/dashboard');
+      await page.addInitScript(() => {
+        const trace: Array<Record<string, string | number | boolean>> = [];
+        const target = document as typeof document & { __g52FocusTrace?: typeof trace };
+        target.__g52FocusTrace = trace;
+        const record = (kind: string, e: Event) => {
+          if (trace.length >= 100) return;
+          const node = e.target instanceof Element ? e.target : null;
+          const active = document.activeElement;
+          const sheet = document.querySelector('[data-testid="transaction-type-switcher"]')?.closest('[role="dialog"]');
+          trace.push({
+            kind, target: node?.tagName ?? 'NONE',
+            cancelButton: node?.tagName === 'BUTTON' && node.textContent?.trim() === 'Batal',
+            targetIsActive: node === active, active: active?.tagName ?? 'NONE',
+            sheet: Boolean(sheet), activeInSheet: Boolean(active && sheet?.contains(active)),
+            discard: Boolean(document.querySelector('[role="alertdialog"]')), t: Math.round(performance.now()),
+          });
+        };
+        document.addEventListener('focusin', e => record('focus', e), true);
+        document.addEventListener('input', e => record('input', e), true);
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === 'Tab' || e.key === 'Escape') record(e.key, e);
+        }, true);
+        document.addEventListener('click', e => record('click', e), true);
+      });
+      try {
+        await page.emulateMedia({ reducedMotion });
+        await page.goto('/dashboard');
 
-      const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
-      await add.focus();
-      await page.keyboard.press('Enter');
+        const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
+        await add.focus();
+        await page.keyboard.press('Enter');
 
-      const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
-      const note = sheet.getByRole('textbox', { name: 'Catatan', exact: true });
-      const close = sheet.getByRole('button', { name: 'Batal', exact: true });
-      const discard = page.getByRole('alertdialog', { name: 'Tutup tanpa menyimpan?' });
-      const keepEditing = discard.getByRole('button', { name: 'Batal', exact: true });
-      const confirm = discard.getByRole('button', { name: 'Buang', exact: true });
+        const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
+        const note = sheet.getByRole('textbox', { name: 'Catatan', exact: true });
+        const close = sheet.getByRole('button', { name: 'Batal', exact: true });
+        const discard = page.getByRole('alertdialog', { name: 'Tutup tanpa menyimpan?' });
+        const keepEditing = discard.getByRole('button', { name: 'Batal', exact: true });
+        const confirm = discard.getByRole('button', { name: 'Buang', exact: true });
 
-      await note.fill('Draft transaksi P003F');
-      await close.focus();
-      await page.keyboard.press('Enter');
-      await expect(keepEditing).toBeFocused();
-      await page.keyboard.press('Shift+Tab');
-      await expect(confirm).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(keepEditing).toBeFocused();
-      await page.keyboard.press('Enter');
+        await note.fill('Draft transaksi P003F');
+        await close.focus();
+        await page.keyboard.press('Enter');
+        await expect(keepEditing).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(confirm).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(keepEditing).toBeFocused();
+        await page.keyboard.press('Enter');
 
-      await expect(discard).toBeHidden();
-      await expect(close).toBeFocused();
-      await expect(note).toHaveValue('Draft transaksi P003F');
-      await page.keyboard.press('Tab');
-      await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
-      await expect(close).not.toBeFocused();
-      await page.keyboard.press('Shift+Tab');
-      await expect(close).toBeFocused();
+        await expect(discard).toBeHidden();
+        await expect(close).toBeFocused();
+        await expect(note).toHaveValue('Draft transaksi P003F');
+        await page.keyboard.press('Tab');
+        await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+        await expect(close).not.toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(close).toBeFocused();
 
-      await page.keyboard.press('Enter');
-      await expect(keepEditing).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(confirm).toBeFocused();
-      await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        await expect(keepEditing).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(confirm).toBeFocused();
+        await page.keyboard.press('Enter');
 
-      await expect(discard).toBeHidden();
-      await expect(sheet).toBeHidden();
-      await expect(add).toBeFocused();
-      await page.keyboard.press('Enter');
-      await expect(note).toHaveValue('');
+        await expect(discard).toBeHidden();
+        await expect(sheet).toBeHidden();
+        await expect(add).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(note).toHaveValue('');
+      } finally {
+        const receipt = await page.evaluate(() => {
+          const doc = document as typeof document & { __g52FocusTrace?: Array<Record<string, unknown>> };
+          return { trace: doc.__g52FocusTrace ?? [], sheet: Boolean(document.querySelector('[data-testid="transaction-type-switcher"]')),
+            discard: Boolean(document.querySelector('[role="alertdialog"]')) };
+        }).catch(() => null);
+        console.log('G52_FOCUS_RECEIPT ' + JSON.stringify({ mode: reducedMotion, receipt }));
+      }
     });
 
     test(`keeps nested calendar focus, Escape and draft state at 320px (${reducedMotion})`, async ({ page }) => {

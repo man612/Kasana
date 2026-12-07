@@ -1,0 +1,93 @@
+# Diagnostic ref only; never integrate this workflow into product branches.
+name: G5.2 paired focus timing diagnostic
+on:
+  push:
+    branches: [review/apollo-g52-paired-focus-receipt]
+permissions:
+  contents: read
+jobs:
+  discard-focus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code
+          test "$(git rev-parse HEAD^)" = "775de295028069761a529dc951b97ee0c2e73754"
+          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' '.github/workflows/apollo-g52-paired-focus.yml' 'packages/frontend/e2e/tests/kasana/transaction-sheet-motion.spec.ts')"
+          test "$(git rev-parse HEAD^:packages/frontend/e2e/tests/kasana/transaction-sheet-motion.spec.ts)" = "3ae1714b607a75312104323a2e3e7349c50725db"
+          echo "Exact product ancestor 775de295028069761a529dc951b97ee0c2e73754"
+          node scripts/check-public-identity.mjs
+      - name: Measure build disk
+        id: build-disk
+        run: bash self-hosting/tests/ci-build-disk.sh
+      - name: Reclaim unused runner disk
+        if: steps.build-disk.outputs.cleanup == 'true'
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+      - name: Capture original keyboard actions with both spec files and two workers
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/g52"
+          out="$RUNNER_TEMP/g52"
+          driver=self-hosting/tests/.apollo-g52-browser-driver.sh
+          needle='packages/frontend/e2e/tests/kasana --project chromium --workers=2 --retries=0'
+          test "$(grep -Fc -- "$needle" self-hosting/tests/browser-smoke-ci.sh)" -eq 1
+          sed -e '/^node "\$repo\/self-hosting\/tests\/runtime-evidence-ci.mjs"$/d' \
+            -e 's@packages/frontend/e2e/tests/kasana --project chromium --workers=2 --retries=0@packages/frontend/e2e/tests/kasana/transaction-sheet-motion.spec.ts packages/frontend/e2e/tests/kasana/transaction-persistence.spec.ts --project chromium --workers=2 --retries=0@' \
+            self-hosting/tests/browser-smoke-ci.sh > "$driver"
+          grep -Fq -- 'transaction-persistence.spec.ts --project chromium --workers=2 --retries=0' "$driver"
+          bash -n "$driver"
+          set +e
+          bash "$driver" > "$RUNNER_TEMP/g52-browser.log" 2>&1
+          rc=$?
+          set -e
+          printf 'test_exit=%s\n' "$rc" > "$out/exit.txt"
+          node - "$RUNNER_TEMP/g52-browser.log" "$out/cases.json" "$rc" <<'NODE'
+          const fs = require('node:fs');
+          const [source, out, status] = process.argv.slice(2);
+          const body = fs.readFileSync(source, 'utf8').replace(/\x1b\[[0-9;]*m/g, '');
+          const title = 'returns keyboard focus after cancelling and confirming discard at 320px';
+          const lines = body.split(/\r?\n/);
+          const result = Object.fromEntries(['no-preference', 'reduce'].map(mode => {
+            const suffix = title + ' (' + mode + ')';
+            const found = lines.filter(line => /^\s*[✓✘]\s+\d+\s+\[chromium\]/.test(line) && line.includes(suffix));
+            return [mode, found.length === 1 ? (found[0].trim().startsWith('✓') ? 'PASS' : 'FAIL') : 'UNKNOWN'];
+          }));
+          const traces = lines.filter(line => line.startsWith('G52_FOCUS_RECEIPT ')).map(line => JSON.parse(line.slice('G52_FOCUS_RECEIPT '.length)));
+          const valid = traces.length === 2 && new Set(traces.map(x => x.mode)).size === 2 && traces.every(x => ['no-preference','reduce'].includes(x.mode) && x.receipt && Array.isArray(x.receipt.trace) && x.receipt.trace.length <= 100);
+          fs.writeFileSync(out.replace('cases.json','trace.json'), JSON.stringify(valid ? traces : []) + '\n');
+          const receipt = {
+            originalExit: Number(status), result,
+            exactSource: '775de295028069761a529dc951b97ee0c2e73754',
+            focusedLocatorMissing: body.includes('toBeFocused() failed') && body.includes('element(s) not found'),
+          };
+          fs.writeFileSync(out, JSON.stringify(receipt) + '\n');
+          console.log(JSON.stringify(receipt));
+          if (Number(status)) process.exit(Number(status));
+          if (!valid || Object.values(result).some(v => v !== 'PASS')) process.exit(1);
+          NODE
+      - name: Upload bounded safe result even on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: g52-paired-keyboard-focus-${{ github.run_id }}
+          path: ${{ runner.temp }}/g52/
+          if-no-files-found: ignore
+          retention-days: 3
