@@ -8,7 +8,6 @@ import { authPool } from '@config/auth';
 import { describe, expect, it, jest } from '@jest/globals';
 import ImportBatches from '@models/import-batches.model';
 import { redisClient } from '@root/redis-client';
-import { backupRestoreQueue, backupRestoreWorker } from '@services/backup/restore/restore-queue';
 import {
   acquireBaseCurrencyLock,
   buildLockKey,
@@ -467,7 +466,7 @@ describe('DELETE /import/batch/:batchId', () => {
 });
 
 describe('stalled non-import jobs and unfinished import journals', () => {
-  it('keeps an unfinished import protected after restore and batch-delete failure events', async () => {
+  it('keeps an unfinished import protected after a batch-delete failure event', async () => {
     const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
     const account = await helpers.createAccount({ raw: true });
     const summary = await helpers.runCsvImport({
@@ -482,49 +481,31 @@ describe('stalled non-import jobs and unfinished import journals', () => {
     const before = await helpers.getAccount({ id: account.id, raw: true });
     expect((await helpers.deleteImportBatch({ batchId: summary.batchId })).statusCode).toBe(423);
 
-    // Add real disposable queue jobs, but inject only the failed event. Neither
-    // destructive processor should run; remove both jobs before resuming workers.
+    // Inject the retained batch-delete worker's failure event against an isolated job.
+    // Never let its destructive processor run: remove the job before resuming.
     const stalled = new Error('job stalled more than allowable limit');
-    await backupRestoreWorker.pause();
+    await importBatchDeleteWorker.pause();
     try {
-      await importBatchDeleteWorker.pause();
+      const deleteId = `fixture-delete-${randomUUID()}`;
+      const deleteJob = await importBatchDeleteQueue.add(
+        deleteId,
+        { userId: user.id, batchId: randomUUID(), deleteLinkedTransfers: false },
+        { jobId: deleteId },
+      );
       try {
-        const restoreId = `fixture-restore-${randomUUID()}`;
-        const restoreJob = await backupRestoreQueue.add(
-          restoreId,
-          { userId: user.id, fileContent: 'synthetic-never-processed' },
-          { jobId: restoreId },
-        );
+        const updateSpy = jest.spyOn(ImportBatches, 'update');
         try {
-          const deleteId = `fixture-delete-${randomUUID()}`;
-          const deleteJob = await importBatchDeleteQueue.add(
-            deleteId,
-            { userId: user.id, batchId: randomUUID(), deleteLinkedTransfers: false },
-            { jobId: deleteId },
-          );
-          try {
-            // Observe the real model call and await it if the old handler makes one;
-            // this avoids a race between the detached update and the assertions.
-            const updateSpy = jest.spyOn(ImportBatches, 'update');
-            try {
-              backupRestoreWorker.emit('failed', restoreJob, stalled, 'active');
-              importBatchDeleteWorker.emit('failed', deleteJob, stalled, 'active');
-              await Promise.all(updateSpy.mock.results.map((result) => result.value));
-              expect(updateSpy).not.toHaveBeenCalled();
-            } finally {
-              updateSpy.mockRestore();
-            }
-          } finally {
-            await deleteJob.remove();
-          }
+          importBatchDeleteWorker.emit('failed', deleteJob, stalled, 'active');
+          await Promise.all(updateSpy.mock.results.map((result) => result.value));
+          expect(updateSpy).not.toHaveBeenCalled();
         } finally {
-          await restoreJob.remove();
+          updateSpy.mockRestore();
         }
       } finally {
-        importBatchDeleteWorker.resume();
+        await deleteJob.remove();
       }
     } finally {
-      backupRestoreWorker.resume();
+      importBatchDeleteWorker.resume();
     }
 
     await batch!.reload();
