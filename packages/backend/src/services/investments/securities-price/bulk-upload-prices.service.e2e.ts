@@ -10,7 +10,7 @@ import { addSecurityFromSearch } from '@services/investments/securities/add-from
 import { rememberSearchResults } from '@services/investments/securities/verified-search-cache';
 import * as helpers from '@tests/helpers';
 import { startOfDay } from 'date-fns';
-import { Op } from 'sequelize';
+import { Op, QueryTypes } from 'sequelize';
 
 import { bulkUploadSecurityPrices } from './bulk-upload-prices.service';
 
@@ -606,6 +606,81 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
         await helpers.clearExchangeRatesForDates({ dates: nextDates });
       }
     });
+
+    it.each([false, true])(
+      'preserves the exact existing-row write boundary on later failure (override=%s)',
+      async (override) => {
+        const searchResult = await helpers.searchSecurityViaFmp({
+          symbol: 'TESTEXACTWRITEFAIL',
+          name: 'Exact Price Write Failure',
+          currencyCode: 'USD',
+        });
+        const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+        const date = day(new Date(info.newestDate));
+        const nextDate = new Date(new Date(date).getTime() + 86400000);
+        try {
+          await helpers.seedUsdExchangeRates({ date: nextDate, ratesPerUsd: { EUR: 1 } });
+          const initial = await helpers.bulkUploadSecurityPrices({
+            payload: { searchResult, prices: [{ date, price: 50, currency: 'USD' }] },
+            raw: true,
+          });
+          expect(initial.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+          const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+          expect(security).not.toBeNull();
+
+          const readStored = async () => {
+            const rows = await SecurityPricing.sequelize!.query<{
+              id: string;
+              date: Date;
+              priceClose: string;
+              source: string;
+              createdAt: Date;
+              updatedAt: Date;
+            }>(
+              `SELECT id, date, "priceClose"::text AS "priceClose", source, "createdAt", "updatedAt"
+                 FROM "SecurityPricings" WHERE "securityId" = $securityId`,
+              { bind: { securityId: security!.id }, type: QueryTypes.SELECT },
+            );
+            expect(rows).toHaveLength(1);
+            return rows[0]!;
+          };
+          const before = await readStored();
+          expect(before.priceClose).toBe('50.0000000000');
+          expect(before.date.toISOString()).toBe(`${date}T00:00:00.000Z`);
+          expect(before.source).toBe('manual-upload');
+
+          // One representable decimal unit, not the unresolved sub-unit rounding policy.
+          // A later overflow reaches PostgreSQL directly; HTTP already rejects it.
+          await expect(
+            bulkUploadSecurityPrices({
+              searchResult,
+              override,
+              prices: [
+                { date, price: 1e-10, currency: 'USD' },
+                { date: day(nextDate), price: 1e10, currency: 'USD' },
+              ],
+            }),
+          ).rejects.toMatchObject({ parent: { code: '22003' } });
+
+          const after = await readStored();
+          if (override) {
+            // Preserve the documented sequential upsert boundary, not whole-upload atomicity.
+            expect(after).toMatchObject({
+              id: before.id,
+              date: before.date,
+              priceClose: '0.0000000001',
+              source: before.source,
+              createdAt: before.createdAt,
+            });
+          } else {
+            expect(after).toEqual(before);
+          }
+          expect(await Securities.count({ where: { providerSymbol: searchResult.providerSymbol } })).toBe(1);
+        } finally {
+          await helpers.clearExchangeRatesForDates({ dates: [nextDate] });
+        }
+      },
+    );
 
     it('should override duplicates when override is true', async () => {
       const searchResult = await helpers.searchSecurityViaFmp({
