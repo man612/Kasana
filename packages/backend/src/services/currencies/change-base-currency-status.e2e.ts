@@ -73,14 +73,18 @@ const withActiveImportWriter = async ({
  * double-enqueue 423 and a deterministic failure.
  */
 describe('Base-currency change status endpoint', () => {
+  let seededBaseCode: string;
+  const readBaseCode = async () =>
+    (await helpers.getUserCurrencies()).find((currency) => currency.isDefaultCurrency)?.currency.code;
+
   beforeEach(async () => {
-    // Pin base to GBP (matching the sibling suites — the seed carries GBP/EUR→USD
-    // historical rates), then connect EUR (the account currency) and USD (the target).
-    await helpers.makeRequest({
-      method: 'post',
-      url: '/user/currencies/base',
-      payload: { currencyCode: 'GBP' },
-    });
+    // Onboarding already assigned the test owner's base. The initial-base route
+    // rejects reassignment (and non-IDR beta selection); do not ignore that error.
+    // Snapshot the real seeded base, require that it matches the test harness,
+    // and make sure the requested USD conversion is a genuine change.
+    seededBaseCode = global.BASE_CURRENCY.code;
+    expect(await readBaseCode()).toBe(seededBaseCode);
+    expect(seededBaseCode).not.toBe('USD');
     await helpers.addUserCurrencies({
       currencyCodes: ['EUR', 'USD'],
       raw: true,
@@ -164,13 +168,14 @@ describe('Base-currency change status endpoint', () => {
           const status = await helpers.getBaseCurrencyChangeStatus({ raw: true });
           expect(['queued', 'running']).toContain(status.state);
         }
-        expect((await helpers.getUserCurrencies()).find((currency) => currency.isDefaultCurrency)?.currency.code).toBe('GBP');
+        expect(await readBaseCode()).toBe(seededBaseCode);
 
         await releaseWriter();
         const settled = await helpers.waitForBaseCurrencyChangeSettled();
         helpers.expectBaseCurrencyChangeCompleted(settled);
         expect(settled.result.transactionsUpdated).toBeGreaterThan(0);
         expect(settled.jobId).toEqual(enqueue.body.response.jobId);
+        expect(await readBaseCode()).toBe('USD');
       },
     });
   });
@@ -210,6 +215,7 @@ describe('Base-currency change status endpoint', () => {
     });
     const before = await helpers.getAccount({ id: account.id, raw: true });
     const beforeRow = (await Transactions.findByPk(tx.id))!;
+    expect(beforeRow.refCurrencyCode).toBe(seededBaseCode);
     await withActiveImportWriter({
       userId: owner.id,
       fn: async () => {
@@ -222,8 +228,8 @@ describe('Base-currency change status endpoint', () => {
         expect(after.refCurrentBalance).toBe(before.refCurrentBalance);
         expect(afterRow.amount.toCents()).toBe(beforeRow.amount.toCents());
         expect(afterRow.refAmount.toCents()).toBe(beforeRow.refAmount.toCents());
-        expect(afterRow.refCurrencyCode).toBe('GBP');
-        expect((await helpers.getUserCurrencies()).find((currency) => currency.isDefaultCurrency)?.currency.code).toBe('GBP');
+        expect(afterRow.refCurrencyCode).toBe(beforeRow.refCurrencyCode);
+        expect(await readBaseCode()).toBe(seededBaseCode);
       },
     });
 

@@ -12,7 +12,11 @@ import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import ResourceShares from '@models/resource-shares.model';
 import * as helpers from '@tests/helpers';
-import { attachSyntheticBankAccount, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
+import {
+  attachSyntheticBankAccount,
+  seedSyntheticBankAccount,
+  seedSyntheticExternalLedger,
+} from '@tests/helpers/synthetic-bank';
 import { addDays, format, subYears } from 'date-fns';
 
 const FUTURE_TIME = () => addDays(new Date(), 5).toISOString();
@@ -180,9 +184,9 @@ describe('Planned transactions', () => {
     }, 30000);
 
     it('rejects every write that would put unconfirmed money on the bank account', async () => {
-      const [manualAccount, bankAccount] = await Promise.all([
+      const [manualAccount, { account: bankAccount, connectionId }] = await Promise.all([
         createOwnedAccount({ initialBalance: 1000 }),
-        createMonobankAccount(),
+        seedSyntheticExternalLedger({ currencyCode: 'UAH' }),
       ]);
       const bankBalanceBefore = Number(await getBalance({ accountId: bankAccount.id }));
 
@@ -220,18 +224,27 @@ describe('Planned transactions', () => {
 
       // A cross-account move while unchecking bypasses the planned-unflip guard and is
       // judged by the destination check instead, which also rejects bank targets.
-      const siblingBankAccount = (await helpers.getAccounts()).find(
-        (account) => account.type === ACCOUNT_TYPES.monobank && account.id !== bankAccount.id,
-      );
-      expect(siblingBankAccount).toBeDefined();
+      const siblingId = await seedSyntheticBankAccount({
+        userId: bankAccount.userId,
+        connectionId,
+        currencyCode: bankAccount.currencyCode,
+      });
+      const siblingBankAccount = await helpers.getAccount({ id: siblingId, raw: true });
+      expect(siblingBankAccount.type).toBe(ACCOUNT_TYPES.monobank);
+      expect(siblingBankAccount.userId).toBe(bankAccount.userId);
+      expect(siblingBankAccount.id).not.toBe(bankAccount.id);
+      const siblingBalanceBefore = await getBalance({ accountId: siblingId });
       const uncheckAndCrossMoveResponse = await helpers.updateTransaction({
         id: planned.id,
-        payload: { isPlanned: false, accountId: siblingBankAccount!.id },
+        payload: { isPlanned: false, accountId: siblingId },
       });
       expect(uncheckAndCrossMoveResponse.statusCode).toBe(ERROR_CODES.ValidationError);
       const afterCrossMove = await helpers.getTransactionById({ id: planned.id, raw: true });
       expect(afterCrossMove!.isPlanned).toBe(true);
       expect(afterCrossMove!.accountId).toBe(bankAccount.id);
+      expect(afterCrossMove!.amount).toBe(250);
+      expect(Number(await getBalance({ accountId: bankAccount.id }))).toBe(bankBalanceBefore);
+      expect(await getBalance({ accountId: siblingId })).toBe(siblingBalanceBefore);
 
       const [tx] = await helpers.createTransaction({
         payload: helpers.buildTransactionPayload({
