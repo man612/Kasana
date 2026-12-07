@@ -54,7 +54,15 @@ test.describe('Retained security navigation after product archive retirement', (
 
       await sessionsTab.click();
       await expect(page).toHaveURL(/\/settings\/security\/sessions$/);
-      await expect(page.getByTestId('session-item').filter({ hasText: /Saat Ini|Current/i })).toHaveCount(1);
+      const currentSession = page.getByTestId('session-item').filter({ hasText: /Saat Ini|Current/i });
+      await expect(currentSession).toHaveCount(1);
+      await expect(currentSession.getByRole('button')).toHaveCount(0);
+      const otherSession = page.getByTestId('session-item').filter({ hasNotText: /Saat Ini|Current/i });
+      const revoke = otherSession.first().getByRole('button', { name: /^(Keluar dari |Sign out )/i });
+      await expect(revoke).toBeVisible();
+      await expect(revoke).toHaveAttribute('aria-busy', 'false');
+      await revoke.focus();
+      await expect(revoke).toBeFocused();
       await passwordTab.click();
       await expect(page).toHaveURL(/\/settings\/security\/password$/);
       await expect(page.getByRole('button', { name: /Ubah Kata Sandi|Change password/i })).toBeVisible();

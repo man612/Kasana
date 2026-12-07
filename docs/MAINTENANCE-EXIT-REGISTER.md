@@ -58,6 +58,69 @@ No main/ref promotion, merge, deployment, operator data, or owner acceptance
 is implied. Exact cumulative required CI and documentation checks must
 verify the integrated candidate; any unresolved advisory stays open.
 
+## 7 December — #156 cumulative retained closure, exact evidence
+
+Draft [#156](https://github.com/man612/Kasana/pull/156) exact
+`e73c8ac3462e86ef30d915c9d65e475f34a89b89` (tree
+`b76ac1ae574a8b02d8569c5b59389b999a20b95d`):
+[required CI](https://github.com/man612/Kasana/actions/runs/47789118385)
+20/20 jobs, Docs 47789118339, Dependency Review 47789118433 and
+Dependency Baseline Audit 47789118194 passed.
+
+Raw test totals (not additive with earlier baselines):
+
+| Check | Job | Suites | Tests passed |
+| --- | --- | ---: | ---: |
+| E2E shard 1 | 146527173791 | 80 | 1050 |
+| E2E shard 2 | 146527173780 | 80 | 1022 |
+| E2E shard 3 | 146527173746 | 79 | 1094 |
+| E2E shard 4 | 146527173899 | 79 | 937 |
+| Backend unit | 146527173942 | 238 | 3752 |
+| Frontend unit | 146527174186 | 374 | 4678 |
+| Chromium | 146526655636 | — | 91 |
+
+No skipped/pending tests reported in those totals. Each E2E shard printed
+a forced worker-exit warning; backend unit also reported open handles
+from BullMQ imports, including brand-logo worker/queue through the
+automation evaluator and MCP metadata/toolset tests. These warnings
+remain distinct from assertion success; do not infer clean teardown.
+
+[Exact cumulative browser/fresh-production job](https://github.com/man612/Kasana/actions/runs/47789118385/job/146526655636)
+logged actual relogin, exact IDR expense/refund cents and persisted
+owner/balance, reciprocal FX 0.0000625, six provider denials with empty
+catalog/connections and no auto-sync, ordinary CSV import/undo with
+foreign read/undo denial, and the named security navigation/wipe
+cancellation browser case (3.9s). These checks were executed on #156,
+not carried forward from #155. Infrastructure synthetic PostgreSQL +
+attachments restoration also passed (146526655194). Product archive
+compatibility remains OWNER_SCOPE_REMOVED, not PASS.
+
+G4.1: the exact baseline audit (job 146526653698) reports 25 moderate
+all-dependency findings / 7 runtime, zero high/critical. The exact
+Prepare local deps job 146526655498 passed both legacy-glob call
+instrumentation for explicit model registration and in-memory XLSX
+roundtrip and modern ignore regression. These sampled paths are
+not exhaustive reachability. On 7 December the official stable
+[Sequelize TypeScript](https://www.npmjs.com/package/sequelize-typescript)
+2.1.6 and [ExcelJS](https://www.npmjs.com/package/exceljs) 4.4.0 remain
+the installed parent releases. Their declared glob/archiver/unzipper
+ranges do not admit the patched graph directly. GHSA-c6wh-w8c3-cv3g
+remains unresolved; no alternative unreviewed fork, forced upgrade,
+override, P002, waiver or repeat dependency experiment.
+
+Residual batch on a separate descendant of #156: isolate the pure
+merchant metadata reader from the DB/queue-bearing extraction service
+without changing its priority/fallback contract; add actual SQL rollback
+coverage for wipe failure after cross-owner transfer conversion and
+before reseed; name the icon-only session revoke control in all supported
+locales, expose pending state, and characterize target selection in
+mounted unit and keyboard reachability in the existing mobile scene.
+These are candidate changes, not PASS until exact tests verify them.
+Focused driver 47794724138 checks the two backend unit suites,
+frontend session unit suite and all seven wipe E2E cases on
+`a384077bfb2f165347731f64694b0b591dcb79da`.
+No required check changed, no promotion or deployment.
+
 ## Historical baseline (#102)
 
 Main [4538485](https://github.com/man612/Kasana/tree/4538485a81915fdebb187560df529f20807bd6be)
