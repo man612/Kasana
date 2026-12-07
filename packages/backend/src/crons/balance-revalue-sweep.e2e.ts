@@ -1,10 +1,10 @@
-import { ACCOUNT_CATEGORIES, TRANSACTION_TYPES, VEHICLE_CLASS, asDecimal } from '@bt/shared/types';
+import { ACCOUNT_CATEGORIES, TRANSACTION_TYPES, VEHICLE_CLASS } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 import Accounts from '@models/accounts.model';
 import { connection } from '@models/connection';
 import { runBalanceRevalueSweep } from '@root/crons/balance-revalue-sweep';
 import * as helpers from '@tests/helpers';
-import { getLunchFlowBalanceMock, getLunchFlowTransactionsMock } from '@tests/mocks/lunchflow/mock-api';
+import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 import { format, subDays, subYears } from 'date-fns';
 import { QueryTypes } from 'sequelize';
 import { v7 as uuidv7 } from 'uuid';
@@ -33,26 +33,13 @@ const readBalanceRow = async ({ accountId, date }: { accountId: string; date: Da
   return row ? Number(row.cents) : null;
 };
 
-const LUNCHFLOW_EXTERNAL_ACCOUNT_ID = 1001;
 const BANK_BALANCE = 1000.5;
 
 const connectBankAccount = async ({ currency }: { currency: string }): Promise<Accounts> => {
-  global.mswMockServer.use(
-    getLunchFlowTransactionsMock({ response: { transactions: [], total: 0 } }),
-    getLunchFlowBalanceMock({
-      accountId: LUNCHFLOW_EXTERNAL_ACCOUNT_ID,
-      response: { balance: { amount: asDecimal(BANK_BALANCE), currency } },
-    }),
-  );
-
-  const { connectionId } = await helpers.lunchflow.pair();
-  const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-    connectionId,
-    accountExternalIds: [String(LUNCHFLOW_EXTERNAL_ACCOUNT_ID)],
-    raw: true,
-  });
-
-  return (await Accounts.findByPk(syncedAccounts[0]!.id))!;
+  await helpers.addUserCurrencies({ currencyCodes: [currency], raw: true });
+  const manual = await helpers.createAccount({ payload: helpers.buildAccountPayload({ currencyCode: currency, initialBalance: BANK_BALANCE }), raw: true });
+  const { account } = await attachSyntheticBankAccount({ accountId: manual.id });
+  return account;
 };
 
 const setAccountCategory = async ({ accountId, category }: { accountId: string; category: ACCOUNT_CATEGORIES }) => {

@@ -1,10 +1,12 @@
-import { ACCOUNT_CATEGORIES, API_ERROR_CODES, BANK_PROVIDER_TYPE } from '@bt/shared/types';
+import { ACCOUNT_CATEGORIES, ACCOUNT_TYPES, API_ERROR_CODES } from '@bt/shared/types';
+import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
+import Accounts from '@models/accounts.model';
 import BudgetPlanAccounts from '@models/budget-plan-accounts.model';
 import * as helpers from '@tests/helpers';
 import type { ErrorResponse } from '@tests/helpers/common';
-import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
+import { seedSyntheticBankConnection } from '@tests/helpers/synthetic-bank';
 
 describe('Budget plan auto-attach of new accounts', () => {
   it('attaches an eligible account created after the plan', async () => {
@@ -60,26 +62,22 @@ describe('Budget plan auto-attach of new accounts', () => {
     expect(plan.accountIds).toHaveLength(created.accountIds.length);
   });
 
-  it('attaches an account created through the bank-sync path', async () => {
+  it('attaches a normalized external account inserted through the model hook', async () => {
     const created = await helpers.createBudgetPlan({ payload: { autoAttachAccounts: true }, raw: true });
 
-    const { connectionId } = await helpers.bankDataProviders.connectProvider({
-      providerType: BANK_PROVIDER_TYPE.MONOBANK,
-      credentials: { apiToken: VALID_MONOBANK_TOKEN },
-      raw: true,
-    });
-    const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-      connectionId,
-      raw: true,
-    });
-    const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-      connectionId,
-      accountExternalIds: [externalAccounts[0]!.externalId],
-      raw: true,
+    const owner = await helpers.getUserInfo({ raw: true });
+    const connection = await seedSyntheticBankConnection({ userId: owner.id });
+    const account = await Accounts.create({
+      userId: owner.id, name: 'Synthetic account', type: ACCOUNT_TYPES.monobank,
+      accountCategory: ACCOUNT_CATEGORIES.general, currencyCode: global.BASE_CURRENCY.code,
+      initialBalance: Money.zero(), refInitialBalance: Money.zero(),
+      currentBalance: Money.zero(), refCurrentBalance: Money.zero(),
+      creditLimit: Money.zero(), refCreditLimit: Money.zero(),
+      externalId: 'synthetic-budget-account', bankDataProviderConnectionId: connection.id,
     });
 
     const plan = await helpers.getBudgetPlan({ planId: created.plan.id, raw: true });
-    expect(plan.accountIds.toSorted()).toEqual([...created.accountIds, syncedAccounts[0]!.id].toSorted());
+    expect(plan.accountIds.toSorted()).toEqual([...created.accountIds, account.id].toSorted());
   });
 
   it('attaches a new account while the plan sits in the trash', async () => {
