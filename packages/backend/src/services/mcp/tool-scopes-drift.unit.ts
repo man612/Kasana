@@ -1,3 +1,5 @@
+import '@tests/mocks/mcp-import-only-queues';
+
 import { FEATURES } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 

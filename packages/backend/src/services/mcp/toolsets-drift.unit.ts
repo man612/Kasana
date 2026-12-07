@@ -1,3 +1,5 @@
+import '@tests/mocks/mcp-import-only-queues';
+
 import { MCP_CORE_TOOLSET, MCP_OPTIONAL_TOOLSETS, MCP_TOOLSET_SCOPES } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 import fs from 'fs';
