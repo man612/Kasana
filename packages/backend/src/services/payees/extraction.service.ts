@@ -14,9 +14,6 @@ import { extractRawFromTransaction } from './extract-raw-merchant';
 import { normalizePayeeName } from './normalize-name';
 import { ensureAliasExists, isPayeeNameIgnored, resolveNormalizedName } from './payee-namespace';
 
-// Retain existing service consumers while the pure reader has its own boundary.
-export { extractRawFromTransaction } from './extract-raw-merchant';
-
 interface ExtractionInput {
   userId: number;
   rawMerchantName: string | null | undefined;
