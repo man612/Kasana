@@ -1,8 +1,8 @@
 # Diagnostic ref only; never integrate this workflow into product branches.
-name: G5.2 nested account keyboard ownership
+name: G5.2 nested account keyboard fix proof
 on:
   push:
-    branches: [review/apollo-g52-nested-account-keyboard]
+    branches: [review/apollo-g52-nested-account-focus-fix]
 permissions:
   contents: read
 jobs:
@@ -13,15 +13,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify exact candidate
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git diff --exit-code
-          test "$(git rev-parse HEAD^)" = "775de295028069761a529dc951b97ee0c2e73754"
-          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' '.github/workflows/apollo-g52-nested-account-keyboard.yml' 'packages/frontend/e2e/tests/kasana/transaction-account-keyboard.spec.ts')"
-          test -f 'packages/frontend/e2e/tests/kasana/transaction-account-keyboard.spec.ts'
+          test "$(git rev-parse HEAD^)" = "9e3bb4b86c59548fecf0c3bd904cfadfa0f5321d"
+          test "$(git rev-parse HEAD^^)" = "775de295028069761a529dc951b97ee0c2e73754"
+          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' '.github/workflows/apollo-g52-nested-account-keyboard.yml' 'packages/frontend/src/components/fields/account-select-field.vue')"
+          test "$(git rev-parse HEAD:packages/frontend/e2e/tests/kasana/transaction-account-keyboard.spec.ts)" = "1ed662553b9276c9ce979db155561251db8f2228"
           echo "Exact product ancestor 775de295028069761a529dc951b97ee0c2e73754"
           node scripts/check-public-identity.mjs
       - name: Measure build disk
@@ -68,7 +69,7 @@ jobs:
           const cases = lines.filter(line => /^\s*[✓✘]\s+\d+\s+\[chromium\]/.test(line) && line.includes(title));
           const result = cases.length !== 1 ? 'UNKNOWN' : cases[0].trim().startsWith('✓') ? 'PASS' : 'FAILED';
           const count = lines.filter(line => /^\s*1 passed(?:\s|$)/.test(line)).length;
-          const receipt = { originalExit: Number(status), result, exactSource: '775de295028069761a529dc951b97ee0c2e73754', firstFailedAssertion: result === 'FAILED' && body.includes('picker.evaluate(containsFocus)') ? 'picker-focus-containment' : 'UNKNOWN' };
+          const receipt = { originalExit: Number(status), result, exactSource: process.env.GITHUB_SHA, parentProduct: '775de295028069761a529dc951b97ee0c2e73754', firstFailedAssertion: result === 'FAILED' && body.includes('picker.evaluate(containsFocus)') ? 'picker-focus-containment' : 'UNKNOWN' };
           fs.writeFileSync(out, JSON.stringify(receipt) + '\n');
           console.log(JSON.stringify(receipt));
           if (Number(status)) process.exit(Number(status));
@@ -78,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: g52-nested-account-keyboard-${{ github.run_id }}
+          name: g52-nested-account-focus-fix-${{ github.run_id }}
           path: ${{ runner.temp }}/g52/
           if-no-files-found: ignore
           retention-days: 3
