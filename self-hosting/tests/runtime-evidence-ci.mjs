@@ -377,8 +377,9 @@ const outsiderCookie = sessionCookie(await ok('/api/v1/auth/sign-up/email', {
 const outsider = await api('/user', { cookie: outsiderCookie });
 assert.notEqual(outsider.id, regular.id);
 await api('/user/currencies/base', { method: 'POST', cookie: outsiderCookie, body: { currencyCode: 'IDR' } });
-const deniedRead = await request('/api/v1/accounts/' + accountId, { cookie: outsiderCookie });
-assert.equal(deniedRead.status, 404);
+// GET-by-id intentionally returns HTTP 200 + null for a missing or unshared row.
+const deniedRead = await api('/accounts/' + accountId, { cookie: outsiderCookie });
+assert.equal(deniedRead, null, 'unshared account must not be returned');
 const foreignUndo = await api('/import/batch/' + summary.batchId, { method: 'DELETE', cookie: outsiderCookie });
 assert.deepEqual(foreignUndo, { deletedCount: 0, deletedIds: [] });
 assert.deepEqual(regularFinancialRows(), beforeUndo);
