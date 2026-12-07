@@ -438,6 +438,102 @@ describe('Partial refund links', () => {
     );
   });
 
+  describe('PUT /transactions/:id refund replacement ownership', () => {
+    it.each(['original', 'refund'] as const)(
+      'rolls back an owned relink when the next target belongs to another user (%s)',
+      async (direction) => {
+        const editedType = direction === 'original' ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income;
+        const targetType = direction === 'original' ? TRANSACTION_TYPES.income : TRANSACTION_TYPES.expense;
+        const account = await helpers.createAccount({ raw: true });
+        const edited = await createTx({ accountId: account.id, amount: 100, transactionType: editedType });
+        const oldTarget = await createTx({ accountId: account.id, amount: 40, transactionType: targetType });
+        const validTarget = await createTx({ accountId: account.id, amount: 40, transactionType: targetType });
+        const pair = (targetId: RecordId) =>
+          direction === 'original'
+            ? { originalTxId: edited.id, refundTxId: targetId }
+            : { originalTxId: targetId, refundTxId: edited.id };
+
+        const initial = await helpers.createSingleRefund({ ...pair(oldTarget.id), amount: 20 });
+        expect(initial.statusCode).toBe(200);
+        const localIds = [edited.id, oldTarget.id, validTarget.id];
+        const localSnapshot = async () => ({
+          rows: await Promise.all(localIds.map((id) => getTx({ id }))),
+          links: await helpers.getRefundsForTransaction({ transactionId: edited.id, raw: true }),
+          balance: (await helpers.getAccount({ id: account.id, raw: true })).currentBalance,
+        });
+        const before = await localSnapshot();
+        expect(before.links).toHaveLength(1);
+        expect(before.links[0]).toMatchObject({ ...pair(oldTarget.id), amount: 20 });
+        expect(before.rows.map((row) => row.refundLinked)).toEqual([true, true, false]);
+
+        const foreign = await helpers.provisionSecondUserWithBaseCurrency();
+        const { foreignAccount, foreignTx } = await helpers.asUser({
+          cookies: foreign.cookies,
+          fn: async () => {
+            const foreignAccount = await helpers.createAccount({ raw: true });
+            const [category] = await helpers.getCategoriesList();
+            const [foreignTx] = await helpers.createTransaction({
+              payload: helpers.buildTransactionPayload({
+                accountId: foreignAccount.id,
+                categoryId: category!.id,
+                amount: 40,
+                transactionType: targetType,
+              }),
+              raw: true,
+            });
+            return { foreignAccount, foreignTx };
+          },
+        });
+        expect(foreignTx.userId).not.toBe(edited.userId);
+        const foreignSnapshot = () =>
+          helpers.asUser({
+            cookies: foreign.cookies,
+            fn: async () => ({
+              row: await getTx({ id: foreignTx.id }),
+              links: await helpers.getRefundsForTransaction({ transactionId: foreignTx.id, raw: true }),
+              balance: (await helpers.getAccount({ id: foreignAccount.id, raw: true })).currentBalance,
+            }),
+          });
+        const foreignBefore = await foreignSnapshot();
+        expect(foreignBefore.row.refundLinked).toBe(false);
+        expect(foreignBefore.links).toEqual([]);
+
+        const updateWithTargets = (targets: { txId: RecordId; amount: number }[]) =>
+          helpers.updateTransaction({
+            id: edited.id,
+            payload: {
+              amount: 110,
+              note: 'Replacement with ownership validation',
+              ...(direction === 'original' ? { refundedByTxIds: targets } : { refundsTargets: targets }),
+            },
+          });
+        const owned = { txId: validTarget.id, amount: 25 };
+        // The first replacement is valid. The second must fail its creator-scoped lookup
+        // after the unlink, base write and first relink have occurred in the outer transaction.
+        const denied = await updateWithTargets([owned, { txId: foreignTx.id, amount: 25 }]);
+        expect(denied.statusCode).toBe(ERROR_CODES.NotFoundError);
+        expect(errorMessage({ response: denied })).toBe(
+          direction === 'original' ? 'Refund transaction not found' : 'Original transaction not found',
+        );
+        expect(await localSnapshot()).toEqual(before);
+        expect(await foreignSnapshot()).toEqual(foreignBefore);
+        expect(await RefundTransactions.count({ where: pair(foreignTx.id) })).toBe(0);
+        expect(await RefundTransactions.count({ where: pair(validTarget.id) })).toBe(0);
+
+        // Positive control: the owned replacement alone is permitted, including the base edit.
+        const accepted = await updateWithTargets([owned]);
+        expect(accepted.statusCode).toBe(200);
+        const after = await localSnapshot();
+        expect(after.rows[0]).toMatchObject({ amount: 110, note: 'Replacement with ownership validation' });
+        expect(after.rows.map((row) => row.refundLinked)).toEqual([true, false, true]);
+        expect(after.links).toHaveLength(1);
+        expect(after.links[0]).toMatchObject({ ...pair(validTarget.id), amount: 25 });
+        expect(Number(after.balance)).toBe(Number(before.balance) + (direction === 'original' ? -10 : 10));
+        expect(await foreignSnapshot()).toEqual(foreignBefore);
+      },
+    );
+  });
+
   describe('PUT /transactions/:id with refundsTargets', () => {
     it('creates one link per target, and removes them all on null', async () => {
       const { income, purchaseA, purchaseB } = await setupSplitRefund();
