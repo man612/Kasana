@@ -1,0 +1,96 @@
+name: P050 synthetic import journal proof
+on:
+  create:
+permissions:
+  contents: read
+jobs:
+  focused:
+    if: >-
+      github.repository == 'man612/Kasana' &&
+      github.event.repository.private == false &&
+      github.event_name == 'create' &&
+      github.event.ref_type == 'branch' &&
+      github.event.ref == 'review/apollo-p050-public-focus' &&
+      github.ref == 'refs/heads/review/apollo-p050-public-focus' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact source and allowed paths before Docker execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git log -1 --format=%P)" = ba7a5588d5a0af0372056008e6aaf600b71c1a4b
+          git diff --check HEAD^ HEAD
+          test -z "$(git status --porcelain)"
+          expected="$(printf '%s\n' .github/workflows/apollo-p050-public-focus.yml packages/backend/src/services/import-export/core/queue/create-import-job-queue.ts packages/backend/src/services/import-export/core/queue/create-import-job-queue.unit.ts packages/backend/src/services/import-export/delete-batch-queue.ts packages/backend/src/services/import-export/delete-batch.e2e.ts)"
+          test "$(git diff --name-only HEAD^ HEAD)" = "$expected"
+          bash -n packages/backend/src/tests/setup-e2e-tests.sh
+      - name: Write synthetic environment for existing local-stack runner
+        uses: SpicyPizza/create-envfile@ace6d4f5d7802b600276c23ca417e669f1a06f6f
+        with:
+          envkey_APPLICATION_HOST: 127.0.0.1
+          envkey_APPLICATION_PORT: 8081
+          envkey_APPLICATION_JWT_SECRET: test-jwt
+          envkey_APPLICATION_DB_HOST: test-db
+          envkey_APPLICATION_DB_USERNAME: test
+          envkey_APPLICATION_DB_PASSWORD: test
+          envkey_APPLICATION_DB_DATABASE: budget-tracker_test
+          envkey_APPLICATION_DB_PORT: 5432
+          envkey_APPLICATION_DB_DIALECT: postgres
+          envkey_APPLICATION_REDIS_HOST: test-redis
+          envkey_JEST_WORKERS_AMOUNT: 1
+          envkey_SHOW_LOGS_IN_TESTS: false
+          envkey_POLYGON_API_KEY: test
+          envkey_ALPHA_VANTAGE_API_KEY: test
+          envkey_API_LAYER_API_KEYS: test,test
+          envkey_FMP_API_KEY: test
+          envkey_COINGECKO_API_KEY: test
+          envkey_LOGO_DEV_SECRET_KEY: test
+          envkey_ADMIN_USERS: test1
+          file_name: .env.test
+          fail_on_empty: true
+      - name: Run the isolated PostgreSQL and Redis suite and report only test counts
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch="$(mktemp -d "$RUNNER_TEMP/p050.XXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          rc=0
+          NODE_ENV=test bash -c 'cd packages/backend && bash src/tests/setup-e2e-tests.sh --runTestsByPath packages/backend/src/services/import-export/delete-batch.e2e.ts --json --outputFile /tmp/p050-jest.json' >"$scratch/run.log" 2>&1 || rc=$?
+          printf 'Synthetic fixture runner exit: %s\n' "$rc"
+          set -a
+          source .env.test
+          set +a
+          project="$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9_-]+/-/g; s/^[^a-z0-9]+//; s/[-_]+$//')"
+          project="bt-test-${project:-repo}"
+          if ! docker compose -p "$project" -f docker/test/backend/docker-compose.yml exec -T test-runner cat /tmp/p050-jest.json >"$scratch/report.json" 2>/dev/null; then
+            if grep -q 'Cannot start isolated test services' "$scratch/run.log"; then echo 'SETUP_FAILED'; fi
+            if grep -q 'template migrations failed' "$scratch/run.log"; then echo 'MIGRATION_FAILED'; fi
+            echo 'JEST_REPORT_UNAVAILABLE'
+            if (( rc != 0 )); then exit "$rc"; fi
+            exit 1
+          fi
+          validation=0
+          python3 - "$scratch/report.json" <<'PY' || validation=$?
+          import json, pathlib, sys
+          payload = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+          suites = payload["testResults"]
+          scenario = "keeps a different same-user import protected after a late failure event"
+          suite_identity = len(suites) == 1 and suites[0]["name"].endswith("/services/import-export/delete-batch.e2e.ts")
+          statuses = [r["status"] for s in suites for r in s["assertionResults"] if r["title"] == scenario]
+          print("Synthetic tests: passed={}, failed={}, suite_bound={}, retained_check_pass={}".format(
+              int(payload["numPassedTests"]), int(payload["numFailedTests"]), suite_identity, statuses == ["passed"]))
+          if not (suite_identity and statuses == ["passed"] and payload["numPassedTests"] > 0
+                  and payload["numFailedTests"] == 0 and payload["success"] is True):
+              raise SystemExit(1)
+          PY
+          if (( rc != 0 )); then exit "$rc"; fi
+          exit "$validation"

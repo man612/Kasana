@@ -20,6 +20,7 @@ import { asUser, signUpSecondUser, withoutSession } from '@tests/helpers/share';
 import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 import { randomUUID } from 'node:crypto';
 
+import { csvImportQueue, csvImportWorker } from './csv-import/csv-import-queue';
 import { importBatchDeleteQueue, importBatchDeleteWorker, queueImportBatchDelete } from './delete-batch-queue';
 
 describe('DELETE /import/batch/:batchId', () => {
@@ -527,6 +528,52 @@ describe('stalled non-import jobs and unfinished import journals', () => {
       currentBalance: account.currentBalance,
       initialBalance: account.initialBalance,
     });
+  }, 60000);
+});
+
+describe('stalled importer reports and unfinished import journals', () => {
+  it('keeps a different same-user import protected after a late failure event', async () => {
+    const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
+    const previousAccount = await helpers.createAccount({ raw: true });
+    const previous = await helpers.runCsvImport({
+      accountId: previousAccount.id,
+      currencyCode: previousAccount.currencyCode,
+    });
+    const account = await helpers.createAccount({ raw: true });
+    const active = await helpers.runCsvImport({ accountId: account.id, currencyCode: account.currencyCode });
+    // Use a real earlier job object to deliver a synthetic late notice; no worker crash or lock loss is simulated.
+    const completed = await csvImportQueue.getJobs(['completed'], 0, 99);
+    const earlierJob = completed.find(
+      (job) => job.data.userId === user.id && job.returnvalue?.summary?.batchId === previous.batchId,
+    );
+    expect(earlierJob).toBeDefined();
+    const batch = await ImportBatches.findOne({ where: { userId: user.id, batchId: active.batchId } });
+    expect(batch).not.toBeNull();
+    await batch!.update({ finishedAt: null, importedAt: new Date() });
+    const before = await helpers.getAccount({ id: account.id, raw: true });
+    try {
+      const updateSpy = jest.spyOn(ImportBatches, 'update');
+      try {
+        csvImportWorker.emit('failed', earlierJob!, new Error('job stalled more than allowable limit'), 'active');
+        await Promise.all(updateSpy.mock.results.map((result) => result.value));
+        expect(updateSpy).not.toHaveBeenCalled();
+      } finally {
+        updateSpy.mockRestore();
+      }
+      await batch!.reload();
+      expect(batch!.finishedAt).toBeNull();
+      expect((await helpers.deleteImportBatch({ batchId: active.batchId })).statusCode).toBe(423);
+      const rows = await helpers.getTransactions({ batchId: active.batchId, raw: true });
+      expect(rows.map((row) => row.id).toSorted()).toEqual(active.newTransactionIds.toSorted());
+      expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+        currentBalance: before.currentBalance,
+        initialBalance: before.initialBalance,
+      });
+    } finally {
+      await batch!.update({ finishedAt: new Date() });
+    }
+    const reversed = await helpers.deleteImportBatch({ batchId: active.batchId, raw: true });
+    expect(reversed.deletedIds.toSorted()).toEqual(active.newTransactionIds.toSorted());
   }, 60000);
 });
 
