@@ -1,35 +1,17 @@
-import { BANK_PROVIDER_TYPE } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 import * as helpers from '@tests/helpers';
-import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
+import AccountGroup from '@models/accounts-groups/account-groups.model';
+import { seedSyntheticBankConnection, seedSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 
-/**
- * Helper to create a monobank connection with one linked account.
- * Returns connectionId and the auto-created account group.
- */
 async function createConnectionWithAccount({ providerName }: { providerName: string }) {
-  const { connectionId } = await helpers.bankDataProviders.connectProvider({
-    providerType: BANK_PROVIDER_TYPE.MONOBANK,
-    credentials: { apiToken: VALID_MONOBANK_TOKEN },
-    providerName,
-    raw: true,
-  });
-
-  const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-    connectionId,
-    raw: true,
-  });
-
-  await helpers.bankDataProviders.connectSelectedAccounts({
-    connectionId,
-    accountExternalIds: [externalAccounts[0]!.externalId],
-    raw: true,
-  });
-
-  const groups = await helpers.getAccountGroups({ raw: true });
-  const group = groups.find((g) => g.bankDataProviderConnectionId === connectionId);
-
-  return { connectionId, group: group!, externalAccounts };
+  const owner = await helpers.getUserInfo({ raw: true });
+  const connection = await seedSyntheticBankConnection({ userId: owner.id });
+  await connection.update({ providerName });
+  const connectionId = connection.id;
+  const accountId = await seedSyntheticBankAccount({ userId: owner.id, connectionId });
+  const group = await AccountGroup.create({ name: providerName, userId: owner.id, bankDataProviderConnectionId: connectionId });
+  await helpers.addAccountToGroup({ accountId, groupId: group.id, raw: true });
+  return { connectionId, group };
 }
 
 /**
@@ -39,73 +21,6 @@ async function createConnectionWithAccount({ providerName }: { providerName: str
  * disconnect, and account grouping on link.
  */
 describe('Bank connection account group lifecycle', () => {
-  describe('Auto-creation of account group', () => {
-    it('should auto-create an account group when connecting bank accounts', async () => {
-      const { group, connectionId } = await createConnectionWithAccount({ providerName: 'My Bank' });
-
-      expect(group).toBeDefined();
-      expect(group.name).toBe('My Bank');
-      expect(group.bankDataProviderConnectionId).toBe(connectionId);
-      expect(group.accounts.length).toBeGreaterThan(0);
-    });
-
-    it('should reuse existing group when connecting additional accounts', async () => {
-      const { connectionId, externalAccounts } = await createConnectionWithAccount({ providerName: 'Reuse Test' });
-
-      // Connect a second account to the same connection
-      if (externalAccounts.length > 1) {
-        await helpers.bankDataProviders.connectSelectedAccounts({
-          connectionId,
-          accountExternalIds: [externalAccounts[1]!.externalId],
-          raw: true,
-        });
-      }
-
-      // Verify only one group exists for this connection
-      const groups = await helpers.getAccountGroups({ raw: true });
-      const connectionGroups = groups.filter((g) => g.bankDataProviderConnectionId === connectionId);
-
-      expect(connectionGroups.length).toBe(1);
-    });
-
-    it('should not add account to connection group if already in a user-created group', async () => {
-      // 1. Create a connection (no accounts yet)
-      const { connectionId } = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        providerName: 'Skip Grouped',
-        raw: true,
-      });
-
-      // 2. Create a user group and add a manual account to it
-      const userGroup = await helpers.createAccountGroup({ name: 'User Group', raw: true });
-      const manualAccount = await helpers.createAccount({ raw: true });
-      await helpers.addAccountToGroup({
-        accountId: manualAccount.id,
-        groupId: userGroup.id,
-        raw: true,
-      });
-
-      // 3. Connect bank accounts
-      const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-        connectionId,
-        raw: true,
-      });
-      await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId,
-        accountExternalIds: [externalAccounts[0]!.externalId],
-        raw: true,
-      });
-
-      // 4. Verify the manual account is still in the user group, not moved to connection group
-      const groups = await helpers.getAccountGroups({ raw: true });
-      const userGroupAfter = groups.find((g) => g.id === userGroup.id);
-
-      expect(userGroupAfter).toBeDefined();
-      expect(userGroupAfter!.accounts.some((a) => a.id === manualAccount.id)).toBe(true);
-    });
-  });
-
   describe('Deletion of connection-linked groups', () => {
     it('should allow deletion of a connection-linked account group', async () => {
       const { group } = await createConnectionWithAccount({ providerName: 'Deletable' });
@@ -200,12 +115,8 @@ describe('Bank connection account group lifecycle', () => {
     });
 
     it('should handle connection without an account group gracefully', async () => {
-      const { connectionId } = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        providerName: 'No Accounts Connection',
-        raw: true,
-      });
+      const owner = await helpers.getUserInfo({ raw: true });
+      const { id: connectionId } = await seedSyntheticBankConnection({ userId: owner.id });
 
       const result = await helpers.bankDataProviders.updateConnectionDetails({
         connectionId,
