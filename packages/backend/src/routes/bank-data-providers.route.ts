@@ -13,8 +13,6 @@ import reconcileDuplicatesForAccount from '@controllers/bank-data-providers/conn
 import syncConnection from '@controllers/bank-data-providers/connections/sync-connection';
 import syncTransactionsForAccount from '@controllers/bank-data-providers/connections/sync-transactions-for-account';
 import updateConnectionDetails from '@controllers/bank-data-providers/connections/update-connection-details';
-import listBanks from '@controllers/bank-data-providers/enablebanking/list-banks';
-import listCountries from '@controllers/bank-data-providers/enablebanking/list-countries';
 import oauthCallback from '@controllers/bank-data-providers/enablebanking/oauth-callback';
 import * as providersController from '@controllers/bank-data-providers/providers.controller';
 import checkSync from '@controllers/bank-data-providers/sync/check-sync';
@@ -133,21 +131,7 @@ router.post(
 );
 router.get('/sync/status', blockDemoUsers, getSyncStatus);
 
-// Enable Banking specific endpoints
-router.post(
-  '/enablebanking/countries',
-  requireFeature(FEATURES.bank_providers),
-  blockDemoUsers,
-  checkBaseCurrencyLock,
-  listCountries,
-);
-router.post(
-  '/enablebanking/banks',
-  requireFeature(FEATURES.bank_providers),
-  blockDemoUsers,
-  checkBaseCurrencyLock,
-  listBanks,
-);
+// Remaining Enable Banking OAuth flow
 router.post(
   '/enablebanking/oauth-callback',
   requireFeature(FEATURES.bank_providers),

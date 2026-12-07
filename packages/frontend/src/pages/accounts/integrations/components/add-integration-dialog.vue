@@ -53,12 +53,6 @@
             <span class="min-w-0 flex-1 text-left">
               <span class="flex items-center gap-2">
                 <span class="truncate text-sm font-medium">{{ row.name }}</span>
-                <span
-                  v-if="row.type === BANK_PROVIDER_TYPE.ENABLE_BANKING"
-                  class="bg-warning/20 text-warning-text shrink-0 rounded px-1.5 text-[10px] font-semibold uppercase"
-                >
-                  {{ t('pages.integrations.addDialog.betaBadge') }}
-                </span>
               </span>
 
               <span class="text-muted-foreground block truncate text-xs font-normal">
@@ -109,11 +103,6 @@
           @connected="handleProviderConnected"
           @cancel="handleCancel"
         />
-        <EnableBankingConnector
-          v-else-if="selectedProviderType === BANK_PROVIDER_TYPE.ENABLE_BANKING"
-          @connected="handleProviderConnected"
-          @cancel="handleCancel"
-        />
         <LunchFlowConnector
           v-else-if="selectedProviderType === BANK_PROVIDER_TYPE.LUNCHFLOW"
           @connected="handleProviderConnected"
@@ -157,7 +146,6 @@ import { ChevronRightIcon, InfoIcon } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import EnableBankingConnector from './enable-banking-connector.vue';
 import LunchFlowConnector from './lunchflow-connector.vue';
 import MonobankConnector from './monobank-connector.vue';
 import SimplefinConnector from './simplefin-connector.vue';
@@ -191,13 +179,16 @@ const dialogTitle = computed(() => {
   return t('pages.integrations.addDialog.titleConnect', { provider: provider?.name || 'Provider' });
 });
 
+const canSelectProvider = (providerType: string) =>
+  providerType !== BANK_PROVIDER_TYPE.AKAHU && providerType !== BANK_PROVIDER_TYPE.ENABLE_BANKING;
+
 const sortedProviders = computed(() => {
   const orderIndex = (type: string) => {
     const index = PROVIDER_DISPLAY_ORDER.indexOf(type);
     return index === -1 ? PROVIDER_DISPLAY_ORDER.length : index;
   };
   return props.providers
-    .filter((provider) => provider.type !== BANK_PROVIDER_TYPE.AKAHU)
+    .filter((provider) => canSelectProvider(provider.type))
     .sort((a, b) => orderIndex(a.type) - orderIndex(b.type));
 });
 
@@ -239,7 +230,7 @@ const difficultyDotClass = (difficulty: DifficultyType) =>
   cn('size-1.5 rounded-full', DIFFICULTY_DOT_COLOR[difficulty]);
 
 const handleSelectProvider = (providerType: string) => {
-  if (providerType === BANK_PROVIDER_TYPE.AKAHU) return;
+  if (!canSelectProvider(providerType)) return;
   selectedProviderType.value = providerType;
   currentStep.value = 'connect-provider';
   trackAnalyticsEvent({

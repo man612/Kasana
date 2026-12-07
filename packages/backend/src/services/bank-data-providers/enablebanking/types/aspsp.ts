@@ -175,10 +175,3 @@ export interface ASPSPData extends ASPSP {
   /** Sandbox-specific metadata */
   sandbox?: SandboxInfo;
 }
-
-/**
- * Response from /aspsps endpoint
- */
-export interface ASPSPsResponse {
-  aspsps: ASPSPData[];
-}

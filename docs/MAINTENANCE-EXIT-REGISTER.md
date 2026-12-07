@@ -1326,3 +1326,33 @@ Replace retained mixed tests with neutral equivalents before cutting that
 graph; do not remove the failing test to obtain green. No provider
 activation, production change, dependency removal, frozen ref edit,
 merge or deploy. Exact cumulative CI pending.
+
+### FIN-F20-GREEN-ENABLEBANKING-NEXT — retire direct bank catalog graph
+
+Exact #154 `f20dc998137a6400e39da73adaf81a3df8ea141e`: Actions
+47721885539 all 20 PASS, Docs 47721885575 PASS, shard 1 146311312887
+recovered the stale pending case. Owner assigns f20 isolated fresh acceptance
+to Apollo/native only; this writer owns provider source/lockfiles.
+
+Remove both direct Enable Banking catalog routes (countries and banks),
+their controllers, ASPSP lookup service, outbound client method/response
+type, frontend catalog API/type, add-dialog entry, connector and connector
+instructions. The registry is not a sufficient gate for these direct routes.
+New authenticated HTTP regression checks both endpoints in cloud and
+self-host modes, exact 404, no provider requests and no connections created.
+No environment-only behavior or shared auth middleware changes.
+
+Neutralize the mixed bank-logo projection suite: seed synthetic persisted
+connection/account records and preserve matching, unmatched, missing-name,
+account-logo and empty-list assertions without provider OAuth/network
+fixtures. Add second-user isolation on both projections. Existing provider
+enum is only a schema discriminator, not an invocation. Keep every existing
+case and all other tests. No package/lock changes.
+
+Partial retirement only: Enable Banking remains registered, connect,
+OAuth callback/reauthorization and worker sync remain reachable, and
+provider config is still used. The mixed planned-matching, subscription,
+transfer auto-link, financial history, pending/dedup and privacy cases
+need neutral equivalents before their actual provider graph can be
+deleted. Do not claim complete retirement or deploy. Local desktop is
+offline; exact Knip, lint, typecheck and cumulative E2E pending.

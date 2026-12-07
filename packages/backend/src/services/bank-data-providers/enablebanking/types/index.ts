@@ -56,7 +56,6 @@ export type {
   ASPSP,
   ASPSPData,
   ASPSPGroup,
-  ASPSPsResponse,
   AuthCredential,
   AuthMethod,
   PaymentInfo,

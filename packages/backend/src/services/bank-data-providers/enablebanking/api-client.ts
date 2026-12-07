@@ -18,8 +18,6 @@ import { logger } from '@js/utils/logger';
 import axios, { AxiosInstance } from 'axios';
 
 import {
-  ASPSP,
-  ASPSPsResponse,
   CreateSessionRequest,
   CreateSessionResponse,
   EnableBankingAccount,
@@ -348,22 +346,6 @@ export class EnableBankingApiClient {
         }
       }
       this.handleApiError(error, 'testConnection');
-    }
-  }
-
-  /**
-   * Get list of all supported ASPSPs (banks)
-   * Returns full bank information including auth methods, payment support, etc.
-   * @link https://enablebanking.com/docs/api/reference#aspsps-get
-   */
-  async getASPSPs(): Promise<ASPSP[]> {
-    try {
-      const response = await this.client.get<ASPSPsResponse>('/aspsps', {
-        headers: this.getAuthHeaders(),
-      });
-      return response.data.aspsps;
-    } catch (error) {
-      this.handleApiError(error, 'getASPSPs');
     }
   }
 
