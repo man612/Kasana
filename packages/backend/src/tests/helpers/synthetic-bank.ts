@@ -11,7 +11,9 @@ import { Money } from '@common/types/money';
 import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import { encryptCredentials } from '@services/bank-data-providers/utils/credential-encryption';
+import { linkAndEmitSyncedTransactions } from '@services/bank-data-providers/utils/link-and-emit-synced-transactions';
 import { createTransaction } from '@services/transactions/create-transaction';
+import type { CreateTransactionParams } from '@services/transactions/types';
 
 import { buildAccountPayload, createAccount, createAccountWithNewCurrency, getAccount } from './account';
 import { asUser, findAppUserByEmail, provisionSecondUserWithBaseCurrency } from './share';
@@ -36,7 +38,7 @@ export async function withSyntheticBankOwner<T>(fn: (owner: UserInfoResponse) =>
 }
 
 /** Seed a projection fixture, without invoking any registered provider or making network requests. */
-export async function seedSyntheticBankConnection({ userId, bankName }: { userId: number; bankName?: string }) {
+export async function seedSyntheticBankConnection({ userId, bankName, credentials = {} }: { userId: number; bankName?: string; credentials?: Record<string, string> }) {
   const now = new Date();
   return BankDataProviderConnections.create({
     id: generateRandomRecordId(),
@@ -44,7 +46,7 @@ export async function seedSyntheticBankConnection({ userId, bankName }: { userId
     providerType: BANK_PROVIDER_TYPE.MONOBANK,
     providerName: 'Synthetic connection',
     isActive: true,
-    credentials: encryptCredentials({}),
+    credentials: encryptCredentials(credentials),
     metadata: bankName === undefined ? {} : { bankName },
     lastSyncAt: null,
     createdAt: now,
@@ -109,23 +111,29 @@ export async function attachSyntheticBankAccount({ accountId }: { accountId: str
  * Seed settled external ledger rows through the real normalized write service.
  * No provider registration, mocked external HTTP, queue or sleep.
  */
+type SyntheticEntry = Pick<CreateTransactionParams, 'transactionType' | 'note' | 'rawMerchantName' | 'externalData' | 'externalReference' | 'originalId'> & { amount: string; time?: Date };
+
 export async function seedSyntheticExternalLedger({
   currencyCode,
+  emitSynced = false,
   entries = [
     { amount: '125.50', transactionType: TRANSACTION_TYPES.expense },
     { amount: '240.75', transactionType: TRANSACTION_TYPES.income },
   ],
 }: {
   currencyCode?: string;
-  entries?: { amount: string; transactionType: TRANSACTION_TYPES; time?: Date }[];
+  entries?: SyntheticEntry[];
+  emitSynced?: boolean;
 } = {}) {
   const owner = await getUserInfo({ raw: true });
   const manual = currencyCode
     ? (await createAccountWithNewCurrency({ currency: currencyCode })).account
     : await createAccount({ raw: true });
-  const { account } = await attachSyntheticBankAccount({ accountId: manual.id });
+  const { account, connection } = await attachSyntheticBankAccount({ accountId: manual.id });
+  const transactionIds: RecordId[] = [];
   for (const entry of entries) {
-    await createTransaction({
+    const [row] = await createTransaction({
+      ...entry,
       userId: owner.id,
       accountId: account.id,
       accountType: ACCOUNT_TYPES.monobank,
@@ -134,11 +142,14 @@ export async function seedSyntheticExternalLedger({
       transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
       amount: Money.fromDecimal(entry.amount),
       time: entry.time ?? new Date(),
-      originalId: generateRandomRecordId(),
-      note: 'Synthetic external ledger row',
+      originalId: entry.originalId ?? generateRandomRecordId(),
+      note: entry.note ?? 'Synthetic external ledger row',
     });
+    transactionIds.push(row.id);
   }
+  if (emitSynced) await linkAndEmitSyncedTransactions({ userId: owner.id, accountId: account.id, transactionIds });
   return {
+    connectionId: connection.id,
     account: await getAccount({ id: account.id, raw: true }),
     transactions: await getTransactions({ accountIds: [account.id], raw: true }),
   };

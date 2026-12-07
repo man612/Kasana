@@ -12,7 +12,6 @@ import Accounts from '@models/accounts.model';
 import { type FindTransactionsOptions, findTransactions, updateTransactions } from '@models/transactions-query';
 import type Transactions from '@models/transactions.model';
 import { serializeTransaction } from '@root/serializers/transactions.serializer';
-import { syncTransactionsForAccount } from '@services/bank-data-providers/connection/sync-transactions-for-account';
 import {
   isPreBookingRow,
   setStoredTransactionBooked,
@@ -26,7 +25,6 @@ import { rejectIfAny } from './helpers';
 import { CANDIDATE_WINDOW_DAYS, matchStuckPending, type StuckPendingMatchRow } from './match-stuck-pending';
 
 const STUCK_AFTER_DAYS = 7;
-const BANK_CHECK_MAX_DAYS = 90;
 
 const toMatchRow = ({ tx }: { tx: Transactions }): StuckPendingMatchRow => ({
   id: tx.id,
@@ -88,7 +86,6 @@ export const getStuckPending = async ({ userId }: { userId: number }) => {
   });
   const poolById = new Map(pool.map((tx) => [tx.id, tx]));
 
-  const bankCheckFrom = subDays(now, BANK_CHECK_MAX_DAYS);
   return pending.map((tx) => {
     const pendingDays = differenceInCalendarDays(now, tx.time);
     const matchId = matches.get(tx.id);
@@ -97,7 +94,7 @@ export const getStuckPending = async ({ userId }: { userId: number }) => {
     return {
       transaction: serializeTransaction(tx),
       candidate: candidate ? serializeTransaction(candidate) : null,
-      canCheckWithBank: tx.time >= bankCheckFrom,
+      canCheckWithBank: false,
       pendingDays,
     };
   });
@@ -119,30 +116,8 @@ export const checkStuckPendingWithBank = async ({
     throw new ValidationError({ message: t({ key: 'transactions.reconciliation.bankCheckUnsupported' }) });
   }
 
-  const bankCheckFrom = subDays(new Date(), BANK_CHECK_MAX_DAYS);
-  const findCheckable = ({ ids }: { ids?: RecordId[] } = {}) =>
-    findStuckPending({
-      access: { creator: userId },
-      where: { accountId, time: { [Op.gte]: bankCheckFrom }, ...(ids && { id: { [Op.in]: ids } }) },
-    });
-
-  const checkable = await findCheckable();
-  const oldest = checkable[0];
-
-  const stored = account.externalData?.oldestPendingDate;
-  const storedTime = typeof stored === 'string' ? Date.parse(stored) : NaN;
-  const needsWidening = oldest && (Number.isNaN(storedTime) || storedTime > oldest.time.getTime());
-  if (needsWidening) {
-    await account.update({ externalData: { ...account.externalData, oldestPendingDate: oldest.time.toISOString() } });
-  }
-
-  await syncTransactionsForAccount({ connectionId: account.bankDataProviderConnectionId, userId, accountId });
-
-  if (!checkable.length) return { bookedCount: 0, pendingCount: 0 };
-
-  // ponytail: a hold the bank dropped also counts as booked; split it out if the copy needs to tell them apart
-  const pendingCount = (await findCheckable({ ids: checkable.map((tx) => tx.id) })).length;
-  return { bookedCount: checkable.length - pendingCount, pendingCount };
+  // No registered provider may refresh these stored rows; deny before any persistence.
+  throw new ValidationError({ message: t({ key: 'transactions.reconciliation.bankCheckUnsupported' }) });
 };
 
 export const keepAsBooked = withTransaction(
