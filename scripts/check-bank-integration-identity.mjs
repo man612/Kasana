@@ -7,6 +7,11 @@ export function checkBankIntegrationIdentity({ read, exists }) {
     integration + 'components/enable-banking-connector.vue',
     integration + 'components/enable-banking/instructions-dialog.vue',
     integration + 'components/akahu-connector.vue',
+    integration + 'components/monobank-connector.vue',
+    integration + 'components/simplefin-connector.vue',
+    integration + 'components/walutomat-connector.vue',
+    integration + 'components/walutomat/instructions-dialog.vue',
+    integration + 'components/lunchflow-connector.vue',
     integration + 'components/reconnect-confirmation-dialog.vue',
     root + 'pages/bank-callback.vue',
   ]) {
@@ -20,7 +25,6 @@ export function checkBankIntegrationIdentity({ read, exists }) {
   const routes = read(root + 'routes/index.ts');
   const routeNames = read(root + 'routes/constants.ts');
   read(integration + 'components/shared/instructions-dialog.vue');
-  read(integration + 'components/walutomat/instructions-dialog.vue');
   const order = catalog.match(/export const PROVIDER_DISPLAY_ORDER:[^=]+=\s*\[([\s\S]*?)\];/)?.[1];
   if (order?.replace(/\s/g, '') !== '') {
     failures.push('No retired or inactive bank provider may be selectable');
