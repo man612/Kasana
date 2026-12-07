@@ -1,4 +1,4 @@
-import type { HistoryItem } from '@services/bank-data-providers/walutomat/api-client';
+import type { HistoryItem } from 'walutomat-sdk';
 import { HttpResponse, http } from 'msw';
 
 import { getMockedWalutomatBalances, getMockedWalutomatHistory } from './data';

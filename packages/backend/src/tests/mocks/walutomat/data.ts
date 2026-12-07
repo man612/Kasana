@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import type { Currency, HistoryItem, WalletBalance } from '@services/bank-data-providers/walutomat/api-client';
+import type { Currency, HistoryItem, WalletBalance } from 'walutomat-sdk';
 import { subDays } from 'date-fns';
 
 export const getMockedWalutomatBalances = (): WalletBalance[] => [

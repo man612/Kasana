@@ -38,3 +38,25 @@ test('Enable Banking source and user-IP forwarding are absent while stored ledge
     assert.doesNotMatch(readSource(path), /enablebanking\/utils/);
   }
 });
+
+test('retired provider implementations, API clients and Monobank worker are absent', () => {
+  for (const path of [
+    'monobank/monobank.provider.ts',
+    'monobank/api-client.ts',
+    'monobank/transaction-sync-queue.ts',
+    'simplefin/simplefin.provider.ts',
+    'simplefin/api-client.ts',
+    'walutomat/walutomat.provider.ts',
+    'walutomat/api-client.ts',
+    'walutomat/cross-provider-linking.ts',
+  ]) {
+    assert.equal(existsSync(new URL('../src/services/bank-data-providers/' + path, import.meta.url)), false, path);
+  }
+  for (const path of [
+    '../src/services/mcp/tools/get-bank-sync-status.ts',
+    '../src/services/user/user-destroy-lifecycle.ts',
+    '../src/tests/setupIntegrationTests.ts',
+  ]) {
+    assert.doesNotMatch(readSource(path), /monobank\/transaction-sync-queue/);
+  }
+});

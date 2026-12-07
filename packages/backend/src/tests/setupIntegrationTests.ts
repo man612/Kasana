@@ -13,7 +13,7 @@ import { REDIS_KEY_PREFIX, redisClient, redisReady } from '@root/redis-client';
 import { categorizationQueue, categorizationWorker } from '@services/ai-categorization/categorization-queue';
 import { flushAllPendingCategorizationBuffers } from '@services/ai-categorization/event-listeners';
 import { backupRestoreQueue, backupRestoreWorker } from '@services/backup/restore/restore-queue';
-import { closeAllMonobankQueueBundles } from '@services/bank-data-providers/monobank/transaction-sync-queue';
+
 import { logoResolutionQueue, logoResolutionWorker } from '@services/brand-logos';
 import { baseCurrencyChangeQueue, baseCurrencyChangeWorker } from '@services/currencies/base-currency-change-queue';
 import {
@@ -480,7 +480,7 @@ async function closeAllE2eResources() {
 
     // Close ALL BullMQ workers and queues first to ensure no pending operations
     // This prevents "The client is closed" errors when workers try to access Redis
-    await closeAllMonobankQueueBundles();
+
     await categorizationWorker.close();
     await categorizationQueue.close();
     await ynabImportWorker.close();
