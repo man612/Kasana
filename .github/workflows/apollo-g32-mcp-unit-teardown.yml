@@ -1,0 +1,61 @@
+name: G3.2 MCP unit teardown proof
+on:
+  push:
+    branches: ['review/apollo-g32-mcp-unit-teardown']
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check source binding
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = efd4936ef78f406e79050bb0085ccea062b0f15f
+          git diff --check HEAD^ HEAD
+      - uses: ./.github/actions/prepare-local-env
+      - name: Run four metadata suites without forced exit
+        working-directory: packages/backend
+        env:
+          NODE_ENV: test
+          TZ: UTC
+          FORCE_COLOR: '0'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/g32-mcp-proof"
+          mkdir -p "$out"
+          set +e
+          timeout 180s ../../node_modules/.bin/jest -c jest.config.unit.ts --runInBand --detectOpenHandles --runTestsByPath \
+            src/services/mcp/toolsets-drift.unit.ts src/services/mcp/tool-scopes-drift.unit.ts \
+            src/services/mcp/tool-list-size.unit.ts src/scripts/generate-mcp-metadata.unit.ts \
+            > "$RUNNER_TEMP/g32-mcp.raw.log" 2>&1
+          rc=$?
+          set -e
+          log="$RUNNER_TEMP/g32-mcp.raw.log"
+          suites=UNKNOWN
+          tests=UNKNOWN
+          handles=UNKNOWN
+          if grep -Eq '^Test Suites:[[:space:]]+4 passed, 4 total[[:space:]]*$' "$log"; then suites=4/4; fi
+          if grep -Eq '^Tests:[[:space:]]+24 passed, 24 total[[:space:]]*$' "$log"; then tests=24/24; fi
+          if grep -Eqi 'open handles?|Jest did not exit|Force exiting Jest' "$log"; then
+            handles=REPORTED
+          elif [[ "$rc" == 0 && "$suites" == 4/4 && "$tests" == 24/24 ]]; then
+            handles=NONE_REPORTED
+          fi
+          printf 'head=%s\nsource_tree=%s\nexit=%s\nsuites=%s\ntests=%s\nhandles=%s\n' \
+            "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" "$rc" "$suites" "$tests" "$handles" | tee "$out/receipt.txt"
+          if [[ "$rc" != 0 ]]; then exit "$rc"; fi
+          test "$handles" = NONE_REPORTED
+      - name: Preserve bounded receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: g32-mcp-unit-teardown-${{ github.run_id }}
+          path: ${{ runner.temp }}/g32-mcp-proof/receipt.txt
+          retention-days: 3
+          if-no-files-found: ignore
