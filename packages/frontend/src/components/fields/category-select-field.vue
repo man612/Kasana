@@ -298,12 +298,14 @@
             class="border-input bg-input-background mb-3 flex h-11 w-full shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-base md:h-9 md:text-sm"
           >
             <SearchIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-            <ListboxFilter
-              v-model="searchQuery"
-              class="min-w-0 flex-1 bg-transparent outline-none"
-              :placeholder="$t('fields.categorySelect.searchCategoryLabel')"
-              :aria-label="$t('fields.categorySelect.searchCategoryLabel')"
-            />
+            <ListboxFilter v-model="searchQuery" as-child>
+              <input
+                ref="mobileSearchInput"
+                class="min-w-0 flex-1 bg-transparent outline-none"
+                :placeholder="$t('fields.categorySelect.searchCategoryLabel')"
+                :aria-label="$t('fields.categorySelect.searchCategoryLabel')"
+              />
+            </ListboxFilter>
 
             <button
               v-if="searchQuery.length"
@@ -311,7 +313,7 @@
               class="text-muted-foreground hover:text-foreground shrink-0"
               :aria-label="$t('fields.categorySelect.clearSearchLabel')"
               @mousedown.prevent
-              @click="searchQuery = ''"
+              @click="clearMobileSearch"
             >
               <XIcon class="size-4" />
             </button>
@@ -508,6 +510,14 @@ const shouldShowSeparator = ({ item, index }: { item: FlatCategory; index: numbe
 };
 
 const mobileHeading = ref<HTMLElement | null>(null);
+const mobileSearchInput = ref<HTMLInputElement | null>(null);
+const clearMobileSearch = (event: MouseEvent) => {
+  if (event.currentTarget === document.activeElement) {
+    mobileSearchInput.value?.focus({ preventScroll: true });
+  }
+  searchQuery.value = '';
+};
+
 const keyboard = useKeyboardViewport(computed(() => isMobile.value && isOpen.value));
 const closingKeyboardStyle = ref<{ bottom: string; maxHeight: string }>();
 const keyboardSheetStyle = computed(
