@@ -15,6 +15,49 @@ work; blocked = an identified prerequisite or decision is missing. A retained
 intentional implementation may close a code-hygiene finding, but does not
 close its separate security, provider-retirement or behavior issue.
 
+## 7 December — FIN-GEN9 retained closure candidate
+
+- Provider baseline: `12d5d71b783f840e5e389a46e38c47a5e12bd8c8`, tree
+  `53b5bb238d9da94f1e0a6c5828816de5db2af135`.
+  [Required CI](https://github.com/man612/Kasana/actions/runs/47782247871):
+  20/20 jobs; four E2E shards 319/319 suites and 4159/4159 tests.
+- [Fresh native production proof](https://github.com/man612/Kasana/actions/runs/47786966430/job/146519463318):
+  actual checkout `831fc0176c9dabe87b9bdcc78ba59254e41d376f` (only the proof
+  script differs from the provider baseline). Fresh disposable database,
+  signup/sign-in/logout/relogin, IDR expense/refund exact cents, reciprocal
+  FX 0.0000625, six provider connection denials with empty catalog and
+  connection state, ordinary CSV import and undo, foreign read/undo denial:
+  PASS. The exact verified proof blob is integrated in `ef8c5b0`.
+- Product archive export/restore is **OWNER_SCOPE_REMOVED**, not PASS for
+  retired behavior. Candidate `72a7396248a2f0a2057fef19fac74faf2c9cddaf`
+  retains wipe ownership and dependency order, regular data export and
+  import/undo, financial fixture contracts and infrastructure backup smoke.
+  [Focused E2E](https://github.com/man612/Kasana/actions/runs/47788262126/job/146523792308):
+  9/9 suites, 123/123 tests, no failed/pending tests. Previous
+  [driver run](https://github.com/man612/Kasana/actions/runs/47787227940)
+  failed on the obsolete wipe suite filename; 8 suites and 117 tests passed.
+  Driver-only fix `babf4e48a8d748b4126ad8846fc9708bfc297374`
+  targets the existing retained suite. No application change to repair that
+  signal.
+- G4.1 remains **unresolved**, not waived: exact lockfile blob
+  `c02d76baa307b10ab190c274d18888de713027a7` has glob 7.2.0 under
+  sequelize-typescript 2.1.6; root glob 7.2.3 is consumed by ExcelJS 4.4.0
+  via archiver 5.3.2 / archiver-utils 2.1.0 and zip-stream 4.1.1 /
+  archiver-utils 3.0.4, and via unzipper 0.10.14 / fstream 1.0.12 /
+  rimraf 2.7.1; Jest 29.7.0 also uses glob 7. These paths are distinct
+  from the patched glob 14.0.6 instances. No incompatible override,
+  downgrade, waiver, or change to the locked graph. See
+  [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g).
+- New mobile retained-security test (`13358f9`) checks the actual session
+  and password tabs, absence of the archive tab, disabled confirmation
+  for incorrect wipe text, cancellation without any wipe request, and
+  unchanged current IDR transaction and balance. Exact cumulative browser
+  evidence pending.
+
+No main/ref promotion, merge, deployment, operator data, or owner acceptance
+is implied. Exact cumulative required CI and documentation checks must
+verify the integrated candidate; any unresolved advisory stays open.
+
 ## Historical baseline (#102)
 
 Main [4538485](https://github.com/man612/Kasana/tree/4538485a81915fdebb187560df529f20807bd6be)
@@ -33,7 +76,7 @@ counts. The main push has its own run and must be verified separately. The most 
 | Knip diagnostics | Reviewed below; candidate changes pending | Re-run diagnostic; retain explicit decisions, not an artificial zero count |
 | Token clones | Open | All 745 endpoints grouped; manual semantics review still required; fix harmful duplication only, preserve deliberate wrappers/schema boundaries |
 | Large files and boundaries | Open | Inspect largest modules, identify ownership and safe extraction seams; tests before financial refactoring |
-| npm advisory and transitive compatibility | Blocked | GHSA-c6wh-w8c3-cv3g / #65 still open; validated upstream or independently tested compatible migration required |
+| npm advisory and transitive compatibility | Blocked | GHSA-c6wh-w8c3-cv3g still open; validated upstream or independently tested compatible migration required |
 | Authentication, authorization, privacy | Open | Verify ownership/isolation, permission checks, session and outbound data contracts, not just CodeQL |
 | Active transaction tests | Legacy disposition candidate | All 33 obsolete cases mapped and replaced across test layers after #111; full candidate CI required. Cross-currency/external/protected-deletion full-browser gaps explicitly retained below |
 | Backend skipped tests | Open (E2E only in #111 CI) | Backend unit 3956 passed, zero skipped; E2E 31 skipped, 7 todo. Review backup, demo, bank and remaining balance/investment/refund contracts |
@@ -139,7 +182,7 @@ other findings are transitive effects. npm's proposed ExcelJS 0.3.0 and
 Sequelize TypeScript 0.6.0 are incompatible major downgrades, not approved
 remediation. See the [vendor audit semantics](https://docs.npmjs.com/cli/audit/)
 and [previous lab evidence](security/2026-12-04-dependency-maintenance.md).
-Retain #65, selected floors and existing dependency graph; no dismissal or
+Retain the open advisory, selected floors and existing dependency graph; no dismissal or
 forced override. Re-audit full and production scopes after any migration.
 
 ## Behavioral test batch and UI foundations
