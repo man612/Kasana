@@ -1445,3 +1445,69 @@ typecheck or targeted database E2E execution available. Verify candidate
 typecheck and named suites in exact cumulative required CI, not a rerun
 of the failing SHA. P006F remains f20-only evidence. No freeze changes,
 merge, deploy, data reset or paid resources.
+
+### FIN-28E-GREEN-PROVIDER-NEXT — retire server OAuth renewal and move queue fixture
+
+Exact #154 `28e045230881b8575266178fca6e8f764d6be5b5`: Actions
+47732149961 20/20 PASS, Docs 47732149952 PASS, typecheck
+146343872624 PASS, shard 4 146343872623 PASS (1105 passed, 25 skipped),
+including the repaired bank-logo projection and anonymous check.
+Neutral transfer suite is retained in the exact passing cumulative CI.
+
+Remove the provider-specific server reauthorize route, controller and
+Enable Banking renewal method. Initial connect/callback and worker sync
+remain active pending the mixed contracts below. Old consent renewal and
+same-session identity/UID-rotation expectations (five named old-only cases)
+are OWNER_SCOPE_REMOVED, not PASS; one OAuth recovery case is replaced by
+strengthened credential recovery on the remaining adapter. Retain CLOSED_SESSION revocation
+coverage on the remaining disconnect path, the distinct new-connection
+relink case, balance-history refresh (ordinary sync), and shared
+auth-failure recovery through the existing SimpleFIN credential-update
+test, extended to check auth-failure list and completed sync.
+Negative direct renewal route checks both modes, no Enable Banking
+outbound requests and no persisted mutation. Existing shared queue
+three-case suite uses existing SimpleFIN mock protocol instead of Enable
+Banking (balance-only request distinct from actual sync); keep all original
+queue timing/status/failure/retrigger assertions. No new provider
+registration, Lunch Flow activation, or fake references.
+
+Newly confirmed blocker to full registry removal: general
+transactions/reconciliation/reconciliation.e2e.ts (1399 lines) uses
+Enable Banking for ordinary remove/merge/restore, tracker/group/subscription
+links, refund/portfolio rejection, cross-user isolation, relink,
+base-currency recalc and stuck-pending. Shared production
+reconciliation/merge-transactions.ts and stuck-pending.ts import the
+provider metadata module at the starting SHA; move stored pending status
+predicates, their SQL twin, and the local keep-as-booked SQL to the shared
+metadata utility without changing the ledger policy or query scopes.
+The shared merge and stuck-pending services now no longer import the
+provider module. Add neutral pending/hold predicate cases. Move 23
+provider-independent reconciliation HTTP cases to a normalized ledger
+fixture (real authenticated profile, real account and transaction service,
+EUR, exact Money, synthetic connection, no OAuth or bank client).
+Preserve every original test name and assertion; the protocol-specific
+resync/relink, bank check and cross-user stuck-pending cases still use
+the existing provider fixture. notify-stuck-pending.e2e.ts also uses its
+callback. These are not safe to delete wholesale. Remaining
+provider-specific direct connect/callback, registry, worker, config
+and packages remain open. Source search API returned incomplete zero
+results; exact tree and targeted files verified, not exhaustive grep.
+No dependency/lock change: Polygon runtime guard and existing dependency
+parent compatibility remain untouched. No CI gate changes.
+
+P007F Library libfile_d6f00882c2d8819190c6d7aa458e2472 exact f20
+`f20dc998137a6400e39da73adaf81a3df8ea141e` only: separate empty
+PostgreSQL (0 tables), 175 migrations, real CSV worker queued/running/
+completed, 2 distinct stored IDR rows 1234 and 5678 cents, matching
+journal and receipt IDs, exact balance 100050 -> 93138 -> 100050 cents.
+Foreign-owner undo HTTP 200 deleted zero; owner's undo deleted exact two
+receipt IDs, removed journal/effects, unrelated control account remained
+4775 cents. First attempt hit a leftover P003F worker on shared local Redis
+and no imported rows/journal; corrected with dedicated isolated Redis
+and synthetic owner. Not above-cap asynchronous undo, live-lock #153,
+rollback/concurrency, UI wizard, or post-f20 proof. No backup/restore
+deliverable. No merge, deploy, reset or cost.
+
+Local git access still fails DNS; candidate typecheck/Knip/E2E await
+exact cumulative CI. This batch is a partial source disconnect, not full
+Enable Banking retirement.

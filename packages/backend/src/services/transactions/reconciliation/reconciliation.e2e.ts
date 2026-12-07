@@ -6,14 +6,18 @@ import {
   SUBSCRIPTION_FREQUENCIES,
   SUBSCRIPTION_PERIOD_STATUSES,
   TRANSACTION_TRASH_RETENTION_DAYS,
+  TRANSACTION_TRANSFER_NATURE,
   TRANSACTION_TYPES,
   TransactionModel,
 } from '@bt/shared/types';
-import { NONEXISTENT_ID } from '@common/lib/record-id-helpers';
+import { NONEXISTENT_ID, generateRandomRecordId } from '@common/lib/record-id-helpers';
+import { Money } from '@common/types/money';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { transactionsTrashPurgeCron } from '@root/crons/transactions-trash-purge';
+import { createTransaction } from '@services/transactions/create-transaction';
 import * as helpers from '@tests/helpers';
 import { useSelfHost } from '@tests/helpers/self-host';
+import { seedSyntheticBankAccount, seedSyntheticBankConnection } from '@tests/helpers/synthetic-bank';
 import {
   FixedTransaction,
   MOCK_IDENTIFICATION_HASH_1,
@@ -119,6 +123,66 @@ async function setupEnableBanking({
   const byAmount = ({ amount }: { amount: number }) => txs.find((tx) => tx.amount === amount)!;
 
   return { connectionId, accountId, accountIds: syncedAccounts.map((a) => a.id as RecordId), byAmount };
+}
+
+type StoredReconciliationFixture = {
+  amount: string;
+  isExpense: boolean;
+  bookingDate?: string;
+  transactionDate?: string;
+  status?: string;
+};
+
+/** Seed normalized rows through the real ledger service, not OAuth or a bank client. */
+async function setupStoredRows({
+  transactions,
+  accountCount = 1,
+}: {
+  transactions: StoredReconciliationFixture[];
+  accountCount?: number;
+}) {
+  const owner = await helpers.getUserInfo({ raw: true });
+  await helpers.addUserCurrencies({ currencyCodes: ['EUR'], raw: true });
+  const connection = await seedSyntheticBankConnection({ userId: owner.id });
+  const accountIds: RecordId[] = [];
+  const rowsByAccount: Array<Awaited<ReturnType<typeof createTransaction>>[0][]> = [];
+
+  for (let index = 0; index < accountCount; index++) {
+    const accountId = await seedSyntheticBankAccount({
+      userId: owner.id,
+      connectionId: connection.id,
+      currencyCode: 'EUR',
+    });
+    accountIds.push(accountId);
+    const rows: Awaited<ReturnType<typeof createTransaction>>[0][] = [];
+    for (const tx of transactions) {
+      const day = tx.bookingDate ?? tx.transactionDate;
+      if (!day) throw new Error('Expected a normalized transaction date');
+      const [row] = await createTransaction({
+        userId: owner.id,
+        accountId,
+        accountType: ACCOUNT_TYPES.monobank,
+        categoryId: owner.defaultCategoryId,
+        amount: Money.fromDecimal(tx.amount),
+        transactionType: tx.isExpense ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+        time: new Date(`${day}T00:00:00.000Z`),
+        note: 'Synthetic reconciliable row',
+        originalId: generateRandomRecordId(),
+        externalData: { rawTransaction: { status: tx.status ?? 'BOOK' } },
+      });
+      rows.push(row);
+    }
+    rowsByAccount.push(rows);
+  }
+
+  const byAmount = ({ amount }: { amount: number }) => {
+    const row = rowsByAccount[0]?.find((tx) => tx.amount.toNumber() === amount);
+    if (!row) throw new Error(`No normalized fixture with amount ${amount}`);
+    return row;
+  };
+
+  return { accountId: accountIds[0]!, accountIds, byAmount };
 }
 
 const trackerTxIds = async ({ trackerId }: { trackerId: RecordId }) =>
@@ -239,7 +303,7 @@ describe('Transactions reconciliation', () => {
 
     it('detaches tracker, group and subscription links, and restore does not bring them back', async () => {
       const fixed = [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '20.00' })];
-      const { byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { byAmount } = await setupStoredRows({ transactions: fixed });
       const target = byAmount({ amount: 10 });
 
       const trackerId = await createTracker({ name: 'Trip', transactionIds: [target.id] });
@@ -263,7 +327,7 @@ describe('Transactions reconciliation', () => {
         booked({ ref: 'r2', amount: '40.00' }),
         { ...booked({ ref: 'r3', amount: '5.00' }), isExpense: false },
       ];
-      const { accountId, byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { accountId, byAmount } = await setupStoredRows({ transactions: fixed });
 
       const systemAccount = await helpers.createAccount({ raw: true });
       const [systemTx] = await helpers.createTransaction({
@@ -301,7 +365,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('rejects a refund whose original is in the Trash', async () => {
-      const { byAmount } = await setupEnableBanking({
+      const { byAmount } = await setupStoredRows({
         transactions: [{ ...booked({ ref: 'r1', amount: '5.00' }), isExpense: false }],
       });
       const systemAccount = await helpers.createAccount({ raw: true });
@@ -325,7 +389,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('rejects a row linked to a portfolio', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
+      const { byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
       const portfolio = await helpers.createPortfolio({
         payload: helpers.buildPortfolioPayload({ name: 'Broker' }),
         raw: true,
@@ -342,7 +406,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('clears the subscription period the removed row paid', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
+      const { byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
       const removed = byAmount({ amount: 10 });
       const subscriptionId = await createSubscription({
         name: 'Gym',
@@ -359,7 +423,7 @@ describe('Transactions reconciliation', () => {
 
     it('returns 404 for an already removed row and leaves history unchanged', async () => {
       const fixed = [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '11.00' })];
-      const { accountId, byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { accountId, byAmount } = await setupStoredRows({ transactions: fixed });
       const [removed, live] = [byAmount({ amount: 10 }), byAmount({ amount: 11 })];
       await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
       const historyBefore = await historyEvents();
@@ -385,7 +449,7 @@ describe('Transactions reconciliation', () => {
         booked({ ref: 'r2', amount: '11.00' }),
         booked({ ref: 'r3', amount: '12.00' }),
       ];
-      const { accountId, byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { accountId, byAmount } = await setupStoredRows({ transactions: fixed });
       const [survivor, a, b] = [byAmount({ amount: 10 }), byAmount({ amount: 11 }), byAmount({ amount: 12 })];
 
       const result = await helpers.reconciliationMerge({
@@ -410,7 +474,7 @@ describe('Transactions reconciliation', () => {
         booked({ ref: 'r2', amount: '11.00' }),
         booked({ ref: 'r3', amount: '12.00' }),
       ];
-      const { byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { byAmount } = await setupStoredRows({ transactions: fixed });
       const [survivor, removed, other] = [byAmount({ amount: 10 }), byAmount({ amount: 11 }), byAmount({ amount: 12 })];
 
       const trackerId = await createTracker({ name: 'Trip', transactionIds: [removed.id] });
@@ -434,7 +498,7 @@ describe('Transactions reconciliation', () => {
         booked({ ref: 'r2', amount: '11.00' }),
         booked({ ref: 'r3', amount: '12.00' }),
       ];
-      const { byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { byAmount } = await setupStoredRows({ transactions: fixed });
       const [survivor, removed, other] = [byAmount({ amount: 10 }), byAmount({ amount: 11 }), byAmount({ amount: 12 })];
 
       const trackerId = await createTracker({ name: 'Trip', transactionIds: [survivor.id, removed.id] });
@@ -454,7 +518,7 @@ describe('Transactions reconciliation', () => {
 
     it('rejects merges whose links conflict', async () => {
       const fixed = Array.from({ length: 8 }, (_, i) => booked({ ref: `r${i + 1}`, amount: `${i + 1}0.00` }));
-      const { accountId, byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { accountId, byAmount } = await setupStoredRows({ transactions: fixed });
       const t = ({ n }: { n: number }) => byAmount({ amount: n * 10 }).id;
 
       await createTracker({ name: 'B1', transactionIds: [t({ n: 1 })] });
@@ -483,7 +547,7 @@ describe('Transactions reconciliation', () => {
         booked({ ref: 'r2', amount: '11.00' }),
         booked({ ref: 'r3', amount: '12.00' }),
       ];
-      const { byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { byAmount } = await setupStoredRows({ transactions: fixed });
       const [survivor, a, b] = [byAmount({ amount: 10 }), byAmount({ amount: 11 }), byAmount({ amount: 12 })];
       const trackerA = await createTracker({ name: 'A', transactionIds: [a.id] });
       const trackerB = await createTracker({ name: 'B', transactionIds: [b.id] });
@@ -500,7 +564,7 @@ describe('Transactions reconciliation', () => {
 
     it('moves an active subscription link onto a survivor that was unlinked from that subscription', async () => {
       const fixed = [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '11.00' })];
-      const { byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { byAmount } = await setupStoredRows({ transactions: fixed });
       const [survivor, removed] = [byAmount({ amount: 10 }), byAmount({ amount: 11 })];
       const subscriptionId = await createSubscription({ name: 'Gym', transactionIds: [survivor.id, removed.id] });
       await helpers.unlinkTransactionsFromSubscription({
@@ -520,7 +584,7 @@ describe('Transactions reconciliation', () => {
 
     it('moves the subscription period a removed row paid onto the survivor', async () => {
       const fixed = [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '11.00' })];
-      const { byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { byAmount } = await setupStoredRows({ transactions: fixed });
       const [survivor, removed] = [byAmount({ amount: 10 }), byAmount({ amount: 11 })];
       const subscriptionId = await createSubscription({
         name: 'Gym',
@@ -540,7 +604,7 @@ describe('Transactions reconciliation', () => {
 
     it('rejects a merge when the survivor and a removed row pay different periods', async () => {
       const fixed = [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '11.00' })];
-      const { byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { byAmount } = await setupStoredRows({ transactions: fixed });
       const [survivor, removed] = [byAmount({ amount: 10 }), byAmount({ amount: 11 })];
       const subscriptionId = await createSubscription({
         name: 'Gym',
@@ -561,7 +625,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('rejects a pending survivor when a removed row is settled', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: STUCK_FIXTURES });
+      const { byAmount } = await setupStoredRows({ transactions: STUCK_FIXTURES });
       const [pendingTx, bookedTx] = [byAmount({ amount: 12 }), byAmount({ amount: 12.5 })];
       const transactionIds = [pendingTx.id, bookedTx.id];
 
@@ -572,9 +636,9 @@ describe('Transactions reconciliation', () => {
     it('rejects an invalid selection', async () => {
       const overCap = RECONCILIATION_MERGE_MAX + 1;
       const fixed = Array.from({ length: overCap }, (_, i) => booked({ ref: `r${i + 1}`, amount: `${10 + i}.00` }));
-      const { byAmount, accountIds } = await setupEnableBanking({
+      const { byAmount, accountIds } = await setupStoredRows({
         transactions: fixed,
-        accountExternalIds: [MOCK_IDENTIFICATION_HASH_1, MOCK_IDENTIFICATION_HASH_2],
+        accountCount: 2,
       });
       const [a, b] = [byAmount({ amount: 10 }), byAmount({ amount: 11 })];
       const [otherAccountTx] = await helpers.getTransactions({ accountIds: [accountIds[1]!], raw: true });
@@ -601,7 +665,7 @@ describe('Transactions reconciliation', () => {
         booked({ ref: 'r2', amount: '11.00' }),
         booked({ ref: 'r3', amount: '12.00' }),
       ];
-      const { accountId, byAmount } = await setupEnableBanking({ transactions: fixed });
+      const { accountId, byAmount } = await setupStoredRows({ transactions: fixed });
       const [a, b, c] = [byAmount({ amount: 10 }), byAmount({ amount: 11 }), byAmount({ amount: 12 })];
       const balance = async () => (await helpers.getAccount({ id: accountId, raw: true })).currentBalance;
       const balanceBefore = await balance();
@@ -620,7 +684,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('restores a removed row after its account is unlinked from the bank', async () => {
-      const { accountId, byAmount } = await setupEnableBanking({
+      const { accountId, byAmount } = await setupStoredRows({
         transactions: [booked({ ref: 'r1', amount: '10.00' }), booked({ ref: 'r2', amount: '20.00' })],
       });
       const removed = byAmount({ amount: 10 });
@@ -676,7 +740,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('restores a removed row with its payee merged and its category replaced while it was removed', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
+      const { byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
       const removed = byAmount({ amount: 10 });
       const sourcePayee = await helpers.createPayee({ payload: { name: 'Old Payee' }, raw: true });
       const targetPayee = await helpers.createPayee({ payload: { name: 'New Payee' }, raw: true });
@@ -704,7 +768,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('restores a row removed before a base-currency change with ref values in the new base currency', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
+      const { byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
       const removed = byAmount({ amount: 10 });
       expect(removed.refCurrencyCode).not.toBe('EUR');
       await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
@@ -719,7 +783,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('rejects rows that are not removed and an empty payload', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
+      const { byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
 
       expect((await helpers.reconciliationRestore({ transactionIds: [byAmount({ amount: 10 }).id] })).statusCode).toBe(
         404,
@@ -734,7 +798,7 @@ describe('Transactions reconciliation', () => {
     });
 
     it('records a plain removal', async () => {
-      const { byAmount } = await setupEnableBanking({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
+      const { byAmount } = await setupStoredRows({ transactions: [booked({ ref: 'r1', amount: '10.00' })] });
       await helpers.reconciliationRemove({ transactionIds: [byAmount({ amount: 10 }).id], raw: true });
 
       const [event] = await helpers.getReconciliationHistory({ raw: true });
@@ -791,7 +855,7 @@ describe('Transactions reconciliation', () => {
 
     it('keeps removed rows out of the Trash and away from its purge', async () => {
       const fixture = booked({ ref: 'trash-1', amount: '14.00' });
-      const { accountId, byAmount } = await setupEnableBanking({ transactions: [fixture] });
+      const { accountId, byAmount } = await setupStoredRows({ transactions: [fixture] });
       const removed = byAmount({ amount: 14 });
       await helpers.reconciliationRemove({ transactionIds: [removed.id], raw: true });
 

@@ -1,11 +1,16 @@
 import { ACCOUNT_STATUSES, BANK_PROVIDER_TYPE, DEACTIVATION_REASON } from '@bt/shared/types';
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 import { redisClient } from '@root/redis-client';
 import { buildLockKey } from '@services/currencies/base-currency-lock';
 import * as helpers from '@tests/helpers';
 import { useSelfHost } from '@tests/helpers/self-host';
-import { MOCK_IDENTIFICATION_HASH_1, getMockedTransactions } from '@tests/mocks/enablebanking/data';
 import { MONOBANK_URLS_MOCK, VALID_MONOBANK_TOKEN, getMonobankTransactionsMock } from '@tests/mocks/monobank/mock-api';
+import {
+  SIMPLEFIN_ACCOUNT_1,
+  getMockedSimplefinAccountSet,
+  getMockedSimplefinTransactions,
+} from '@tests/mocks/simplefin/data';
+import { SIMPLEFIN_ACCOUNTS_URL, VALID_SIMPLEFIN_SETUP_TOKEN } from '@tests/mocks/simplefin/mock-api';
 import { HttpResponse, http } from 'msw';
 
 import { REDIS_KEYS, SyncStatus } from './sync-status-tracker';
@@ -31,40 +36,19 @@ async function deactivateConnection({
   });
 }
 
-const EB_TRANSACTIONS_URL = 'https://api.enablebanking.com/accounts/:accountId/transactions';
-
-/** Create an Enable Banking connection that has completed its OAuth flow. */
-async function authorizeConnection(): Promise<string> {
-  const connectResult = await helpers.bankDataProviders.connectProvider({
-    providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-    credentials: helpers.enablebanking.mockCredentials(),
+async function connectQueueFixture(): Promise<string> {
+  const { connectionId } = await helpers.bankDataProviders.connectProvider({
+    providerType: BANK_PROVIDER_TYPE.SIMPLEFIN,
+    credentials: { setupToken: VALID_SIMPLEFIN_SETUP_TOKEN },
     raw: true,
   });
-
-  const state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-  await helpers.makeRequest({
-    method: 'post',
-    url: '/bank-data-providers/enablebanking/oauth-callback',
-    payload: {
-      connectionId: connectResult.connectionId,
-      code: helpers.enablebanking.mockAuthCode,
-      state,
-    },
-  });
-
-  await helpers.bankDataProviders.listExternalAccounts({
-    connectionId: connectResult.connectionId,
-    raw: true,
-  });
-
-  return connectResult.connectionId;
+  return connectionId;
 }
 
 function connectAccount({ connectionId, waitForSync }: { connectionId: string; waitForSync: boolean }) {
   return helpers.bankDataProviders.connectSelectedAccounts({
     connectionId,
-    accountExternalIds: [MOCK_IDENTIFICATION_HASH_1],
+    accountExternalIds: [SIMPLEFIN_ACCOUNT_1],
     waitForSync,
   });
 }
@@ -789,18 +773,21 @@ describe('Sync Flow E2E', () => {
   });
 
   describe('Account sync queue', () => {
-    beforeEach(() => helpers.enablebanking.resetSessionCounter());
-
     it('connect responds before the initial sync finishes', async () => {
-      const connectionId = await authorizeConnection();
+      const connectionId = await connectQueueFixture();
 
+      const fixtureTransactions = getMockedSimplefinTransactions(3);
+      let firstWindow = true;
       global.mswMockServer.use(
-        http.get(EB_TRANSACTIONS_URL, async ({ params }) => {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-          return HttpResponse.json({
-            transactions: getMockedTransactions(params.accountId as string, 3),
-            continuation_key: null,
-          });
+        http.get(SIMPLEFIN_ACCOUNTS_URL, async ({ request }) => {
+          if (new URL(request.url).searchParams.has('balances-only')) {
+            return HttpResponse.json(getMockedSimplefinAccountSet());
+          }
+          if (firstWindow) {
+            firstWindow = false;
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
+          return HttpResponse.json(getMockedSimplefinAccountSet({ account1Transactions: fixtureTransactions }));
         }),
       );
 
@@ -827,16 +814,15 @@ describe('Sync Flow E2E', () => {
     });
 
     it('provider failure surfaces as FAILED account status', async () => {
-      const connectionId = await authorizeConnection();
+      const connectionId = await connectQueueFixture();
 
       global.mswMockServer.use(
-        http.get(
-          EB_TRANSACTIONS_URL,
-          () =>
-            new HttpResponse(JSON.stringify({ message: 'Upstream failure' }), {
-              status: 500,
-            }),
-        ),
+        http.get(SIMPLEFIN_ACCOUNTS_URL, ({ request }) => {
+          if (new URL(request.url).searchParams.has('balances-only')) {
+            return HttpResponse.json(getMockedSimplefinAccountSet());
+          }
+          return new HttpResponse(null, { status: 500 });
+        }),
       );
 
       const result = await connectAccount({ connectionId, waitForSync: false });
@@ -854,7 +840,7 @@ describe('Sync Flow E2E', () => {
     });
 
     it('re-triggering a running sync is a no-op', async () => {
-      const connectionId = await authorizeConnection();
+      const connectionId = await connectQueueFixture();
       const result = await connectAccount({ connectionId, waitForSync: true });
       const accountId = result.body.response.syncedAccounts[0]!.id;
 

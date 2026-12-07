@@ -8,7 +8,6 @@ import listActiveSyncJobs from '@controllers/bank-data-providers/connections/lis
 import listExternalAccounts from '@controllers/bank-data-providers/connections/list-external-accounts';
 import listUserConnections from '@controllers/bank-data-providers/connections/list-user-connections';
 import loadTransactionsForPeriod from '@controllers/bank-data-providers/connections/load-transactions-for-period';
-import reauthorizeConnection from '@controllers/bank-data-providers/connections/reauthorize-connection';
 import reconcileDuplicatesForAccount from '@controllers/bank-data-providers/connections/reconcile-duplicates-for-account';
 import syncConnection from '@controllers/bank-data-providers/connections/sync-connection';
 import syncTransactionsForAccount from '@controllers/bank-data-providers/connections/sync-transactions-for-account';
@@ -50,14 +49,6 @@ router.delete(
   checkBaseCurrencyLock,
   attachPsuContext,
   disconnectProvider,
-);
-router.post(
-  '/connections/:connectionId/reauthorize',
-  requireFeature(FEATURES.bank_providers),
-  blockDemoUsers,
-  checkBaseCurrencyLock,
-  attachPsuContext,
-  reauthorizeConnection,
 );
 router.patch(
   '/connections/:connectionId',

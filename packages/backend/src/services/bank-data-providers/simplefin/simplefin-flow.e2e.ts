@@ -889,6 +889,9 @@ describe('SimpleFIN Data Provider E2E', () => {
 
       const deactivated = await helpers.bankDataProviders.getConnectionDetails({ connectionId, raw: true });
       expect(deactivated.connection.isActive).toBe(false);
+      expect(deactivated.connection.deactivationReason).toBe(DEACTIVATION_REASON.AUTH_FAILURE);
+      const inactiveStatus = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
+      expect(inactiveStatus.connectionsNeedingReauth.some((c) => c.connectionId === connectionId)).toBe(true);
 
       // Restore the bridge and re-submit a fresh setup token.
       global.mswMockServer.use(getSimplefinAccountsMock({ response: getMockedSimplefinAccountSet() }));
@@ -901,6 +904,10 @@ describe('SimpleFIN Data Provider E2E', () => {
       const reactivated = await helpers.bankDataProviders.getConnectionDetails({ connectionId, raw: true });
       expect(reactivated.connection.isActive).toBe(true);
       expect(reactivated.connection.deactivationReason).toBeNull();
+      await helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId, raw: true });
+      await waitForCompletedSync({ accountId });
+      const status = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
+      expect(status.connectionsNeedingReauth.some((c) => c.connectionId === connectionId)).toBe(false);
     });
 
     it('rejects the refresh and leaves the connection inactive when the bridge returns gen.auth on a 200', async () => {

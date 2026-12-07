@@ -1207,100 +1207,9 @@ describe('Enable Banking Data Provider E2E', () => {
     });
   });
 
-  describe('Reauthorization flow', () => {
-    it('should allow reauthorization of an existing connection', async () => {
-      const connectResult = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-        credentials: helpers.enablebanking.mockCredentials(),
-        raw: true,
-      });
-
-      const state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-
-      // Reauthorize
-      const reauthorizeResult = (await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/reauthorize`,
-        raw: true,
-      })) as { authUrl: string; message: string };
-
-      expect(reauthorizeResult.authUrl).toBeDefined();
-      expect(reauthorizeResult.authUrl).toContain('https://');
-
-      // Connection should be inactive again
-      const { connection } = await helpers.bankDataProviders.getConnectionDetails({
-        connectionId: connectResult.connectionId,
-        raw: true,
-      });
-
-      expect(connection.isActive).toBe(false);
-    });
-
-    it('should complete reauthorization flow', async () => {
-      const connectResult = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-        credentials: helpers.enablebanking.mockCredentials(),
-        raw: true,
-      });
-
-      let state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-
-      // Reauthorize
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/reauthorize`,
-      });
-
-      // Complete OAuth again with new state
-      state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-      await helpers.bankDataProviders.waitForAccountsSyncToSettle();
-
-      // Connection should be active again
-      const { connection } = await helpers.bankDataProviders.getConnectionDetails({
-        connectionId: connectResult.connectionId,
-        raw: true,
-      });
-
-      expect(connection.isActive).toBe(true);
-    });
-
-    it('should succeed when upstream deleteSession reports CLOSED_SESSION', async () => {
-      // Reauthorize calls DELETE /sessions/:id on the old session before
-      // starting a new OAuth flow. If the session is already gone (user
-      // disconnected from the bank's side, natural expiry, etc.), Enable
-      // Banking responds with HTTP 400 + `error: "CLOSED_SESSION"`. That's
-      // the same end-state we wanted, so reauthorize must keep going rather
-      // than fail the request and noise up Sentry.
+  describe('Disconnect and link to a new session', () => {
+    it('disconnects when upstream deleteSession reports CLOSED_SESSION', async () => {
+      // The remaining disconnect path revokes the existing upstream session.
       const connectResult = await helpers.bankDataProviders.connectProvider({
         providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
         credentials: helpers.enablebanking.mockCredentials(),
@@ -1318,8 +1227,10 @@ describe('Enable Banking Data Provider E2E', () => {
         },
       });
 
+      let revocations = 0;
       global.mswMockServer.use(
         http.delete('https://api.enablebanking.com/sessions/:sessionId', () => {
+          revocations++;
           return new HttpResponse(
             JSON.stringify({
               code: 400,
@@ -1332,136 +1243,12 @@ describe('Enable Banking Data Provider E2E', () => {
         }),
       );
 
-      const reauthorizeResult = (await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/reauthorize`,
-        raw: true,
-      })) as { authUrl: string };
-
-      expect(reauthorizeResult.authUrl).toBeDefined();
-      expect(reauthorizeResult.authUrl).toContain('https://');
-
-      const { connection } = await helpers.bankDataProviders.getConnectionDetails({
+      const result = await helpers.bankDataProviders.disconnectProvider({
         connectionId: connectResult.connectionId,
-        raw: true,
       });
-      expect(connection.isActive).toBe(false);
-    });
-  });
-
-  describe('Reauthorization with stable externalId', () => {
-    it('should maintain stable externalId after reconnection (identification_hash is stable)', async () => {
-      // Step 1: Create initial connection and connect accounts
-      const connectResult = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-        credentials: helpers.enablebanking.mockCredentials(),
-        raw: true,
-      });
-
-      let state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      // Complete initial OAuth
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-
-      // Connect accounts
-      const { syncedAccounts: initialAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId: connectResult.connectionId,
-        accountExternalIds: [MOCK_IDENTIFICATION_HASH_1, MOCK_IDENTIFICATION_HASH_2],
-        raw: true,
-      });
-
-      // Verify initial externalIds (based on identification_hash, stable across sessions)
-      expect(initialAccounts.length).toBe(2);
-      const account1Id = initialAccounts.find((a) => a.externalId === MOCK_IDENTIFICATION_HASH_1)?.id;
-      const account2Id = initialAccounts.find((a) => a.externalId === MOCK_IDENTIFICATION_HASH_2)?.id;
-      expect(account1Id).toBeDefined();
-      expect(account2Id).toBeDefined();
-
-      // Verify accounts have externalIds based on identification_hash
-      const account1Before = await helpers.getAccount({
-        id: account1Id!,
-        raw: true,
-      });
-      const account2Before = await helpers.getAccount({
-        id: account2Id!,
-        raw: true,
-      });
-      expect(account1Before.externalId).toBe(MOCK_IDENTIFICATION_HASH_1);
-      expect(account2Before.externalId).toBe(MOCK_IDENTIFICATION_HASH_2);
-
-      // Step 2: Reauthorize connection
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/reauthorize`,
-      });
-
-      // Step 3: Complete OAuth again (mock returns different UIDs but same identification_hash)
-      state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-      await helpers.bankDataProviders.waitForAccountsSyncToSettle();
-
-      // Step 4: Verify externalIds remain STABLE (identification_hash doesn't change)
-      const account1After = await helpers.getAccount({
-        id: account1Id!,
-        raw: true,
-      });
-      const account2After = await helpers.getAccount({
-        id: account2Id!,
-        raw: true,
-      });
-
-      // externalId should be the same since identification_hash is stable across sessions
-      expect(account1After.externalId).toBe(MOCK_IDENTIFICATION_HASH_1);
-      expect(account2After.externalId).toBe(MOCK_IDENTIFICATION_HASH_2);
-
-      // The account IDs should remain the same (same database records)
-      expect(account1After.id).toBe(account1Id);
-      expect(account2After.id).toBe(account2Id);
-
-      // Step 5: Verify that listing external accounts returns same identification_hash values
-      const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-        connectionId: connectResult.connectionId,
-        raw: true,
-      });
-
-      const expectedHashes = [MOCK_IDENTIFICATION_HASH_1, MOCK_IDENTIFICATION_HASH_2];
-      // Filter to only the accounts we connected
-      const connectedAccounts = externalAccounts.filter((acc: { externalId: string }) =>
-        expectedHashes.includes(acc.externalId),
-      );
-      expect(connectedAccounts.length).toBe(2);
-
-      // Step 6: Verify connection details show correct accounts
-      const { connection } = await helpers.bankDataProviders.getConnectionDetails({
-        connectionId: connectResult.connectionId,
-        raw: true,
-      });
-
-      expect(connection.isActive).toBe(true);
-      expect(connection.accounts.length).toBe(2);
-
-      // Accounts in connection should have stable externalIds
-      const connAccount1 = connection.accounts.find((a: { id: string }) => a.id === account1Id);
-      const connAccount2 = connection.accounts.find((a: { id: string }) => a.id === account2Id);
-      expect(connAccount1?.externalId).toBe(MOCK_IDENTIFICATION_HASH_1);
-      expect(connAccount2?.externalId).toBe(MOCK_IDENTIFICATION_HASH_2);
+      expect(result.statusCode).toBe(200);
+      expect(await BankDataProviderConnections.findByPk(connectResult.connectionId)).toBeNull();
+      expect(revocations).toBe(1);
     });
 
     it('syncs an account re-linked to a new connection through the new session', async () => {
@@ -1506,154 +1293,6 @@ describe('Enable Banking Data Provider E2E', () => {
       expect(second.accountId).toBe(first.accountId);
       const { accounts } = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
       expect(accounts.find((a) => a.accountId === second.accountId)?.status).toBe(SyncStatus.COMPLETED);
-    });
-
-    it('should allow transaction sync after reconnection (externalId stable)', async () => {
-      // Create connection and connect an account
-      const connectResult = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-        credentials: helpers.enablebanking.mockCredentials(),
-        raw: true,
-      });
-
-      let state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-
-      // Connect one account
-      const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId: connectResult.connectionId,
-        accountExternalIds: [MOCK_IDENTIFICATION_HASH_1],
-        raw: true,
-      });
-
-      const accountId = syncedAccounts[0]!.id;
-
-      // Get transaction count before reconnection
-      const transactionsBefore = await helpers.getTransactions({
-        accountIds: [accountId],
-        raw: true,
-      });
-      const txCountBefore = transactionsBefore.length;
-
-      // Reauthorize
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/reauthorize`,
-      });
-
-      // Complete OAuth with new session
-      state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-      await helpers.bankDataProviders.waitForAccountsSyncToSettle();
-
-      // Verify account externalId remains stable (identification_hash doesn't change)
-      const accountAfterReconnect = await helpers.getAccount({
-        id: accountId,
-        raw: true,
-      });
-      expect(accountAfterReconnect.externalId).toBe(MOCK_IDENTIFICATION_HASH_1);
-
-      // Trigger transaction sync - this should work with stable externalId
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/sync-transactions`,
-        payload: {
-          accountId,
-        },
-        raw: true,
-      });
-
-      // Verify transactions were synced (count should be same or more)
-      const transactionsAfter = await helpers.getTransactions({
-        accountIds: [accountId],
-        raw: true,
-      });
-
-      // Should have at least as many transactions as before (sync doesn't duplicate)
-      expect(transactionsAfter.length).toBeGreaterThanOrEqual(txCountBefore);
-    });
-
-    it('should preserve all account data after reconnection (including stable externalId)', async () => {
-      const connectResult = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.ENABLE_BANKING,
-        credentials: helpers.enablebanking.mockCredentials(),
-        raw: true,
-      });
-
-      let state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-
-      const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId: connectResult.connectionId,
-        accountExternalIds: [MOCK_IDENTIFICATION_HASH_1],
-        raw: true,
-      });
-
-      const accountId = syncedAccounts[0]!.id;
-      const accountBefore = await helpers.getAccount({
-        id: accountId,
-        raw: true,
-      });
-
-      // Reauthorize and complete OAuth
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/reauthorize`,
-      });
-
-      state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-      await helpers.bankDataProviders.waitForAccountsSyncToSettle();
-
-      const accountAfter = await helpers.getAccount({
-        id: accountId,
-        raw: true,
-      });
-
-      // All data should be preserved including externalId (based on stable identification_hash)
-      expect(accountAfter.id).toBe(accountBefore.id);
-      expect(accountAfter.name).toBe(accountBefore.name);
-      expect(accountAfter.currencyCode).toBe(accountBefore.currencyCode);
-      expect(accountAfter.currentBalance).toBe(accountBefore.currentBalance);
-      expect(accountAfter.initialBalance).toBe(accountBefore.initialBalance);
-      expect(accountAfter.externalId).toBe(accountBefore.externalId);
-      expect(accountAfter.externalId).toBe(MOCK_IDENTIFICATION_HASH_1);
     });
   });
 
@@ -1767,7 +1406,7 @@ describe('Enable Banking Data Provider E2E', () => {
         raw: true,
       });
 
-      let state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
+      const state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
 
       await helpers.makeRequest({
         method: 'post',
@@ -1796,26 +1435,7 @@ describe('Enable Banking Data Provider E2E', () => {
       );
       const balanceCountBefore = accountBalancesBefore.length;
 
-      // Reauthorize and complete OAuth (simulating account refresh)
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectResult.connectionId}/reauthorize`,
-      });
-
-      state = await helpers.enablebanking.getConnectionState(connectResult.connectionId);
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId: connectResult.connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state,
-        },
-      });
-      await helpers.bankDataProviders.waitForAccountsSyncToSettle();
-
-      // Trigger a sync to update balance from bank after reauthorization
+      // Trigger a sync to update balance from bank after initial sync
       await helpers.makeRequest({
         method: 'post',
         url: `/bank-data-providers/connections/${connectResult.connectionId}/sync-transactions`,
@@ -1825,7 +1445,7 @@ describe('Enable Banking Data Provider E2E', () => {
         raw: true,
       });
 
-      // Get balance history after reauthorization and sync
+      // Get balance history after refresh
       const balanceHistoryAfter = await helpers.getBalanceHistory({
         raw: true,
       });
@@ -2754,83 +2374,6 @@ describe('Enable Banking Data Provider E2E', () => {
       // OAuth callback clears the field to null on success; the contract is
       // "not set to AUTH_FAILURE", not "field absent".
       expect(metadata.deactivationReason ?? null).toBeNull();
-    });
-
-    it('successful OAuth reconnect clears deactivationReason and removes connection from reauth list', async () => {
-      const { connectionId, accountId } = await setupActiveConnection();
-
-      // Trigger an auth failure via wrapped 400 to deactivate the connection
-      global.mswMockServer.use(
-        http.get('https://api.enablebanking.com/accounts/:accountId/transactions', () => {
-          return new HttpResponse(
-            JSON.stringify({
-              error: 'ASPSP_ERROR',
-              detail: {
-                message: 'Session expired',
-                error_data: { code: '403 FORBIDDEN' },
-              },
-            }),
-            { status: 400 },
-          );
-        }),
-      );
-
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectionId}/sync-transactions`,
-        payload: { accountId },
-      });
-
-      const inactive = await BankDataProviderConnections.findByPk(connectionId);
-      expect(inactive!.isActive).toBe(false);
-      expect((inactive!.metadata as { deactivationReason?: string }).deactivationReason).toBe(
-        DEACTIVATION_REASON.AUTH_FAILURE,
-      );
-
-      // Reauthorize → returns a new auth URL and keeps connection inactive until OAuth completes
-      await helpers.makeRequest({
-        method: 'post',
-        url: `/bank-data-providers/connections/${connectionId}/reauthorize`,
-      });
-
-      // The bank accepts the fresh session, so the sync queued by the callback succeeds.
-      global.mswMockServer.resetHandlers();
-
-      // Complete OAuth callback with fresh state
-      const newState = await helpers.enablebanking.getConnectionState(connectionId);
-      await helpers.makeRequest({
-        method: 'post',
-        url: '/bank-data-providers/enablebanking/oauth-callback',
-        payload: {
-          connectionId,
-          code: helpers.enablebanking.mockAuthCode,
-          state: newState,
-        },
-      });
-
-      await helpers.bankDataProviders.waitForAccountsSyncToSettle();
-      const { accounts } = await helpers.bankDataProviders.getAccountsSyncStatus({ raw: true });
-      expect(accounts.find((a) => a.accountId === accountId)?.status).toBe(SyncStatus.COMPLETED);
-
-      const reactivated = await BankDataProviderConnections.findByPk(connectionId);
-      expect(reactivated!.isActive).toBe(true);
-      const reactivatedMetadata = reactivated!.metadata as {
-        deactivationReason?: string | null;
-        consecutiveAuthFailures?: number;
-      };
-      expect(reactivatedMetadata.deactivationReason).toBeNull();
-      expect(reactivatedMetadata.consecutiveAuthFailures).toBe(0);
-
-      // And the connection no longer appears in connectionsNeedingReauth
-      const status = await helpers.makeRequest({
-        method: 'get',
-        url: '/bank-data-providers/sync/status',
-      });
-      expect(
-        status.body.response.connectionsNeedingReauth.some(
-          (c: { connectionId: string }) => c.connectionId === connectionId,
-        ),
-      ).toBe(false);
     });
   });
 

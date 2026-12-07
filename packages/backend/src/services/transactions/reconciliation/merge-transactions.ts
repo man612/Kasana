@@ -8,7 +8,7 @@ import TransactionGroupItems from '@models/transaction-group-items.model';
 import {
   hasSettledStatus,
   isPreBookingRow,
-} from '@services/bank-data-providers/enablebanking/utils/transaction-metadata';
+} from '@services/bank-data-providers/utils/stored-transaction-metadata';
 import { withTransaction } from '@services/common/with-transaction';
 import { Op } from 'sequelize';
 

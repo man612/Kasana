@@ -1,7 +1,7 @@
 import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 
-import { getCounterpartyIban, hasSettledStatus } from './stored-transaction-metadata';
+import { getCounterpartyIban, hasSettledStatus, isPreBookingRow } from './stored-transaction-metadata';
 
 describe('stored transaction metadata for shared transfer matching', () => {
   it('reads only the counterparty for each direction', () => {
@@ -24,5 +24,15 @@ describe('stored transaction metadata for shared transfer matching', () => {
     for (const status of ['PDNG', 'HOLD', 'CNCL', 'RJCT', 'SCHD', 'UNKNOWN', '', 0, false]) {
       expect(hasSettledStatus({ tx: { externalData: { rawTransaction: { status } } } })).toBe(false);
     }
+  });
+
+  it('recognizes exactly pending and hold stored statuses for reconciliation', () => {
+    for (const status of ['PDNG', 'HOLD']) {
+      expect(isPreBookingRow({ tx: { externalData: { rawTransaction: { status } } } })).toBe(true);
+    }
+    for (const status of ['BOOK', 'OTHR', 'CNCL', 'RJCT', 'SCHD', 'unknown', 0, null, undefined]) {
+      expect(isPreBookingRow({ tx: { externalData: { rawTransaction: { status } } } })).toBe(false);
+    }
+    expect(isPreBookingRow({ tx: { externalData: null } })).toBe(false);
   });
 });

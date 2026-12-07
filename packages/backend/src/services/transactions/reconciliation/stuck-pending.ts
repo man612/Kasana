@@ -13,12 +13,11 @@ import { type FindTransactionsOptions, findTransactions, updateTransactions } fr
 import type Transactions from '@models/transactions.model';
 import { serializeTransaction } from '@root/serializers/transactions.serializer';
 import { syncTransactionsForAccount } from '@services/bank-data-providers/connection/sync-transactions-for-account';
-import { TransactionStatus } from '@services/bank-data-providers/enablebanking/types';
 import {
   isPreBookingRow,
-  setRawTransactionStatus,
+  setStoredTransactionBooked,
   wherePreBookingStatus,
-} from '@services/bank-data-providers/enablebanking/utils/transaction-metadata';
+} from '@services/bank-data-providers/utils/stored-transaction-metadata';
 import { withTransaction } from '@services/common/with-transaction';
 import { addDays, differenceInCalendarDays, subDays } from 'date-fns';
 import { Op } from 'sequelize';
@@ -164,7 +163,7 @@ export const keepAsBooked = withTransaction(
 
     await updateTransactions({
       values: {
-        externalData: setRawTransactionStatus({ status: TransactionStatus.BOOK }),
+        externalData: setStoredTransactionBooked(),
       },
       where: { id: { [Op.in]: transactionIds } },
       planned: 'exclude',

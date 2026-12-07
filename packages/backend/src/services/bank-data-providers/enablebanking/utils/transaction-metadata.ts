@@ -5,7 +5,14 @@ import { hasSettledStatus } from '../../utils/stored-transaction-metadata';
 import { type EnableBankingTransaction, TransactionStatus } from '../types';
 import type { EditMergeSide } from './plan-edit-merge';
 
-export { type CounterpartyRow, getCounterpartyIban, hasSettledStatus } from '../../utils/stored-transaction-metadata';
+export {
+  type CounterpartyRow,
+  getCounterpartyIban,
+  hasSettledStatus,
+  isPreBookingRow,
+  isPreBookingStatus,
+  wherePreBookingStatus,
+} from '../../utils/stored-transaction-metadata';
 
 /**
  * The stored-row fields these helpers read, declared structurally so unit tests
@@ -96,15 +103,8 @@ export function parseBookingDay({ bookingDate }: { bookingDate: string }): Date 
   return Number.isNaN(parsed.getTime()) ? null : startOfDay(parsed);
 }
 
-/** Reserved money the ASPSP has not accounted yet. Both statuses turn into BOOK later. */
-const PRE_BOOKING_STATUSES = [TransactionStatus.PDNG, TransactionStatus.HOLD];
-
 /** The ASPSP abandoned a payment it had already reported. */
 const REVOKED_STATUSES = [TransactionStatus.CNCL, TransactionStatus.RJCT];
-
-export function isPreBookingStatus({ status }: { status: TransactionStatus | null }): boolean {
-  return status !== null && PRE_BOOKING_STATUSES.includes(status);
-}
 
 export function isRevokedStatus({ status }: { status: TransactionStatus | null }): boolean {
   return status !== null && REVOKED_STATUSES.includes(status);
@@ -113,21 +113,6 @@ export function isRevokedStatus({ status }: { status: TransactionStatus | null }
 /** Payloads that must never become a ledger row: abandoned, or not executed yet. */
 export function isNonLedgerStatus({ status }: { status: TransactionStatus | null }): boolean {
   return isRevokedStatus({ status }) || status === TransactionStatus.SCHD;
-}
-
-/** SQL twin of `isPreBookingStatus`, read off the stored raw payload. */
-export function wherePreBookingStatus() {
-  return Sequelize.where(Sequelize.literal(`"externalData"->'rawTransaction'->>'status'`), {
-    [Op.in]: PRE_BOOKING_STATUSES,
-  });
-}
-
-export function setRawTransactionStatus({ status }: { status: TransactionStatus }) {
-  return Sequelize.literal(`jsonb_set("externalData", '{rawTransaction,status}', '"${status}"')`);
-}
-
-export function isPreBookingRow({ tx }: { tx: StoredRow }): boolean {
-  return isPreBookingStatus({ status: getRawTransactionStatus({ externalData: tx.externalData }) });
 }
 
 /** A row a pending copy may be folded into. Pre-booking never qualifies, whatever else it carries. */

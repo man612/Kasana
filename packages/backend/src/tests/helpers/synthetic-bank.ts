@@ -47,15 +47,20 @@ export async function seedSyntheticBankAccount({
   userId,
   connectionId,
   iban,
+  currencyCode,
 }: {
   userId: number;
   connectionId: RecordId;
   iban?: string;
+  currencyCode?: string;
 }): Promise<RecordId> {
   const owner = await getUserInfo({ raw: true });
   if (owner.id !== userId) throw new Error('Synthetic bank account must be created in the owner session');
 
-  const account = await createAccount({ payload: buildAccountPayload({}), raw: true });
+  const account = await createAccount({
+    payload: buildAccountPayload(currencyCode === undefined ? {} : { currencyCode }),
+    raw: true,
+  });
   const [updated] = await Accounts.update(
     {
       type: ACCOUNT_TYPES.monobank,
