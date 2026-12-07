@@ -10,7 +10,7 @@ import { getUserSettings } from '@services/user-settings/get-user-settings';
 import { addDays, subDays } from 'date-fns';
 import { DatabaseError, Op, QueryTypes } from 'sequelize';
 
-import { getCounterpartyIban, hasSettledStatus } from '../enablebanking/utils/transaction-metadata';
+import { getCounterpartyIban, hasSettledStatus } from './stored-transaction-metadata';
 import { TRANSFER_DATE_WINDOW_DAYS, normalizeIban } from './transfer-matching';
 
 /** Walutomat rows must not auto-link here: that provider's own FX/IBAN matchers own them. */

@@ -1,9 +1,11 @@
-import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { startOfDay } from 'date-fns';
 import { Op, Sequelize } from 'sequelize';
 
+import { hasSettledStatus } from '../../utils/stored-transaction-metadata';
 import { type EnableBankingTransaction, TransactionStatus } from '../types';
 import type { EditMergeSide } from './plan-edit-merge';
+
+export { type CounterpartyRow, getCounterpartyIban, hasSettledStatus } from '../../utils/stored-transaction-metadata';
 
 /**
  * The stored-row fields these helpers read, declared structurally so unit tests
@@ -11,10 +13,6 @@ import type { EditMergeSide } from './plan-edit-merge';
  */
 interface StoredRow {
   externalData: Record<string, unknown> | null;
-}
-
-export interface CounterpartyRow extends StoredRow {
-  transactionType: TRANSACTION_TYPES;
 }
 
 /** Matches rows that carry no bank-assigned entry reference yet. */
@@ -98,14 +96,6 @@ export function parseBookingDay({ bookingDate }: { bookingDate: string }): Date 
   return Number.isNaN(parsed.getTime()) ? null : startOfDay(parsed);
 }
 
-export function getCounterpartyIban({ tx }: { tx: CounterpartyRow }): string | null {
-  const { externalData } = tx;
-  if (!externalData) return null;
-  const field = tx.transactionType === TRANSACTION_TYPES.expense ? 'creditorAccount' : 'debtorAccount';
-  const iban = externalData[field];
-  return typeof iban === 'string' && iban.length > 0 ? iban : null;
-}
-
 /** Reserved money the ASPSP has not accounted yet. Both statuses turn into BOOK later. */
 const PRE_BOOKING_STATUSES = [TransactionStatus.PDNG, TransactionStatus.HOLD];
 
@@ -138,16 +128,6 @@ export function setRawTransactionStatus({ status }: { status: TransactionStatus 
 
 export function isPreBookingRow({ tx }: { tx: StoredRow }): boolean {
   return isPreBookingStatus({ status: getRawTransactionStatus({ externalData: tx.externalData }) });
-}
-
-/**
- * Rows reconcile may keep as the survivor. A cancelled, rejected, scheduled or
- * held row must never be the one a real transaction is merged into and deleted
- * for. Null = no stored payload.
- */
-export function hasSettledStatus({ tx }: { tx: StoredRow }): boolean {
-  const status = getRawTransactionStatus({ externalData: tx.externalData });
-  return status === null || status === TransactionStatus.BOOK || status === TransactionStatus.OTHR;
 }
 
 /** A row a pending copy may be folded into. Pre-booking never qualifies, whatever else it carries. */

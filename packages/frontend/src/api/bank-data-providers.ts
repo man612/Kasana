@@ -145,11 +145,6 @@ export const disconnectProvider = async ({
   return response;
 };
 
-export const reauthorizeConnection = async (connectionId: string): Promise<{ authUrl: string; message: string }> => {
-  const response = await api.post(`/bank-data-providers/connections/${connectionId}/reauthorize`);
-  return response;
-};
-
 export const updateConnectionDetails = async (
   connectionId: string,
   details: { providerName?: string; credentials?: Record<string, unknown> },
@@ -235,20 +230,6 @@ export const loadTransactionsForPeriod = async (
     accountId,
     from,
     to,
-  });
-  return response;
-};
-
-// Remaining Enable Banking OAuth flow
-export const completeEnableBankingOAuth = async (
-  connectionId: string,
-  code: string,
-  state: string,
-): Promise<{ success: boolean; message: string }> => {
-  const response = await api.post('/bank-data-providers/enablebanking/oauth-callback', {
-    connectionId,
-    code,
-    state,
   });
   return response;
 };

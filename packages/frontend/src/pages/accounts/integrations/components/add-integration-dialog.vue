@@ -132,6 +132,7 @@ import {
   PROVIDER_DISPLAY_ORDER,
   REGION_FILTER_ALL,
   REGION_FILTER_GROUPS,
+  isSelectableBankProvider,
   providerMatchesRegionFilter,
 } from '@/common/const/bank-providers';
 import PlanRestricted from '@/components/billing/plan-restricted.vue';
@@ -179,16 +180,13 @@ const dialogTitle = computed(() => {
   return t('pages.integrations.addDialog.titleConnect', { provider: provider?.name || 'Provider' });
 });
 
-const canSelectProvider = (providerType: string) =>
-  providerType !== BANK_PROVIDER_TYPE.AKAHU && providerType !== BANK_PROVIDER_TYPE.ENABLE_BANKING;
-
 const sortedProviders = computed(() => {
   const orderIndex = (type: string) => {
     const index = PROVIDER_DISPLAY_ORDER.indexOf(type);
     return index === -1 ? PROVIDER_DISPLAY_ORDER.length : index;
   };
   return props.providers
-    .filter((provider) => canSelectProvider(provider.type))
+    .filter((provider) => isSelectableBankProvider(provider.type))
     .sort((a, b) => orderIndex(a.type) - orderIndex(b.type));
 });
 
@@ -230,7 +228,7 @@ const difficultyDotClass = (difficulty: DifficultyType) =>
   cn('size-1.5 rounded-full', DIFFICULTY_DOT_COLOR[difficulty]);
 
 const handleSelectProvider = (providerType: string) => {
-  if (!canSelectProvider(providerType)) return;
+  if (!isSelectableBankProvider(providerType)) return;
   selectedProviderType.value = providerType;
   currentStep.value = 'connect-provider';
   trackAnalyticsEvent({

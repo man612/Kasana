@@ -127,3 +127,7 @@ export const PROVIDER_DISPLAY_ORDER: readonly string[] = [
   BANK_PROVIDER_TYPE.MONOBANK,
   BANK_PROVIDER_TYPE.WALUTOMAT,
 ];
+
+// Only providers with a current setup entrypoint may be selected. Unknown or
+// retired API results must fail closed rather than indexing missing metadata.
+export const isSelectableBankProvider = (providerType: string): boolean => PROVIDER_DISPLAY_ORDER.includes(providerType);

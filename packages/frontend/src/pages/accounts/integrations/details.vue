@@ -205,9 +205,6 @@
                   )
             }}
           </p>
-          <UiButton variant="outline" size="sm" class="w-full @sm/connection:w-auto" @click="openReconnectDialog">
-            {{ $t('pages.integrations.details.connectionValidity.reconnectButton') }}
-          </UiButton>
         </div>
 
         <!-- Enable Banking is excluded: OAuth credentials can't be re-supplied inline. -->
@@ -323,13 +320,6 @@
       :is-saving="isSavingName"
       @save="handleSaveConnectionName"
     />
-
-    <!-- Reconnect Confirmation Dialog -->
-    <ReconnectConfirmationDialog
-      v-model:open="isReconnectDialogOpen"
-      :is-pending="isReconnectPending"
-      @confirm="handleReconnect"
-    />
   </PageWrapper>
 </template>
 
@@ -338,7 +328,6 @@ import {
   SyncStatus,
   disconnectProvider,
   getAvailableAccounts,
-  reauthorizeConnection,
   syncConnection,
   syncSelectedAccounts,
   updateConnectionDetails,
@@ -397,7 +386,6 @@ import ConnectionAccountsTable from './components/connection-accounts-table.vue'
 import DisconnectIntegrationDialog from './components/disconnect-integration-dialog.vue';
 import EditConnectionNameDialog from './components/edit-connection-name-dialog.vue';
 import IntegrationDetailsSkeleton from './components/integration-details-skeleton.vue';
-import ReconnectConfirmationDialog from './components/reconnect-confirmation-dialog.vue';
 import { buildProviderCredentials } from './utils/build-provider-credentials';
 
 const route = useRoute();
@@ -410,12 +398,9 @@ const connectionId = computed(() => String(route.params.connectionId));
 const isFetchAccountsDialogOpen = ref(false);
 const isDisconnectDialogOpen = ref(false);
 const isEditNameDialogOpen = ref(false);
-const isReconnectDialogOpen = ref(false);
 const isUpdateCredentialsDialogOpen = ref(false);
 const newApiKey = ref('');
 const newPrivateKey = ref('');
-
-const isReconnectPending = ref(false);
 
 const { format: formatDateLocale, formatDistanceToNow } = useDateLocale();
 const { formatAmountByCurrencyCode, formatBaseCurrency } = useFormatCurrency();
@@ -749,10 +734,6 @@ const openEditNameDialog = () => {
   isEditNameDialogOpen.value = true;
 };
 
-const openReconnectDialog = () => {
-  isReconnectDialogOpen.value = true;
-};
-
 const handleSaveConnectionName = (providerName: string) => {
   updateNameMutation({ connectionId: connectionId.value, providerName });
 };
@@ -767,24 +748,5 @@ const handleDisconnectConfirm = (removeAssociatedAccounts: boolean) => {
     connectionId: connectionId.value,
     removeAssociatedAccounts,
   });
-};
-
-const handleReconnect = async () => {
-  try {
-    isReconnectPending.value = true;
-    // Call reauthorization API
-    const response = await reauthorizeConnection(connectionId.value);
-
-    // Store connection ID for OAuth callback
-    localStorage.setItem('pendingEnableBankingConnectionId', String(connectionId.value));
-
-    // Redirect to the authorization URL
-    window.location.href = response.authUrl;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : t('pages.integrations.details.errors.reauthorizationFailed');
-    isReconnectPending.value = false;
-    isReconnectDialogOpen.value = false;
-    addErrorNotification(message);
-  }
 };
 </script>

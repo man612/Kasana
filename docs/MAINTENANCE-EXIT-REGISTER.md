@@ -1356,3 +1356,60 @@ transfer auto-link, financial history, pending/dedup and privacy cases
 need neutral equivalents before their actual provider graph can be
 deleted. Do not claim complete retirement or deploy. Local desktop is
 offline; exact Knip, lint, typecheck and cumulative E2E pending.
+
+### FIN-29FB-PUBLIC-IDENTITY-RECOVERY — identity guard and browser OAuth retirement
+
+Exact #154 `29fb31230f0a6c6f78024df20d20a4db77b6555b`: Docs
+47725630097 PASS; Actions 47725630039 FAILED at Prepare 146323130006,
+ENOENT for the deliberately deleted Enable Banking instructions-dialog.vue
+in check-public-identity.mjs:47. Backend/frontend task and E2E matrices
+SKIPPED, not PASS. The five other successful job groups do not imply
+that the new catalog/neutral projection E2E ran.
+
+Replace the obsolete required read with an explicit retired-path absence
+contract, positive required reads of retained setup and instructions,
+an audited display allowlist for discovery and selection (reject unknown,
+Akahu and Enable Banking), retained EN/ID provider labels, and recursive
+upstream-identity scanning of integration source plus the public catalog,
+API, router and provider logos. All original non-retired checks and the
+existing required workflow invocation stay. The f20 Prepare 146311176935
+actually ran the original full guard successfully. Compare f20 to the
+candidate: no retained old guard input changed. Execute the exact new
+checkBankIntegrationIdentity module against connector-fetched candidate
+source/tree: zero failures; 8/8 deliberate regressions rejected (restored
+file, provider in allowlist, missing discovery/click guard, missing
+retained connector, changed label, restored callback, unknown selection).
+All 25 integration Vue/TS files and the five newly audited source files
+were scanned with the original forbidden regex: zero matches. This is
+direct execution of the added predicate and a retained-input comparison,
+not a full Node filesystem checkout execution of the required script.
+Desktop offline; public checkout failed DNS and archive unavailable.
+Full required script, npm/Knip/typecheck and exact cumulative CI pending.
+
+Remove the browser callback route/page, OAuth completion API, consent
+reauthorization action/dialog and frontend reauthorize API. Preserve
+read-only consent state and the other providers' token/credential flow.
+Extract shared stored counterparty/settled-status metadata from Enable
+Banking to a neutral utility; the live common auto-link-transfers service
+no longer imports the retiring provider. Preserve the exact existing
+BOOK/OTHR/null and counterparty-direction semantics. Retained provider
+consumers still use a compatibility re-export until their retirement;
+add neutral unit cases, preserve all previous tests and assertions.
+No backend registry/connect/callback retirement claim: these routes and
+worker are still active, mixed provider E2Es still need migration.
+No package/lockfile edits, test bypass, activation, reset, merge or deploy.
+
+P006F independent durable baseline evidence: FIN-P006F-fresh-empty-evidence.txt,
+Library libfile_d444b10fc3f88191a94a0bd5d5dd3717, exact f20
+`f20dc998137a6400e39da73adaf81a3df8ea141e` only. Read and reviewed
+the evidence: zero initial user tables, 175 SequelizeMeta migrations,
+96 public tables, real backend/model/Redis startup, browser login and
+manual expense 2/2, precise IDR 100000.50 -> 87500.25 after expense
+12500.25 (1250025 cents), refund link one association/two rows and
+balance 87600.50 unchanged by linking, JSON export 200/two rows/precise
+amount. Ordinary import/bulk undo, concurrent/failure atomicity and
+post-f20 source were NOT RUN. Original Docker attempt ENOSPC, isolated
+fresh RAM-backed PostgreSQL fallback; initial HTTP sidecar array-envelope
+error corrected on a fresh synthetic identity. No production/shared
+data, credentials or remote writes in P006F. This is baseline acceptance
+evidence only, not current-SHA or full owner gate closure.

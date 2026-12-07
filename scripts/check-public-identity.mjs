@@ -10,6 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { checkBankIntegrationIdentity } from './check-bank-integration-identity.mjs';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const failures = [];
@@ -25,7 +27,6 @@ const files = [
   'packages/frontend/src/api/github-releases.ts',
   'packages/frontend/src/composable/use-support-button.ts',
   'packages/frontend/src/components/dialogs/feedback-dialog.vue',
-  'packages/frontend/src/pages/accounts/integrations/components/enable-banking/instructions-dialog.vue',
   'packages/shared/src/const/external-urls.ts',
   'packages/frontend/public/.well-known/apple-app-site-association',
   'packages/frontend/public/.well-known/security.txt',
@@ -53,14 +54,31 @@ for (const file of files) {
 // references. Customer-facing translations and server errors must not
 // redirect users to the original author's hosted service or support inbox.
 const locales = ['packages/frontend/src/i18n/locales/chunks', 'packages/backend/src/i18n/locales'];
-const walk = (folder) => {
+const walk = (folder, matches) => {
   for (const entry of fs.readdirSync(path.join(ROOT, folder), { withFileTypes: true })) {
     const child = path.posix.join(folder.replaceAll('\\', '/'), entry.name);
-    if (entry.isDirectory()) walk(child);
-    else if (child.endsWith('.json')) report(child, read(child), forbiddenRuntime);
+    if (entry.isDirectory()) walk(child, matches);
+    else if (matches(child)) report(child, read(child), forbiddenRuntime);
   }
 };
-for (const localeDir of locales) walk(localeDir);
+for (const localeDir of locales) walk(localeDir, (file) => file.endsWith('.json'));
+
+// Retired setup paths must stay absent, but current integration source and
+// translations must still meet the same public-identity contract.
+walk('packages/frontend/src/pages/accounts/integrations', (file) => /\.(vue|ts)$/.test(file));
+for (const file of [
+  'packages/frontend/src/common/const/bank-providers.ts',
+  'packages/frontend/src/api/bank-data-providers.ts',
+  'packages/frontend/src/routes/index.ts',
+  'packages/frontend/src/routes/constants.ts',
+  'packages/frontend/src/components/common/bank-providers/bank-provider-logo.vue',
+]) {
+  report(file, read(file), forbiddenRuntime);
+}
+failures.push(...checkBankIntegrationIdentity({
+  read,
+  exists: (file) => fs.existsSync(path.join(ROOT, file)),
+}));
 // Do not ship a skill URL carrying the old project's name. The public catalog
 // stays unadvertised until an operator configures a real HTTPS origin.
 if (fs.existsSync(path.join(ROOT, 'packages/frontend/public/skills/connect-moneymatter/SKILL.md'))) {

@@ -11,7 +11,6 @@ export const ROUTES_NAMES = Object.freeze({
   inventory: `${ROUTER_LAYOUTS.dashboard}.inventory`,
   accountsVehicleDetails: `${ROUTER_LAYOUTS.dashboard}.accounts.vehicle-details`,
   accountIntegrationDetails: `${ROUTER_LAYOUTS.dashboard}.account-integration-details`,
-  bankCallback: `${ROUTER_LAYOUTS.dashboard}.bank-callback`,
   planned: `${ROUTER_LAYOUTS.dashboard}.planned`,
   plannedSubscriptions: `${ROUTER_LAYOUTS.dashboard}.planned.subscriptions`,
   plannedSubscriptionDetails: `${ROUTER_LAYOUTS.dashboard}.planned.subscription-details`,
