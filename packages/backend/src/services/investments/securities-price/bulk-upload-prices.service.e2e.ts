@@ -357,6 +357,86 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       expect(rows[0]!.source).toBe(override ? 'manual-upload' : 'provider-fixture');
     });
 
+    it.each([false, true])('isolates daily uploads from same-day intraday rows (override=%s)', async (override) => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTINTRADAYANCHOR',
+        name: 'Synthetic Intraday Anchor',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const { security } = await addSecurityFromSearch({ searchResult, skipPriceFetch: true });
+      const intraday = [
+        { date: new Date(`${date}T12:00:00.000Z`), priceClose: '75.1234567890' },
+        { date: new Date(`${date}T23:59:59.999Z`), priceClose: '76.0000000001' },
+      ];
+      await SecurityPricing.bulkCreate(
+        intraday.map((row) => ({
+          ...row,
+          securityId: security.id,
+          priceAsOf: row.date,
+          source: 'provider-fixture',
+        })),
+      );
+
+      const readStored = () =>
+        SecurityPricing.sequelize!.query<{
+          id: string;
+          date: Date;
+          priceClose: string;
+          priceAsOf: Date | null;
+          source: string;
+          createdAt: Date;
+          updatedAt: Date;
+        }>(
+          `SELECT id, date, "priceClose"::text AS "priceClose", "priceAsOf", source, "createdAt", "updatedAt"
+             FROM "SecurityPricings" WHERE "securityId" = $securityId ORDER BY date`,
+          { bind: { securityId: security.id }, type: QueryTypes.SELECT },
+        );
+      const before = await readStored();
+      expect(before.map(({ date: timestamp, priceAsOf, priceClose, source }) => ({
+        date: timestamp,
+        priceAsOf,
+        priceClose,
+        source,
+      }))).toEqual(intraday.map((row) => ({
+        ...row,
+        priceAsOf: row.date,
+        source: 'provider-fixture',
+      })));
+
+      const upload = (price: number) =>
+        helpers.bulkUploadSecurityPrices({
+          payload: { searchResult, override, prices: [{ date, price, currency: 'USD' }] },
+          raw: true,
+        });
+      expect((await upload(100)).summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+      const inserted = await readStored();
+      expect(inserted).toHaveLength(3);
+      expect(inserted[0]).toMatchObject({
+        date: new Date(`${date}T00:00:00.000Z`),
+        priceClose: '100.0000000000',
+        source: 'manual-upload',
+      });
+      expect(inserted.slice(1)).toEqual(before);
+
+      expect((await upload(125.25)).summary).toEqual({ inserted: 0, duplicates: 1, filtered: 0 });
+      const after = await readStored();
+      expect(after).toHaveLength(3);
+      expect(after.slice(1)).toEqual(before);
+      if (override) {
+        expect(after[0]).toMatchObject({
+          id: inserted[0]!.id,
+          date: inserted[0]!.date,
+          priceClose: '125.2500000000',
+          source: inserted[0]!.source,
+          createdAt: inserted[0]!.createdAt,
+        });
+      } else {
+        expect(after[0]).toEqual(inserted[0]);
+      }
+    });
+
     it.each([false, undefined])('should ignore duplicates when override is %s', async (override) => {
       const searchResult = await helpers.searchSecurityViaFmp({
         symbol: 'TESTDUP',
