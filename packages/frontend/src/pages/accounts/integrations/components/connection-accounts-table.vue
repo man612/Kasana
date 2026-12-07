@@ -5,9 +5,6 @@
         <WalletIcon class="text-muted-foreground size-6" />
       </div>
       <p class="text-muted-foreground text-sm">{{ $t('pages.integrations.details.connectedAccounts.empty') }}</p>
-      <UiButton size="sm" @click="emit('connectRemaining')">
-        {{ $t('pages.integrations.details.connectedAccounts.connectButton') }}
-      </UiButton>
     </div>
 
     <template v-else>
@@ -72,17 +69,6 @@
         </div>
       </div>
 
-      <div v-if="remainingCount" class="p-2">
-        <UiButton
-          variant="ghost"
-          class="text-primary-text h-11 w-full justify-center rounded-lg border border-dashed"
-          @click="emit('connectRemaining')"
-        >
-          <PlusIcon class="size-4" />
-          {{ $t('pages.integrations.details.connectedAccounts.connectRemainingWithCount', { count: remainingCount }) }}
-        </UiButton>
-      </div>
-
       <div
         class="border-border/60 text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-4 py-3 text-xs tabular-nums"
       >
@@ -114,12 +100,11 @@
 import type { getConnectionDetails } from '@/api/bank-data-providers';
 import AccountLogo from '@/components/common/account-logo.vue';
 import ClickToCopy from '@/components/common/click-to-copy.vue';
-import UiButton from '@/components/lib/ui/button/Button.vue';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { toLocalCurrencyNumber } from '@/js/helpers';
 import { ROUTES_NAMES } from '@/routes';
 import { useAccountsStore } from '@/stores/accounts';
-import { PlusIcon, TriangleAlertIcon, WalletIcon } from '@lucide/vue';
+import { TriangleAlertIcon, WalletIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 
@@ -127,14 +112,10 @@ type ConnectionAccount = Awaited<ReturnType<typeof getConnectionDetails>>['accou
 
 const props = defineProps<{
   accounts: ConnectionAccount[];
-  /** Connect-remaining row renders only for a known positive count; null = still loading/unknown, hidden. */
-  remainingCount?: number | null;
   needsAttentionCount?: number;
   /** Pre-formatted base-currency total for the footer; null hides it. */
   totalLabel?: string | null;
 }>();
-
-const emit = defineEmits<{ connectRemaining: [] }>();
 
 const { accountsRecord } = storeToRefs(useAccountsStore());
 const storeAccount = (id: string) => accountsRecord.value[id];

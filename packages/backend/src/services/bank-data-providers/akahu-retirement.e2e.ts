@@ -4,6 +4,7 @@ import { ERROR_CODES, NotAllowedError } from '@js/errors';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticBankConnection, withSyntheticBankOwner } from '@tests/helpers/synthetic-bank';
 import { HttpResponse, http } from 'msw';
 
 import { bankProviderRegistry } from './registry';
@@ -53,7 +54,27 @@ describe('Retired and inactive bank integrations', () => {
     expect(await BankDataProviderConnections.count()).toBe(0);
   });
 
-  it('retains manual account and transaction persistence without an Akahu connection', async () => {
+  it.each(unavailable)('rejects mixed name and credential changes for %s before persistence', async (providerType) => {
+    await withSyntheticBankOwner(async (owner) => {
+      const connection = await seedSyntheticBankConnection({ userId: owner.id });
+      await connection.update({ providerType });
+      const before = connection.toJSON();
+
+      const changeCredentials = () =>
+        helpers.makeRequest({
+          method: 'patch',
+          url: `/bank-data-providers/connections/${connection.id}`,
+          payload: { providerName: 'must not persist', credentials: { apiToken: 'synthetic' } },
+        });
+
+      expect((await changeCredentials()).statusCode).toBe(ERROR_CODES.NotAllowed);
+      expect((await helpers.withSelfHost(changeCredentials)).statusCode).toBe(ERROR_CODES.NotAllowed);
+      await connection.reload();
+      expect(connection.toJSON()).toEqual(before);
+    });
+  });
+
+  it('retains manual account and transaction persistence without any bank connection', async () => {
     const { account } = await helpers.createAccountWithNewCurrency({ currency: 'NZD' });
     const [transaction] = await helpers.createTransaction({
       payload: helpers.buildTransactionPayload({

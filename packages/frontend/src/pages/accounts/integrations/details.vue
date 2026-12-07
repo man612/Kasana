@@ -218,7 +218,6 @@
 
         <ConnectionAccountsTable
           :accounts="connectionDetails.accounts"
-          :remaining-count="null"
           :needs-attention-count="failedSyncCount"
           :total-label="leadTotalLabel"
         />
