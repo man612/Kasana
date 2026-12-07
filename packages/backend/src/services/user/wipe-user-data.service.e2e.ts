@@ -309,6 +309,102 @@ describe('User data wipe (POST /user/wipe-data)', () => {
     expect(txAfter!.userId).toBe(secondaryUser.id);
   });
 
+  it('rolls back both owners’ transfer legs, balances, shares and defaults when reseeding fails after deletion', async () => {
+    const owner = await helpers.findAppUserByEmail({ email: 'test1@test.local' });
+    const account = await helpers.createAccount({
+      payload: helpers.buildAccountPayload({ name: 'Rollback owner', initialBalance: 10000 }),
+      raw: true,
+    });
+    const other = await helpers.provisionSecondUserWithBaseCurrency();
+    const { otherAccount, otherCategory } = await helpers.asUser({
+      cookies: other.cookies,
+      fn: async () => ({
+        otherAccount: await helpers.createAccount({
+          payload: helpers.buildAccountPayload({ name: 'Rollback recipient', initialBalance: 2000 }),
+          raw: true,
+        }),
+        otherCategory: (await helpers.getCategoriesList())[0]!.id,
+      }),
+    });
+    const invite = await helpers.createHouseholdInvitation({ ownerUserId: owner.id, inviteeEmail: other.email });
+    await helpers.asUser({
+      cookies: other.cookies,
+      fn: () => helpers.acceptShareInvitation({ token: invite.token, raw: true }),
+    });
+    const [otherLeg, ownerLeg] = await helpers.asUser({
+      cookies: other.cookies,
+      fn: () => helpers.createTransaction({
+        payload: {
+          ...helpers.buildTransactionPayload({
+            accountId: otherAccount.id,
+            amount: 125.37,
+            transactionType: TRANSACTION_TYPES.expense,
+            categoryId: otherCategory,
+          }),
+          transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+          destinationAmount: 125.37,
+          destinationAccountId: account.id,
+        },
+        raw: true,
+      }),
+    });
+    expect(otherLeg!.transferId).toBeTruthy();
+    expect(ownerLeg!.transferId).toBe(otherLeg!.transferId);
+
+    const readState = async () => {
+      const readAccount = async (id: string) => {
+        const row = (await Accounts.findByPk(id))!;
+        return {
+          userId: row.userId,
+          currentBalance: row.currentBalance.toCents(),
+          refCurrentBalance: row.refCurrentBalance.toCents(),
+        };
+      };
+      const readLeg = async (id: string) => {
+        const row = (await Transactions.findByPk(id))!;
+        return {
+          userId: row.userId, accountId: row.accountId, transferId: row.transferId,
+          transferNature: row.transferNature, note: row.note,
+          amount: row.amount.toCents(), refAmount: row.refAmount.toCents(),
+        };
+      };
+      return {
+        accounts: await Promise.all([readAccount(account.id), readAccount(otherAccount.id)]),
+        legs: await Promise.all([readLeg(ownerLeg!.id), readLeg(otherLeg!.id)]),
+        defaultCategoryId: (await Users.findByPk(owner.id))!.defaultCategoryId,
+        categoryIds: (await Categories.findAll({ where: { userId: owner.id }, attributes: ['id'] })).map((row) => row.id).sort(),
+        shareIds: (await ResourceShares.findAll({ where: { ownerUserId: owner.id }, attributes: ['id'] })).map((row) => row.id).sort(),
+      };
+    };
+    const before = await readState();
+    expect(before.legs.map((leg) => leg.amount)).toEqual([12537, 12537]);
+    expect(before.shareIds.length).toBeGreaterThan(0);
+
+    // Fail the actual reseed hook after the destroy/conversion statements. The
+    // observation is made in the same SQL transaction, not a mocked service.
+    const hookName = 'synthetic-wipe-reseed-rollback';
+    let observedDeletedAccount = false;
+    Categories.addHook('beforeBulkCreate', hookName, async (_rows, options) => {
+      if (!options.transaction) throw new Error('Missing wipe transaction');
+      const removed = await Accounts.findByPk(account.id, { transaction: options.transaction });
+      const survivingLeg = await Transactions.findByPk(otherLeg!.id, { transaction: options.transaction });
+      observedDeletedAccount = removed === null &&
+        survivingLeg?.transferNature === TRANSACTION_TRANSFER_NATURE.transfer_out_wallet &&
+        survivingLeg.transferId === null;
+      throw new Error('Synthetic reseed failure after wipe');
+    });
+    try {
+      const response = await helpers.wipeUserData({ acknowledgeSharing: true });
+      expect(response.statusCode).toBe(500);
+      expect(observedDeletedAccount).toBe(true);
+    } finally {
+      Categories.removeHook('beforeBulkCreate', hookName);
+    }
+
+    expect(await readState()).toEqual(before);
+    expect((await helpers.makeRequest({ method: 'get', url: '/user' })).statusCode).toBe(200);
+  });
+
   it('returns 409 when user owns shared resources and acknowledgeSharing is false', async () => {
     const account = await helpers.createAccount({ raw: true });
     const recipient = await helpers.provisionSecondUserWithBaseCurrency();
