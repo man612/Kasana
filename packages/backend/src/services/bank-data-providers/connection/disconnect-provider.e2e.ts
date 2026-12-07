@@ -1,9 +1,8 @@
-import { API_ERROR_CODES, API_RESPONSE_STATUS, BANK_PROVIDER_TYPE, asDecimal } from '@bt/shared/types';
+import { API_ERROR_CODES, API_RESPONSE_STATUS, TRANSACTION_TYPES } from '@bt/shared/types';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { describe, expect, it } from '@jest/globals';
 import * as helpers from '@tests/helpers';
-import { VALID_LUNCHFLOW_API_KEY, getLunchFlowTransactionsMock } from '@tests/mocks/lunchflow/mock-api';
-import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
+import { seedSyntheticBankConnection, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 /**
  * E2E tests for DELETE /bank-data-providers/connections/:connectionId.
@@ -27,11 +26,8 @@ describe('Disconnect provider', () => {
   });
 
   it('returns 200 and removes the connection for a valid, owned connectionId', async () => {
-    const { connectionId } = await helpers.bankDataProviders.connectProvider({
-      providerType: BANK_PROVIDER_TYPE.MONOBANK,
-      credentials: { apiToken: VALID_MONOBANK_TOKEN },
-      raw: true,
-    });
+    const owner = await helpers.getUserInfo({ raw: true });
+    const { id: connectionId } = await seedSyntheticBankConnection({ userId: owner.id });
 
     const response = await helpers.bankDataProviders.disconnectProvider({ connectionId });
 
@@ -44,11 +40,8 @@ describe('Disconnect provider', () => {
 
   it('returns 404 on a second disconnect of the same connection', async () => {
     // Regression: pre-fix, a double-disconnect returned 200 for both calls.
-    const { connectionId } = await helpers.bankDataProviders.connectProvider({
-      providerType: BANK_PROVIDER_TYPE.MONOBANK,
-      credentials: { apiToken: VALID_MONOBANK_TOKEN },
-      raw: true,
-    });
+    const owner = await helpers.getUserInfo({ raw: true });
+    const { id: connectionId } = await seedSyntheticBankConnection({ userId: owner.id });
 
     const first = await helpers.bankDataProviders.disconnectProvider({ connectionId });
     expect(first.statusCode).toBe(200);
@@ -63,47 +56,11 @@ describe('Disconnect provider', () => {
     const range = { from: '2026-01-01', to: '2026-01-31', granularity: 'monthly' as const };
     const bankTransactionId = 'lunchflow-brokerage-deposit';
 
-    // A bank-linked account accepts no new rows, so the funding expense has to arrive through sync.
-    global.mswMockServer.use(
-      getLunchFlowTransactionsMock({
-        response: {
-          transactions: [
-            {
-              id: bankTransactionId,
-              accountId: 1001,
-              amount: asDecimal(-500),
-              currency: 'USD',
-              date: '2026-01-10T12:00:00.000Z',
-              merchant: 'Brokerage',
-              description: 'Brokerage deposit',
-              isPending: false,
-            },
-          ],
-          total: 1,
-        },
-      }),
-    );
-
-    const { connectionId } = await helpers.bankDataProviders.connectProvider({
-      providerType: BANK_PROVIDER_TYPE.LUNCHFLOW,
-      credentials: { apiKey: VALID_LUNCHFLOW_API_KEY },
-      raw: true,
-    });
-
-    const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-      connectionId,
-      raw: true,
-    });
-
-    const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-      connectionId,
-      accountExternalIds: [externalAccounts[0]!.externalId],
-      raw: true,
-    });
+    const { connectionId, account } = await seedSyntheticExternalLedger({ currencyCode: 'USD', entries: [{ originalId: bankTransactionId, amount: '500', transactionType: TRANSACTION_TYPES.expense, time: new Date('2026-01-10T12:00:00.000Z'), note: 'Brokerage deposit' }] });
 
     const portfolio = await helpers.createPortfolio({ raw: true });
 
-    const accountTransactions = await helpers.getTransactions({ accountIds: [syncedAccounts[0]!.id], raw: true });
+    const accountTransactions = await helpers.getTransactions({ accountIds: [account.id], raw: true });
     const fundingTransaction = accountTransactions.find((tx) => tx.originalId === bankTransactionId)!;
 
     await helpers.linkTransactionToPortfolio({

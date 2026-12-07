@@ -1,10 +1,10 @@
 import type { AutomationCondition, AutomationConditions, RecordId } from '@bt/shared/types';
-import { asDecimal } from '@bt/shared/types';
+import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { describe, expect, it } from '@jest/globals';
 import * as helpers from '@tests/helpers';
 import type { ErrorResponse } from '@tests/helpers/common';
-import { getLunchFlowBalanceMock, getLunchFlowTransactionsMock } from '@tests/mocks/lunchflow/mock-api';
+import { seedSyntheticBankConnection, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 const noteConditions: AutomationConditions = {
   match: 'all',
@@ -38,36 +38,7 @@ const setPayeeRule = ({ name, payeeId }: { name: string; payeeId: RecordId }) =>
   });
 
 const syncLunchFlow = async ({ description }: { description: string }) => {
-  const { connectionId } = await helpers.lunchflow.pair();
-
-  global.mswMockServer.use(
-    getLunchFlowTransactionsMock({
-      response: {
-        transactions: [
-          {
-            id: generateRandomRecordId(),
-            accountId: 1001,
-            amount: asDecimal(-25),
-            currency: 'USD',
-            date: new Date().toISOString(),
-            merchant: 'Merchant',
-            description,
-            isPending: false,
-          },
-        ],
-        total: 1,
-      },
-    }),
-    getLunchFlowBalanceMock(),
-  );
-
-  const { accounts } = await helpers.bankDataProviders.listExternalAccounts({ connectionId, raw: true });
-  await helpers.bankDataProviders.connectSelectedAccounts({
-    connectionId,
-    accountExternalIds: [accounts[0]!.externalId],
-    raw: true,
-  });
-
+  await seedSyntheticExternalLedger({ currencyCode: 'USD', entries: [{ amount: '25', transactionType: TRANSACTION_TYPES.expense, note: description, rawMerchantName: 'Merchant' }] });
   return (await helpers.getTransactions({ raw: true })).find((tx) => tx.note === description);
 };
 
@@ -379,7 +350,9 @@ describe('Transaction automations reference lifecycle', () => {
       item: { field: 'payee', operator: 'in', value: [payee.id as RecordId] },
     });
 
-    const { connectionId } = await helpers.lunchflow.pair();
+    const owner = await helpers.getUserInfo({ raw: true });
+    const connection = await seedSyntheticBankConnection({ userId: owner.id });
+    const connectionId = connection.id;
     const connectionRule = await conditionRule({
       name: 'connection rule',
       item: { field: 'bankConnection', operator: 'in', value: [connectionId as RecordId] },
@@ -396,7 +369,7 @@ describe('Transaction automations reference lifecycle', () => {
       [accountRule.id, 'account', account.name],
       [groupRule.id, 'accountGroup', group.name],
       [payeeRule.id, 'payee', payee.name],
-      [connectionRule.id, 'bankConnection', 'LunchFlow'],
+      [connectionRule.id, 'bankConnection', connection.providerName],
     ];
 
     for (const [id, refType, label] of expectations) {

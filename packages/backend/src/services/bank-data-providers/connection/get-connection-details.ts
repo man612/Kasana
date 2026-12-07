@@ -3,7 +3,6 @@ import { t } from '@i18n/index';
 import Accounts from '@models/accounts.model';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 
-import { bankProviderRegistry } from '../registry';
 import { computeConsentValidity } from './consent-validity';
 
 interface GetConnectionDetailsParams {
@@ -76,17 +75,6 @@ export async function getConnectionDetails(params: GetConnectionDetailsParams): 
     message: t({ key: 'errors.connectionNotFound' }),
   });
 
-  // Get provider metadata
-  const provider = bankProviderRegistry.get(connection.providerType);
-
-  if (!provider) {
-    throw new Error(
-      t({ key: 'errors.providerNotFoundInRegistry', variables: { providerType: connection.providerType } }),
-    );
-  }
-
-  const providerMetadata = provider.metadata;
-
   // Consent validity for the expiry banner; absent when metadata carries no consent window
   const consentInfo = computeConsentValidity({ metadata: connection.metadata });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -96,16 +84,14 @@ export async function getConnectionDetails(params: GetConnectionDetailsParams): 
     id: connection.id,
     providerType: connection.providerType,
     providerName: connection.providerName,
-    isActive: connection.isActive,
+    isActive: false,
     lastSyncAt: connection.lastSyncAt?.toISOString() || null,
     createdAt: connection.createdAt.toISOString(),
     updatedAt: connection.updatedAt.toISOString(),
     provider: {
-      name: providerMetadata.name,
-      description: providerMetadata.description,
-      logoUrl: providerMetadata.logoUrl,
-      documentationUrl: providerMetadata.documentationUrl,
-      features: providerMetadata.features,
+      name: connection.providerName,
+      description: '',
+      features: { supportsWebhooks: false, supportsRealtime: false, requiresReauth: false, supportsManualSync: false, supportsAutoSync: false },
     },
     accounts: connection.accounts.map((account) => ({
       id: account.id,

@@ -128,18 +128,29 @@ export async function seedSyntheticExternalLedger({
   entries?: SyntheticEntry[];
   emitSynced?: boolean;
 } = {}) {
-  const owner = await getUserInfo({ raw: true });
   const manual = currencyCode
     ? (await createAccountWithNewCurrency({ currency: currencyCode })).account
     : await createAccount({ raw: true });
   const { account, connection } = await attachSyntheticBankAccount({ accountId: manual.id });
+  await persistSyntheticExternalRows({ accountId: account.id, entries, emitSynced });
+  return {
+    connectionId: connection.id,
+    account: await getAccount({ id: account.id, raw: true }),
+    transactions: await getTransactions({ accountIds: [account.id], raw: true }),
+  };
+}
+
+export async function persistSyntheticExternalRows({ accountId, entries, emitSynced = false }: { accountId: string; entries: SyntheticEntry[]; emitSynced?: boolean }) {
+  const owner = await getUserInfo({ raw: true });
+  const account = await Accounts.findOne({ where: { id: accountId, userId: owner.id } });
+  if (!account || account.type === ACCOUNT_TYPES.system) throw new Error('Expected owned normalized external account');
   const transactionIds: RecordId[] = [];
   for (const entry of entries) {
     const [row] = await createTransaction({
       ...entry,
       userId: owner.id,
       accountId: account.id,
-      accountType: ACCOUNT_TYPES.monobank,
+      accountType: account.type,
       categoryId: owner.defaultCategoryId,
       transactionType: entry.transactionType,
       transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
@@ -151,9 +162,5 @@ export async function seedSyntheticExternalLedger({
     transactionIds.push(row.id);
   }
   if (emitSynced) await linkAndEmitSyncedTransactions({ userId: owner.id, accountId: account.id, transactionIds });
-  return {
-    connectionId: connection.id,
-    account: await getAccount({ id: account.id, raw: true }),
-    transactions: await getTransactions({ accountIds: [account.id], raw: true }),
-  };
+  return transactionIds;
 }

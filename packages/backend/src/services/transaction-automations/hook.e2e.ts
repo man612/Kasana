@@ -21,7 +21,6 @@ import {
 } from '@bt/shared/types';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
-import type { LunchFlowApiTransaction } from '@services/bank-data-providers/lunchflow/types';
 import * as helpers from '@tests/helpers';
 import {
   expectCsvImportCompleted,
@@ -29,7 +28,7 @@ import {
   waitForCsvImportCompletion,
   waitForYnabImportCompletion,
 } from '@tests/helpers/import-export';
-import { getLunchFlowBalanceMock, getLunchFlowTransactionsMock } from '@tests/mocks/lunchflow/mock-api';
+import { persistSyntheticExternalRows, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 import { subDays } from 'date-fns';
 
 // The `createTransaction` automations hook, driven through mocked LunchFlow/Monobank
@@ -45,7 +44,16 @@ const noteRule = ({ name, keyword, actions }: { name: string; keyword: string; a
     raw: true,
   });
 
-const buildLunchFlowTx = (overrides: Partial<LunchFlowApiTransaction> = {}): LunchFlowApiTransaction => ({
+type SyntheticFeedRow = { id: string; accountId: number; amount: number; currency: string; date: string; merchant: string; description: string; isPending: boolean };
+
+const normalizedEntries = (rows: SyntheticFeedRow[]) => rows.map((row) => ({
+  originalId: row.id, amount: String(Math.abs(row.amount)),
+  transactionType: row.amount < 0 ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+  note: row.description, rawMerchantName: row.merchant, time: new Date(row.date),
+  externalData: { merchant: row.merchant, description: row.description },
+}));
+
+const buildLunchFlowTx = (overrides: Partial<SyntheticFeedRow> = {}): SyntheticFeedRow => ({
   id: generateRandomRecordId(),
   accountId: 1001,
   amount: asDecimal(-25),
@@ -57,24 +65,8 @@ const buildLunchFlowTx = (overrides: Partial<LunchFlowApiTransaction> = {}): Lun
   ...overrides,
 });
 
-/** Pair LunchFlow, pin the feed and connect the first external account — connecting syncs. */
-const syncLunchFlow = async ({ transactions }: { transactions: LunchFlowApiTransaction[] }) => {
-  const { connectionId } = await helpers.lunchflow.pair();
-
-  global.mswMockServer.use(
-    getLunchFlowTransactionsMock({ response: { transactions, total: transactions.length } }),
-    getLunchFlowBalanceMock(),
-  );
-
-  const { accounts } = await helpers.bankDataProviders.listExternalAccounts({ connectionId, raw: true });
-  const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-    connectionId,
-    accountExternalIds: [accounts[0]!.externalId],
-    raw: true,
-  });
-
-  return { connectionId, account: syncedAccounts[0]! };
-};
+const syncLunchFlow = ({ transactions }: { transactions: SyntheticFeedRow[] }) =>
+  seedSyntheticExternalLedger({ currencyCode: 'USD', entries: normalizedEntries(transactions) });
 
 const txByNote = async (note: string) => {
   const list = await helpers.getTransactions({ raw: true });
@@ -546,7 +538,7 @@ describe('Transaction automations hook', () => {
     expect((await helpers.getAutomationById({ id: rule.id }))?.matchCount).toBe(1);
   });
 
-  it('categorizes a matching Monobank row and leaves the rest unstamped', async () => {
+  it('categorizes a matching normalized external row and leaves the rest unstamped', async () => {
     const category = await helpers.addCustomCategory({ name: 'Groceries', color: '#888888', raw: true });
     await noteRule({
       name: 'Auchan is groceries',
@@ -554,12 +546,10 @@ describe('Transaction automations hook', () => {
       actions: [{ type: 'set_category', categoryId: category.id }],
     });
 
-    const { account } = await helpers.monobank.mockTransactions({
-      transactions: [
-        { mcc: 5411, originalMcc: 5411, description: 'mcc control', time: subDays(new Date(), 2) },
-        { mcc: 5411, originalMcc: 5411, description: 'auchan match', time: subDays(new Date(), 1) },
-      ],
-    });
+    const { account } = await seedSyntheticExternalLedger({ currencyCode: 'UAH', entries: [
+      { amount: '25', transactionType: TRANSACTION_TYPES.expense, note: 'mcc control', time: subDays(new Date(), 2) },
+      { amount: '25', transactionType: TRANSACTION_TYPES.expense, note: 'auchan match', time: subDays(new Date(), 1) },
+    ] });
 
     const rows = await helpers.getTransactions({ accountIds: [account.id], raw: true });
 
@@ -590,20 +580,14 @@ describe('Transaction automations hook', () => {
       actions: [{ type: 'set_category', categoryId: second.id }],
     });
 
-    const { connectionId, account } = await syncLunchFlow({
+    const { account } = await syncLunchFlow({
       transactions: [buildLunchFlowTx({ description: 'overlap one' })],
     });
     expect((await txByNote('overlap one'))?.categoryId).toBe(first.id);
 
     await helpers.reorderAutomations({ payload: { ids: [bottomRule.id, topRule.id] }, raw: true });
 
-    global.mswMockServer.use(
-      getLunchFlowTransactionsMock({
-        response: { transactions: [buildLunchFlowTx({ description: 'overlap two' })], total: 1 },
-      }),
-      getLunchFlowBalanceMock(),
-    );
-    await helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId: account.id, raw: true });
+    await persistSyntheticExternalRows({ accountId: account.id, entries: normalizedEntries([buildLunchFlowTx({ description: 'overlap two' })]) });
 
     expect((await txByNote('overlap two'))?.categoryId).toBe(second.id);
   });
@@ -617,50 +601,8 @@ describe('Transaction automations hook', () => {
     await noteRule({ name: 'alpha', keyword: 'alpha', actions: [{ type: 'set_category', categoryId: first.id }] });
     await noteRule({ name: 'beta', keyword: 'beta', actions: [{ type: 'set_category', categoryId: second.id }] });
 
-    const { connectionId } = await helpers.lunchflow.pair();
-    const { accounts } = await helpers.bankDataProviders.listExternalAccounts({ connectionId, raw: true });
-
-    // Both accounts pinned to the base currency so the sync never needs a cross-rate.
-    const usdBalance = { balance: { amount: asDecimal(1000), currency: 'USD' } };
-    global.mswMockServer.use(
-      getLunchFlowTransactionsMock({ response: { transactions: [], total: 0 } }),
-      ...accounts.map((account) => getLunchFlowBalanceMock({ accountId: account.externalId, response: usdBalance })),
-    );
-
-    const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-      connectionId,
-      accountExternalIds: accounts.map((account) => account.externalId),
-      raw: true,
-    });
-
-    global.mswMockServer.use(
-      getLunchFlowTransactionsMock({
-        accountId: accounts[0]!.externalId,
-        response: {
-          transactions: [
-            buildLunchFlowTx({ description: 'alpha a', accountId: Number(accounts[0]!.externalId) }),
-            buildLunchFlowTx({ description: 'beta a', accountId: Number(accounts[0]!.externalId) }),
-          ],
-          total: 2,
-        },
-      }),
-      getLunchFlowTransactionsMock({
-        accountId: accounts[1]!.externalId,
-        response: {
-          transactions: [
-            buildLunchFlowTx({ description: 'alpha b', accountId: Number(accounts[1]!.externalId) }),
-            buildLunchFlowTx({ description: 'beta b', accountId: Number(accounts[1]!.externalId) }),
-          ],
-          total: 2,
-        },
-      }),
-    );
-
-    await Promise.all(
-      syncedAccounts.map((account) =>
-        helpers.bankDataProviders.syncTransactionsForAccount({ connectionId, accountId: account.id, raw: true }),
-      ),
-    );
+    const accounts = [await syncLunchFlow({ transactions: [] }), await syncLunchFlow({ transactions: [] })];
+    await Promise.all(accounts.map(({ account }, index) => persistSyntheticExternalRows({ accountId: account.id, entries: normalizedEntries([buildLunchFlowTx({ description: index === 0 ? 'alpha a' : 'alpha b' }), buildLunchFlowTx({ description: index === 0 ? 'beta a' : 'beta b' })]) })));
 
     expect((await txByNote('alpha a'))?.categoryId).toBe(first.id);
     expect((await txByNote('beta a'))?.categoryId).toBe(second.id);

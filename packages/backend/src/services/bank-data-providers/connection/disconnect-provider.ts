@@ -1,4 +1,3 @@
-import { BANK_PROVIDER_TYPE } from '@bt/shared/types';
 import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { t } from '@i18n/index';
 import { logger } from '@js/utils/logger';
@@ -15,8 +14,6 @@ import {
 } from '@services/sharing/cleanup/cleanup-account-shares.service';
 import { pauseAutomationsReferencing } from '@services/transaction-automations/references';
 import { unlinkPaymentLegsOfAccounts } from '@services/transactions/payment-legs';
-
-import { bankProviderRegistry } from '../registry';
 
 interface DisconnectProviderInTxResult {
   /** One entry per destroyed account that had shares (per-resource or household) — fed
@@ -49,9 +46,7 @@ const disconnectProviderInTx = withTransaction(
       message: t({ key: 'errors.connectionNotFound' }),
     });
 
-    // Resolve before any account/share/automation mutation or notification.
-    const provider = bankProviderRegistry.get(connection.providerType as BANK_PROVIDER_TYPE);
-
+    // Disconnect is a local cleanup only: no provider authentication or remote revocation.
     const linkedAccounts = await Accounts.findAll({
       where: {
         userId,
@@ -108,7 +103,7 @@ const disconnectProviderInTx = withTransaction(
       label: connection.providerName,
     });
 
-    await provider.disconnect(connectionId);
+    await connection.destroy();
 
     return { cleanups };
   },
