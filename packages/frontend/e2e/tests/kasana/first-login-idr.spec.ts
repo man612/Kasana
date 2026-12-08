@@ -54,6 +54,10 @@ test('confirms Rupiah once for a fresh login and retains it after reload', async
   const persisted = await page.request.get(baseCurrencyPath);
   expect(persisted.ok()).toBe(true);
   expect(await persisted.json()).toMatchObject({ response: { currencyCode: 'IDR', isDefaultCurrency: true } });
-  expect(pathChanges).not.toContain('/welcome');
+  // The initial Welcome navigation can still be reported after the listener is attached.
+  // A return to Welcome after reaching the dashboard is the regression.
+  const firstDashboardIndex = pathChanges.indexOf('/dashboard');
+  expect(firstDashboardIndex).toBeGreaterThanOrEqual(0);
+  expect(pathChanges.slice(firstDashboardIndex + 1)).not.toContain('/welcome');
   expect(submissions).toBe(1);
 });

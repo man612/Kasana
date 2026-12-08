@@ -59,7 +59,7 @@ test('keeps mobile category search usable from the keyboard after clearing it', 
     await page.keyboard.press('Tab'); // Search
     await expect(search).toBeFocused();
     await page.keyboard.type('no-category-g52-match');
-    await expect(category).toBeHidden();
+    await expect(category).toHaveCount(0);
     await page.keyboard.press('Tab');
     await expect(clear).toBeFocused();
     await page.keyboard.press('Enter');
@@ -68,6 +68,8 @@ test('keeps mobile category search usable from the keyboard after clearing it', 
 
     await page.keyboard.type(categoryName);
     await expect(search).toHaveValue(categoryName);
+    // Clearing the query can leave an exiting tree row during the search-result remount.
+    await expect(category).toHaveCount(1);
     await expect(category).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
