@@ -2,6 +2,7 @@
 import type { RecordId } from '@bt/shared/types';
 import { until } from '@common/helpers';
 import { roundHalfToEven } from '@common/utils/round-half-to-even';
+import { authPool } from '@config/auth';
 import { i18nextReady } from '@i18n/index';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, jest } from '@jest/globals';
 import Categories from '@models/categories.model';
@@ -562,5 +563,6 @@ async function closeAllE2eResources() {
     { name: 'serverInstance.close', run: () => closeE2eServer(serverInstance) },
     { name: 'loadCurrencyRatesJob.stop', run: () => loadCurrencyRatesJob.stop() },
     { name: 'sequelize.close', run: () => connection.sequelize.close() },
+    { name: 'authPool.end', run: () => authPool.end() },
   ]);
 }
