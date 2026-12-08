@@ -42,7 +42,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { createReusableTemplate, onKeyStroke, useElementSize } from '@vueuse/core';
 import { upperFirst } from 'lodash-es';
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -62,13 +62,7 @@ import { useBudgetLineDialog } from './composables/use-budget-line-dialog';
 import { ROW_BAR_MODES, type RowBarMode, useGridDisplayOptions } from './composables/use-grid-display-options';
 import { useBudgetSelectionPanel } from './composables/use-budget-selection-panel';
 import { useFrameLayout } from './composables/use-panel-layout';
-import {
-  amountToneClass,
-  goalPeriodUnit,
-  headerStats,
-  lineIdsWithHistory,
-  periodProgress,
-} from './helpers';
+import { amountToneClass, goalPeriodUnit, headerStats, lineIdsWithHistory, periodProgress } from './helpers';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -247,11 +241,57 @@ const {
 } = useBudgetSelectionPanel({ view, isNarrow, panelOpen });
 
 const gridRef = ref<InstanceType<typeof BudgetLinesGrid> | null>(null);
+
+// These drawers are controlled rather than opened by a DrawerTrigger. Remember the
+// actual keyboard opener, not an arbitrary active element from a touch interaction.
+let drawerKeyboardOpener: HTMLElement | null = null;
+const rememberDrawerKeyboardOpener = (event: MouseEvent) => {
+  drawerKeyboardOpener = event.detail === 0 && event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+};
+const selectGridLine = (lineId: string, event: MouseEvent) => {
+  const wasOpen = isPanelSheetOpen.value;
+  toggleLine({ lineId });
+  if (!wasOpen && isPanelSheetOpen.value) rememberDrawerKeyboardOpener(event);
+};
+const openSelectedBreakdown = (event: MouseEvent) => {
+  if (!isPanelSheetOpen.value) rememberDrawerKeyboardOpener(event);
+  isPanelSheetOpen.value = true;
+};
+const restoreDrawerKeyboardFocus = (event: Event) => {
+  if (isPanelSheetOpen.value) return;
+  const opener = drawerKeyboardOpener;
+  drawerKeyboardOpener = null;
+  if (!isNarrow.value || !opener?.isConnected || opener.closest('[inert]') || opener.matches(':disabled')) return;
+  event.preventDefault();
+  opener.focus({ preventScroll: true });
+};
+
+// The mode controls replace each other in the narrow layout. Wait for Vue to
+// render the destination before moving keyboard focus.
+const focusSelectionModeControl = async (mode: boolean) => {
+  await nextTick();
+  if (!isNarrow.value || selectMode.value !== mode || isPanelSheetOpen.value) return;
+  const selector = mode ? '[data-budget-select-mode-cancel]' : '[data-budget-select-mode-entry]';
+  frameRef.value?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+};
+const enterSelectMode = (event: MouseEvent) => {
+  selectMode.value = true;
+  if (event.detail === 0) void focusSelectionModeControl(true);
+};
+const exitSelectModeWithFocus = (restoreFocus: boolean) => {
+  exitSelectMode();
+  if (restoreFocus) void focusSelectionModeControl(false);
+};
+
 // Archive and delete confirm in their own dialog, so the drawer steps aside for them.
 const pickDrawerLineAction = ({ action }: { action: 'edit' | 'archive' | 'delete' }) => {
   const line = selectedLine.value;
   if (!line) return;
-  if (action !== 'edit') isPanelSheetOpen.value = false;
+  if (action !== 'edit') {
+    // The confirmation dialog owns focus during this handoff.
+    drawerKeyboardOpener = null;
+    isPanelSheetOpen.value = false;
+  }
   gridRef.value?.pickMenuAction({ line, action });
 };
 
@@ -262,7 +302,7 @@ onKeyStroke('Escape', (event) => {
   if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="menu"], input, textarea')) {
     return;
   }
-  if (selectMode.value) exitSelectMode();
+  if (selectMode.value) exitSelectModeWithFocus(true);
   else selection.clear();
 });
 
@@ -337,7 +377,8 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
                 class="size-9"
                 :disabled="!view"
                 :aria-label="$t('budgetPlans.grid.selectMode')"
-                @click="selectMode = true"
+                data-budget-select-mode-entry
+                @click="enterSelectMode"
               >
                 <ListChecksIcon class="size-4" />
               </Button>
@@ -437,7 +478,14 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               )
             "
           >
-            <Button variant="ghost" size="sm" @click="exitSelectMode">{{ $t('common.actions.cancel') }}</Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-budget-select-mode-cancel
+              @click="(event) => exitSelectModeWithFocus(event.detail === 0)"
+            >
+              {{ $t('common.actions.cancel') }}
+            </Button>
             <span class="text-sm font-semibold">{{ $t('budgetPlans.grid.selectedCount', selection.count.value) }}</span>
             <Button
               variant="ghost"
@@ -613,11 +661,11 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               :select-mode="isNarrow && selectMode"
               @edit="(line) => openLineDialog({ line })"
               @add-line="(groupId) => openLineDialog({ groupId })"
-              @select="(lineId) => toggleLine({ lineId })"
+              @select="selectGridLine"
               @toggle="(payload) => (selection.toggle(payload), !selectMode && openPanelIfHidden())"
               @toggle-many="(lineIds) => (selection.toggleMany({ lineIds }), !selectMode && openPanelIfHidden())"
               @clear-selection="selection.clear()"
-              @open-panel="isPanelSheetOpen = true"
+              @open-panel="openSelectedBreakdown"
             />
 
             <Collapsible v-slot="{ open }" class="border-border border-t">
@@ -733,7 +781,7 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
       </section>
 
       <Drawer v-model:open="isPanelSheetOpen">
-        <DrawerContent class="h-[88dvh]">
+        <DrawerContent class="h-[88dvh]" @close-auto-focus="restoreDrawerKeyboardFocus">
           <DrawerTitle class="sr-only">{{ $t('budgetPlans.panel.summary') }}</DrawerTitle>
           <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
             <template v-if="view && plan">

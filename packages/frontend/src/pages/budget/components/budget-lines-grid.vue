@@ -89,12 +89,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   edit: [line: BudgetPlanPeriodViewLine];
-  select: [lineId: string];
+  select: [lineId: string, event: MouseEvent];
   toggle: [{ lineId: string; range: boolean }];
   toggleMany: [lineIds: string[]];
   clearSelection: [];
   /** Narrow layout: open the selection's details in the drawer. */
-  openPanel: [];
+  openPanel: [event: MouseEvent];
   addLine: [groupId: string | null];
 }>();
 
@@ -278,7 +278,10 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
         variant="ghost"
         :aria-pressed="selectedSet.has(line.lineId)"
         class="-mx-2 h-auto min-w-0 flex-1 flex-col items-stretch gap-0 px-2 py-0 text-left font-normal"
-        @click="toggle ? emit('toggle', { lineId: line.lineId, range: false }) : emit('select', line.lineId)"
+        @click="
+          (event) =>
+            toggle ? emit('toggle', { lineId: line.lineId, range: false }) : emit('select', line.lineId, event)
+        "
       >
         <component :is="$slots.default" />
       </Button>
@@ -813,7 +816,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
             <ArchiveIcon class="size-4" />
             {{ $t('budgetPlans.grid.archiveSelected') }}
           </Button>
-          <Button size="sm" :disabled="!selectedIds.length" @click="emit('openPanel')">
+          <Button size="sm" :disabled="!selectedIds.length" @click="(event) => emit('openPanel', event)">
             {{ $t('budgetPlans.panel.breakdown') }}
           </Button>
         </div>

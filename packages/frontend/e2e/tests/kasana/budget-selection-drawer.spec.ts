@@ -60,7 +60,8 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
       { name: 'Fixture Power', amount: 34_000 },
       { name: 'Fixture Other', amount: 7_000 },
     ];
-    const expectedRows = [];
+    type FixtureRow = { lineId: string; groupId: string | null; assigned: number; available: number };
+    const expectedRows: FixtureRow[] = [];
     for (const fixture of fixtures) {
       const categoryId = extractId(await createCategory({ request: api, name: fixture.name, color: '#123456' }));
       const lineGroupId = fixture.name === 'Fixture Other' ? null : groupId;
@@ -83,8 +84,8 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
       const result = await apiGet({ request: api, path: viewPath });
       const view = result.response ?? result;
       return view.lines
-        .map(({ lineId, groupId, assigned, available }: (typeof expectedRows)[number]) => ({
-          lineId, groupId, assigned, available,
+        .map(({ lineId, groupId: lineGroupId, assigned, available }: FixtureRow) => ({
+          lineId, groupId: lineGroupId, assigned, available,
         }))
         .sort((a: { lineId: string }, b: { lineId: string }) => a.lineId.localeCompare(b.lineId));
     }
@@ -152,6 +153,61 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
     await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
     await expect(powerRow).toHaveAttribute('aria-pressed', 'false');
     await expect(main.getByRole('button', { name: 'Select lines', exact: true })).toBeVisible();
+
+    // Keyboard-only preview: the controlled drawer returns focus to the exact row.
+    await rentRow.press('Enter');
+    await expect(summary.getByRole('heading', { name: 'Fixture Rent', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeHidden();
+    await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(rentRow).toBeFocused();
+    await expect(powerRow).toHaveAttribute('aria-pressed', 'false');
+
+    const selectLines = main.getByRole('button', { name: 'Select lines', exact: true });
+    const cancel = main.getByRole('button', { name: 'Cancel', exact: true });
+    const breakdown = main.getByRole('button', { name: 'Breakdown', exact: true });
+
+    await selectLines.press('Enter');
+    await expect(cancel).toBeFocused();
+    await rent.press('Space');
+    await expect(rent).toBeChecked();
+    await expect(group).toHaveAttribute('aria-checked', 'mixed');
+    await group.press('Space');
+    await expect(group).toBeChecked();
+    await expect(rent).toBeChecked();
+    await expect(power).toBeChecked();
+    await expect(other).not.toBeChecked();
+
+    await breakdown.press('Space');
+    await expect(summary.getByRole('heading', { name: '2 lines selected', exact: true })).toBeVisible();
+    await expect(total).toHaveCount(1);
+    await expect(total.locator('p + p')).toHaveText(/^(?:Rp|IDR)\s*46[,.]000(?:[,.]00)?$/);
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeHidden();
+    await expect(breakdown).toBeFocused();
+    await expect(group).toBeChecked();
+    await expect(rent).toBeChecked();
+    await expect(power).toBeChecked();
+    await expect(other).not.toBeChecked();
+    await expect(main.getByText('2 lines selected', { exact: true })).toBeVisible();
+
+    // A second Escape exits selection mode, not just the drawer.
+    await page.keyboard.press('Escape');
+    await expect(group).toHaveCount(0);
+    await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(powerRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(selectLines).toBeFocused();
+
+    // Keyboard activation of Cancel has the same destination and clears selection.
+    await selectLines.press('Space');
+    await expect(cancel).toBeFocused();
+    await rent.press('Space');
+    await expect(rent).toBeChecked();
+    await cancel.press('Enter');
+    await expect(group).toHaveCount(0);
+    await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(selectLines).toBeFocused();
+
     expect(await snapshot()).toEqual(expectedRows);
     expect(writes).toEqual([]);
   } finally {
