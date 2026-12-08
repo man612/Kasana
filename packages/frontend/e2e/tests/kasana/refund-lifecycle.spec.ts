@@ -206,8 +206,13 @@ test.describe('Refund lifecycle in retained transaction and trash routes', () =>
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     const linkedForm = await openEdit(page, REFUND);
-    await linkedForm.getByRole('button', { name: 'Unlink refund', exact: true }).click();
-    await expect(linkedForm.getByRole('button', { name: 'Unlink refund', exact: true })).toHaveCount(0);
+    const unlink = linkedForm.getByRole('button', { name: 'Unlink refund', exact: true });
+    const submit = linkedForm.getByRole('button', { name: 'Edit transaction', exact: true });
+    await expect(unlink).toBeEnabled();
+    await expect(submit).toBeDisabled();
+    await unlink.click();
+    await expect(unlink).toHaveCount(0);
+    await expect(submit).toBeEnabled();
     await assertPartialPair(api, ids);
     expect(await saveEdit(page, linkedForm, ids.refund)).toMatchObject({ refundsTargets: null });
     expect((await readPair(api, ids)).status()).toBe(404);

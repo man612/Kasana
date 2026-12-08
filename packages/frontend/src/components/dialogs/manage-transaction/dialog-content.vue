@@ -52,7 +52,7 @@ import {
   type TransactionLocation,
   type TransactionModel,
 } from '@bt/shared/types';
-import { createReusableTemplate, useEventListener, watchOnce } from '@vueuse/core';
+import { createReusableTemplate, useEventListener } from '@vueuse/core';
 import {
   CommandIcon,
   CopyIcon,
@@ -352,14 +352,6 @@ const {
   },
 });
 
-watchOnce(
-  initialRefundsFormSlice,
-  (value) => {
-    form.value = Object.assign(form.value, value);
-  },
-  { deep: true },
-);
-
 const linkedTransaction = ref<TransactionModel | null>(null);
 
 // Split dialog state
@@ -555,7 +547,8 @@ const isReadOnly = computed(() => {
 });
 const isMutable = computed(() => canMutateCurrentTx.value && !isReadOnly.value);
 
-const isFormFieldsDisabled = computed(() => isLoading.value || !isInitialRefundsDataLoaded.value || !isMutable.value);
+const hasPrepopulated = ref(false);
+const isFormFieldsDisabled = computed(() => isLoading.value || !hasPrepopulated.value || !isMutable.value);
 
 const currentTxType = computed(() => form.value.type);
 
@@ -1164,16 +1157,14 @@ const {
   addSuccessNotification,
 });
 
-// Tx prepopulation has to wait for the right category map. For owner-side / unshared txs
-// the global Pinia map is loaded synchronously on app boot; for shared-with-caller txs
-// we route through `useAccountCategories`, which fires after mount – populate then.
-const hasPrepopulated = ref(false);
+// Hydrate the transaction and its saved refund links together. The draft takes its
+// baseline when prepopulation completes, so neither request may finish the draft alone.
 const { resolveDefaultAccount } = useAccountDropdownPrefs();
 const prepopulateIfReady = () => {
   if (hasPrepopulated.value) return;
   // Wait for the first accounts fetch: the query serves `placeholderData: []` until then, and
   // latching on that empty list leaves the account permanently unresolved.
-  if (!isAccountsFetched.value) return;
+  if (!isAccountsFetched.value || !isInitialRefundsDataLoaded.value) return;
   if (!transaction.value) {
     const accounts = txTargetableSourceAccountsActiveFirst.value;
     // On an account page the open account wins over the favorite one.
@@ -1199,7 +1190,7 @@ const prepopulateIfReady = () => {
       formattedCategories: effectiveFormattedCategories.value,
       systemCurrencies: systemCurrencies.value,
     });
-    if (data) form.value = data;
+    if (data) form.value = { ...data, ...initialRefundsFormSlice.value };
   }
   // A loan destination switches the picker to the Loan pill so it matches the account.
   if (form.value.toAccount?.accountCategory === ACCOUNT_CATEGORIES.loan) {
@@ -1209,7 +1200,7 @@ const prepopulateIfReady = () => {
 };
 
 onMounted(prepopulateIfReady);
-watch([isCategoriesReady, isAccountsFetched], prepopulateIfReady);
+watch([isCategoriesReady, isAccountsFetched, isInitialRefundsDataLoaded], prepopulateIfReady);
 
 // The category set swaps whenever the picked account moves between own and shared. Drop a
 // selection the new set no longer contains, so the required rule blocks Create with a visible
