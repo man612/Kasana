@@ -1,4 +1,5 @@
 import { getChartColors } from '@/composable/charts/chart-colors';
+import { drawFinancialTimeAxes } from '@/composable/charts/draw-financial-time-axes';
 import * as d3 from 'd3';
 import { addMonths } from 'date-fns';
 import { type ComputedRef, type Ref } from 'vue';
@@ -112,49 +113,17 @@ export function usePayoffChartRender({
     const startBalance = d3.max(lines, (d) => d.scenario!.points[0]!.balance) ?? 1;
     const yScale = d3.scaleLinear().domain([0, startBalance]).range([innerHeight, 0]);
 
-    // Horizontal grid
-    g.append('g')
-      .call(
-        d3
-          .axisLeft(yScale)
-          .ticks(isMobile ? 4 : 5)
-          .tickSize(-innerWidth)
-          .tickFormat(() => ''),
-      )
-      .call((grid) => {
-        grid.select('.domain').remove();
-        grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.45);
-      });
-
-    // Y axis
-    g.append('g')
-      .call(
-        d3
-          .axisLeft(yScale)
-          .ticks(isMobile ? 4 : 5)
-          .tickFormat((d) => formatAxisValue(d as number)),
-      )
-      .call((axis) => {
-        axis.select('.domain').remove();
-        axis.selectAll('.tick line').remove();
-        axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      });
-
-    // X axis (years)
-    const yearTicks = xScale.ticks(d3.timeYear.every(isMobile ? 2 : 1) ?? d3.timeYear);
-    g.append('g')
-      .attr('transform', `translate(0,${innerHeight})`)
-      .call(
-        d3
-          .axisBottom(xScale)
-          .tickValues(yearTicks)
-          .tickFormat((d) => d3.timeFormat('%Y')(d as Date)),
-      )
-      .call((axis) => {
-        axis.select('.domain').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-        axis.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-        axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      });
+    drawFinancialTimeAxes({
+      g,
+      xScale,
+      yScale,
+      innerWidth,
+      innerHeight,
+      isMobile,
+      formatAxisValue,
+      colors,
+      fontSize,
+    });
 
     const lineGen = d3
       .line<PayoffPoint>()
