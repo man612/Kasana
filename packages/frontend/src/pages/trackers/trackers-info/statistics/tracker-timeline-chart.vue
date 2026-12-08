@@ -3,14 +3,31 @@
     <div ref="containerRef" class="relative h-64 w-full">
       <svg
         ref="svgRef"
-        class="h-full w-full"
+        data-testid="planning-timeline-input"
+        class="focus-visible:outline-ring h-full w-full focus-visible:outline-2 focus-visible:-outline-offset-2"
         role="img"
         :aria-label="$t('pages.budgetDetails.statistics.timelineAria')"
+        :aria-describedby="series.length ? keyboardHintId : undefined"
+        :tabindex="series.length ? 0 : undefined"
+        @focus="keyboard.onFocus"
+        @blur="keyboard.onBlur"
+        @keydown="keyboard.onKeydown"
       />
+      <span :id="keyboardHintId" class="sr-only">
+        {{ $t('common.financialChart.keyboardHint') }}
+        <template v-if="limit && rangeStart && rangeEnd">
+          {{ $t('pages.budgetDetails.statistics.limitLabel', { amount: formatWholeBaseCurrency(limit) }) }}
+        </template>
+      </span>
+      <div role="status" aria-atomic="true" class="sr-only" data-testid="planning-timeline-status">
+        {{ keyboardActive ? keyboardReadout : '' }}
+      </div>
 
       <div
         v-show="tooltip.visible"
         ref="tooltipRef"
+        data-testid="planning-timeline-tooltip"
+        :aria-hidden="keyboardActive ? true : undefined"
         class="pointer-events-none fixed z-50"
         :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
       >
@@ -64,6 +81,7 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader, ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import { createFinancialChartInput } from '@/composable/charts/financial-chart-input';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import { useDateLocale } from '@/composable/use-date-locale';
@@ -71,7 +89,7 @@ import { TRACKER_LIMIT_KINDS, type TrackerSpendingGranularity } from '@bt/shared
 import { useResizeObserver } from '@vueuse/core';
 import * as d3 from 'd3';
 import { addDays, isSameMonth, max as maxDate, min as minDate, parseISO } from 'date-fns';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { type CumulativePoint, getPercent, getProjectionTone } from './tracker-insights';
@@ -88,7 +106,7 @@ const props = defineProps<{
   projectedTotal: number | null;
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const isSpending = computed(() => props.limitKind === TRACKER_LIMIT_KINDS.spending);
 const PROJECTION_TONES = {
   success: { bg: 'bg-success-text', stroke: 'successText' },
@@ -121,6 +139,23 @@ const tooltipRef = ref<HTMLDivElement | null>(null);
 const tooltip = reactive({ visible: false, x: 0, y: 0, period: '', amount: 0, cumulative: 0 });
 
 const { updateTooltipPosition } = useChartTooltipPosition({ containerRef, tooltipRef, tooltip, strategy: 'fixed' });
+const keyboardHintId = useId();
+const keyboardActive = ref(false);
+const keyboard = createFinancialChartInput(
+  (active) => {
+    keyboardActive.value = active;
+  },
+  { allowSinglePoint: true },
+);
+const keyboardReadout = computed(() =>
+  [
+    tooltip.period,
+    t(isSpending.value ? 'pages.budgetDetails.statistics.expensesLabel' : 'pages.budgetDetails.statistics.incomeLabel'),
+    formatBaseCurrency(tooltip.amount),
+    t('pages.budgetDetails.statistics.cumulativeLabel'),
+    formatBaseCurrency(tooltip.cumulative),
+  ].join('; '),
+);
 
 const MIN_PX_PER_X_TICK = 110;
 const BAR_PADDING_RATIO = 0.15;
@@ -134,7 +169,11 @@ const formatPeriod = (point: CumulativePoint) => {
 };
 
 const renderChart = () => {
-  if (!svgRef.value || !containerRef.value || props.series.length === 0) return;
+  if (!svgRef.value || !containerRef.value || props.series.length === 0) {
+    keyboard.clear();
+    if (svgRef.value) d3.select(svgRef.value).selectAll('*').remove();
+    return;
+  }
 
   const colors = getChartColors();
   const svg = d3.select(svgRef.value);
@@ -145,6 +184,10 @@ const renderChart = () => {
   const margin = { top: 28, right: 16, bottom: 28, left: width < 400 ? 52 : 64 };
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
+  if (innerWidth <= 0 || innerHeight <= 0) {
+    keyboard.clear();
+    return;
+  }
   const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
   const periodBounds = props.series.map((p) => ({
@@ -197,6 +240,20 @@ const renderChart = () => {
       axis.selectAll('.tick text').attr('fill', colors.text).style('font-size', '14px');
     });
 
+  const points = props.series;
+  const showPeriod = (index: number, anchor: { clientX: number; clientY: number }) => {
+    const point = points[index]!;
+    tooltip.period = formatPeriod(point);
+    tooltip.amount = point.amount;
+    tooltip.cumulative = point.cumulative;
+    tooltip.visible = true;
+    updateTooltipPosition(anchor);
+  };
+  const hide = () => {
+    tooltip.visible = false;
+  };
+  const hitAreas: SVGRectElement[] = [];
+
   periodBounds.forEach((bounds, index) => {
     const point = props.series[index]!;
     const x0 = xScale(bounds.start);
@@ -212,23 +269,28 @@ const renderChart = () => {
       .attr('fill-opacity', 0.3)
       .attr('rx', 2);
 
-    g.append('rect')
+    const hitArea = g
+      .append('rect')
       .attr('x', x0)
       .attr('y', 0)
       .attr('width', Math.max(1, bandWidth))
       .attr('height', innerHeight)
       .attr('fill', 'transparent')
       .on('mouseenter', (event: MouseEvent) => {
-        tooltip.period = formatPeriod(point);
-        tooltip.amount = point.amount;
-        tooltip.cumulative = point.cumulative;
-        tooltip.visible = true;
-        updateTooltipPosition(event);
+        keyboard.pointer(index);
+        showPeriod(index, event);
       })
-      .on('mousemove', (event: MouseEvent) => updateTooltipPosition(event))
-      .on('mouseleave', () => {
-        tooltip.visible = false;
-      });
+      .on('mousemove', (event: MouseEvent) => {
+        // A keyboard readout or dismissal may have replaced the current hover.
+        if (keyboardActive.value || !tooltip.visible) {
+          keyboard.pointer(index);
+          showPeriod(index, event);
+        } else {
+          updateTooltipPosition(event);
+        }
+      })
+      .on('mouseleave', keyboard.pointerLeave);
+    hitAreas.push(hitArea.node()!);
   });
 
   if (props.limit && props.rangeStart && props.rangeEnd) {
@@ -318,9 +380,22 @@ const renderChart = () => {
       .style('font-weight', '700')
       .text(label);
   }
+
+  keyboard.bind({
+    count: hitAreas.length,
+    focused: document.activeElement === svgRef.value,
+    show: (index) => {
+      const bounds = hitAreas[index]!.getBoundingClientRect();
+      showPeriod(index, {
+        clientX: bounds.left + bounds.width / 2,
+        clientY: bounds.top + bounds.height / 2,
+      });
+    },
+    hide,
+  });
 };
 
 useResizeObserver(containerRef, renderChart);
 
-watch([() => props, currentTheme], renderChart, { deep: true });
+watch([() => props, currentTheme, locale], renderChart, { deep: true, flush: 'post' });
 </script>

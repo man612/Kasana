@@ -24,10 +24,14 @@ type ChartKeyEvent = Pick<
 >;
 
 /** Owns the single inspection cursor, never the chart's data or its DOM focus.
- * The stable Vue container receives keys; D3 replaces only the plot inside it.
+ * A stable chart element receives keys; D3 replaces only the plot inside it.
  * Renderers keep their own point selection, drawing and tooltip positioning.
+ * Single-point readouts opt in; existing multi-point consumers keep their default.
  */
-export function createFinancialChartInput(onKeyboardActive: (active: boolean) => void) {
+export function createFinancialChartInput(
+  onKeyboardActive: (active: boolean) => void,
+  { allowSinglePoint = false }: { allowSinglePoint?: boolean } = {},
+) {
   let renderer: ReadoutRenderer | undefined;
   let mode: InputMode = null;
   let index = 0;
@@ -57,7 +61,7 @@ export function createFinancialChartInput(onKeyboardActive: (active: boolean) =>
     renderer.show(index);
   };
   const bind = (next: ReadoutRenderer) => {
-    if (next.count < 2) {
+    if (next.count < (allowSinglePoint ? 1 : 2)) {
       clear();
       next.hide();
       return;
