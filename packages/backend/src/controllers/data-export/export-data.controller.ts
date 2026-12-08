@@ -27,12 +27,11 @@ export const exportDataController = createController(
       accountIds: uniqueRecordIds({ min: 1 }).optional(),
     }),
   }),
-  async ({ user, body, res, req }) => {
-    // Observability for the "client paid for the full transformer run but
-    // disconnected before the response landed" case. The response write
-    // below silently no-ops on an aborted socket, so log it explicitly.
-    req.on('close', () => {
-      if (!res.writableEnded) {
+  async ({ user, body, res }) => {
+    // The request stream can close as soon as its body is read. Observe
+    // the response stream to detect interruption during export or delivery.
+    res.once('close', () => {
+      if (!res.writableFinished) {
         logger.info(
           `Data export response aborted by client (format=${body.format}, userId=${user.id}, groupCount=${body.groups.length})`,
         );

@@ -23,6 +23,13 @@ docker run --rm --network none --entrypoint sh "$image" -ec '
       exit 1
     fi
   done
+  # The lockfile alone cannot detect stale or extraneous installed packages.
+  retired_sdk_paths=$(find /app/node_modules /app/packages/backend -path "*/node_modules/walutomat-sdk" -print)
+  if [ -n "$retired_sdk_paths" ]; then
+    echo "Unexpected retired Walutomat SDK in runtime image." >&2
+    exit 1
+  fi
+  echo "PASS: retired Walutomat SDK absent from runtime package paths."
   node /app/scripts/check-provider-runtime.cjs
 '
 docker image inspect "$image" --format 'Production image bytes: {{.Size}}'
