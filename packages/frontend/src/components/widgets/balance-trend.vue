@@ -1084,6 +1084,7 @@ const {
   spikeTransactions,
   isSpikeTransactionsLoading,
   openSpikePanel,
+  rebindSpikeAnchor,
   closeSpikePanel,
   navigateToSpikeTransactions,
 } = useBalanceTrendSpikePanel({ chartData, pointIndices, formatDate, hidePoint, showDetails });
@@ -1122,7 +1123,10 @@ const formatAxisValue = (value: number, step?: number) =>
 const renderChart = () => {
   showChartHover = undefined;
   clearChartHover = () => {};
-  if (!showDetails.value || !svgRef.value || !containerRef.value || chartData.value.length === 0) return;
+  if (!showDetails.value || !svgRef.value || !containerRef.value || chartData.value.length === 0) {
+    rebindSpikeAnchor();
+    return;
+  }
   cancelHover();
 
   const points = chartWindow.value ?? chartData.value;
@@ -1319,7 +1323,7 @@ const renderChart = () => {
   const markers = g.append('g').attr('class', 'spike-markers');
 
   // Invisible hit areas (larger click target)
-  markers
+  const hitAreas = markers
     .selectAll<SVGCircleElement, SpikePoint>('.spike-hit-area')
     .data(visibleSpikes)
     .join('circle')
@@ -1332,15 +1336,12 @@ const renderChart = () => {
     .attr('tabindex', 0)
     .attr('role', 'button')
     .attr('aria-haspopup', 'dialog')
-    .attr('aria-expanded', (d) => String(spikePanel.visible && spikePanel.spikePoint?.date === d.date))
+    .attr('aria-expanded', 'false')
     .attr(
       'aria-label',
       (d) =>
         `${t('dashboard.widgets.balanceTrend.title')}, ${formatDate(d.date, 'PP')}, ${formatBaseCurrency(d.deltaAbsolute)}`,
     )
-    .each(function (spike) {
-      if (spikePanel.visible && spikePanel.spikePoint?.date === spike.date) spikeAnchor.value = this;
-    })
     .on('click', function (event: MouseEvent, spike) {
       event.stopPropagation();
       openSpikePanel({ marker: this, spike });
@@ -1350,6 +1351,9 @@ const renderChart = () => {
       event.preventDefault();
       openSpikePanel({ marker: this, spike });
     });
+  rebindSpikeAnchor(
+    hitAreas.filter((spike) => spikePanel.visible && spikePanel.spikePoint?.date === spike.date).node() ?? undefined,
+  );
 
   // Visible markers
   markers

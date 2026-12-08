@@ -3,7 +3,7 @@ import type { SpikePoint } from '@/composable/charts/use-spike-detection';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useQuery } from '@tanstack/vue-query';
 import { startOfDay, endOfDay, parseISO, format } from 'date-fns';
-import { computed, reactive, ref, shallowRef, type Ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import type { ChartPoint } from './balance-trend-series';
@@ -42,11 +42,11 @@ export function useBalanceTrendSpikePanel({
   const selectedSpikeDate = ref<string | null>(null);
 
   const { data: spikeTransactions, isLoading: isSpikeTransactionsLoading } = useQuery({
-    queryKey: ['spike-transactions', selectedSpikeDate],
-    queryFn: async () => {
-      if (!selectedSpikeDate.value) return [];
-      const dateStart = startOfDay(parseISO(selectedSpikeDate.value));
-      const dateEnd = endOfDay(parseISO(selectedSpikeDate.value));
+    queryKey: computed(() => ['spike-transactions', selectedSpikeDate.value] as const),
+    queryFn: async ({ queryKey: [, date] }) => {
+      if (!date) return [];
+      const dateStart = startOfDay(parseISO(date));
+      const dateEnd = endOfDay(parseISO(date));
       const transactions = await loadTransactions({
         offset: 0,
         limit: 20,
@@ -60,9 +60,14 @@ export function useBalanceTrendSpikePanel({
     staleTime: Infinity,
   });
 
-  function openSpikePanel({ marker, spike }: { marker: SVGCircleElement; spike: SpikePoint }) {
+  function setSpikeAnchor(marker: SVGCircleElement) {
+    if (spikeAnchor.value !== marker) spikeAnchor.value?.setAttribute('aria-expanded', 'false');
     spikeAnchor.value = marker;
     marker.setAttribute('aria-expanded', 'true');
+  }
+
+  function openSpikePanel({ marker, spike }: { marker: SVGCircleElement; spike: SpikePoint }) {
+    setSpikeAnchor(marker);
     spikePanel.spikePoint = spike;
 
     // Compute per-component deltas from chartData
@@ -80,16 +85,27 @@ export function useBalanceTrendSpikePanel({
     }
 
     hidePoint();
-    spikePanel.visible = true;
-
-    // Trigger transaction fetch by setting the date
     selectedSpikeDate.value = format(spike.date, 'yyyy-MM-dd');
+    spikePanel.visible = true;
   }
 
   function closeSpikePanel() {
     spikePanel.visible = false;
+    // Retain the anchor for the panel's existing close-auto-focus handler.
     spikeAnchor.value?.setAttribute('aria-expanded', 'false');
   }
+
+  // D3 replaces the SVG nodes on redraw. Keep only a matching live marker.
+  function rebindSpikeAnchor(marker?: SVGCircleElement) {
+    if (spikePanel.visible && marker?.isConnected) {
+      setSpikeAnchor(marker);
+    } else {
+      closeSpikePanel();
+      spikeAnchor.value = undefined;
+    }
+  }
+
+  onBeforeUnmount(() => rebindSpikeAnchor());
 
   function navigateToSpikeTransactions() {
     if (!spikePanel.visible || !spikePanel.spikePoint) return;
@@ -110,6 +126,7 @@ export function useBalanceTrendSpikePanel({
     spikeTransactions,
     isSpikeTransactionsLoading,
     openSpikePanel,
+    rebindSpikeAnchor,
     closeSpikePanel,
     navigateToSpikeTransactions,
   };
