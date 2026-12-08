@@ -4,6 +4,7 @@ import {
   API_BASE_URL,
   BASE_URL,
   apiGet,
+  apiPatch,
   apiPost,
   completeOnboarding,
   createAuthenticatedApiContext,
@@ -152,6 +153,156 @@ const checkAxes = async ({ svg, kind, viewportWidth }: { svg: Locator; kind: Cha
   }).toPass({ timeout: 10_000 });
 };
 
+const checkFinancialChartInput = async ({ page, svg, kind }: { page: Page; svg: Locator; kind: ChartKind }) => {
+  const chart = svg.locator('..');
+  const tooltip = chart.getByTestId('financial-chart-tooltip');
+  const status = chart.getByTestId('financial-chart-status');
+  const date = tooltip.locator('.uppercase');
+  const overlay = svg.locator(':scope > g > rect[fill="transparent"]');
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      /^\/api\/v1\/(?:loans|vehicles|transactions|accounts)(?:\/|$)/.test(path) &&
+      !['GET', 'HEAD', 'OPTIONS'].includes(request.method())
+    ) {
+      writes.push(`${request.method()} ${path}`);
+    }
+  });
+
+  await expect(chart).toHaveAttribute('data-testid', 'financial-chart-input');
+  await expect(chart).toHaveAttribute('tabindex', '0');
+  await expect(chart).toHaveAccessibleName(/\S/);
+  await expect(chart).toHaveAccessibleDescription(/panah kiri dan kanan/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+  await expect(chart.locator('[tabindex="0"], button, input, select, a[href]')).toHaveCount(0);
+  await expect(overlay).toHaveCount(1);
+  await expect(status).toBeEmpty();
+
+  const readPointer = async (end: boolean, differentFrom?: string) => {
+    await overlay.scrollIntoViewIfNeeded();
+    const bounds = await overlay.boundingBox();
+    if (!bounds) throw new Error('Expected the actual financial plot hit area');
+    await page.mouse.move(bounds.x + (end ? bounds.width - 1 : 1), bounds.y + bounds.height / 2);
+    await expect(tooltip).toBeVisible();
+    if (differentFrom !== undefined) await expect(tooltip).not.toHaveText(differentFrom);
+    await expect(status).toBeEmpty();
+    const text = await tooltip.textContent();
+    expect(text?.trim()).toBeTruthy();
+    return text!;
+  };
+  const first = await readPointer(false);
+  const last = await readPointer(true, first);
+  const lastDate = (await date.textContent())!.trim();
+  expect(last).not.toBe(first);
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
+
+  // Anchor once, then enter through actual sequential keyboard navigation.
+  await chart.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(chart).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(chart).toBeFocused();
+  await expect(chart).toHaveCSS('outline-style', 'solid');
+  await expect(chart).toHaveCSS('outline-width', '2px');
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveText(first);
+  await expect(status).not.toBeEmpty();
+  const firstStatus = (await status.textContent())!;
+  const parts = await tooltip.locator('.uppercase, span.tabular-nums, span.truncate').allTextContents();
+  expect(parts.length).toBeGreaterThan(1);
+  for (const part of parts) await expect(status).toContainText(part.trim());
+  await expect(status).toContainText(kind === 'vehicle' ? /Rp\s*20[.,]000[.,]000/ : /Rp\s*12[.,]000[.,]000/);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect(tooltip).toHaveText(first);
+  await expect(status).toHaveText(firstStatus);
+  await page.keyboard.press('ArrowRight');
+  await expect(tooltip).not.toHaveText(first);
+  await page.keyboard.press('ArrowLeft');
+  await expect(tooltip).toHaveText(first);
+  if (kind !== 'payoff') {
+    // The fixture begins in January 2020; May distinguishes ID from English.
+    await expect(date).toHaveText('Jan 2020');
+    for (let index = 0; index < 4; index++) await page.keyboard.press('ArrowRight');
+    await expect(date).toHaveText('Mei 2020');
+    await expect(status).toContainText('Mei 2020');
+  }
+  await page.keyboard.press('End');
+  await expect(tooltip).toHaveText(last);
+  const lastStatus = (await status.textContent())!;
+  await page.keyboard.press('ArrowRight');
+  await expect(tooltip).toHaveText(last);
+  await expect(status).toHaveText(lastStatus);
+  if (kind === 'vehicle') await expect(date).toHaveText('Jan 2032');
+  else await expect(tooltip).toContainText('Lunas');
+
+  const focusNode = await chart.elementHandle();
+  const previousPlot = await svg.locator(':scope > g').elementHandle();
+  if (!focusNode || !previousPlot) throw new Error('Expected mounted focus target and D3 plot');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => previousPlot.evaluate((element) => element.isConnected)).toBe(false);
+  await checkAxes({ svg, kind, viewportWidth: 390 });
+  await expect(chart).toBeFocused();
+  expect(await focusNode.evaluate((element) => element === document.activeElement)).toBe(true);
+  await expect(tooltip).toHaveText(last);
+  await expect(status).toHaveText(lastStatus);
+  await expect(chart).toHaveCSS('outline-style', 'solid');
+
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+  await expect(status).toBeEmpty();
+  await expect(chart).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await checkAxes({ svg, kind, viewportWidth: 1280 });
+  await expect(chart).toBeFocused();
+  await expect(tooltip).toBeHidden();
+  await page.keyboard.press('Home');
+  await expect(tooltip).toHaveText(first);
+  await page.keyboard.press('Tab');
+  await expect(chart).not.toBeFocused();
+  await expect(tooltip).toBeHidden();
+  await expect(status).toBeEmpty();
+
+  // A later redraw must not reclaim focus from a neighboring control.
+  const outside = await page.evaluateHandle(() => document.activeElement);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkAxes({ svg, kind, viewportWidth: 390 });
+  // A responsive control may legitimately be removed; a surviving control
+  // must retain focus, and the chart must never take focus in either case.
+  if (await outside.evaluate((element) => Boolean(element?.isConnected))) {
+    expect(await outside.evaluate((element) => element === document.activeElement)).toBe(true);
+  }
+  await outside.dispose();
+  await expect(chart).not.toBeFocused();
+  await expect(tooltip).toBeHidden();
+
+  if (kind === 'payoff') {
+    // A slower custom preview extends past the first (minimum) scenario.
+    // Editing this neighboring input is local until the explicit Apply action.
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await checkAxes({ svg, kind, viewportWidth: 1280 });
+    const customPayment = chart.locator('..').locator('input[type="number"]');
+    const oldCurve = (await readAxes(svg)).curves[2];
+    await customPayment.fill('75000');
+    await expect.poll(async () => (await readAxes(svg)).curves[2]).not.toBe(oldCurve);
+    await expect(customPayment).toBeFocused();
+    await expect(tooltip).toBeHidden();
+    const longerEnd = await readPointer(true);
+    await expect(date).not.toHaveText(lastDate);
+    await chart.focus();
+    await page.keyboard.press('End');
+    await expect(tooltip).toHaveText(longerEnd);
+    await expect(status).toContainText('Lunas');
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toBeHidden();
+  }
+  expect(writes).toEqual([]);
+};
+
 test.describe('Financial time axes in actual detail charts', () => {
   let api: Awaited<ReturnType<typeof createAuthenticatedApiContext>>;
   let vehicleId: string;
@@ -167,6 +318,7 @@ test.describe('Financial time axes in actual detail charts', () => {
       ...buildTestCredentials({ prefix: 'financial-axes' }),
     });
     await completeOnboarding({ request: api, currencyCode: 'IDR' });
+    await apiPatch({ request: api, path: '/api/v1/user/settings', data: { locale: 'id' } });
     vehicleId = extractId(
       await createVehicle({ request: api, name: 'Axis vehicle', currencyCode: 'IDR', purchasePrice: PURCHASE_PRICE }),
     );
@@ -212,6 +364,7 @@ test.describe('Financial time axes in actual detail charts', () => {
   const openChart = async ({ page, path }: { page: Page; path: string }) => {
     await page.setViewportSize({ width: WIDTHS[0]!, height: 844 });
     await page.context().addCookies((await api.storageState()).cookies);
+    await page.addInitScript(() => localStorage.setItem('preferred-locale', 'id'));
     await page.goto(path);
   };
 
@@ -226,12 +379,14 @@ test.describe('Financial time axes in actual detail charts', () => {
     await openChart({ page, path: `/accounts/vehicles/${vehicleId}` });
     const svg = page.locator('section[data-no-nav-swipe][class~="@container/chart-card"] svg.h-full.w-full');
     await checkResponsiveAxes({ page, svg, kind: 'vehicle' });
+    await checkFinancialChartInput({ page, svg, kind: 'vehicle' });
   });
 
   test('active loan payoff projection retains responsive axes', async ({ page }) => {
     await openChart({ page, path: `/loans/${activeLoanId}` });
     const svg = page.locator('[data-no-nav-swipe] [class~="@container/loan-payoff"] svg.h-full.w-full');
     await checkResponsiveAxes({ page, svg, kind: 'payoff' });
+    await checkFinancialChartInput({ page, svg, kind: 'payoff' });
   });
 
   test('settled loan balance journey retains responsive axes', async ({ page }) => {
@@ -249,5 +404,6 @@ test.describe('Financial time axes in actual detail charts', () => {
     expect((await history.json()).response).toEqual(expect.arrayContaining([expect.objectContaining({ amount: 0 })]));
     const svg = page.locator('[data-no-nav-swipe] [class~="@container/loan-journey"] svg.h-full.w-full');
     await checkResponsiveAxes({ page, svg, kind: 'journey' });
+    await checkFinancialChartInput({ page, svg, kind: 'journey' });
   });
 });
