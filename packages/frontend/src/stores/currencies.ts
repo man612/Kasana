@@ -48,6 +48,20 @@ export const useCurrenciesStore = defineStore('currencies', () => {
     );
   };
 
+  const includeBaseCurrency = ({ replace = false }: { replace?: boolean } = {}) => {
+    const base = baseCurrency.value;
+    if (!base) return;
+    const index = currencies.value.findIndex(({ id }) => id === base.id);
+    if (index === -1) currencies.value.push(base);
+    else if (replace) currencies.value[index] = base;
+  };
+
+  const syncBaseCurrency = (result: UserCurrencyModel | null) => {
+    baseCurrency.value = result;
+    includeBaseCurrency({ replace: true });
+    orderLinkedFirst();
+  };
+
   const linkedHash = hashKey(VUE_QUERY_CACHE_KEYS.userCurrencies);
   const baseHash = hashKey(VUE_QUERY_CACHE_KEYS.baseCurrency);
 
@@ -56,12 +70,10 @@ export const useCurrenciesStore = defineStore('currencies', () => {
       if (event.type !== 'updated' || event.action.type !== 'success') return;
       if (event.query.queryHash === linkedHash) {
         currencies.value = [...(event.query.state.data as UserCurrencyModel[])];
-        if (baseCurrency.value && !currencies.value.some(({ id }) => id === baseCurrency.value?.id)) {
-          currencies.value.push(baseCurrency.value);
-        }
+        includeBaseCurrency();
         orderLinkedFirst();
       } else if (event.query.queryHash === baseHash) {
-        baseCurrency.value = event.query.state.data as UserCurrencyModel | null;
+        syncBaseCurrency(event.query.state.data as UserCurrencyModel | null);
       }
     }),
   );
@@ -93,6 +105,7 @@ export const useCurrenciesStore = defineStore('currencies', () => {
     ]);
 
     currencies.value = [...userCurrencies];
+    includeBaseCurrency();
     systemCurrencies.value = systemOnes;
     orderLinkedFirst();
   };
@@ -105,20 +118,16 @@ export const useCurrenciesStore = defineStore('currencies', () => {
       await invalidatePersistedQuery({ queryKey: VUE_QUERY_CACHE_KEYS.baseCurrency });
     }
 
-    const result = await queryClient.fetchQuery({
+    await queryClient.fetchQuery({
       queryKey: VUE_QUERY_CACHE_KEYS.baseCurrency,
       queryFn: loadUserBaseCurrency,
       staleTime: Infinity,
     });
 
-    if (result) {
-      baseCurrency.value = result;
-
-      if (!currencies.value.find((item) => item.id === result.id)) {
-        currencies.value.push(result);
-        orderLinkedFirst();
-      }
-    }
+    // A newer cache write may have won while this await was resuming. On a cache
+    // hit there is no success event, so synchronize from the current cache value.
+    const result = queryClient.getQueryData<UserCurrencyModel | null>(VUE_QUERY_CACHE_KEYS.baseCurrency);
+    if (result !== undefined) syncBaseCurrency(result);
   };
 
   return {

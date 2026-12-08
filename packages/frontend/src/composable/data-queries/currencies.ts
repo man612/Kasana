@@ -6,8 +6,10 @@ import {
   setBaseUserCurrency,
 } from '@/api/currencies';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
+import { removePersistedQuery } from '@/lib/query-persister';
 import { useCurrenciesStore } from '@/stores/currencies';
-import { CurrencyModel, UserExchangeRatesModel } from '@bt/shared/types';
+import { useUserStore } from '@/stores/user';
+import { CurrencyModel, UserCurrencyModel, UserExchangeRatesModel } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed } from 'vue';
 
@@ -55,15 +57,57 @@ export const useBaseCurrency = (queryOptions = {}) => {
  */
 export const useSetBaseCurrency = () => {
   const queryClient = useQueryClient();
-  const currenciesStore = useCurrenciesStore();
+  // Ensure the store's synchronous cache subscription is registered before publishing.
+  useCurrenciesStore();
+  const userStore = useUserStore();
+  const baseKey = VUE_QUERY_CACHE_KEYS.baseCurrency;
+  const linkedKey = VUE_QUERY_CACHE_KEYS.userCurrencies;
+  const currentBaseQuery = () => queryClient.getQueryCache().find({ queryKey: baseKey, exact: true });
 
   return useMutation({
     mutationFn: (currencyCode: string) => setBaseUserCurrency(currencyCode),
-    onSuccess: () => {
-      // Update Pinia store to ensure route guards work correctly
-      currenciesStore.loadBaseCurrency({ force: true });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.baseCurrency });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.userCurrencies });
+    onMutate: () => ({ userId: userStore.user?.id, baseQuery: currentBaseQuery() }),
+    onSuccess: async (saved, currencyCode, context) => {
+      const isCurrentUser = () =>
+        context?.userId !== undefined &&
+        context.baseQuery !== undefined &&
+        userStore.user?.id === context.userId &&
+        currentBaseQuery() === context.baseQuery;
+
+      // POST returns the committed default row, not an acknowledgement or a currency code.
+      // Never publish an unexpected response or a late response for a previous session.
+      if (
+        !isCurrentUser() ||
+        typeof saved?.id !== 'string' ||
+        !saved.id ||
+        saved.userId !== context?.userId ||
+        saved.currencyCode !== currencyCode ||
+        saved.isDefaultCurrency !== true ||
+        typeof saved.liveRateUpdate !== 'boolean' ||
+        !Number.isFinite(saved.exchangeRate)
+      ) {
+        return;
+      }
+
+      await queryClient.cancelQueries({ queryKey: baseKey, exact: true });
+      if (!isCurrentUser()) return;
+
+      // setQueryData publishes synchronously to the Pinia subscriber and fences any
+      // queued persister revalidation of an older snapshot via dataUpdateCount.
+      queryClient.setQueryData<UserCurrencyModel>(baseKey, saved);
+
+      // Remove only superseded snapshots. Do not invalidate the base key here:
+      // the POST already confirmed it. Refreshing linked currencies is best effort.
+      await Promise.allSettled([
+        removePersistedQuery({ queryKey: baseKey }),
+        removePersistedQuery({ queryKey: linkedKey }),
+      ]);
+      if (isCurrentUser()) {
+        // Do not cancel the initial linked-currencies load started during sign-in.
+        void queryClient
+          .invalidateQueries({ queryKey: linkedKey, exact: true }, { cancelRefetch: false })
+          .catch(() => {});
+      }
     },
   });
 };

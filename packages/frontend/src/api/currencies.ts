@@ -56,7 +56,8 @@ export const editUserCurrenciesExchangeRates = async (
 
 export const deleteUserCurrency = (currencyCode: string) => api.delete('/user/currency', { data: { currencyCode } });
 
-export const setBaseUserCurrency = (currencyCode: string) => api.post('/user/currencies/base', { currencyCode });
+export const setBaseUserCurrency = (currencyCode: string): Promise<UserCurrencyModel> =>
+  api.post('/user/currencies/base', { currencyCode });
 
 /**
  * Enqueues the base-currency recalculation as a background job. Resolves as soon

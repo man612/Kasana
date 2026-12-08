@@ -7,6 +7,7 @@ import { useLogout } from '@/composable/actions/logout';
 import { useAllCurrencies, useBaseCurrency, useSetBaseCurrency } from '@/composable/data-queries/currencies';
 import { trackAnalyticsEvent } from '@/lib/posthog';
 import { ROUTES_NAMES } from '@/routes/constants';
+import { useCurrenciesStore } from '@/stores/currencies';
 import { CurrencyModel } from '@bt/shared/types';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -23,38 +24,55 @@ const { formatCurrencyLabel } = useCurrencyName();
 
 const selectedCurrency = ref<CurrencyModel | null>(null);
 const formError = ref<string | null>(null);
-const forwardToDashboard = () => {
-  router.push({ name: ROUTES_NAMES.home });
-};
+const currenciesStore = useCurrenciesStore();
 
 const { data: allCurrencies, isLoading: isCurrenciesLoading, isError: isErrorLoadingCurrencies } = useAllCurrencies();
-const { data: baseCurrency } = useBaseCurrency();
-const { mutate: setBaseCurrency, isPending: isSubmitting } = useSetBaseCurrency();
+useBaseCurrency();
+const { mutate: setBaseCurrency, isPending: isSubmitting, isSuccess: isSaved } = useSetBaseCurrency();
 
 // Private Indonesian beta: new accounts begin with Rupiah only. Existing
 // accounts retain their saved currency; do not rewrite persisted balances.
 const currencies = computed(() => (allCurrencies.value ?? []).filter((currency) => currency.code === 'IDR'));
 
 watch(selectedCurrency, () => (formError.value = null));
-watch(currencies, () => (selectedCurrency.value = currencies.value[0] ?? null));
+watch(currencies, () => (selectedCurrency.value = currencies.value[0] ?? null), { immediate: true });
 watch(isErrorLoadingCurrencies, () => (formError.value = t('auth.welcome.errors.unableToLoadCurrencies')));
-watch(baseCurrency, (value) => {
-  if (value) forwardToDashboard();
-});
 
-const isFormDisabled = computed(() => isCurrenciesLoading.value || isSubmitting.value);
+// Navigate from the same state the authenticated route guard reads, and only
+// after the mutation callback (including analytics) has completed.
+watch(
+  () => currenciesStore.isBaseCurrencyExists && !isSubmitting.value,
+  (ready) => {
+    if (ready) void router.push({ name: ROUTES_NAMES.home });
+  },
+  { immediate: true },
+);
+
+const isFormDisabled = computed(
+  () =>
+    isCurrenciesLoading.value ||
+    isSubmitting.value ||
+    isSaved.value ||
+    currenciesStore.isBaseCurrencyExists ||
+    !selectedCurrency.value,
+);
 
 const submitBaseCurrency = () => {
-  if (!selectedCurrency.value) return;
+  if (isFormDisabled.value || !selectedCurrency.value) return;
 
   formError.value = null;
-  setBaseCurrency(selectedCurrency.value.code, {
+  const code = selectedCurrency.value.code;
+  setBaseCurrency(code, {
     onSuccess: () => {
+      if (!currenciesStore.isBaseCurrencyExists) {
+        // A successful POST with an unexpected response must not invite another write.
+        formError.value = t('auth.welcome.errors.unableToLoadCurrencies');
+        return;
+      }
       trackAnalyticsEvent({
         event: 'onboarding_completed',
-        properties: { base_currency: selectedCurrency.value!.code },
+        properties: { base_currency: code },
       });
-      forwardToDashboard();
     },
     onError: () => {
       formError.value = t('auth.welcome.errors.unableToSetCurrency');
@@ -96,8 +114,6 @@ const submitBaseCurrency = () => {
             {{ $t('auth.welcome.submitButton') }}
           </Button>
         </form-wrapper>
-
-
       </div>
     </div>
   </div>
