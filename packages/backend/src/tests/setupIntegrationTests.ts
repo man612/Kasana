@@ -37,6 +37,7 @@ import { STRIPE_TEST_WEBHOOK_SECRET, extractCookies, makeAuthRequest, makeReques
 import { startOfDay } from 'date-fns';
 
 import { setupMswServer } from './mocks/setup-mock-server';
+import { closeE2eServer } from './utils/close-e2e-server';
 import { retryWithBackoff } from './utils/retry-db-operation-with-backoff';
 import { runCleanupSteps } from './utils/run-cleanup-steps';
 
@@ -503,13 +504,7 @@ async function closeAllE2eResources() {
     { name: 'trackerScanWorker.close', run: () => trackerScanWorker.close() },
     { name: 'trackerScanQueue.close', run: () => trackerScanQueue.close() },
     { name: 'redisClient.quit', run: () => redisClient.quit() },
-    {
-      name: 'serverInstance.close',
-      run: () => {
-        // Preserve the existing non-awaited HTTP close semantics.
-        serverInstance.close();
-      },
-    },
+    { name: 'serverInstance.close', run: () => closeE2eServer(serverInstance) },
     { name: 'loadCurrencyRatesJob.stop', run: () => loadCurrencyRatesJob.stop() },
   ]);
 }
