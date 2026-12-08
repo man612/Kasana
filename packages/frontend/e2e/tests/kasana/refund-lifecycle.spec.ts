@@ -170,7 +170,9 @@ test.describe('Refund lifecycle in retained transaction and trash routes', () =>
 
     const form = await openEdit(page, REFUND);
     const selectPurchase = async () => {
-      await form.getByRole('button', { name: 'Link refund', exact: true }).click();
+      // The retained mobile editor exposes optional fields through the portalled Add details menu.
+      await form.getByRole('button', { name: /^Add details/ }).click();
+      await page.getByRole('button', { name: 'Link refund', exact: true }).click();
       const picker = page.getByRole('dialog', { name: 'Link refund', exact: true });
       await expect(picker).toBeVisible();
       await picker.getByPlaceholder('Search notes…', { exact: true }).fill(PURCHASE);
@@ -205,7 +207,7 @@ test.describe('Refund lifecycle in retained transaction and trash routes', () =>
     await page.reload({ waitUntil: 'domcontentloaded' });
     const linkedForm = await openEdit(page, REFUND);
     await linkedForm.getByRole('button', { name: 'Unlink refund', exact: true }).click();
-    await expect(linkedForm.getByRole('button', { name: 'Link refund', exact: true })).toBeVisible();
+    await expect(linkedForm.getByRole('button', { name: 'Unlink refund', exact: true })).toHaveCount(0);
     await assertPartialPair(api, ids);
     expect(await saveEdit(page, linkedForm, ids.refund)).toMatchObject({ refundsTargets: null });
     expect((await readPair(api, ids)).status()).toBe(404);
