@@ -3,6 +3,25 @@ import { onScopeDispose } from 'vue';
 const SPIKE_TAP_MOVE_LIMIT = 10;
 const TOUCH_TOOLTIP_LINGER_MS = 320;
 
+// Navigate actual series indices, not interpolated dates or monetary values.
+export function getMiniKeyboardIndex({ key, index, pointCount }: { key: string; index: number; pointCount: number }) {
+  if (pointCount <= 0) return undefined;
+  switch (key) {
+    case 'Home':
+      return 0;
+    case 'End':
+      return pointCount - 1;
+    case 'ArrowLeft':
+    case 'ArrowDown':
+      return Math.max(0, index - 1);
+    case 'ArrowRight':
+    case 'ArrowUp':
+      return Math.min(pointCount - 1, index + 1);
+    default:
+      return undefined;
+  }
+}
+
 /** Pointer arbitration and frame/timer lifecycle. The caller owns geometry,
  * tooltip contents, selected point, D3 hover guides and rendering. */
 export function useBalanceTrendInteraction({
@@ -57,13 +76,14 @@ export function useBalanceTrendInteraction({
     hidePoint();
   };
   const queuePointInspection = ({ event, inspect }: { event: PointerEvent; inspect: () => void }) => {
-    if (disposed || !event.isPrimary || (event.pointerType !== 'mouse' && !(event.buttons & 1))) return;
+    if (disposed || !event.isPrimary || (event.pointerType !== 'mouse' && !(event.buttons & 1))) return false;
     stopTooltipTimer();
     cancelHover();
     chartHoverFrame = requestAnimationFrame(() => {
       chartHoverFrame = undefined;
       if (!disposed) inspect();
     });
+    return true;
   };
   const protectChartPan = (event: MouseEvent) => {
     if (!ignoreChartClick) return;

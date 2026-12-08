@@ -92,16 +92,24 @@
         <svg
           v-if="miniTrend"
           viewBox="0 0 300 48"
-          class="text-primary-text h-16 w-full touch-pan-y"
+          class="text-primary-text focus-visible:ring-ring h-16 w-full touch-pan-y focus-visible:ring-2 focus-visible:outline-none"
           preserveAspectRatio="none"
-          role="img"
-          :aria-label="$t('dashboard.widgets.balanceTrend.title')"
+          role="slider"
+          :aria-label="`${$t('dashboard.widgets.balanceTrend.title')}, ${metricLabel}`"
+          :aria-valuemin="1"
+          :aria-valuemax="chartData.length"
+          :aria-valuenow="miniPointIndex + 1"
+          :aria-valuetext="miniPointReadout"
+          tabindex="0"
+          @focus="focusMini"
+          @blur="hidePoint()"
+          @keydown="handleMiniKey"
           @pointerenter="inspectMini"
           @pointerdown="inspectMini"
           @pointermove="inspectMini"
-          @pointerup="finishTooltipPointer"
-          @pointercancel="hidePoint()"
-          @pointerleave="leaveChart"
+          @pointerup="finishMiniPointer"
+          @pointercancel="cancelMiniPointer"
+          @pointerleave="leaveMini"
         >
           <!-- The unpainted parts of the SVG must accept pointer input too. -->
           <rect width="300" height="48" fill="transparent" pointer-events="all" aria-hidden="true" />
@@ -142,6 +150,7 @@
             v-show="tooltip.visible && !spikePanel.visible"
             ref="tooltipRef"
             data-testid="balance-trend-tooltip"
+            :aria-hidden="!showDetails ? true : undefined"
             class="pointer-events-none fixed top-0 left-0 isolate max-w-[calc(100vw-1.25rem)]"
             :class="showDetails ? 'z-(--z-chart-in-dialog)' : 'z-(--z-chart-floating)'"
             :style="{ translate: `${tooltip.x}px ${tooltip.y}px` }"
@@ -399,7 +408,7 @@ import { compareBalancePeriods } from './compare-balance-periods';
 import { buildBalanceTrendHeadline } from './balance-trend-headline';
 import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
 import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
-import { useBalanceTrendInteraction } from './use-balance-trend-interaction';
+import { getMiniKeyboardIndex, useBalanceTrendInteraction } from './use-balance-trend-interaction';
 import { loadCombinedBalanceTrendData } from '@/services/stats';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
@@ -801,6 +810,13 @@ const chartData = computed(() =>
 const pointIndices = computed(() => new Map(chartData.value.map(({ date }, index) => [date, index])));
 const nearestPointIndex = d3.bisector<ChartPoint, number>(({ date }) => date).center;
 const miniTrend = computed(() => buildMiniTrend(chartData.value));
+const miniPointIndex = computed(
+  () => pointIndices.value.get(inspectedDate.value ?? NaN) ?? Math.max(0, chartData.value.length - 1),
+);
+const miniPointReadout = computed(() => {
+  const point = chartData.value[miniPointIndex.value];
+  return point ? `${formatDate(point.date, 'PP')}, ${formatBaseCurrency(point.value)}` : undefined;
+});
 const summaryStats = computed(() => summarizeBalanceTrend(chartData.value));
 const chartWindowStart = ref<number | null>(null);
 const lastChartWindowStart = computed(() => Math.max(0, chartData.value.length - CHART_WINDOW_POINTS));
@@ -835,6 +851,7 @@ const resetChartWindow = () => {
   chartWindowStart.value = null;
 };
 
+let miniKeyboardInspection = false;
 let pointSelectedFromTable = false;
 let clearChartHover = () => {};
 let showChartHover: ((point: ChartPoint) => DOMPoint | null) | undefined;
@@ -855,6 +872,7 @@ const {
 function hidePoint({ preserveSelection = false }: { preserveSelection?: boolean } = {}) {
   stopTooltipTimer();
   cancelHover();
+  miniKeyboardInspection = false;
   tooltip.visible = false;
   if (preserveSelection && pointSelectedFromTable) return;
   pointSelectedFromTable = false;
@@ -889,10 +907,61 @@ const inspectPoint = ({ point, anchor }: { point: ChartPoint; anchor: { clientX:
   });
 };
 
+const inspectMiniWithKeyboard = ({ host, index }: { host: SVGSVGElement; index: number }) => {
+  const point = chartData.value[index];
+  const trend = miniTrend.value;
+  const matrix = host.getScreenCTM();
+  if (!point || !trend || !matrix || showDetails.value) return;
+  // Keyboard input supersedes any queued pointer frame or touch linger.
+  stopTooltipTimer();
+  cancelHover();
+  miniKeyboardInspection = true;
+  const anchor = new DOMPoint(trend.x(point.date), trend.y(point.value)).matrixTransform(matrix);
+  inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
+};
+
+const focusMini = (event: FocusEvent) => {
+  const host = event.currentTarget;
+  if (host instanceof SVGSVGElement && host.matches(':focus-visible')) {
+    inspectMiniWithKeyboard({ host, index: miniPointIndex.value });
+  }
+};
+
+const handleMiniKey = (event: KeyboardEvent) => {
+  const host = event.currentTarget;
+  if (!(host instanceof SVGSVGElement) || showDetails.value) return;
+  if (event.key === 'Escape') {
+    if (!tooltip.visible) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hidePoint();
+    return;
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const index = getMiniKeyboardIndex({
+    key: event.key,
+    index: miniPointIndex.value,
+    pointCount: chartData.value.length,
+  });
+  if (index === undefined) return;
+  event.preventDefault();
+  inspectMiniWithKeyboard({ host, index });
+};
+
+const finishMiniPointer = (event: PointerEvent) => {
+  if (!miniKeyboardInspection) finishTooltipPointer(event);
+};
+const cancelMiniPointer = () => {
+  if (!miniKeyboardInspection) hidePoint();
+};
+const leaveMini = (event: PointerEvent) => {
+  if (!miniKeyboardInspection) leaveChart(event);
+};
+
 const inspectMini = (event: PointerEvent) => {
   const host = event.currentTarget;
   if (!(host instanceof SVGSVGElement)) return;
-  queuePointInspection({
+  const queued = queuePointInspection({
     event,
     inspect: () => {
       const trend = miniTrend.value;
@@ -906,6 +975,7 @@ const inspectMini = (event: PointerEvent) => {
       inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
     },
   });
+  if (queued) miniKeyboardInspection = false;
 };
 
 const selectTablePoint = ({ point }: { point: ChartPoint }) => {
@@ -1035,6 +1105,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  hidePoint();
   document.removeEventListener('click', handleDocumentClick);
   document.removeEventListener('keydown', handleEscapeKey);
 });

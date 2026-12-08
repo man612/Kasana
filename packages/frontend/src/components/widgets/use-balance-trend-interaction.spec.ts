@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 
-import { useBalanceTrendInteraction } from './use-balance-trend-interaction';
+import { getMiniKeyboardIndex, useBalanceTrendInteraction } from './use-balance-trend-interaction';
 
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -48,6 +48,47 @@ function pointer(overrides: Partial<PointerEvent> = {}): PointerEvent {
     ...overrides,
   } as PointerEvent;
 }
+
+describe('mini balance trend keyboard navigation', () => {
+  it('steps across actual sparse points, clamps both ends and leaves unrelated keys alone', () => {
+    const points = [
+      { date: '2026-12-01', value: 123456 },
+      { date: '2026-12-03', value: -234567 },
+      { date: '2026-12-08', value: 345678 },
+    ];
+    const step = (key: string, index: number) => getMiniKeyboardIndex({ key, index, pointCount: points.length });
+    expect(points[step('ArrowLeft', 2)!]).toEqual(points[1]);
+    expect(points[step('ArrowDown', 1)!]).toEqual(points[0]);
+    expect(step('ArrowLeft', 0)).toBe(0);
+    expect(points[step('ArrowRight', 0)!]).toEqual(points[1]);
+    expect(points[step('ArrowUp', 1)!]).toEqual(points[2]);
+    expect(step('ArrowRight', 2)).toBe(2);
+    expect(step('Home', 2)).toBe(0);
+    expect(step('End', 0)).toBe(2);
+    expect(step('Escape', 1)).toBeUndefined();
+    expect(step('Tab', 1)).toBeUndefined();
+    expect(getMiniKeyboardIndex({ key: 'ArrowRight', index: 0, pointCount: 1 })).toBe(0);
+    expect(getMiniKeyboardIndex({ key: 'Home', index: 0, pointCount: 0 })).toBeUndefined();
+  });
+
+  it('cancels a queued pointer inspection and touch linger before keyboard inspection', () => {
+    const s = setup();
+    const inspect = vi.fn();
+    expect(s.queuePointInspection({ event: pointer(), inspect })).toBe(true);
+    s.finishTooltipPointer(pointer());
+    s.stopTooltipTimer();
+    s.cancelHover();
+    expect(s.queuePointInspection({ event: pointer({ buttons: 0 }), inspect })).toBe(false);
+    expect(s.queuePointInspection({ event: pointer({ isPrimary: false }), inspect })).toBe(false);
+    s.tick();
+    vi.advanceTimersByTime(500);
+    expect(inspect).not.toHaveBeenCalled();
+    expect(s.hide).not.toHaveBeenCalled();
+    expect(s.queuePointInspection({ event: pointer({ pointerType: 'mouse', buttons: 0 }), inspect })).toBe(true);
+    s.tick();
+    expect(inspect).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('balance trend interaction lifecycle', () => {
   it('coalesces resize/render requests, retains the latest hover, and filters non-primary or released touches', () => {

@@ -221,6 +221,173 @@ test.describe('Lajur. mobile dashboard and interaction regressions', () => {
     expect(balanceRequests).toBe(requestsAfterSelection);
   });
 
+  test('inspects actual compact balance points with keyboard and pointer without refetching', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let balanceRequests = 0;
+    // The real API contract, with sparse synthetic dates and distinct balances.
+    await page.route(/\/stats\/combined-balance-history(?:\?|$)/, async (route) => {
+      balanceRequests++;
+      const to = new URL(route.request().url()).searchParams.get('to');
+      const response = [123456, 234567, 345678].map((value, index) => {
+        const date = new Date(`${to}T12:00:00Z`);
+        date.setUTCDate(date.getUTCDate() - [7, 5, 0][index]!);
+        return {
+          date: date.toISOString().slice(0, 10),
+          accountsBalance: value,
+          portfoliosBalance: 0,
+          venturesBalance: 0,
+          vehiclesBalance: 0,
+          loansBalance: 0,
+          totalBalance: value,
+        };
+      });
+      await route.fulfill({ json: { status: 'success', response } });
+    });
+
+    await page.goto('/dashboard');
+    const trend = page.locator('[data-widget-id="balance-trend"]');
+    const sparkline = trend.getByTestId('balance-trend-sparkline');
+    const miniChart = sparkline.getByRole('slider', { name: 'Tren saldo, Nilai gabungan' });
+    const tooltip = page.getByTestId('balance-trend-tooltip');
+    const guide = miniChart.locator('g').filter({ has: page.getByTestId('balance-trend-guide') });
+    const detailsTrigger = trend.getByTestId('balance-trend-details');
+    await expect(miniChart).toBeVisible();
+    await expect(sparkline).toHaveAttribute('aria-busy', 'false');
+    await expect(miniChart).toHaveAttribute('aria-valuemin', '1');
+    await expect(miniChart).toHaveAttribute('aria-valuemax', '3');
+    expect(balanceRequests).toBeGreaterThanOrEqual(2);
+
+    // Compare the readout with the existing detail table, not a test-only product path.
+    await detailsTrigger.click();
+    const details = page.getByRole('dialog').filter({ has: page.getByTestId('balance-trend-summary') });
+    const rows = details.getByRole('table').locator('tbody tr');
+    await expect(rows).toHaveCount(3);
+    const points = await Promise.all(
+      [0, 1, 2].map(async (index) => ({
+        date: (await rows.nth(index).getByRole('button').innerText()).trim(),
+        amount: (await rows.nth(index).locator('td').last().innerText()).trim(),
+      })),
+    );
+    expect(new Set(points.map(({ date }) => date)).size).toBe(3);
+    expect(points[0]!.amount).toMatch(/123[.,\s]?456/);
+    expect(points[1]!.amount).toMatch(/234[.,\s]?567/);
+    expect(points[2]!.amount).toMatch(/345[.,\s]?678/);
+    await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+    await expect(detailsTrigger).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(miniChart).toBeFocused();
+    await expect.poll(() => miniChart.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    await expect.poll(() => miniChart.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+    const requestsBeforeInspection = balanceRequests;
+    const summary = trend.getByTestId('balance-trend-swipe');
+    const summaryBeforeInspection = await summary.innerText();
+
+    const assertPoint = async (index: number) => {
+      const { date, amount } = points[index]!;
+      await expect(miniChart).toHaveAttribute('aria-valuenow', String(index + 1));
+      await expect(miniChart).toHaveAttribute('aria-valuetext', `${date}, ${amount}`);
+      await expect(tooltip).toBeVisible();
+      await expect(tooltip).toContainText(date);
+      await expect(tooltip).toContainText(amount);
+      await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+      await expect(guide).toBeVisible();
+    };
+    await assertPoint(2);
+    await page.keyboard.press('ArrowLeft');
+    await assertPoint(1);
+    await page.keyboard.press('ArrowDown');
+    await assertPoint(0);
+    await page.keyboard.press('ArrowLeft');
+    await assertPoint(0);
+    await page.keyboard.press('ArrowRight');
+    await assertPoint(1);
+    await page.keyboard.press('End');
+    await assertPoint(2);
+    await page.keyboard.press('ArrowRight');
+    await assertPoint(2);
+    await page.keyboard.press('Home');
+    await assertPoint(0);
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toBeHidden();
+    await expect(guide).toHaveCount(0);
+    await expect(miniChart).toBeFocused();
+    await expect(miniChart).toHaveAttribute('aria-valuenow', '1');
+    // Inactive Escape must not be consumed; observe the actual DOM event.
+    expect(
+      await miniChart.evaluate((element) => {
+        let reachedDocument = false;
+        const listener = () => {
+          reachedDocument = true;
+        };
+        document.addEventListener('keydown', listener);
+        const notCancelled = element.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+        document.removeEventListener('keydown', listener);
+        return notCancelled && reachedDocument;
+      }),
+    ).toBe(true);
+
+    const bounds = (await miniChart.boundingBox())!;
+    // 20% of this sparse time axis is closer to the second actual point than to the first.
+    await miniChart.hover({ position: { x: bounds.width * 0.2, y: 2 } });
+    await assertPoint(1);
+    await page.keyboard.press('ArrowRight');
+    await assertPoint(2);
+    await miniChart.hover({ position: { x: bounds.width - 4, y: 2 } });
+    await assertPoint(2);
+    await page.keyboard.press('ArrowLeft');
+    await assertPoint(1);
+    const tooltipBounds = (await tooltip.boundingBox())!;
+    expect(tooltipBounds.x).toBeGreaterThanOrEqual(0);
+    expect(tooltipBounds.x + tooltipBounds.width).toBeLessThanOrEqual(320);
+    expect(tooltipBounds.y).toBeGreaterThanOrEqual(0);
+    expect(tooltipBounds.y + tooltipBounds.height).toBeLessThanOrEqual(780);
+    await page.mouse.move(1, 1);
+    await assertPoint(1);
+    await page.keyboard.press('Tab');
+    await expect(detailsTrigger).toBeFocused();
+    await expect(tooltip).toBeHidden();
+    await expect(guide).toHaveCount(0);
+    await expect(summary).toHaveText(summaryBeforeInspection);
+    await expect(
+      trend.getByTestId('balance-trend-components').getByRole('button', { name: 'Total', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(await trend.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    expect(balanceRequests).toBe(requestsBeforeInspection);
+    const touch = await page.context().newCDPSession(page);
+    const touchBounds = (await miniChart.boundingBox())!;
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: Math.round(touchBounds.x + 4), y: Math.round(touchBounds.y + touchBounds.height / 2) }],
+    });
+    await assertPoint(0);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(tooltip).toBeHidden();
+    await touch.detach();
+    expect(balanceRequests).toBe(requestsBeforeInspection);
+    await detailsTrigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(details).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details).toBeHidden();
+  });
+
+  test('does not add a compact balance keyboard stop when the API has no points', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.route(/\/stats\/combined-balance-history(?:\?|$)/, (route) =>
+      route.fulfill({ json: { status: 'success', response: [] } }),
+    );
+    await page.goto('/dashboard');
+    const trend = page.locator('[data-widget-id="balance-trend"]');
+    await expect(trend.getByText('Tidak ada data dalam interval waktu yang dipilih.')).toBeVisible();
+    await expect(trend.getByRole('slider')).toHaveCount(0);
+    await expect(trend.getByTestId('balance-trend-sparkline')).toHaveCount(0);
+    await expect(page.getByTestId('balance-trend-tooltip')).toHaveCount(0);
+  });
+
   test('navigates months in a separate layer and keeps date and time edits in the draft', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-11-23T05:11:00.000Z') });
     await page.goto('/dashboard');
