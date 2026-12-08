@@ -7,9 +7,9 @@ const target = Object.assign(new EventTarget(), { matches: (selector: string) =>
 const other = new EventTarget();
 type KeyEvent = Parameters<ReturnType<typeof createFinancialChartInput>['onKeydown']>[0];
 
-const fixture = () => {
+const fixture = (options?: { allowSinglePoint?: boolean }) => {
   const events: (number | string | boolean)[] = [];
-  const input = createFinancialChartInput((active) => events.push(active));
+  const input = createFinancialChartInput((active) => events.push(active), options);
   const bind = (count: number, focused = true, prefix = '') =>
     input.bind({
       count,
@@ -117,6 +117,28 @@ describe('financial chart inspection cursor', () => {
     assert.deepEqual(key('Escape'), []);
     assert.deepEqual(key('ArrowLeft'), []);
     input.clear();
+    assert.deepEqual(key('End'), []);
+  });
+
+  it('allows an explicitly inspectable single point without allowing an empty series', () => {
+    const { input, bind, focus, key, events } = fixture({ allowSinglePoint: true });
+    bind(1);
+    focus();
+    for (const name of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+      assert.deepEqual(key(name), ['prevent', 'stop']);
+    }
+    assert.deepEqual(events, ['hide', true, 0]);
+    bind(1, true, 'redraw:');
+    assert.deepEqual(events.slice(-1), ['redraw:0']);
+    key('Escape');
+    assert.deepEqual(events.slice(-2), [false, 'hide']);
+    input.pointer(0);
+    input.pointerLeave();
+    assert.deepEqual(events.slice(-1), ['hide']);
+    key('Home');
+    assert.deepEqual(events.slice(-2), [true, 'redraw:0']);
+    bind(0);
+    assert.deepEqual(events.slice(-3), [false, 'hide', 'hide']);
     assert.deepEqual(key('End'), []);
   });
 
