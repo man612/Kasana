@@ -291,7 +291,7 @@ test.describe('Lajur. mobile dashboard and interaction regressions', () => {
       await expect(tooltip).toBeVisible();
       await expect(tooltip).toContainText(date);
       await expect(tooltip).toContainText(amount);
-      await expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+      await expect(tooltip.getByTestId('balance-trend-tooltip-content')).toHaveAttribute('aria-hidden', 'true');
       await expect(guide).toBeVisible();
     };
     await assertPoint(2);

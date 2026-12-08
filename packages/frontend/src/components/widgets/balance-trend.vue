@@ -150,12 +150,13 @@
             v-show="tooltip.visible && !spikePanel.visible"
             ref="tooltipRef"
             data-testid="balance-trend-tooltip"
-            :aria-hidden="!showDetails ? true : undefined"
             class="pointer-events-none fixed top-0 left-0 isolate max-w-[calc(100vw-1.25rem)]"
             :class="showDetails ? 'z-(--z-chart-in-dialog)' : 'z-(--z-chart-floating)'"
             :style="{ translate: `${tooltip.x}px ${tooltip.y}px` }"
           >
-            <ChartTooltip>
+            <!-- Own the compact readout's ARIA inside the portal. Modal focus isolation may
+                 independently set and remove aria-hidden on the body-level portal root. -->
+            <ChartTooltip data-testid="balance-trend-tooltip-content" :aria-hidden="showDetails ? undefined : 'true'">
               <ChartTooltipHeader>{{ tooltip.date }}</ChartTooltipHeader>
 
               <ChartTooltipRow v-for="row in tooltipComponentRows" :key="row.key" :label="row.label">
