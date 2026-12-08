@@ -3,7 +3,6 @@ import { ValidationError } from '@js/errors';
 import ExchangeRates from '@models/exchange-rates.model';
 import SecurityPricing from '@models/investments/security-pricing.model';
 import { exchangeRateProviderRegistry } from '@services/exchange-rates/providers';
-import { startOfDay } from 'date-fns';
 import { Op, QueryTypes } from 'sequelize';
 
 import { addSecurityFromSearch } from '../securities/add-from-search.service';
@@ -71,8 +70,9 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
     });
   }
 
-  const oldestAllowedDate = startOfDay(Math.max(minAllowedDate.getTime(), oldestRate.date.getTime()));
-  const newestAllowedDate = startOfDay(newestRate.date);
+  // Compare the uploaded day using the same UTC anchor as the persisted row.
+  const oldestAllowedDate = startOfDayUtc(new Date(Math.max(minAllowedDate.getTime(), oldestRate.date.getTime())));
+  const newestAllowedDate = startOfDayUtc(newestRate.date);
 
   // Filter or validate dates
   let filteredPrices = prices;
@@ -81,7 +81,7 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
   if (autoFilter) {
     // Auto-filter dates outside range
     filteredPrices = prices.filter((p) => {
-      const priceDate = startOfDay(new Date(p.date));
+      const priceDate = startOfDayUtc(new Date(p.date));
       const isValid = priceDate >= oldestAllowedDate && priceDate <= newestAllowedDate;
       if (!isValid) filteredCount++;
       return isValid;
@@ -89,7 +89,7 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
   } else {
     // Validate all dates are within range
     const invalidDate = prices.find((p) => {
-      const priceDate = startOfDay(new Date(p.date));
+      const priceDate = startOfDayUtc(new Date(p.date));
       return priceDate < oldestAllowedDate || priceDate > newestAllowedDate;
     });
 
