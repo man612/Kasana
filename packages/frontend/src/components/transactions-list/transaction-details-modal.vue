@@ -15,7 +15,7 @@ import * as Dialog from '@/components/lib/ui/dialog';
 import * as Drawer from '@/components/lib/ui/drawer';
 
 import TransactionReadView from './transaction-read-view.vue';
-import { useTransactionDetailModeMotion } from './use-transaction-detail-mode-motion';
+import { focusEnteredTransactionPanel, useTransactionDetailModeMotion } from './use-transaction-detail-mode-motion';
 
 const loadLoanPaymentForm = async () => {
   const [component] = await Promise.all([
@@ -184,12 +184,6 @@ watch(
   },
 );
 watch(() => route.fullPath, close);
-const focusView = (element: Element) => {
-  (
-    element.querySelector<HTMLElement>('[data-transaction-heading]') ??
-    (element instanceof HTMLElement && element.matches('[data-transaction-heading]') ? element : null)
-  )?.focus({ preventScroll: true });
-};
 const setLeaving = (element: Element) => {
   if (element instanceof HTMLElement) element.inert = true;
 };
@@ -216,7 +210,7 @@ const restoreFocus = (event: Event) => {
         @before-leave="setLeaving"
         @before-enter="setEntering"
         @enter="animateModeHeight"
-        @after-enter="focusView"
+        @after-enter="focusEnteredTransactionPanel"
       >
         <TransactionReadView
           v-if="selected && !showEditor"

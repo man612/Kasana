@@ -13,7 +13,10 @@ import { buildTestCredentials, signUpAndVerify } from '../../helpers/test-setup'
 
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true });
 
-test('retains the dirty draft and restores keyboard focus through the nested account picker', async ({ page, playwright }) => {
+test('retains the dirty draft and restores keyboard focus through the nested account picker', async ({
+  page,
+  playwright,
+}) => {
   const credentials = buildTestCredentials({ prefix: 'g52-account-focus' });
   await signUpAndVerify({ creds: credentials });
   const api = await signInViaApi({ playwright, email: credentials.email, password: credentials.password });
@@ -39,7 +42,12 @@ test('retains the dirty draft and restores keyboard focus through the nested acc
       };
       const transaction = response.response ?? response;
       return {
-        transaction: { id: transaction.id, accountId: transaction.accountId, note: transaction.note, amount: Number(transaction.amount) },
+        transaction: {
+          id: transaction.id,
+          accountId: transaction.accountId,
+          note: transaction.note,
+          amount: Number(transaction.amount),
+        },
         source: balance(source),
         target: balance(target),
       };
@@ -49,19 +57,27 @@ test('retains the dirty draft and restores keyboard focus through the nested acc
     await page.context().addCookies((await api.storageState()).cookies);
     await page.goto('/transactions', { waitUntil: 'domcontentloaded' });
     const writes: string[] = [];
-    page.on('request', request => {
-      if (['PUT', 'PATCH', 'DELETE'].includes(request.method()) && new URL(request.url()).pathname.endsWith('/transactions/' + id)) {
+    page.on('request', (request) => {
+      if (
+        ['PUT', 'PATCH', 'DELETE'].includes(request.method()) &&
+        new URL(request.url()).pathname.endsWith('/transactions/' + id)
+      ) {
         writes.push(request.method());
       }
     });
     const row = page.locator('[data-transaction-row]').filter({ hasText: original });
     await row.tap({ noWaitAfter: true });
     const details = page.getByTestId('transaction-read-view');
+    // Make the real transition boundary observable on fast runners. The editor
+    // must remain keyboard-usable while entering and when the animation ends.
+    await page.addStyleTag({ content: '.lajur-detail-edit-enter-active { transition-duration: 1400ms !important; }' });
     await details.getByRole('button', { name: /^(Sunting|Edit)$/i }).tap({ noWaitAfter: true });
     const editor = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
     const note = editor.getByRole('textbox', { name: /^(Catatan|Note)$/i });
     const submit = editor.getByRole('button', { name: /^(Sunting transaksi|Edit transaction)$/i });
-    const accountTrigger = editor.getByTestId('transaction-account-section').locator('[data-test="account-select-trigger"]');
+    const accountTrigger = editor
+      .getByTestId('transaction-account-section')
+      .locator('[data-test="account-select-trigger"]');
     const picker = page.locator('[data-test="account-select-dialog"]');
     const discard = page.getByRole('alertdialog').filter({ hasText: /Tutup tanpa menyimpan|Close without saving/i });
     const containsFocus = (element: Element) => element.contains(document.activeElement);
@@ -70,7 +86,12 @@ test('retains the dirty draft and restores keyboard focus through the nested acc
     await expect(submit).toBeDisabled();
     await note.fill(dirty);
     await expect(submit).toBeEnabled();
+    const entering = editor.locator('.lajur-detail-edit-enter-active');
+    await expect(entering).toHaveCount(1);
+    await expect(accountTrigger).toBeEnabled();
     await accountTrigger.focus();
+    await expect(accountTrigger).toBeFocused();
+    await expect(entering).toHaveCount(0);
     await expect(accountTrigger).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(picker).toBeVisible();

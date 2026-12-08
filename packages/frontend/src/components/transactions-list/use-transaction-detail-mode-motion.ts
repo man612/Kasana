@@ -54,3 +54,17 @@ export function useTransactionDetailModeMotion({
 
   return { stopBodyMotion, prepareModeHeight, animateModeHeight };
 }
+
+// The panel becomes interactive before its transition ends. The heading is a
+// fallback, not a reason to move focus away from a control or an open picker.
+export function focusEnteredTransactionPanel(panel: Element) {
+  if (!panel.isConnected || panel.closest('[inert]')) return;
+  const active = panel.ownerDocument.activeElement;
+  if (panel.contains(active)) return;
+  const overlay = active?.closest('[data-lajur-overlay-layer="open"][data-lajur-nested-overlay]');
+  if (overlay && !overlay.contains(panel)) return;
+  (
+    panel.querySelector<HTMLElement>('[data-transaction-heading]') ??
+    (panel instanceof HTMLElement && panel.matches('[data-transaction-heading]') ? panel : null)
+  )?.focus({ preventScroll: true });
+}

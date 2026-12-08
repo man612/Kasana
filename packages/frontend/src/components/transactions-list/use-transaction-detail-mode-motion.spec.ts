@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
 
-import { useTransactionDetailModeMotion } from './use-transaction-detail-mode-motion';
+import { focusEnteredTransactionPanel, useTransactionDetailModeMotion } from './use-transaction-detail-mode-motion';
 
 const cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -70,5 +70,50 @@ describe('transaction detail mode height', () => {
     s.scope.stop();
     expect(s.element.style.height).toBe('');
     expect(s.animate).not.toHaveBeenCalled();
+  });
+});
+
+describe('transaction detail enter focus', () => {
+  const panelWithControls = () => {
+    const surface = document.createElement('section');
+    const panel = document.createElement('section');
+    const heading = document.createElement('p');
+    heading.setAttribute('data-transaction-heading', '');
+    heading.tabIndex = -1;
+    const button = document.createElement('button');
+    panel.append(heading, button);
+    surface.append(panel);
+    document.body.append(surface);
+    cleanup.push(() => surface.remove());
+    return { surface, panel, heading, button };
+  };
+
+  it('focuses the entering heading when focus has not reached the panel', () => {
+    const { surface, panel, heading } = panelWithControls();
+    surface.tabIndex = -1;
+    surface.focus();
+    focusEnteredTransactionPanel(panel);
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('does not move focus from a control intentionally focused before the transition ends', () => {
+    const { panel, button } = panelWithControls();
+    button.focus();
+    focusEnteredTransactionPanel(panel);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('does not steal focus from an already open portalled picker', () => {
+    const { panel } = panelWithControls();
+    const picker = document.createElement('div');
+    picker.setAttribute('data-lajur-overlay-layer', 'open');
+    picker.setAttribute('data-lajur-nested-overlay', '');
+    const search = document.createElement('input');
+    picker.append(search);
+    document.body.append(picker);
+    cleanup.push(() => picker.remove());
+    search.focus();
+    focusEnteredTransactionPanel(panel);
+    expect(document.activeElement).toBe(search);
   });
 });
