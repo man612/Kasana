@@ -98,6 +98,12 @@ const emit = defineEmits<{
   addLine: [groupId: string | null];
 }>();
 
+const activateLine = (lineId: string, toggle: boolean | undefined, event: MouseEvent) => {
+  if (toggle) emit('toggle', { lineId, range: false });
+  else emit('select', lineId, event);
+};
+const openSelectedPanel = (event: MouseEvent) => emit('openPanel', event);
+
 const [DefineAssignTrigger, AssignTrigger] = createReusableTemplate<{
   line: BudgetPlanPeriodViewLine;
   compact?: boolean;
@@ -278,10 +284,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
         variant="ghost"
         :aria-pressed="selectedSet.has(line.lineId)"
         class="-mx-2 h-auto min-w-0 flex-1 flex-col items-stretch gap-0 px-2 py-0 text-left font-normal"
-        @click="
-          (event) =>
-            toggle ? emit('toggle', { lineId: line.lineId, range: false }) : emit('select', line.lineId, event)
-        "
+        @click="activateLine(line.lineId, toggle, $event)"
       >
         <component :is="$slots.default" />
       </Button>
@@ -816,7 +819,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
             <ArchiveIcon class="size-4" />
             {{ $t('budgetPlans.grid.archiveSelected') }}
           </Button>
-          <Button size="sm" :disabled="!selectedIds.length" @click="(event) => emit('openPanel', event)">
+          <Button size="sm" :disabled="!selectedIds.length" @click="openSelectedPanel">
             {{ $t('budgetPlans.panel.breakdown') }}
           </Button>
         </div>

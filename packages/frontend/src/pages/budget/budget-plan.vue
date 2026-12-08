@@ -282,6 +282,7 @@ const exitSelectModeWithFocus = (restoreFocus: boolean) => {
   exitSelectMode();
   if (restoreFocus) void focusSelectionModeControl(false);
 };
+const cancelSelectMode = (event: MouseEvent) => exitSelectModeWithFocus(event.detail === 0);
 
 // Archive and delete confirm in their own dialog, so the drawer steps aside for them.
 const pickDrawerLineAction = ({ action }: { action: 'edit' | 'archive' | 'delete' }) => {
@@ -482,7 +483,7 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               variant="ghost"
               size="sm"
               data-budget-select-mode-cancel
-              @click="(event) => exitSelectModeWithFocus(event.detail === 0)"
+              @click="cancelSelectMode"
             >
               {{ $t('common.actions.cancel') }}
             </Button>
