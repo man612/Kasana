@@ -12,6 +12,8 @@ import {
 } from '../../helpers/api-client';
 import { buildTestCredentials, signUpAndVerify } from '../../helpers/test-setup';
 
+test.use({ viewport: { width: 360, height: 780 }, hasTouch: true });
+
 test('write/all recipient creates a shared-account transaction with the selected owner category', async ({
   page,
   playwright,
@@ -54,7 +56,7 @@ test('write/all recipient creates a shared-account transaction with the selected
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await page
       .locator('.shadow-header')
-      .getByRole('button', { name: /^(Tambah|Add|Transaksi Baru|New transaction)$/i })
+      .getByRole('button', { name: /^(Tambah|Add|Transaksi Baru|Add transaction)$/i })
       .first()
       .click();
 
