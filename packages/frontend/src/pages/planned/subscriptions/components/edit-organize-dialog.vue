@@ -21,6 +21,7 @@ import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutati
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
 const open = defineModel<boolean>('open', { default: false });
+const emit = defineEmits<{ 'close-auto-focus': [event: Event] }>();
 
 const { t } = useI18n();
 const { addSuccessNotification } = useNotificationCenter();
@@ -90,7 +91,11 @@ const handleSubmit = () => {
 </script>
 
 <template>
-  <ResponsiveDialog v-model:open="open" dialog-content-class="max-w-lg">
+  <ResponsiveDialog
+    v-model:open="open"
+    dialog-content-class="max-w-lg"
+    @close-auto-focus="emit('close-auto-focus', $event)"
+  >
     <template #title>{{ $t('planned.subscriptions.editors.organize.title') }}</template>
     <template #description>{{ $t('planned.subscriptions.editors.organize.description') }}</template>
 

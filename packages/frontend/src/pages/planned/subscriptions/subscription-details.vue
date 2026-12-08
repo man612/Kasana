@@ -27,7 +27,6 @@ import { format, parseISO } from 'date-fns';
 import {
   CheckIcon,
   CirclePauseIcon,
-  EditIcon,
   EllipsisVerticalIcon,
   LinkIcon,
   RepeatIcon,
@@ -50,6 +49,7 @@ import EditBasicsDialog from './components/edit-basics-dialog.vue';
 import EditOrganizeDialog from './components/edit-organize-dialog.vue';
 import EditScheduleDialog from './components/edit-schedule-dialog.vue';
 import LinkedTransactionsSection from './components/linked-transactions-section.vue';
+import SubscriptionEditorTrigger from './components/subscription-editor-trigger.vue';
 import SubscriptionMarkPaidDialog from './components/subscription-mark-paid-dialog.vue';
 import SubscriptionTypeBadge from './components/subscription-type-badge.vue';
 import { useSubscriptionDetailActions } from './use-subscription-detail-actions';
@@ -109,6 +109,39 @@ const isBasicsEditorOpen = ref(false);
 const isScheduleEditorOpen = ref(false);
 const isAutomationEditorOpen = ref(false);
 const isOrganizeEditorOpen = ref(false);
+
+const editorOpenBySection = {
+  basics: isBasicsEditorOpen,
+  schedule: isScheduleEditorOpen,
+  automation: isAutomationEditorOpen,
+  organize: isOrganizeEditorOpen,
+};
+type SummaryEditor = keyof typeof editorOpenBySection;
+const summaryEditorOpeners = new Map<SummaryEditor, HTMLButtonElement>();
+
+const openSummaryEditor = (section: SummaryEditor, trigger: HTMLButtonElement) => {
+  summaryEditorOpeners.set(section, trigger);
+  editorOpenBySection[section].value = true;
+};
+
+// These controlled dialogs are opened outside their primitive trigger. Restore
+// focus at the primitive's close lifecycle, not while its focus trap is active.
+const restoreSummaryEditorFocus = (section: SummaryEditor, event: Event) => {
+  if (editorOpenBySection[section].value) return;
+  const trigger = summaryEditorOpeners.get(section);
+  summaryEditorOpeners.delete(section);
+  if (
+    !trigger?.isConnected ||
+    trigger.disabled ||
+    !trigger.getClientRects().length ||
+    trigger.closest('[inert]') ||
+    Object.values(editorOpenBySection).some((open) => open.value)
+  ) {
+    return;
+  }
+  event.preventDefault();
+  trigger.focus({ preventScroll: true });
+};
 
 const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
 
@@ -233,6 +266,7 @@ watch(
   subscriptionId,
   () => {
     isActionsOpen.value = false;
+    summaryEditorOpeners.clear();
     isBasicsEditorOpen.value = false;
     isScheduleEditorOpen.value = false;
     isAutomationEditorOpen.value = false;
@@ -307,8 +341,8 @@ watch(
       <!-- Mobile/tablet actions dropdown -->
       <Popover v-model:open="isActionsOpen">
         <PopoverTrigger as-child class="lg:hidden">
-          <Button variant="outline" size="icon-sm">
-            <EllipsisVerticalIcon class="size-4" />
+          <Button type="button" variant="outline" size="icon-sm" :aria-label="$t('planned.subscriptions.actions.more')">
+            <EllipsisVerticalIcon class="size-4" aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" class="flex w-auto min-w-48 flex-col gap-1 p-1">
@@ -354,11 +388,10 @@ watch(
             <p class="text-muted-foreground text-xs font-medium uppercase">
               {{ $t('planned.subscriptions.editors.basics.title') }}
             </p>
-            <DesktopOnlyTooltip :content="$t('planned.subscriptions.editors.basics.edit')">
-              <Button variant="ghost" size="icon-sm" @click="isBasicsEditorOpen = true">
-                <EditIcon class="size-4" />
-              </Button>
-            </DesktopOnlyTooltip>
+            <SubscriptionEditorTrigger
+              :label="$t('planned.subscriptions.editors.basics.edit')"
+              @activate="openSummaryEditor('basics', $event)"
+            />
           </div>
           <dl class="grid gap-1.5 text-sm">
             <div class="flex items-baseline justify-between gap-3">
@@ -396,11 +429,10 @@ watch(
             <p class="text-muted-foreground text-xs font-medium uppercase">
               {{ $t('planned.subscriptions.editors.schedule.title') }}
             </p>
-            <DesktopOnlyTooltip :content="$t('planned.subscriptions.editors.schedule.edit')">
-              <Button variant="ghost" size="icon-sm" @click="isScheduleEditorOpen = true">
-                <EditIcon class="size-4" />
-              </Button>
-            </DesktopOnlyTooltip>
+            <SubscriptionEditorTrigger
+              :label="$t('planned.subscriptions.editors.schedule.edit')"
+              @activate="openSummaryEditor('schedule', $event)"
+            />
           </div>
           <dl class="grid gap-1.5 text-sm">
             <div class="flex items-baseline justify-between gap-3">
@@ -441,11 +473,10 @@ watch(
             <p class="text-muted-foreground text-xs font-medium uppercase">
               {{ $t('planned.subscriptions.editors.automation.title') }}
             </p>
-            <DesktopOnlyTooltip :content="$t('planned.subscriptions.editors.automation.edit')">
-              <Button variant="ghost" size="icon-sm" @click="isAutomationEditorOpen = true">
-                <EditIcon class="size-4" />
-              </Button>
-            </DesktopOnlyTooltip>
+            <SubscriptionEditorTrigger
+              :label="$t('planned.subscriptions.editors.automation.edit')"
+              @activate="openSummaryEditor('automation', $event)"
+            />
           </div>
           <p class="text-sm font-medium">{{ $t(AUTOMATION_MODE_LABEL_KEYS[automationMode]) }}</p>
           <p class="text-muted-foreground mt-0.5 text-sm">
@@ -476,11 +507,10 @@ watch(
             <p class="text-muted-foreground text-xs font-medium uppercase">
               {{ $t('planned.subscriptions.editors.organize.title') }}
             </p>
-            <DesktopOnlyTooltip :content="$t('planned.subscriptions.editors.organize.edit')">
-              <Button variant="ghost" size="icon-sm" @click="isOrganizeEditorOpen = true">
-                <EditIcon class="size-4" />
-              </Button>
-            </DesktopOnlyTooltip>
+            <SubscriptionEditorTrigger
+              :label="$t('planned.subscriptions.editors.organize.edit')"
+              @activate="openSummaryEditor('organize', $event)"
+            />
           </div>
           <dl class="grid gap-1.5 text-sm">
             <div class="flex items-baseline justify-between gap-3">
@@ -762,10 +792,26 @@ watch(
     />
 
     <!-- Focused editors: each one owns and sends only its own field slice. -->
-    <EditBasicsDialog v-model:open="isBasicsEditorOpen" :subscription="subscription" />
-    <EditScheduleDialog v-model:open="isScheduleEditorOpen" :subscription="subscription" />
-    <EditAutomationDialog v-model:open="isAutomationEditorOpen" :subscription="subscription" />
-    <EditOrganizeDialog v-model:open="isOrganizeEditorOpen" :subscription="subscription" />
+    <EditBasicsDialog
+      v-model:open="isBasicsEditorOpen"
+      :subscription="subscription"
+      @close-auto-focus="restoreSummaryEditorFocus('basics', $event)"
+    />
+    <EditScheduleDialog
+      v-model:open="isScheduleEditorOpen"
+      :subscription="subscription"
+      @close-auto-focus="restoreSummaryEditorFocus('schedule', $event)"
+    />
+    <EditAutomationDialog
+      v-model:open="isAutomationEditorOpen"
+      :subscription="subscription"
+      @close-auto-focus="restoreSummaryEditorFocus('automation', $event)"
+    />
+    <EditOrganizeDialog
+      v-model:open="isOrganizeEditorOpen"
+      :subscription="subscription"
+      @close-auto-focus="restoreSummaryEditorFocus('organize', $event)"
+    />
 
     <!-- Delete Confirmation -->
     <ResponsiveAlertDialog
