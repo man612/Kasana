@@ -17,8 +17,6 @@ import { ASSET_CLASS, type HoldingModel } from '@bt/shared/types/investments';
 import {
   AlertCircleIcon,
   ArchiveIcon,
-  ArrowDownIcon,
-  ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ClockAlertIcon,
@@ -33,16 +31,12 @@ import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import SecurityLogo from '@/components/common/security-logo.vue';
 
 import HoldingDeleteButton from './holding-delete-button.vue';
+import HoldingSortHeader from './holding-sort-header.vue';
 import HoldingTransactionsSection from './holding-transactions-section.vue';
 import { useHoldingRowExpansion } from './composables/use-holding-row-expansion';
 import { useHoldingTableActions } from './composables/use-holding-table-actions';
 import { useHoldingTableRows } from './composables/use-holding-table-rows';
-import {
-  getAverageCost,
-  getPrice,
-  getTotalCost,
-  isPriceStale,
-} from './utils/holding-display';
+import { type HoldingSortKey, getAverageCost, getPrice, getTotalCost, isPriceStale } from './utils/holding-display';
 
 // Crypto trades in much smaller units than typical stock fractional shares, so
 // it needs more visible precision before falling back to a hover-reveal.
@@ -77,6 +71,8 @@ const formatCurrency = (amount: number, currencyCode: string) => {
 };
 
 const { sortKey, sortDir, toggleSort, closedExpanded, displayRows } = useHoldingTableRows({ props });
+// The selected direction describes the existing sort within each group (or the filtered list).
+const sortDirectionFor = (key: HoldingSortKey) => (sortKey.value === key ? sortDir.value : undefined);
 
 const getUnrealizedGain = (holding: HoldingModel) => {
   return {
@@ -238,87 +234,56 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
             <tr class="text-xs font-medium tracking-wider uppercase">
               <!-- Chevron + symbol share one sticky cell: separate cells leave a
                    seam where scrolled columns peek through between them. -->
-              <th :class="[theadCellStyles, theadBgStyles, 'sticky left-0 z-1 pr-3 pl-13 text-left']">
-                <button
-                  class="hover:text-foreground flex items-center gap-1 transition-colors"
-                  @click="toggleSort('symbol')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.symbol') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'symbol' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'symbol' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'px-3 text-left']">
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'sticky left-0 z-1 pr-3 pl-13 text-left']"
+                :label="$t('portfolioDetail.holdingsTable.headers.symbol')"
+                :direction="sortDirectionFor('symbol')"
+                align="left"
+                @sort="toggleSort('symbol')"
+              />
+              <th scope="col" :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-left @3xl:table-cell']">
                 <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.name') }}</span>
               </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('quantity')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.shares') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'quantity' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'quantity' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.shares')"
+                :direction="sortDirectionFor('quantity')"
+                @sort="toggleSort('quantity')"
+              />
+              <th scope="col" :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
                 <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.price') }}</span>
               </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('avgCost')"
-                >
-                  <span :class="theadLabelStyles">{{
-                    $t('portfolioDetail.holdingsTable.headers.avgCostPerShare')
-                  }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'avgCost' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'avgCost' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('totalCost')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.totalCost') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'totalCost' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'totalCost' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('value')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.marketValue') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'value' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'value' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('unrealizedGain')"
-                >
-                  <span :class="theadLabelStyles">{{
-                    $t('portfolioDetail.holdingsTable.headers.unrealizedGain')
-                  }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'unrealizedGain' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'unrealizedGain' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('realizedGain')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.realizedGain') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'realizedGain' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'realizedGain' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'w-10 text-right']"></th>
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.avgCostPerShare')"
+                :direction="sortDirectionFor('avgCost')"
+                @sort="toggleSort('avgCost')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.totalCost')"
+                :direction="sortDirectionFor('totalCost')"
+                @sort="toggleSort('totalCost')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'px-3 text-right']"
+                :label="$t('portfolioDetail.holdingsTable.headers.marketValue')"
+                :direction="sortDirectionFor('value')"
+                @sort="toggleSort('value')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.unrealizedGain')"
+                :direction="sortDirectionFor('unrealizedGain')"
+                @sort="toggleSort('unrealizedGain')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.realizedGain')"
+                :direction="sortDirectionFor('realizedGain')"
+                @sort="toggleSort('realizedGain')"
+              />
+              <th scope="col" :class="[theadCellStyles, theadBgStyles, 'w-10 text-right']"></th>
             </tr>
           </thead>
           <tbody class="divide-border divide-y">

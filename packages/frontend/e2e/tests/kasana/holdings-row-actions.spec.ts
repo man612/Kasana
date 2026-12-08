@@ -72,18 +72,52 @@ test('G2.1e sorts holding rows, retains expansion and deletes only the explicitl
     const removedButton = page.getByRole('button', { name: 'ISCRL', exact: true });
     const table = page.getByRole('table').filter({ has: retainedButton });
     const ticker = table.getByRole('button', { name: 'Ticker', exact: true });
+    const totalCost = table.getByRole('button', { name: 'Total cost', exact: true });
+    const selectedHeader = table.locator('thead th[aria-sort]');
+    const expectSort = async (name: string, direction: 'ascending' | 'descending') => {
+      await expect(selectedHeader).toHaveCount(1);
+      await expect(table.getByRole('columnheader', { name, exact: true })).toHaveAttribute('aria-sort', direction);
+    };
     const order = () =>
-      table.getByRole('button', { name: /^(ETEST|ISCRL)$/ }).evaluateAll((buttons) =>
-        buttons.map((button) => button.getAttribute('aria-label')),
-      );
+      table
+        .getByRole('button', { name: /^(ETEST|ISCRL)$/ })
+        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
     await expect(retainedButton).toBeVisible();
     await expect(removedButton).toBeVisible();
+    await expect(table.locator('thead th[scope="col"]')).toHaveCount(10);
+    await expect(table.locator('thead button:visible')).toHaveCount(7);
+    await expectSort('Total cost', 'descending');
+
+    const sortWrites: string[] = [];
+    const observeSortWrites = (request: Request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith('/api/v1/investments/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
+        sortWrites.push(request.method() + ' ' + path);
+      }
+    };
+    page.on('request', observeSortWrites);
+
+    // The compact container exposes labels, not focusable off-screen sort buttons.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(retainedButton).toBeVisible();
+    await expect(table.locator('thead button:visible')).toHaveCount(0);
+    const compactTicker = table.locator('thead button').first();
+    await compactTicker.evaluate((button) => (button as HTMLButtonElement).focus());
+    await expect(compactTicker).not.toBeFocused();
+    await expect(table.getByRole('columnheader', { name: 'Ticker', exact: true })).toHaveCount(1);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(ticker).toBeVisible();
+    await expectSort('Total cost', 'descending');
 
     await ticker.focus();
     await expect(ticker).toBeFocused();
     await page.keyboard.press('Enter');
     await expect.poll(order).toEqual(['ETEST', 'ISCRL']);
     await expect(ticker).toBeFocused();
+    await expect(ticker).toHaveCSS('outline-width', '2px');
+    await expect(ticker).toHaveCSS('outline-style', 'solid');
+    await expectSort('Ticker', 'ascending');
+    await expect(ticker.locator('svg')).toHaveAttribute('aria-hidden', 'true');
 
     await retainedButton.click();
     await expect(retainedButton).toHaveAttribute('aria-expanded', 'true');
@@ -96,9 +130,34 @@ test('G2.1e sorts holding rows, retains expansion and deletes only the explicitl
     await page.keyboard.press('Enter');
     await expect(ticker).toBeFocused();
     await expect.poll(order).toEqual(['ISCRL', 'ETEST']);
+    await expectSort('Ticker', 'descending');
+
+    // Both fixture holdings have zero cost; do not assert a tie-breaking order.
+    await totalCost.focus();
+    await page.keyboard.press('Space');
+    await expect(totalCost).toBeFocused();
+    await expect(totalCost).toHaveCSS('outline-width', '2px');
+    await expectSort('Total cost', 'ascending');
+    await expect(ticker.locator('svg')).toHaveCount(0);
+    await ticker.focus();
+    await page.keyboard.press('Enter');
+    await expectSort('Ticker', 'ascending');
+    await expect.poll(order).toEqual(['ETEST', 'ISCRL']);
+    await page.keyboard.press('Enter');
+    await expectSort('Ticker', 'descending');
+    await expect.poll(order).toEqual(['ISCRL', 'ETEST']);
+    await expect(ticker).toBeFocused();
     await expect(retainedButton).toHaveAttribute('aria-expanded', 'true');
     await expect(retainedButton).toHaveAttribute('aria-controls', panelId!);
     await expect(removedButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator(`[id="${panelId}"]`)).toBeVisible();
+    const snapshot = (items: HoldingSnapshot[]) =>
+      items
+        .map(({ securityId, quantity, costBasis }) => ({ securityId, quantity, costBasis }))
+        .sort((a, b) => a.securityId.localeCompare(b.securityId));
+    expect(snapshot(await readHoldings(api, portfolioId))).toEqual(snapshot(before));
+    expect(sortWrites).toEqual([]);
+    page.off('request', observeSortWrites);
 
     const retainedRow = table.getByRole('row').filter({ has: retainedButton });
     const removedRow = table.getByRole('row').filter({ has: removedButton });
@@ -153,10 +212,7 @@ test('G2.1e sorts holding rows, retains expansion and deletes only the explicitl
       }
     });
     const response = page.waitForResponse((result) => {
-      if (
-        result.request().method() !== 'DELETE' ||
-        new URL(result.url()).pathname !== '/api/v1/investments/holding'
-      ) {
+      if (result.request().method() !== 'DELETE' || new URL(result.url()).pathname !== '/api/v1/investments/holding') {
         return false;
       }
       deleteAccepted = result.ok();
