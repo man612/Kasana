@@ -473,11 +473,66 @@ beforeEach(async () => {
   }
 }, 20_000); // Timeout for test setup (truncate + create user + sign-in)
 
+// A file with no runnable tests can reach run_finish while BullMQ is still starting.
+// Closing during the first stalled-job check can leave a timer armed after close().
+const workerStartup = [
+  categorizationWorker,
+  ynabImportWorker,
+  budgetBakersWalletImportWorker,
+  msMoneyImportWorker,
+  ofxImportWorker,
+  csvImportWorker,
+  statementImportWorker,
+  importBatchDeleteWorker,
+  logoResolutionWorker,
+  subscriptionReminderEmailWorker,
+  baseCurrencyChangeWorker,
+  trackerScanWorker,
+].map((worker) => {
+  const startup = Promise.withResolvers<void>();
+  const detach = () => {
+    worker.off('active', onFirstPoll);
+    worker.off('drained', onFirstPoll);
+  };
+  const onFirstPoll = () => {
+    detach();
+    startup.resolve();
+  };
+  worker.once('active', onFirstPoll);
+  worker.once('drained', onFirstPoll);
+  return { name: worker.name, ready: startup.promise, detach };
+});
+
+async function waitForWorkerStartup() {
+  const pending = new Set(workerStartup.map(({ name }) => name));
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all(
+        workerStartup.map(async ({ name, ready }) => {
+          await ready;
+          pending.delete(name);
+        }),
+      ),
+      new Promise<never>((_, reject) => {
+        deadline = setTimeout(
+          () => reject(new Error(`E2E workers did not start polling within 5000 ms: ${[...pending].join(', ')}`)),
+          5000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadline);
+    workerStartup.forEach(({ detach }) => detach());
+  }
+}
+
 global.closeE2eResources = closeAllE2eResources;
 
 async function closeAllE2eResources() {
   await runCleanupSteps([
     { name: 'flushAllPendingCategorizationBuffers', run: () => flushAllPendingCategorizationBuffers() },
+    { name: 'waitForWorkerStartup', run: waitForWorkerStartup },
     // Preserve worker-before-queue ordering and attempt each step independently.
     { name: 'categorizationWorker.close', run: () => categorizationWorker.close() },
     { name: 'categorizationQueue.close', run: () => categorizationQueue.close() },
@@ -506,5 +561,6 @@ async function closeAllE2eResources() {
     { name: 'redisClient.quit', run: () => redisClient.quit() },
     { name: 'serverInstance.close', run: () => closeE2eServer(serverInstance) },
     { name: 'loadCurrencyRatesJob.stop', run: () => loadCurrencyRatesJob.stop() },
+    { name: 'sequelize.close', run: () => connection.sequelize.close() },
   ]);
 }
