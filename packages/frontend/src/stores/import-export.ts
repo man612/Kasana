@@ -45,7 +45,7 @@ import { flattenCategories } from '@/pages/import-export/utils/flatten-categorie
 import { distinctColumnValues } from '@/pages/import-export/utils/transaction-type-coverage';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useAccountsStore } from './accounts';
 import { useCategoriesStore } from './categories/categories';
@@ -137,6 +137,8 @@ export const useImportExportStore = defineStore('importExport', () => {
   // a data problem (invalid rows, unpriceable rows).
   const isDetectingDuplicates = ref<boolean>(false);
   const detectError = ref<string | null>(null);
+  const hasCurrentReview = ref(false);
+  let detectRequestId = 0;
 
   // Step 6: Import execution (asynchronous).
   //
@@ -441,6 +443,53 @@ export const useImportExportStore = defineStore('importExport', () => {
     visibleTagsToResolve,
   });
 
+  // The review belongs to the actual detection payload, not display-only state.
+  // Serialize only the mapping portion (not the potentially large CSV), so
+  // nested edits are tracked and request snapshots cannot share mutable refs.
+  const getDetectMapping = () => ({
+    columnMapping: toColumnMappingConfig({ mapping: columnMapping.value }),
+    accountMapping: accountMapping.value,
+    categoryMapping: categoryMapping.value,
+    tagMapping: tagMapping.value,
+  });
+  const detectMappingKey = computed(() => JSON.stringify(getDetectMapping()));
+
+  const invalidateReview = () => {
+    ++detectRequestId;
+    hasCurrentReview.value = false;
+    isDetectingDuplicates.value = false;
+    detectError.value = null;
+    validRows.value = [];
+    invalidRows.value = [];
+    duplicates.value = [];
+    unmarkedDuplicateIndices.value = new Set();
+    unpriceableRows.value = [];
+    completedStepKeys.value.delete('review');
+  };
+
+  // Synchronous invalidation also catches edits reverted before an old request
+  // returns. Watch the wire projection, not unrelated UI fields or row choices.
+  watch(
+    [fileContent, detectedDelimiter, detectMappingKey],
+    () => {
+      if (!isDetectingDuplicates.value && !hasCurrentReview.value && !detectError.value) return;
+      invalidateReview();
+      // An input change on Review requires passing through Map/Resolve again.
+      if (currentStepKey.value === 'review') goToStep('map');
+    },
+    { flush: 'sync' },
+  );
+
+  // Back/stepper navigation can happen during a request. Only the still-active
+  // step may advance on success; the owned success clears loading first.
+  watch(
+    currentStepKey,
+    () => {
+      if (isDetectingDuplicates.value) invalidateReview();
+    },
+    { flush: 'sync' },
+  );
+
   // ---- Async actions ----
 
   const parseFiles = async ({ files }: { files: File[] }) => {
@@ -483,6 +532,8 @@ export const useImportExportStore = defineStore('importExport', () => {
       // Publish in one synchronous turn only after all preparation succeeds.
       // There is no await between the ownership check and the wizard transition.
       if (requestId !== parseRequestId) return;
+      // Even an identical successful replacement starts a new review lifecycle.
+      invalidateReview();
       fileContent.value = merged.combinedContent;
       csvDataRows.value = merged.dataRows;
       csvDataRowHeaders.value = response.headers;
@@ -504,54 +555,54 @@ export const useImportExportStore = defineStore('importExport', () => {
   };
 
   const detectDuplicates = async () => {
-    const { detectDuplicates: detectDuplicatesApi } = await import('@/api/import-export');
+    invalidateReview();
+    const requestId = detectRequestId;
+    const ownsRequest = () => requestId === detectRequestId;
 
-    // Clear prior errors and unpriceable state before a fresh run — data-level
-    // (unpriceableRows) and transport-level (detectError) are reset so stale
-    // messages don't linger.
-    unpriceableRows.value = [];
-    detectError.value = null;
-    isDetectingDuplicates.value = true;
-
-    // This path runs only after isMapStepValid is true, so the mapping is
-    // complete; a null projection here is defensive, not an expected state.
-    const config = toColumnMappingConfig({ mapping: columnMapping.value });
-    if (!config) {
+    // Capture the exact wire values before any await, including the browser
+    // timezone. JSON cloning the mapping matches the API's JSON representation.
+    const mapping = JSON.parse(detectMappingKey.value) as ReturnType<typeof getDetectMapping>;
+    if (!mapping.columnMapping) {
       detectError.value = i18n.global.t('pages.importExport.resolveValues.extractFailed');
-      isDetectingDuplicates.value = false;
       return;
     }
+    const payload = {
+      ...mapping,
+      fileContent: fileContent.value!,
+      delimiter: detectedDelimiter.value,
+      columnMapping: mapping.columnMapping,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    };
+    isDetectingDuplicates.value = true;
 
     try {
-      const response: DetectDuplicatesResponse = await detectDuplicatesApi({
-        fileContent: fileContent.value!,
-        delimiter: detectedDelimiter.value,
-        columnMapping: config,
-        accountMapping: accountMapping.value,
-        categoryMapping: categoryMapping.value,
-        tagMapping: tagMapping.value,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
+      const { detectDuplicates: detectDuplicatesApi } = await import('@/api/import-export');
+      if (!ownsRequest()) return;
+      const response: DetectDuplicatesResponse = await detectDuplicatesApi(payload);
+      if (!ownsRequest()) return;
 
       validRows.value = response.validRows;
       invalidRows.value = response.invalidRows;
       duplicates.value = response.duplicates;
       unmarkedDuplicateIndices.value = new Set();
       unpriceableRows.value = response.unpriceableRows ?? [];
+      hasCurrentReview.value = true;
+      isDetectingDuplicates.value = false;
 
       markStepCompleted('map');
       if (needsAccountResolution.value) markStepCompleted('resolve-accounts');
       if (needsCategoriesResolveStep.value) markStepCompleted('resolve-categories');
       goToStep('review');
     } catch (error) {
-      // Re-throw so callers (e.g. handleContinue) can decide whether to show a global error boundary.
+      if (!ownsRequest()) return;
+      // Only the current request may expose its original failure to callers.
       detectError.value =
         extractApiErrorMessage(error) ??
         (error instanceof NetworkError ? error.message : i18n.global.t('pages.importExport.resolveValues.detectError'));
       captureException({ error, context: { scope: 'import-csv:detect-duplicates' } });
       throw error;
     } finally {
-      isDetectingDuplicates.value = false;
+      if (ownsRequest()) isDetectingDuplicates.value = false;
     }
   };
 
@@ -629,6 +680,7 @@ export const useImportExportStore = defineStore('importExport', () => {
 
   const reset = () => {
     ++parseRequestId;
+    invalidateReview();
     uploadedFiles.value = [];
     fileContent.value = null;
     csvHeaders.value = [];
@@ -647,13 +699,6 @@ export const useImportExportStore = defineStore('importExport', () => {
     uniqueTagsInCSV.value = [];
     tagMapping.value = {};
     resetResolvePreparation();
-    validRows.value = [];
-    invalidRows.value = [];
-    duplicates.value = [];
-    unmarkedDuplicateIndices.value = new Set();
-    unpriceableRows.value = [];
-    isDetectingDuplicates.value = false;
-    detectError.value = null;
     isEnqueuing.value = false;
     resetAiMapping();
     resetRecalculateBalanceOverride();
@@ -693,6 +738,7 @@ export const useImportExportStore = defineStore('importExport', () => {
     unpriceableRows,
     isDetectingDuplicates,
     detectError,
+    hasCurrentReview,
     progress,
     executeError,
     isExecuting,

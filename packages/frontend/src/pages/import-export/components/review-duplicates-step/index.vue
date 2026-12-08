@@ -15,7 +15,7 @@
       <p>{{ store.detectError }}</p>
     </Callout>
 
-    <template v-else>
+    <template v-else-if="store.hasCurrentReview">
       <!-- Summary stat cards — 4-up, container-query grid -->
       <div class="@container/stat-row">
         <div class="grid grid-cols-2 gap-3 @sm/stat-row:grid-cols-4">
@@ -235,13 +235,10 @@ const { t } = useI18n();
 
 const store = useImportExportStore();
 
-// Trigger detection on mount when results haven't been computed yet.
-// detectDuplicates() also advances to 'review' on success — if we're already
-// here (re-render) and data exists, skip the call.
+// A successful empty result is still a completed review. Only a missing
+// current review needs detection on mount.
 onMounted(async () => {
-  const hasData = store.validRows.length > 0 || store.invalidRows.length > 0 || store.duplicates.length > 0;
-
-  if (!hasData && !store.isDetectingDuplicates) {
+  if (!store.hasCurrentReview && !store.isDetectingDuplicates) {
     try {
       await store.detectDuplicates();
     } catch {
@@ -304,10 +301,12 @@ const compactRowSummary = (rawData: InvalidRow['rawData']): string => {
 // store.executeError and returns on enqueue failure), so no try/catch is needed:
 // any error surfaces via the executeError callout below.
 const handleExecuteImport = async () => {
+  if (!store.hasCurrentReview || store.currentStepKey !== 'review') return;
   await store.executeImport();
 };
 
 const handleSkipAndImport = async () => {
+  if (!store.hasCurrentReview || store.currentStepKey !== 'review') return;
   const skipUnpriceableIndices = store.unpriceableRows.map((r) => r.rowIndex);
   await store.executeImport({ skipUnpriceableIndices });
 };

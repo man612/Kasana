@@ -2,7 +2,7 @@ import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const/
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Ref, defineComponent, ref } from 'vue';
 
 import { useImportExportStore } from './import-export';
@@ -304,6 +304,284 @@ describe('useImportExportStore – detectDuplicates', () => {
     expect(store.detectError).toBeNull();
     expect(store.currentStepKey).toBe('review');
     expect(store.validRows).toHaveLength(1);
+  });
+});
+
+describe('useImportExportStore – duplicate review ownership', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mountWithPlugins();
+  });
+
+  // A failing race assertion can leave a one-shot response queued. Do not let
+  // that response affect the next case or the remaining baseline tests.
+  afterEach(() => {
+    mockDetectDuplicatesApi.mockReset();
+    vi.mocked(apiModule.parseCsv).mockReset();
+  });
+
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  const responseFor = (index: number): DetectDuplicatesResponse => {
+    const row: ParsedTransactionRow = {
+      rowIndex: index,
+      accountName: 'Checking',
+      date: '2026-01-01T00:00:00.000Z',
+      amount: asCents(12345),
+      description: 'fixture',
+      currencyCode: 'IDR',
+      transactionType: 'expense',
+    };
+    return {
+      validRows: [row],
+      invalidRows: [{ rowIndex: index + 1, errors: ['invalid'], rawData: {} }],
+      duplicates: [
+        {
+          rowIndex: index,
+          importedTransaction: row,
+          existingTransaction: {
+            id: 'existing-' + index,
+            date: row.date,
+            amount: row.amount,
+            note: row.description,
+            accountId: 'acc-1',
+          },
+          matchType: 'exact',
+          confidence: 100,
+        },
+      ],
+      unpriceableRows: [{ rowIndex: index + 2, currencyCode: 'CZK' }],
+    };
+  };
+
+  const setup = () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    store.goToStep('map');
+    return store;
+  };
+
+  const waitForCall = (count: number) => vi.waitFor(() => expect(mockDetectDuplicatesApi).toHaveBeenCalledTimes(count));
+
+  const expectEmptyReview = (store: ReturnType<typeof useImportExportStore>) => {
+    expect(store.hasCurrentReview).toBe(false);
+    expect(store.validRows).toEqual([]);
+    expect(store.invalidRows).toEqual([]);
+    expect(store.duplicates).toEqual([]);
+    expect(store.unpriceableRows).toEqual([]);
+    expect(store.unmarkedDuplicateIndices.size).toBe(0);
+  };
+
+  it('ignores an older success while the latest request is still loading, then publishes the latest rows', async () => {
+    const older = deferred<DetectDuplicatesResponse>();
+    const latest = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(older.promise).mockReturnValueOnce(latest.promise);
+    const store = setup();
+    const first = store.detectDuplicates();
+    await waitForCall(1);
+    const second = store.detectDuplicates();
+    await waitForCall(2);
+
+    older.resolve(responseFor(2));
+    await first;
+    expect(store.currentStepKey).toBe('map');
+    expect(store.isDetectingDuplicates).toBe(true);
+    expectEmptyReview(store);
+    const response = responseFor(8);
+    latest.resolve(response);
+    await second;
+    expect(store.currentStepKey).toBe('review');
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.isDetectingDuplicates).toBe(false);
+    expect(store.validRows).toEqual(response.validRows);
+    expect(store.invalidRows).toEqual(response.invalidRows);
+    expect(store.duplicates).toEqual(response.duplicates);
+    expect(store.unpriceableRows).toEqual(response.unpriceableRows);
+  });
+
+  it('ignores an older failure after latest success without resetting row decisions', async () => {
+    const older = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(older.promise).mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    const first = store.detectDuplicates();
+    await waitForCall(1);
+    await store.detectDuplicates();
+    store.toggleDuplicateUnmark(8);
+    older.reject(new Error('stale failure'));
+    await expect(first).resolves.toBeUndefined();
+    expect(store.detectError).toBeNull();
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.unmarkedDuplicateIndices.has(8)).toBe(true);
+    expect(store.currentStepKey).toBe('review');
+  });
+
+  it('preserves a genuine latest rejection even if an older success arrives afterward', async () => {
+    const older = deferred<DetectDuplicatesResponse>();
+    const error = new Error('latest failure');
+    mockDetectDuplicatesApi.mockReturnValueOnce(older.promise).mockRejectedValueOnce(error);
+    const store = setup();
+    const first = store.detectDuplicates();
+    await waitForCall(1);
+    await expect(store.detectDuplicates()).rejects.toBe(error);
+    const message = store.detectError;
+    expect(message).not.toBeNull();
+    older.resolve(responseFor(2));
+    await first;
+    expect(store.detectError).toBe(message);
+    expect(store.isDetectingDuplicates).toBe(false);
+    expect(store.currentStepKey).toBe('map');
+    expectEmptyReview(store);
+  });
+
+  it.each(['success', 'failure'] as const)('revokes pending %s on reset', async (outcome) => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise);
+    const store = setup();
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    store.reset();
+    if (outcome === 'success') pending.resolve(responseFor(2));
+    else pending.reject(new Error('stale failure'));
+    await expect(operation).resolves.toBeUndefined();
+    expect(store.currentStepKey).toBe('upload');
+    expect(store.completedStepKeys.size).toBe(0);
+    expect(store.detectError).toBeNull();
+    expect(store.isDetectingDuplicates).toBe(false);
+    expectEmptyReview(store);
+  });
+
+  it('revokes a pending response after backward wizard navigation', async () => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise);
+    const store = setup();
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    store.goBack();
+    expect(store.isDetectingDuplicates).toBe(false);
+    pending.resolve(responseFor(2));
+    await operation;
+    expect(store.currentStepKey).toBe('upload');
+    expectEmptyReview(store);
+  });
+
+  it('revokes on a nested mapping edit even when reverted, and replays the latest exact payload', async () => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    store.accountMapping = { Checking: { action: 'create-new', currentBalance: null } };
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    store.accountMapping.Checking = { action: 'skip' };
+    store.accountMapping.Checking = { action: 'create-new', currentBalance: null };
+    expect(store.isDetectingDuplicates).toBe(false);
+    pending.resolve(responseFor(2));
+    await operation;
+    expectEmptyReview(store);
+    expect(store.currentStepKey).toBe('map');
+
+    store.columnMapping.dateFieldOrder = 'day-first';
+    store.categoryMapping = { Food: { action: 'create-new' } };
+    store.tagMapping = { travel: { action: 'skip' } };
+    await store.detectDuplicates();
+    expect(mockDetectDuplicatesApi).toHaveBeenNthCalledWith(2, {
+      fileContent: store.fileContent,
+      delimiter: store.detectedDelimiter,
+      columnMapping: {
+        date: 'date',
+        dateFieldOrder: 'day-first',
+        amount: 'amount',
+        category: store.columnMapping.category,
+        account: store.columnMapping.account,
+        currency: store.columnMapping.currency,
+        transactionType: store.columnMapping.transactionType,
+      },
+      accountMapping: store.accountMapping,
+      categoryMapping: store.categoryMapping,
+      tagMapping: store.tagMapping,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.validRows.map((row) => row.rowIndex)).toEqual([8]);
+    expect(store.duplicates.map((row) => row.rowIndex)).toEqual([8]);
+    expect(store.unpriceableRows.map((row) => row.rowIndex)).toEqual([10]);
+    expect(store.currentStepKey).toBe('review');
+  });
+
+  it('invalidates completed review on payload change but not a duplicate toggle or balance choice', async () => {
+    mockDetectDuplicatesApi.mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    await store.detectDuplicates();
+    store.toggleDuplicateUnmark(8);
+    store.recalculateBalance = !store.recalculateBalance;
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.unmarkedDuplicateIndices.has(8)).toBe(true);
+    store.columnMapping.dateFieldOrder = 'day-first';
+    expectEmptyReview(store);
+    expect(store.currentStepKey).toBe('map');
+  });
+
+  it('retains current review on failed replacement but revokes it on a successful replacement', async () => {
+    mockDetectDuplicatesApi.mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    await store.detectDuplicates();
+    const originalContent = store.fileContent;
+    const originalFile = { name: 'old.csv', text: () => Promise.resolve(originalContent!) } as unknown as File;
+    store.uploadedFiles = [originalFile];
+    const file = { name: 'new.csv', text: () => Promise.resolve('date,amount\n2026-02-01,200') } as unknown as File;
+    const parse = vi.mocked(apiModule.parseCsv);
+    parse.mockRejectedValueOnce(new Error('parse failure')).mockResolvedValueOnce({
+      headers: ['date', 'amount'],
+      preview: [{ date: '2026-02-01', amount: '200' }],
+      detectedDelimiter: ',',
+      totalRows: 1,
+    });
+    await expect(store.parseFiles({ files: [file] })).rejects.toThrow('parse failure');
+    expect(store.fileContent).toBe(originalContent);
+    expect(store.uploadedFiles).toEqual([originalFile]);
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.validRows.map((row) => row.rowIndex)).toEqual([8]);
+    await store.parseFiles({ files: [file] });
+    expect(store.uploadedFiles).toEqual([file]);
+    expect(store.currentStepKey).toBe('map');
+    expectEmptyReview(store);
+  });
+
+  it('revokes pending detection when a successful CSV replacement is published', async () => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise);
+    const store = setup();
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    const file = { name: 'new.csv', text: () => Promise.resolve('date,amount\n2026-02-01,200') } as unknown as File;
+    vi.mocked(apiModule.parseCsv).mockResolvedValueOnce({
+      headers: ['date', 'amount'],
+      preview: [{ date: '2026-02-01', amount: '200' }],
+      detectedDelimiter: ',',
+      totalRows: 1,
+    });
+    await store.parseFiles({ files: [file] });
+    expect(store.isDetectingDuplicates).toBe(false);
+    pending.resolve(responseFor(2));
+    await operation;
+    expect(store.currentStepKey).toBe('map');
+    expectEmptyReview(store);
+  });
+
+  it('marks an empty successful response as a current review', async () => {
+    mockDetectDuplicatesApi.mockResolvedValueOnce(BASE_RESPONSE);
+    const store = setup();
+    await store.detectDuplicates();
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.validRows).toEqual([]);
+    expect(store.currentStepKey).toBe('review');
   });
 });
 
