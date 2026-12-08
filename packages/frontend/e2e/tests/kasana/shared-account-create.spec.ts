@@ -188,12 +188,18 @@ test('write/all recipient creates a shared-account transaction with the selected
     // Reload the real transaction list without submitting anything else, then prove the
     // same single row is still visible and unchanged to both permitted actors.
     await page.goto(`/account/${accountId}`, { waitUntil: 'domcontentloaded' });
-    const row = page.locator('[data-transaction-row]').filter({ hasText: note });
-    await expect(row).toHaveCount(1);
-    await expect(row).toBeVisible();
+    const showPersistedRow = async () => {
+      // Account detail initially mounts Details, not the lazy Transactions panel.
+      const records = page.getByRole('tab', { name: /^(Transactions|Transaksi)$/i });
+      await records.click();
+      await expect(records).toHaveAttribute('aria-selected', 'true');
+      const row = page.getByRole('tabpanel').locator('[data-transaction-row]').filter({ hasText: note });
+      await expect(row).toHaveCount(1);
+      await expect(row).toBeVisible();
+    };
+    await showPersistedRow();
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(row).toHaveCount(1);
-    await expect(row).toBeVisible();
+    await showPersistedRow();
     await assertPersisted(ownerApi);
     await assertPersisted(recipientApi);
     expect(transactionWrites).toEqual(['POST /api/v1/transactions']);
