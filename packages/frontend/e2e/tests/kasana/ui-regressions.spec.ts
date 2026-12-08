@@ -351,7 +351,7 @@ test.describe('Lajur. mobile dashboard and interaction regressions', () => {
     await expect(detailsTrigger).toBeFocused();
     await expect(tooltip).toBeHidden();
     await expect(guide).toHaveCount(0);
-    await expect(summary).toHaveText(summaryBeforeInspection);
+    await expect(summary).toHaveText(summaryBeforeInspection, { useInnerText: true });
     await expect(
       trend.getByTestId('balance-trend-components').getByRole('button', { name: 'Total', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
