@@ -4,61 +4,64 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import type { TransactionAttachmentModel } from '@bt/shared/types';
 import { DownloadIcon, ExternalLinkIcon, LoaderCircleIcon } from '@lucide/vue';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+
+import { createAttachmentPreviewLifecycle, type AttachmentPreviewState } from './attachment-preview-lifecycle';
 
 const props = defineProps<{
   attachment: TransactionAttachmentModel | null;
 }>();
 
 const isOpen = defineModel<boolean>('open', { default: false });
+const emit = defineEmits<{ 'close-auto-focus': [event: Event] }>();
 
-const blobUrl = ref<string | null>(null);
-const isLoading = ref(false);
-const isError = ref(false);
+const state = ref<AttachmentPreviewState>({ blobUrl: null, isLoading: false, isError: false });
+const blobUrl = computed(() => state.value.blobUrl);
+const isLoading = computed(() => state.value.isLoading);
+const isError = computed(() => state.value.isError);
 
 const isPdf = computed(() => props.attachment?.mimeType === 'application/pdf');
 
-// Discards a response that lands after the user already switched files.
-let activeRequest = 0;
-
-const revoke = () => {
-  if (!blobUrl.value) return;
-  URL.revokeObjectURL(blobUrl.value);
-  blobUrl.value = null;
-};
+const preview = createAttachmentPreviewLifecycle((next) => (state.value = next));
+let disposed = false;
 
 watch(
   () => (isOpen.value ? props.attachment : null),
-  async (attachment) => {
-    activeRequest += 1;
-    const request = activeRequest;
-    revoke();
-    isError.value = false;
-    if (!attachment) return;
-
-    isLoading.value = true;
-    try {
-      const blob = await loadAttachmentFile({ id: attachment.id, mimeType: attachment.mimeType });
-      if (request !== activeRequest) return;
-      blobUrl.value = URL.createObjectURL(blob);
-    } catch {
-      if (request === activeRequest) isError.value = true;
-    } finally {
-      if (request === activeRequest) isLoading.value = false;
+  (attachment) => {
+    if (!attachment) {
+      preview.clear();
+      return;
     }
+    void preview.load(() => loadAttachmentFile({ id: attachment.id, mimeType: attachment.mimeType }));
   },
-  { immediate: true },
+  // Invalidate on the source change, not on the next scheduled render.
+  { immediate: true, flush: 'sync' },
 );
 
-onUnmounted(revoke);
+// The controlled model may not reflect a dialog close until the parent renders.
+const updateOpen = (open: boolean) => {
+  if (!open) preview.clear();
+  isOpen.value = open;
+};
+
+const onCloseAutoFocus = (event: Event) => {
+  if (!disposed && !isOpen.value) emit('close-auto-focus', event);
+};
+
+onBeforeUnmount(() => {
+  disposed = true;
+  preview.dispose();
+});
 </script>
 
 <template>
   <ResponsiveDialog
-    v-model:open="isOpen"
+    :open="isOpen"
     no-internal-scroll
     dialog-content-class="h-[min(85dvh,50rem)] sm:max-w-3xl"
     drawer-content-class="h-[calc(100dvh-1.25rem)] max-h-[calc(100dvh-1.25rem)]"
+    @update:open="updateOpen"
+    @close-auto-focus="onCloseAutoFocus"
   >
     <template #title>{{ attachment?.filename }}</template>
 

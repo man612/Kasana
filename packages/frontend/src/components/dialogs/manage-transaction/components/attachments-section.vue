@@ -35,6 +35,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { createAttachmentPreviewFocus } from './attachment-preview-lifecycle';
 import AttachmentViewerDialog from './attachment-viewer-dialog.vue';
 import FormRow from './form-row.vue';
 
@@ -156,9 +157,14 @@ const triggerLabel = computed(() => {
   return t('dialogs.manageTransaction.form.attachments.trigger.empty');
 });
 
-const openViewer = (attachment: TransactionAttachmentModel) => {
+const previewFocus = createAttachmentPreviewFocus();
+const openViewer = (attachment: TransactionAttachmentModel, event: MouseEvent) => {
+  if (!isViewerOpen.value) previewFocus.remember(event);
   viewedAttachment.value = attachment;
   isViewerOpen.value = true;
+};
+const restoreViewerFocus = (event: Event) => {
+  if (!isViewerOpen.value) previewFocus.restore(event, isDialogOpen.value);
 };
 
 const uploadFiles = async (selected: File[]) => {
@@ -318,7 +324,7 @@ const confirmDeletion = async () => {
                   type="button"
                   variant="link"
                   class="h-auto justify-start p-0 text-sm font-medium"
-                  @click="openViewer(item.stored)"
+                  @click="openViewer(item.stored, $event)"
                 >
                   <span class="truncate">{{ item.filename }}</span>
                 </Button>
@@ -398,5 +404,9 @@ const confirmDeletion = async () => {
     </template>
   </ResponsiveDialog>
 
-  <AttachmentViewerDialog v-model:open="isViewerOpen" :attachment="viewedAttachment" />
+  <AttachmentViewerDialog
+    v-model:open="isViewerOpen"
+    :attachment="viewedAttachment"
+    @close-auto-focus="restoreViewerFocus"
+  />
 </template>
