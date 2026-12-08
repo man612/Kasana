@@ -12,7 +12,13 @@ import type { RouteLocationNormalized } from 'vue-router';
 
 // Import common chunk synchronously for initial load (en only)
 import enCommon from './locales/chunks/en/common.json';
-import type { ChunkRegistry, I18nChunkName, LoadedChunksMap } from './types';
+import type {
+  I18nChunkName,
+  LoadedChunksMap,
+  LocaleChunkModule,
+  LocaleChunkModules,
+  LocaleChunkRegistry,
+} from './types';
 
 const SUPPORTED_LOCALES = Object.values(LOCALES);
 
@@ -32,18 +38,40 @@ export const FLAG_SRCS: Record<SupportedLocale, string> = {
 // Track which chunks have been loaded per locale
 const loadedChunks: LoadedChunksMap = new Map([['en', new Set<I18nChunkName>(['common'])]]);
 
-// Built from the filesystem so new chunks are handled automatically
-const chunkModules = import.meta.glob<{ default: Record<string, unknown> }>([
-  './locales/chunks/*/**/*.json',
-  '!./locales/chunks/en/common.json',
-]);
+function buildLocaleRegistry(modules: LocaleChunkModules, prefix: string): LocaleChunkRegistry {
+  const registry: LocaleChunkRegistry = {};
+  for (const [path, loader] of Object.entries(modules)) {
+    const chunk = path.slice(prefix.length, -'.json'.length) as I18nChunkName;
+    registry[chunk] = loader;
+  }
+  return registry;
+}
 
-const chunkRegistry: ChunkRegistry = {};
-for (const [path, loader] of Object.entries(chunkModules)) {
-  const match = path.match(/^\.\/locales\/chunks\/([^/]+)\/(.+)\.json$/);
-  if (!match) continue;
-  const [, locale = '', chunk = ''] = match;
-  (chunkRegistry[locale] ??= {})[chunk as I18nChunkName] = loader;
+// English is the fallback and Indonesian is the default on first visit. Keep only
+// their lookup tables on the initial path; translation payloads are still lazy.
+const eagerRegistries = {
+  en: buildLocaleRegistry(
+    import.meta.glob<LocaleChunkModule>(['./locales/chunks/en/**/*.json', '!./locales/chunks/en/common.json']),
+    './locales/chunks/en/',
+  ),
+  id: buildLocaleRegistry(import.meta.glob<LocaleChunkModule>('./locales/chunks/id/**/*.json'), './locales/chunks/id/'),
+};
+const lazyRegistryModules = import.meta.glob<{ default: LocaleChunkModules }>('./locales/chunks/*/chunk-loaders.ts');
+const pendingRegistries = new Map<string, Promise<LocaleChunkRegistry>>();
+
+function loadSecondaryRegistry(locale: string): Promise<LocaleChunkRegistry> {
+  const cached = pendingRegistries.get(locale);
+  if (cached) return cached;
+  const load = lazyRegistryModules[`./locales/chunks/${locale}/chunk-loaders.ts`];
+  if (!load) return Promise.resolve({});
+  const pending = load()
+    .then(({ default: modules }) => buildLocaleRegistry(modules, './'))
+    .catch((error) => {
+      pendingRegistries.delete(locale);
+      throw error;
+    });
+  pendingRegistries.set(locale, pending);
+  return pending;
 }
 
 // A broken translation string (e.g. an unescaped "@", which vue-i18n reads as
@@ -119,23 +147,21 @@ async function loadChunk({ locale, chunk }: { locale: string; chunk: I18nChunkNa
     return;
   }
 
-  const loader = chunkRegistry[locale]?.[chunk];
-  if (!loader) {
-    console.warn(`Chunk "${chunk}" not found for locale "${locale}".`);
-
-    // A translated locale has no file for a chunk until a translation is added, and the
-    // paired English copy covers that on screen. Only a missing English source file
-    // is an actual defect.
-    if (locale === DEFAULT_LOCALE) {
-      captureException({
-        error: new Error(`i18n chunk "${chunk}" missing for locale "${locale}"`),
-        context: { chunk, locale },
-      });
-    }
-    return;
-  }
-
   try {
+    const registry = locale === 'en' || locale === 'id' ? eagerRegistries[locale] : await loadSecondaryRegistry(locale);
+    const loader = registry[chunk];
+    if (!loader) {
+      console.warn(`Chunk "${chunk}" not found for locale "${locale}".`);
+
+      // Secondary translations can lag English; missing English is a source defect.
+      if (locale === DEFAULT_LOCALE) {
+        captureException({
+          error: new Error(`i18n chunk "${chunk}" missing for locale "${locale}"`),
+          context: { chunk, locale },
+        });
+      }
+      return;
+    }
     const messages = await loader();
     const payload = messages?.default;
 
