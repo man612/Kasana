@@ -534,6 +534,11 @@ export const useImportExportStore = defineStore('importExport', () => {
       if (requestId !== parseRequestId) return;
       // Even an identical successful replacement starts a new review lifecycle.
       invalidateReview();
+      // Only an accepted replacement revokes Resolve, including identical CSVs.
+      resetResolvePreparation();
+      uniqueAccountsInCSV.value = [];
+      uniqueCategoriesInCSV.value = [];
+      uniqueTagsInCSV.value = [];
       fileContent.value = merged.combinedContent;
       csvDataRows.value = merged.dataRows;
       csvDataRowHeaders.value = response.headers;

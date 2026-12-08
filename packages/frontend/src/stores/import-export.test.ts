@@ -1935,6 +1935,7 @@ describe('useImportExportStore – resolve-step extraction cache', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockExtractUniqueValuesApi.mockReset();
     mountWithPlugins();
     mockExtractUniqueValuesApi.mockResolvedValue({
       sourceAccounts: [{ name: 'Checking', currency: 'USD' }],
@@ -2052,6 +2053,304 @@ describe('useImportExportStore – resolve-step extraction cache', () => {
     await store.prepareResolveStep();
 
     expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+  });
+
+  type ExtractionResponse = Awaited<ReturnType<typeof apiModule.extractUniqueValues>>;
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+  const responseFor = (name: string): ExtractionResponse => ({
+    sourceAccounts: [{ name, currency: 'USD' }],
+    sourceCategories: [name],
+    sourceTags: [name],
+    currencyMismatchWarning: `${name} warning`,
+  });
+
+  it('shares an in-flight extraction and keeps user decisions on the next Resolve step', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const pending = deferred<ExtractionResponse>();
+    mockExtractUniqueValuesApi.mockReturnValueOnce(pending.promise);
+
+    const first = store.prepareResolveStep();
+    const second = store.prepareResolveStep();
+    await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+    pending.resolve(responseFor('Checking'));
+    await Promise.all([first, second]);
+    store.accountMapping.Checking = { action: 'skip' };
+    await store.prepareResolveStep();
+
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1);
+    expect(store.accountMapping.Checking).toEqual({ action: 'skip' });
+  });
+
+  it('re-extracts for new content with identical columns, a delimiter change and a wire validation change', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.fileContent = 'date,amount,account\n2026-01-01,100,Checking';
+    await store.prepareResolveStep();
+    mockExtractUniqueValuesApi.mockResolvedValue(responseFor('Savings'));
+    store.fileContent = 'date,amount,account\n2026-01-01,100,Savings';
+    await store.prepareResolveStep();
+    expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Savings', currency: 'USD' }]);
+    expect(store.accountMapping.Checking).toBeUndefined();
+    expect(store.accountMapping.Savings).toEqual({ action: 'create-new', currentBalance: null });
+    expect(mockExtractUniqueValuesApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fileContent: store.fileContent, delimiter: ',' }),
+    );
+
+    store.detectedDelimiter = ';';
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenLastCalledWith(expect.objectContaining({ delimiter: ';' }));
+    store.columnMapping.date = 'posted_at';
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ columnMapping: expect.objectContaining({ date: 'posted_at' }) }),
+    );
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(4);
+  });
+
+  it('snapshots the wire payload and does not send an invalidated pre-import request', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const stale = store.extractUniqueValues();
+    store.columnMapping.account = { option: AccountOptionValue.dataSourceColumn, columnName: 'wallet' };
+    const pending = deferred<ExtractionResponse>();
+    mockExtractUniqueValuesApi.mockReturnValueOnce(pending.promise);
+    const current = store.extractUniqueValues();
+    await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+    await stale;
+
+    const payload = mockExtractUniqueValuesApi.mock.calls[0]![0];
+    expect(payload.columnMapping.account).toEqual({
+      option: AccountOptionValue.dataSourceColumn,
+      columnName: 'wallet',
+    });
+    const account = store.columnMapping.account;
+    if (account?.option !== AccountOptionValue.dataSourceColumn) throw new Error('fixture account mapping');
+    account.columnName = 'different_wallet';
+    expect(payload.columnMapping.account).toEqual({
+      option: AccountOptionValue.dataSourceColumn,
+      columnName: 'wallet',
+    });
+    pending.resolve(responseFor('Obsolete'));
+    await current;
+    expect(store.uniqueAccountsInCSV).toEqual([]);
+    expect(store.isExtracting).toBe(false);
+  });
+
+  it.each(['success', 'failure'] as const)(
+    'ignores stale %s/finally while the newer extraction is pending',
+    async (outcome) => {
+      const store = useImportExportStore();
+      seedAccountColumn(store);
+      store.columnMapping.category = { option: CategoryOptionValue.mapDataSourceColumn, columnName: 'category' };
+      store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+      const old = deferred<ExtractionResponse>();
+      const latest = deferred<ExtractionResponse>();
+      mockExtractUniqueValuesApi.mockReturnValueOnce(old.promise).mockReturnValueOnce(latest.promise);
+      const older = store.extractUniqueValues();
+      await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+      store.fileContent = 'date,amount\n2026-01-02,200';
+      const newer = store.extractUniqueValues();
+      await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2));
+      store.accountMapping = { Current: { action: 'skip' } };
+      store.categoryMapping = { Current: { action: 'link-existing', categoryId: 'cat-1' } };
+      store.tagMapping = { Current: { action: 'skip' } };
+
+      if (outcome === 'success') old.resolve(responseFor('Obsolete'));
+      else old.reject(new Error('obsolete extraction failure'));
+      await older;
+      expect(store.isExtracting).toBe(true);
+      expect(store.extractError).toBeNull();
+      expect(store.uniqueAccountsInCSV).toEqual([]);
+      expect(store.uniqueCategoriesInCSV).toEqual([]);
+      expect(store.uniqueTagsInCSV).toEqual([]);
+      expect(store.currencyMismatchWarning).toBeNull();
+      expect(store.accountMapping).toEqual({ Current: { action: 'skip' } });
+      expect(store.categoryMapping).toEqual({ Current: { action: 'link-existing', categoryId: 'cat-1' } });
+      expect(store.tagMapping).toEqual({ Current: { action: 'skip' } });
+
+      latest.resolve(responseFor('Current'));
+      await newer;
+      expect(store.isExtracting).toBe(false);
+      expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Current', currency: 'USD' }]);
+      expect(store.uniqueCategoriesInCSV).toEqual(['Current']);
+      expect(store.uniqueTagsInCSV).toEqual(['Current']);
+      expect(store.currencyMismatchWarning).toBe('Current warning');
+      expect(store.accountMapping).toEqual({ Current: { action: 'skip' } });
+      expect(store.categoryMapping).toEqual({ Current: { action: 'link-existing', categoryId: 'cat-1' } });
+      expect(store.tagMapping).toEqual({ Current: { action: 'skip' } });
+    },
+  );
+
+  it.each(['reset', 'revert'] as const)(
+    'revokes an old extraction on %s even when the effective input is restored',
+    async (transition) => {
+      const store = useImportExportStore();
+      seedAccountColumn(store);
+      const old = deferred<ExtractionResponse>();
+      mockExtractUniqueValuesApi.mockReturnValueOnce(old.promise).mockResolvedValueOnce(responseFor('Current'));
+      const older = store.prepareResolveStep();
+      await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+      if (transition === 'reset') {
+        store.reset();
+        seedAccountColumn(store);
+      } else {
+        store.detectedDelimiter = ';';
+        store.detectedDelimiter = ',';
+      }
+      await store.prepareResolveStep();
+      store.accountMapping.Current = { action: 'skip' };
+      old.resolve(responseFor('Obsolete'));
+      await older;
+      await store.prepareResolveStep();
+
+      expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+      expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Current', currency: 'USD' }]);
+      expect(store.uniqueCategoriesInCSV).toEqual(['Current']);
+      expect(store.uniqueTagsInCSV).toEqual(['Current']);
+      expect(store.currencyMismatchWarning).toBe('Current warning');
+      expect(store.accountMapping).toEqual({ Current: { action: 'skip' } });
+      expect(store.extractError).toBeNull();
+      expect(store.isExtracting).toBe(false);
+    },
+  );
+
+  it('does not repopulate state when reset happens without a new extraction', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const old = deferred<ExtractionResponse>();
+    mockExtractUniqueValuesApi.mockReturnValueOnce(old.promise);
+    const older = store.prepareResolveStep();
+    await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+    store.reset();
+    old.resolve(responseFor('Obsolete'));
+    await older;
+    expect(store.uniqueAccountsInCSV).toEqual([]);
+    expect(store.uniqueCategoriesInCSV).toEqual([]);
+    expect(store.uniqueTagsInCSV).toEqual([]);
+    expect(store.accountMapping).toEqual({});
+    expect(store.currencyMismatchWarning).toBeNull();
+    expect(store.extractError).toBeNull();
+    expect(store.isExtracting).toBe(false);
+  });
+
+  it('stops stale category readiness before tag loading or auto-match', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.columnMapping.category = { option: CategoryOptionValue.mapDataSourceColumn, columnName: 'category' };
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    const { useTagsStore } = await import('./tags');
+    const categoryMock = vi.mocked(useCategoriesStore);
+    const tagMock = vi.mocked(useTagsStore);
+    const previousCategories = categoryMock.getMockImplementation()!;
+    const previousTags = tagMock.getMockImplementation()!;
+    const old = deferred<void>();
+    const loadCategories = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(undefined);
+    const loadTags = vi.fn().mockResolvedValue(undefined);
+    categoryMock.mockReturnValue({ categories: [], formattedCategories: [], loadCategories } as never);
+    tagMock.mockReturnValue({ tags: [], loadTags } as never);
+    try {
+      mockExtractUniqueValuesApi
+        .mockResolvedValueOnce(responseFor('Obsolete'))
+        .mockResolvedValueOnce(responseFor('Current'));
+      const older = store.prepareResolveStep();
+      await vi.waitFor(() => expect(loadCategories).toHaveBeenCalledTimes(1));
+      store.fileContent = 'date,amount\n2026-01-02,200';
+      await store.prepareResolveStep();
+      // Leave current decisions absent to detect any stale non-destructive auto-match.
+      store.accountMapping = {};
+      store.categoryMapping = {};
+      store.tagMapping = {};
+      old.resolve(undefined);
+      await older;
+      expect(loadTags).toHaveBeenCalledTimes(1);
+      expect(store.accountMapping).toEqual({});
+      expect(store.categoryMapping).toEqual({});
+      expect(store.tagMapping).toEqual({});
+      expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Current', currency: 'USD' }]);
+    } finally {
+      categoryMock.mockImplementation(previousCategories);
+      tagMock.mockImplementation(previousTags);
+    }
+  });
+
+  it.each(['success', 'failure'] as const)('ignores late tag readiness %s after new input', async (outcome) => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    const { useTagsStore } = await import('./tags');
+    const tagMock = vi.mocked(useTagsStore);
+    const previousTags = tagMock.getMockImplementation()!;
+    const old = deferred<void>();
+    const loadTags = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(undefined);
+    tagMock.mockReturnValue({ tags: [], loadTags } as never);
+    try {
+      mockExtractUniqueValuesApi
+        .mockResolvedValueOnce(responseFor('Obsolete'))
+        .mockResolvedValueOnce(responseFor('Current'));
+      const older = store.prepareResolveStep();
+      await vi.waitFor(() => expect(loadTags).toHaveBeenCalledTimes(1));
+      store.fileContent = 'date,amount\n2026-01-02,200';
+      await store.prepareResolveStep();
+      delete store.tagMapping.Current;
+      if (outcome === 'success') old.resolve(undefined);
+      else old.reject(new Error('obsolete tag failure'));
+      await older;
+      expect(store.tagsLoadFailed).toBe(false);
+      expect(store.tagMapping).toEqual({});
+      expect(store.uniqueTagsInCSV).toEqual(['Current']);
+    } finally {
+      tagMock.mockImplementation(previousTags);
+    }
+  });
+
+  it('retains accepted Resolve state on failed replacement and revokes it on successful replacement', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const mapping = JSON.parse(JSON.stringify(store.columnMapping)) as typeof store.columnMapping;
+    const file = {
+      name: 'fixture.csv',
+      text: () => Promise.resolve('date,amount,account\n2026-01-01,100,Checking'),
+    } as File;
+    const parse = vi.mocked(apiModule.parseCsv);
+    const response = {
+      headers: ['date', 'amount', 'account'],
+      preview: [{ date: '2026-01-01', amount: '100', account: 'Checking' }],
+      detectedDelimiter: ',',
+      totalRows: 1,
+    };
+    parse.mockResolvedValueOnce(response);
+    await store.parseFiles({ files: [file] });
+    store.columnMapping = mapping;
+    await store.prepareResolveStep();
+    store.accountMapping.Checking = { action: 'skip' };
+    const content = store.fileContent;
+    const replacement = { name: 'replacement.csv', text: file.text } as File;
+    parse.mockRejectedValueOnce(new Error('replacement failed'));
+    await expect(store.parseFiles({ files: [replacement] })).rejects.toThrow('replacement failed');
+    await store.prepareResolveStep();
+    expect(store.fileContent).toBe(content);
+    expect(store.uploadedFiles[0]?.name).toBe('fixture.csv');
+    expect(store.accountMapping.Checking).toEqual({ action: 'skip' });
+    expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Checking', currency: 'USD' }]);
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1);
+
+    parse.mockResolvedValueOnce(response);
+    await store.parseFiles({ files: [replacement] });
+    store.columnMapping = mapping;
+    expect(store.fileContent).toBe(content);
+    expect(store.uniqueAccountsInCSV).toEqual([]);
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+    expect(store.accountMapping.Checking).toEqual({ action: 'skip' });
   });
 });
 
