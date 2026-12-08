@@ -13,20 +13,28 @@
           {{ $t('settings.appearance.theme.description') }}
         </p>
 
-        <div class="flex flex-wrap gap-2">
+        <div
+          class="flex flex-wrap gap-2"
+          role="group"
+          :aria-label="$t('settings.appearance.theme.title')"
+          :aria-busy="isPatching"
+        >
           <Button
             v-for="option in themeOptions"
             :key="option.value"
+            type="button"
             :variant="themePreference === option.value ? 'default' : 'outline'"
-            class="relative overflow-hidden transition-[background-color,border-color,color,box-shadow,transform] duration-300 ease-out active:scale-[0.97] motion-reduce:transition-none"
+            class="relative overflow-hidden transition-[background-color,border-color,color,box-shadow,transform] duration-300 ease-out active:scale-[0.97] aria-disabled:cursor-wait aria-disabled:opacity-50 motion-reduce:transition-none"
             size="sm"
-            :disabled="isPatching"
+            :aria-pressed="themePreference === option.value"
+            :aria-disabled="isPatching"
             @click="updateColorTheme(option.value)"
           >
             <component
               :is="option.icon"
-              class="size-4 transition-transform duration-200"
+              class="size-4 transition-transform duration-200 motion-reduce:transition-none"
               :class="themePreference === option.value && 'scale-110'"
+              aria-hidden="true"
             />
             <span>{{ $t(option.labelKey) }}</span>
             <Transition name="lajur-form-copy">
@@ -287,6 +295,7 @@ function updateAccentTheme(value: AccentTheme): void {
 }
 
 function updateColorTheme(value: ThemePreference): void {
+  // Keep the focused button in the tab order while saving; guard both keyboard and pointer activation.
   if (isPatching.value || value === themePreference.value) return;
   const accountId = userStore.user?.id;
   const previous = themePreference.value;
