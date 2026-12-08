@@ -12,7 +12,6 @@ import { loadCurrencyRatesJob } from '@root/crons/exchange-rates';
 import { REDIS_KEY_PREFIX, redisClient, redisReady } from '@root/redis-client';
 import { categorizationQueue, categorizationWorker } from '@services/ai-categorization/categorization-queue';
 import { flushAllPendingCategorizationBuffers } from '@services/ai-categorization/event-listeners';
-
 import { logoResolutionQueue, logoResolutionWorker } from '@services/brand-logos';
 import { baseCurrencyChangeQueue, baseCurrencyChangeWorker } from '@services/currencies/base-currency-change-queue';
 import {
@@ -39,6 +38,7 @@ import { startOfDay } from 'date-fns';
 
 import { setupMswServer } from './mocks/setup-mock-server';
 import { retryWithBackoff } from './utils/retry-db-operation-with-backoff';
+import { runCleanupSteps } from './utils/run-cleanup-steps';
 
 const mswMockServer = setupMswServer();
 
@@ -358,7 +358,9 @@ beforeEach(async () => {
     // We just need to truncate data between tests.
     await truncateAllTables();
     // PostgreSQL signup trigger reads this singleton even for fixture users.
-    await connection.sequelize.query(`UPDATE "SignupCapacity" SET "maxSignups" = NULL, "scope" = 'self-host' WHERE id = 1`);
+    await connection.sequelize.query(
+      `UPDATE "SignupCapacity" SET "maxSignups" = NULL, "scope" = 'self-host' WHERE id = 1`,
+    );
 
     // ExchangeRates is preserved across tests (it's in SEED_DATA_TABLES) so the
     // historical seed survives, but that also means today-dated rows written by
@@ -473,43 +475,41 @@ beforeEach(async () => {
 global.closeE2eResources = closeAllE2eResources;
 
 async function closeAllE2eResources() {
-  try {
-    // Flush debounced categorization buffers before closing queues
-    await flushAllPendingCategorizationBuffers();
-
-    // Close ALL BullMQ workers and queues first to ensure no pending operations
-    // This prevents "The client is closed" errors when workers try to access Redis
-
-    await categorizationWorker.close();
-    await categorizationQueue.close();
-    await ynabImportWorker.close();
-    await ynabImportQueue.close();
-    await budgetBakersWalletImportWorker.close();
-    await budgetBakersWalletImportQueue.close();
-    await msMoneyImportWorker.close();
-    await msMoneyImportQueue.close();
-    await ofxImportWorker.close();
-    await ofxImportQueue.close();
-    await csvImportWorker.close();
-    await csvImportQueue.close();
-    await statementImportWorker.close();
-    await statementImportQueue.close();
-    await importBatchDeleteWorker.close();
-    await importBatchDeleteQueue.close();
-    await logoResolutionWorker.close();
-    await logoResolutionQueue.close();
-    await subscriptionReminderEmailWorker.close();
-    await subscriptionReminderEmailQueue.close();
-    await baseCurrencyChangeWorker.close();
-    await baseCurrencyChangeQueue.close();
-    await trackerScanWorker.close();
-    await trackerScanQueue.close();
-
-    // Now safe to close Redis client
-    await redisClient.quit();
-    serverInstance.close();
-    loadCurrencyRatesJob.stop();
-  } catch (err) {
-    console.log('afterAll', err);
-  }
+  await runCleanupSteps([
+    { name: 'flushAllPendingCategorizationBuffers', run: () => flushAllPendingCategorizationBuffers() },
+    // Preserve worker-before-queue ordering and attempt each step independently.
+    { name: 'categorizationWorker.close', run: () => categorizationWorker.close() },
+    { name: 'categorizationQueue.close', run: () => categorizationQueue.close() },
+    { name: 'ynabImportWorker.close', run: () => ynabImportWorker.close() },
+    { name: 'ynabImportQueue.close', run: () => ynabImportQueue.close() },
+    { name: 'budgetBakersWalletImportWorker.close', run: () => budgetBakersWalletImportWorker.close() },
+    { name: 'budgetBakersWalletImportQueue.close', run: () => budgetBakersWalletImportQueue.close() },
+    { name: 'msMoneyImportWorker.close', run: () => msMoneyImportWorker.close() },
+    { name: 'msMoneyImportQueue.close', run: () => msMoneyImportQueue.close() },
+    { name: 'ofxImportWorker.close', run: () => ofxImportWorker.close() },
+    { name: 'ofxImportQueue.close', run: () => ofxImportQueue.close() },
+    { name: 'csvImportWorker.close', run: () => csvImportWorker.close() },
+    { name: 'csvImportQueue.close', run: () => csvImportQueue.close() },
+    { name: 'statementImportWorker.close', run: () => statementImportWorker.close() },
+    { name: 'statementImportQueue.close', run: () => statementImportQueue.close() },
+    { name: 'importBatchDeleteWorker.close', run: () => importBatchDeleteWorker.close() },
+    { name: 'importBatchDeleteQueue.close', run: () => importBatchDeleteQueue.close() },
+    { name: 'logoResolutionWorker.close', run: () => logoResolutionWorker.close() },
+    { name: 'logoResolutionQueue.close', run: () => logoResolutionQueue.close() },
+    { name: 'subscriptionReminderEmailWorker.close', run: () => subscriptionReminderEmailWorker.close() },
+    { name: 'subscriptionReminderEmailQueue.close', run: () => subscriptionReminderEmailQueue.close() },
+    { name: 'baseCurrencyChangeWorker.close', run: () => baseCurrencyChangeWorker.close() },
+    { name: 'baseCurrencyChangeQueue.close', run: () => baseCurrencyChangeQueue.close() },
+    { name: 'trackerScanWorker.close', run: () => trackerScanWorker.close() },
+    { name: 'trackerScanQueue.close', run: () => trackerScanQueue.close() },
+    { name: 'redisClient.quit', run: () => redisClient.quit() },
+    {
+      name: 'serverInstance.close',
+      run: () => {
+        // Preserve the existing non-awaited HTTP close semantics.
+        serverInstance.close();
+      },
+    },
+    { name: 'loadCurrencyRatesJob.stop', run: () => loadCurrencyRatesJob.stop() },
+  ]);
 }
