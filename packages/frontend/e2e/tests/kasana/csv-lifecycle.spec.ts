@@ -56,9 +56,13 @@ const replacement: CsvFixture = {
 };
 
 const csv = (fixture: CsvFixture) => [HEADER, ...fixture.rows].join('\n');
-const step = (page: Page, key: keyof typeof STEP) => page.getByRole('button', { name: STEP[key] });
-const next = (page: Page) => page.getByRole('button', { name: /^(Next|Berikutnya)$/ });
-const upload = (page: Page) => page.getByRole('button', { name: /^(Continue to mapping|Lanjut ke Pemetaan)$/ });
+// The app sidebar also exposes an Accounts/Akun button. Limit wizard actions
+// to the mounted route, preserving strict checks for steps and disabled state.
+const wizardPage = (page: Page) => page.getByTestId('route-page');
+const step = (page: Page, key: keyof typeof STEP) => wizardPage(page).getByRole('button', { name: STEP[key] });
+const next = (page: Page) => wizardPage(page).getByRole('button', { name: /^(Next|Berikutnya)$/ });
+const upload = (page: Page) =>
+  wizardPage(page).getByRole('button', { name: /^(Continue to mapping|Lanjut ke Pemetaan)$/ });
 
 async function expectStep(page: Page, key: keyof typeof STEP) {
   await expect(step(page, key)).toHaveAttribute('aria-current', 'step');

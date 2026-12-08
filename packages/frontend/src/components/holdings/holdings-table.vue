@@ -106,13 +106,15 @@ const { isExpanded, toggleExpand, collapseIfMatches } = useHoldingRowExpansion()
 
 const {
   isTransactionModalOpen,
-  selectedHolding,
+  transactionIntent,
+  transactionDialogKey,
   openTransactionModal,
   deleteHoldingMutation,
   deleteConfirmOpen,
   holdingPendingDelete,
   openDeleteConfirm,
-  confirmDeleteHolding,
+  deleteIntent,
+  deleteDialogKey,
 } = useHoldingTableActions({ props, collapseIfMatches });
 
 const cellStyles = 'py-0.5';
@@ -522,7 +524,9 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
     </ScrollArea>
 
     <ResponsiveDialog
-      v-model:open="isTransactionModalOpen"
+      :key="transactionDialogKey"
+      :open="isTransactionModalOpen"
+      v-on="{ 'update:open': transactionIntent?.setOpen }"
       custom-close
       centered-title
       fit-keyboard
@@ -530,33 +534,39 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
     >
       <template #title>{{ $t('portfolioDetail.holdingsTable.addTransactionDialog.title') }}</template>
       <InvestmentTransactionForm
+        v-if="transactionIntent"
         ref="action-form"
-        :form-id="formId"
-        :portfolio-id="portfolioId"
+        :form-id="`${formId}-${transactionDialogKey}`"
+        :portfolio-id="transactionIntent.portfolioId"
         :securities="
-          holdings.map((hh) => ({
-            value: String(hh.securityId),
-            label: hh.security?.name
-              ? `${hh.security.name} (${hh.security.symbol})`
-              : (hh.security?.symbol ?? 'Unknown'),
-            currencyCode: hh.currencyCode,
-            isBeiStock: isBeiStock(hh.security ?? undefined),
-          }))
+          holdings
+            .filter((hh) => hh.portfolioId === transactionIntent?.portfolioId)
+            .map((hh) => ({
+              value: String(hh.securityId),
+              label: hh.security?.name
+                ? `${hh.security.name} (${hh.security.symbol})`
+                : (hh.security?.symbol ?? 'Unknown'),
+              currencyCode: hh.currencyCode,
+              isBeiStock: isBeiStock(hh.security ?? undefined),
+            }))
         "
-        :security-id="selectedHolding?.securityId ? String(selectedHolding.securityId) : undefined"
-        @success="isTransactionModalOpen = false"
-        @cancel="isTransactionModalOpen = false"
+        :security-id="transactionIntent.securityId"
+        v-on="{ success: transactionIntent.close, cancel: transactionIntent.close }"
       />
       <template #footer>
         <UiButton
           type="button"
           variant="secondary"
           :disabled="actionForm?.isSubmitting"
-          @click="isTransactionModalOpen = false"
+          v-on="{ click: transactionIntent?.close }"
         >
           {{ $t('forms.investmentTransaction.cancelButton') }}
         </UiButton>
-        <UiButton type="submit" :form="formId" :disabled="actionForm?.isSubmitDisabled ?? true">
+        <UiButton
+          type="submit"
+          :form="`${formId}-${transactionDialogKey}`"
+          :disabled="actionForm?.isSubmitDisabled ?? true"
+        >
           {{
             actionForm?.isSubmitting
               ? $t('forms.investmentTransaction.submitButtonLoading')
@@ -567,11 +577,12 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
     </ResponsiveDialog>
 
     <ResponsiveAlertDialog
-      v-model:open="deleteConfirmOpen"
+      :key="deleteDialogKey"
+      :open="deleteConfirmOpen"
+      v-on="{ 'update:open': deleteIntent?.setOpen, confirm: deleteIntent?.confirm }"
       :confirm-label="$t('portfolioDetail.holdingsTable.deleteHolding.confirmLabel')"
       confirm-variant="destructive"
-      :confirm-disabled="deleteHoldingMutation.isPending.value"
-      @confirm="confirmDeleteHolding"
+      :confirm-loading="deleteHoldingMutation.isPending.value"
     >
       <template #title>{{ $t('portfolioDetail.holdingsTable.deleteHolding.title') }}</template>
       <template #description>
