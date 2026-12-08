@@ -154,7 +154,11 @@ Key environment variables in `.env.development`:
 - `FMP_API_KEY`: Financial Data API. Can be obtained at https://site.financialmodelingprep.com/
 - `API_LAYER_API_KEYS`: Currency exchange rates (comma-separated for multiple keys). Can be obtained at https://marketplace.apilayer.com/fixer-api. Better define several keys
 - `CURRENCY_RATES_API_URL`: Base URL for the self-hosted currency rates service (default `http://currency-rates-api:8080`). It supplies ECB + NBU rates for ~38 currencies, with `API_LAYER_API_KEYS` covering the exotic long tail.
-- `ENABLE_BANKING_REDIRECT_URL`: OAuth redirect URL required by Enable Banking – bank integration provider.
+**Bank connections:**
+
+- Do not configure provider credentials or OAuth callbacks for Monobank, Enable Banking, SimpleFIN, Akahu, or Walutomat. The current backend rejects their provider registration; Lunch Flow is inactive.
+- `ENABLE_BANKING_REDIRECT_URL` is not needed for a new installation. A reference in an older setup or helper script does not enable the integration.
+- For financial records, create an account manually or open **Settings → Data management → Import** to choose a supported file format. Provider retirement is separate from the stock and exchange-rate settings above. See the [pre-release data policy](./PRE-RELEASE-DATA-POLICY.md) for scope and verification requirements.
 
 **Frontend Configuration:**
 

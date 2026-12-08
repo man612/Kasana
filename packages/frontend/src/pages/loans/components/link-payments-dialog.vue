@@ -9,43 +9,34 @@ import { Checkbox } from '@/components/lib/ui/checkbox';
 import RecordsFiltersDialog from '@/components/records-filters/filters-dialog.vue';
 import RecordsFilters from '@/components/records-filters/index.vue';
 import { useTransactionsWithFilters } from '@/components/records-filters/transactions-with-filters';
-import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
-import { useLinkLoanPayments } from '@/composable/data-queries/loans';
 import { useFormatCurrency } from '@/composable/formatters';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { useShiftMultiSelect } from '@/composable/shift-multi-select';
 import { useVirtualizedInfiniteScroll } from '@/composable/virtualized-infinite-scroll';
 import { CUSTOM_BREAKPOINTS } from '@/composable/window-breakpoints';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { isApiErrorWithCode } from '@/js/errors';
-import { captureException } from '@/lib/sentry';
-import { API_ERROR_CODES, type LoanPaymentOverpayDetails, FILTER_OPERATION, TRANSACTION_TYPES } from '@bt/shared/types';
+import { FILTER_OPERATION, TRANSACTION_TYPES } from '@bt/shared/types';
 import { SearchXIcon } from '@lucide/vue';
 import { parseISO } from 'date-fns';
 import { useElementSize } from '@vueuse/core';
 import { computed, reactive, ref, watch } from 'vue';
-import { useI18n } from 'vue-i18n';
 
-const props = defineProps<{ open: boolean; loan: LoanApi }>();
+import { useLoanLinkPayments } from '../composables/use-loan-link-payments';
+
+const props = defineProps<{ open: boolean; loan: LoanApi; visit: number }>();
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
 
-const { t } = useI18n();
-const { addNotification } = useNotificationCenter();
 const { formatAmountByCurrencyCode } = useFormatCurrency();
-const linkMutation = useLinkLoanPayments();
-
-const isOpen = computed({
-  get: () => props.open,
-  set: (value: boolean) => emit('update:open', value),
-});
-
 const pickedTransactionsIds = reactive<Set<string>>(new Set());
 const { handleSelection, resetSelection, isShiftKeyPressed } = useShiftMultiSelect(pickedTransactionsIds);
 const isTransactionsPicked = computed(() => pickedTransactionsIds.size > 0);
-
-const isOverpayConfirmOpen = ref(false);
-const overpayDetails = ref<LoanPaymentOverpayDetails | null>(null);
+const { isLinkPending, overpayConfirmation, overpayDialogKey, performLink, dialogSetOpen } = useLoanLinkPayments({
+  props,
+  pickedTransactionsIds,
+  resetSelection,
+  close: () => emit('update:open', false),
+});
 
 const {
   isResetButtonDisabled,
@@ -112,55 +103,20 @@ const contentWrapperRef = ref<HTMLElement | null>(null);
 const { width: contentWrapperWidth } = useElementSize(contentWrapperRef);
 const isMobileView = computed(() => contentWrapperWidth.value <= CUSTOM_BREAKPOINTS.uiDesktop);
 
-const performLink = async (confirmOverpay = false) => {
-  const transactionIds = [...pickedTransactionsIds.values()];
-  if (transactionIds.length === 0) return;
-
-  try {
-    const { linkedCount } = await linkMutation.mutateAsync({ id: props.loan.id, transactionIds, confirmOverpay });
-    addNotification({
-      text: t('loans.linkPayments.success', { count: linkedCount }, linkedCount),
-      type: NotificationType.success,
-    });
-    isOverpayConfirmOpen.value = false;
-    isOpen.value = false;
-  } catch (error) {
-    // The batch overshoots the owed balance. Surface the overshoot and let the
-    // user confirm (FX rounding shouldn't hard-block linking real payments).
-    if (isApiErrorWithCode(error, API_ERROR_CODES.loanPaymentOverpayConfirmationRequired)) {
-      overpayDetails.value = (error.data.details as unknown as LoanPaymentOverpayDetails) ?? null;
-      isOverpayConfirmOpen.value = true;
-      return;
-    }
-    // A plain validation rejection (e.g. a stale selection) already carries a
-    // localised message; show it. Anything else is unexpected → report it.
-    if (isApiErrorWithCode(error, API_ERROR_CODES.validationError) && error.data?.message) {
-      addNotification({ text: error.data.message, type: NotificationType.error });
-    } else {
-      addNotification({ text: t('loans.linkPayments.error'), type: NotificationType.error });
-      captureException({ error, context: { source: 'loanLinkPayments' } });
-    }
-  }
-};
-
-const overpayAmountDisplay = computed(() =>
-  overpayDetails.value ? formatAmountByCurrencyCode(overpayDetails.value.overpayBy, props.loan.currencyCode) : '',
-);
-
-watch(
-  () => props.open,
-  (open) => {
-    if (!open) {
-      resetSelection();
-      isOverpayConfirmOpen.value = false;
-      overpayDetails.value = null;
-    }
-  },
-);
+const overpayAmountDisplay = computed(() => {
+  const disclosure = overpayConfirmation.value;
+  return disclosure ? formatAmountByCurrencyCode(disclosure.details.overpayBy, disclosure.intent.currencyCode) : '';
+});
 </script>
 
 <template>
-  <ResponsiveDialog v-model:open="isOpen" dialog-content-class="max-w-[900px] h-[85vh]" no-internal-scroll>
+  <ResponsiveDialog
+    :key="props.visit"
+    :open="props.open"
+    dialog-content-class="max-w-[900px] h-[85vh]"
+    no-internal-scroll
+    v-on="{ 'update:open': dialogSetOpen }"
+  >
     <template #title>{{ $t('loans.linkPayments.title') }}</template>
     <template #description>{{ $t('loans.linkPayments.description') }}</template>
 
@@ -205,8 +161,8 @@ watch(
           <Button
             type="button"
             size="sm"
-            :disabled="!isTransactionsPicked || linkMutation.isPending.value"
-            :loading="linkMutation.isPending.value"
+            :disabled="!isTransactionsPicked || isLinkPending || !!overpayConfirmation"
+            :loading="isLinkPending"
             @click="performLink()"
           >
             {{ $t('loans.linkPayments.linkSelected', { count: pickedTransactionsIds.size }) }}
@@ -272,11 +228,16 @@ watch(
   </ResponsiveDialog>
 
   <ResponsiveAlertDialog
-    v-model:open="isOverpayConfirmOpen"
+    :key="overpayDialogKey"
+    :open="!!overpayConfirmation"
+    v-on="{
+      'update:open': overpayConfirmation?.setOpen,
+      confirm: overpayConfirmation?.confirm,
+      cancel: overpayConfirmation?.cancel,
+    }"
     :confirm-label="$t('loans.linkPayments.overpayConfirmButton')"
-    :confirm-disabled="linkMutation.isPending.value"
+    :confirm-loading="isLinkPending"
     confirm-variant="destructive"
-    @confirm="performLink(true)"
   >
     <template #title>{{ $t('loans.linkPayments.overpayTitle') }}</template>
     <template #description>

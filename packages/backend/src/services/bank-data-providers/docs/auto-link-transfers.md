@@ -1,6 +1,8 @@
 # Automatic transfer linking on bank sync
 
-After every provider sync, `utils/auto-link-transfers.ts` scans the freshly imported transactions and links pairs that form the two legs of a transfer between the user's own synced accounts. Linking uses the same `linkTransactions` service as the manual UI flow: both rows get one `transferId` and `transferNature: common_transfer`. The caller then drops linked ids from the `TRANSACTIONS_SYNCED` event, so AI categorization, payee promotion, and subscription matching never process transfer legs.
+> **Historical reference:** The provider sync flows below do not describe supported bank connections in this release. The [provider architecture status](./architecture.md#system-purpose) explains the retirement boundary. Manual transfers are separate from the historical auto-linking flows.
+
+After each legacy provider sync, `utils/auto-link-transfers.ts` scans the freshly imported transactions and links pairs that form the two legs of a transfer between the user's own synced accounts. Linking uses the same `linkTransactions` service as the manual UI flow: both rows get one `transferId` and `transferNature: common_transfer`. The caller then drops linked ids from the `TRANSACTIONS_SYNCED` event, so AI categorization, payee promotion, and subscription matching never process transfer legs.
 
 ## Decision flow
 

@@ -2,7 +2,9 @@
 
 ## System Purpose
 
-The bank-data-providers system is a modular framework for connecting users' bank accounts and syncing financial data. It supports multiple providers (Monobank, Enable Banking, LunchFlow) through a unified interface using the Provider Pattern and Registry Pattern.
+The bank-data-providers framework historically connected accounts and synced financial data through a common provider interface and registry.
+
+> **Current status:** The registry rejects Monobank, Enable Banking, SimpleFIN, Akahu, and Walutomat. Lunch Flow is inactive. The routes, callbacks, queues, and provider-specific flows below describe historical behavior, not available integrations or installation instructions. Keep them as context for reading older records and retained ledger contracts. For current setup, see the [application setup guide](../../../../../../docs/application-setup.md).
 
 ## High-Level Architecture
 
