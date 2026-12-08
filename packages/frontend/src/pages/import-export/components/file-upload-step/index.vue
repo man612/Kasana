@@ -100,7 +100,7 @@ function mergeErrorMessage(err: MergeCsvError): string {
 }
 
 const handleUpload = async () => {
-  if (!selectedFiles.value.length) return;
+  if (isUploading.value || !selectedFiles.value.length) return;
 
   isUploading.value = true;
   error.value = '';

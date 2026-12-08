@@ -31,6 +31,9 @@ import { useWizardSteps } from '@/composable/use-wizard-steps';
 import { i18n } from '@/i18n';
 import { NetworkError, extractApiErrorMessage } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
+import { useCsvImportReview } from '@/pages/import-export/composables/use-csv-import-review';
+import { useCsvMappingDecisions } from '@/pages/import-export/composables/use-csv-mapping-decisions';
+import { useCsvResolvePreparation } from '@/pages/import-export/composables/use-csv-resolve-preparation';
 import {
   type ColumnMatchResult,
   classifyTransactionTypeValues,
@@ -39,9 +42,7 @@ import {
 import { type ColumnMapping, buildInitialColumnMapping } from '@/pages/import-export/utils/build-initial-mapping';
 import { toColumnMappingConfig } from '@/pages/import-export/utils/column-mapping-config';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
-import { useCsvImportReview } from '@/pages/import-export/composables/use-csv-import-review';
-import { useCsvMappingDecisions } from '@/pages/import-export/composables/use-csv-mapping-decisions';
-import { useCsvResolvePreparation } from '@/pages/import-export/composables/use-csv-resolve-preparation';
+import { distinctColumnValues } from '@/pages/import-export/utils/transaction-type-coverage';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
@@ -82,6 +83,9 @@ const emptyColumnMapping = (): ColumnMapping => ({
 
 export const useImportExportStore = defineStore('importExport', () => {
   const queryClient = useQueryClient();
+
+  // Only the latest parse may publish; reset also revokes pending ownership.
+  let parseRequestId = 0;
 
   // Step 1: File upload. Several CSVs are merged into one logical file before
   // parsing, so the rest of the pipeline still works on a single `fileContent`.
@@ -273,7 +277,6 @@ export const useImportExportStore = defineStore('importExport', () => {
   });
 
   const {
-    transactionTypeColumnValues,
     uncoveredTransactionTypeValues,
     isMapStepValid,
     isAccountResolved,
@@ -441,52 +444,63 @@ export const useImportExportStore = defineStore('importExport', () => {
   // ---- Async actions ----
 
   const parseFiles = async ({ files }: { files: File[] }) => {
-    // Combine the selected CSVs into one canonical CSV string client-side. Throws
-    // a MergeCsvError (header mismatch, unreadable/empty file, row-limit) that the
-    // upload step maps to a localized message; the rest of the flow is unchanged.
-    const { mergeCsvFiles } = await import('@/pages/import-export/utils/merge-csv-files');
-    const merged = await mergeCsvFiles({ files });
-    fileContent.value = merged.combinedContent;
-    csvDataRows.value = merged.dataRows;
+    const requestId = ++parseRequestId;
+    const selection = [...files];
 
-    // Call backend API to parse the combined CSV
-    const { parseCsv } = await import('@/api/import-export');
-    const response = await parseCsv({
-      fileContent: fileContent.value,
-    });
+    try {
+      // Stage every result locally. Merge errors retain their localized caller
+      // contract, and the previously published selection survives a failed retry.
+      const { mergeCsvFiles } = await import('@/pages/import-export/utils/merge-csv-files');
+      if (requestId !== parseRequestId) return;
+      const merged = await mergeCsvFiles({ files: selection });
+      if (requestId !== parseRequestId) return;
 
-    csvDataRowHeaders.value = response.headers;
-    headersFingerprint.value = await layoutFingerprint({ value: JSON.stringify(response.headers) });
-    csvHeaders.value = response.headers.filter((h) => h !== '');
-    csvPreview.value = response.preview;
-    detectedDelimiter.value = response.detectedDelimiter;
-    totalRows.value = response.totalRows;
+      const { parseCsv } = await import('@/api/import-export');
+      if (requestId !== parseRequestId) return;
+      const response = await parseCsv({ fileContent: merged.combinedContent });
+      if (requestId !== parseRequestId) return;
 
-    // Run the pure column matcher over the parsed headers and seed the initial
-    // mapping. The raw match result is retained for per-field status rendering.
-    columnMatch.value = matchColumns({ headers: csvHeaders.value });
-    columnMapping.value = buildInitialColumnMapping({
-      matchResult: columnMatch.value,
-      preview: csvPreview.value,
-    });
+      const fingerprint = await layoutFingerprint({ value: JSON.stringify(response.headers) });
+      if (requestId !== parseRequestId) return;
 
-    // buildInitialColumnMapping classifies transaction-type values from the 50-row
-    // preview; re-classify over the full data so values that first appear in later
-    // rows (common when several files are merged) are pre-assigned too. Anything
-    // the classifier can't place is surfaced on the Map step via uncoveredTransactionTypeValues.
-    const transactionType = columnMapping.value.transactionType;
-    if (transactionType.option === TransactionTypeOptionValue.dataSourceColumn && transactionType.columnName) {
-      const { income, expense } = classifyTransactionTypeValues({ distinctValues: transactionTypeColumnValues.value });
-      columnMapping.value.transactionType = { ...transactionType, incomeValues: income, expenseValues: expense };
+      const headers = response.headers.filter((h) => h !== '');
+      const match = matchColumns({ headers });
+      const mapping = buildInitialColumnMapping({ matchResult: match, preview: response.preview });
+
+      // Classify beyond the capped preview, using the staged rows and positional
+      // headers (including empty names), never the previous selection's store refs.
+      const transactionType = mapping.transactionType;
+      if (transactionType.option === TransactionTypeOptionValue.dataSourceColumn && transactionType.columnName) {
+        const distinctValues = distinctColumnValues({
+          headers: response.headers,
+          dataRows: merged.dataRows,
+          columnName: transactionType.columnName,
+        });
+        const { income, expense } = classifyTransactionTypeValues({ distinctValues });
+        mapping.transactionType = { ...transactionType, incomeValues: income, expenseValues: expense };
+      }
+
+      // Publish in one synchronous turn only after all preparation succeeds.
+      // There is no await between the ownership check and the wizard transition.
+      if (requestId !== parseRequestId) return;
+      fileContent.value = merged.combinedContent;
+      csvDataRows.value = merged.dataRows;
+      csvDataRowHeaders.value = response.headers;
+      headersFingerprint.value = fingerprint;
+      csvHeaders.value = headers;
+      csvPreview.value = response.preview;
+      detectedDelimiter.value = response.detectedDelimiter;
+      totalRows.value = response.totalRows;
+      columnMatch.value = match;
+      columnMapping.value = mapping;
+      uploadedFiles.value = selection;
+      goToStep('map');
+      markStepCompleted('upload');
+    } catch (error) {
+      // A superseded or reset request must not surface an obsolete upload error.
+      // The current request still rejects so the caller can show its normal error.
+      if (requestId === parseRequestId) throw error;
     }
-
-    // Record the selection only once merge + parse have succeeded, so a failure
-    // leaves the store untouched (no half-set uploadedFiles over stale fileContent)
-    // and the upload step retries from a clean slate.
-    uploadedFiles.value = files;
-
-    goToStep('map');
-    markStepCompleted('upload');
   };
 
   const detectDuplicates = async () => {
@@ -614,6 +628,7 @@ export const useImportExportStore = defineStore('importExport', () => {
   };
 
   const reset = () => {
+    ++parseRequestId;
     uploadedFiles.value = [];
     fileContent.value = null;
     csvHeaders.value = [];

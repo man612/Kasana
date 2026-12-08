@@ -1048,12 +1048,7 @@ describe('useImportExportStore – skipped accounts', () => {
       currencyCode: 'IDR',
       transactionType: 'expense',
     });
-    store.validRows = [
-      makeRow(2, 'Checking'),
-      makeRow(5, 'Checking'),
-      makeRow(8, 'Savings'),
-      makeRow(11, 'Savings'),
-    ];
+    store.validRows = [makeRow(2, 'Checking'), makeRow(5, 'Checking'), makeRow(8, 'Savings'), makeRow(11, 'Savings')];
     store.invalidRows = [{ rowIndex: 14, errors: ['invalid'], rawData: {} }];
     store.duplicates = [store.validRows[1]!, store.validRows[2]!].map((row) => ({
       rowIndex: row.rowIndex,
@@ -1276,6 +1271,205 @@ describe('useImportExportStore – parseFiles', () => {
   /** Minimal File stand-in: parseFiles reads `.name` and calls `.text()` (via the merge util). */
   const fakeFile = (content: string, name = 'test.csv') =>
     ({ name, text: () => Promise.resolve(content) }) as unknown as File;
+
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  type ParseResponse = Awaited<ReturnType<typeof apiModule.parseCsv>>;
+  const responseFor = (amount: string, headers = ['date', 'amount']): ParseResponse => ({
+    headers,
+    preview: [{ date: '2026-01-01', amount }],
+    detectedDelimiter: ',',
+    totalRows: 1,
+  });
+
+  // Snapshot plain data, not live Vue proxies. Include the positional headers,
+  // full rows, mapping, fingerprint and wizard transition in every comparison.
+  const uploadSnapshot = (store: ReturnType<typeof useImportExportStore>) =>
+    JSON.stringify({
+      files: store.uploadedFiles.map((file) => file.name),
+      content: store.fileContent,
+      rows: store.csvDataRows,
+      rowHeaders: store.csvDataRowHeaders,
+      headers: store.csvHeaders,
+      preview: store.csvPreview,
+      fingerprint: store.headersFingerprint,
+      delimiter: store.detectedDelimiter,
+      totalRows: store.totalRows,
+      match: store.columnMatch,
+      mapping: store.columnMapping,
+      step: store.currentStepKey,
+      completed: [...store.completedStepKeys],
+    });
+
+  it('does not publish or parse an older file whose read finishes after a newer upload', async () => {
+    const store = useImportExportStore();
+    const read = deferred<string>();
+    const text = vi.fn(() => read.promise);
+    const olderFile = { name: 'older.csv', text } as unknown as File;
+    const newerFile = fakeFile('date,amount\n2026-01-01,200', 'newer.csv');
+    mockParseCsvApi.mockResolvedValue(responseFor('200'));
+
+    const older = store.parseFiles({ files: [olderFile] });
+    await vi.waitFor(() => expect(text).toHaveBeenCalledTimes(1));
+    await store.parseFiles({ files: [newerFile] });
+    const published = uploadSnapshot(store);
+
+    read.resolve('date,amount\n2026-01-01,100');
+    await older;
+
+    expect(mockParseCsvApi).toHaveBeenCalledTimes(1);
+    expect(store.uploadedFiles.map((file) => file.name)).toEqual(['newer.csv']);
+    expect(store.fileContent).toContain('200');
+    expect(store.csvDataRows).toEqual([['2026-01-01', '200']]);
+    expect(uploadSnapshot(store)).toBe(published);
+  });
+
+  it('ignores an older backend parse that resolves after the newer upload', async () => {
+    const store = useImportExportStore();
+    const pending = deferred<ParseResponse>();
+    mockParseCsvApi.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(responseFor('200'));
+    const older = store.parseFiles({ files: [fakeFile('date,amount,type\n2026-01-01,100,Income', 'older.csv')] });
+    await vi.waitFor(() => expect(mockParseCsvApi).toHaveBeenCalledTimes(1));
+    const beforeNewer = uploadSnapshot(store);
+    await store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,200', 'newer.csv')] });
+    const published = uploadSnapshot(store);
+
+    pending.resolve(responseFor('100', ['date', 'amount', 'type']));
+    await older;
+
+    expect(JSON.parse(beforeNewer).content).toBeNull();
+    expect(store.csvHeaders).toEqual(['date', 'amount']);
+    expect(store.csvPreview).toEqual([{ date: '2026-01-01', amount: '200' }]);
+    expect(store.currentStepKey).toBe('map');
+    expect(uploadSnapshot(store)).toBe(published);
+  });
+
+  it('suppresses a stale parse rejection but propagates the newest rejection', async () => {
+    const store = useImportExportStore();
+    const initial = uploadSnapshot(store);
+    const olderResponse = deferred<ParseResponse>();
+    const newerResponse = deferred<ParseResponse>();
+    mockParseCsvApi.mockReturnValueOnce(olderResponse.promise).mockReturnValueOnce(newerResponse.promise);
+    const older = store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,100', 'older.csv')] });
+    await vi.waitFor(() => expect(mockParseCsvApi).toHaveBeenCalledTimes(1));
+    const newer = store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,200', 'newer.csv')] });
+    await vi.waitFor(() => expect(mockParseCsvApi).toHaveBeenCalledTimes(2));
+
+    const staleResult = expect(older).resolves.toBeUndefined();
+    olderResponse.reject(new Error('obsolete parse error'));
+    const currentError = new Error('current parse error');
+    const currentResult = expect(newer).rejects.toBe(currentError);
+    newerResponse.reject(currentError);
+    await Promise.all([staleResult, currentResult]);
+
+    expect(uploadSnapshot(store)).toBe(initial);
+  });
+
+  it('preserves the previous selection and edited mapping on fingerprint failure, then retries', async () => {
+    const store = useImportExportStore();
+    mockParseCsvApi.mockResolvedValueOnce(responseFor('100'));
+    await store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,100', 'original.csv')] });
+    store.columnMapping.dateFieldOrder = 'month-first';
+    store.goToStep('upload');
+    const previous = uploadSnapshot(store);
+    const pending = deferred<string>();
+    const fingerprint = vi.spyOn(await import('@/common/utils/layout-fingerprint'), 'layoutFingerprint');
+    fingerprint.mockImplementationOnce(() => pending.promise);
+    const replacement = fakeFile('date,amount,type\n2026-01-01,200,Income', 'replacement.csv');
+    mockParseCsvApi.mockResolvedValue(responseFor('200', ['date', 'amount', 'type']));
+
+    try {
+      const attempt = store.parseFiles({ files: [replacement] });
+      await vi.waitFor(() => expect(fingerprint).toHaveBeenCalledTimes(1));
+      const whilePending = uploadSnapshot(store);
+      const error = new Error('fingerprint failed');
+      const failed = expect(attempt).rejects.toBe(error);
+      pending.reject(error);
+      await failed;
+      expect(whilePending).toBe(previous);
+      expect(uploadSnapshot(store)).toBe(previous);
+
+      await store.parseFiles({ files: [replacement] });
+      expect(store.uploadedFiles.map((file) => file.name)).toEqual(['replacement.csv']);
+      expect(store.csvHeaders).toEqual(['date', 'amount', 'type']);
+      expect(store.csvDataRows).toEqual([['2026-01-01', '200', 'Income']]);
+      expect(store.currentStepKey).toBe('map');
+      expect(store.completedStepKeys.has('upload')).toBe(true);
+    } finally {
+      fingerprint.mockRestore();
+    }
+  });
+
+  it.each([false, true])('reset revokes a pending fingerprint (reject: %s)', async (reject) => {
+    const store = useImportExportStore();
+    const initial = uploadSnapshot(store);
+    const pending = deferred<string>();
+    const fingerprint = vi.spyOn(await import('@/common/utils/layout-fingerprint'), 'layoutFingerprint');
+    fingerprint.mockImplementationOnce(() => pending.promise);
+    mockParseCsvApi.mockResolvedValue(responseFor('100'));
+
+    try {
+      const attempt = store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,100')] });
+      await vi.waitFor(() => expect(fingerprint).toHaveBeenCalledTimes(1));
+      store.reset();
+      const afterReset = uploadSnapshot(store);
+      const settled = expect(attempt).resolves.toBeUndefined();
+      if (reject) pending.reject(new Error('obsolete fingerprint error'));
+      else pending.resolve('obsolete-fingerprint');
+      await settled;
+
+      expect(afterReset).toBe(initial);
+      expect(uploadSnapshot(store)).toBe(initial);
+      expect(store.currentStepKey).toBe('upload');
+      expect(store.completedStepKeys.size).toBe(0);
+    } finally {
+      fingerprint.mockRestore();
+    }
+  });
+
+  it('classifies rows after the 50-row preview using positional headers across input delimiters', async () => {
+    const store = useImportExportStore();
+    const preview = Array.from({ length: 50 }, () => ({ '': '0', date: '2026-01-01', amount: '100', type: 'Gasto' }));
+    mockParseCsvApi.mockResolvedValue({
+      headers: ['', 'date', 'amount', 'type'],
+      preview,
+      detectedDelimiter: ',',
+      totalRows: 52,
+    });
+    const first = fakeFile(
+      [',date,amount,type', ...preview.map(() => '0,2026-01-01,100,Gasto')].join('\n'),
+      'first.csv',
+    );
+    const second = fakeFile(';date;amount;type\n1;2026-01-02;200;Ingreso\n2;2026-01-03;300;Income', 'second.csv');
+
+    await store.parseFiles({ files: [first, second] });
+
+    expect(store.csvPreview).toHaveLength(50);
+    expect(store.csvDataRows).toHaveLength(52);
+    expect(store.csvDataRows.slice(50)).toEqual([
+      ['1', '2026-01-02', '200', 'Ingreso'],
+      ['2', '2026-01-03', '300', 'Income'],
+    ]);
+    expect(store.csvDataRowHeaders).toEqual(['', 'date', 'amount', 'type']);
+    expect(store.csvHeaders).toEqual(['date', 'amount', 'type']);
+    expect(store.detectedDelimiter).toBe(',');
+    expect(store.totalRows).toBe(52);
+    expect(store.columnMapping.transactionType).toMatchObject({
+      option: TransactionTypeOptionValue.dataSourceColumn,
+      columnName: 'type',
+      incomeValues: ['Ingreso', 'Income'],
+      expenseValues: ['Gasto'],
+    });
+    expect(store.uncoveredTransactionTypeValues).toEqual([]);
+  });
 
   it('strips empty-string headers and seeds columnMapping/columnMatch from the parse response', async () => {
     mockParseCsvApi.mockResolvedValue({
