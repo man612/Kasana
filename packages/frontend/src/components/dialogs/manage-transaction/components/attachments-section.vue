@@ -32,10 +32,15 @@ import {
   Trash2Icon,
 } from '@lucide/vue';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { createAttachmentPreviewFocus } from './attachment-preview-lifecycle';
+import {
+  runAttachmentUploadBatch,
+  uploadAttachmentAndShow,
+  type PersistedAttachmentUpload,
+} from './attachment-upload-ownership';
 import AttachmentViewerDialog from './attachment-viewer-dialog.vue';
 import FormRow from './form-row.vue';
 
@@ -48,6 +53,14 @@ const props = defineProps<{
 }>();
 
 const pending = defineModel<File[]>('pending', { default: () => [] });
+
+// Invalidate the batch even if the editor switches away and back before compression finishes.
+let uploadContextVersion = 0;
+const invalidateUploadContext = () => {
+  uploadContextVersion += 1;
+};
+watch([() => props.transactionId, () => props.mirrorTransactionId], invalidateUploadContext, { flush: 'sync' });
+onBeforeUnmount(invalidateUploadContext);
 
 const { t } = useI18n();
 const { addErrorNotification } = useNotificationCenter();
@@ -107,15 +120,24 @@ const items = computed<Item[]>(() =>
 
 const invalidateKeys = [VUE_QUERY_CACHE_KEYS.transactionAttachments, [VUE_QUERY_GLOBAL_PREFIXES.transactionChange]];
 
+const finishUploadRow = () => {
+  uploadingFiles.value = uploadingFiles.value.slice(1);
+};
+
 // `mutateAsync` resolves only after every invalidated query refetched, so the uploading row
 // is swapped for the stored one here; waiting would show the same file in both states.
-const uploadAndShow = async (variables: { transactionId: string; file: File }) => {
-  const created = await uploadTransactionAttachment(variables);
-  queryClient.setQueryData<TransactionAttachmentModel[]>(queryKey.value, (current = []) => [...current, created]);
-  if (props.mirrorTransactionId) {
-    await uploadTransactionAttachment({ transactionId: props.mirrorTransactionId, file: variables.file });
-  }
-  uploadingFiles.value = uploadingFiles.value.slice(1);
+const uploadAndShow = async (variables: PersistedAttachmentUpload) => {
+  const created = await uploadAttachmentAndShow({
+    variables,
+    upload: uploadTransactionAttachment,
+    onPrimaryCreated: (transactionId, attachment) => {
+      queryClient.setQueryData<TransactionAttachmentModel[]>(
+        [...VUE_QUERY_CACHE_KEYS.transactionAttachments, transactionId],
+        (current = []) => [...current, attachment],
+      );
+    },
+  });
+  finishUploadRow();
   return created;
 };
 
@@ -183,33 +205,31 @@ const uploadFiles = async (selected: File[]) => {
     return;
   }
 
+  const target = { transactionId: props.transactionId, mirrorTransactionId: props.mirrorTransactionId };
+  const contextVersion = uploadContextVersion;
   uploadingFiles.value = accepted.map((file) => ({ key: keyForFile({ file }), name: file.name }));
 
   try {
-    // A failed compression still uploads the originals.
-    const prepared = await compressImages({ files: accepted }).catch(() => accepted);
-
-    for (const file of prepared) {
-      if (file.size > ATTACHMENT_MAX_FILE_BYTES) {
+    await runAttachmentUploadBatch({
+      files: accepted,
+      target,
+      prepare: compressImages,
+      isCurrent: () => contextVersion === uploadContextVersion,
+      maxFileBytes: ATTACHMENT_MAX_FILE_BYTES,
+      onTooLarge: (file) => {
         addErrorNotification(
           t('dialogs.manageTransaction.form.attachments.errors.tooLarge', {
             filename: file.name,
             max: MAX_FILE_SIZE_LABEL,
           }),
         );
-        uploadingFiles.value = uploadingFiles.value.slice(1);
-      } else if (!props.transactionId) {
+      },
+      appendPending: (file) => {
         pending.value = [...pending.value, file];
-        uploadingFiles.value = uploadingFiles.value.slice(1);
-      } else {
-        try {
-          await uploadMutation.mutateAsync({ transactionId: props.transactionId, file });
-        } catch {
-          // The mutation already surfaced the server message.
-          uploadingFiles.value = uploadingFiles.value.slice(1);
-        }
-      }
-    }
+      },
+      upload: (variables) => uploadMutation.mutateAsync(variables),
+      finishRow: finishUploadRow,
+    });
   } finally {
     uploadingFiles.value = [];
   }
