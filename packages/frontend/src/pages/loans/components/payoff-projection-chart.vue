@@ -56,12 +56,29 @@
       </div>
 
       <template v-else>
-        <div ref="containerRef" class="relative h-72 w-full @sm/loan-payoff:h-80">
+        <div
+          ref="containerRef"
+          data-testid="financial-chart-input"
+          role="group"
+          :aria-label="$t('loans.detail.payoffChart.title')"
+          :aria-describedby="keyboardHintId"
+          tabindex="0"
+          class="focus-visible:outline-ring relative h-72 w-full focus-visible:outline-2 focus-visible:-outline-offset-2 @sm/loan-payoff:h-80"
+          @focus="keyboard.onFocus"
+          @blur="keyboard.onBlur"
+          @keydown="keyboard.onKeydown"
+        >
           <svg ref="svgRef" class="h-full w-full"></svg>
+          <span :id="keyboardHintId" class="sr-only">{{ $t('common.financialChart.keyboardHint') }}</span>
+          <div role="status" aria-atomic="true" class="sr-only" data-testid="financial-chart-status">
+            {{ keyboardActive ? keyboardReadout : '' }}
+          </div>
 
           <div
             v-show="tooltip.visible"
             ref="tooltipRef"
+            data-testid="financial-chart-tooltip"
+            aria-hidden="true"
             class="pointer-events-none absolute z-10"
             :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
           >
@@ -168,7 +185,7 @@ import { captureException } from '@/lib/sentry';
 import { refDebounced, useResizeObserver } from '@vueuse/core';
 import { parseISO, startOfToday } from 'date-fns';
 import { SaveIcon } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { usePayoffChartRender } from '../composables/use-payoff-chart-render';
@@ -182,7 +199,7 @@ import {
 
 const props = defineProps<{ loan: LoanApi; withTitle?: boolean }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { formatAmountByCurrencyCode, getCurrencySymbol } = useFormatCurrency();
 const { format: formatDate } = useDateLocale();
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
@@ -426,7 +443,17 @@ const { updateTooltipPosition } = useChartTooltipPosition({ containerRef, toolti
 
 const formatAxisValue = (value: number) => formatAxisCurrency({ value, symbol: currencySymbol.value });
 
-const { render } = usePayoffChartRender({
+const keyboardHintId = useId();
+const keyboardReadout = computed(() =>
+  [
+    tooltip.dateLabel,
+    ...tooltip.entries.map(
+      (entry) =>
+        `${entry.label}: ${entry.paidOff ? t('loans.detail.payoffChart.paidOffShort') : formatCurrency(entry.value)}`,
+    ),
+  ].join('; '),
+);
+const { render, keyboard, keyboardActive } = usePayoffChartRender({
   svgRef,
   containerRef,
   renderableLines,
@@ -441,5 +468,5 @@ const { render } = usePayoffChartRender({
 useResizeObserver(containerRef, render);
 // Re-render off the debounced value so the curve only redraws once the user
 // settles on an amount, not on every keystroke.
-watch([() => props.loan, debouncedCustomPayment, currentTheme], render, { deep: true });
+watch([() => props.loan, debouncedCustomPayment, currentTheme, locale], render, { deep: true });
 </script>

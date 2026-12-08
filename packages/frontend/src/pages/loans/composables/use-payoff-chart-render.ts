@@ -1,8 +1,9 @@
 import { getChartColors } from '@/composable/charts/chart-colors';
 import { drawFinancialTimeAxes } from '@/composable/charts/draw-financial-time-axes';
+import { createFinancialChartInput } from '@/composable/charts/financial-chart-input';
 import * as d3 from 'd3';
 import { addMonths } from 'date-fns';
-import { type ComputedRef, type Ref } from 'vue';
+import { type ComputedRef, type Ref, ref, watch } from 'vue';
 
 import { type PayoffPoint, type PayoffScenario } from '../utils/payoff-schedule';
 
@@ -77,25 +78,46 @@ export function usePayoffChartRender({
   formatDate,
   t,
 }: UsePayoffChartRenderOptions) {
+  const keyboardActive = ref(false);
+  const keyboard = createFinancialChartInput((active) => {
+    keyboardActive.value = active;
+  });
+  watch(containerRef, (container) => {
+    if (!container) keyboard.clear();
+  });
+
   const render = () => {
-    if (!svgRef.value || !containerRef.value) return;
+    if (!svgRef.value || !containerRef.value) {
+      keyboard.clear();
+      return;
+    }
 
     const svg = d3.select(svgRef.value);
     svg.selectAll('*').remove();
 
     const lines = renderableLines.value;
-    if (lines.length === 0) return;
+    if (lines.length === 0) {
+      keyboard.clear();
+      return;
+    }
 
     const colors = getChartColors();
     const width = containerRef.value.clientWidth;
     const height = containerRef.value.clientHeight;
-    if (width === 0 || height === 0) return;
+    if (width === 0 || height === 0) {
+      keyboard.clear();
+      return;
+    }
 
     const isMobile = width < MOBILE_CHART_BREAKPOINT_PX;
     const margin = { top: 12, right: isMobile ? 14 : 24, left: isMobile ? 52 : 64, bottom: 28 };
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
     const fontSize = isMobile ? '10px' : '11px';
+    if (innerWidth <= 0 || innerHeight <= 0) {
+      keyboard.clear();
+      return;
+    }
 
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
@@ -186,14 +208,14 @@ export function usePayoffChartRender({
         .style('pointer-events', 'none'),
     );
 
-    const showAt = ({ clientX, clientY, mouseX }: { clientX: number; clientY: number; mouseX: number }) => {
-      const dateAtMouse = xScale.invert(mouseX);
-      const monthsFromToday = Math.max(
-        0,
-        Math.round((dateAtMouse.getTime() - today.getTime()) / APPROX_MONTH_MS_FOR_HOVER_SNAP),
-      );
-      const snappedDate =
-        lines[0]!.scenario!.points[Math.min(monthsFromToday, lines[0]!.scenario!.points.length - 1)]!.date;
+    // Every scenario uses the same month grid, but the first can pay off early.
+    // Use the longest grid for the readout date so later months remain selectable.
+    const readoutPoints = lines.reduce(
+      (longest, line) => (line.scenario!.points.length > longest.length ? line.scenario!.points : longest),
+      lines[0]!.scenario!.points,
+    );
+    const showMonth = (monthsFromToday: number, clientX: number, clientY: number) => {
+      const snappedDate = readoutPoints[monthsFromToday]!.date;
 
       tooltip.entries = lines.map((d, i) => {
         const points = d.scenario!.points;
@@ -215,13 +237,25 @@ export function usePayoffChartRender({
       updateTooltipPosition({ clientX, clientY });
     };
 
+    const showAt = ({ clientX, clientY, mouseX }: { clientX: number; clientY: number; mouseX: number }) => {
+      const dateAtMouse = xScale.invert(mouseX);
+      const monthsFromToday = Math.max(
+        0,
+        Math.round((dateAtMouse.getTime() - today.getTime()) / APPROX_MONTH_MS_FOR_HOVER_SNAP),
+      );
+      const index = Math.min(monthsFromToday, readoutPoints.length - 1);
+      keyboard.pointer(index);
+      showMonth(index, clientX, clientY);
+    };
+
     const hide = () => {
       tooltip.visible = false;
       hoverLine.style('display', 'none');
       hoverDots.forEach((dot) => dot.style('display', 'none'));
     };
 
-    g.append('rect')
+    const overlay = g
+      .append('rect')
       .attr('width', innerWidth)
       .attr('height', innerHeight)
       .attr('fill', 'transparent')
@@ -230,16 +264,33 @@ export function usePayoffChartRender({
         const [mx] = d3.pointer(event);
         showAt({ clientX: event.clientX, clientY: event.clientY, mouseX: mx });
       })
-      .on('mouseleave', hide)
+      .on('mouseleave', keyboard.pointerLeave)
       .on('touchstart touchmove', (event: TouchEvent) => {
         const touch = event.touches[0];
-        if (!touch) return;
+        if (!touch || event.touches.length !== 1) {
+          keyboard.pointerLeave();
+          return;
+        }
         event.preventDefault();
         const [tx] = d3.pointer(touch, svgRef.value!);
         showAt({ clientX: touch.clientX, clientY: touch.clientY, mouseX: tx - margin.left });
       })
-      .on('touchend', hide);
+      .on('touchend touchcancel', keyboard.pointerLeave);
+
+    keyboard.bind({
+      count: readoutPoints.length,
+      focused: document.activeElement === containerRef.value,
+      show: (index) => {
+        const bounds = overlay.node()!.getBoundingClientRect();
+        showMonth(
+          index,
+          bounds.left + (xScale(readoutPoints[index]!.date) / innerWidth) * bounds.width,
+          bounds.top + bounds.height / 2,
+        );
+      },
+      hide,
+    });
   };
 
-  return { render };
+  return { render, keyboard, keyboardActive };
 }

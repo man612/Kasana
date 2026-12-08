@@ -1,5 +1,8 @@
 {
   "common": {
+    "financialChart": {
+      "keyboardHint": "Gunakan panah kiri dan kanan untuk melihat nilai, Home dan End untuk titik pertama dan terakhir, serta Escape untuk menutup rincian."
+    },
     "status": {
       "financialRefreshing": "Memperbarui saldo…",
       "financialStale": "Saldo tersimpan ditampilkan. Pembaruan gagal."
