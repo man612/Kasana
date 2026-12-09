@@ -154,7 +154,7 @@ echo "Running tests..."
 # off inside the container) surface during e2e debugging. Unset by default.
 compose exec -T \
   -e SHOW_LOGS_IN_TESTS="${SHOW_LOGS_IN_TESTS:-}" test-runner \
-  npx jest -c packages/backend/jest.config.e2e.ts --passWithNoTests --forceExit --colors "$@"
+  npx jest -c packages/backend/jest.config.e2e.ts --passWithNoTests --colors "$@"
 
 # Capture the exit code
 TEST_EXIT_CODE=$?
