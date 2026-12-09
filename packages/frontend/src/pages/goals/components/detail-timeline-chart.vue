@@ -69,6 +69,7 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader, ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import { drawFinancialTargetLine } from '@/composable/charts/draw-financial-target-line';
 import { createFinancialChartInput } from '@/composable/charts/financial-chart-input';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
@@ -230,14 +231,7 @@ const renderChart = () => {
   }
 
   const targetY = yScale(props.target);
-  g.append('line')
-    .attr('x1', 0)
-    .attr('x2', innerWidth)
-    .attr('y1', targetY)
-    .attr('y2', targetY)
-    .attr('stroke', colors.successText)
-    .attr('stroke-width', 1.5)
-    .attr('stroke-dasharray', '5 4');
+  drawFinancialTargetLine({ g, innerWidth, targetY, strokeColor: colors.successText });
 
   const today = props.history.at(-1)!;
   g.append('circle')
