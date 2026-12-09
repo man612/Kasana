@@ -1,10 +1,5 @@
 <script lang="ts" setup>
-import {
-  DEFAULT_INCOME_LOOKBACK_MONTHS,
-  type IncomeLookbackMonths,
-  type SubscriptionListItem,
-  loadSubscriptionsSummary,
-} from '@/api/subscriptions';
+import { type SubscriptionListItem, loadSubscriptionsSummary } from '@/api/subscriptions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
@@ -51,6 +46,8 @@ import UpcomingPaymentsStrip from './components/upcoming-payments-strip.vue';
 import WidgetWrapper from './components/widget-wrapper.vue';
 import { buildPaymentsStrip } from './upcoming-payments-strip';
 
+import { readSubscriptionsOverviewLookbackMonths } from './subscriptions-overview-config';
+
 const { t } = useI18n();
 
 const { isAppInitialized } = storeToRefs(useRootStore());
@@ -68,11 +65,9 @@ const widgetType = computed(() => {
 
 const showStrip = computed(() => widgetConfigRef?.value?.config?.showStrip !== false);
 
-const widgetLookbackMonths = computed<IncomeLookbackMonths>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  const raw = cfg?.lookbackMonths as number | undefined;
-  return raw === 1 || raw === 3 || raw === 6 || raw === 12 ? raw : DEFAULT_INCOME_LOOKBACK_MONTHS;
-});
+const widgetLookbackMonths = computed(() =>
+  readSubscriptionsOverviewLookbackMonths(widgetConfigRef?.value?.config?.lookbackMonths),
+);
 
 const TITLE_KEYS: Record<string, string> = {
   subscription: 'dashboard.widgets.subscriptions.titleSubscriptions',

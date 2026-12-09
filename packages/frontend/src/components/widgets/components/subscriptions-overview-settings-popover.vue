@@ -118,7 +118,7 @@
 
 <script lang="ts" setup>
 import HintIcon from '@/components/common/hint-icon.vue';
-import { DEFAULT_INCOME_LOOKBACK_MONTHS, type IncomeLookbackMonths } from '@/api/subscriptions';
+import type { IncomeLookbackMonths } from '@/api/subscriptions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import SlidingPanels from '@/components/common/sliding-panels.vue';
 import { Button } from '@/components/lib/ui/button';
@@ -128,6 +128,8 @@ import { ArrowLeftIcon, CheckIcon, ChevronRightIcon, SettingsIcon } from '@lucid
 import type { Ref } from 'vue';
 import { computed, inject, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { readSubscriptionsOverviewLookbackMonths } from '../subscriptions-overview-config';
 
 const TYPE_CHOICES = [
   { value: '', label: 'dashboard.widgets.subscriptions.configTypeAll' },
@@ -187,11 +189,9 @@ const currentType = computed(() => {
 
 const currentTypeChoice = computed(() => TYPE_CHOICES.find((c) => c.value === currentType.value) ?? TYPE_CHOICES[0]);
 
-const currentLookback = computed<IncomeLookbackMonths>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  const raw = cfg?.lookbackMonths as number | undefined;
-  return raw === 1 || raw === 3 || raw === 6 || raw === 12 ? raw : DEFAULT_INCOME_LOOKBACK_MONTHS;
-});
+const currentLookback = computed(() =>
+  readSubscriptionsOverviewLookbackMonths(widgetConfigRef?.value?.config?.lookbackMonths),
+);
 
 const currentLookbackChoice = computed(
   () => LOOKBACK_CHOICES.find((c) => c.value === currentLookback.value) ?? LOOKBACK_CHOICES[2]!,
