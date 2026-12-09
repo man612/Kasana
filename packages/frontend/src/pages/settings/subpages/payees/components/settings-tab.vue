@@ -97,10 +97,13 @@ import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.v
 import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Switch } from '@/components/lib/ui/switch';
-import { CATEGORIZATION_MODE } from '@bt/shared/types';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import {
+  buildCategorizationModeOptions,
+  type CategorizationModeOption as BulkModeOption,
+} from '../categorization-mode-options';
 import IgnoredNamesSection from './ignored-names-section.vue';
 
 const { t } = useI18n();
@@ -139,29 +142,7 @@ const handleThresholdChange = async (option: (typeof promotionThresholdOptions)[
   }
 };
 
-interface BulkModeOption {
-  value: CATEGORIZATION_MODE;
-  label: string;
-  hint: string;
-}
-
-const bulkModeOptions = computed<BulkModeOption[]>(() => [
-  {
-    value: CATEGORIZATION_MODE.enforce,
-    label: t('payees.form.categorizationMode.enforce.label'),
-    hint: t('payees.form.categorizationMode.enforce.hint'),
-  },
-  {
-    value: CATEGORIZATION_MODE.hint,
-    label: t('payees.form.categorizationMode.hint.label'),
-    hint: t('payees.form.categorizationMode.hint.hint'),
-  },
-  {
-    value: CATEGORIZATION_MODE.off,
-    label: t('payees.form.categorizationMode.off.label'),
-    hint: t('payees.form.categorizationMode.off.hint'),
-  },
-]);
+const bulkModeOptions = computed(() => buildCategorizationModeOptions(t));
 
 const bulkMode = ref<BulkModeOption>(bulkModeOptions.value[0]!);
 const bulkConfirmOpen = ref(false);

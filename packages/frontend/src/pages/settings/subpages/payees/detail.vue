@@ -364,6 +364,7 @@ import PayeeDefaultLocationField from './components/payee-default-location-field
 import PayeeFormDialog from './components/payee-form-dialog.vue';
 import PayeeLogoPicker from './components/payee-logo-picker.vue';
 import PayeeTransactionsDialog from './components/payee-transactions-dialog.vue';
+import { buildCategorizationModeOptions, type CategorizationModeOption } from './categorization-mode-options';
 
 defineOptions({ name: 'settings-payee-detail' });
 
@@ -404,29 +405,7 @@ const defaultCategoryProxy = computed({
   },
 });
 
-interface CategorizationModeOption {
-  value: CATEGORIZATION_MODE;
-  label: string;
-  hint: string;
-}
-
-const categorizationModeOptions = computed<CategorizationModeOption[]>(() => [
-  {
-    value: CATEGORIZATION_MODE.enforce,
-    label: t('payees.form.categorizationMode.enforce.label'),
-    hint: t('payees.form.categorizationMode.enforce.hint'),
-  },
-  {
-    value: CATEGORIZATION_MODE.hint,
-    label: t('payees.form.categorizationMode.hint.label'),
-    hint: t('payees.form.categorizationMode.hint.hint'),
-  },
-  {
-    value: CATEGORIZATION_MODE.off,
-    label: t('payees.form.categorizationMode.off.label'),
-    hint: t('payees.form.categorizationMode.off.hint'),
-  },
-]);
+const categorizationModeOptions = computed(() => buildCategorizationModeOptions(t));
 
 const categorizationModeProxy = computed<CategorizationModeOption>({
   get: () => {

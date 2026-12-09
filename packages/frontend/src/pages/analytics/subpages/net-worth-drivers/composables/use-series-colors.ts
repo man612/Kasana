@@ -1,6 +1,6 @@
 import { computed } from 'vue';
 
-import { NET_WORTH_ASSET_KIND_COLORS } from '../../net-worth-history/composables/net-worth-history-derivations';
+import { NET_WORTH_ASSET_KIND_COLORS } from '../../../utils/net-worth-asset-colors';
 
 /**
  * The colour of each driver series.

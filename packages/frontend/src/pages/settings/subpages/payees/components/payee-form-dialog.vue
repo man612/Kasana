@@ -104,6 +104,10 @@ import { useI18n } from 'vue-i18n';
 
 import LogoSquareField from '@/components/common/logo-square-field.vue';
 import { type LogoSelection, toOptionalLogoPayload } from '@/components/common/logo-selection';
+import {
+  buildCategorizationModeOptions,
+  type CategorizationModeOption as ModeOption,
+} from '../categorization-mode-options';
 
 interface Props {
   open: boolean;
@@ -133,29 +137,7 @@ const isEdit = computed(() => props.payee !== null);
 
 const { formattedCategories } = storeToRefs(useCategoriesStore());
 
-interface ModeOption {
-  value: CATEGORIZATION_MODE;
-  label: string;
-  hint: string;
-}
-
-const categorizationModeOptions = computed<ModeOption[]>(() => [
-  {
-    value: CATEGORIZATION_MODE.enforce,
-    label: t('payees.form.categorizationMode.enforce.label'),
-    hint: t('payees.form.categorizationMode.enforce.hint'),
-  },
-  {
-    value: CATEGORIZATION_MODE.hint,
-    label: t('payees.form.categorizationMode.hint.label'),
-    hint: t('payees.form.categorizationMode.hint.hint'),
-  },
-  {
-    value: CATEGORIZATION_MODE.off,
-    label: t('payees.form.categorizationMode.off.label'),
-    hint: t('payees.form.categorizationMode.off.hint'),
-  },
-]);
+const categorizationModeOptions = computed(() => buildCategorizationModeOptions(t));
 
 const form = reactive<{
   name: string;

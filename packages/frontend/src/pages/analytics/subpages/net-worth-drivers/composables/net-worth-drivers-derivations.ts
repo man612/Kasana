@@ -2,7 +2,8 @@ import { CATEGORICAL_SERIES_PALETTE, OTHERS_SERIES_COLOR } from '@/composable/ch
 import type { NetWorthDriversBucket, NetWorthDriversPortfolioMeta } from '@bt/shared/types';
 import { differenceInCalendarMonths, differenceInDays, parseISO } from 'date-fns';
 
-import { NET_WORTH_ASSET_KIND_COLORS } from '../../net-worth-history/composables/net-worth-history-derivations';
+import { NET_WORTH_ASSET_KIND_COLORS } from '../../../utils/net-worth-asset-colors';
+import { buildPortfolioSeriesLegend } from '../../../utils/portfolio-series-legend';
 
 const DAYS_PER_YEAR = 365.25;
 
@@ -232,11 +233,10 @@ export const buildBreakdownModel = ({
 }): BreakdownModel => {
   const named = portfolios.slice(0, MAX_PORTFOLIO_SERIES);
 
-  const legend: BreakdownLegendEntry[] = named.map((portfolio, index) => ({
-    portfolioId: portfolio.portfolioId,
-    name: portfolio.name,
-    color: PORTFOLIO_SERIES_PALETTE[index % PORTFOLIO_SERIES_PALETTE.length]!,
-  }));
+  const legend: BreakdownLegendEntry[] = buildPortfolioSeriesLegend({
+    portfolios: named,
+    palette: PORTFOLIO_SERIES_PALETTE,
+  });
 
   if (portfolios.length > MAX_PORTFOLIO_SERIES) {
     legend.push({ portfolioId: OTHERS_SERIES_ID, name: '', color: OTHERS_SERIES_COLOR });
