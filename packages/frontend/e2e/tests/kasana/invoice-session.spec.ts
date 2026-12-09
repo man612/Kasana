@@ -22,7 +22,7 @@ const AI_STATUS = '/api/v1/user/settings/ai/features';
 const INTAKE = /^(Attach invoice|Lampirkan nota atau tagihan)$/;
 const RESULTS = /^(Pick the transaction|Pilih transaksi yang sesuai)$/;
 const READING =
-  /^(Reading the invoice and searching your transactions\u2026|Membaca nota dan mencari transaksi\u2026)$/;
+  /^\s*(?:Reading the invoice and searching your transactions\u2026|Membaca nota dan mencari transaksi\u2026)\s*$/;
 const LINK = /^(Link invoice|Tautkan nota)$/;
 const A_ERROR = 'Synthetic retired receipt A could not be read';
 const B_ERROR = 'Synthetic current receipt B could not be read';
@@ -250,6 +250,65 @@ async function openInvoice(page: Page) {
   return dialog;
 }
 
+// Match the actual live region, not the raw text of an element containing an
+// SVG and a whitespace-delimited Vue interpolation. Keep the exact localized
+// message, named dialog, open state and visibility as independent assertions.
+async function expectReading(page: Page) {
+  const dialog = page.getByRole('dialog', { name: INTAKE });
+  const progress = dialog.locator('[aria-live="polite"]');
+  try {
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('data-state', 'open');
+    await expect(progress).toHaveCount(1);
+    await expect(progress).toHaveText(READING);
+    await expect(progress).toBeVisible();
+    await expect(dialog.locator('input[type="file"][accept*="application/pdf"]')).toHaveCount(0);
+  } catch (error) {
+    // Failure-only, allowlisted structural evidence. No raw DOM text, URLs,
+    // credentials, receipt contents, IDs or request/response payloads.
+    const namedIntake = await dialog.count().catch(() => null);
+    const state = await page
+      .locator('[role="dialog"]')
+      .evaluateAll(
+        (dialogs, patterns) =>
+          dialogs.map((element) => {
+            const labelledBy = (element.getAttribute('aria-labelledby') ?? '')
+              .split(/\s+/)
+              .map((id) => document.getElementById(id)?.textContent ?? '')
+              .join(' ')
+              .trim();
+            const label = labelledBy || element.getAttribute('aria-label') || '';
+            const dialogText = element.textContent ?? '';
+            const reading = new RegExp(patterns.reading);
+            return {
+              title: new RegExp(patterns.intake).test(label)
+                ? 'intake'
+                : new RegExp(patterns.results).test(label)
+                  ? 'results'
+                  : 'other',
+              open: element.getAttribute('data-state') === 'open',
+              ariaHidden: Boolean(element.closest('[aria-hidden="true"]')),
+              inert: Boolean(element.closest('[inert]')),
+              hasPdfInput: Boolean(element.querySelector('input[type="file"][accept*="application/pdf"]')),
+              hasPlanNotice: /Included in the (Essential|Plus) plan/.test(dialogText),
+              live: Array.from(element.querySelectorAll('[aria-live="polite"]'), (region) => {
+                const value = region.textContent ?? '';
+                return {
+                  matchesReading: reading.test(value),
+                  missingTranslation: value.trim() === 'dialogs.attachInvoice.analyzing',
+                  hasBoundaryWhitespace: value !== value.trim(),
+                  rendered: region.getClientRects().length > 0 && getComputedStyle(region).visibility === 'visible',
+                };
+              }),
+            };
+          }),
+        { intake: INTAKE.source, results: RESULTS.source, reading: READING.source },
+      )
+      .catch(() => null);
+    throw new Error(`Invoice reading assertion failed: ${JSON.stringify({ namedIntake, state })}`, { cause: error });
+  }
+}
+
 async function submitReceipt(page: Page, attempt: Attempt, violations: string[]) {
   const dialog = page.getByRole('dialog', { name: INTAKE });
   const file = dialog.locator('input[type="file"][accept*="application/pdf"]');
@@ -273,7 +332,7 @@ async function submitReceipt(page: Page, attempt: Attempt, violations: string[])
       message: `Recognition status for ${attempt.receipt.filename} must reach the held GET`,
     })
     .toEqual({ polls: 1, violations: [] });
-  await expect(dialog.getByText(READING)).toBeVisible();
+  await expectReading(page);
 }
 
 async function finishRecognition(page: Page, origin: string, attempt: Attempt, outcome: Outcome) {
@@ -463,8 +522,7 @@ test.describe('Invoice dialog session ownership', () => {
         if (lateA === 'success') {
           await finishRecognition(page, origin, aAttempt, success(a));
           const current = page.getByRole('dialog', { name: INTAKE });
-          await expect(current).toBeVisible();
-          await expect(current.getByText(READING)).toBeVisible();
+          await expectReading(page);
           await expect(page.getByRole('dialog', { name: RESULTS })).toHaveCount(0);
           expect(writes).toEqual([]);
           // The current failure must be visible and release intake for a real
@@ -472,7 +530,7 @@ test.describe('Invoice dialog session ownership', () => {
           await finishRecognition(page, origin, bAttempt, failure(B_ERROR));
           await expect(page.getByText(B_ERROR, { exact: true })).toBeVisible();
           await expect(current).toBeVisible();
-          await expect(current.getByText(READING)).toHaveCount(0);
+          await expect(current.locator('[aria-live="polite"]').filter({ hasText: READING })).toHaveCount(0);
           await submitReceipt(page, retry!, violations);
           await finishRecognition(page, origin, retry!, success(b));
           await expect(page.getByText(B_ERROR, { exact: true })).toBeHidden();
