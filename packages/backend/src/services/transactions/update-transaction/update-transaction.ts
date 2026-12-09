@@ -34,6 +34,7 @@ import { type UpdateTransactionParams } from '../types';
 import { matchEditedTransactionToSubscriptions } from './match-edited-transaction-to-subscriptions';
 import { prepareRefundReconciliation, relinkRefunds } from './refund-reconciliation';
 import { touchesRefundState } from './refund-state-change';
+import { isTransferMetadataOnlyUpdate } from './transfer-metadata-only';
 import {
   clearOriginalSourceProvider,
   isCreatingTransfer,
@@ -281,7 +282,10 @@ const makeBasicBaseTxUpdation = async (
     baseTransactionUpdateParams.refAmount = baseTransactionUpdateParams.amount;
   }
 
-  if (defaultUserCurrency.code !== baseTransactionUpdateParams.currencyCode) {
+  if (
+    !isTransferMetadataOnlyUpdate(newData, prevData) &&
+    defaultUserCurrency.code !== baseTransactionUpdateParams.currencyCode
+  ) {
     baseTransactionUpdateParams.refAmount = await calculateRefAmount({
       userId: newData.userId,
       amount: baseTransactionUpdateParams.amount,

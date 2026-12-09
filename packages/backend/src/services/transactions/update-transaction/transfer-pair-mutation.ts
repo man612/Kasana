@@ -11,6 +11,7 @@ import { assertTxWriteAccess } from '@services/sharing/auth/authorize-account-wr
 import { calcTransferTransactionRefAmount, createOppositeTransaction } from '../create-transaction';
 import { linkTransactions } from '../transactions-linking';
 import type { UpdateTransactionParams } from '../types';
+import { isTransferMetadataOnlyUpdate } from './transfer-metadata-only';
 
 // Clears `importedFrom` on a row that changes account: a relink of the new account
 // must not type it as a bank row. `originalId` stays, provider sync dedups on it.
@@ -154,21 +155,25 @@ const updateTransferTransaction = async (params: HelperFunctionsArgs) => {
     updateOppositeTxParams.amount = impliedDestinationAmount;
   }
 
-  // Effective post-update amount of the destination leg. Falls back to the
-  // stored opposite amount so the refAmount recompute always receives a real
-  // value even when the edit doesn't touch amounts (e.g. a note-only edit).
-  const effectiveDestinationAmount = updateOppositeTxParams.amount ?? oppositeTx.amount;
+  if (isTransferMetadataOnlyUpdate(newData, prevData)) {
+    // A cross-owner pair may have different reference currencies. A metadata
+    // edit must not reprice either leg or copy one owner's reference to the other.
+    updateOppositeTxParams.refAmount = oppositeTx.refAmount;
+  } else {
+    // Other edits may omit destinationAmount (for example, a date edit).
+    const effectiveDestinationAmount = updateOppositeTxParams.amount ?? oppositeTx.amount;
 
-  const { oppositeRefAmount, baseTransaction: updatedBaseTransaction } = await calcTransferTransactionRefAmount({
-    userId,
-    baseTransaction,
-    destinationAmount: effectiveDestinationAmount,
-    oppositeTxCurrencyCode: updateOppositeTxParams.currencyCode,
-    date: baseTransaction.time,
-  });
+    const { oppositeRefAmount, baseTransaction: updatedBaseTransaction } = await calcTransferTransactionRefAmount({
+      userId,
+      baseTransaction,
+      destinationAmount: effectiveDestinationAmount,
+      oppositeTxCurrencyCode: updateOppositeTxParams.currencyCode,
+      date: baseTransaction.time,
+    });
 
-  updateOppositeTxParams.refAmount = oppositeRefAmount;
-  baseTransaction = updatedBaseTransaction;
+    updateOppositeTxParams.refAmount = oppositeRefAmount;
+    baseTransaction = updatedBaseTransaction;
+  }
 
   const destinationTransaction = await Transactions.updateTransactionById(updateOppositeTxParams);
 
