@@ -3,11 +3,11 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { type Period } from '@/composable/use-period-navigation';
 import { cn } from '@/lib/utils';
-import { isSameMonth } from 'date-fns';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import DateSelectorContent from './date-selector-content.vue';
+import { formatDateSelectorTrigger } from './format-date-selector-trigger';
 import { type DateSelectorFilterMode, type DateSelectorPreset } from './types';
 
 /**
@@ -44,28 +44,16 @@ const { format } = useDateLocale();
 
 const isOpen = ref(false);
 
-const triggerText = computed(() => {
-  const from = props.modelValue.from;
-  const to = props.modelValue.to;
-
-  if (isSameMonth(new Date(), to) && isSameMonth(from, to)) {
-    return t('common.dateSelector.currentMonth');
-  }
-
-  if (from.getMonth() === 0 && from.getDate() === 1 && to.getMonth() === 11 && to.getDate() === 31) {
-    return `${from.getFullYear()}`;
-  }
-
-  if (isSameMonth(from, to)) {
-    return format(from, 'MMM yyyy');
-  }
-
-  if (from.getFullYear() === to.getFullYear()) {
-    return `${format(from, 'dd MMM')} – ${format(to, 'dd MMM yyyy')}`;
-  }
-
-  return `${format(from, 'dd MMM yyyy')} – ${format(to, 'dd MMM yyyy')}`;
-});
+const triggerText = computed(() =>
+  formatDateSelectorTrigger({
+    period: props.modelValue,
+    now: new Date(),
+    formatFn: format,
+    currentMonthLabel: () => t('common.dateSelector.currentMonth'),
+    includeCurrentMonthDate: false,
+    monthPattern: () => 'MMM yyyy',
+  }),
+);
 
 function applyAndClose(value: Period) {
   emit('update:modelValue', value);

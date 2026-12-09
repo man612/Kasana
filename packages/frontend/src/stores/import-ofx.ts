@@ -6,6 +6,7 @@ import {
 } from '@/api/import-ofx';
 import { refreshResourceLease } from '@/api/resource-leases';
 import { getErrorMessage } from '@/common/utils/error-message';
+import { useImportJobActivity } from '@/composable/use-import-job-activity';
 import { useImportJobProgress } from '@/composable/use-import-job-progress';
 import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balance-toggle';
 import { useWizardSteps } from '@/composable/use-wizard-steps';
@@ -95,11 +96,7 @@ export const useImportOfxStore = defineStore('import-ofx', () => {
   });
   const progress = jobProgress.progress;
   const executeError = jobProgress.executeError;
-  const isEnqueuing = ref(false);
-  const isExecuting = computed(
-    () => isEnqueuing.value || progress.value?.status === 'queued' || progress.value?.status === 'running',
-  );
-  const hasActiveJob = computed(() => isExecuting.value || progress.value !== null);
+  const { isEnqueuing, isExecuting, hasActiveJob } = useImportJobActivity({ progress });
 
   const {
     recalculateBalance,
@@ -150,7 +147,13 @@ export const useImportOfxStore = defineStore('import-ofx', () => {
     };
   }
 
-  function autoMatchResolveValues({ overwrite }: { overwrite: boolean }): void {
+  function matchResolveAccounts({
+    overwrite,
+    createUnmatched,
+  }: {
+    overwrite: boolean;
+    createUnmatched: boolean;
+  }): void {
     const accounts = parsedResult.value?.accounts ?? [];
     const targets = useAccountsStore().importLinkableAccounts.map((account) => ({
       id: String(account.id),
@@ -168,10 +171,14 @@ export const useImportOfxStore = defineStore('import-ofx', () => {
       if (matchedId != null && !usedTargets.has(String(matchedId))) {
         accountMapping.value[key] = { action: 'link-existing', accountId: String(matchedId) };
         usedTargets.add(String(matchedId));
-      } else {
+      } else if (createUnmatched) {
         accountMapping.value[key] = createNewValue({ account });
       }
     }
+  }
+
+  function autoMatchResolveValues({ overwrite }: { overwrite: boolean }): void {
+    matchResolveAccounts({ overwrite, createUnmatched: true });
   }
 
   async function prepareResolveStep(): Promise<void> {
@@ -207,26 +214,7 @@ export const useImportOfxStore = defineStore('import-ofx', () => {
   }
 
   function quickMapExactMatches() {
-    const accounts = parsedResult.value?.accounts ?? [];
-    const targets = useAccountsStore().importLinkableAccounts.map((account) => ({
-      id: String(account.id),
-      name: account.name,
-      currencyCode: account.currencyCode,
-    }));
-    const matches = matchValuesByName({
-      sources: accounts.map((account) => ({ name: account.suggestedLocalName, currencyCode: account.currency })),
-      targets,
-    });
-    const usedTargets = new Set<string>();
-    for (const account of accounts) {
-      const matchedId = matches.get(account.suggestedLocalName);
-      if (matchedId == null || usedTargets.has(String(matchedId))) continue;
-      accountMapping.value[account.sourceAccountKey] = {
-        action: 'link-existing',
-        accountId: String(matchedId),
-      };
-      usedTargets.add(String(matchedId));
-    }
+    matchResolveAccounts({ overwrite: true, createUnmatched: false });
   }
 
   function quickCreateNewForUnmatched() {

@@ -7,6 +7,7 @@ import {
 import { refreshResourceLease } from '@/api/resource-leases';
 import { getErrorMessage } from '@/common/utils/error-message';
 import { useCategoryMappingPresets } from '@/composable/use-category-mapping-presets';
+import { useImportJobActivity } from '@/composable/use-import-job-activity';
 import { useImportJobProgress } from '@/composable/use-import-job-progress';
 import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balance-toggle';
 import { useResolveMapping } from '@/composable/use-resolve-mapping';
@@ -196,23 +197,7 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
   });
   const progress = jobProgress.progress;
 
-  // Covers the gap between the execute POST being sent and the watchdog being
-  // armed (progress is still null at that point).
-  const isEnqueuing = ref(false);
-
-  /** True while the import job is enqueuing or in flight (queued/running). Drives
-   *  the review-step button's busy state and blocks a second `execute()`. */
-  const isExecuting = computed(
-    () => isEnqueuing.value || progress.value?.status === 'queued' || progress.value?.status === 'running',
-  );
-
-  /**
-   * True from the moment a job is enqueued until the user leaves the results
-   * behind with `reset()`. The wizard shell keys off this so remounting the page
-   * mid-import neither detaches the progress watchdog nor offers a fresh upload
-   * that would import the same ledger twice.
-   */
-  const hasActiveJob = computed(() => isExecuting.value || progress.value !== null);
+  const { isEnqueuing, isExecuting, hasActiveJob } = useImportJobActivity({ progress });
 
   // ---- Balance recalculation toggle ----
 

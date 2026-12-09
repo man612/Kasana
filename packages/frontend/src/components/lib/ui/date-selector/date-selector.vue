@@ -4,7 +4,6 @@ import { type Period } from '@/composable/use-period-navigation';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { cn } from '@/lib/utils';
 import { createReusableTemplate } from '@vueuse/core';
-import { isSameMonth } from 'date-fns';
 import { VisuallyHidden } from 'reka-ui';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -15,6 +14,7 @@ import Popover from '../popover/Popover.vue';
 import PopoverContent from '../popover/PopoverContent.vue';
 import PopoverTrigger from '../popover/PopoverTrigger.vue';
 import DateSelectorContent from './date-selector-content.vue';
+import { formatDateSelectorTrigger } from './format-date-selector-trigger';
 import { type DateSelectorFilterMode, type DateSelectorPreset } from './types';
 
 const [UseTemplate, SlotContent] = createReusableTemplate();
@@ -46,28 +46,16 @@ const { format } = useDateLocale();
 const isOpen = ref(false);
 const isMobile = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 
-const triggerText = computed(() => {
-  const from = props.modelValue.from;
-  const to = props.modelValue.to;
-
-  if (isSameMonth(new Date(), to) && isSameMonth(from, to)) {
-    return `${t('common.dateSelector.currentMonth')} · ${format(from, 'MMMM yyyy')}`;
-  }
-
-  if (from.getMonth() === 0 && from.getDate() === 1 && to.getMonth() === 11 && to.getDate() === 31) {
-    return `${from.getFullYear()}`;
-  }
-
-  if (isSameMonth(from, to)) {
-    return format(from, props.dialogOnDesktop ? 'MMMM yyyy' : 'MMM yyyy');
-  }
-
-  if (from.getFullYear() === to.getFullYear()) {
-    return `${format(from, 'dd MMM')} – ${format(to, 'dd MMM yyyy')}`;
-  }
-
-  return `${format(from, 'dd MMM yyyy')} – ${format(to, 'dd MMM yyyy')}`;
-});
+const triggerText = computed(() =>
+  formatDateSelectorTrigger({
+    period: props.modelValue,
+    now: new Date(),
+    formatFn: format,
+    currentMonthLabel: () => t('common.dateSelector.currentMonth'),
+    includeCurrentMonthDate: true,
+    monthPattern: () => (props.dialogOnDesktop ? 'MMMM yyyy' : 'MMM yyyy'),
+  }),
+);
 
 function applyAndClose(value: Period) {
   emit('update:modelValue', value);
