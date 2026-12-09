@@ -188,7 +188,8 @@
         "error": "Failed to delete transaction!"
       },
       "submit": {
-        "unexpectedError": "Unexpected error!"
+        "unexpectedError": "Unexpected error!",
+        "transferPairNotVerified": "The transfer could not be verified. Nothing was saved. Reopen the transfer and try again."
       },
       "unlink": {
         "error": "Failed to unlink transactions!"

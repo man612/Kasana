@@ -125,6 +125,7 @@ import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
 import { useTransactionDraftState } from './composables/use-transaction-draft-state';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
+import { captureHydratedTransferPair, type HydratedTransferPair } from './utils/prepare-transfer-metadata-update';
 import { useTransactionTemplating } from './composables/use-transaction-templating';
 import { useAutoTagApply } from '@/composable/use-auto-tag-apply';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
@@ -548,6 +549,7 @@ const isReadOnly = computed(() => {
 const isMutable = computed(() => canMutateCurrentTx.value && !isReadOnly.value);
 
 const hasPrepopulated = ref(false);
+let hydratedTransferPair: HydratedTransferPair | undefined;
 const isFormFieldsDisabled = computed(() => isLoading.value || !hasPrepopulated.value || !isMutable.value);
 
 const currentTxType = computed(() => form.value.type);
@@ -999,6 +1001,9 @@ const submit = ({ keepOpen = false }: { keepOpen?: boolean } = {}) => {
     isOriginalRefundsOverriden: isOriginalRefundsOverriden.value,
     isRecordExternal: isRecordExternal.value,
     transaction: transaction.value,
+    oppositeTransaction: oppositeTransaction.value,
+    hydratedTransferPair:
+      transferDestinationType.value === 'account' && !isRefundsLoadFailed.value ? hydratedTransferPair : undefined,
     linkedTransaction: linkedTransaction.value,
     pendingAttachments: pendingAttachments.value,
   });
@@ -1190,7 +1195,14 @@ const prepopulateIfReady = () => {
       formattedCategories: effectiveFormattedCategories.value,
       systemCurrencies: systemCurrencies.value,
     });
-    if (data) form.value = { ...data, ...initialRefundsFormSlice.value };
+    if (data) {
+      form.value = { ...data, ...initialRefundsFormSlice.value };
+      hydratedTransferPair = captureHydratedTransferPair({
+        transaction: transaction.value,
+        oppositeTransaction: oppositeTransaction.value,
+        form: form.value,
+      });
+    }
   }
   // A loan destination switches the picker to the Loan pill so it matches the account.
   if (form.value.toAccount?.accountCategory === ACCOUNT_CATEGORIES.loan) {

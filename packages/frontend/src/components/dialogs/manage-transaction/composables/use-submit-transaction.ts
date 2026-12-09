@@ -1,4 +1,4 @@
-import { createTransaction, editTransaction, linkTransactions } from '@/api';
+import { createTransaction, editTransaction, linkTransactions, loadTransactionsByTransferId } from '@/api';
 import { uploadTransactionAttachment } from '@/api/attachments';
 import { accountToPortfolioTransfer, linkTransactionToPortfolio } from '@/api/portfolios';
 import { OUT_OF_WALLET_ACCOUNT_MOCK, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
@@ -20,6 +20,9 @@ import {
   prepareTxUpdationParams,
   rollbackOptimisticUpdate,
 } from '../utils';
+import { prepareTransferMetadataUpdate, type HydratedTransferPair } from '../utils/prepare-transfer-metadata-update';
+
+class TransferPairNotVerifiedError extends Error {}
 
 interface SubmitTransactionParams {
   form: UI_FORM_STRUCT;
@@ -29,6 +32,8 @@ interface SubmitTransactionParams {
   isOriginalRefundsOverriden: boolean;
   isRecordExternal: boolean;
   transaction?: TransactionModel;
+  oppositeTransaction?: TransactionModel;
+  hydratedTransferPair?: HydratedTransferPair;
   linkedTransaction?: TransactionModel | null;
   /** Files picked before the row existed; uploaded right after creation. */
   pendingAttachments?: File[];
@@ -56,6 +61,8 @@ export function useSubmitTransaction({
         isOriginalRefundsOverriden,
         isRecordExternal,
         transaction,
+        oppositeTransaction,
+        hydratedTransferPair,
         linkedTransaction,
         pendingAttachments = [],
       } = params;
@@ -117,17 +124,48 @@ export function useSubmitTransaction({
         });
         return {};
       } else {
-        await editTransaction(
-          prepareTxUpdationParams({
-            form,
-            transaction: transaction!,
-            linkedTransaction,
-            isTransferTx,
-            isRecordExternal,
-            isCurrenciesDifferent,
-            isOriginalRefundsOverriden,
-          }),
-        );
+        const full = prepareTxUpdationParams({
+          form,
+          transaction: transaction!,
+          linkedTransaction,
+          isTransferTx,
+          isRecordExternal,
+          isCurrenciesDifferent,
+          isOriginalRefundsOverriden,
+        });
+        const comparison = {
+          form,
+          full,
+          transaction,
+          oppositeTransaction,
+          hydratedPair: hydratedTransferPair,
+          isCurrenciesDifferent,
+          isOriginalRefundsOverriden,
+        };
+        let sparse: typeof full | undefined;
+        if (
+          isTransferTx &&
+          !isRecordExternal &&
+          !pendingAttachments.length &&
+          hydratedTransferPair &&
+          prepareTransferMetadataUpdate(comparison)
+        ) {
+          // The detail dialog may have fallen back to a stale list row after a failed refresh.
+          // Re-read the visible pair before dropping financial fields. After this
+          // save qualifies as metadata-only, never send the stale full body instead.
+          const rows = await loadTransactionsByTransferId(hydratedTransferPair.transferId, { silent: true }).catch(
+            () => undefined,
+          );
+          if (Array.isArray(rows) && rows.length === 2) {
+            sparse = prepareTransferMetadataUpdate({
+              ...comparison,
+              transaction: rows.find((row) => row.id === hydratedTransferPair.sourceId),
+              oppositeTransaction: rows.find((row) => row.id === hydratedTransferPair.oppositeId),
+            });
+          }
+          if (!sparse) throw new TransferPairNotVerifiedError();
+        }
+        await editTransaction(sparse ?? full);
         return {};
       }
     },
@@ -224,7 +262,9 @@ export function useSubmitTransaction({
         rollbackOptimisticUpdate({ queryClient, context });
       }
 
-      if (error instanceof ApiErrorResponseError) {
+      if (error instanceof TransferPairNotVerifiedError) {
+        addErrorNotification(i18n.global.t('common.transactions.submit.transferPairNotVerified'));
+      } else if (error instanceof ApiErrorResponseError) {
         addErrorNotification(error.data.message ?? error.message);
       } else {
         // eslint-disable-next-line no-console
