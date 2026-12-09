@@ -1,5 +1,5 @@
 import type { BudgetBakersWalletAccountMapping, CategoryMappingConfig, MsMoneyAccountMapping } from '@bt/shared/types';
-import type { Ref } from 'vue';
+import { computed, type Ref } from 'vue';
 
 /**
  * Wallet and MS Money share this editable account shape, but not the import
@@ -29,6 +29,12 @@ export function useWalletMoneyRowMapping({
   categoryMapping: Ref<CategoryMappingConfig>;
   toCreateAccount: (name: string) => WalletMoneyAccountFormValue;
 }) {
+  const skippedAccountNames = computed(() =>
+    Object.entries(accountMapping.value)
+      .filter(([, value]) => value.action === 'skip')
+      .map(([name]) => name),
+  );
+
   function setAccountAction({ name, action }: { name: string; action: 'create-new' | 'link-existing' | 'skip' }): void {
     if (action === 'create-new') {
       accountMapping.value[name] = toCreateAccount(name);
@@ -81,6 +87,7 @@ export function useWalletMoneyRowMapping({
   }
 
   return {
+    skippedAccountNames,
     setAccountAction,
     setAccountTarget,
     setAccountCurrentBalance,

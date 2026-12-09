@@ -343,16 +343,10 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
     Object.values(accountMapping.value).some((m) => m.action === 'link-existing'),
   );
 
-  /** Source accounts the user chose to leave out of the import. */
-  const skippedAccountNames = computed<string[]>(() =>
-    Object.entries(accountMapping.value)
-      .filter(([, value]) => value.action === 'skip')
-      .map(([name]) => name),
-  );
-
   // ---- Per-row mapping setters (consumed by the shared mapping tables) ----
 
   const {
+    skippedAccountNames,
     setAccountAction,
     setAccountTarget,
     setAccountCurrentBalance,

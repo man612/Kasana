@@ -474,14 +474,7 @@ export const ZodSettingsPatchSchema = z.object({
           timeGrouping: z.enum(TRANSACTION_TIME_GROUPINGS).optional(),
         })
         .optional(),
-      transactionForm: z
-        .object({
-          optionalFields: z.array(z.enum(TRANSACTION_OPTIONAL_FIELDS)).optional(),
-          mapPicker: z.boolean().optional(),
-          filterCategoriesByType: z.boolean().optional(),
-          defaultPaymentType: z.enum(PAYMENT_TYPES).optional(),
-        })
-        .optional(),
+      transactionForm: ZodTransactionFormSettingsSchema.optional(),
       investmentTransactionsTable: z
         .object({
           visibleColumns: z.array(z.string()).optional(),

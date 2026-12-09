@@ -422,6 +422,33 @@ describe('useImportMsMoneyStore – row edits and account wire mapping', () => {
     mountWithPlugins();
   });
 
+  it('derives skipped names in mapping order across edits, replacement and reset', () => {
+    const store = useImportMsMoneyStore();
+    store.setAccountAction({ name: 'Zulu', action: 'create-new' });
+    store.setAccountTarget({ name: 'Linked', accountId: '1' });
+    store.setAccountAction({ name: 'Alpha', action: 'create-new' });
+    expect(store.skippedAccountNames).toEqual([]);
+
+    store.setAccountAction({ name: 'Alpha', action: 'skip' });
+    store.setAccountAction({ name: 'Zulu', action: 'skip' });
+    expect(store.skippedAccountNames).toEqual(['Zulu', 'Alpha']);
+
+    store.setAccountAction({ name: 'Zulu', action: 'create-new' });
+    store.setAccountTarget({ name: 'Alpha', accountId: '1' });
+    expect(store.skippedAccountNames).toEqual([]);
+
+    const oldMapping = store.accountMapping;
+    store.accountMapping = {
+      Replacement: { action: 'skip' },
+      Linked: { action: 'link-existing', accountId: '1' },
+    };
+    oldMapping.Zulu = { action: 'skip' };
+    expect(store.skippedAccountNames).toEqual(['Replacement']);
+
+    store.reset();
+    expect(store.skippedAccountNames).toEqual([]);
+  });
+
   it('uses the current defaulted currency and keeps Money-specific wire and upload policy', async () => {
     const store = await uploadedStore();
     const name = 'Unmatched Bank';

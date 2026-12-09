@@ -215,12 +215,6 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
     currentBalance: null,
   });
 
-  const skippedAccountNames = computed<string[]>(() =>
-    Object.entries(accountMapping.value)
-      .filter(([, value]) => value.action === 'skip')
-      .map(([name]) => name),
-  );
-
   /**
    * Source category names used by at least one row of a non-skipped account.
    * Transfers carry no category and out-of-wallet legs carry a null one, so the
@@ -326,6 +320,7 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
   // ---- Per-row mapping setters (consumed by the shared mapping tables) ----
 
   const {
+    skippedAccountNames,
     setAccountAction,
     setAccountTarget,
     setAccountCurrentBalance,

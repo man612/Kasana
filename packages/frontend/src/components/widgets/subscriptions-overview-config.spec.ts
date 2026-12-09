@@ -2,7 +2,7 @@ import { loadSubscriptionsSummary } from '@/api/subscriptions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
-import { enableAutoUnmount, mount, type MountingOptions, shallowMount } from '@vue/test-utils';
+import { enableAutoUnmount, mount, type MountingOptions, RouterLinkStub, shallowMount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createI18n } from 'vue-i18n';
@@ -66,11 +66,13 @@ function mountOptions(config: Record<string, unknown> | undefined) {
     config,
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const saveWidgetConfig = vi.fn();
   const global: MountingOptions<unknown>['global'] = {
-    provide: { 'dashboard-widget-config': widgetConfig },
+    provide: { 'dashboard-widget-config': widgetConfig, 'dashboard-save-widget-config': saveWidgetConfig },
+    stubs: { RouterLink: RouterLinkStub },
     plugins: [i18n, [VueQueryPlugin, { queryClient: client }]],
   };
-  return { client, global };
+  return { client, global, saveWidgetConfig };
 }
 
 enableAutoUnmount(afterEach);
@@ -98,7 +100,7 @@ describe('subscriptions overview lookback', () => {
     [{ lookbackMonths: 6 }, 6, '6 months'],
     [{ lookbackMonths: 12 }, 12, '12 months'],
   ] as const)('uses the same lookback in settings and the summary query for %j', async (config, months, text) => {
-    const { client, global } = mountOptions(config);
+    const { client, global, saveWidgetConfig } = mountOptions(config);
     shallowMount(SubscriptionsOverview, { global });
     const settings = mount(SettingsPopover, {
       global: {
@@ -127,5 +129,6 @@ describe('subscriptions overview lookback', () => {
         .getQueryCache()
         .find({ queryKey: [...VUE_QUERY_CACHE_KEYS.subscriptionsSummary, 'all', months], exact: true }),
     ).toBeDefined();
+    expect(saveWidgetConfig).not.toHaveBeenCalled();
   });
 });

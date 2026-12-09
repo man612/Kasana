@@ -252,6 +252,33 @@ describe('useImportBudgetBakersWalletStore – skipped accounts', () => {
 
   const mockExecute = vi.mocked(walletApi.executeBudgetBakersWalletImport);
 
+  it('derives skipped names in mapping order across edits, replacement and reset', () => {
+    const store = useImportBudgetBakersWalletStore();
+    store.setAccountAction({ name: 'Zulu', action: 'create-new' });
+    store.setAccountTarget({ name: 'Linked', accountId: '1' });
+    store.setAccountAction({ name: 'Alpha', action: 'create-new' });
+    expect(store.skippedAccountNames).toEqual([]);
+
+    store.setAccountAction({ name: 'Alpha', action: 'skip' });
+    store.setAccountAction({ name: 'Zulu', action: 'skip' });
+    expect(store.skippedAccountNames).toEqual(['Zulu', 'Alpha']);
+
+    store.setAccountAction({ name: 'Zulu', action: 'create-new' });
+    store.setAccountTarget({ name: 'Alpha', accountId: '1' });
+    expect(store.skippedAccountNames).toEqual([]);
+
+    const oldMapping = store.accountMapping;
+    store.accountMapping = {
+      Replacement: { action: 'skip' },
+      Linked: { action: 'link-existing', accountId: '1' },
+    };
+    oldMapping.Zulu = { action: 'skip' };
+    expect(store.skippedAccountNames).toEqual(['Replacement']);
+
+    store.reset();
+    expect(store.skippedAccountNames).toEqual([]);
+  });
+
   it('counts a skipped account as resolved and lists it in skippedAccountNames', async () => {
     mockParse.mockResolvedValue({ result: TWO_ACCOUNT_PARSE_RESULT });
 

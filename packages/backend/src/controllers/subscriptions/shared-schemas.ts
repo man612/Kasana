@@ -77,6 +77,29 @@ export const markPeriodPaidBodySchema = z
 
 const remindBeforePresetValues = Object.values(REMIND_BEFORE_PRESETS) as [RemindBeforePreset, ...RemindBeforePreset[]];
 
+function refineInstallmentSchedule({
+  data,
+  ctx,
+}: {
+  data: { maxOccurrences?: number | null; dueDate?: string | null };
+  ctx: z.RefinementCtx;
+}): void {
+  if (data.maxOccurrences == null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Installments require maxOccurrences (the number of payments).',
+      path: ['maxOccurrences'],
+    });
+  }
+  if (data.dueDate == null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Installments require a payment schedule date (dueDate).',
+      path: ['dueDate'],
+    });
+  }
+}
+
 export const createSubscriptionBodyShape = {
   name: z.string().min(1).max(200).trim(),
   type: z
@@ -137,20 +160,7 @@ export const createSubscriptionBodySchema = withDateOrder(
     // An installment is a finite plan: it needs a payment count and a schedule
     // to track progress against. Amount stays optional (supports variable plans).
     if (data.type === SUBSCRIPTION_TYPES.installment) {
-      if (data.maxOccurrences == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require maxOccurrences (the number of payments).',
-          path: ['maxOccurrences'],
-        });
-      }
-      if (data.dueDate == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require a payment schedule date (dueDate).',
-          path: ['dueDate'],
-        });
-      }
+      refineInstallmentSchedule({ data, ctx });
     }
 
     // Auto-record books a transaction every cycle, so it needs the booking
@@ -232,20 +242,7 @@ export const updateSubscriptionBodySchema = withDateOrder(
     // the full object). A partial payload that nulls either is caught by the DB
     // CHECK constraint instead.
     if (data.type === SUBSCRIPTION_TYPES.installment) {
-      if (data.maxOccurrences == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require maxOccurrences (the number of payments).',
-          path: ['maxOccurrences'],
-        });
-      }
-      if (data.dueDate == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require a payment schedule date (dueDate).',
-          path: ['dueDate'],
-        });
-      }
+      refineInstallmentSchedule({ data, ctx });
     }
 
     // When this update turns auto-record ON in the same payload, the booking
