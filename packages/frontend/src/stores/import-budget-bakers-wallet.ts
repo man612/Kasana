@@ -8,6 +8,11 @@ import { useCategoryMappingPresets } from '@/composable/use-category-mapping-pre
 import { useImportJobProgress } from '@/composable/use-import-job-progress';
 import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balance-toggle';
 import { useResolveMapping } from '@/composable/use-resolve-mapping';
+import {
+  type WalletMoneyAccountFormMapping,
+  type WalletMoneyAccountFormValue,
+  useWalletMoneyRowMapping,
+} from '@/composable/use-wallet-money-row-mapping';
 import { useWizardSteps } from '@/composable/use-wizard-steps';
 import { i18n } from '@/i18n';
 import { captureException } from '@/lib/sentry';
@@ -24,7 +29,6 @@ import {
   type CategoryMappingPreset,
   type CategoryMappingValue,
   type DuplicateMatch,
-  type BudgetBakersWalletAccountMapping,
   type BudgetBakersWalletImportProgress,
   type BudgetBakersWalletParseResult,
 } from '@bt/shared/types';
@@ -49,25 +53,6 @@ const ALL_STEP_KEYS: readonly BudgetBakersWalletImportStepKey[] = ['upload', 're
 
 /** The Wallet export layout is fixed, so every import shares one remembered-preset key. */
 const CATEGORY_PRESET_FINGERPRINT = 'budget-bakers-wallet';
-
-/**
- * Store-internal form shape for one account decision. Wider than the wire type
- * (`BudgetBakersWalletAccountMappingValue`): a `link-existing` row may not have a target
- * chosen yet, expressed as `accountId: undefined` — the explicit "unselected"
- * state. Using `undefined` (rather than an empty string) keeps the illegal
- * "linked to nothing" state out of the wire shape and lets validity checks key
- * off the explicit state instead of truthiness of a string.
- *
- * Converted to `BudgetBakersWalletAccountMappingValue` at submit time; unselected rows are
- * blocked from being posted by `toWireAccountMapping`.
- */
-type BudgetBakersWalletAccountFormValue =
-  | { action: 'create-new'; currencyCode: string; currentBalance: number | null }
-  | { action: 'link-existing'; accountId: string | undefined }
-  | { action: 'skip' };
-
-/** Form-level account decisions keyed by `WalletParseAccount.originalName`. */
-type BudgetBakersWalletAccountFormMapping = Record<string, BudgetBakersWalletAccountFormValue>;
 
 export const useImportBudgetBakersWalletStore = defineStore('import-budget-bakers-wallet', () => {
   const queryClient = useQueryClient();
@@ -112,7 +97,7 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
    * Default: `create-new` with `currentBalance: null` (no explicit target —
    * the final balance equals whatever the imported transactions sum to).
    */
-  const accountMapping = ref<BudgetBakersWalletAccountFormMapping>({});
+  const accountMapping = ref<WalletMoneyAccountFormMapping>({});
 
   // ---- Category-mapping state ----
 
@@ -224,11 +209,7 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
   });
 
   /** Builds a `create-new` account form value carrying the account's detected currency. */
-  const buildAccountCreateNew = ({
-    currency,
-  }: {
-    currency: string | undefined;
-  }): BudgetBakersWalletAccountFormValue => ({
+  const buildAccountCreateNew = ({ currency }: { currency: string | undefined }): WalletMoneyAccountFormValue => ({
     action: 'create-new',
     currencyCode: currency ?? '',
     currentBalance: null,
@@ -258,7 +239,7 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
   });
 
   /** True once an account form decision is complete (create-new, skip, or linked with a chosen target). */
-  const isAccountResolved = (mapping: BudgetBakersWalletAccountFormValue | undefined): boolean =>
+  const isAccountResolved = (mapping: WalletMoneyAccountFormValue | undefined): boolean =>
     mapping?.action === 'create-new' ||
     mapping?.action === 'skip' ||
     (mapping?.action === 'link-existing' && mapping.accountId !== undefined);
@@ -287,7 +268,7 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
     accountResolvedCount,
     categoryResolvedCount,
     isResolveStepValid,
-  } = useResolveMapping<BudgetBakersWalletAccountFormValue, CategoryMappingValue>({
+  } = useResolveMapping<WalletMoneyAccountFormValue, CategoryMappingValue>({
     accounts: {
       isActive: () => true,
       getSources: () =>
@@ -344,55 +325,18 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
 
   // ---- Per-row mapping setters (consumed by the shared mapping tables) ----
 
-  /**
-   * Switches one account's action. `create-new` carries the account's detected
-   * currency + a null balance; `link-existing` starts unselected (no target id)
-   * until the user picks one; `skip` stores no payload.
-   */
-  function setAccountAction({ name, action }: { name: string; action: 'create-new' | 'link-existing' | 'skip' }): void {
-    if (action === 'create-new') {
-      accountMapping.value[name] = buildAccountCreateNew({ currency: accountCurrencyByName.value.get(name) });
-    } else if (action === 'link-existing') {
-      accountMapping.value[name] = { action: 'link-existing', accountId: undefined };
-    } else {
-      accountMapping.value[name] = { action: 'skip' };
-    }
-  }
-
-  /**
-   * Sets the link target for one account. A cleared picker (empty id) returns the
-   * row to the unselected `link-existing` state so the resolve step stays invalid
-   * until a target is chosen, matching the CSV behaviour.
-   */
-  function setAccountTarget({ name, accountId }: { name: string; accountId: string }): void {
-    accountMapping.value[name] = { action: 'link-existing', accountId: accountId || undefined };
-  }
-
-  /**
-   * Sets the desired post-import balance for a `create-new` account. Pass
-   * `null` to leave the balance equal to the sum of imported transactions.
-   * Decimals only — the frontend never works in cents.
-   */
-  function setAccountCurrentBalance({ name, currentBalance }: { name: string; currentBalance: number | null }): void {
-    const existing = accountMapping.value[name];
-    if (existing?.action === 'create-new') {
-      existing.currentBalance = currentBalance;
-    }
-  }
-
-  /** Switches one category's action (`create-new` or link-existing with an empty id). */
-  function setCategoryAction({ name, action }: { name: string; action: 'create-new' | 'link-existing' }): void {
-    if (action === 'create-new') {
-      categoryMapping.value[name] = { action: 'create-new' };
-    } else {
-      categoryMapping.value[name] = { action: 'link-existing', categoryId: '' };
-    }
-  }
-
-  /** Sets the link target for one category. An empty id keeps the row unresolved. */
-  function setCategoryTarget({ name, categoryId }: { name: string; categoryId: string }): void {
-    categoryMapping.value[name] = { action: 'link-existing', categoryId };
-  }
+  const {
+    setAccountAction,
+    setAccountTarget,
+    setAccountCurrentBalance,
+    setCategoryAction,
+    setCategoryTarget,
+    toWireAccountMapping,
+  } = useWalletMoneyRowMapping({
+    accountMapping,
+    categoryMapping,
+    toCreateAccount: (name) => buildAccountCreateNew({ currency: accountCurrencyByName.value.get(name) }),
+  });
 
   /**
    * Readies the resolve step: ensures the existing categories + accounts lists
@@ -425,29 +369,6 @@ export const useImportBudgetBakersWalletStore = defineStore('import-budget-baker
     await Promise.allSettled(tasks);
 
     autoMatchResolveValues({ overwrite: false });
-  }
-
-  // ---- Submit-time conversion ----
-
-  /**
-   * Projects the store-internal account form mapping to the wire shape. Every
-   * `link-existing` row must have a chosen target by this point (`isResolveStepValid`
-   * gates the UI); an unselected one is a programming error, so this throws rather
-   * than silently posting an account linked to nothing.
-   */
-  function toWireAccountMapping(): BudgetBakersWalletAccountMapping {
-    const wire: BudgetBakersWalletAccountMapping = {};
-    for (const [name, value] of Object.entries(accountMapping.value)) {
-      if (value.action === 'link-existing') {
-        if (value.accountId === undefined) {
-          throw new Error(`Account "${name}" is set to link to an existing account but no target was selected.`);
-        }
-        wire[name] = { action: 'link-existing', accountId: value.accountId };
-      } else {
-        wire[name] = value;
-      }
-    }
-    return wire;
   }
 
   // ---- Async actions ----

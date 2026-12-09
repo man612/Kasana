@@ -10,6 +10,11 @@ import { useCategoryMappingPresets } from '@/composable/use-category-mapping-pre
 import { useImportJobProgress } from '@/composable/use-import-job-progress';
 import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balance-toggle';
 import { useResolveMapping } from '@/composable/use-resolve-mapping';
+import {
+  type WalletMoneyAccountFormMapping,
+  type WalletMoneyAccountFormValue,
+  useWalletMoneyRowMapping,
+} from '@/composable/use-wallet-money-row-mapping';
 import { useWizardSteps } from '@/composable/use-wizard-steps';
 import { i18n } from '@/i18n';
 import { captureException } from '@/lib/sentry';
@@ -25,7 +30,6 @@ import {
   type CategoryMappingPreset,
   type CategoryMappingValue,
   type DuplicateMatch,
-  type MsMoneyAccountMapping,
   type MsMoneyImportProgress,
   type MsMoneyParseResult,
   type ResourceLease,
@@ -72,25 +76,6 @@ export function toMsMoneyImportStepKey({ key }: { key: string }): MsMoneyImportS
   return MS_MONEY_STEP_KEYS.find((stepKey) => stepKey === key) ?? null;
 }
 
-/**
- * Store-internal form shape for one account decision. Wider than the wire type
- * (`MsMoneyAccountMappingValue`): a `link-existing` row may not have a target
- * chosen yet, expressed as `accountId: undefined` — the explicit "unselected"
- * state. Using `undefined` (rather than an empty string) keeps the illegal
- * "linked to nothing" state out of the wire shape and lets validity checks key
- * off the explicit state instead of truthiness of a string.
- *
- * Converted to `MsMoneyAccountMappingValue` at submit time; unselected rows are
- * blocked from being posted by `toWireAccountMapping`.
- */
-type MsMoneyAccountFormValue =
-  | { action: 'create-new'; currencyCode: string; currentBalance: number | null }
-  | { action: 'link-existing'; accountId: string | undefined }
-  | { action: 'skip' };
-
-/** Form-level account decisions keyed by `MsMoneyParseAccount.originalName`. */
-type MsMoneyAccountFormMapping = Record<string, MsMoneyAccountFormValue>;
-
 export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
   const queryClient = useQueryClient();
 
@@ -131,7 +116,7 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
    * empty after a parse — `prepareResolveStep`'s auto-match makes the initial
    * decisions. Accounts can also be skipped entirely, dropping their rows.
    */
-  const accountMapping = ref<MsMoneyAccountFormMapping>({});
+  const accountMapping = ref<WalletMoneyAccountFormMapping>({});
 
   // ---- Category-mapping state ----
 
@@ -263,7 +248,7 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
   });
 
   /** Builds a `create-new` account form value carrying the account's detected currency. */
-  const buildAccountCreateNew = ({ currency }: { currency: string | undefined }): MsMoneyAccountFormValue => ({
+  const buildAccountCreateNew = ({ currency }: { currency: string | undefined }): WalletMoneyAccountFormValue => ({
     action: 'create-new',
     currencyCode: currency ?? '',
     currentBalance: null,
@@ -275,7 +260,7 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
   );
 
   /** True once an account form decision is complete (create-new, skip, or linked with a chosen target). */
-  const isAccountResolved = (mapping: MsMoneyAccountFormValue | undefined): boolean =>
+  const isAccountResolved = (mapping: WalletMoneyAccountFormValue | undefined): boolean =>
     mapping?.action === 'create-new' ||
     mapping?.action === 'skip' ||
     (mapping?.action === 'link-existing' && mapping.accountId !== undefined);
@@ -303,7 +288,7 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
     accountResolvedCount,
     categoryResolvedCount,
     isResolveStepValid,
-  } = useResolveMapping<MsMoneyAccountFormValue, CategoryMappingValue>({
+  } = useResolveMapping<WalletMoneyAccountFormValue, CategoryMappingValue>({
     accounts: {
       isActive: () => true,
       getSources: () =>
@@ -367,29 +352,18 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
 
   // ---- Per-row mapping setters (consumed by the shared mapping tables) ----
 
-  /**
-   * Switches one account's action. `create-new` carries the account's detected
-   * currency + a null balance; `link-existing` starts unselected (no target id)
-   * until the user picks one; `skip` drops the account and its rows.
-   */
-  function setAccountAction({ name, action }: { name: string; action: 'create-new' | 'link-existing' | 'skip' }): void {
-    if (action === 'create-new') {
-      accountMapping.value[name] = buildAccountCreateNew({ currency: accountCurrencyByName.value.get(name) });
-    } else if (action === 'link-existing') {
-      accountMapping.value[name] = { action: 'link-existing', accountId: undefined };
-    } else {
-      accountMapping.value[name] = { action: 'skip' };
-    }
-  }
-
-  /**
-   * Sets the link target for one account. A cleared picker (empty id) returns the
-   * row to the unselected `link-existing` state so the resolve step stays invalid
-   * until a target is chosen.
-   */
-  function setAccountTarget({ name, accountId }: { name: string; accountId: string }): void {
-    accountMapping.value[name] = { action: 'link-existing', accountId: accountId || undefined };
-  }
+  const {
+    setAccountAction,
+    setAccountTarget,
+    setAccountCurrentBalance,
+    setCategoryAction,
+    setCategoryTarget,
+    toWireAccountMapping,
+  } = useWalletMoneyRowMapping({
+    accountMapping,
+    categoryMapping,
+    toCreateAccount: (name) => buildAccountCreateNew({ currency: accountCurrencyByName.value.get(name) }),
+  });
 
   /**
    * Sets the currency of an account the file carries none for. A link target is
@@ -406,32 +380,6 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
     } else if (existing?.action === 'link-existing') {
       existing.accountId = undefined;
     }
-  }
-
-  /**
-   * Sets the desired post-import balance for a `create-new` account. Pass
-   * `null` to leave the balance equal to the sum of imported transactions.
-   * Decimals only — the frontend never works in cents.
-   */
-  function setAccountCurrentBalance({ name, currentBalance }: { name: string; currentBalance: number | null }): void {
-    const existing = accountMapping.value[name];
-    if (existing?.action === 'create-new') {
-      existing.currentBalance = currentBalance;
-    }
-  }
-
-  /** Switches one category's action (`create-new` or link-existing with an empty id). */
-  function setCategoryAction({ name, action }: { name: string; action: 'create-new' | 'link-existing' }): void {
-    if (action === 'create-new') {
-      categoryMapping.value[name] = { action: 'create-new' };
-    } else {
-      categoryMapping.value[name] = { action: 'link-existing', categoryId: '' };
-    }
-  }
-
-  /** Sets the link target for one category. An empty id keeps the row unresolved. */
-  function setCategoryTarget({ name, categoryId }: { name: string; categoryId: string }): void {
-    categoryMapping.value[name] = { action: 'link-existing', categoryId };
   }
 
   /**
@@ -468,27 +416,6 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
   }
 
   // ---- Submit-time conversion ----
-
-  /**
-   * Projects the store-internal account form mapping to the wire shape. Every
-   * `link-existing` row must have a chosen target by this point (`isResolveStepValid`
-   * gates the UI); an unselected one is a programming error, so this throws rather
-   * than silently posting an account linked to nothing.
-   */
-  function toWireAccountMapping(): MsMoneyAccountMapping {
-    const wire: MsMoneyAccountMapping = {};
-    for (const [name, value] of Object.entries(accountMapping.value)) {
-      if (value.action === 'link-existing') {
-        if (value.accountId === undefined) {
-          throw new Error(`Account "${name}" is set to link to an existing account but no target was selected.`);
-        }
-        wire[name] = { action: 'link-existing', accountId: value.accountId };
-      } else {
-        wire[name] = value;
-      }
-    }
-    return wire;
-  }
 
   /**
    * Projects the category mapping to the wire shape. A `link-existing` row with

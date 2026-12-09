@@ -415,3 +415,84 @@ describe('useImportMsMoneyStore – remembered category mappings', () => {
     );
   });
 });
+
+describe('useImportMsMoneyStore – row edits and account wire mapping', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mountWithPlugins();
+  });
+
+  it('uses the current defaulted currency and keeps Money-specific wire and upload policy', async () => {
+    const store = await uploadedStore();
+    const name = 'Unmatched Bank';
+    store.parsedResult = structuredClone(PARSE_RESULT);
+    store.parsedResult.accounts[1]!.currencyDefaulted = true;
+    store.setAccountCurrency({ name, currencyCode: 'EUR' });
+    const accounts = store.accountMapping;
+    const categories = store.categoryMapping;
+    store.setAccountAction({ name, action: 'skip' });
+    expect(store.skippedAccountNames).toEqual([name]);
+    expect(store.isResolveStepValid).toBe(true);
+    expect(store.resolvableCategoryNames).toEqual(['Groceries', 'Auto:Gas']);
+    store.setAccountCurrentBalance({ name, currentBalance: 99 });
+    expect(accounts[name]).toEqual({ action: 'skip' });
+    store.setAccountAction({ name, action: 'link-existing' });
+    expect(store.isResolveStepValid).toBe(false);
+    store.setAccountAction({ name, action: 'create-new' });
+    const created = accounts[name];
+    expect(created).toEqual({ action: 'create-new', currencyCode: 'EUR', currentBalance: null });
+    store.setAccountCurrentBalance({ name, currentBalance: -12.34 });
+    expect(accounts[name]).toBe(created);
+    expect(created).toEqual({ action: 'create-new', currencyCode: 'EUR', currentBalance: -12.34 });
+    store.setAccountCurrentBalance({ name, currentBalance: 0 });
+    store.setCategoryAction({ name: 'Auto:Gas', action: 'link-existing' });
+    expect(store.isResolveStepValid).toBe(false);
+    store.setCategoryTarget({ name: 'Auto:Gas', categoryId: 'cat-groceries' });
+    expect(store.isResolveStepValid).toBe(true);
+    store.includeVoidedTransactions = true;
+
+    store.setAccountTarget({ name: 'Cash', accountId: '' });
+    const error = 'Account "Cash" is set to link to an existing account but no target was selected.';
+    await expect(store.detectDuplicates()).rejects.toThrow(error);
+    expect(store.detectError).toBe(error);
+    expect(mockDetect).not.toHaveBeenCalled();
+    await store.execute();
+    expect(mockExecute).not.toHaveBeenCalled();
+    expect(mockSetExecuteError).toHaveBeenCalledWith(error);
+    expect(store.isExecuting).toBe(false);
+
+    store.setAccountTarget({ name: 'Cash', accountId: '1' });
+    mockDetect.mockResolvedValue({ duplicates: [] });
+    mockExecute.mockResolvedValue({ jobId: 'job-row-mapping' });
+    await store.detectDuplicates();
+    expect(mockDetect).toHaveBeenCalledTimes(1);
+    expect(mockDetect).toHaveBeenCalledWith({
+      uploadId: 'upload-1',
+      accountMapping: {
+        Cash: { action: 'link-existing', accountId: '1' },
+        [name]: { action: 'create-new', currencyCode: 'EUR', currentBalance: 0 },
+      },
+    });
+    store.setAccountCurrentBalance({ name, currentBalance: null });
+    await store.execute();
+    expect(mockExecute).toHaveBeenCalledTimes(1);
+    expect(mockExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uploadId: 'upload-1',
+        accountMapping: {
+          Cash: { action: 'link-existing', accountId: '1' },
+          [name]: { action: 'create-new', currencyCode: 'EUR', currentBalance: null },
+        },
+        categoryMapping: {
+          Groceries: { action: 'link-existing', categoryId: 'cat-groceries' },
+          'Auto:Gas': { action: 'link-existing', categoryId: 'cat-groceries' },
+        },
+        includeVoidedTransactions: true,
+      }),
+    );
+    expect(store.accountMapping).toBe(accounts);
+    expect(store.categoryMapping).toBe(categories);
+    expect(store.lease).toEqual(LEASE);
+    expect(store.currentStepKey).toBe('execute');
+  });
+});
