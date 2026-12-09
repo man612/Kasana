@@ -1,23 +1,14 @@
 import { VENTURE_EVENT_TYPE } from '@bt/shared/types/venture';
 import { Money } from '@common/types/money';
 import { logger } from '@js/utils';
-import ExchangeRates from '@models/exchange-rates.model';
-import UserExchangeRates from '@models/user-exchange-rates.model';
 import UsersCurrencies from '@models/users-currencies.model';
 import VentureDeals from '@models/venture/venture-deals.model';
 import VentureEvents from '@models/venture/venture-events.model';
-import { API_LAYER_BASE_CURRENCY_CODE } from '@services/exchange-rates/constants';
-import { buildUsdRateLookup } from '@services/stats/build-usd-rate-lookup';
-import {
-  createFindLatestUsdRate,
-  createGetExchangeRate,
-} from '@services/stats/get-combined-balance-history/exchange-rate-lookup';
+import { prepareHistoricalExchangeRate } from '@services/stats/prepare-historical-exchange-rate';
 import { costBasisDelta } from '@services/venture/metrics/compute-cost-basis';
 import Big from 'big.js';
-import { endOfDay, format, parseISO, startOfDay, subDays } from 'date-fns';
+import { format, parseISO, subDays } from 'date-fns';
 import { Op } from 'sequelize';
-
-const formatDate = (date: Date | string): string => format(date, 'yyyy-MM-dd');
 
 const NAV_BEARING_TYPES: readonly VENTURE_EVENT_TYPE[] = [
   VENTURE_EVENT_TYPE.nav_update,
@@ -106,55 +97,13 @@ export const calculateVentureBalanceHistory = async ({
   // prior trading day to fall back on for weekends/holidays at minDate.
   const dataFetchMinDate = format(subDays(parseISO(minDate), 7), 'yyyy-MM-dd');
 
-  const usdRateQuoteCodes = [...new Set([userBaseCurrency.currencyCode, ...dealCurrencyCodes])].filter(
-    (code) => code !== API_LAYER_BASE_CURRENCY_CODE,
-  );
-
-  type ExchangeRateRow = Pick<UserExchangeRates, 'baseCode' | 'quoteCode' | 'date' | 'rate'>;
-
-  const [userCustomExchangeRates, systemExchangeRates] = await Promise.all([
-    UserExchangeRates.findAll({
-      where: {
-        userId,
-        baseCode: { [Op.in]: dealCurrencyCodes },
-        quoteCode: userBaseCurrency.currencyCode,
-        date: { [Op.between]: [dataFetchMinDate, maxDate] },
-      },
-      attributes: ['baseCode', 'quoteCode', 'date', 'rate'],
-      raw: true,
-    }) as Promise<ExchangeRateRow[]>,
-    ExchangeRates.findAll({
-      where: {
-        baseCode: API_LAYER_BASE_CURRENCY_CODE,
-        quoteCode: { [Op.in]: usdRateQuoteCodes },
-        date: {
-          [Op.between]: [startOfDay(parseISO(dataFetchMinDate)), endOfDay(parseISO(maxDate))],
-        },
-      },
-      order: [
-        ['quoteCode', 'ASC'],
-        ['date', 'ASC'],
-      ],
-      raw: true,
-    }),
-  ]);
-
-  const userRatesMap = new Map<string, number>();
-  for (const r of userCustomExchangeRates) {
-    userRatesMap.set(`${r.baseCode}_${formatDate(r.date)}`, r.rate);
-  }
-
-  const { usdRatesMap, usdRateDatesByQuote } = await buildUsdRateLookup({
-    systemRates: systemExchangeRates,
-    quoteCodes: usdRateQuoteCodes,
-    windowStart: dataFetchMinDate,
-  });
-
   const missingRateCurrencies = new Set<string>();
-  const getExchangeRate = createGetExchangeRate({
+  const getExchangeRate = await prepareHistoricalExchangeRate({
+    userId,
     userBaseCurrencyCode: userBaseCurrency.currencyCode,
-    userRatesMap,
-    findLatestUsdRate: createFindLatestUsdRate({ usdRatesMap, usdRateDatesByQuote }),
+    currencyCodes: dealCurrencyCodes,
+    dataFetchMinDate,
+    maxDate,
     onMissingRate: ({ currencyCode, approximated }) => {
       if (!approximated) missingRateCurrencies.add(currencyCode);
     },
