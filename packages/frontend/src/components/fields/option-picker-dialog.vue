@@ -6,9 +6,10 @@ import { createReusableTemplate } from '@vueuse/core';
 import InputField from '@/components/fields/input-field.vue';
 import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
+import PickerDialogTrigger from '@/components/fields/components/picker-dialog-trigger.vue';
 import * as Dialog from '@/components/lib/ui/dialog';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronsUpDownIcon, PencilIcon, SearchIcon } from '@lucide/vue';
+import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon, SearchIcon } from '@lucide/vue';
 import { computed, ref, watch, type Component } from 'vue';
 
 export interface PickerOption {
@@ -127,43 +128,23 @@ const pick = (value: string) => {
       <span v-if="required" class="text-destructive" aria-hidden="true">*</span>
     </template>
     <Dialog.Dialog v-model:open="isOpen">
-      <Dialog.DialogTrigger as-child>
-        <button
-          v-if="iconOnly"
-          type="button"
-          :disabled="disabled"
-          :aria-label="label"
-          :title="label"
-          class="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring flex size-8 items-center justify-center rounded-md transition-colors focus-visible:ring-2 disabled:opacity-50"
-        >
-          <PencilIcon class="size-3.5" />
-        </button>
-        <button
-          v-else
-          type="button"
-          :disabled="disabled"
-          :aria-label="label"
-          :aria-invalid="Boolean(errorMessage)"
-          :aria-required="required"
-          class="border-input bg-input-background hover:bg-muted/60 focus-visible:ring-ring flex h-10 w-full min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 md:h-9"
-          :class="errorMessage && 'border-destructive'"
-        >
-          <Transition name="lajur-info-reveal" mode="out-in">
-            <span :key="selected?.value ?? 'empty-option'" class="flex min-w-0 flex-1 items-center gap-2">
-              <component
-                :is="selected.icon"
-                v-if="selected?.icon"
-                class="size-4 shrink-0"
-                :class="selected.iconClass"
-              />
-              <span class="min-w-0 flex-1 truncate" :class="!selected && 'text-muted-foreground'">
-                {{ selected?.label ?? placeholder ?? label }}
-              </span>
+      <PickerDialogTrigger
+        :icon-only="iconOnly"
+        :label="label"
+        :disabled="disabled"
+        :required="required"
+        :error-message="errorMessage"
+        field-class="border-input bg-input-background hover:bg-muted/60 focus-visible:ring-ring flex h-10 w-full min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 md:h-9"
+      >
+        <Transition name="lajur-info-reveal" mode="out-in">
+          <span :key="selected?.value ?? 'empty-option'" class="flex min-w-0 flex-1 items-center gap-2">
+            <component :is="selected.icon" v-if="selected?.icon" class="size-4 shrink-0" :class="selected.iconClass" />
+            <span class="min-w-0 flex-1 truncate" :class="!selected && 'text-muted-foreground'">
+              {{ selected?.label ?? placeholder ?? label }}
             </span>
-          </Transition>
-          <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
-        </button>
-      </Dialog.DialogTrigger>
+          </span>
+        </Transition>
+      </PickerDialogTrigger>
       <Dialog.DialogContent
         blur-overlay
         custom-close

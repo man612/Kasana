@@ -16,6 +16,17 @@
   >
     <ScrollArea class="max-h-80" viewport-class="max-h-80">
       <ListboxContent class="p-2">
+        <DefineAccountRow v-slot="{ account, rowClass }">
+          <MultiSelectItem :value="account.id" :class="rowClass" @toggle="toggleAccount(account)">
+            <Checkbox :model-value="isSelected(account)" class="pointer-events-none" tabindex="-1" />
+            <AccountLogo :account="account" class="size-5 shrink-0" />
+            <span class="min-w-0 flex-1 truncate text-sm">{{ account.name }}</span>
+            <span v-if="account.currencyCode !== 'IDR'" class="text-muted-foreground shrink-0 text-xs">{{
+              account.currencyCode
+            }}</span>
+          </MultiSelectItem>
+        </DefineAccountRow>
+
         <div v-if="isLoading" class="text-muted-foreground py-4 text-center text-sm">
           {{ $t('common.loading') }}
         </div>
@@ -52,39 +63,23 @@
             </div>
 
             <CollapsibleContent>
-              <MultiSelectItem
+              <AccountRow
                 v-for="account in section.accounts"
                 :key="account.id"
-                :value="account.id"
-                class="data-[state=checked]:bg-primary/5 gap-2.5 py-1.5 pr-2 pl-8"
-                @toggle="toggleAccount(account)"
-              >
-                <Checkbox :model-value="isSelected(account)" class="pointer-events-none" tabindex="-1" />
-                <AccountLogo :account="account" class="size-5 shrink-0" />
-                <span class="min-w-0 flex-1 truncate text-sm">{{ account.name }}</span>
-                <span v-if="account.currencyCode !== 'IDR'" class="text-muted-foreground shrink-0 text-xs">{{
-                  account.currencyCode
-                }}</span>
-              </MultiSelectItem>
+                :account="account"
+                row-class="data-[state=checked]:bg-primary/5 gap-2.5 py-1.5 pr-2 pl-8"
+              />
             </CollapsibleContent>
           </Collapsible>
 
           <!-- No groups configured: flat account list, no section header. -->
           <template v-else>
-            <MultiSelectItem
+            <AccountRow
               v-for="account in section.accounts"
               :key="account.id"
-              :value="account.id"
-              class="data-[state=checked]:bg-primary/5 gap-2.5 px-2 py-1.5"
-              @toggle="toggleAccount(account)"
-            >
-              <Checkbox :model-value="isSelected(account)" class="pointer-events-none" tabindex="-1" />
-              <AccountLogo :account="account" class="size-5 shrink-0" />
-              <span class="min-w-0 flex-1 truncate text-sm">{{ account.name }}</span>
-              <span v-if="account.currencyCode !== 'IDR'" class="text-muted-foreground shrink-0 text-xs">{{
-                account.currencyCode
-              }}</span>
-            </MultiSelectItem>
+              :account="account"
+              row-class="data-[state=checked]:bg-primary/5 gap-2.5 px-2 py-1.5"
+            />
           </template>
         </template>
       </ListboxContent>
@@ -101,6 +96,7 @@ import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { type GroupedAccountsGroup, useGroupedAccounts } from '@/composable/use-grouped-accounts';
 import { AccountModel } from '@bt/shared/types';
 import { ChevronDownIcon } from '@lucide/vue';
+import { createReusableTemplate } from '@vueuse/core';
 import MultiSelectItem from '@/components/fields/multi-select-item.vue';
 import { ListboxContent } from 'reka-ui';
 import { computed, ref } from 'vue';
@@ -168,6 +164,10 @@ const { t } = useI18n();
 const { groups, ungroupedAccounts, isLoading } = useGroupedAccounts({
   includeArchived: props.includeArchived,
   excludeDedicatedFlow: props.excludeDedicatedFlow,
+});
+
+const [DefineAccountRow, AccountRow] = createReusableTemplate<{ account: AccountModel; rowClass: string }>({
+  inheritAttrs: false,
 });
 
 const isOpen = ref(false);

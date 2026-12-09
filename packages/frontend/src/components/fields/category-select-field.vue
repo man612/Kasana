@@ -1,5 +1,42 @@
 <!-- eslint-disable vuejs-accessibility/aria-role -->
 <template>
+  <DefineCategoryValue>
+    <Transition name="lajur-info-reveal" mode="out-in">
+      <span
+        :key="selectedValue?.id ?? 'empty-category'"
+        class="flex min-w-0 flex-1 items-center gap-2"
+        :class="clearable && selectedValue && !disabled && 'pe-5.5'"
+      >
+        <CategoryCircle
+          v-if="selectedValue"
+          :category="selectedValue"
+          :categories-map="categoriesMap"
+          class="shrink-0"
+        />
+        <span
+          class="text-muted-foreground min-w-0 flex-1 truncate text-left"
+          :class="{ 'text-foreground': selectedValue }"
+        >
+          {{ selectedValue?.name || placeholder }}
+        </span>
+      </span>
+    </Transition>
+  </DefineCategoryValue>
+
+  <DefineCategoryClear>
+    <Transition name="lajur-info-reveal">
+      <button
+        v-if="clearable && selectedValue && !disabled"
+        type="button"
+        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-8 flex w-8 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+        :aria-label="$t('fields.categorySelect.clearSelectionLabel')"
+        @click.stop="clearSelection"
+      >
+        <XIcon class="size-4 transition-transform duration-200 hover:rotate-90 motion-reduce:transition-none" />
+      </button>
+    </Transition>
+  </DefineCategoryClear>
+
   <!-- Reusable category list template -->
   <CategoryListTemplate>
     <div
@@ -113,42 +150,11 @@
                   :aria-label="$t('fields.categorySelect.selectCategoryLabel')"
                   :title="selectedValue?.name || $t('fields.categorySelect.selectCategoryLabel')"
                 >
-                  <Transition name="lajur-info-reveal" mode="out-in">
-                    <span
-                      :key="selectedValue?.id ?? 'empty-category'"
-                      class="flex min-w-0 flex-1 items-center gap-2"
-                      :class="clearable && selectedValue && !disabled && 'pe-5.5'"
-                    >
-                      <CategoryCircle
-                        v-if="selectedValue"
-                        :category="selectedValue"
-                        :categories-map="categoriesMap"
-                        class="shrink-0"
-                      />
-                      <span
-                        class="text-muted-foreground min-w-0 flex-1 truncate text-left"
-                        :class="{ 'text-foreground': selectedValue }"
-                      >
-                        {{ selectedValue?.name || placeholder }}
-                      </span>
-                    </span>
-                  </Transition>
+                  <CategoryValueContent />
                   <SearchIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
                 </button>
               </Dialog.DialogTrigger>
-              <Transition name="lajur-info-reveal">
-                <button
-                  v-if="clearable && selectedValue && !disabled"
-                  type="button"
-                  class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-8 flex w-8 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
-                  :aria-label="$t('fields.categorySelect.clearSelectionLabel')"
-                  @click.stop="clearSelection"
-                >
-                  <XIcon
-                    class="size-4 transition-transform duration-200 hover:rotate-90 motion-reduce:transition-none"
-                  />
-                </button>
-              </Transition>
+              <CategoryClearContent />
             </div>
             <Dialog.DialogContent
               blur-overlay
@@ -211,39 +217,10 @@
               :title="selectedValue?.name || $t('fields.categorySelect.selectCategoryLabel')"
               @click="openDropdown"
             >
-              <Transition name="lajur-info-reveal" mode="out-in">
-                <span
-                  :key="selectedValue?.id ?? 'empty-category'"
-                  class="flex min-w-0 flex-1 items-center gap-2"
-                  :class="clearable && selectedValue && !disabled && 'pe-5.5'"
-                >
-                  <CategoryCircle
-                    v-if="selectedValue"
-                    :category="selectedValue"
-                    :categories-map="categoriesMap"
-                    class="shrink-0"
-                  />
-                  <span
-                    class="text-muted-foreground min-w-0 flex-1 truncate text-left"
-                    :class="{ 'text-foreground': selectedValue }"
-                  >
-                    {{ selectedValue?.name || placeholder }}
-                  </span>
-                </span>
-              </Transition>
+              <CategoryValueContent />
               <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             </button>
-            <Transition name="lajur-info-reveal">
-              <button
-                v-if="clearable && selectedValue && !disabled"
-                type="button"
-                class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-8 flex w-8 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
-                :aria-label="$t('fields.categorySelect.clearSelectionLabel')"
-                @click.stop="clearSelection"
-              >
-                <XIcon class="size-4 transition-transform duration-200 hover:rotate-90 motion-reduce:transition-none" />
-              </button>
-            </Transition>
+            <CategoryClearContent />
           </div>
         </template>
 
@@ -351,6 +328,8 @@ import { computed, ref, watch } from 'vue';
 defineOptions({ inheritAttrs: false });
 
 const [CategoryListTemplate, CategoryListContent] = createReusableTemplate();
+const [DefineCategoryValue, CategoryValueContent] = createReusableTemplate();
+const [DefineCategoryClear, CategoryClearContent] = createReusableTemplate();
 
 interface FlatCategory extends FormattedCategory {
   depth: number;
