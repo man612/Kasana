@@ -1,37 +1,24 @@
 <template>
-  <Popover v-model:open="isPopoverOpen">
-    <PopoverTrigger as-child>
-      <Button
-        size="icon-sm"
-        variant="ghost"
-        :aria-label="$t('common.actions.settings')"
-        :data-testid="`${testIdPrefix}-settings-btn`"
+  <WidgetSettingsPopover v-model:open="isPopoverOpen" :trigger-test-id="`${testIdPrefix}-settings-btn`">
+    <div class="flex flex-col p-2">
+      <button
+        type="button"
+        class="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium transition-colors"
+        :data-testid="`${testIdPrefix}-exclude-categories-btn`"
+        @click="openDialog"
       >
-        <SettingsIcon class="text-muted-foreground size-4" />
-      </Button>
-    </PopoverTrigger>
-    <PopoverContent dim-backdrop class="w-72 overflow-hidden p-0" align="end">
-      <header class="border-b px-3 py-2 text-sm font-medium">{{ $t('common.actions.settings') }}</header>
+        <CircleOffIcon class="text-muted-foreground size-4" />
+        {{ $t('dialogs.categoryExclusions.menuItem') }}
+      </button>
+    </div>
+    <template v-if="$slots.default">
+      <Separator />
+      <!-- Extra widget-specific rows rendered below the shared exclusions entry. -->
       <div class="flex flex-col p-2">
-        <button
-          type="button"
-          class="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium transition-colors"
-          :data-testid="`${testIdPrefix}-exclude-categories-btn`"
-          @click="openDialog"
-        >
-          <CircleOffIcon class="text-muted-foreground size-4" />
-          {{ $t('dialogs.categoryExclusions.menuItem') }}
-        </button>
+        <slot />
       </div>
-      <template v-if="$slots.default">
-        <Separator />
-        <!-- Extra widget-specific rows rendered below the shared exclusions entry. -->
-        <div class="flex flex-col p-2">
-          <slot />
-        </div>
-      </template>
-    </PopoverContent>
-  </Popover>
+    </template>
+  </WidgetSettingsPopover>
 
   <ExcludeCategoriesDialog
     v-model:open="isDialogOpen"
@@ -41,10 +28,9 @@
 </template>
 
 <script lang="ts" setup>
-import { Button } from '@/components/lib/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
+import WidgetSettingsPopover from '@/components/common/widget-settings-popover.vue';
 import { Separator } from '@/components/lib/ui/separator';
-import { CircleOffIcon, SettingsIcon } from '@lucide/vue';
+import { CircleOffIcon } from '@lucide/vue';
 import { ref } from 'vue';
 
 import ExcludeCategoriesDialog from './exclude-categories-dialog.vue';

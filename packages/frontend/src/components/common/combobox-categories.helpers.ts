@@ -2,10 +2,13 @@ import { type FormattedCategory } from '@/common/types';
 import { type CheckedState } from '@/components/lib/ui/checkbox';
 import { CATEGORY_TYPES } from '@bt/shared/types';
 
-export interface FlatCategory extends FormattedCategory {
+export interface FlatCategoryRow extends FormattedCategory {
   depth: number;
   rootParentId: string;
   rootParentName: string;
+}
+
+export interface FlatCategory extends FlatCategoryRow {
   descendantIds: string[];
 }
 
@@ -27,7 +30,7 @@ export const sortInternalLast = ({ roots }: { roots: FormattedCategory[] }): For
     return 0;
   });
 
-export const flattenCategories = ({
+export const flattenCategoryTree = ({
   categories,
   depth = 0,
   rootParent,
@@ -35,8 +38,8 @@ export const flattenCategories = ({
   categories: FormattedCategory[];
   depth?: number;
   rootParent?: { id: string; name: string };
-}): FlatCategory[] => {
-  const result: FlatCategory[] = [];
+}): FlatCategoryRow[] => {
+  const result: FlatCategoryRow[] = [];
 
   for (const category of categories) {
     const currentRoot = rootParent ?? { id: category.id, name: category.name };
@@ -46,12 +49,11 @@ export const flattenCategories = ({
       depth,
       rootParentId: currentRoot.id,
       rootParentName: currentRoot.name,
-      descendantIds: collectDescendantIds({ category }),
     });
 
     if (category.subCategories?.length > 0) {
       result.push(
-        ...flattenCategories({
+        ...flattenCategoryTree({
           categories: category.subCategories,
           depth: depth + 1,
           rootParent: currentRoot,
@@ -62,6 +64,10 @@ export const flattenCategories = ({
 
   return result;
 };
+
+/** Multi-select adds subtree metadata; the single-select picker only needs the traversal. */
+export const flattenCategories = (args: Parameters<typeof flattenCategoryTree>[0]): FlatCategory[] =>
+  flattenCategoryTree(args).map((category) => ({ ...category, descendantIds: collectDescendantIds({ category }) }));
 
 export const computeCheckedState = ({
   item,
