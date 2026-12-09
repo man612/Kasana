@@ -679,3 +679,158 @@ test('saves a grouped regular-account transfer as its original standalone expens
     await api.dispose();
   }
 });
+
+test('saves only metadata for a verified transfer and sends no write if the pair can no longer be verified', async ({
+  page,
+  playwright,
+}) => {
+  for (const url of [BASE_URL, API_BASE_URL]) {
+    expect(['localhost', '127.0.0.1', '[::1]']).toContain(new URL(url).hostname);
+  }
+  const credentials = buildTestCredentials({ prefix: 'tx-transfer-metadata' });
+  await signUpAndVerify({ creds: credentials });
+  const api = await signInViaApi({ playwright, email: credentials.email, password: credentials.password });
+  const sourceName = 'Metadata transfer source';
+  const targetName = 'Metadata transfer target';
+  const original = 'Synthetic transfer metadata original';
+  const savedNote = 'Synthetic transfer metadata saved';
+  const unsavedNote = 'Synthetic transfer metadata remains in draft';
+  try {
+    await completeOnboarding({ request: api, currencyCode: 'IDR' });
+    const sourceId = extractId(
+      await createAccount({ request: api, name: sourceName, currencyCode: 'IDR', initialBalance: 100_000 }),
+    );
+    const targetId = extractId(
+      await createAccount({ request: api, name: targetName, currencyCode: 'IDR', initialBalance: 20_000 }),
+    );
+    const categoryId = extractId(
+      await createCategory({ request: api, name: 'Synthetic transfer metadata category', color: '#5b8f34' }),
+    );
+    const time = new Date().toISOString();
+    const source = extractId(
+      await createTransaction({ request: api, accountId: sourceId, amount: AMOUNT, categoryId, note: original, time }),
+    );
+    const target = extractId(
+      await createTransaction({
+        request: api,
+        accountId: targetId,
+        amount: AMOUNT,
+        categoryId,
+        transactionType: 'income',
+        note: original,
+        time,
+      }),
+    );
+    await apiPut({ request: api, path: '/api/v1/transactions/link', data: { ids: [[source, target]] } });
+
+    const read = async (id: string) => {
+      const body = await getTransaction({ request: api, id });
+      const row = (body.response ?? body) as SavedTransaction & { refCurrencyCode: string; time: string };
+      return {
+        id: row.id,
+        accountId: row.accountId,
+        amount: Number(row.amount),
+        refAmount: Number(row.refAmount),
+        currencyCode: row.currencyCode,
+        refCurrencyCode: row.refCurrencyCode,
+        transferId: row.transferId,
+        transferNature: row.transferNature,
+        time: row.time,
+        paymentType: row.paymentType,
+        categoryId: row.categoryId,
+        transactionType: row.transactionType,
+        note: row.note,
+      };
+    };
+    const balances = async () => {
+      const body = await apiGet({ request: api, path: '/api/v1/accounts' });
+      return [sourceId, targetId].map((id) => {
+        const row = (body.response ?? body).find((account: { id: string }) => account.id === id);
+        expect(row).toBeTruthy();
+        return [Number(row.currentBalance), Number(row.refCurrentBalance)];
+      });
+    };
+    const beforeSource = await read(source);
+    const beforeTarget = await read(target);
+    const beforeBalances = await balances();
+    expect(beforeSource).toMatchObject({ amount: AMOUNT, refAmount: AMOUNT, refCurrencyCode: 'IDR', note: original });
+    expect(beforeTarget).toMatchObject({ amount: AMOUNT, refAmount: AMOUNT, refCurrencyCode: 'IDR', note: original });
+    expect(beforeSource.transferId).toBeTruthy();
+    expect(beforeTarget.transferId).toBe(beforeSource.transferId);
+    expect(beforeBalances).toEqual([
+      [100_000 - AMOUNT, 100_000 - AMOUNT],
+      [20_000 + AMOUNT, 20_000 + AMOUNT],
+    ]);
+
+    await page.context().addCookies((await api.storageState()).cookies);
+    await page.goto('/transactions', { waitUntil: 'domcontentloaded' });
+    const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith('/api/v1/transactions') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) {
+        writes.push({ method: request.method(), path, body: request.postDataJSON() });
+      }
+    });
+    const openPair = async () => {
+      const row = page
+        .locator('[data-transaction-row]')
+        .filter({ hasText: sourceName })
+        .filter({ hasText: targetName });
+      await expect(row).toHaveCount(1);
+      await row.tap({ noWaitAfter: true });
+      await page
+        .getByTestId('transaction-read-view')
+        .getByRole('button', { name: /^(Sunting|Edit)$/i })
+        .tap({ noWaitAfter: true });
+      const form = editDialog(page);
+      await expect(typeButton(form, 'transfer')).toHaveAttribute('aria-pressed', 'true');
+      await expect(form.getByRole('button', { name: /^(Ke akun|To account)$/i })).toContainText(targetName);
+      return form;
+    };
+    const submit = (form: Locator) => form.getByRole('button', { name: /^(Sunting transaksi|Edit transaction)$/i });
+    const note = (form: Locator) => form.getByRole('textbox', { name: /^(Catatan|Note)$/i });
+    const form = await openPair();
+    await note(form).fill(savedNote);
+    await expect(submit(form)).toBeEnabled();
+    const path = '/api/v1/transactions/' + source;
+    const [accepted] = await Promise.all([
+      page.waitForResponse((res) => res.request().method() === 'PUT' && new URL(res.url()).pathname === path),
+      submit(form).click(),
+    ]);
+    expect(accepted.ok()).toBe(true);
+    await expect(form).toBeHidden();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ method: 'PUT', path, body: { note: savedNote } });
+    expect(
+      Object.keys(writes[0]!.body).every((key) =>
+        ['note', 'externalUrl', 'externalReference', 'location'].includes(key),
+      ),
+    ).toBe(true);
+    expect(await read(source)).toEqual({ ...beforeSource, note: savedNote });
+    expect(await read(target)).toEqual({ ...beforeTarget, note: savedNote });
+    expect(await balances()).toEqual(beforeBalances);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const reopened = await openPair();
+    await expect(note(reopened)).toHaveValue(savedNote);
+    await note(reopened).fill(unsavedNote);
+    // Only intercept the read issued during Save, after the normal full pair
+    // already populated the real editor. The persisted rows remain untouched.
+    const readPath = '/api/v1/transactions/transfer/' + beforeSource.transferId;
+    await page.route(
+      (url) => url.pathname === readPath,
+      (route) => route.fulfill({ status: 503, json: { status: 'error' } }),
+      { times: 1 },
+    );
+    await submit(reopened).click();
+    await expect(page.getByText(/Transfer tidak dapat diverifikasi|The transfer could not be verified/i)).toBeVisible();
+    await expect(reopened).toBeVisible();
+    await expect(note(reopened)).toHaveValue(unsavedNote);
+    expect(writes).toHaveLength(1);
+    expect(await read(source)).toEqual({ ...beforeSource, note: savedNote });
+    expect(await read(target)).toEqual({ ...beforeTarget, note: savedNote });
+    expect(await balances()).toEqual(beforeBalances);
+  } finally {
+    await api.dispose();
+  }
+});
