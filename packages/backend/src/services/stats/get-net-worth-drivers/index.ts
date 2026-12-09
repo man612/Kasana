@@ -29,7 +29,7 @@ import { Op } from 'sequelize';
 // `get-combined-balance-history`, deliberately: this report's investment values
 // must agree with the net-worth chart the user reads them next to, and forking
 // the replay would let the two drift apart on every future fix.
-import { buildValuationDegraded } from '../build-valuation-degraded';
+import { buildUnpricedSecurityLabels, buildValuationDegraded } from '../build-valuation-degraded';
 import {
   buildUserRatesMap,
   createFindLatestUsdRate,
@@ -396,9 +396,9 @@ const calculateInvestmentSlice = async ({
     });
   }
 
-  const unpricedSecurities: NetWorthDriversUnpricedSecurity[] = Array.from(unpricedSecurityIds, (securityId) => {
-    const label = securityLabelById.get(securityId);
-    return { securityId: securityId as RecordId, symbol: label?.symbol ?? null, name: label?.name ?? null };
+  const unpricedSecurities = buildUnpricedSecurityLabels({
+    securityIds: unpricedSecurityIds,
+    labelsById: securityLabelById,
   });
 
   // The replays traffic in decimals; everything this service returns is cents. The

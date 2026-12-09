@@ -1,4 +1,4 @@
-import type { Cents, NetWorthHistoryUnpricedSecurity, RecordId } from '@bt/shared/types';
+import type { Cents, NetWorthHistoryUnpricedSecurity } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { logger } from '@js/utils';
 import ExchangeRates from '@models/exchange-rates.model';
@@ -18,6 +18,7 @@ import { Op } from 'sequelize';
 // `get-combined-balance-history`, deliberately: the net-worth history's portfolio
 // values must agree with the combined balance chart, and forking the replay would
 // let the two drift apart on every future fix.
+import { buildUnpricedSecurityLabels } from '../build-valuation-degraded';
 import {
   buildUserRatesMap,
   createFindLatestUsdRate,
@@ -325,9 +326,9 @@ export const calculatePortfolioValueByDate = async ({
     });
   }
 
-  const unpricedSecurities: NetWorthHistoryUnpricedSecurity[] = Array.from(unpricedSecurityIds, (securityId) => {
-    const label = securityLabelById.get(securityId);
-    return { securityId: securityId as RecordId, symbol: label?.symbol ?? null, name: label?.name ?? null };
+  const unpricedSecurities = buildUnpricedSecurityLabels({
+    securityIds: unpricedSecurityIds,
+    labelsById: securityLabelById,
   });
 
   // The replays traffic in decimals; everything this service returns is cents.

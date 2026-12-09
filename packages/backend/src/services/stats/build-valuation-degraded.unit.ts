@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { buildValuationDegraded } from './build-valuation-degraded';
+import { buildUnpricedSecurityLabels, buildValuationDegraded } from './build-valuation-degraded';
 
 describe('buildValuationDegraded', () => {
   const securities = [{ securityId: 'synthetic-security', symbol: 'TEST', name: 'Synthetic' }];
@@ -27,5 +27,34 @@ describe('buildValuationDegraded', () => {
       unpricedSecurities: securities,
       fxFallbackCurrencies: currencies,
     });
+  });
+});
+
+describe('buildUnpricedSecurityLabels', () => {
+  const labelsById = new Map([
+    ['priced', { symbol: 'PRICED', name: 'No warning' }],
+    ['second', { symbol: 'TWO', name: null }],
+    ['first', { symbol: '', name: 'Original label' }],
+  ]);
+
+  it('preserves encounter order, exact identity and null or empty labels', () => {
+    const securityIds = new Set(['second', 'missing', 'first', 'second']);
+    const unpricedSecurities = buildUnpricedSecurityLabels({ securityIds, labelsById });
+
+    expect(unpricedSecurities).toStrictEqual([
+      { securityId: 'second', symbol: 'TWO', name: null },
+      { securityId: 'missing', symbol: null, name: null },
+      { securityId: 'first', symbol: '', name: 'Original label' },
+    ]);
+    expect(buildValuationDegraded({ unpricedSecurities, fxFallbackCurrencies: [] })).toStrictEqual({
+      unpricedSecurities,
+    });
+  });
+
+  it('does not emit a warning when all holdings priced', () => {
+    const unpricedSecurities = buildUnpricedSecurityLabels({ securityIds: new Set(), labelsById });
+
+    expect(unpricedSecurities).toStrictEqual([]);
+    expect(buildValuationDegraded({ unpricedSecurities, fxFallbackCurrencies: [] })).toBeUndefined();
   });
 });

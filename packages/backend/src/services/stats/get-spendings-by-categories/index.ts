@@ -235,8 +235,10 @@ function groupAllocations({
     return null;
   };
 
-  const getGroupId = (categoryId: string): string | null =>
-    selectedSet ? getSelectedGroupId(categoryId) : getRootId(categoryId);
+  const getIncludedGroupId = (categoryId: string | null): string | null => {
+    if (categoryId === null || excludedSet.has(categoryId)) return null;
+    return selectedSet ? getSelectedGroupId(categoryId) : getRootId(categoryId);
+  };
 
   // Pre-seed every selected category so it appears even with no matching spend. A hidden one is
   // left out, so selecting a category and hiding it does not resurrect it as an empty row.
@@ -249,8 +251,7 @@ function groupAllocations({
   }
 
   for (const leg of allocations.base) {
-    if (leg.categoryId === null || excludedSet.has(leg.categoryId)) continue;
-    const groupId = getGroupId(leg.categoryId);
+    const groupId = getIncludedGroupId(leg.categoryId);
     if (groupId === null) continue;
 
     const existing = result[groupId];
@@ -267,8 +268,7 @@ function groupAllocations({
   }
 
   for (const leg of allocations.refunds) {
-    if (leg.categoryId === null || excludedSet.has(leg.categoryId)) continue;
-    const groupId = getGroupId(leg.categoryId);
+    const groupId = getIncludedGroupId(leg.categoryId);
     if (groupId === null) continue;
 
     // `leg.cents` is already negative. A group refunded past its own spend reports 0 — the response carries
