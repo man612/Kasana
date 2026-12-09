@@ -2,6 +2,8 @@ import { VENTURE_DEAL_STATUS, VENTURE_EVENT_TYPE } from '@bt/shared/types/ventur
 import VentureEvents from '@models/venture/venture-events.model';
 import Big from 'big.js';
 
+import { compareVentureEventChronology } from '../event-chronology';
+
 /**
  * Current portfolio value of the deal (LP-side NAV).
  *
@@ -35,11 +37,7 @@ export function computeCurrentValue({
 
   const navBearing = events
     .filter((e) => NAV_BEARING_TYPES.includes(e.type) && e.navAfter !== null)
-    .sort((a, b) => {
-      const dateCmp = a.eventDate.localeCompare(b.eventDate);
-      if (dateCmp !== 0) return dateCmp;
-      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    });
+    .sort(compareVentureEventChronology);
 
   if (navBearing.length === 0) {
     return new Big(costBasis).minus(cumulativeDistributions).toFixed(10);

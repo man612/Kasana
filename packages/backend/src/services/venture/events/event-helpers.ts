@@ -3,6 +3,8 @@ import VentureEvents from '@models/venture/venture-events.model';
 import Big from 'big.js';
 import { differenceInDays } from 'date-fns';
 
+import { compareVentureEventChronology } from '../event-chronology';
+
 // Cash-bearing events require a `cashFlowMode` other than `none`.
 const CASH_FLOW_EVENT_TYPES: readonly VENTURE_EVENT_TYPE[] = [
   VENTURE_EVENT_TYPE.initial_investment,
@@ -42,11 +44,7 @@ export function computeCumulativePrincipalReturnedBefore({
   events: readonly VentureEvents[];
   beforeEvent: { eventDate: string; id: string | null };
 }): string {
-  const sorted = [...events].sort((a, b) => {
-    const dateCmp = a.eventDate.localeCompare(b.eventDate);
-    if (dateCmp !== 0) return dateCmp;
-    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-  });
+  const sorted = [...events].sort(compareVentureEventChronology);
 
   let cumulative = new Big(0);
 
