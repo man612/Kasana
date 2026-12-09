@@ -1,5 +1,4 @@
 import type { RecordId } from '@bt/shared/types';
-import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { t } from '@i18n/index';
 import { ValidationError } from '@js/errors';
 import TransactionGroupItems from '@models/transaction-group-items.model';
@@ -8,6 +7,7 @@ import { withTransaction } from '@services/common/with-transaction';
 import { Op } from 'sequelize';
 
 import { MAX_GROUP_SIZE, INCLUDE_GROUP_TRANSACTIONS } from './constants';
+import { findOwnedTransactionGroup } from './find-owned-transaction-group';
 import { resolveTransferPairs } from './resolve-transfer-pairs';
 import { validateTransactionsForGroup } from './validate-transactions-for-group';
 
@@ -20,12 +20,7 @@ interface AddTransactionsToGroupPayload {
 export const addTransactionsToGroup = withTransaction(async (payload: AddTransactionsToGroupPayload) => {
   const { groupId, userId, transactionIds } = payload;
 
-  await findOrThrowNotFound({
-    query: TransactionGroups.findOne({
-      where: { id: groupId, userId },
-    }),
-    message: t({ key: 'transactionGroups.notFound' }),
-  });
+  await findOwnedTransactionGroup({ id: groupId, userId });
 
   // Auto-include opposite sides of transfer pairs
   const expandedIds = await resolveTransferPairs({ transactionIds, userId });

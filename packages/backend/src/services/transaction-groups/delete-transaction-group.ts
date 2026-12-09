@@ -1,7 +1,6 @@
-import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
-import { t } from '@i18n/index';
-import TransactionGroups from '@models/transaction-groups.model';
 import { withTransaction } from '@services/common/with-transaction';
+
+import { findOwnedTransactionGroup } from './find-owned-transaction-group';
 
 interface DeleteTransactionGroupPayload {
   id: string;
@@ -9,12 +8,7 @@ interface DeleteTransactionGroupPayload {
 }
 
 export const deleteTransactionGroup = withTransaction(async ({ id, userId }: DeleteTransactionGroupPayload) => {
-  const group = await findOrThrowNotFound({
-    query: TransactionGroups.findOne({
-      where: { id, userId },
-    }),
-    message: t({ key: 'transactionGroups.notFound' }),
-  });
+  const group = await findOwnedTransactionGroup({ id, userId });
 
   // CASCADE on TransactionGroupItems will clean up join rows
   await group.destroy();

@@ -1,7 +1,6 @@
-import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
-import { t } from '@i18n/index';
-import TransactionGroups from '@models/transaction-groups.model';
 import { withTransaction } from '@services/common/with-transaction';
+
+import { findOwnedTransactionGroup } from './find-owned-transaction-group';
 
 interface UpdateTransactionGroupPayload {
   id: string;
@@ -15,12 +14,7 @@ interface UpdateTransactionGroupPayload {
 export const updateTransactionGroup = withTransaction(async (payload: UpdateTransactionGroupPayload) => {
   const { id, userId, name, note, icon, iconColor } = payload;
 
-  const group = await findOrThrowNotFound({
-    query: TransactionGroups.findOne({
-      where: { id, userId },
-    }),
-    message: t({ key: 'transactionGroups.notFound' }),
-  });
+  const group = await findOwnedTransactionGroup({ id, userId });
 
   await group.update({
     ...(name !== undefined && { name }),
