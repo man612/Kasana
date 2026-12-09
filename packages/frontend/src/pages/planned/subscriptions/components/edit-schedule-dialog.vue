@@ -23,9 +23,10 @@ import {
 } from '@bt/shared/types';
 import { format, parseISO } from 'date-fns';
 import { XIcon } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { resetSubscriptionEditorOnOpen } from '../reset-subscription-editor-on-open';
 import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
@@ -76,11 +77,7 @@ const buildFormState = (): ScheduleForm => ({
 const form = ref<ScheduleForm>(buildFormState());
 const formError = ref<string | null>(null);
 
-watch(open, (isOpen) => {
-  if (!isOpen) return;
-  form.value = buildFormState();
-  formError.value = null;
-});
+resetSubscriptionEditorOnOpen({ open, form, formError, buildFormState });
 
 const isInstallment = computed(() => props.subscription.type === SUBSCRIPTION_TYPES.installment);
 

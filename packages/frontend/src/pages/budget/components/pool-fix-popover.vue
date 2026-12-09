@@ -7,9 +7,9 @@ import { Button } from '@/components/lib/ui/button';
 import { useFormatCurrency } from '@/composable';
 import { cn } from '@/lib/utils';
 import type { BudgetPlanPeriodView } from '@bt/shared/types';
-import { computed, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 
-import { useSetAssignment } from '../composables/use-set-assignment';
+import { usePoolAssignment } from '../composables/use-pool-assignment';
 import { amountToneClass, buildPoolTakeBackPayload, pickTakeBackLine, takeBackCandidates } from '../helpers';
 
 // Stays mounted while hidden: unmounting it in the render that closes its drawer can leave the page inert.
@@ -17,15 +17,15 @@ const props = defineProps<{ planId: string; view: BudgetPlanPeriodView; visible:
 
 const { formatBaseCurrency } = useFormatCurrency();
 
-const isOpen = ref(false);
-const lineId = ref<string | null>(null);
-const amount = ref<number | null>(null);
-
 const candidates = computed(() => takeBackCandidates({ lines: props.view.lines }));
 const lineOptions = computed(() =>
   candidates.value.map((line) => ({ value: line.lineId, label: line.name, available: line.available })),
 );
-const selectedLine = computed(() => candidates.value.find((line) => line.lineId === lineId.value));
+const { isOpen, lineId, amount, selectedLine, payload, isPending, submit } = usePoolAssignment({
+  props,
+  getLines: () => candidates.value,
+  buildPayload: buildPoolTakeBackPayload,
+});
 
 const selectLine = ({ id }: { id: string | null }) => {
   lineId.value = id;
@@ -36,26 +36,6 @@ const selectLine = ({ id }: { id: string | null }) => {
 watch(isOpen, (open) => {
   if (open) selectLine({ id: pickTakeBackLine({ lines: candidates.value })?.lineId ?? null });
 });
-
-const payload = computed(() =>
-  selectedLine.value ? buildPoolTakeBackPayload({ line: selectedLine.value, amount: amount.value }) : null,
-);
-
-const { isPending, mutate } = useSetAssignment({
-  onSuccess: () => {
-    isOpen.value = false;
-  },
-});
-
-const submit = () => {
-  if (isPending.value || !payload.value || !selectedLine.value) return;
-  mutate({
-    planId: props.planId,
-    periodId: props.view.period.id,
-    lineId: selectedLine.value.lineId,
-    payload: payload.value,
-  });
-};
 </script>
 
 <template>

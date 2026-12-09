@@ -54,6 +54,7 @@ import {
 } from '../helpers';
 import ArchivedLinesDialog from './archived-lines-dialog.vue';
 import AssignPopover from './assign-popover.vue';
+import BudgetGridAmountHeaders from './budget-grid-amount-headers.vue';
 import BudgetLineBars from './budget-line-bars.vue';
 import BudgetLineSpentText from './budget-line-spent-text.vue';
 import DeleteLineDialog from './delete-line-dialog.vue';
@@ -110,6 +111,10 @@ const [DefineAssignTrigger, AssignTrigger] = createReusableTemplate<{
 }>({ inheritAttrs: false });
 const [DefineArchivedTrigger, ArchivedTrigger] = createReusableTemplate();
 const [DefineGroupsHeader, GroupsHeader] = createReusableTemplate();
+const [DefineGroupCheckbox, GroupCheckbox] = createReusableTemplate<{
+  group: BudgetPlanLineGroup;
+  lines: BudgetPlanPeriodViewLine[];
+}>({ inheritAttrs: false });
 const [DefineGroupControls, GroupControls] = createReusableTemplate<{
   group: BudgetPlanLineGroup;
 }>({ inheritAttrs: false });
@@ -394,6 +399,21 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
       </div>
     </DefineGroupsHeader>
 
+    <DefineGroupCheckbox v-slot="{ group, lines }">
+      <Checkbox
+        :model-value="stateOf({ lineIds: lines.map((line) => line.lineId) })"
+        :class="CHECKBOX_CLASS"
+        :disabled="!lines.length"
+        :aria-label="$t('budgetPlans.groups.selectLines', { name: group.name })"
+        @click="
+          emit(
+            'toggleMany',
+            lines.map((line) => line.lineId),
+          )
+        "
+      />
+    </DefineGroupCheckbox>
+
     <DefineGroupControls v-slot="{ group }">
       <div class="flex min-w-0 items-center gap-1">
         <DesktopOnlyTooltip
@@ -631,10 +651,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
             @click="emit('toggleMany', allLineIds)"
           />
           <GroupsHeader />
-          <span class="text-right">{{ $t('budgetPlans.grid.assigned') }}</span>
-          <span class="text-right">{{ $t('budgetPlans.grid.activity') }}</span>
-          <span class="text-right">{{ $t('budgetPlans.grid.available') }}</span>
-          <span />
+          <BudgetGridAmountHeaders />
         </div>
 
         <div
@@ -676,26 +693,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
             :class="cn(GRID_ROW_CLASS, 'border-border bg-muted border-t py-1.5 text-sm font-medium')"
             @contextmenu.prevent="openMenuKey = `group-row-${section.group.id}`"
           >
-            <Checkbox
-              :model-value="
-                stateOf({
-                  lineIds: section.lines.map((line) => line.lineId),
-                })
-              "
-              :class="CHECKBOX_CLASS"
-              :disabled="!section.lines.length"
-              :aria-label="
-                $t('budgetPlans.groups.selectLines', {
-                  name: section.group.name,
-                })
-              "
-              @click="
-                emit(
-                  'toggleMany',
-                  section.lines.map((line) => line.lineId),
-                )
-              "
-            />
+            <GroupCheckbox :group="section.group" :lines="section.lines" />
             <GroupControls :group="section.group" />
             <span class="text-right tabular-nums">{{
               formatShortBaseCurrency({ amount: section.totals.assigned })
@@ -751,27 +749,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
             class="border-border bg-muted flex items-center gap-3 border-t px-4 py-1.5 text-sm font-medium"
             @contextmenu.prevent="openMenuKey = `group-card-${section.group.id}`"
           >
-            <Checkbox
-              v-if="selectMode"
-              :model-value="
-                stateOf({
-                  lineIds: section.lines.map((line) => line.lineId),
-                })
-              "
-              :class="CHECKBOX_CLASS"
-              :disabled="!section.lines.length"
-              :aria-label="
-                $t('budgetPlans.groups.selectLines', {
-                  name: section.group.name,
-                })
-              "
-              @click="
-                emit(
-                  'toggleMany',
-                  section.lines.map((line) => line.lineId),
-                )
-              "
-            />
+            <GroupCheckbox v-if="selectMode" :group="section.group" :lines="section.lines" />
             <span class="min-w-0 flex-1"><GroupControls :group="section.group" /></span>
             <span :class="cn(MOBILE_ASSIGNED_CLASS, 'flex flex-col')">
               <span class="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">

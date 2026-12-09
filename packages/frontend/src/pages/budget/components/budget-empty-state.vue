@@ -18,6 +18,7 @@ import {
 } from '@lucide/vue';
 
 import { GRID_ROW_CLASS, amountToneClass, availablePillClass } from '../helpers';
+import BudgetGridAmountHeaders from './budget-grid-amount-headers.vue';
 import BudgetLineBars from './budget-line-bars.vue';
 import BudgetLineSpentText from './budget-line-spent-text.vue';
 
@@ -131,10 +132,7 @@ const CHECKBOX_CLASS = 'border-muted-foreground/50 size-[18px] rounded-[4px] bor
               {{ $t('budgetPlans.groups.headerLabel') }}
               <PlusIcon class="size-3.5" />
             </span>
-            <span class="text-right">{{ $t('budgetPlans.grid.assigned') }}</span>
-            <span class="text-right">{{ $t('budgetPlans.grid.activity') }}</span>
-            <span class="text-right">{{ $t('budgetPlans.grid.available') }}</span>
-            <span />
+            <BudgetGridAmountHeaders />
           </div>
 
           <template v-for="group in EXAMPLE_GROUPS" :key="group.key">

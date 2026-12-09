@@ -15,7 +15,6 @@ import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subs
 import { useFormValidation } from '@/composable/form-validator';
 import { useFormatCurrency } from '@/composable/formatters';
 import { ApiErrorResponseError } from '@/js/errors';
-import { helpers, required } from '@/js/helpers/validators';
 import { ROUTES_NAMES } from '@/routes';
 import {
   SUBSCRIPTION_FREQUENCIES,
@@ -30,6 +29,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import { type QuickAddFormState, buildQuickAddPayload } from '../quick-add-payload';
+import { buildSubscriptionFormRules, formatInstallmentTotal } from '../subscription-form-rules';
 import { formatFrequency } from '../utils';
 
 const FORM_ID = 'quick-add-subscription-form';
@@ -93,51 +93,20 @@ const frequencyOptions = computed(() =>
   })),
 );
 
-const installmentTotalLabel = computed(() => {
-  const { expectedAmount, maxOccurrences, expectedCurrencyCode } = form.value;
-  if (!isInstallment.value || !expectedAmount || !maxOccurrences || !expectedCurrencyCode) return null;
-  return formatAmountByCurrencyCode(expectedAmount * maxOccurrences, expectedCurrencyCode);
-});
+const installmentTotalLabel = computed(() =>
+  formatInstallmentTotal({
+    isInstallment: isInstallment.value,
+    form: form.value,
+    formatAmountByCurrencyCode,
+  }),
+);
 
-const validationRules = computed(() => ({
-  name: { required },
-  expectedAmount: {
-    requiredForSubscription: helpers.withMessage(
-      t('planned.subscriptions.form.validationSubscriptionRequiresAmount'),
-      (value: number | null, siblings: QuickAddFormState) => {
-        if (siblings.type !== SUBSCRIPTION_TYPES.subscription) return true;
-        return value !== null && value > 0;
-      },
-    ),
-  },
-  expectedCurrencyCode: {
-    requiredWithAmount: helpers.withMessage(
-      t('planned.subscriptions.form.validationAmountCurrency'),
-      (value: string, siblings: QuickAddFormState) => {
-        if (siblings.expectedAmount === null || siblings.expectedAmount <= 0) return true;
-        return !!value;
-      },
-    ),
-  },
-  nextPaymentDate: {
-    requiredForInstallment: helpers.withMessage(
-      t('planned.subscriptions.form.validationInstallmentRequiresSchedule'),
-      (value: Date | null, siblings: QuickAddFormState) => {
-        if (siblings.type !== SUBSCRIPTION_TYPES.installment) return true;
-        return value != null;
-      },
-    ),
-  },
-  maxOccurrences: {
-    requiredForInstallment: helpers.withMessage(
-      t('planned.subscriptions.form.validationInstallmentRequiresCount'),
-      (value: number | null, siblings: QuickAddFormState) => {
-        if (siblings.type !== SUBSCRIPTION_TYPES.installment) return true;
-        return value != null && value > 0;
-      },
-    ),
-  },
-}));
+const validationRules = computed(() => {
+  const { name, expectedAmount, expectedCurrencyCode, installmentDate, maxOccurrences } = buildSubscriptionFormRules({
+    t,
+  });
+  return { name, expectedAmount, expectedCurrencyCode, nextPaymentDate: installmentDate, maxOccurrences };
+});
 
 const { isFormValid, isFormValidQuiet, getFieldErrorMessage, touchField, resetValidation } = useFormValidation(
   { form },

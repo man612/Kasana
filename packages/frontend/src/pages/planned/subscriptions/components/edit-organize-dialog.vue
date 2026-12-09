@@ -14,9 +14,10 @@ import { useCategoriesStore } from '@/stores/categories/categories';
 import { useTagsStore } from '@/stores/tags';
 import type { RecordId } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { resetSubscriptionEditorOnOpen } from '../reset-subscription-editor-on-open';
 import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
@@ -49,11 +50,7 @@ const buildFormState = (): OrganizeForm => ({
 const form = ref<OrganizeForm>(buildFormState());
 const formError = ref<string | null>(null);
 
-watch(open, (isOpen) => {
-  if (!isOpen) return;
-  form.value = buildFormState();
-  formError.value = null;
-});
+resetSubscriptionEditorOnOpen({ open, form, formError, buildFormState });
 
 const selectedCategory = computed(() => {
   if (!form.value.categoryId) return null;

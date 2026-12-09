@@ -6,18 +6,14 @@ import { Button } from '@/components/lib/ui/button';
 import { useFormatCurrency } from '@/composable';
 import type { BudgetPlanPeriodView } from '@bt/shared/types';
 import { ChevronDownIcon } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, watch } from 'vue';
 
-import { useSetAssignment } from '../composables/use-set-assignment';
+import { usePoolAssignment } from '../composables/use-pool-assignment';
 import { buildPoolAssignPayload, groupLines } from '../helpers';
 
 const props = defineProps<{ planId: string; view: BudgetPlanPeriodView; prominent?: boolean }>();
 
 const { formatBaseCurrency } = useFormatCurrency();
-
-const isOpen = ref(false);
-const lineId = ref<string | null>(null);
-const amount = ref<number | null>(null);
 
 const lineOptions = computed(() => {
   const { ungrouped, groups } = groupLines({ lines: props.view.lines, groups: props.view.groups });
@@ -26,33 +22,17 @@ const lineOptions = computed(() => {
     label: line.name,
   }));
 });
-const selectedLine = computed(() => props.view.lines.find((line) => line.lineId === lineId.value));
+const { isOpen, lineId, amount, selectedLine, payload, isPending, submit } = usePoolAssignment({
+  props,
+  getLines: () => props.view.lines,
+  buildPayload: buildPoolAssignPayload,
+});
 
 watch(isOpen, (open) => {
   if (!open) return;
   amount.value = Math.max(props.view.pool?.readyToAssign ?? 0, 0);
   if (!selectedLine.value) lineId.value = null;
 });
-
-const payload = computed(() =>
-  selectedLine.value ? buildPoolAssignPayload({ line: selectedLine.value, amount: amount.value }) : null,
-);
-
-const { isPending, mutate } = useSetAssignment({
-  onSuccess: () => {
-    isOpen.value = false;
-  },
-});
-
-const submit = () => {
-  if (isPending.value || !payload.value || !selectedLine.value) return;
-  mutate({
-    planId: props.planId,
-    periodId: props.view.period.id,
-    lineId: selectedLine.value.lineId,
-    payload: payload.value,
-  });
-};
 </script>
 
 <template>

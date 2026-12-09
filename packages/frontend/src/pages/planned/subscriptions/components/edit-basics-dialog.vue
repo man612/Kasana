@@ -19,13 +19,13 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidateSubscriptionQueries, useResetSubscriptionLogo } from '@/composable/data-queries/subscriptions';
 import { useFormValidation } from '@/composable/form-validator';
 import { useFormatCurrency } from '@/composable/formatters';
-import { helpers, required } from '@/js/helpers/validators';
 import { SUBSCRIPTION_TYPES, TRANSACTION_TYPES } from '@bt/shared/types';
 import { format, parseISO } from 'date-fns';
 import { ArrowDownIcon, ArrowUpIcon, CreditCardIcon, ReceiptIcon, RepeatIcon } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { buildSubscriptionFormRules, formatInstallmentTotal } from '../subscription-form-rules';
 import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
@@ -118,52 +118,20 @@ const selectedTypeOption = computed(() => typeOptions.value.find((opt) => opt.va
 
 const isIncome = computed(() => props.subscription.transactionType === TRANSACTION_TYPES.income);
 
-const installmentTotalLabel = computed(() => {
-  if (!isInstallment.value) return null;
-  const { expectedAmount, maxOccurrences, expectedCurrencyCode } = form.value;
-  if (!expectedAmount || !maxOccurrences || !expectedCurrencyCode) return null;
-  return formatAmountByCurrencyCode(expectedAmount * maxOccurrences, expectedCurrencyCode);
-});
+const installmentTotalLabel = computed(() =>
+  formatInstallmentTotal({
+    isInstallment: isInstallment.value,
+    form: form.value,
+    formatAmountByCurrencyCode,
+  }),
+);
 
-const validationRules = computed(() => ({
-  name: { required },
-  expectedAmount: {
-    requiredForSubscription: helpers.withMessage(
-      t('planned.subscriptions.form.validationSubscriptionRequiresAmount'),
-      (value: number | null, siblings: BasicsForm) => {
-        if (siblings.type !== SUBSCRIPTION_TYPES.subscription) return true;
-        return value !== null && value > 0;
-      },
-    ),
-  },
-  expectedCurrencyCode: {
-    requiredWithAmount: helpers.withMessage(
-      t('planned.subscriptions.form.validationAmountCurrency'),
-      (value: string, siblings: BasicsForm) => {
-        if (siblings.expectedAmount === null || siblings.expectedAmount <= 0) return true;
-        return !!value;
-      },
-    ),
-  },
-  dueDate: {
-    requiredForInstallment: helpers.withMessage(
-      t('planned.subscriptions.form.validationInstallmentRequiresSchedule'),
-      (value: Date | null, siblings: BasicsForm) => {
-        if (siblings.type !== SUBSCRIPTION_TYPES.installment) return true;
-        return value != null;
-      },
-    ),
-  },
-  maxOccurrences: {
-    requiredForInstallment: helpers.withMessage(
-      t('planned.subscriptions.form.validationInstallmentRequiresCount'),
-      (value: number | null, siblings: BasicsForm) => {
-        if (siblings.type !== SUBSCRIPTION_TYPES.installment) return true;
-        return value != null && value > 0;
-      },
-    ),
-  },
-}));
+const validationRules = computed(() => {
+  const { name, expectedAmount, expectedCurrencyCode, installmentDate, maxOccurrences } = buildSubscriptionFormRules({
+    t,
+  });
+  return { name, expectedAmount, expectedCurrencyCode, dueDate: installmentDate, maxOccurrences };
+});
 
 const { isFormValid, isFormValidQuiet, getFieldErrorMessage, touchField } = useFormValidation(
   { form },
