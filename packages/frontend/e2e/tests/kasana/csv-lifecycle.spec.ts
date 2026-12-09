@@ -1,6 +1,15 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
 
-import { completeOnboarding, createAccount, createCategory, extractId, signInViaApi } from '../../helpers/api-client';
+import {
+  API_BASE_URL,
+  BASE_URL,
+  apiGet,
+  completeOnboarding,
+  createAccount,
+  createCategory,
+  extractId,
+  signInViaApi,
+} from '../../helpers/api-client';
 import { loginViaUI } from '../../helpers/auth';
 import { buildTestCredentials, signUpAndVerify } from '../../helpers/test-setup';
 
@@ -314,6 +323,242 @@ test.describe('CSV wizard input lifecycle', () => {
       expect(count('extract-unique-values')).toBe(3);
       expect(count('detect-duplicates')).toBe(4);
       expect(count('execute')).toBe(0);
+    } finally {
+      await api.dispose();
+    }
+  });
+
+  test('resumes an accepted CSV import after losing progress without enqueueing again', async ({
+    page,
+    playwright,
+  }) => {
+    test.setTimeout(120_000);
+    for (const url of [BASE_URL, API_BASE_URL]) {
+      expect(['localhost', '127.0.0.1', '[::1]']).toContain(new URL(url).hostname);
+    }
+    const creds = buildTestCredentials({ prefix: 'csv-resume' });
+    await signUpAndVerify({ creds });
+    const api = await signInViaApi({ playwright, email: creds.email, password: creds.password });
+    try {
+      await completeOnboarding({ request: api, currencyCode: 'IDR' });
+      await createAccount({ request: api, name: 'CSV Unrelated Seed Account', currencyCode: 'IDR', initialBalance: 0 });
+      const categoryId = extractId(
+        await createCategory({ request: api, name: replacement.category, color: '#996633' }),
+      );
+      const listAccounts = async (): Promise<
+        Array<{ id: string; name: string; userId: number; currencyCode: string }>
+      > => {
+        const body = await apiGet({ request: api, path: '/api/v1/accounts' });
+        return body.response;
+      };
+      const listRows = async (
+        accountId?: string,
+      ): Promise<
+        Array<{
+          id: string;
+          accountId: string;
+          categoryId: string;
+          userId: number;
+          currencyCode: string;
+          transactionType: string;
+          amount: number;
+          refAmount: number;
+          note: string;
+        }>
+      > => {
+        const path = '/api/v1/transactions?limit=50' + (accountId ? `&accountIds=${accountId}` : '');
+        const body = await apiGet({ request: api, path });
+        return body.response;
+      };
+      const beforeAccounts = await listAccounts();
+      expect(beforeAccounts.filter((account) => account.name === replacement.account)).toEqual([]);
+      expect(await listRows()).toEqual([]);
+
+      // SSE can already be connected at login. Suppress only the stream in this
+      // isolated browser from the start, so the real CSV worker cannot bypass
+      // the status-loss scenario with a terminal event. API fixture reads are
+      // independent of page routing; the worker and database run normally.
+      let suppressedStreams = 0;
+      await page.clock.install();
+      await page.route(
+        (url) => url.pathname === '/api/v1/sse/events',
+        async (route) => {
+          if (route.request().method() !== 'GET') return route.continue();
+          suppressedStreams++;
+          await route.abort('failed');
+        },
+      );
+      await loginViaUI({ page, email: creds.email, password: creds.password });
+      await page.goto(CSV_ROUTE);
+      await expect(page).toHaveURL(new RegExp(`${CSV_ROUTE}$`));
+      await acceptCsv(page, replacement);
+      await resolveCsv(page, replacement, original);
+      await reviewCsv(page, replacement, categoryId);
+
+      const executePath = CSV_API + 'execute';
+      const statusPrefix = executePath + '/status/';
+      const executePosts: string[] = [];
+      const statusGets: string[] = [];
+      const failedGets: string[] = [];
+      page.on('request', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (request.method() === 'POST' && path === executePath) executePosts.push(path);
+        if (request.method() === 'GET' && path.startsWith(statusPrefix)) statusGets.push(path);
+      });
+      page.on('requestfailed', (request) => {
+        const path = new URL(request.url()).pathname;
+        if (request.method() === 'GET' && path.startsWith(statusPrefix)) failedGets.push(path);
+      });
+
+      // Observe the real acknowledgement; never intercept or replay the POST.
+      // Install the GET route before clicking and resolve its scope from that
+      // acknowledgement, rather than guessing a job ID or racing the first poll.
+      const accepted = csvResponse(page, 'execute').then(async (response) => {
+        expect(response.status()).toBe(200);
+        expectWireInput(response, replacement);
+        expect(response.request().postDataJSON()).toMatchObject({
+          accountMapping: { [replacement.account]: { action: 'create-new', currentBalance: null } },
+          categoryMapping: { [replacement.category]: { action: 'link-existing', categoryId } },
+          tagMapping: {},
+          skipDuplicateIndices: [],
+        });
+        const { jobId } = (await response.json()).response as { jobId: string };
+        expect(jobId).toEqual(expect.any(String));
+        expect(jobId.length).toBeGreaterThan(0);
+        return jobId;
+      });
+      let loseStatus = true;
+      await page.route(
+        (url) => url.pathname.startsWith(statusPrefix),
+        async (route) => {
+          if (route.request().method() !== 'GET') return route.continue();
+          const jobId = await accepted;
+          if (loseStatus && new URL(route.request().url()).pathname === statusPrefix + jobId) {
+            await route.abort('failed');
+          } else {
+            await route.continue();
+          }
+        },
+      );
+      const submit = wizardPage(page).getByRole('button', { name: IMPORT_BUTTON });
+      await submit.click();
+      const jobId = await accepted;
+      const statusPath = statusPrefix + jobId;
+      const done = wizardPage(page).getByRole('button', { name: /^(Done|Selesai)$/ });
+      await expect(done).toHaveAttribute('aria-current', 'step');
+      await expect(submit).toHaveCount(0);
+      expect(executePosts).toEqual([executePath]);
+
+      // Five consecutive failures exhaust the 2s watchdog. Advance one tick at
+      // a time and observe the browser's actual failed request, not a sleep or
+      // a store mutation. A naturally elapsed tick is also a legitimate poll.
+      for (let failure = 1; failure <= 5; failure++) {
+        if (failedGets.length < failure) await page.clock.fastForward(2000);
+        await expect.poll(() => failedGets.length).toBeGreaterThanOrEqual(failure);
+      }
+      const retry = wizardPage(page)
+        .getByRole('alert')
+        .getByRole('button', { name: /^(Try again|Coba lagi)$/ });
+      await expect(retry).toBeVisible();
+      await expect(retry).toBeEnabled();
+      expect(suppressedStreams).toBeGreaterThan(0);
+      expect(failedGets).toEqual(Array(5).fill(statusPath));
+      expect(statusGets).toEqual(failedGets);
+      expect(executePosts).toEqual([executePath]);
+
+      // The accepted job can commit while the browser cannot read its status.
+      // Wait for the real worker using the independent owner session, not a
+      // mocked success or an accelerated server clock. The browser must still
+      // require the user to retry before showing the result.
+      await expect
+        .poll(
+          async () => {
+            const body = await apiGet({ request: api, path: statusPath });
+            return body.response.status;
+          },
+          { timeout: 30_000 },
+        )
+        .toBe('completed');
+      await expect(retry).toBeVisible();
+      expect(statusGets).toEqual(failedGets);
+      expect(executePosts).toEqual([executePath]);
+
+      loseStatus = false;
+      const recovered = page.waitForResponse(
+        (response) => response.request().method() === 'GET' && new URL(response.url()).pathname === statusPath,
+      );
+      await retry.click();
+      await expect(retry).toHaveCount(0);
+      await page.clock.fastForward(2000);
+      const response = await recovered;
+      expect(response.status()).toBe(200);
+      const terminal = (await response.json()).response;
+      expect(terminal).toMatchObject({
+        jobId,
+        status: 'completed',
+        summary: {
+          imported: 3,
+          skipped: 0,
+          skippedUnpriceable: 0,
+          accountsCreated: 1,
+          categoriesCreated: 0,
+          errors: [],
+        },
+      });
+      const { batchId, newTransactionIds } = terminal.summary as { batchId: string; newTransactionIds: string[] };
+      expect(batchId).toEqual(expect.any(String));
+      expect(batchId.length).toBeGreaterThan(0);
+      expect(newTransactionIds).toHaveLength(3);
+      expect(new Set(newTransactionIds).size).toBe(3);
+      await expect(
+        wizardPage(page).getByRole('heading', { name: /^(Import complete!|Impor Selesai!)$/ }),
+      ).toBeVisible();
+      await expect(
+        wizardPage(page).getByText(/^(3 transactions imported successfully|3 transaksi berhasil diimpor)$/),
+      ).toBeVisible();
+      await expect(wizardPage(page).getByText(batchId, { exact: true })).toBeVisible();
+      await expect(done).toHaveAttribute('aria-current', 'step');
+      await expect(page).toHaveURL(new RegExp(`${CSV_ROUTE}$`));
+
+      // The public transaction API returns decimal amounts, not the integer
+      // cents in the CSV review payload. Enumerate the owner's whole fresh
+      // ledger as well as the imported account; a duplicate elsewhere cannot
+      // disappear behind a filter by the returned transaction IDs.
+      const accounts = await listAccounts();
+      const importedAccounts = accounts.filter((account) => account.name === replacement.account);
+      expect(importedAccounts).toHaveLength(1);
+      expect(accounts).toHaveLength(beforeAccounts.length + 1);
+      const account = importedAccounts[0]!;
+      expect(account.currencyCode).toBe('IDR');
+      expect(account.userId).toEqual(expect.any(Number));
+      const rows = await listRows();
+      expect(rows).toHaveLength(3);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ note: 'replacement one', amount: 31_000, refAmount: 31_000 }),
+          expect.objectContaining({ note: 'replacement two', amount: 42_000, refAmount: 42_000 }),
+          expect.objectContaining({ note: 'replacement three', amount: 53_000, refAmount: 53_000 }),
+        ]),
+      );
+      for (const row of rows) {
+        expect(row).toMatchObject({
+          accountId: account.id,
+          categoryId,
+          userId: account.userId,
+          currencyCode: 'IDR',
+          transactionType: 'expense',
+        });
+      }
+      expect(rows.reduce((total, row) => total + row.amount, 0)).toBe(126_000);
+      const ids = rows.map((row) => row.id).sort();
+      expect(ids).toEqual([...newTransactionIds].sort());
+      expect((await listRows(account.id)).map((row) => row.id).sort()).toEqual(ids);
+      expect(statusGets.length).toBeGreaterThan(failedGets.length);
+      expect(statusGets.every((path) => path === statusPath)).toBe(true);
+      expect(failedGets).toEqual(Array(5).fill(statusPath));
+      expect(executePosts).toEqual([executePath]);
+      await expect(retry).toHaveCount(0);
+      await expect(submit).toHaveCount(0);
     } finally {
       await api.dispose();
     }
