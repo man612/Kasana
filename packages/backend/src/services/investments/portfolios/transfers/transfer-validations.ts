@@ -8,8 +8,8 @@ import Currencies from '@models/currencies.model';
 import PortfolioTransfers from '@models/investments/portfolio-transfers.model';
 import Portfolios from '@models/investments/portfolios.model';
 import Transactions from '@models/transactions.model';
-import * as UsersCurrencies from '@models/users-currencies.model';
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
+import { getUserBaseCurrencyCode } from '@services/common/get-user-base-currency-code';
 import { updatePortfolioBalance } from '@services/investments/portfolios/balances';
 import { Big } from 'big.js';
 import { format } from 'date-fns';
@@ -137,15 +137,7 @@ export async function reverseTransferBalanceChanges({
   }
 }
 
-export async function getUserBaseCurrencyCode({ userId }: { userId: number }): Promise<string> {
-  // `getCurrency` claims non-null but `findOne` can actually return `null` (incomplete onboarding).
-  // Mirror calculate-ref-amount: throw a typed ValidationError instead of crashing on destructure.
-  const result = await UsersCurrencies.getCurrency({ userId, isDefaultCurrency: true });
-  if (!result) {
-    throw new ValidationError({ message: t({ key: 'currencies.cannotFindForRefAmount' }) });
-  }
-  return result.currency.code;
-}
+export { getUserBaseCurrencyCode };
 
 export async function computeRefAmount({
   amount,

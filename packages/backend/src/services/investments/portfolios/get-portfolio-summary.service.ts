@@ -1,3 +1,4 @@
+import type { PortfolioSummaryModel } from '@bt/shared/types/investments/portfolio-summary.model';
 import { Money } from '@common/types/money';
 import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { t } from '@i18n/index';
@@ -17,23 +18,8 @@ interface GetPortfolioSummaryParams {
   date?: Date;
 }
 
-interface PortfolioSummaryResult {
-  portfolioId: string;
-  portfolioName: string;
+interface PortfolioSummaryResult extends PortfolioSummaryModel {
   unpricedHoldingsCount: number;
-  totalCurrentValue: string;
-  totalCostBasis: string;
-  unrealizedGainValue: string;
-  unrealizedGainPercent: string;
-  realizedGainValue: string;
-  realizedGainPercent: string;
-  currencyCode: string; // Portfolio's displayCurrencyCode, or user's base currency when unset
-  totalCashInBaseCurrency: string;
-  availableCashInBaseCurrency: string;
-  totalPortfolioValue: string; // Holdings value + cash
-  baseCurrencyCode: string; // User's base currency, regardless of display currency
-  // Holdings value + cash in the user's base currency; equals totalPortfolioValue when no display currency is set
-  totalPortfolioValueInBaseCurrency: string;
 }
 
 /**
