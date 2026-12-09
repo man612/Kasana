@@ -23,6 +23,7 @@ import { useAiAllowance } from '@/composable/use-ai-allowance';
 import { useIsAiUsageExitPage } from '@/composable/use-close-dialog-when';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
+import { extractApiErrorMessage, isHandledByApiClient } from '@/js/errors';
 import { formatUIAmount } from '@/js/helpers';
 import { trackAnalyticsEvent } from '@/lib/posthog';
 import { captureException } from '@/lib/sentry';
@@ -46,13 +47,21 @@ import {
   type TransactionModel,
 } from '@bt/shared/types';
 import { LoaderCircleIcon, PaperclipIcon, PencilIcon, PlusIcon, ReceiptTextIcon, SearchIcon } from '@lucide/vue';
+import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { parseISO } from 'date-fns';
 import { storeToRefs } from 'pinia';
-import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import InvoiceDetailsForm from './invoice-details-form.vue';
 import InvoiceDirectionToggle from './invoice-direction-toggle.vue';
+import {
+  type InvoiceWork,
+  bindInvoiceCreation,
+  createInvoiceReadback,
+  createInvoiceSession,
+  runInvoiceRead,
+} from './invoice-session';
 import { buildInvoiceTransactionPatch } from './invoice-transaction-patch';
 import { buildInvoiceTransactionPrefill } from './invoice-transaction-prefill';
 
@@ -70,6 +79,7 @@ const editSession = ref<InstanceType<typeof ManageTransactionDialogContent> | nu
 const open = defineModel<boolean>('open', { default: false });
 
 const { t } = useI18n();
+const queryClient = useQueryClient();
 const { format } = useDateLocale();
 const { addNotification, addErrorNotification, addWarningNotification, removeNotification } = useNotificationCenter();
 const isMobile = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
@@ -94,7 +104,19 @@ const isPaywalled = computed(() => isAttachmentsGated.value || (isTrialSpent.val
 const ACCEPT_ATTRIBUTE = ATTACHMENT_MIME_TYPES.join(',');
 
 const file = ref<File | null>(null);
-const isCompressing = ref(false);
+const busy = ref<InvoiceWork | null>(null);
+let receiptActive = open.value;
+const session = createInvoiceSession({
+  isOpen: () => receiptActive && open.value,
+  onBusyChange: (work) => (busy.value = work),
+});
+const readback = createInvoiceReadback();
+const isLinking = computed(() => busy.value === 'link');
+const isRematching = computed(() => busy.value === 'rematch');
+onScopeDispose(() => {
+  session.dispose();
+  readback.dispose();
+});
 const transactionType = ref(TRANSACTION_TYPES.expense);
 const result = ref<InvoiceMatchResult | null>(null);
 const selectedId = ref<RecordId | null>(null);
@@ -102,29 +124,64 @@ const pendingTransaction = ref<TransactionModel | null>(null);
 const isPickerOpen = ref(false);
 const isEditing = ref(false);
 const reviewedTransaction = ref<TransactionModel | null>(null);
-const createPrefill = ref<TransactionPrefill | null>(null);
+type CreatedEvent = { transaction: TransactionModel | undefined; attachmentsFailed: boolean };
+type CreateIntent = {
+  key: number;
+  prefill: TransactionPrefill;
+  attachments: File[];
+  created: (event: CreatedEvent) => void;
+  close: () => void;
+};
+const createIntent = shallowRef<CreateIntent | null>(null);
+let createKey = 0;
 
-const matchMutation = useInvalidatingMutation({
-  mutationFn: matchInvoice,
-  invalidateKeys: [],
-  invalidateOnSettleKeys: [VUE_QUERY_CACHE_KEYS.aiFeaturesStatus],
-  errorKey: 'dialogs.attachInvoice.errors.match',
-  persistentErrorId: MATCH_ERROR_TOAST_ID,
+// Read failures belong to the initiating receipt. Keep the same API message,
+// localized fallback and persistent match toast as useInvalidatingMutation.
+const notifyReadError = ({
+  error,
+  errorKey,
+  persistentId,
+}: {
+  error: unknown;
+  errorKey: string;
+  persistentId?: string;
+}) => {
+  if (isHandledByApiClient({ error })) return;
+  const text = extractApiErrorMessage(error) || t(errorKey);
+  if (persistentId) addNotification({ id: persistentId, text, type: NotificationType.error, persistent: true });
+  else addNotification({ text, type: NotificationType.error });
+};
+
+const matchMutation = useMutation({
+  mutationFn: ({
+    file: submittedFile,
+    transactionType: direction,
+    current,
+  }: Parameters<typeof matchInvoice>[0] & { current: () => boolean }) =>
+    runInvoiceRead({
+      current,
+      request: () => matchInvoice({ file: submittedFile, transactionType: direction }),
+      failure: (error) =>
+        notifyReadError({ error, errorKey: 'dialogs.attachInvoice.errors.match', persistentId: MATCH_ERROR_TOAST_ID }),
+    }),
+  // A dispatched attempt can consume AI usage even if its receipt is no longer open.
+  onSettled: () => queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }),
 });
 
 const linkMutation = useInvalidatingMutation({
-  mutationFn: async ({ transaction }: { transaction: TransactionModel }) => {
-    if (!file.value || !result.value) {
-      const error = new Error('No invoice to attach');
-      captureException({ error, context: { scope: 'attach-invoice:link' } });
-      throw error;
-    }
-
-    // Read up front: closing the dialog mid-upload resets `result`.
-    const { invoice } = result.value;
+  mutationFn: async ({
+    file: submittedFile,
+    invoice,
+    transaction,
+  }: {
+    file: File;
+    invoice: ExtractedInvoice;
+    transaction: TransactionModel;
+  }) => {
+    // Use the accepted confirmation payload, never mutable refs after mutation scheduling.
     await uploadTransactionAttachment({
       transactionId: transaction.id,
-      file: file.value,
+      file: submittedFile,
     });
 
     const patch = buildInvoiceTransactionPatch({ invoice, transaction });
@@ -146,21 +203,21 @@ const showResult = ({ matched }: { matched: InvoiceMatchResult }) => {
   isEditing.value = false;
 };
 
-const rematchMutation = useInvalidatingMutation({
-  mutationFn: rematchInvoice,
-  invalidateKeys: [],
-  errorKey: 'dialogs.attachInvoice.errors.rematch',
+const rematchMutation = useMutation({
+  mutationFn: ({ invoice, current }: Parameters<typeof rematchInvoice>[0] & { current: () => boolean }) =>
+    runInvoiceRead({
+      current,
+      request: () => rematchInvoice({ invoice }),
+      failure: (error) => notifyReadError({ error, errorKey: 'dialogs.attachInvoice.errors.rematch' }),
+    }),
 });
 
-const searchAgain = async ({ invoice }: { invoice: ExtractedInvoice }) => {
-  try {
-    const matched = await rematchMutation.mutateAsync({ invoice });
-    // Closing the dialog resets the state, so a late result must not repopulate it.
-    if (!open.value) return;
-    showResult({ matched });
-  } catch {
-    // The mutation already surfaced the server message.
-  }
+const searchAgain = ({ invoice }: { invoice: ExtractedInvoice }) => {
+  if (!result.value || !isEditing.value) return;
+  return session.rematch({
+    request: (current) => rematchMutation.mutateAsync({ invoice, current }),
+    success: (matched) => showResult({ matched }),
+  });
 };
 
 const reset = () => {
@@ -169,58 +226,83 @@ const reset = () => {
   result.value = null;
   selectedId.value = null;
   pendingTransaction.value = null;
-  createPrefill.value = null;
+  isPickerOpen.value = false;
+  createIntent.value = null;
   isEditing.value = false;
 };
 
-watch(open, (isOpen) => {
-  if (isOpen)
-    trackAnalyticsEvent({
-      event: 'ai_feature_used',
-      properties: { feature: 'invoice_matching' },
-    });
-  else reset();
-});
-
-const analyze = async ({ selected }: { selected: File | null }) => {
-  if (!selected) return;
-
-  removeNotification(MATCH_ERROR_TOAST_ID);
-
-  isCompressing.value = true;
-  // A failed compression still sends the original.
-  const [prepared = selected] = await compressImages({
-    files: [selected],
-  }).catch((error) => {
-    captureException({ error, context: { scope: 'attach-invoice:compress' } });
-    return [selected];
-  });
-  isCompressing.value = false;
-  // Closing the dialog resets the state, so a late result must not repopulate it.
-  if (!open.value) return;
-  file.value = prepared;
-
-  const onTrial = triesLeft.value !== null;
-  try {
-    const matched = await matchMutation.mutateAsync({ file: prepared, transactionType: transactionType.value });
-    if (!open.value) return;
-    showResult({ matched });
-  } catch {
-    // The mutation already surfaced the server message.
-    file.value = null;
-    return;
+// A controlled model can update its prop on the next render. Revoke the
+// current work synchronously when the child requests dismissal.
+const setReceiptOpen = (isOpen: boolean) => {
+  if (!isOpen) {
+    receiptActive = false;
+    session.invalidate();
+    reset();
   }
+  open.value = isOpen;
+};
 
-  // Only refreshes the tries-left counter, so a failure must not undo the match.
-  if (onTrial)
-    await userStore
-      .loadUser()
-      .catch((error) => captureException({ error, context: { scope: 'attach-invoice:tries-refresh' } }));
+watch(
+  open,
+  (isOpen) => {
+    receiptActive = isOpen;
+    session.invalidate();
+    if (isOpen) {
+      readback.invalidate();
+      trackAnalyticsEvent({
+        event: 'ai_feature_used',
+        properties: { feature: 'invoice_matching' },
+      });
+    } else reset();
+  },
+  { flush: 'sync' },
+);
+
+// Serialize successful trial refreshes so an older response cannot overwrite a newer counter.
+let trialRefresh = Promise.resolve();
+const analyze = ({ selected }: { selected: File | null }) => {
+  if (!selected || result.value) return;
+  const direction = transactionType.value;
+  let onTrial = false;
+  let trialUserId: NonNullable<typeof userStore.user>['id'] | undefined;
+  return session.analyze({
+    start: () => {
+      removeNotification(MATCH_ERROR_TOAST_ID);
+      file.value = null;
+    },
+    prepare: async () => {
+      // A failed compression still sends the original.
+      const [prepared = selected] = await compressImages({ files: [selected] }).catch((error) => {
+        captureException({ error, context: { scope: 'attach-invoice:compress' } });
+        return [selected];
+      });
+      return prepared;
+    },
+    prepared: (prepared) => (file.value = prepared),
+    match: (prepared, current) => {
+      onTrial = triesLeft.value !== null;
+      trialUserId = userStore.user?.id;
+      return matchMutation.mutateAsync({ file: prepared, transactionType: direction, current });
+    },
+    success: (matched) => showResult({ matched }),
+    failure: () => (file.value = null),
+    accepted: async () => {
+      if (!onTrial) return;
+      trialRefresh = trialRefresh
+        .then(() => {
+          if (userStore.user?.id === trialUserId) return userStore.loadUser();
+        })
+        .catch((error) => {
+          captureException({ error, context: { scope: 'attach-invoice:tries-refresh' } });
+        });
+      await trialRefresh;
+    },
+  });
 };
 
 const progressText = computed(() => {
-  if (isCompressing.value || matchMutation.isPending.value) return t('dialogs.attachInvoice.analyzing');
-  if (linkMutation.isPending.value) return t('dialogs.attachInvoice.attaching');
+  if (busy.value === 'analyze') return t('dialogs.attachInvoice.analyzing');
+  if (isLinking.value) return t('dialogs.attachInvoice.attaching');
   return '';
 });
 
@@ -320,29 +402,62 @@ const signalChips = ({ candidate }: { candidate: InvoiceMatchCandidate }): { lab
 };
 
 // Refetched so the dialog shows the fields the invoice just filled in.
-const reviewTransaction = async ({ transaction }: { transaction: TransactionModel }) => {
-  try {
-    reviewedTransaction.value = await loadTransactionById({ id: transaction.id });
-  } catch (error) {
-    captureException({ error, context: { scope: 'attach-invoice:open-transaction' } });
-    addErrorNotification(t('dialogs.attachInvoice.errors.openTransaction'));
-  }
-};
-
-const startCreate = () => {
-  if (!result.value) return;
-  const accounts = txTargetableSourceAccountsActiveFirst.value;
-  createPrefill.value = buildInvoiceTransactionPrefill({
-    invoice: result.value.invoice,
-    accounts,
-    defaultAccount: resolveDefaultAccount({ accounts }),
-    convert,
-    currencies: systemCurrencies.value,
+const reviewTransaction = ({ transaction }: { transaction: TransactionModel }) => {
+  if (createIntent.value) return;
+  return readback.load({
+    request: () => loadTransactionById({ id: transaction.id }),
+    success: (loaded) => (reviewedTransaction.value = loaded),
+    failure: (error) => {
+      captureException({ error, context: { scope: 'attach-invoice:open-transaction' } });
+      addErrorNotification(t('dialogs.attachInvoice.errors.openTransaction'));
+    },
   });
 };
 
-const notifyLinked = ({ transaction, text }: { transaction: TransactionModel; text: string }) => {
-  open.value = false;
+const startCreate = () => {
+  if (
+    !receiptActive ||
+    !open.value ||
+    !result.value ||
+    !file.value ||
+    busy.value ||
+    createIntent.value ||
+    reviewedTransaction.value
+  )
+    return;
+  readback.invalidate();
+  const current = session.capture();
+  const accounts = txTargetableSourceAccountsActiveFirst.value;
+  const intent: CreateIntent = {
+    key: ++createKey,
+    prefill: buildInvoiceTransactionPrefill({
+      invoice: result.value.invoice,
+      accounts,
+      defaultAccount: resolveDefaultAccount({ accounts }),
+      convert,
+      currencies: systemCurrencies.value,
+    }),
+    attachments: [file.value],
+    ...bindInvoiceCreation<CreatedEvent>({
+      current,
+      isActive: () => createIntent.value === intent,
+      completed: (event, closeReceipt) => onTransactionCreated({ ...event, closeReceipt }),
+      close: closeTransactionModal,
+    }),
+  };
+  createIntent.value = intent;
+};
+
+const notifyLinked = ({
+  transaction,
+  text,
+  closeReceipt,
+}: {
+  transaction: TransactionModel;
+  text: string;
+  closeReceipt: boolean;
+}) => {
+  if (closeReceipt) setReceiptOpen(false);
   addNotification({
     id: LINKED_TOAST_ID,
     text,
@@ -355,30 +470,34 @@ const notifyLinked = ({ transaction, text }: { transaction: TransactionModel; te
   });
 };
 
-const link = async ({ transaction }: { transaction: TransactionModel }) => {
-  try {
-    await linkMutation.mutateAsync({ transaction });
-    trackAnalyticsEvent({ event: 'invoice_attached', properties: { method: 'link' } });
-    notifyLinked({ transaction, text: t('dialogs.attachInvoice.linked') });
-  } catch {
-    // The mutation already surfaced the server message.
-  }
+const link = ({ transaction }: { transaction: TransactionModel }) => {
+  if (!file.value || !result.value) return;
+  return session.link({
+    intent: { file: file.value, invoice: { ...result.value.invoice }, transaction: { ...transaction } },
+    commit: (intent) => linkMutation.mutateAsync(intent),
+    success: (current, intent) => {
+      trackAnalyticsEvent({ event: 'invoice_attached', properties: { method: 'link' } });
+      notifyLinked({
+        transaction: intent.transaction,
+        text: t('dialogs.attachInvoice.linked'),
+        closeReceipt: current(),
+      });
+    },
+  });
 };
 
 const onTransactionCreated = ({
   transaction,
   attachmentsFailed,
-}: {
-  transaction: TransactionModel | undefined;
-  attachmentsFailed: boolean;
-}) => {
+  closeReceipt,
+}: CreatedEvent & { closeReceipt: boolean }) => {
   // A transfer answers with no row and a failed upload leaves the row bare; either way the dialog
   // stays open for the user to pick the transaction and attach it.
   if (!transaction || attachmentsFailed) {
     return addWarningNotification(t('dialogs.attachInvoice.errors.createdNotAttached'));
   }
   trackAnalyticsEvent({ event: 'invoice_attached', properties: { method: 'create' } });
-  notifyLinked({ transaction, text: t('dialogs.attachInvoice.created') });
+  notifyLinked({ transaction, text: t('dialogs.attachInvoice.created'), closeReceipt });
 };
 
 const confirmLink = () => {
@@ -388,13 +507,19 @@ const confirmLink = () => {
 };
 
 const closeTransactionModal = () => {
+  readback.invalidate();
   reviewedTransaction.value = null;
-  createPrefill.value = null;
+  createIntent.value = null;
 };
 </script>
 
 <template>
-  <ResponsiveDialog v-model:open="open" :close-when="isExitPage" dialog-content-class="sm:max-w-xl">
+  <ResponsiveDialog
+    :open="open"
+    :close-when="isExitPage"
+    dialog-content-class="sm:max-w-xl"
+    @update:open="setReceiptOpen"
+  >
     <template #title>
       {{ candidatesCount ? $t('dialogs.attachInvoice.resultsTitle') : $t('dialogs.attachInvoice.title') }}
     </template>
@@ -443,7 +568,7 @@ const closeTransactionModal = () => {
         <InvoiceDetailsForm
           v-else-if="isEditing"
           :invoice="result.invoice"
-          :loading="rematchMutation.isPending.value"
+          :loading="isRematching"
           @submit="(invoice: ExtractedInvoice) => searchAgain({ invoice })"
           @cancel="isEditing = false"
         />
@@ -465,7 +590,7 @@ const closeTransactionModal = () => {
                 variant="ghost-primary"
                 size="sm"
                 class="shrink-0"
-                :disabled="linkMutation.isPending.value"
+                :disabled="isLinking"
                 @click="isEditing = true"
               >
                 <PencilIcon class="size-3.5" />
@@ -517,7 +642,7 @@ const closeTransactionModal = () => {
                   candidate.transaction.id === selectedId
                     ? 'border-primary bg-primary/10'
                     : 'hover:bg-muted/50 cursor-pointer',
-                  linkMutation.isPending.value && 'pointer-events-none opacity-60',
+                  isLinking && 'pointer-events-none opacity-60',
                 )
               "
               @click="selectedId = candidate.transaction.id"
@@ -569,16 +694,11 @@ const closeTransactionModal = () => {
               }}
             </p>
             <div class="mt-2 flex flex-wrap justify-center gap-2">
-              <Button
-                type="button"
-                variant="soft-primary"
-                :disabled="linkMutation.isPending.value"
-                @click="isPickerOpen = true"
-              >
+              <Button type="button" variant="soft-primary" :disabled="isLinking" @click="isPickerOpen = true">
                 <SearchIcon class="size-4" />
                 {{ $t('dialogs.attachInvoice.searchManually') }}
               </Button>
-              <Button type="button" :disabled="linkMutation.isPending.value" @click="startCreate">
+              <Button type="button" :disabled="isLinking" @click="startCreate">
                 <PlusIcon class="size-4" />
                 {{ $t('dialogs.attachInvoice.createTransaction') }}
               </Button>
@@ -593,20 +713,20 @@ const closeTransactionModal = () => {
         type="button"
         variant="ghost-primary"
         class="sm:mr-auto"
-        :disabled="linkMutation.isPending.value"
+        :disabled="isLinking"
         @click="isPickerOpen = true"
       >
         <SearchIcon class="size-4" />
         {{ $t('dialogs.attachInvoice.searchManually') }}
       </Button>
-      <Button type="button" variant="ghost-primary" :disabled="linkMutation.isPending.value" @click="startCreate">
+      <Button type="button" variant="ghost-primary" :disabled="isLinking" @click="startCreate">
         <PlusIcon class="size-4" />
         {{ $t('dialogs.attachInvoice.createTransaction') }}
       </Button>
       <Button
         type="button"
-        :disabled="!selectedCandidate || linkMutation.isPending.value"
-        :loading="linkMutation.isPending.value"
+        :disabled="!selectedCandidate || isLinking"
+        :loading="isLinking"
         @click="pendingTransaction = selectedCandidate?.transaction ?? null"
       >
         {{ $t('dialogs.attachInvoice.link') }}
@@ -617,7 +737,7 @@ const closeTransactionModal = () => {
   <PickTransactionDialog
     v-model:open="isPickerOpen"
     :transaction-type="result?.invoice.transactionType ?? transactionType"
-    @select="pendingTransaction = $event"
+    @select="open && isPickerOpen && result && !busy && (pendingTransaction = $event)"
   />
 
   <ResponsiveAlertDialog
@@ -654,8 +774,8 @@ const closeTransactionModal = () => {
     v-slot="{ requestClose, transaction, committed, finish, deleted }"
     :session="editSession"
     :transaction="reviewedTransaction ?? undefined"
-    :creation="Boolean(createPrefill)"
-    :open="!!reviewedTransaction || !!createPrefill"
+    :creation="Boolean(createIntent)"
+    :open="!!reviewedTransaction || !!createIntent"
     :mobile="isMobile"
     @update:open="(value: boolean) => !value && closeTransactionModal()"
   >
@@ -669,13 +789,13 @@ const closeTransactionModal = () => {
       @close-modal="finish"
     />
     <ManageTransactionDialogContent
-      v-else-if="createPrefill"
+      v-else-if="createIntent"
+      :key="createIntent.key"
       ref="editSession"
       @request-close="requestClose"
-      :prefill="createPrefill"
-      :initial-attachments="file ? [file] : []"
-      @created="onTransactionCreated"
-      @close-modal="closeTransactionModal"
+      :prefill="createIntent.prefill"
+      :initial-attachments="createIntent.attachments"
+      v-on="{ created: createIntent.created, 'close-modal': createIntent.close }"
     />
   </TransactionDetailsModal>
 </template>
