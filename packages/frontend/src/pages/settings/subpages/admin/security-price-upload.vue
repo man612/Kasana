@@ -12,11 +12,12 @@ import type { SecuritySearchResult } from '@bt/shared/types/investments';
 import { useQuery } from '@tanstack/vue-query';
 import { format, parse } from 'date-fns';
 import { InfoIcon } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { ExistingPrice } from './composables/use-price-comparison';
 import type { PreviewRow } from './composables/use-price-comparison';
+import { usePriceUploadSubmission } from './composables/use-price-upload-submission';
 import DataPreviewTable from './data-preview-table.vue';
 import FieldMapper from './field-mapper.vue';
 import FileUpload from './file-upload.vue';
@@ -54,20 +55,21 @@ function selectSecurity(searchResult: SecuritySearchResult) {
 }
 
 const securityPriceUploadInfo = useQuery({
-  queryKey: ['security-price-upload-info', selectedSecurity],
-  queryFn: () => getPriceUploadInfo(selectedSecurity.value!.currencyCode),
-  enabled: () => !!selectedSecurity.value,
+  queryKey: computed(() => ['security-price-upload-info', selectedSecurity.value?.currencyCode] as const),
+  queryFn: ({ queryKey: [, currency] }) => getPriceUploadInfo(currency!),
+  enabled: () => !!selectedSecurity.value?.currencyCode,
 });
 
 watch(securityPriceUploadInfo.error, (error: unknown) => {
+  if (!error || !selectedSecurity.value) return;
+
   addNotification({
     text: t('settings.admin.priceUpload.notifications.dateInfoLoadFailed', {
       error: error instanceof Error ? error.message : 'Unknown error',
     }),
     type: NotificationType.error,
   });
-  currentStep.value = 'select';
-  selectedSecurity.value = null;
+  reset();
 });
 
 // Step 3: File Upload
@@ -114,8 +116,6 @@ function handleMappingChanged(mapping: Record<string, string>, fmt: string) {
   const requiredFields = ['price', 'date'];
   isMappingComplete.value = requiredFields.every((field) => mapping[field]);
 }
-
-watch(selectedSecurity, (v) => console.log('selectedSecurity', v));
 
 async function proceedToPreview() {
   const success = transformData();
@@ -283,58 +283,58 @@ function proceedToOptions() {
 }
 
 // Step 7: Submit
-const isUploading = ref(false);
+const upload = usePriceUploadSubmission(bulkUploadPrices);
+const isUploading = upload.pending;
 const uploadResult = ref<{ inserted: number; duplicates: number; filtered: number } | null>(null);
 
 async function submitUpload() {
-  if (!selectedSecurity.value || previewData.value.length === 0) return;
+  if (currentStep.value !== 'options' || !selectedSecurity.value || previewData.value.length === 0) return;
 
-  isUploading.value = true;
-  try {
-    const payload = {
-      searchResult: selectedSecurity.value,
-      prices: previewData.value.map((row) => ({
-        price: row.price,
-        date: row.date,
-        currency: row.currency,
-      })),
-      autoFilter: autoFilter.value,
-      override: override.value,
-    };
+  const payload = {
+    searchResult: selectedSecurity.value,
+    prices: previewData.value.map((row) => ({
+      price: row.price,
+      date: row.date,
+      currency: row.currency,
+    })),
+    autoFilter: autoFilter.value,
+    override: override.value,
+  };
 
-    const result = await bulkUploadPrices(payload);
-    uploadResult.value = result.summary;
-
-    // Update date info with new dates
-    if (result.newOldestDate && result.newNewestDate) {
-      securityPriceUploadInfo.data.value = {
-        ...securityPriceUploadInfo.data.value!,
-        oldestDate: result.newOldestDate,
-        newestDate: result.newNewestDate,
-      };
-    }
-
-    currentStep.value = 'result';
-    addNotification({
-      text: t('settings.admin.priceUpload.notifications.uploadSuccess', {
-        count: result.summary.inserted,
-      }),
-      type: NotificationType.success,
-    });
-  } catch (error) {
-    addNotification({
-      text: t('settings.admin.priceUpload.notifications.uploadFailed', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-      }),
-      type: NotificationType.error,
-    });
-  } finally {
-    isUploading.value = false;
-  }
+  await upload.submit(payload, {
+    success: (result) => {
+      uploadResult.value = result.summary;
+      // Result dates are the stored price range, not the available FX range.
+      currentStep.value = 'result';
+      addNotification({
+        text: t('settings.admin.priceUpload.notifications.uploadSuccess', {
+          count: result.summary.inserted,
+        }),
+        type: NotificationType.success,
+      });
+    },
+    failure: (error) => {
+      addNotification({
+        text: t('settings.admin.priceUpload.notifications.uploadFailed', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+        }),
+        type: NotificationType.error,
+      });
+    },
+  });
 }
+
+onBeforeUnmount(() => {
+  upload.invalidate();
+  if (debounceTimer) clearTimeout(debounceTimer);
+});
 
 // Reset
 function reset() {
+  upload.invalidate();
+  if (debounceTimer) clearTimeout(debounceTimer);
+  searchTerm.value = '';
+  debounced.value = '';
   selectedSecurity.value = null;
   fileData.value = null;
   fileName.value = '';
@@ -428,7 +428,7 @@ if (!isAdmin.value) {
             {{ $t('settings.admin.priceUpload.dateRangeInfo.loading') }}
           </div>
           <div
-            v-else-if="securityPriceUploadInfo.data"
+            v-else-if="securityPriceUploadInfo.data.value"
             class="bg-muted/30 border-border flex items-start justify-between rounded border p-3 text-xs"
           >
             <div>
@@ -549,7 +549,7 @@ if (!isAdmin.value) {
             </label>
 
             <div class="mt-6 flex justify-end gap-2">
-              <Button variant="outline" @click="currentStep = 'preview'">{{
+              <Button variant="outline" :disabled="isUploading" @click="currentStep = 'preview'">{{
                 $t('settings.admin.priceUpload.options.backButton')
               }}</Button>
               <Button :disabled="isUploading" @click="submitUpload">
