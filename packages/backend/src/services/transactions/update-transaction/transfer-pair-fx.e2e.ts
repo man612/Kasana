@@ -1,4 +1,5 @@
 import {
+  type RecordId,
   RESOURCE_TYPES,
   SHARE_PERMISSIONS,
   TRANSACTIONS_WRITE_SCOPES,
@@ -40,17 +41,44 @@ const balanceSnapshot = async (accountId: string) => {
   };
 };
 
+const createLeg = async (payload: Parameters<typeof helpers.buildTransactionPayload>[0]) => {
+  const response = await helpers.makeRequest<[{ id: RecordId }]>({
+    method: 'post',
+    url: '/transactions',
+    payload: helpers.buildTransactionPayload({ ...payload, note: 'Original note' }),
+  });
+  if (response.statusCode !== 200) {
+    throw new Error(`Synthetic leg creation failed: HTTP ${response.statusCode} (${response.body.code})`);
+  }
+  expect(response.body.status).toBe('success');
+  expect(response.body.response).toHaveLength(1);
+  return response.body.response[0]!;
+};
+
 describe('Paired transfer reference currency on metadata edits', () => {
   it('preserves both reference currencies from either leg and rejects inaccessible opposite writes', async () => {
     const idr = await helpers.provisionSecondUserWithBaseCurrency({ currencyCode: 'IDR' });
     const usd = await helpers.provisionSecondUserWithBaseCurrency({ currencyCode: 'USD' });
-    const destination = await helpers.asUser({
+    const { destination, credit } = await helpers.asUser({
       cookies: usd.cookies,
-      fn: () =>
-        helpers.createAccount({
+      fn: async () => {
+        const account = await helpers.createAccount({
           payload: helpers.buildAccountPayload({ currencyCode: 'USD', initialBalance: 20 }),
           raw: true,
-        }),
+        });
+        const category = await helpers.addCustomCategory({
+          name: 'USD transfer category',
+          color: '#00FF00',
+          raw: true,
+        });
+        const leg = await createLeg({
+          accountId: account.id,
+          categoryId: category.id,
+          amount: 10,
+          transactionType: TRANSACTION_TYPES.income,
+        });
+        return { destination: account, credit: leg };
+      },
     });
     const invitation = await helpers.asUser({
       cookies: usd.cookies,
@@ -64,11 +92,12 @@ describe('Paired transfer reference currency on metadata edits', () => {
           raw: true,
         }),
     });
-    const { source, debit, credit } = await helpers.asUser({
+    const { source, debit } = await helpers.asUser({
       cookies: idr.cookies,
       fn: async () => {
-        await helpers.acceptShareInvitation({ token: invitation.token, raw: true });
-        // The reverse-leg edit must not depend on a live or historical market rate.
+        const accepted = await helpers.acceptShareInvitation({ token: invitation.token, raw: false });
+        expect(accepted.statusCode).toBe(200);
+        // An authorized reverse-leg edit must not need external FX rates.
         await helpers.addUserCurrenciesWithRates({
           currencies: [{ currencyCode: 'USD', exchangeRate: 16500, liveRateUpdate: false }],
           raw: true,
@@ -82,20 +111,17 @@ describe('Paired transfer reference currency on metadata edits', () => {
           color: '#00FF00',
           raw: true,
         });
-        const [outgoing, incoming] = await helpers.createTransaction({
-          payload: helpers.buildTransactionPayload({
-            accountId: senderAccount.id,
-            categoryId: category.id,
-            amount: 165000,
-            destinationAmount: 10,
-            destinationAccountId: destination.id,
-            transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
-            transactionType: TRANSACTION_TYPES.expense,
-            note: 'Original note',
-          }),
-          raw: true,
+        const outgoing = await createLeg({
+          accountId: senderAccount.id,
+          categoryId: category.id,
+          amount: 165000,
+          transactionType: TRANSACTION_TYPES.expense,
         });
-        return { source: senderAccount, debit: outgoing, credit: incoming! };
+        // Build the existing pair through the authorized public link path. Do not
+        // couple this edit/rollback regression to cross-owner pair creation.
+        const linked = await helpers.linkTransactions({ payload: { ids: [[outgoing.id, credit.id]] } });
+        expect(linked.statusCode).toBe(200);
+        return { source: senderAccount, debit: outgoing };
       },
     });
     const ids = [debit.id, credit.id];
