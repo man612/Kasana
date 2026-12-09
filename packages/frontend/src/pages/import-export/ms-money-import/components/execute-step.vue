@@ -43,14 +43,12 @@
 
 <script setup lang="ts">
 import { Callout } from '@/components/lib/ui/callout';
+import { importProgressPercent } from '@/pages/import-export/utils/import-progress-percent';
 import { useImportMsMoneyStore } from '@/stores/import-ms-money';
 import type { MsMoneyImportJobStatus } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-
-/** Shown before the worker reports a total, so the bar visibly starts moving. */
-const KICKOFF_PROGRESS_PERCENT = 5;
 
 const STATUS_LABEL_KEYS: Record<MsMoneyImportJobStatus, string> = {
   queued: 'pages.importExport.msMoneyImport.execute.statusQueued',
@@ -63,13 +61,7 @@ const { t } = useI18n();
 const store = useImportMsMoneyStore();
 const { progress, executeError } = storeToRefs(store);
 
-const progressPercent = computed(() => {
-  if (!progress.value) return 0;
-  if (!progress.value.totalCount) {
-    return progress.value.status === 'completed' ? 100 : KICKOFF_PROGRESS_PERCENT;
-  }
-  return Math.min(100, Math.round((progress.value.processedCount / progress.value.totalCount) * 100));
-});
+const progressPercent = computed(() => importProgressPercent(progress.value));
 
 const statusLabel = computed(() => (progress.value ? t(STATUS_LABEL_KEYS[progress.value.status]) : ''));
 </script>

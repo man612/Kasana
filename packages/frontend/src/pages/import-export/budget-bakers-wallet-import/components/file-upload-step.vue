@@ -49,6 +49,7 @@
 import { MultiFileDropzone } from '@/components/common/dropzone';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Callout } from '@/components/lib/ui/callout';
+import { mergeCsvErrorMessage } from '@/pages/import-export/utils/merge-csv-error-message';
 import { MergeCsvError } from '@/pages/import-export/utils/merge-csv-files';
 import { useImportBudgetBakersWalletStore } from '@/stores/import-budget-bakers-wallet';
 import { BUDGET_BAKERS_WALLET_MAX_ROWS } from '@bt/shared/types';
@@ -73,35 +74,6 @@ function validateFile({ name }: File): string | null {
   return null;
 }
 
-/** Maps a merge failure code to a localized, file-named message for the Callout. */
-function mergeErrorMessage(err: MergeCsvError): string {
-  const file = err.fileName ?? '';
-  const prefix = 'pages.importExport.budgetBakersWalletImport.fileUpload.errors.merge';
-  switch (err.code) {
-    case 'EMPTY_SELECTION':
-      return t(`${prefix}.emptySelection`);
-    case 'FILE_READ_FAILED':
-      return t(`${prefix}.fileReadFailed`, { file });
-    case 'FILE_EMPTY':
-      return t(`${prefix}.fileEmpty`, { file });
-    case 'FILE_NO_DATA_ROWS':
-      return t(`${prefix}.fileNoDataRows`, { file });
-    case 'HEADER_MISMATCH':
-      return t(`${prefix}.headerMismatch`, { file });
-    case 'FORBIDDEN_HEADER':
-      return t(`${prefix}.forbiddenHeader`, { file });
-    case 'TOO_MANY_ROWS':
-      return t(`${prefix}.tooManyRows`, { max: err.meta?.max ?? BUDGET_BAKERS_WALLET_MAX_ROWS });
-    case 'PARSE_ERROR':
-      return t(`${prefix}.parseError`, { file });
-    default:
-      // Exhaustiveness guard: a new MergeCsvErrorCode without a case above fails to
-      // compile here rather than silently degrading to the generic message.
-      err.code satisfies never;
-      return t('pages.importExport.budgetBakersWalletImport.fileUpload.errors.parseFailed');
-  }
-}
-
 /** Merge + parse the selection on demand; the store advances to resolve on success. */
 async function handleUpload() {
   if (!selectedFiles.value.length) return;
@@ -115,7 +87,12 @@ async function handleUpload() {
     if (err instanceof MergeCsvError) {
       // User-fixable merge problems (bad/mismatched/empty files) — show the
       // specific, file-named reason in the local Callout.
-      uploadError.value = mergeErrorMessage(err);
+      uploadError.value = mergeCsvErrorMessage({
+        error: err,
+        errorsPrefix: 'pages.importExport.budgetBakersWalletImport.fileUpload.errors',
+        maxRows: BUDGET_BAKERS_WALLET_MAX_ROWS,
+        t,
+      });
     }
     // A non-merge failure is a backend parse error; the store has already set
     // `parseError`, rendered by the second Callout above.
