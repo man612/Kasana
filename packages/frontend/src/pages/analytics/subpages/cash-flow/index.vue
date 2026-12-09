@@ -115,7 +115,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { CASH_FLOW_GRANULARITIES, type CashFlowGranularity } from '@bt/shared/types';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, useSessionStorage } from '@vueuse/core';
-import { differenceInDays, isSameDay, subDays, subMonths } from 'date-fns';
+import { isSameDay, subMonths } from 'date-fns';
 import { Settings2Icon } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -123,6 +123,7 @@ import { useFormatCurrency } from '@/composable';
 import { useChartColors } from '@/composable/charts/chart-colors';
 
 import { CASH_FLOW_PERIOD_STORAGE_KEYS, createPeriodSerializer } from '../../utils';
+import { getPreviousEqualDayPeriod } from '../../utils/report-periods';
 import CashFlowChart from './components/cash-flow-chart.vue';
 import ChartSkeleton from './components/chart-skeleton.vue';
 import ChartTypeSwitcher, { type ChartType } from './components/chart-type-switcher.vue';
@@ -185,13 +186,7 @@ watch(payday, (newPayday, oldPayday) => {
 });
 
 // Calculate previous period (same duration, immediately before current period)
-const previousPeriod = computed(() => {
-  const periodDays = differenceInDays(selectedPeriod.value.to, selectedPeriod.value.from) + 1;
-  return {
-    from: subDays(selectedPeriod.value.from, periodDays),
-    to: subDays(selectedPeriod.value.from, 1),
-  };
-});
+const previousPeriod = computed(() => getPreviousEqualDayPeriod(selectedPeriod.value));
 
 // Format the comparison period label for tooltips
 const comparisonPeriodLabel = computed(() => {

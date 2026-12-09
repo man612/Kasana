@@ -39,18 +39,20 @@
       <template v-else>
         <Callout v-if="degraded" variant="warning" :title="$t('netWorthDrivers.degraded.title')">
           <ul class="space-y-1">
-            <li v-if="unpricedSecuritiesLabel">
+            <li v-if="warningLabels.unpricedSecuritiesLabel">
               {{
-                unpricedSecurities.length > MAX_LISTED_SECURITIES
+                warningLabels.isUnpricedListTruncated
                   ? $t('netWorthDrivers.degraded.unpricedSecuritiesTruncated', {
-                      count: unpricedSecurities.length,
-                      securities: unpricedSecuritiesLabel,
+                      count: warningLabels.unpricedCount,
+                      securities: warningLabels.unpricedSecuritiesLabel,
                     })
-                  : $t('netWorthDrivers.degraded.unpricedSecurities', { securities: unpricedSecuritiesLabel })
+                  : $t('netWorthDrivers.degraded.unpricedSecurities', {
+                      securities: warningLabels.unpricedSecuritiesLabel,
+                    })
               }}
             </li>
-            <li v-if="fxFallbackCurrenciesLabel">
-              {{ $t('netWorthDrivers.degraded.fxFallback', { currencies: fxFallbackCurrenciesLabel }) }}
+            <li v-if="warningLabels.fxFallbackCurrenciesLabel">
+              {{ $t('netWorthDrivers.degraded.fxFallback', { currencies: warningLabels.fxFallbackCurrenciesLabel }) }}
             </li>
           </ul>
         </Callout>
@@ -137,12 +139,15 @@ import type { Period } from '@/composable/use-period-navigation';
 import { NET_WORTH_DRIVERS_GRANULARITIES, type NetWorthDriversGranularity } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, useSessionStorage } from '@vueuse/core';
-import { endOfMonth, parseISO, startOfMonth, subMonths } from 'date-fns';
+import { parseISO } from 'date-fns';
 import { ChartAreaIcon, TrendingUpIcon, TriangleAlertIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { createPeriodSerializer } from '../../utils';
+import { getTrailingCalendarYearPeriod } from '../../utils/report-periods';
+import { formatNetWorthWarningLabels } from '../../utils/net-worth-warning-labels';
+import { buildPortfolioReportParams } from '../../utils/portfolio-report-params';
 import ReportControls from '../../components/report-controls.vue';
 import CalculationInfoDialog from './components/calculation-info-dialog.vue';
 import GranularitySelector from '../../components/granularity-selector.vue';
@@ -163,16 +168,9 @@ import {
 } from './composables/net-worth-drivers-derivations';
 import { useSeriesColors } from './composables/use-series-colors';
 
-const DEFAULT_PERIOD_MONTHS = 12;
+const periodSerializer = createPeriodSerializer({ getDefaultPeriod: getTrailingCalendarYearPeriod });
 
-const getDefaultPeriod = (): Period => ({
-  from: startOfMonth(subMonths(new Date(), DEFAULT_PERIOD_MONTHS - 1)),
-  to: endOfMonth(new Date()),
-});
-
-const periodSerializer = createPeriodSerializer({ getDefaultPeriod });
-
-const selectedPeriod = useSessionStorage<Period>('net-worth-drivers-period', getDefaultPeriod(), {
+const selectedPeriod = useSessionStorage<Period>('net-worth-drivers-period', getTrailingCalendarYearPeriod(), {
   serializer: periodSerializer,
 });
 const selectedGranularity = useLocalStorage<NetWorthDriversGranularity>('net-worth-drivers-granularity', 'monthly');
@@ -180,14 +178,13 @@ const selectedGranularity = useLocalStorage<NetWorthDriversGranularity>('net-wor
 // Empty = all enabled portfolios (the default), sent to the API as no filter.
 const selectedPortfolioIds = useLocalStorage<string[]>('net-worth-drivers-portfolio-ids', []);
 
-const queryParams = computed(() => ({
-  from: selectedPeriod.value.from,
-  to: selectedPeriod.value.to,
-  granularity: selectedGranularity.value,
-  // Omit the filter entirely when all portfolios are included so the cache key and
-  // request match the wide-open "all" case.
-  portfolioIds: selectedPortfolioIds.value.length > 0 ? selectedPortfolioIds.value : undefined,
-}));
+const queryParams = computed(() =>
+  buildPortfolioReportParams({
+    period: selectedPeriod.value,
+    granularity: selectedGranularity.value,
+    portfolioIds: selectedPortfolioIds.value,
+  }),
+);
 
 const query = useQuery({
   queryKey: [...VUE_QUERY_CACHE_KEYS.analyticsNetWorthDrivers, queryParams],
@@ -248,21 +245,5 @@ const isLoading = computed(() => isPortfoliosLoading.value || query.isLoading.va
 /** Present only when the range could not be valued truthfully; never an empty object. */
 const degraded = computed(() => query.data.value?.degraded);
 
-/** Beyond this the list stops being a hint and becomes a wall of tickers. */
-const MAX_LISTED_SECURITIES = 5;
-
-const unpricedSecurities = computed(() => degraded.value?.unpricedSecurities ?? []);
-
-/**
- * Both label columns are nullable, so the id is the last resort — it identifies
- * nothing to the user, but it beats rendering an empty entry.
- */
-const unpricedSecuritiesLabel = computed(() =>
-  unpricedSecurities.value
-    .slice(0, MAX_LISTED_SECURITIES)
-    .map((security) => security.symbol ?? security.name ?? String(security.securityId))
-    .join(', '),
-);
-
-const fxFallbackCurrenciesLabel = computed(() => (degraded.value?.fxFallbackCurrencies ?? []).join(', '));
+const warningLabels = computed(() => formatNetWorthWarningLabels(degraded.value));
 </script>
