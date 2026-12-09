@@ -37,6 +37,14 @@ describe('Existing transfer metadata-only update', () => {
     ).toBe(true);
   });
 
+  it.each([{ tagIds: ['synthetic-tag-id'] }, { tagIds: [] }, { tagIds: null }])(
+    'treats caller-scoped tag replacement or clear as nonfinancial (%j)',
+    ({ tagIds }) => {
+      expect(isTransferMetadataOnlyUpdate({ ...payload, tagIds }, pair)).toBe(true);
+      expect(isTransferMetadataOnlyUpdate({ ...payload, tagIds, amount: Money.zero() }, pair)).toBe(false);
+    },
+  );
+
   it.each(financialFields)('does not preserve on explicitly provided %s', (_label, fields) => {
     expect(isTransferMetadataOnlyUpdate({ ...payload, ...fields }, pair)).toBe(false);
   });

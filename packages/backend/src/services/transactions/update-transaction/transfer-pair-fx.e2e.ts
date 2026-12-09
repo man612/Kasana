@@ -10,6 +10,7 @@ import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import Balances from '@models/balances.model';
+import TransactionTags from '@models/transaction-tags.model';
 import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
 
@@ -55,13 +56,41 @@ const createLeg = async (payload: Parameters<typeof helpers.buildTransactionPayl
   return response.body.response[0]!;
 };
 
+const storedTagIds = async (id: string) =>
+  (await TransactionTags.findAll({ where: { transactionId: id } })).map((tag) => tag.tagId);
+
+const setUsdToIdrRate = async (rate: number) => {
+  // Upsert the existing connection explicitly; a base-currency setup may already
+  // have populated USD. Use the canonical reciprocal manual-rate endpoint.
+  await helpers.addUserCurrencies({ currencyCodes: ['USD'] });
+  const updated = await helpers.updateUserCurrency({ currency: { currencyCode: 'USD', liveRateUpdate: false } });
+  expect(updated.statusCode).toBe(200);
+  const rates = await helpers.editCurrencyExchangeRate({
+    pairs: [
+      { baseCode: 'USD', quoteCode: 'IDR', rate },
+      { baseCode: 'IDR', quoteCode: 'USD', rate: 1 / rate },
+    ],
+  });
+  expect(rates.statusCode).toBe(200);
+  const readback = await helpers.getExchangeRatePair({
+    from: 'USD',
+    to: 'IDR',
+    date: new Date().toISOString().slice(0, 10),
+    raw: true,
+  });
+  expect(readback).toMatchObject({ rate, custom: true });
+};
+
 describe('Paired transfer reference currency on metadata edits', () => {
   it('preserves both reference currencies from either leg and rejects inaccessible opposite writes', async () => {
+    // Sharing requires the same owner base currency. Distinct account currencies
+    // and private custom rates still yield a different reference amount for each leg.
     const idr = await helpers.provisionSecondUserWithBaseCurrency({ currencyCode: 'IDR' });
-    const usd = await helpers.provisionSecondUserWithBaseCurrency({ currencyCode: 'USD' });
+    const usd = await helpers.provisionSecondUserWithBaseCurrency({ currencyCode: 'IDR' });
     const { destination, credit } = await helpers.asUser({
       cookies: usd.cookies,
       fn: async () => {
+        await setUsdToIdrRate(16_000);
         const account = await helpers.createAccount({
           payload: helpers.buildAccountPayload({ currencyCode: 'USD', initialBalance: 20 }),
           raw: true,
@@ -97,11 +126,9 @@ describe('Paired transfer reference currency on metadata edits', () => {
       fn: async () => {
         const accepted = await helpers.acceptShareInvitation({ token: invitation.token, raw: false });
         expect(accepted.statusCode).toBe(200);
-        // An authorized reverse-leg edit must not need external FX rates.
-        await helpers.addUserCurrenciesWithRates({
-          currencies: [{ currencyCode: 'USD', exchangeRate: 16500, liveRateUpdate: false }],
-          raw: true,
-        });
+        // A recompute on behalf of the editor would value the other owner's
+        // USD leg at 17,000 rather than that owner's 16,000.
+        await setUsdToIdrRate(17_000);
         const senderAccount = await helpers.createAccount({
           payload: helpers.buildAccountPayload({ currencyCode: 'IDR', initialBalance: 200000 }),
           raw: true,
@@ -141,14 +168,14 @@ describe('Paired transfer reference currency on metadata edits', () => {
       userId: destination.userId,
       amount: 1000,
       currencyCode: 'USD',
-      refAmount: 1000,
-      refCurrencyCode: 'USD',
+      refAmount: 16_000_000,
+      refCurrencyCode: 'IDR',
     });
     expect(source.userId).not.toBe(destination.userId);
     expect(before.rows[0]!.transferId).toBeTruthy();
     expect(before.rows[0]!.transferId).toBe(before.rows[1]!.transferId);
     expect(before.balances[0]).toMatchObject({ current: 3500000, ref: 3500000 });
-    expect(before.balances[1]).toMatchObject({ current: 3000, ref: 3000 });
+    expect(before.balances[1]).toMatchObject({ current: 3_000, ref: 48_000_000 });
 
     for (const id of ids) {
       const note = `Authorized edit of ${id}`;
@@ -162,6 +189,40 @@ describe('Paired transfer reference currency on metadata edits', () => {
         expect((await Transactions.findByPk(txId))!.note).toBe(note);
       }
     }
+
+    const callerTag = await helpers.asUser({
+      cookies: idr.cookies,
+      fn: () => helpers.createTag({ payload: { name: 'Synthetic transfer tag', color: '#00AAFF' }, raw: true }),
+    });
+    const unrelatedTag = await helpers.asUser({
+      cookies: usd.cookies,
+      fn: () => helpers.createTag({ payload: { name: 'Other owner tag', color: '#AA00FF' }, raw: true }),
+    });
+    await helpers.asUser({
+      cookies: idr.cookies,
+      fn: async () => {
+        const tagged = await helpers.updateTransaction({ id: debit.id, payload: { tagIds: [callerTag.id] } });
+        expect(tagged.statusCode).toBe(200);
+        expect(await storedTagIds(debit.id)).toEqual([callerTag.id]);
+        expect(await storedTagIds(credit.id)).toEqual([]);
+        expect(await snapshot()).toEqual(before);
+
+        const declined = await helpers.updateTransaction({
+          id: debit.id,
+          payload: { note: 'Must roll back', tagIds: [unrelatedTag.id] },
+        });
+        expect(declined.statusCode).toBe(ERROR_CODES.ValidationError);
+        expect((await Transactions.findByPk(debit.id))!.note).toBe(`Authorized edit of ${credit.id}`);
+        expect(await storedTagIds(debit.id)).toEqual([callerTag.id]);
+        expect(await snapshot()).toEqual(before);
+
+        const cleared = await helpers.updateTransaction({ id: debit.id, payload: { tagIds: [] } });
+        expect(cleared.statusCode).toBe(200);
+        expect(await storedTagIds(debit.id)).toEqual([]);
+        expect(await storedTagIds(credit.id)).toEqual([]);
+        expect(await snapshot()).toEqual(before);
+      },
+    });
 
     // USD owns its leg, but has no write share to the IDR source. A note-only
     // edit must still fail at opposite authorization and roll back the base note.
