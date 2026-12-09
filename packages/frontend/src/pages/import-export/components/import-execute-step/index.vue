@@ -33,12 +33,16 @@
            so surface it here too or the bar stalls with no explanation. -->
       <Callout v-if="executeError" variant="destructive" role="alert">
         <p>{{ executeError }}</p>
+        <Button v-if="canResumeProgress" type="button" variant="outline" class="mt-2" @click="store.resumeProgress">
+          {{ $t('common.actions.retry') }}
+        </Button>
       </Callout>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
 import { importJobFailureMessage } from '@/pages/import-export/utils/import-error-message';
 import { useImportExportStore } from '@/stores/import-export';
@@ -59,7 +63,7 @@ const STATUS_LABEL_KEYS: Record<CsvImportProgress['status'], string> = {
 
 const { t } = useI18n();
 const store = useImportExportStore();
-const { progress, executeError } = storeToRefs(store);
+const { progress, executeError, canResumeProgress } = storeToRefs(store);
 
 const progressPercent = computed(() => {
   if (!progress.value) return 0;

@@ -51,6 +51,7 @@ import { useAccountsStore } from './accounts';
 import { useCategoriesStore } from './categories/categories';
 import { useOnboardingStore } from './onboarding';
 import { useTagsStore } from './tags';
+import { useUserStore } from './user';
 
 /**
  * Wizard step identifiers, in canonical order. Both resolve steps are
@@ -83,6 +84,7 @@ const emptyColumnMapping = (): ColumnMapping => ({
 
 export const useImportExportStore = defineStore('importExport', () => {
   const queryClient = useQueryClient();
+  const userStore = useUserStore();
 
   // Only the latest parse may publish; reset also revokes pending ownership.
   let parseRequestId = 0;
@@ -147,10 +149,12 @@ export const useImportExportStore = defineStore('importExport', () => {
   // `summary` lives on `progress` (the `completed` branch of CsvImportProgress)
   // rather than a separate result ref.
   //
+  const canResumeProgress = ref(false);
+
   // SSE + status-poll watchdog for the running import. Owns the live `progress`
   // and the terminal `executeError`. On success the wizard is already on the
-  // `results` step, so completion only refreshes caches; lost contact bounces
-  // back to `review` so the user can retry.
+  // `results` step, so completion only refreshes caches. If we lose contact,
+  // monitor the same accepted job again rather than enqueueing a second import.
   const jobProgress = useImportJobProgress<CsvImportProgress>({
     sseEventType: SSE_EVENT_TYPES.CSV_IMPORT_PROGRESS,
     fetchStatus: getCsvImportStatus,
@@ -209,16 +213,27 @@ export const useImportExportStore = defineStore('importExport', () => {
     },
     // On failure the wizard stays on the results step, where the failed status callout is rendered.
     onFailure: () => {},
-    onLostContact: () => goToStep('review'),
+    onLostContact: () => {
+      canResumeProgress.value = true;
+      goToStep('results');
+    },
   });
   const progress = jobProgress.progress;
   /** Terminal watchdog error (lost contact / expired job) for the results step. */
   const executeError = jobProgress.executeError;
 
+  const resumeProgress = () => {
+    const last = progress.value;
+    if (!canResumeProgress.value || !last || (last.status !== 'queued' && last.status !== 'running')) return;
+    canResumeProgress.value = false;
+    jobProgress.start({ initialProgress: last });
+  };
+
   // Covers the gap between the execute POST being sent and the watchdog being
   // armed (progress is still null at that point), so the review-step button can
   // show a busy state immediately on click.
   const isEnqueuing = ref<boolean>(false);
+  let enqueueRequestId = 0;
 
   // ---- Balance recalculation toggle ----
 
@@ -627,6 +642,8 @@ export const useImportExportStore = defineStore('importExport', () => {
    * terminal summary.
    */
   const executeImport = async ({ skipUnpriceableIndices }: { skipUnpriceableIndices?: number[] } = {}) => {
+    // A disabled button alone does not serialize two confirmations before render.
+    if (isExecuting.value) return;
     jobProgress.setExecuteError(null);
 
     // This path runs only after isMapStepValid is true, so the mapping is
@@ -639,6 +656,9 @@ export const useImportExportStore = defineStore('importExport', () => {
 
     const { skipDuplicateIndices, categoryMappingPayload, tagMappingPayload } = buildExecutionSelection();
 
+    const requestId = ++enqueueRequestId;
+    const userId = userStore.user?.id;
+    const ownsEnqueue = () => requestId === enqueueRequestId && userStore.user?.id === userId;
     isEnqueuing.value = true;
     let response: Awaited<ReturnType<typeof executeImportApi>>;
     try {
@@ -658,14 +678,17 @@ export const useImportExportStore = defineStore('importExport', () => {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
     } catch (error) {
-      // The call never started the job — keep the user on `review` (not marked
-      // complete) so they can correct the input and retry.
+      if (!ownsEnqueue()) return;
+      // Keep the current review so its user can correct the input and retry.
       jobProgress.setExecuteError(i18n.global.t('pages.importExport.csvImport.results.importFailed'));
       captureException({ error, context: { scope: 'import-csv:execute' } });
       return;
     } finally {
-      isEnqueuing.value = false;
+      if (ownsEnqueue()) isEnqueuing.value = false;
     }
+
+    // A reset or account change revokes UI ownership, not the accepted server job.
+    if (!ownsEnqueue()) return;
 
     // Job accepted: remember the balance-recalculation choice for the next
     // import (fire-and-forget), then advance the wizard and arm the watchdog.
@@ -684,7 +707,9 @@ export const useImportExportStore = defineStore('importExport', () => {
   };
 
   const reset = () => {
+    ++enqueueRequestId;
     ++parseRequestId;
+    canResumeProgress.value = false;
     invalidateReview();
     uploadedFiles.value = [];
     fileContent.value = null;
@@ -712,6 +737,8 @@ export const useImportExportStore = defineStore('importExport', () => {
     progress.value = null;
     resetSteps();
   };
+
+  watch(() => userStore.user?.id, reset, { flush: 'sync' });
 
   return {
     // State
@@ -746,6 +773,7 @@ export const useImportExportStore = defineStore('importExport', () => {
     hasCurrentReview,
     progress,
     executeError,
+    canResumeProgress,
     isExecuting,
     recalculateBalance,
     recalculateBalanceSettingLoading,
@@ -778,6 +806,7 @@ export const useImportExportStore = defineStore('importExport', () => {
     detectDuplicates,
     toggleDuplicateUnmark,
     executeImport,
+    resumeProgress,
     extractUniqueValues,
     autoMatchResolveValues,
     quickMapExactMatches,

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Ref, defineComponent, ref } from 'vue';
 
 import { useImportExportStore } from './import-export';
+import { useUserStore } from './user';
 
 // ----- module mocks -----
 
@@ -2541,5 +2542,149 @@ describe('useImportExportStore – remembered category mappings', () => {
 
     expect(firstFingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(store.headersFingerprint).not.toBe(firstFingerprint);
+  });
+});
+
+describe('CSV accepted import ownership', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mountWithPlugins();
+  });
+
+  it('enqueues one job for overlapping confirms and preserves its result handoff', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    let accept!: (value: ExecuteImportResponse) => void;
+    mockExecuteImportApi.mockImplementation(
+      () =>
+        new Promise<ExecuteImportResponse>((resolve) => {
+          accept = resolve;
+        }),
+    );
+
+    const pending = store.executeImport();
+    expect(store.isExecuting).toBe(true);
+    const repeated = store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
+    accept({ jobId: 'original-csv-job' });
+    await Promise.all([pending, repeated]);
+    expect(mockJobProgressStart).toHaveBeenCalledExactlyOnceWith({
+      initialProgress: { jobId: 'original-csv-job', status: 'queued', processedCount: 0, totalCount: 0 },
+    });
+    expect(store.currentStepKey).toBe('results');
+  });
+
+  it.each(['reset', 'account change'] as const)(
+    'ignores an accepted enqueue from before %s without changing the new review or busy state',
+    async (switchKind) => {
+      const userStore = useUserStore();
+      const user = (id: number) => ({ id }) as NonNullable<typeof userStore.user>;
+      userStore.user = user(101);
+      const store = useImportExportStore();
+      seedStore(store);
+      let acceptOld!: (value: ExecuteImportResponse) => void;
+      let acceptNew!: (value: ExecuteImportResponse) => void;
+      mockExecuteImportApi
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              acceptOld = resolve;
+            }),
+        )
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              acceptNew = resolve;
+            }),
+        );
+      const old = store.executeImport();
+      if (switchKind === 'reset') store.reset();
+      else userStore.user = user(202);
+      expect(store.fileContent).toBeNull();
+      expect(store.isExecuting).toBe(false);
+      seedStore(store);
+      store.fileContent = 'date,amount\n2026-01-02,75';
+      const pending = store.executeImport();
+      acceptOld({ jobId: 'old-job' });
+      await old;
+      expect(store.isExecuting).toBe(true);
+      expect(store.currentStepKey).not.toBe('results');
+      expect(mockJobProgressStart).not.toHaveBeenCalled();
+      expect(mockPatchUserSettingsAsync).not.toHaveBeenCalled();
+      acceptNew({ jobId: 'new-job' });
+      await pending;
+      expect(mockJobProgressStart).toHaveBeenCalledExactlyOnceWith({
+        initialProgress: { jobId: 'new-job', status: 'queued', processedCount: 0, totalCount: 0 },
+      });
+      expect(store.fileContent).toContain('2026-01-02,75');
+    },
+  );
+
+  it('does not publish an enqueue error after a wizard reset, but keeps a current retry possible', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    let rejectOld!: (reason: unknown) => void;
+    mockExecuteImportApi
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectOld = reject;
+          }),
+      )
+      .mockRejectedValueOnce(new Error('current synthetic enqueue error'))
+      .mockResolvedValueOnce({ jobId: 'retry-job' });
+    const old = store.executeImport();
+    store.reset();
+    rejectOld(new Error('obsolete synthetic enqueue error'));
+    await old;
+    expect(store.executeError).toBeNull();
+    expect(mockJobProgressStart).not.toHaveBeenCalled();
+    seedStore(store);
+    await store.executeImport();
+    expect(store.executeError).not.toBeNull();
+    expect(store.isExecuting).toBe(false);
+    await store.executeImport();
+    expect(store.executeError).toBeNull();
+    expect(mockJobProgressStart).toHaveBeenCalledExactlyOnceWith({
+      initialProgress: { jobId: 'retry-job', status: 'queued', processedCount: 0, totalCount: 0 },
+    });
+  });
+
+  it('resumes the same accepted job after lost contact without sending another import', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    mockExecuteImportApi.mockResolvedValueOnce({ jobId: 'accepted-csv-job' });
+    await store.executeImport();
+
+    const last = { jobId: 'accepted-csv-job', status: 'running', processedCount: 4, totalCount: 9 };
+    mockJobProgress.value = last;
+    mockJobExecuteError.value = 'Lost contact';
+    capturedJobProgressConfig!.onLostContact();
+    expect(store.currentStepKey).toBe('results');
+    expect(store.canResumeProgress).toBe(true);
+    expect(store.executeError).toBe('Lost contact');
+
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
+    store.resumeProgress();
+    store.resumeProgress();
+    expect(mockJobProgressStart).toHaveBeenCalledTimes(2);
+    expect(mockJobProgressStart).toHaveBeenLastCalledWith({ initialProgress: last });
+    expect(store.canResumeProgress).toBe(false);
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot resume a prior accepted job after the wizard is reset', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    mockExecuteImportApi.mockResolvedValueOnce({ jobId: 'previous-csv-job' });
+    await store.executeImport();
+    mockJobProgress.value = { jobId: 'previous-csv-job', status: 'queued', processedCount: 0, totalCount: 0 };
+    capturedJobProgressConfig!.onLostContact();
+    store.reset();
+    store.resumeProgress();
+    expect(store.canResumeProgress).toBe(false);
+    expect(mockJobProgressStart).toHaveBeenCalledTimes(1);
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
   });
 });

@@ -86,7 +86,7 @@ export function useImportJobProgress<TProgress extends ImportJobProgress>({
 
   // ---- Internal watchdog machinery — consumers never read these ----
 
-  let jobId: string | null = null;
+  let trackingGeneration = 0;
   let lastSseEventAt = 0;
   let unsubscribeSse: (() => void) | null = null;
   let pollHandle: ReturnType<typeof setInterval> | null = null;
@@ -97,6 +97,8 @@ export function useImportJobProgress<TProgress extends ImportJobProgress>({
 
   /** Tears down both timers and the SSE listener. Idempotent. */
   function stop(): void {
+    // A status request already awaiting a response survives clearInterval.
+    ++trackingGeneration;
     if (pollHandle) {
       clearInterval(pollHandle);
       pollHandle = null;
@@ -127,7 +129,9 @@ export function useImportJobProgress<TProgress extends ImportJobProgress>({
   function start({ initialProgress }: { initialProgress: TProgress }): void {
     stop();
     terminalHandled = false;
-    jobId = initialProgress.jobId;
+    const generation = trackingGeneration;
+    const jobId = initialProgress.jobId;
+    const ownsProgress = () => generation === trackingGeneration;
     progress.value = initialProgress;
     setExecuteError(null);
     // Seed to 0 (not `Date.now()`) so the stall watchdog's first tick is allowed
@@ -150,7 +154,7 @@ export function useImportJobProgress<TProgress extends ImportJobProgress>({
       // `TProgress` at the type level — but every importer's payload is structurally
       // a `TProgress`, so the runtime shape matches.
       const payload = data as TProgress;
-      if (payload.jobId !== jobId) return;
+      if (!ownsProgress() || payload.jobId !== jobId) return;
       lastSseEventAt = Date.now();
       progress.value = payload;
       if (payload.status === 'completed' || payload.status === 'failed') {
@@ -162,15 +166,17 @@ export function useImportJobProgress<TProgress extends ImportJobProgress>({
     // quiet, instead of polling unconditionally alongside a healthy stream.
     consecutivePollFailures = 0;
     pollHandle = setInterval(async () => {
-      if (!jobId || Date.now() - lastSseEventAt < SSE_STALL_THRESHOLD_MS) return;
+      if (!ownsProgress() || Date.now() - lastSseEventAt < SSE_STALL_THRESHOLD_MS) return;
       try {
         const update = await fetchStatus({ jobId });
+        if (!ownsProgress() || update.jobId !== jobId) return;
         consecutivePollFailures = 0;
         progress.value = update;
         if (update.status === 'completed' || update.status === 'failed') {
           handleTerminal(update);
         }
       } catch (err) {
+        if (!ownsProgress()) return;
         // A 404 means the job no longer exists — it aged out of retention after
         // finishing rather than failing in flight. Treating that as a transient
         // failure would bounce the user back and discard a possibly-successful
