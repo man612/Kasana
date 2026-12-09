@@ -50,7 +50,7 @@
                 </span>
               </button>
             </li>
-  
+
             <template v-for="section in sections" :key="section.key">
               <!-- Section header: uppercase label on the expanded/compact layouts, a bare
                  divider when collapsed to icons so the grouping still reads. -->
@@ -62,7 +62,7 @@
                   </span>
                 </div>
               </li>
-  
+
               <li v-for="tab in section.tabs" :key="tab.name">
                 <DesktopOnlyTooltip :content="tab.label" :disabled="!isCollapsed || isCompactLayout" side="right">
                   <router-link
@@ -132,10 +132,9 @@ import DocsLink from '@/components/common/docs-link.vue';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useAfterMountTransition } from '@/composable/use-after-mount-transition';
-import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
+import { useSectionNavigationLayout } from '@/composable/use-section-navigation-layout';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
-import { useElementSize, useLocalStorage } from '@vueuse/core';
 import {
   CalculatorIcon,
   ChartAreaIcon,
@@ -150,7 +149,7 @@ import {
   TableIcon,
   TrendingUpIcon,
 } from '@lucide/vue';
-import { type Component, computed, ref, watch } from 'vue';
+import { type Component, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -176,16 +175,9 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 
-const containerRef = ref<HTMLElement | null>(null);
-const { width: containerWidth } = useElementSize(containerRef);
-
-const isMobileView = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile, {
-  wait: 50,
+const { containerRef, isMobileView, isCompactLayout, navMaxHeight, isCollapsed } = useSectionNavigationLayout({
+  storageKey: 'analytics-sidebar-collapsed',
 });
-
-const isCompactLayout = computed(() => containerWidth.value < 920);
-const navMaxHeight = computed(() => (isCompactLayout.value ? '' : 'max-h-[calc(100dvh-var(--header-height)-2rem)]'));
-const isCollapsed = useLocalStorage('analytics-sidebar-collapsed', false);
 
 const isTransitionReady = useAfterMountTransition();
 
