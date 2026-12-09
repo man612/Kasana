@@ -9,9 +9,8 @@ import BudgetPeriods from '@models/budget-periods.model';
 import { withTransaction } from '@services/common/with-transaction';
 
 import { covers } from './date-ranges';
-import { findLine, findPlan } from './find-plan';
 import { toLineEntry } from './get-plan';
-import { ensureCurrentPeriods } from './periods/ensure-periods';
+import { loadLinePeriodContext } from './load-line-period-context';
 import { validateLineCategories } from './validate-line-categories';
 
 /**
@@ -89,9 +88,7 @@ const moveArchivePeriodRow = async ({
  * archived. A row the archive closed at `currentStart` reopens; the rest start anew there.
  */
 const restoreLineImpl = async ({ userId, planId, lineId }: { userId: number; planId: RecordId; lineId: RecordId }) => {
-  const plan = await findPlan({ planId, userId, lock: true });
-  const { periods, currentStart } = await ensureCurrentPeriods({ plan });
-  const line = await findLine({ planId: plan.id, lineId });
+  const { plan, periods, currentStart, line } = await loadLinePeriodContext({ userId, planId, lineId });
 
   if (line.activeUntil === null) {
     throw new ConflictError({ message: t({ key: 'budgetPlans.lineNotArchived' }) });

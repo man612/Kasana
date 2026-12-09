@@ -10,8 +10,7 @@ import BudgetPeriods from '@models/budget-periods.model';
 import { withTransaction } from '@services/common/with-transaction';
 import { Op } from 'sequelize';
 
-import { findLine, findPlan } from './find-plan';
-import { ensureCurrentPeriods } from './periods/ensure-periods';
+import { loadLinePeriodContext } from './load-line-period-context';
 
 /** A row still open at `at` ends there; one starting there or later is removed. */
 export const closeMembershipAt = async ({ row, at }: { row: BudgetLineCategories; at: string }): Promise<void> => {
@@ -62,9 +61,7 @@ const archiveLineImpl = async ({
   planId: RecordId;
   lineId: RecordId;
 }): Promise<void> => {
-  const plan = await findPlan({ planId, userId, lock: true });
-  const { periods, currentStart } = await ensureCurrentPeriods({ plan });
-  const line = await findLine({ planId: plan.id, lineId });
+  const { periods, currentStart, line } = await loadLinePeriodContext({ userId, planId, lineId });
 
   if (line.activeUntil !== null) {
     throw new ConflictError({ message: t({ key: 'budgetPlans.lineAlreadyArchived' }) });
