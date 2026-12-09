@@ -1,17 +1,17 @@
-import { RESOURCE_TYPES, ResourceType, SHARE_PERMISSIONS } from '@bt/shared/types';
+import { RESOURCE_TYPES, ResourceType } from '@bt/shared/types';
 import { NotFoundError, ValidationError } from '@js/errors';
 import { logger } from '@js/utils/logger';
 import ResourceShares from '@models/resource-shares.model';
 import Users from '@models/users.model';
 import { withTransaction } from '@services/common/with-transaction';
-import { Op } from 'sequelize';
 
-import { canUserAccessResource, resolveResourceName } from '../auth/can-user-access-resource.service';
+import { resolveResourceName } from '../auth/can-user-access-resource.service';
 import { sweepRecipientTrackerTransactions } from '../cleanup/cleanup-tracker-shares.service';
 import { getEmailForUser } from '../find-user-by-email.service';
 import { convertCrossUserTransfersToOutOfWallet } from '../household/convert-cross-user-transfers.service';
 import { LIFECYCLE_NOTIFIERS } from '../share-notifications';
 import { FALLBACK_OWNER_DISPLAY_NAME } from '../share-user-snapshot';
+import { requireAcceptedMemberShare, requireManagedResourceAccess } from './managed-member-access';
 import { sendShareRevokedEmail } from './share-membership-emails';
 
 interface RevokeMemberParams {
@@ -32,15 +32,7 @@ interface RevokeMemberImplResult {
 const revokeMemberImpl = async (params: RevokeMemberParams): Promise<RevokeMemberImplResult> => {
   const { callerUserId, resourceType, resourceId, memberUserId } = params;
 
-  const access = await canUserAccessResource({
-    userId: callerUserId,
-    resourceType,
-    resourceId,
-    requiredPermission: SHARE_PERMISSIONS.manage,
-  });
-  if (!access.granted) {
-    throw new NotFoundError({ message: 'Shared resource not found' });
-  }
+  const access = await requireManagedResourceAccess({ callerUserId, resourceType, resourceId });
 
   if (memberUserId === access.ownerUserId) {
     // Defensive: there's no ResourceShares row for the owner so this would just 404
@@ -61,20 +53,12 @@ const revokeMemberImpl = async (params: RevokeMemberParams): Promise<RevokeMembe
   }
 
   const resourceIdStr = String(resourceId);
-  const share = await ResourceShares.findOne({
-    where: {
-      ownerUserId: access.ownerUserId,
-      sharedWithUserId: memberUserId,
-      resourceType,
-      resourceId: resourceIdStr,
-      acceptedAt: { [Op.not]: null },
-    },
+  const share = await requireAcceptedMemberShare({
+    ownerUserId: access.ownerUserId,
+    memberUserId,
+    resourceType,
+    resourceId: resourceIdStr,
   });
-  if (!share) {
-    throw new NotFoundError({
-      message: 'Member not found on this shared resource.',
-    });
-  }
 
   const resourceName = (await resolveResourceName({ resourceType, resourceId: resourceIdStr })) ?? 'Shared resource';
 

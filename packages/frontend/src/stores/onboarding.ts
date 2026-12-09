@@ -238,22 +238,41 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     triggerPosition.value = null;
     saveLocalSetting(POSITION_STORAGE_KEY, null);
   };
-  const hideTriggerFor = async (minutes: number) => {
-    if (!Number.isFinite(minutes) || minutes <= 0 || isSavingVisibility.value) return;
+  type VisibilitySave = {
+    request: () => ReturnType<typeof updateOnboardingStateApi>;
+    apply: (data: Awaited<ReturnType<typeof updateOnboardingStateApi>>) => void;
+  };
+
+  // Keep the write lock and account-bound completion in one place for all visibility actions.
+  const saveVisibility = async (prepare: () => VisibilitySave) => {
+    if (isSavingVisibility.value) return;
     isSavingVisibility.value = true;
     visibilityRevision++;
-    const deadline = Date.now() + minutes * 60_000;
+    const { request, apply } = prepare();
     const accountId = userStore.user?.id;
     try {
-      const result = await updateOnboardingStateApi({ state: { hiddenUntil: deadline } });
+      const data = await request();
       if (accountId !== userStore.user?.id) return;
-      hiddenUntil.value = result.hiddenUntil ?? deadline;
-      isPanelOpen.value = false;
+      apply(data);
     } catch {
       if (accountId === userStore.user?.id) addErrorNotification(i18n.global.t('common.errors.settingsSaveFailed'));
     } finally {
       if (accountId === userStore.user?.id) isSavingVisibility.value = false;
     }
+  };
+
+  const hideTriggerFor = (minutes: number) => {
+    if (!Number.isFinite(minutes) || minutes <= 0) return Promise.resolve();
+    return saveVisibility(() => {
+      const deadline = Date.now() + minutes * 60_000;
+      return {
+        request: () => updateOnboardingStateApi({ state: { hiddenUntil: deadline } }),
+        apply: (result) => {
+          hiddenUntil.value = result.hiddenUntil ?? deadline;
+          isPanelOpen.value = false;
+        },
+      };
+    });
   };
 
   // Helper to get filtered categories (excludes demo-hidden tasks in demo mode)
@@ -369,46 +388,32 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     }
   };
 
-  const dismissPermanently = async () => {
-    if (isSavingVisibility.value) return;
-    isSavingVisibility.value = true;
-    visibilityRevision++;
-    const accountId = userStore.user?.id;
-    try {
-      const data = await updateOnboardingStateApi({
-        state: { isDismissed: true, dismissedAt: new Date().toISOString() },
-      });
-      if (accountId !== userStore.user?.id) return;
-      isDismissed.value = data.isDismissed;
-      dismissedAt.value = data.dismissedAt;
-      isPanelOpen.value = false;
-    } catch {
-      if (accountId === userStore.user?.id) addErrorNotification(i18n.global.t('common.errors.settingsSaveFailed'));
-    } finally {
-      if (accountId === userStore.user?.id) isSavingVisibility.value = false;
-    }
-  };
+  const dismissPermanently = () =>
+    saveVisibility(() => ({
+      request: () =>
+        updateOnboardingStateApi({
+          state: { isDismissed: true, dismissedAt: new Date().toISOString() },
+        }),
+      apply: (data) => {
+        isDismissed.value = data.isDismissed;
+        dismissedAt.value = data.dismissedAt;
+        isPanelOpen.value = false;
+      },
+    }));
 
-  const reopen = async () => {
-    if (isSavingVisibility.value) return;
-    isSavingVisibility.value = true;
-    visibilityRevision++;
-    const accountId = userStore.user?.id;
-    try {
-      const data = await updateOnboardingStateApi({
-        state: { isDismissed: false, dismissedAt: null, hiddenUntil: 0 },
-      });
-      if (accountId !== userStore.user?.id) return;
-      isDismissed.value = data.isDismissed;
-      dismissedAt.value = data.dismissedAt;
-      hiddenUntil.value = data.hiddenUntil ?? 0;
-      void fetchOnboardingState();
-    } catch {
-      if (accountId === userStore.user?.id) addErrorNotification(i18n.global.t('common.errors.settingsSaveFailed'));
-    } finally {
-      if (accountId === userStore.user?.id) isSavingVisibility.value = false;
-    }
-  };
+  const reopen = () =>
+    saveVisibility(() => ({
+      request: () =>
+        updateOnboardingStateApi({
+          state: { isDismissed: false, dismissedAt: null, hiddenUntil: 0 },
+        }),
+      apply: (data) => {
+        isDismissed.value = data.isDismissed;
+        dismissedAt.value = data.dismissedAt;
+        hiddenUntil.value = data.hiddenUntil ?? 0;
+        void fetchOnboardingState();
+      },
+    }));
 
   const toggleCategory = (categoryId: string) => {
     const index = expandedCategories.value.indexOf(categoryId);

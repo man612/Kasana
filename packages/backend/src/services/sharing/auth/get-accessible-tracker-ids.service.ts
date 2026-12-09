@@ -1,7 +1,7 @@
 import { RESOURCE_TYPES } from '@bt/shared/types';
-import ResourceShares from '@models/resource-shares.model';
 import Trackers from '@models/trackers.model';
-import { Op } from 'sequelize';
+
+import { buildExplicitResourceIdSet, loadAcceptedResourceIds } from './accepted-resource-ids';
 
 /**
  * Returns the union of tracker ids the user has read access to:
@@ -25,22 +25,10 @@ export const getAccessibleTrackerIdsForUser = async ({ userId }: { userId: numbe
       attributes: ['id'],
       raw: true,
     }) as unknown as Promise<{ id: string }[]>,
-    ResourceShares.findAll({
-      where: {
-        sharedWithUserId: userId,
-        resourceType: RESOURCE_TYPES.tracker,
-        acceptedAt: { [Op.not]: null },
-      },
-      attributes: ['resourceId'],
-      raw: true,
-    }) as unknown as Promise<{ resourceId: string }[]>,
+    loadAcceptedResourceIds({ userId, resourceType: RESOURCE_TYPES.tracker }),
   ]);
 
-  const ids = new Set<string>();
-  for (const row of ownedRows) ids.add(row.id);
-  for (const row of perResourceRows) {
-    if (row.resourceId) ids.add(row.resourceId);
-  }
+  const ids = buildExplicitResourceIdSet({ ownedRows, perResourceRows });
 
   return Array.from(ids).toSorted();
 };

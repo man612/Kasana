@@ -9,6 +9,25 @@ import { Op } from 'sequelize';
 import { getAccessibleAccountIdsForUser } from './get-accessible-account-ids.service';
 import { getAccessibleTrackerIdsForUser } from './get-accessible-tracker-ids.service';
 
+const loadAccountOwnerIds = async ({
+  userId,
+  accessibleAccountIds,
+}: {
+  userId: number;
+  accessibleAccountIds: string[];
+}): Promise<Set<number>> => {
+  const ownerUserIds = new Set<number>([userId]);
+  if (accessibleAccountIds.length) {
+    // Keep model instances for Accounts, which has Money columns.
+    const accountRows = await Accounts.findAll({
+      where: { id: accessibleAccountIds },
+      attributes: ['userId'],
+    });
+    for (const row of accountRows) ownerUserIds.add(row.userId);
+  }
+  return ownerUserIds;
+};
+
 /**
  * Returns the distinct user ids whose categories the caller can legitimately see in their
  * UI: themselves + every owner of an account they have read access to + every owner of a
@@ -47,17 +66,7 @@ export const getAccessibleCategoryOwnerIds = async ({ userId }: { userId: number
     }) as unknown as Promise<Array<{ sharedWithUserId: number }>>,
   ]);
 
-  const ownerUserIds = new Set<number>([userId]);
-
-  if (accessibleAccountIds.length) {
-    // `raw: true` is forbidden on the Accounts model because it has Money columns; the
-    // model instances respect the Money getters even though we only read `userId` here.
-    const accountRows = await Accounts.findAll({
-      where: { id: accessibleAccountIds },
-      attributes: ['userId'],
-    });
-    for (const row of accountRows) ownerUserIds.add(row.userId);
-  }
+  const ownerUserIds = await loadAccountOwnerIds({ userId, accessibleAccountIds });
 
   if (accessibleTrackerIds.length) {
     const trackerRows = (await Trackers.findAll({
@@ -93,14 +102,7 @@ export const getAccessibleCategoryCatalogScope = async ({
     getAccessibleTrackerIdsForUser({ userId }),
   ]);
 
-  const ownerUserIds = new Set<number>([userId]);
-  if (accessibleAccountIds.length) {
-    const accountRows = await Accounts.findAll({
-      where: { id: accessibleAccountIds },
-      attributes: ['userId'],
-    });
-    for (const row of accountRows) ownerUserIds.add(row.userId);
-  }
+  const ownerUserIds = await loadAccountOwnerIds({ userId, accessibleAccountIds });
 
   const trackerCategoryIds = new Set<RecordId>();
   if (accessibleTrackerIds.length) {

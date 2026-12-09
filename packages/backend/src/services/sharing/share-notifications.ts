@@ -40,6 +40,60 @@ interface InvitationContext {
   expiresAt: Date;
 }
 
+type LifecycleResource = { type: ResourceType; id: string; name: string };
+
+const buildInvitationReceivedPayload = (
+  invitation: InvitationContext,
+  owner: Users,
+): ShareInvitationNotificationPayload => ({
+  invitationId: invitation.invitationId,
+  token: invitation.token,
+  resourceType: invitation.resourceType,
+  resourceId: invitation.resourceId,
+  resourceName: invitation.resourceName,
+  permission: invitation.permission,
+  owner: snapshotUser(owner),
+  expiresAt: invitation.expiresAt.toISOString(),
+});
+
+const buildLifecyclePayload = ({
+  resource,
+  identifiers,
+  access = {},
+  counterpartUser,
+}: {
+  resource: LifecycleResource;
+  identifiers: Pick<ShareLifecycleNotificationPayload, 'shareId' | 'invitationId'>;
+  access?: Pick<ShareLifecycleNotificationPayload, 'permission' | 'policy'>;
+  counterpartUser: ShareLifecycleNotificationPayload['counterpartUser'];
+}): ShareLifecycleNotificationPayload => ({
+  ...identifiers,
+  resourceType: resource.type,
+  resourceId: resource.id,
+  resourceName: resource.name,
+  ...access,
+  counterpartUser,
+});
+
+const buildInvitationSendFailedPayload = ({
+  invitationId,
+  resource,
+  inviteeEmail,
+  invitee,
+}: {
+  invitationId: RecordId;
+  resource: LifecycleResource;
+  inviteeEmail: string;
+  invitee: Users | null;
+}): ShareInvitationSendFailedPayload => ({
+  invitationId,
+  resourceType: resource.type,
+  resourceId: resource.id,
+  resourceName: resource.name,
+  inviteeEmail,
+  inviteeSnapshot: invitee ? snapshotUser(invitee) : null,
+});
+
 /**
  * Sent to the invitee when an owner sends them an invitation. The invitee acts on this
  * notification (or the email) to accept/decline.
@@ -53,16 +107,7 @@ export const notifyInvitationReceived = async ({
   owner: Users;
   invitation: InvitationContext;
 }) => {
-  const payload: ShareInvitationNotificationPayload = {
-    invitationId: invitation.invitationId,
-    token: invitation.token,
-    resourceType: invitation.resourceType,
-    resourceId: invitation.resourceId,
-    resourceName: invitation.resourceName,
-    permission: invitation.permission,
-    owner: snapshotUser(owner),
-    expiresAt: invitation.expiresAt.toISOString(),
-  };
+  const payload = buildInvitationReceivedPayload(invitation, owner);
 
   return createNotification({
     userId: inviteeUserId,
@@ -92,15 +137,12 @@ const notifyInvitationAccepted = async ({
   resource: { type: ResourceType; id: string; name: string };
   permission: SharePermission;
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId, invitationId },
+    access: { permission },
     counterpartUser: snapshotUser(recipient),
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -125,13 +167,11 @@ const notifyInvitationDeclined = async ({
   resource: { type: ResourceType; id: string; name: string };
 }) => {
   const recipientSnapshot = snapshotUser(recipient);
-  const payload: ShareLifecycleNotificationPayload = {
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { invitationId },
     counterpartUser: recipientSnapshot,
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -159,14 +199,12 @@ const notifyInvitationExpired = async ({
   resource: { type: ResourceType; id: string; name: string };
   permission: SharePermission;
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { invitationId },
+    access: { permission },
     counterpartUser: snapshotUser(invitee),
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -194,14 +232,12 @@ const notifyShareRevoked = async ({
   resource: { type: ResourceType; id: string; name: string };
   permission: SharePermission;
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
+    access: { permission },
     counterpartUser: snapshotUser(owner),
-  };
+  });
 
   return createNotification({
     userId: recipientUserId,
@@ -229,14 +265,12 @@ export const notifyShareOwnerTrackerDeleted = async ({
   resource: { type: ResourceType; id: string; name: string };
   permission: SharePermission;
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
+    access: { permission },
     counterpartUser: snapshotUser(owner),
-  };
+  });
 
   return createNotification({
     userId: recipientUserId,
@@ -266,14 +300,12 @@ export const notifyShareOwnerAccountDeleted = async ({
   resource: { type: ResourceType; id: string; name: string };
   permission: SharePermission;
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
+    access: { permission },
     counterpartUser: snapshotUser(owner),
-  };
+  });
 
   return createNotification({
     userId: recipientUserId,
@@ -303,14 +335,7 @@ export const notifyInvitationSendFailed = async ({
   invitationId: RecordId;
   resource: { type: ResourceType; id: string; name: string };
 }) => {
-  const payload: ShareInvitationSendFailedPayload = {
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    inviteeEmail,
-    inviteeSnapshot: invitee ? snapshotUser(invitee) : null,
-  };
+  const payload = buildInvitationSendFailedPayload({ invitationId, resource, inviteeEmail, invitee });
 
   return createNotification({
     userId: ownerUserId,
@@ -339,14 +364,12 @@ const notifyShareLeft = async ({
   permission: SharePermission;
 }) => {
   const recipientSnapshot = snapshotUser(recipient);
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
+    access: { permission },
     counterpartUser: recipientSnapshot,
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -382,16 +405,7 @@ const notifyHouseholdInvitationReceived = async ({
   owner: Users;
   invitation: InvitationContext;
 }) => {
-  const payload: ShareInvitationNotificationPayload = {
-    invitationId: invitation.invitationId,
-    token: invitation.token,
-    resourceType: invitation.resourceType,
-    resourceId: invitation.resourceId,
-    resourceName: invitation.resourceName,
-    permission: invitation.permission,
-    owner: snapshotUser(owner),
-    expiresAt: invitation.expiresAt.toISOString(),
-  };
+  const payload = buildInvitationReceivedPayload(invitation, owner);
 
   return createNotification({
     userId: inviteeUserId,
@@ -419,15 +433,12 @@ const notifyHouseholdAccepted = async ({
   resource: { type: ResourceType; id: string; name: string };
   permission: SharePermission;
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId, invitationId },
+    access: { permission },
     counterpartUser: snapshotUser(recipient),
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -450,13 +461,11 @@ const notifyHouseholdDeclined = async ({
   resource: { type: ResourceType; id: string; name: string };
 }) => {
   const recipientSnapshot = snapshotUser(recipient);
-  const payload: ShareLifecycleNotificationPayload = {
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { invitationId },
     counterpartUser: recipientSnapshot,
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -480,14 +489,12 @@ const notifyHouseholdExpired = async ({
   resource: { type: ResourceType; id: string; name: string };
   permission: SharePermission;
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { invitationId },
+    access: { permission },
     counterpartUser: snapshotUser(invitee),
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -512,14 +519,12 @@ export const notifyHouseholdRevoked = async ({
   permission: SharePermission;
 }) => {
   const ownerSnapshot = snapshotUser(owner);
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
+    access: { permission },
     counterpartUser: ownerSnapshot,
-  };
+  });
 
   return createNotification({
     userId: recipientUserId,
@@ -544,14 +549,12 @@ const notifyHouseholdLeft = async ({
   permission: SharePermission;
 }) => {
   const recipientSnapshot = snapshotUser(recipient);
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
+    access: { permission },
     counterpartUser: recipientSnapshot,
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -578,15 +581,12 @@ export const notifyHouseholdPermissionChanged = async ({
   policy?: SharePolicy | null;
 }) => {
   const ownerSnapshot = snapshotUser(owner);
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    permission,
-    policy: policy ?? null,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
+    access: { permission, policy: policy ?? null },
     counterpartUser: ownerSnapshot,
-  };
+  });
 
   return createNotification({
     userId: recipientUserId,
@@ -615,13 +615,11 @@ export const notifyHouseholdOwnerAccountDeleted = async ({
   resource: { type: ResourceType; id: string; name: string };
 }) => {
   const ownerSnapshot = snapshotUser(owner);
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
     counterpartUser: ownerSnapshot,
-  };
+  });
 
   return createNotification({
     userId: recipientUserId,
@@ -651,13 +649,11 @@ export const notifyHouseholdMemberAccountDeleted = async ({
   shareId: RecordId;
   resource: { type: ResourceType; id: string; name: string };
 }) => {
-  const payload: ShareLifecycleNotificationPayload = {
-    shareId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
+  const payload = buildLifecyclePayload({
+    resource,
+    identifiers: { shareId },
     counterpartUser: memberSnapshot,
-  };
+  });
 
   return createNotification({
     userId: ownerUserId,
@@ -685,14 +681,7 @@ const notifyHouseholdInvitationSendFailed = async ({
   invitationId: RecordId;
   resource: { type: ResourceType; id: string; name: string };
 }) => {
-  const payload: ShareInvitationSendFailedPayload = {
-    invitationId,
-    resourceType: resource.type,
-    resourceId: resource.id,
-    resourceName: resource.name,
-    inviteeEmail,
-    inviteeSnapshot: invitee ? snapshotUser(invitee) : null,
-  };
+  const payload = buildInvitationSendFailedPayload({ invitationId, resource, inviteeEmail, invitee });
 
   return createNotification({
     userId: ownerUserId,

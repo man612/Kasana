@@ -1,10 +1,10 @@
 import { RESOURCE_TYPES } from '@bt/shared/types';
 import { logger } from '@js/utils/logger';
 import Accounts from '@models/accounts.model';
-import ResourceShares from '@models/resource-shares.model';
 import { Op } from 'sequelize';
 
 import { toPositiveInt } from '../sharing-utils';
+import { buildExplicitResourceIdSet, loadAcceptedResourceIds } from './accepted-resource-ids';
 
 /**
  * Returns the union of account ids the user has read access to:
@@ -26,33 +26,11 @@ export const getAccessibleAccountIdsForUser = async ({ userId }: { userId: numbe
       attributes: ['id'],
       raw: true,
     }) as unknown as Promise<{ id: string }[]>,
-    ResourceShares.findAll({
-      where: {
-        sharedWithUserId: userId,
-        resourceType: RESOURCE_TYPES.account,
-        acceptedAt: { [Op.not]: null },
-      },
-      attributes: ['resourceId'],
-      raw: true,
-    }) as unknown as Promise<{ resourceId: string }[]>,
-    ResourceShares.findAll({
-      where: {
-        sharedWithUserId: userId,
-        resourceType: RESOURCE_TYPES.household,
-        acceptedAt: { [Op.not]: null },
-      },
-      attributes: ['resourceId'],
-      raw: true,
-    }) as unknown as Promise<{ resourceId: string }[]>,
+    loadAcceptedResourceIds({ userId, resourceType: RESOURCE_TYPES.account }),
+    loadAcceptedResourceIds({ userId, resourceType: RESOURCE_TYPES.household }),
   ]);
 
-  const ids = new Set<string>();
-  for (const row of ownedRows) ids.add(row.id);
-  for (const row of perResourceRows) {
-    if (row.resourceId) {
-      ids.add(row.resourceId);
-    }
-  }
+  const ids = buildExplicitResourceIdSet({ ownedRows, perResourceRows });
 
   const grantorUserIds: number[] = [];
   for (const row of householdRows) {
