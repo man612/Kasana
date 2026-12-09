@@ -416,12 +416,14 @@ test.describe('CSV wizard input lifecycle', () => {
       const accepted = csvResponse(page, 'execute').then(async (response) => {
         expect(response.status()).toBe(200);
         expectWireInput(response, replacement);
-        expect(response.request().postDataJSON()).toMatchObject({
+        const executePayload = response.request().postDataJSON();
+        expect(executePayload).toMatchObject({
           accountMapping: { [replacement.account]: { action: 'create-new', currentBalance: null } },
           categoryMapping: { [replacement.category]: { action: 'link-existing', categoryId } },
-          tagMapping: {},
           skipDuplicateIndices: [],
         });
+        // Execute omits tagMapping when no tag column is mapped; review sends {}.
+        expect(executePayload).not.toHaveProperty('tagMapping');
         const { jobId } = (await response.json()).response as { jobId: string };
         expect(jobId).toEqual(expect.any(String));
         expect(jobId.length).toBeGreaterThan(0);
