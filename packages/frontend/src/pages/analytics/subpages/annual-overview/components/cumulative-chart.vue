@@ -57,6 +57,11 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader, ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import {
+  drawAnalyticsHorizontalGrid,
+  drawAnalyticsNumericYAxis,
+  drawAnalyticsZeroLine,
+} from '@/composable/charts/draw-analytics-axes';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import type { CumulativeMonthData } from '@bt/shared/types';
@@ -176,18 +181,7 @@ const renderChart = () => {
     .range([innerHeight, 0]);
 
   // Grid lines
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-    });
+  drawAnalyticsHorizontalGrid({ g, yScale, innerWidth, gridColor: colors.grid });
 
   const maxTicks = Math.max(2, Math.floor(innerWidth / 48));
 
@@ -209,30 +203,25 @@ const renderChart = () => {
     });
 
   // Y axis
-  g.append('g')
-    .attr('class', 'y-axis')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 5 : 6)
-        .tickFormat((d) => formatAxisValue(d as number)),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
+  drawAnalyticsNumericYAxis({
+    g,
+    yScale,
+    isMobile,
+    formatAxisValue,
+    colors,
+    fontSize,
+    className: 'y-axis',
+  });
 
   // Zero line if we have negative values
   if (minValue < 0) {
-    g.append('line')
-      .attr('class', 'zero-line')
-      .attr('x1', 0)
-      .attr('x2', innerWidth)
-      .attr('y1', yScale(0))
-      .attr('y2', yScale(0))
-      .attr('stroke', colors.grid)
-      .attr('stroke-width', 1);
+    drawAnalyticsZeroLine({
+      g,
+      innerWidth,
+      zeroY: yScale(0),
+      gridColor: colors.grid,
+      className: 'zero-line',
+    });
   }
 
   // Area fill for current year

@@ -1,11 +1,7 @@
 <template>
   <div class="flex flex-col">
     <div ref="containerRef" class="relative h-80 w-full">
-      <svg
-        ref="svgRef"
-        tabindex="-1"
-        :class="['h-full w-full', { 'pointer-events-none': isTooltipInteracting }]"
-      ></svg>
+      <svg ref="svgRef" tabindex="-1" :class="['h-full w-full', { 'pointer-events-none': isTooltipInteracting }]"></svg>
 
       <!-- Tooltip -->
       <div
@@ -143,6 +139,12 @@ import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import {
+  drawAnalyticsHorizontalGrid,
+  drawAnalyticsNumericYAxis,
+  drawAnalyticsZeroLine,
+  styleAnalyticsBandAxis,
+} from '@/composable/charts/draw-analytics-axes';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { AVERAGE_LINE_COLOR, renderAverageLine } from '@/composable/charts/render-average-line';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
@@ -525,32 +527,19 @@ const renderChart = () => {
     .range([innerHeight, 0]);
 
   // Grid lines
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-    });
+  drawAnalyticsHorizontalGrid({ g, yScale, innerWidth, gridColor: colors.grid });
 
   // Zero line, drawn whenever the domain crosses zero
   if (yMin < 0) {
-    g.append('line')
-      .attr('x1', 0)
-      .attr('x2', innerWidth)
-      .attr('y1', yScale(0))
-      .attr('y2', yScale(0))
-      .attr('stroke', colors.grid)
-      .attr('stroke-width', 1);
+    drawAnalyticsZeroLine({
+      g,
+      innerWidth,
+      zeroY: yScale(0),
+      gridColor: colors.grid,
+    });
   }
 
   // X axis
-  const labelRotation = shouldRotateLabels ? -45 : 0;
   const fontSize = isMobile ? '10px' : '12px';
   const maxTicks = Math.max(2, Math.floor(innerWidth / 48));
   const tickStep = Math.ceil(xScale.domain().length / maxTicks);
@@ -564,33 +553,18 @@ const renderChart = () => {
         .tickValues(xScale.domain().filter((_, index) => index % tickStep === 0))
         .tickFormat((d) => formatPeriodLabel(d as string)),
     )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis
-        .selectAll('.tick text')
-        .attr('fill', colors.text)
-        .attr('font-size', fontSize)
-        .attr('transform', `rotate(${labelRotation})`)
-        .attr('text-anchor', shouldRotateLabels ? 'end' : 'middle')
-        .attr('dx', shouldRotateLabels ? '-0.5em' : '0')
-        .attr('dy', shouldRotateLabels ? '0.5em' : '0.7em');
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
+    .call((axis) => styleAnalyticsBandAxis(axis, { colors, fontSize, shouldRotateLabels }));
 
   // Y axis
-  g.append('g')
-    .attr('class', 'y-axis')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 5 : 6)
-        .tickFormat((d) => formatAxisValue(d as number)),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
+  drawAnalyticsNumericYAxis({
+    g,
+    yScale,
+    isMobile,
+    formatAxisValue,
+    colors,
+    fontSize,
+    className: 'y-axis',
+  });
 
   // Average line - rendered BEFORE bars so it appears below them.
   // This prevents interference with bar hover events.
