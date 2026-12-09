@@ -71,6 +71,7 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import { drawFinancialChartOverlay } from '@/composable/charts/draw-financial-chart-overlay';
 import { drawFinancialTimeAxes } from '@/composable/charts/draw-financial-time-axes';
 import { createFinancialChartInput } from '@/composable/charts/financial-chart-input';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
@@ -366,28 +367,15 @@ const render = () => {
     hoverDot.style('display', 'none');
   };
 
-  const overlay = g
-    .append('rect')
-    .attr('width', innerWidth)
-    .attr('height', innerHeight)
-    .attr('fill', 'transparent')
-    .style('cursor', 'crosshair')
-    .on('mousemove', (event: MouseEvent) => {
-      const [mx] = d3.pointer(event);
-      showAt(event.clientX, event.clientY, mx);
-    })
-    .on('mouseleave', keyboard.pointerLeave)
-    .on('touchstart touchmove', (event: TouchEvent) => {
-      const touch = event.touches[0];
-      if (!touch || event.touches.length !== 1) {
-        keyboard.pointerLeave();
-        return;
-      }
-      event.preventDefault();
-      const [tx] = d3.pointer(touch, svgRef.value!);
-      showAt(touch.clientX, touch.clientY, tx - margin.left);
-    })
-    .on('touchend touchcancel', keyboard.pointerLeave);
+  const overlay = drawFinancialChartOverlay({
+    g,
+    innerWidth,
+    innerHeight,
+    marginLeft: margin.left,
+    svgRef,
+    showAt: ({ clientX, clientY, mouseX }) => showAt(clientX, clientY, mouseX),
+    pointerLeave: keyboard.pointerLeave,
+  });
 
   hoverDot.raise();
   keyboard.bind({
