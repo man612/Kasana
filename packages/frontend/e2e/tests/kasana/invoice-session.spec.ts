@@ -192,10 +192,18 @@ async function installRecognition(page: Page, origin: string, attempts: Attempt[
         request.method() !== 'POST' ||
         url.search !== '?transactionType=expense' ||
         request.headers()['content-type'] !== 'application/octet-stream' ||
-        !attempt ||
-        !request.postDataBuffer()?.equals(attempt.receipt.bytes)
+        !attempt
       ) {
-        violations.push(`Unexpected recognition request: ${request.method()} ${url.pathname}`);
+        violations.push(`Unexpected recognition request: ${request.method()} ${url.pathname}${url.search}`);
+        await route.abort();
+        return;
+      }
+      // Chromium may omit File bodies from DevTools postDataEntries. Validate
+      // captured bytes when available, but never rely on them for persistence:
+      // the independent authenticated download below proves exact file bytes.
+      const observedBytes = request.postDataBuffer();
+      if (observedBytes?.length && !observedBytes.equals(attempt.receipt.bytes)) {
+        violations.push('Recognition request carried unexpected synthetic receipt bytes');
         await route.abort();
         return;
       }
@@ -242,7 +250,7 @@ async function openInvoice(page: Page) {
   return dialog;
 }
 
-async function submitReceipt(page: Page, attempt: Attempt) {
+async function submitReceipt(page: Page, attempt: Attempt, violations: string[]) {
   const dialog = page.getByRole('dialog', { name: INTAKE });
   const file = dialog.locator('input[type="file"][accept*="application/pdf"]');
   await expect(file).toBeEnabled();
@@ -251,9 +259,21 @@ async function submitReceipt(page: Page, attempt: Attempt) {
     mimeType: 'application/pdf',
     buffer: attempt.receipt.bytes,
   });
+  // Read the routed boundary first so a denied request is not reported as
+  // a generic spinner timeout. A held poll keeps the real progress UI open.
+  await expect
+    .poll(() => ({ posts: attempt.posts, violations }), {
+      timeout: 10_000,
+      message: `Recognition POST for ${attempt.receipt.filename} must use the expected local route`,
+    })
+    .toEqual({ posts: 1, violations: [] });
+  await expect
+    .poll(() => ({ polls: attempt.polls, violations }), {
+      timeout: 10_000,
+      message: `Recognition status for ${attempt.receipt.filename} must reach the held GET`,
+    })
+    .toEqual({ polls: 1, violations: [] });
   await expect(dialog.getByText(READING)).toBeVisible();
-  await expect.poll(() => attempt.polls, { timeout: 20_000 }).toBe(1);
-  expect(attempt.posts).toBe(1);
 }
 
 async function finishRecognition(page: Page, origin: string, attempt: Attempt, outcome: Outcome) {
@@ -433,12 +453,12 @@ test.describe('Invoice dialog session ownership', () => {
         const features = await initialFeatures;
         expect(features.ok()).toBe(true);
         expect(await features.finished()).toBeNull();
-        await submitReceipt(page, aAttempt);
+        await submitReceipt(page, aAttempt, violations);
         // A has a recognition ACK and a live, deliberately held status read.
         await page.keyboard.press('Escape');
         await expect(first).toBeHidden();
         await openInvoice(page);
-        await submitReceipt(page, bAttempt);
+        await submitReceipt(page, bAttempt, violations);
 
         if (lateA === 'success') {
           await finishRecognition(page, origin, aAttempt, success(a));
@@ -453,7 +473,7 @@ test.describe('Invoice dialog session ownership', () => {
           await expect(page.getByText(B_ERROR, { exact: true })).toBeVisible();
           await expect(current).toBeVisible();
           await expect(current.getByText(READING)).toHaveCount(0);
-          await submitReceipt(page, retry!);
+          await submitReceipt(page, retry!, violations);
           await finishRecognition(page, origin, retry!, success(b));
           await expect(page.getByText(B_ERROR, { exact: true })).toBeHidden();
         } else {
@@ -490,7 +510,7 @@ test.describe('Invoice dialog session ownership', () => {
           { method: 'PUT', path: updatePath },
         ]);
         expect(writes[0]!.filename).toBe(encodeURIComponent(b.filename));
-        expect(writes[0]!.body?.equals(b.bytes)).toBe(true);
+        if (writes[0]!.body?.length) expect(writes[0]!.body.equals(b.bytes)).toBe(true);
         expect(JSON.parse(writes[1]!.body!.toString('utf8'))).toMatchObject({ externalReference: b.number });
         expect(await listAttachments(api, a.transaction.id)).toEqual([]);
         const saved = await listAttachments(api, b.transaction.id);
