@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { updateVehicle, type VehicleModel } from '@/api/vehicles';
 import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
-import { DEPRECIATION_PRESET_TRANSLATION_KEYS } from '@/common/const/vehicle-classes-verbose';
 import InputField from '@/components/fields/input-field.vue';
 import FormFieldHelp from '@/components/common/form-field-help.vue';
 import OptionPickerDialog from '@/components/fields/option-picker-dialog.vue';
@@ -23,7 +22,7 @@ import { computed, reactive } from 'vue';
 import { buildVehicleTypeOptions } from './vehicle-class-options';
 import { useI18n } from 'vue-i18n';
 
-import { allowedVehiclePresets, hasVehicleAnnualRate } from './vehicle-valuation-options';
+import { useVehicleDepreciationOptions } from './vehicle-valuation-options';
 
 const props = defineProps<{ vehicle: VehicleModel; formId?: string }>();
 const emit = defineEmits<{ updated: [] }>();
@@ -69,21 +68,15 @@ const vehicleClassOptions = computed(() =>
   }),
 );
 
-const allowedPresets = computed(() => allowedVehiclePresets(form.vehicleType));
-const effectivePreset = computed(() =>
-  allowedPresets.value.includes(form.depreciationPreset) ? form.depreciationPreset : DEPRECIATION_PRESET.manual,
-);
-const depreciationPresetOptions = computed(() =>
-  allowedPresets.value.map((value) => ({
-    label: t(DEPRECIATION_PRESET_TRANSLATION_KEYS[value]),
-    value,
-  })),
-);
-const selectedDepreciationPreset = computed(
-  () => depreciationPresetOptions.value.find(({ value }) => effectivePreset.value === value) ?? null,
-);
-const showCustomRate = computed(() => hasVehicleAnnualRate(effectivePreset.value));
-const isManual = computed(() => effectivePreset.value === DEPRECIATION_PRESET.manual);
+const {
+  depreciationHintKey,
+  depreciationPresetOptions,
+  effectivePreset,
+  isManual,
+  selectedDepreciationPreset,
+  showCustomRate,
+} = useVehicleDepreciationOptions({ form, translate: t });
+
 const selectVehicleType = (value: string) => {
   if (Object.hasOwn(VEHICLE_TYPES, value)) form.vehicleType = value as VehicleType;
   else if (value === 'legacy') form.vehicleType = null;
@@ -287,17 +280,7 @@ const submit = async () => {
     >
       <template #label-right><FormFieldHelp topic="vehicleDepreciation" /></template>
     </SelectField>
-    <p class="text-muted-foreground -mt-2 text-sm">
-      {{
-        $t(
-          isManual
-            ? 'forms.createVehicle.manualHint'
-            : effectivePreset === DEPRECIATION_PRESET.straightLine
-              ? 'forms.createVehicle.accountingHint'
-              : 'forms.createVehicle.estimateHint',
-        )
-      }}
-    </p>
+    <p class="text-muted-foreground -mt-2 text-sm">{{ $t(depreciationHintKey) }}</p>
 
     <input-field
       v-if="showCustomRate"
