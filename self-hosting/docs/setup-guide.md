@@ -186,15 +186,9 @@ AUTH_ORIGIN=https://budget.example.com
 Then run `docker compose up -d` again. Skipping this step is the #1 cause of
 "login doesn't work" – the app only accepts logins coming from this exact URL.
 
-If you link bank accounts through Enable Banking, set the callback URL to the
-same domain and register that exact value in your Enable Banking application:
-
-```bash
-ENABLE_BANKING_REDIRECT_URL=https://budget.example.com/bank-callback
-```
-
-Without it the bank redirects to `localhost` after authorisation and linking
-silently fails.
+The retired bank connections do not use this proxy setup or require an OAuth
+callback. Add accounts manually or use **Settings → Data management → Import**
+for supported files.
 
 **Step 3 – close the direct port.** Setting up the proxy doesn't switch off
 the original port: the app is still reachable by anyone at
