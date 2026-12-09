@@ -1,4 +1,4 @@
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 type SignupMethod = 'email' | 'google' | 'github' | 'apple' | 'passkey';
 

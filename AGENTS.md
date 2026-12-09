@@ -12,3 +12,9 @@
 - Use synthetic data and isolated environments. Never inspect or modify a real local installation or VPS for cloud verification.
 - Verify with `git diff --check`, `node scripts/check-public-identity.mjs`, `node scripts/check-compose-boundaries.mjs`, `node scripts/check-doc-links.mjs`, targeted `npx oxfmt --check <files>`, `npm run lint`, and `npm run typecheck`. Local PowerShell checks: `pwsh -NoProfile -File scripts/tests/local-container-engine.tests.ps1`.
 - Use package npm scripts for tests; report executed results separately from skips. Read-only Compose validation uses all three source/private files with a synthetic env. Never print resolved secret-bearing Compose configuration.
+
+## Continuous execution
+
+- Complete the assigned outcome, not merely its first patch. Continue through implementation, relevant tests, failure recovery, and remaining in-scope requirements.
+- Do not stop for routine next-step confirmation. Use existing acceptance criteria and preserve required checks, product invariants, and authorized write boundaries.
+- Leave one durable, resumable result tied to the exact source, with executed checks, unverified requirements, and the next action. If genuinely blocked, identify the precise dependency and continue independent authorized work.

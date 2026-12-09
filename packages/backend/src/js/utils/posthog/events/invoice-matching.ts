@@ -1,4 +1,4 @@
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 /** Fired once per uploaded invoice, whether or not anything matched. */
 export function trackInvoiceMatchRequested({

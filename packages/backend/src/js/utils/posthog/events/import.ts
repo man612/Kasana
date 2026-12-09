@@ -1,4 +1,4 @@
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 type ImportType = 'csv' | 'statement_parser';
 

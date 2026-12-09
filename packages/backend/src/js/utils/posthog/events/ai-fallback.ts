@@ -1,6 +1,6 @@
 import type { AI_PROVIDER } from '@bt/shared/types';
 
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 export type AiAttemptFailureKind =
   | 'rate_limited'

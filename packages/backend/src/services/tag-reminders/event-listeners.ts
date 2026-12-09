@@ -2,7 +2,7 @@ import { logger } from '@js/utils/logger';
 import { DOMAIN_EVENTS, TransactionsTaggedPayload, eventBus } from '@services/common/event-bus';
 import debounce from 'lodash/debounce';
 
-import { triggerRealTimeRemindersForTags } from './index';
+import { triggerRealTimeRemindersForTags } from './reminder-service';
 
 const DEBOUNCE_DELAY_MS = 10_000; // 10 seconds
 const MAX_WAIT_MS = 30_000; // 30 seconds max wait to prevent indefinite delays

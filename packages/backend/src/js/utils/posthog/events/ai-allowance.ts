@@ -1,6 +1,6 @@
 import type { AIAllowance } from '@bt/shared/types';
 
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 /** Fired by the call whose spend crosses the monthly cap. */
 export function trackAiCapReached({
