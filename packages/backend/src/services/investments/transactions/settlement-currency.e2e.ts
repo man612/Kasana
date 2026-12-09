@@ -1,8 +1,34 @@
 import { INVESTMENT_TRANSACTION_CATEGORY } from '@bt/shared/types/investments';
 import { beforeEach, describe, expect, it } from '@jest/globals';
+import Holdings from '@models/investments/holdings.model';
+import InvestmentTransaction from '@models/investments/investment-transaction.model';
+import PortfolioBalances from '@models/investments/portfolio-balances.model';
 import Portfolios from '@models/investments/portfolios.model';
 import Securities from '@models/investments/securities.model';
+import UsersCurrencies from '@models/users-currencies.model';
+import Users from '@models/users.model';
 import * as helpers from '@tests/helpers';
+import { addDays } from 'date-fns';
+import type { Transaction } from 'sequelize';
+
+function snapshot({
+  trades,
+  holding,
+  balances,
+  currencies,
+}: {
+  trades: InvestmentTransaction[];
+  holding: Holdings | null;
+  balances: PortfolioBalances[];
+  currencies: UsersCurrencies[];
+}) {
+  return {
+    trades: trades.map((row) => row.get({ plain: true })),
+    holding: holding?.get({ plain: true }),
+    balances: balances.map((row) => row.get({ plain: true })),
+    currencies: currencies.map((row) => row.get({ plain: true })),
+  };
+}
 
 describe('Investment transaction settlement currency', () => {
   let portfolio: Portfolios;
@@ -173,6 +199,155 @@ describe('Investment transaction settlement currency', () => {
 
       const currenciesAfter = await helpers.getUserCurrencies();
       expect(currenciesAfter.some((c) => c.currencyCode === 'PLN')).toBe(true);
+    });
+
+    it('rolls back a cross-currency buy after the cash write and commits it exactly once on retry', async () => {
+      const owner = await helpers.getUserInfo({ raw: true });
+      const other = await helpers.provisionSecondUserWithBaseCurrency();
+      const control = await helpers.asUser({
+        cookies: other.cookies,
+        fn: async () => {
+          const controlPortfolio = await helpers.createPortfolio({ raw: true });
+          await helpers.createHolding({ payload: { portfolioId: controlPortfolio.id, securityId: security.id } });
+          await helpers.updatePortfolioBalance({
+            portfolioId: controlPortfolio.id,
+            currencyCode: securityCurrencyCode,
+            setAvailableCash: '123.45',
+            setTotalCash: '234.56',
+          });
+          return controlPortfolio;
+        },
+      });
+      expect(portfolio.userId).toBe(owner.id);
+      expect(control.userId).not.toBe(owner.id);
+
+      const readState = async (scope: Portfolios, transaction: Transaction | null = null) => ({
+        trades: await InvestmentTransaction.findAll({ where: { portfolioId: scope.id }, transaction }),
+        holding: await Holdings.findOne({ where: { portfolioId: scope.id, securityId: security.id }, transaction }),
+        balances: await PortfolioBalances.findAll({
+          where: { portfolioId: scope.id },
+          order: [['currencyCode', 'ASC']],
+          transaction,
+        }),
+        currencies: await UsersCurrencies.findAll({
+          where: { userId: scope.userId },
+          order: [['id', 'ASC']],
+          transaction,
+        }),
+      });
+      const readUsers = () =>
+        Users.findAll({
+          where: { id: [owner.id, control.userId] },
+          order: [['id', 'ASC']],
+          raw: true,
+          transaction: null,
+        });
+
+      const before = await readState(portfolio);
+      const controlBefore = snapshot(await readState(control));
+      const usersBefore = await readUsers();
+      expect(usersBefore).toHaveLength(2);
+      expect(before.trades).toHaveLength(0);
+      expect(before.holding!.quantity.toDecimalString(10)).toBe('0.0000000000');
+      expect(securityCurrencyCode).toBe('USD');
+      expect(before.balances.map((row) => row.currencyCode)).toEqual([securityCurrencyCode]);
+      expect(before.currencies.find((row) => row.isDefaultCurrency)?.currencyCode).toBe('AED');
+      expect(before.currencies.some((row) => row.currencyCode === 'PLN')).toBe(false);
+
+      const date = new Date();
+      const rateDates = [date, addDays(date, 1)];
+      // The broker rate is 4 PLN/USD and the reference currency is worth 2 AED/USD.
+      const payload = {
+        portfolioId: portfolio.id,
+        securityId: security.id,
+        date: date.toISOString(),
+        quantity: '2',
+        price: '50',
+        settlementCurrencyCode: 'PLN',
+        settlementAmount: '401.24',
+        settlementFees: '1.24',
+      };
+      const expectBuy = ({ trades, holding, balances, currencies }: Awaited<ReturnType<typeof readState>>) => {
+        expect(trades).toHaveLength(1);
+        const [trade] = trades;
+        expect(trade).toMatchObject({
+          portfolioId: portfolio.id,
+          securityId: security.id,
+          category: INVESTMENT_TRANSACTION_CATEGORY.buy,
+          currencyCode: securityCurrencyCode,
+          settlementCurrencyCode: 'PLN',
+        });
+        // 2 × USD 50 + USD 0.31 fee = USD 100.31 = PLN 401.24 = AED 200.62.
+        expect(trade!.quantity.toDecimalString(10)).toBe('2.0000000000');
+        expect(trade!.price.toCents()).toBe(5000);
+        expect(trade!.settlementRate).toBeNumericEqual(4);
+        expect(trade!.settlementAmount.toCents()).toBe(40124);
+        expect(trade!.settlementFees.toCents()).toBe(124);
+        expect(trade!.amount.toCents()).toBe(10031);
+        expect(trade!.fees.toCents()).toBe(31);
+        expect(trade!.refAmount.toCents()).toBe(20062);
+        expect(trade!.refFees.toCents()).toBe(62);
+        expect(holding!.quantity.toDecimalString(10)).toBe('2.0000000000');
+        expect(holding!.costBasis.toCents()).toBe(10031);
+        expect(holding!.refCostBasis.toCents()).toBe(20062);
+        expect(balances).toHaveLength(2);
+        const cash = balances.find((row) => row.currencyCode === 'PLN')!;
+        expect(cash.availableCash.toCents()).toBe(-40124);
+        expect(cash.totalCash.toCents()).toBe(-40124);
+        expect(cash.refAvailableCash.toCents()).toBe(-20062);
+        expect(cash.refTotalCash.toCents()).toBe(-20062);
+        const usd = balances.find((row) => row.currencyCode === securityCurrencyCode);
+        expect(usd?.get({ plain: true })).toEqual(before.balances[0]!.get({ plain: true }));
+        const connections = currencies.filter((row) => row.currencyCode === 'PLN');
+        expect(connections).toHaveLength(1);
+        expect(connections[0]).toMatchObject({ userId: owner.id, isDefaultCurrency: false });
+      };
+
+      try {
+        for (const rateDate of rateDates) {
+          await helpers.seedUsdExchangeRates({ date: rateDate, ratesPerUsd: { PLN: 4, AED: 2 } });
+        }
+
+        let stateAfterCashWrite: Awaited<ReturnType<typeof readState>> | undefined;
+        const hookName = 'fail-settlement-cash-write-once';
+        PortfolioBalances.addHook('afterUpdate', hookName, async (row, { transaction }) => {
+          if (
+            !(row instanceof PortfolioBalances) ||
+            row.portfolioId !== portfolio.id ||
+            row.currencyCode !== 'PLN' ||
+            !transaction ||
+            stateAfterCashWrite
+          ) {
+            return;
+          }
+
+          // Read the actual writes in the same SQL transaction before forcing it to roll back.
+          stateAfterCashWrite = await readState(portfolio, transaction);
+          throw new Error('Test failure after the portfolio settlement cash update');
+        });
+        try {
+          const rejected = await helpers.createInvestmentTransaction({ payload });
+          expect(rejected.statusCode).toBe(500);
+        } finally {
+          PortfolioBalances.removeHook('afterUpdate', hookName);
+        }
+
+        expect(stateAfterCashWrite).toBeDefined();
+        expectBuy(stateAfterCashWrite!);
+        expect(snapshot(await readState(portfolio))).toEqual(snapshot(before));
+        expect(snapshot(await readState(control))).toEqual(controlBefore);
+        expect(await readUsers()).toEqual(usersBefore);
+
+        const accepted = await helpers.createInvestmentTransaction({ payload });
+        expect(accepted.statusCode).toBe(201);
+        const after = await readState(portfolio);
+        expectBuy(after);
+        expect(after.trades[0]!.id).toBe(helpers.extractResponse(accepted).id);
+        expect(snapshot(await readState(control))).toEqual(controlBefore);
+        expect(await readUsers()).toEqual(usersBefore);
+      } finally {
+        await helpers.clearExchangeRatesForDates({ dates: rateDates });
+      }
     });
 
     it('folds the whole spread into the rate when fee is 0', async () => {
