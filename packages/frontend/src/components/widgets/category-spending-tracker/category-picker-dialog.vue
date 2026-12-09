@@ -2,6 +2,7 @@
 import CategoryCircle from '@/components/common/category-circle.vue';
 import {
   type FlatCategoryRow,
+  filterCategoriesByName,
   flattenCategoryTree,
   sortInternalLast,
 } from '@/components/common/combobox-categories.helpers';
@@ -46,8 +47,7 @@ const disabledSet = computed(() => new Set(props.disabledCategoryIds));
 const filteredItems = computed(() => {
   if (!searchQuery.value) return allFlatCategories.value;
 
-  const query = searchQuery.value.toLowerCase();
-  return allFlatCategories.value.filter((category) => category.name.toLowerCase().includes(query));
+  return filterCategoriesByName({ categories: allFlatCategories.value, query: searchQuery.value });
 });
 
 const shouldShowSeparator = ({ item, index }: { item: FlatCategoryRow; index: number }): boolean => {

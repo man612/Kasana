@@ -312,6 +312,7 @@ import HintIcon from '@/components/common/hint-icon.vue';
 import { type FormattedCategory } from '@/common/types';
 import { truncateOwnerUsername } from '@/common/utils/account-display';
 import CategoryCircle from '@/components/common/category-circle.vue';
+import { filterCategoriesByName, sortInternalLast } from '@/components/common/combobox-categories.helpers';
 import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
 import * as Drawer from '@/components/lib/ui/drawer';
@@ -319,7 +320,7 @@ import * as Dialog from '@/components/lib/ui/dialog';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { cn } from '@/lib/utils';
 import { useKeyboardViewport } from '@/composable/use-keyboard-viewport';
-import { CATEGORY_TYPES, type CategoryModel } from '@bt/shared/types';
+import { type CategoryModel } from '@bt/shared/types';
 import { createReusableTemplate } from '@vueuse/core';
 import { ChevronDownIcon, ChevronRightIcon, SearchIcon, XIcon } from '@lucide/vue';
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui';
@@ -440,16 +441,7 @@ const flattenCategories = ({
   return result;
 };
 
-const allFlatCategories = computed(() => {
-  // Sort root categories so internal ones are at the bottom
-  const sortedValues = [...props.values].sort((a, b) => {
-    if (a.type === CATEGORY_TYPES.internal && b.type !== CATEGORY_TYPES.internal) return 1;
-    if (a.type !== CATEGORY_TYPES.internal && b.type === CATEGORY_TYPES.internal) return -1;
-    return 0;
-  });
-
-  return flattenCategories({ categories: sortedValues });
-});
+const allFlatCategories = computed(() => flattenCategories({ categories: sortInternalLast({ roots: props.values }) }));
 
 const isSearching = computed(() => searchQuery.value.length > 0);
 const collapsedCategoryIds = ref<Set<string>>(new Set());
@@ -477,8 +469,7 @@ const filteredItems = computed(() => {
     );
   }
 
-  const query = searchQuery.value.toLowerCase();
-  return allFlatCategories.value.filter((category) => category.name.toLowerCase().includes(query));
+  return filterCategoriesByName({ categories: allFlatCategories.value, query: searchQuery.value });
 });
 
 const shouldShowSeparator = ({ item, index }: { item: FlatCategory; index: number }): boolean => {

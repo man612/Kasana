@@ -30,6 +30,17 @@ export const sortInternalLast = ({ roots }: { roots: FormattedCategory[] }): For
     return 0;
   });
 
+export const filterCategoriesByName = <T extends { name: string }>({
+  categories,
+  query,
+}: {
+  categories: T[];
+  query: string;
+}): T[] => {
+  const normalizedQuery = query.toLowerCase();
+  return categories.filter((category) => category.name.toLowerCase().includes(normalizedQuery));
+};
+
 export const flattenCategoryTree = ({
   categories,
   depth = 0,
