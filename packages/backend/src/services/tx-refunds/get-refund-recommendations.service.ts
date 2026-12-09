@@ -1,9 +1,12 @@
-import { TRANSACTION_TYPES } from '@bt/shared/types';
+import type { TRANSACTION_TYPES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
-import Accounts from '@models/accounts.model';
 import { getTransactionById } from '@models/transactions.model';
-import { calculateRefAmount } from '@services/calculate-ref-amount.service';
 import { getTransactions } from '@services/transactions/get-transactions';
+import {
+  calculateFormRecommendationRefAmount,
+  findFormRecommendationAccount,
+  oppositeRecommendationType,
+} from '@services/transactions/recommendation-origin';
 
 // ±50 in base currency for refund recommendations
 const RECOMMENDATION_REF_AMOUNT_RANGE = 5000;
@@ -73,34 +76,27 @@ export async function getRefundRecommendations({
     }
 
     // Search for opposite transaction type
-    searchTransactionType =
-      transaction.transactionType === TRANSACTION_TYPES.income ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income;
+    searchTransactionType = oppositeRecommendationType(transaction.transactionType);
 
     refAmountCenter = transaction.refAmount;
   } else {
     // Use form data - need to calculate refAmount
 
     // Search for opposite transaction type
-    searchTransactionType =
-      transactionType === TRANSACTION_TYPES.income ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income;
+    searchTransactionType = oppositeRecommendationType(transactionType);
 
     // Get account to find currency
-    const account = (await Accounts.findOne({
-      where: { id: accountId, userId },
-      attributes: ['currencyCode'],
-      raw: true,
-    })) as Pick<Accounts, 'currencyCode'> | null;
+    const account = await findFormRecommendationAccount({ accountId, userId });
 
     if (!account) {
       return [];
     }
 
     // Calculate refAmount from the form amount
-    refAmountCenter = await calculateRefAmount({
-      amount: Money.fromDecimal(originAmount!),
+    refAmountCenter = await calculateFormRecommendationRefAmount({
+      originAmount,
       userId,
-      baseCode: account.currencyCode,
-      date: new Date(),
+      account,
     });
   }
 

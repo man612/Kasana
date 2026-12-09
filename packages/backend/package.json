@@ -15,7 +15,7 @@
     "migrate:undo": "cross-env NODE_ENV=production npx sequelize-cli db:migrate:undo",
     "migrate:generate": "cross-env NODE_ENV=development npx sequelize-cli migration:generate",
     "test": "cross-env NODE_ENV=test npm run test:lint-rules && npm run test:unit && npm run test:e2e",
-    "test:unit": "cross-env NODE_ENV=test TZ=UTC jest -c jest.config.unit.ts --passWithNoTests --maxWorkers=2",
+    "test:unit": "cross-env NODE_ENV=test TZ=UTC jest -c jest.config.unit.ts --passWithNoTests",
     "test:provider-runtime": "node --test src/tests/runtime/financial-providers.test.cjs",
     "test:lint-rules": "node --test lint/*.test.mjs",
     "test:e2e": "cross-env NODE_ENV=test chmod +x ./src/tests/setup-e2e-tests.sh && ./src/tests/setup-e2e-tests.sh",

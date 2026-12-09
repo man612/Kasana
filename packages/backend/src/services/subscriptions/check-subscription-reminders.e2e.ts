@@ -15,6 +15,7 @@ import * as helpers from '@tests/helpers';
 import { addDays, format, subDays } from 'date-fns';
 
 import { checkSubscriptionReminders } from './check-subscription-reminders';
+import { subscriptionReminderEmailQueue } from './reminder-email-queue';
 
 const todayStr = format(new Date(), 'yyyy-MM-dd');
 
@@ -387,12 +388,65 @@ describe('Subscriptions - Check Subscription Reminders (Cron Logic)', () => {
         expect(await countDedupRows({ subscriptionId: sub.id })).toBe(1);
         await until(() => sendSpy.mock.calls.length >= 1, { timeout: 10_000, interval: 100 });
         expect(sendSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
+      });
 
-        // TODO: The exhausted-retries path — where the `failed` handler writes
-        // `emailError` onto the (periodId, preset) row after the final attempt — is
-        // not asserted here. The queue uses 3 attempts with a 60s exponential
-        // backoff, so the job cannot exhaust its retries within an e2e timeout. The
-        // failed handler's per-preset scoping is covered by reading the code.
+      it('records an exhausted email separately from sibling reminder presets', async () => {
+        const name = 'Exhausted Email Sub';
+        const dueDate = format(addDays(new Date(), 3), 'yyyy-MM-dd');
+        const sub = await createSubscriptionWithReminder({ name, dueDate });
+        const period = await SubscriptionPeriods.findOne({ where: { subscriptionId: sub.id }, rejectOnEmpty: true });
+        const exhaustedPreset = REMIND_BEFORE_PRESETS.threeDays;
+        const siblingPreset = REMIND_BEFORE_PRESETS.oneDay;
+        await SubscriptionPeriodNotifications.bulkCreate([
+          { periodId: period.id, remindBeforePreset: exhaustedPreset, emailSent: false, emailError: null },
+          { periodId: period.id, remindBeforePreset: siblingPreset, emailSent: true, emailError: null },
+        ]);
+
+        const expectedError = 'Resend send failed: rate_limit_exceeded - Synthetic exhausted delivery';
+        const beforeAttempts: (string | null | undefined)[] = [];
+        jest.spyOn(sendEmailModule, 'sendEmail').mockImplementation(async ({ subject }) => {
+          if (subject !== `Payment reminder: ${name} due ${dueDate}`) return null;
+
+          beforeAttempts.push((await findDedupRow({ periodId: period.id, preset: exhaustedPreset }))?.emailError);
+          return {
+            data: null,
+            error: { name: 'rate_limit_exceeded', message: 'Synthetic exhausted delivery', statusCode: 429 },
+            headers: null,
+          } as Awaited<ReturnType<typeof sendEmailModule.sendEmail>>;
+        });
+
+        // Shorten only this disposable job's delay; exercise all three real BullMQ attempts.
+        await subscriptionReminderEmailQueue.add(
+          'synthetic-exhausted-reminder',
+          {
+            userId: sub.userId,
+            subscriptionId: sub.id,
+            periodId: period.id,
+            remindBeforePreset: exhaustedPreset,
+            subscriptionName: name,
+            dueDate,
+            expectedAmount: null,
+            currencyCode: null,
+          },
+          { attempts: 3, backoff: { type: 'fixed', delay: 25 }, removeOnFail: true },
+        );
+
+        await until(
+          async () =>
+            (await findDedupRow({ periodId: period.id, preset: exhaustedPreset }))?.emailError === expectedError,
+          { timeout: 10_000, interval: 100 },
+        );
+        expect(beforeAttempts).toEqual([null, null, null]);
+        expect(await findDedupRow({ periodId: period.id, preset: exhaustedPreset })).toMatchObject({
+          emailSent: false,
+          emailError: expectedError,
+        });
+        expect(await findDedupRow({ periodId: period.id, preset: siblingPreset })).toMatchObject({
+          emailSent: true,
+          emailError: null,
+        });
+        expect(await countDedupRows({ subscriptionId: sub.id })).toBe(2);
+        expect(await countReminderNotifications({ userId: sub.userId })).toBe(0);
       });
     });
 
