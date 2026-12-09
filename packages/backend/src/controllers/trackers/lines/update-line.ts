@@ -4,16 +4,11 @@ import { serializeTrackerLine } from '@root/serializers';
 import { updateTrackerLine } from '@services/trackers/lines/update-line';
 import { z } from 'zod';
 
-import { lineBodyFields } from './create-line';
+import { updateTrackerLineBodySchema } from './line-body.schema';
 
 const schema = z.object({
   params: z.object({ id: recordId(), lineId: recordId() }),
-  body: z.object({
-    name: lineBodyFields.name.optional(),
-    limitAmount: lineBodyFields.limitAmount,
-    categoryIds: lineBodyFields.categoryIds.optional(),
-    position: lineBodyFields.position,
-  }),
+  body: updateTrackerLineBodySchema,
 });
 
 export default createController(schema, async ({ user, params, body }) => {
