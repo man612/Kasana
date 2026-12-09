@@ -30,6 +30,7 @@ import OptimizationHelp from '../components/optimization-help.vue';
 import ExpenseListItem from './components/expense-list-item.vue';
 import ScanControls from './components/scan-controls.vue';
 import SuggestionsPanel from './components/suggestions-panel.vue';
+import { createTransferSuggestionState } from './transfer-suggestion-state';
 import DialogHeader from '@/components/lib/ui/dialog/DialogHeader.vue';
 
 const { t, locale } = useI18n();
@@ -214,33 +215,19 @@ async function freshScan(filters: ReturnType<typeof getScanFilters>) {
   }
 }
 
+const suggestionState = createTransferSuggestionState({
+  items: allItems,
+  total: totalCount,
+  offset: currentOffset,
+  selected: selectedItemIndex,
+});
+
 // Link mutation
 const linkMutation = useMutation({
   mutationFn: ({ expenseId, incomeId }: { expenseId: string; incomeId: string }) =>
     linkTransactions({ ids: [[expenseId as RecordId, incomeId as RecordId]] }),
   onMutate: async ({ expenseId, incomeId }) => {
-    const previous = {
-      items: allItems.value,
-      total: totalCount.value,
-      offset: currentOffset.value,
-      selected: selectedItemIndex.value,
-    };
-
-    allItems.value = allItems.value
-      .filter((item) => item.expense.id !== expenseId)
-      .map((item) => ({
-        ...item,
-        matches: item.matches.filter((m) => m.transaction.id !== incomeId),
-      }))
-      .filter((item) => item.matches.length > 0);
-    const removed = previous.items.length - allItems.value.length;
-    totalCount.value = Math.max(0, totalCount.value - removed);
-    currentOffset.value = Math.max(0, currentOffset.value - removed);
-
-    if (selectedItemIndex.value >= allItems.value.length) {
-      selectedItemIndex.value = Math.max(0, allItems.value.length - 1);
-    }
-
+    const previous = suggestionState.apply({ expenseId, incomeId, action: 'link' });
     suggestionsDialogOpen.value = false;
 
     return { previous };
@@ -253,12 +240,7 @@ const linkMutation = useMutation({
     void queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
   },
   onError: (_err, _vars, context) => {
-    if (context?.previous) {
-      allItems.value = context.previous.items;
-      totalCount.value = context.previous.total;
-      currentOffset.value = context.previous.offset;
-      selectedItemIndex.value = context.previous.selected;
-    }
+    suggestionState.restore(context?.previous);
     addErrorNotification(t('optimizations.transferSuggestions.notifications.linkError'));
   },
 });
@@ -271,46 +253,14 @@ const skipMutation = useMutation({
       incomeTransactionId: incomeId as RecordId,
     }),
   onMutate: async ({ expenseId, incomeId }) => {
-    const previous = {
-      items: allItems.value,
-      total: totalCount.value,
-      offset: currentOffset.value,
-      selected: selectedItemIndex.value,
-    };
-
-    // Optimistic: remove the skipped match from the expense's matches
-    allItems.value = allItems.value
-      .map((item) => {
-        if (item.expense.id !== expenseId) return item;
-        return {
-          ...item,
-          matches: item.matches.filter((m) => m.transaction.id !== incomeId),
-        };
-      })
-      .filter((item) => item.matches.length > 0);
-
-    // If expense lost all matches, decrement total
-    if (allItems.value.length < previous.items.length) {
-      totalCount.value = Math.max(0, totalCount.value - 1);
-      currentOffset.value = Math.max(0, currentOffset.value - 1);
-    }
-
-    if (selectedItemIndex.value >= allItems.value.length) {
-      selectedItemIndex.value = Math.max(0, allItems.value.length - 1);
-    }
-
+    const previous = suggestionState.apply({ expenseId, incomeId, action: 'skip' });
     return { previous };
   },
   onSuccess: () => {
     addSuccessNotification(t('optimizations.transferSuggestions.notifications.skipSuccess'));
   },
   onError: (_err, _vars, context) => {
-    if (context?.previous) {
-      allItems.value = context.previous.items;
-      totalCount.value = context.previous.total;
-      currentOffset.value = context.previous.offset;
-      selectedItemIndex.value = context.previous.selected;
-    }
+    suggestionState.restore(context?.previous);
     addErrorNotification(t('optimizations.transferSuggestions.notifications.skipError'));
   },
 });

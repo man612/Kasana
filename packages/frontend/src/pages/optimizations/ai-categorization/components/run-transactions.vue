@@ -2,13 +2,13 @@
 import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import type { TableSorting } from '@/components/transactions-table/columns';
 import TransactionsTable from '@/components/transactions-table/transactions-table.vue';
 import { useTableColumns } from '@/components/transactions-table/use-table-columns';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { ArrowLeftIcon, SearchXIcon, TriangleAlertIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
+import { createOptimizationSortHandler } from '../../optimization-table-sorting';
 import { RUN_DATE_FORMAT } from '../run-date-format';
 import { useRunTransactions } from '../use-run-transactions';
 
@@ -36,10 +36,7 @@ const selectionScopeKey = computed(() => `${props.categorizedAt}:${sorting.value
 
 const tableRef = ref<InstanceType<typeof TransactionsTable> | null>(null);
 
-const onSortingChange = (value: TableSorting) => {
-  setSorting(value);
-  tableRef.value?.scrollToTop();
-};
+const onSortingChange = createOptimizationSortHandler({ setSorting, tableRef });
 </script>
 
 <template>

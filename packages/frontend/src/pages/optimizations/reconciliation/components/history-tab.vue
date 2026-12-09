@@ -6,13 +6,13 @@ import { StatusBadge } from '@/components/lib/ui/status-badge';
 import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
 import { useDateLocale } from '@/composable/use-date-locale';
 import type { RecordId, ReconciliationHistoryEvent } from '@bt/shared/types';
-import { HistoryIcon, Loader2Icon, TriangleAlertIcon, Undo2Icon } from '@lucide/vue';
+import { HistoryIcon, Loader2Icon, Undo2Icon } from '@lucide/vue';
 import { ref } from 'vue';
 
 import { useReconciliationActions, useReconciliationHistory } from '../use-reconciliation';
+import ReconciliationLoadState from './reconciliation-load-state.vue';
 import RestoreDialog from './restore-dialog.vue';
 
-const SKELETON_ROW_COUNT = 4;
 const EVENT_DATE_FORMAT = 'd MMM yyyy, HH:mm';
 
 const { format } = useDateLocale();
@@ -34,15 +34,13 @@ const confirmRestore = () =>
 
 <template>
   <div class="flex min-h-0 w-full max-w-5xl flex-1 flex-col">
-    <Card v-if="isError" class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      <TriangleAlertIcon class="text-destructive-text size-8" />
-      <p class="text-destructive-text text-sm">{{ $t('optimizations.reconciliation.history.loadError') }}</p>
-      <Button variant="outline" size="sm" @click="refetch()">{{ $t('common.actions.retry') }}</Button>
-    </Card>
-
-    <Card v-else-if="!isFetched" class="flex flex-col gap-2 p-3">
-      <div v-for="index in SKELETON_ROW_COUNT" :key="index" class="bg-muted h-24 animate-pulse rounded-md" />
-    </Card>
+    <ReconciliationLoadState
+      v-if="isError || !isFetched"
+      :is-error="isError"
+      :error-message="$t('optimizations.reconciliation.history.loadError')"
+      skeleton-height="h-24"
+      @retry="refetch()"
+    />
 
     <Card v-else-if="!events?.length" class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <div class="bg-muted flex size-12 items-center justify-center rounded-full">
