@@ -24,6 +24,7 @@ import { resolveOldestEventDate } from './date-range';
 import { buildUserRatesMap, createFindLatestUsdRate, createGetExchangeRate } from './exchange-rate-lookup';
 import { computeHoldingsValueByDate } from './holdings-replay';
 import { accumulateCashDeltas, computePortfolioCashByDate } from './portfolio-cash-replay';
+import { collectPortfolioValuationCurrencyCodes } from './portfolio-valuation-currencies';
 import { buildPriceLookupWithPreWindowAnchors, loadDailySecurityPrices } from './security-price-anchors';
 import { createFindPriceForDate } from './security-price-lookup';
 import type { CombinedBalanceHistoryItem, CurrentBalanceRow, SecurityRow, TransactionRow, TransferRow } from './types';
@@ -150,18 +151,12 @@ const calculatePortfolioBalanceHistory = async ({
   });
   const securitiesById = new Map(securities.map((s) => [s.id, s]));
 
-  // Every currency needing a base-conversion rate: security currencies plus
-  // cash-leg currencies of transactions, transfers, and stored balances (a
-  // direct-write seeded currency may have no tx/transfer row). Missing one
-  // here means the USD-pivot loader skips it and it silently converts 1:1.
-  const cashCurrencyCodes: string[] = [];
-  for (const tx of transactions) cashCurrencyCodes.push(tx.settlementCurrencyCode);
-  for (const tr of portfolioTransfers) {
-    cashCurrencyCodes.push(tr.currencyCode);
-    if (tr.toCurrencyCode) cashCurrencyCodes.push(tr.toCurrencyCode);
-  }
-  for (const b of currentBalances) cashCurrencyCodes.push(b.currencyCode);
-  const currencyCodes = [...new Set([...securities.map((s) => s.currencyCode), ...cashCurrencyCodes])];
+  const currencyCodes = collectPortfolioValuationCurrencyCodes({
+    securities,
+    transactions,
+    portfolioTransfers,
+    currentBalances,
+  });
 
   // Fetch starting 7 days before minDate to ensure fallback lookups have prior
   // trading-day data available for weekends/holidays.

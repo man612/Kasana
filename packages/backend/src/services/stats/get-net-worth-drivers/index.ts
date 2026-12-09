@@ -40,6 +40,7 @@ import {
   accumulateCashDeltas,
   computePortfolioCashByDate,
 } from '../get-combined-balance-history/portfolio-cash-replay';
+import { collectPortfolioValuationCurrencyCodes } from '../get-combined-balance-history/portfolio-valuation-currencies';
 import {
   buildPriceLookupWithPreWindowAnchors,
   loadDailySecurityPrices,
@@ -261,17 +262,12 @@ const calculateInvestmentSlice = async ({
     securities.map((security) => [security.id, { symbol: security.symbol, name: security.name }]),
   );
 
-  // Any currency missing from this list silently converts 1:1, so it collects
-  // security currencies plus every cash-leg currency, including balances that a
-  // direct write seeded with no transaction or transfer behind them.
-  const cashCurrencyCodes: string[] = [];
-  for (const tx of transactions) cashCurrencyCodes.push(tx.settlementCurrencyCode);
-  for (const transfer of portfolioTransfers) {
-    cashCurrencyCodes.push(transfer.currencyCode);
-    if (transfer.toCurrencyCode) cashCurrencyCodes.push(transfer.toCurrencyCode);
-  }
-  for (const balance of currentBalances) cashCurrencyCodes.push(balance.currencyCode);
-  const currencyCodes = [...new Set([...securities.map((security) => security.currencyCode), ...cashCurrencyCodes])];
+  const currencyCodes = collectPortfolioValuationCurrencyCodes({
+    securities,
+    transactions,
+    portfolioTransfers,
+    currentBalances,
+  });
 
   // Reach back a week so a snapshot landing on a weekend or holiday still finds
   // the prior trading day's price and rate.
