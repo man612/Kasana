@@ -1,27 +1,9 @@
-import { ASSET_CLASS, SECURITY_PROVIDER, SecuritySearchResult } from '@bt/shared/types/investments';
 import { currencyCode, dateBound } from '@common/lib/zod/custom-types';
 import { createController } from '@controllers/helpers/controller-factory';
 import { bulkUploadSecurityPrices } from '@root/services/investments/securities-price/bulk-upload-prices.service';
 import { z } from 'zod';
 
-// Zod schema for SecuritySearchResult
-const SecuritySearchResultSchema = z.object({
-  symbol: z.string(),
-  providerSymbol: z.string(),
-  name: z.string(),
-  assetClass: z.nativeEnum(ASSET_CLASS),
-  providerName: z.nativeEnum(SECURITY_PROVIDER),
-  exchangeAcronym: z.string().optional(),
-  exchangeMic: z.string().optional(),
-  exchangeName: z.string().optional(),
-  currencyCode: z.string(),
-  cryptoCurrencyCode: z.string().optional(),
-  cusip: z.string().optional(),
-  isin: z.string().optional(),
-  logoUrl: z.string().nullable().optional(),
-  matchType: z.enum(['exact', 'partial']).optional(),
-  marketCapRank: z.number().nullable().optional(),
-}) satisfies z.ZodType<SecuritySearchResult>;
+import { bulkUploadSecuritySearchResultSchema } from '../security-search-result.schema';
 
 // TODO:
 // 1. When searching securities, somehow mark that their prices are not auto-uploaded
@@ -60,7 +42,7 @@ const SecuritySearchResultSchema = z.object({
 export default createController(
   z.object({
     body: z.object({
-      searchResult: SecuritySearchResultSchema,
+      searchResult: bulkUploadSecuritySearchResultSchema,
       prices: z.array(
         z.object({
           // SecurityPricings.priceClose is DECIMAL(20, 10): ten integer digits.
