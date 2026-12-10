@@ -383,6 +383,100 @@ describe('Transactions Trash', () => {
       expect(await helpers.getTrash({ raw: true })).toEqual([]);
     });
 
+    it.each(['original', 'refund'] as const)(
+      'preserves refund identity across trash and metadata edits, then clears the restored link (%s)',
+      async (direction) => {
+        const account = await createAccount({ initialBalance: 1000 });
+        const purchaseDate = subDays(new Date(), 10);
+        const refundDate = subDays(new Date(), 5);
+        const dates = [subDays(purchaseDate, 1), purchaseDate, refundDate, new Date()];
+        const historyAt = async () => {
+          const rows = await helpers.getBalanceHistory({ accountId: account.id, raw: true });
+          return dates.map((date) => helpers.balanceCentsOn({ rows, date }));
+        };
+        const purchase = await createExpense({
+          accountId: account.id,
+          amount: 120.25,
+          time: purchaseDate.toISOString(),
+          note: 'Synthetic purchase',
+        });
+        const [refund] = await helpers.createTransaction({
+          payload: helpers.buildTransactionPayload({
+            accountId: account.id,
+            amount: 40.15,
+            transactionType: TRANSACTION_TYPES.income,
+            time: refundDate.toISOString(),
+            note: 'Synthetic refund',
+          }),
+          raw: true,
+        });
+        const refundTx = refund!;
+        const removed = direction === 'original' ? purchase : refundTx;
+        const remaining = direction === 'original' ? refundTx : purchase;
+        const liveHistory = [100_000, 87_975, 91_990, 91_990];
+
+        expect(await balanceOf({ id: account.id })).toBe(919.9);
+        expect(await historyAt()).toEqual(liveHistory);
+
+        const link = await helpers.createSingleRefund(
+          { originalTxId: purchase.id, refundTxId: refundTx.id, amount: 25.12 },
+          true,
+        );
+        expect(link).toMatchObject({
+          originalTxId: purchase.id,
+          refundTxId: refundTx.id,
+          amount: 25.12,
+        });
+        expect(await balanceOf({ id: account.id })).toBe(919.9);
+        expect(await historyAt()).toEqual(liveHistory);
+
+        await trash({ id: removed.id });
+        const trashedBalance = direction === 'original' ? 1040.15 : 879.75;
+        const trashedHistory =
+          direction === 'original' ? [100_000, 100_000, 104_015, 104_015] : [100_000, 87_975, 87_975, 87_975];
+        expect(await balanceOf({ id: account.id })).toBe(trashedBalance);
+        expect(await historyAt()).toEqual(trashedHistory);
+        const entry = (await helpers.getTrash({ raw: true })).find((item) => item.id === removed.id);
+        expect(entry!.links).toEqual([
+          {
+            kind: 'refund',
+            label: direction === 'original' ? 'Synthetic refund' : 'Synthetic purchase',
+            counterpartInTrash: false,
+          },
+        ]);
+
+        const edited = await helpers.updateTransaction({
+          id: remaining.id,
+          payload: { note: 'Metadata edit while counterpart is trashed' },
+        });
+        expect(edited.statusCode).toBe(200);
+        expect(await balanceOf({ id: account.id })).toBe(trashedBalance);
+        expect(await historyAt()).toEqual(trashedHistory);
+
+        const restored = await helpers.restoreTrash({ transactionIds: [removed.id], raw: true });
+        expect(restored.restoredIds).toEqual([removed.id]);
+        expect(await balanceOf({ id: account.id })).toBe(919.9);
+        expect(await historyAt()).toEqual(liveHistory);
+        expect(await helpers.getRefundsForTransaction({ transactionId: remaining.id, raw: true })).toMatchObject([
+          { id: link.id, originalTxId: purchase.id, refundTxId: refundTx.id, amount: 25.12 },
+        ]);
+        expect((await helpers.getTransactionById({ id: purchase.id, raw: true }))!.amount).toBe(120.25);
+        expect((await helpers.getTransactionById({ id: refundTx.id, raw: true }))!.amount).toBe(40.15);
+
+        const cleared = await helpers.updateTransaction({
+          id: remaining.id,
+          payload: direction === 'original' ? { refundsTargets: null } : { refundedByTxIds: null },
+        });
+        expect(cleared.statusCode).toBe(200);
+        for (const id of [purchase.id, refundTx.id]) {
+          expect(await helpers.getRefundsForTransaction({ transactionId: id, raw: true })).toEqual([]);
+          expect((await helpers.getTransactionById({ id, raw: true }))!.refundLinked).toBe(false);
+        }
+        expect(await balanceOf({ id: account.id })).toBe(919.9);
+        expect(await historyAt()).toEqual(liveHistory);
+      },
+    );
+
     it('restores a planned transaction without touching the balance', async () => {
       const account = await createAccount();
       const [planned] = await helpers.createPlannedTransaction({
