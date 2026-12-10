@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import DropzoneFileItem from './dropzone-file-item.vue';
 import DropzoneSurface from './dropzone-surface.vue';
+import { validateDropzoneFile } from './validate-dropzone-file';
 import { formatBytes } from '@/common/utils/format-bytes';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -42,14 +43,12 @@ const acceptedFile = computed<File | null>({
 });
 
 function validate(file: File): string | null {
-  if (props.maxSize !== undefined && file.size > props.maxSize) {
-    return t('fileDropzone.fileTooLarge', { max: formatBytes({ bytes: props.maxSize }) });
-  }
-  if (!props.validator) return null;
-  const result = props.validator(file);
-  // Only treat a non-empty string as a rejection — a validator that returns
-  // `undefined` (or `""`) must not slip past a truthy check and silently accept.
-  return typeof result === 'string' && result.length > 0 ? result : null;
+  return validateDropzoneFile({
+    file,
+    maxSize: props.maxSize,
+    runValidator: () => props.validator?.(file),
+    oversizedMessage: (maxSize) => t('fileDropzone.fileTooLarge', { max: formatBytes({ bytes: maxSize }) }),
+  });
 }
 
 /** Single-file dropzone: keep the first file, warn when several are dropped at once. */
