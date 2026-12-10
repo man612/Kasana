@@ -138,6 +138,16 @@ export const setBaseUserCurrency = withTransaction(
   },
 );
 
+const requireOwnedConnectedCurrency = async ({ userId, currencyCode }: { userId: number; currencyCode: string }) => {
+  const currency = await UsersCurrencies.getCurrency({ userId, currencyCode });
+  if (!currency) {
+    throw new ValidationError({
+      message: t({ key: 'userCurrencies.currencyNotExist', variables: { currencyCode } }),
+    });
+  }
+  return currency;
+};
+
 export const editUserCurrency = withTransaction(
   async ({
     userId,
@@ -150,16 +160,7 @@ export const editUserCurrency = withTransaction(
     exchangeRate?: number;
     liveRateUpdate?: boolean;
   }) => {
-    const passedCurrency = await UsersCurrencies.getCurrency({
-      userId,
-      currencyCode,
-    });
-
-    if (!passedCurrency) {
-      throw new ValidationError({
-        message: t({ key: 'userCurrencies.currencyNotExist', variables: { currencyCode } }),
-      });
-    }
+    const passedCurrency = await requireOwnedConnectedCurrency({ userId, currencyCode });
 
     const result = await UsersCurrencies.updateCurrency({
       userId,
@@ -180,16 +181,7 @@ export const editUserCurrency = withTransaction(
 
 export const setDefaultUserCurrency = withTransaction(
   async ({ userId, currencyCode }: { userId: number; currencyCode: string }) => {
-    const passedCurrency = await UsersCurrencies.getCurrency({
-      userId,
-      currencyCode,
-    });
-
-    if (!passedCurrency) {
-      throw new ValidationError({
-        message: t({ key: 'userCurrencies.currencyNotExist', variables: { currencyCode } }),
-      });
-    }
+    await requireOwnedConnectedCurrency({ userId, currencyCode });
 
     // Make all curerncies not default
     await UsersCurrencies.updateCurrencies({
@@ -221,16 +213,7 @@ export const setDefaultUserCurrency = withTransaction(
 
 export const deleteUserCurrency = withTransaction(
   async ({ userId, currencyCode }: { userId: number; currencyCode: string }) => {
-    const passedCurrency = await UsersCurrencies.getCurrency({
-      userId,
-      currencyCode,
-    });
-
-    if (!passedCurrency) {
-      throw new ValidationError({
-        message: t({ key: 'userCurrencies.currencyNotExist', variables: { currencyCode } }),
-      });
-    }
+    const passedCurrency = await requireOwnedConnectedCurrency({ userId, currencyCode });
 
     if (passedCurrency.isDefaultCurrency) {
       throw new ValidationError({

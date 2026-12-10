@@ -8,7 +8,7 @@ import {
   updatePortfolio,
 } from '@/api/portfolios';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { type MaybeRef, unref } from 'vue';
 
 // Portfolio creation composable
@@ -77,17 +77,20 @@ export const useUpdatePortfolio = () => {
   });
 };
 
+// Only these three lists change on a successful move to or from trash.
+const invalidatePortfolioTrashScope = (queryClient: QueryClient) => {
+  queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfoliosList });
+  queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfoliosTrashList });
+  queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfolioSummaries });
+};
+
 // Portfolio deletion composable (soft-delete by default)
 export const useDeletePortfolio = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (portfolioId: string) => deletePortfolio({ portfolioId }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfoliosList });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfoliosTrashList });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfolioSummaries });
-    },
+    onSuccess: () => invalidatePortfolioTrashScope(queryClient),
   });
 };
 
@@ -114,11 +117,7 @@ export const useRestorePortfolio = () => {
 
   return useMutation({
     mutationFn: (portfolioId: string) => restorePortfolio({ portfolioId }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfoliosList });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfoliosTrashList });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.portfolioSummaries });
-    },
+    onSuccess: () => invalidatePortfolioTrashScope(queryClient),
   });
 };
 
