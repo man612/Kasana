@@ -1,10 +1,10 @@
 import { loadUserData } from '@/api';
 import { ApiErrorResponseError } from '@/js/errors';
 import { getSession, signOut } from '@/lib/auth-client';
-import { resetUser } from '@/lib/posthog';
+import { identifyUser, resetUser } from '@/lib/posthog';
 import { resetQueryCaches } from '@/lib/query-persister';
 import { captureException } from '@/lib/sentry';
-import { API_ERROR_CODES } from '@bt/shared/types';
+import { API_ERROR_CODES, USER_ROLES } from '@bt/shared/types';
 import { USER } from '@tests/mocks';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,7 +36,6 @@ vi.mock('@/lib/query-persister', () => ({
 vi.mock('@/lib/posthog', () => ({
   identifyUser: vi.fn(),
   resetUser: vi.fn(),
-  startSessionRecording: vi.fn(),
   trackAnalyticsEvent: vi.fn(),
 }));
 vi.mock('@/lib/sentry', () => ({ captureException: vi.fn(), clearSentryUser: vi.fn(), setSentryUser: vi.fn() }));
@@ -51,9 +50,23 @@ vi.mock('@/stores/currencies', () => ({
 
 describe('useAuthStore login', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     setActivePinia(createPinia());
     localStorage.clear();
     vi.mocked(loadUserData).mockResolvedValue(USER);
+  });
+
+  it('retains demo analytics identity without a recording method on the SDK mock', async () => {
+    vi.mocked(loadUserData).mockResolvedValue({ ...USER, role: USER_ROLES.demo });
+
+    await useAuthStore().login({ email: 'demo@example.invalid', password: 'fixture' });
+
+    expect(identifyUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: USER.id,
+        properties: expect.objectContaining({ is_demo: true, plan: 'demo' }),
+      }),
+    );
   });
 
   // User-gated queries start fetching once the user is published; a wipe after that orphans them.

@@ -79,12 +79,9 @@ describe('optional Sentry URL boundary', () => {
 
     expect(options.tracesSampleRate).toBe(0.01);
     expect(options.replaysSessionSampleRate).toBe(0);
-    expect(options.replaysOnErrorSampleRate).toBe(1);
+    expect(options.replaysOnErrorSampleRate).toBe(0);
 
-    expect(fixture.replay).toHaveBeenCalledWith({
-      maskAllText: true,
-      blockAllMedia: true,
-    });
+    expect(fixture.replay).not.toHaveBeenCalled();
 
     expect(fixture.tracing).toHaveBeenCalledWith({
       router,

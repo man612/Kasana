@@ -136,7 +136,7 @@ function configurePostHog({ posthog, posthogKey }: { posthog: PostHog; posthogKe
     // IMPORTANT: Disable autocapture to save quota
     // Autocapture tracks every click, form submit, input change - very expensive
     autocapture: false,
-    // Recording starts off. `startSessionRecording` turns it on per session.
+    // Session recording stays disabled, including for demo users.
     disable_session_recording: true,
     // Surveys are configured in the PostHog dashboard, not here. Set explicitly since it reads
     // like another quota knob to flip off alongside autocapture, which would silently kill
@@ -218,15 +218,6 @@ export function identifyUser({
   withPostHog((posthog) => {
     posthog.identify(String(userId), { email, username, ...properties });
   });
-}
-
-/**
- * Callers limit this to demo accounts: demo data isn't real finances, so recording is safe,
- * and the narrow cohort keeps quota small while still showing what first-time visitors do
- * before leaving.
- */
-export function startSessionRecording(): void {
-  withPostHog((posthog) => posthog.startSessionRecording());
 }
 
 /**

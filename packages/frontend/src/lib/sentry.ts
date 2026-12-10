@@ -58,21 +58,13 @@ export async function initSentry({ app, router }: { app: App; router: Router }):
         router,
         ignoreResourceSpans: ['resource.script', 'resource.link', 'resource.css', 'resource.other'],
       }),
-      // Replay for session recordings on errors
-      Sentry.replayIntegration({
-        // Mask all text for privacy
-        maskAllText: true,
-        // Block all media
-        blockAllMedia: true,
-      }),
     ],
     // Each sampled transaction fans out into a span per resource, fetch and web
     // vital, so the span bill scales far faster than this rate suggests.
     tracesSampleRate: 0.01,
-    // Replays are capped at 50/month, so only sessions with errors are recorded.
+    // Session recording is disabled, including on errors.
     replaysSessionSampleRate: 0,
-    // Capture 100% of sessions with errors
-    replaysOnErrorSampleRate: 1.0,
+    replaysOnErrorSampleRate: 0,
     // Environment
     environment: import.meta.env.MODE,
     // Only accept errors whose stack frames come from the app's own bundle.

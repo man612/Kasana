@@ -5,10 +5,11 @@ import { identifyUser, initPostHog, resetUser, trackAnalyticsEvent, trackPagevie
 
 type StubEvent = { event: string; properties: Record<string, unknown>; $set_once?: Record<string, unknown> };
 
-const { config, calls, loadSdk, isOptedOut, captureFixture } = vi.hoisted(() => ({
+const { config, calls, loadSdk, isOptedOut, captureFixture, sdkInit } = vi.hoisted(() => ({
   config: { posthogKey: '', posthogHost: '' },
   calls: [] as string[],
   loadSdk: vi.fn(),
+  sdkInit: vi.fn(),
   isOptedOut: vi.fn(() => false),
   captureFixture: { hook: undefined as ((event: StubEvent) => StubEvent) | undefined },
 }));
@@ -18,9 +19,10 @@ vi.mock('posthog-js', () => {
   loadSdk();
   return {
     default: {
-      init: (_key: string, { before_send }: { before_send: typeof captureFixture.hook }) => {
+      init: (_key: string, options: { before_send: typeof captureFixture.hook }) => {
         calls.push('init');
-        captureFixture.hook = before_send;
+        sdkInit(options);
+        captureFixture.hook = options.before_send;
       },
       identify: () => calls.push('identify'),
       capture: (event: string) => calls.push(event),
@@ -58,6 +60,9 @@ describe('optional PostHog SDK', () => {
     await ready;
 
     expect(loadSdk).toHaveBeenCalledOnce();
+    expect(sdkInit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ disable_session_recording: true, disable_surveys: false }),
+    );
     expect(calls).toEqual(['init', 'identify', 'dashboard_edit_opened', 'reset']);
 
     isOptedOut.mockReturnValue(true);
