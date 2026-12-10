@@ -3,7 +3,6 @@ import CurrencyChip from '@/components/common/currency-chip.vue';
 import { loadTransactionById } from '@/api/transactions';
 import { OUT_OF_WALLET_ACCOUNT_MOCK } from '@/common/const';
 import type { FormattedCategory } from '@/common/types';
-import { getMaxLoanPayment, isLoanPaymentPreAnchor, wouldOverdrawLoanPaymentSource } from '@/common/utils/loan-payment';
 import { isMacPlatform } from '@/common/utils/platform';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import { captureException } from '@/lib/sentry';
@@ -29,7 +28,6 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { useCurrencyName, useFormatCurrency } from '@/composable/formatters';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { formatUIAmount } from '@/js/helpers';
@@ -100,7 +98,6 @@ import { openCreateTransactionDialog } from '@/composable/global-state/create-tr
 import { useAccountAccess } from '@/composable/use-account-access';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
 import { useAccountCategories } from '@/composable/data-queries/categories';
-import { useLoans } from '@/composable/data-queries/loans';
 import { usePortfolios } from '@/composable/data-queries/portfolios';
 
 import {
@@ -114,6 +111,7 @@ import type { TransferDestinationType } from './composables/transfer-form';
 import { useCreateCategoryReconciliation } from './composables/use-create-category-reconciliation';
 import { useDefaultPaymentType } from './composables/use-default-payment-type';
 import { useTransactionValidation } from './composables/use-transaction-validation';
+import { useTransferLoanPayment } from './composables/use-transfer-loan-payment';
 import { useTransactionDetails } from './composables/use-transaction-details';
 import { useFieldReveal } from './composables/use-field-reveal';
 import { useDetailReveal } from './composables/use-detail-reveal';
@@ -747,84 +745,21 @@ const isCurrenciesDifferent = computed(() => {
 const currencyCode = computed(() => form.value.account?.currencyCode ?? baseCurrency.value?.currencyCode);
 
 const { formatAmountByCurrencyCode } = useFormatCurrency();
-const { convert: convertCurrency, data: exchangeRates } = useExchangeRates();
-
-// --- Transfer → Loan payment guards ---
-
-// Credit already reflected in the loan's balance for THIS specific payment –
-// mirrors the backend's `currentLegAmount`/`isSameDestination` pair in
-// `updateTransaction`: a leg only counts when it already landed as an income
-// row on the currently-selected loan account. Re-pointing to a different loan,
-// or promoting a plain (never-transferred) transaction into a loan payment,
-// starts from zero credit, since no prior write touched that account's
-// balance. Naturally 0 in creation mode too (`transaction`/`oppositeTransaction`
-// are both undefined there).
-const existingLoanLegAmount = computed(() => {
-  const loanAccountId = form.value.toAccount?.id;
-  if (!loanAccountId) return 0;
-  const existingLeg = [transaction.value, oppositeTransaction.value].find(
-    (tx) => tx?.transactionType === TRANSACTION_TYPES.income && tx.accountId === loanAccountId,
-  );
-  return existingLeg?.amount ?? 0;
+const {
+  loanOverpayMax,
+  isLoanOverpayCheckActive,
+  wouldOverdrawLoanSource,
+  isPreAnchorLoanPayment,
+  prefillLoanTargetAmount,
+  exchangeRates,
+} = useTransferLoanPayment({
+  form,
+  accountsRecord,
+  transaction,
+  oppositeTransaction,
+  isLoanDestination,
+  isCurrenciesDifferent,
 });
-
-// Form accounts are snapshots; balances must come from the store so they follow refetches after a save.
-const liveAccount = ({ account }: { account: AccountModel | null | undefined }) =>
-  account ? (accountsRecord.value[account.id] ?? account) : account;
-
-// Largest payment that keeps the destination loan at or above zero.
-const loanOverpayMax = computed(() =>
-  getMaxLoanPayment({
-    loanCurrentBalance: liveAccount({ account: form.value.toAccount })?.currentBalance ?? 0,
-    existingLegAmount: existingLoanLegAmount.value,
-  }),
-);
-
-// Inline overpay guard, mirroring the dedicated payment dialog so the user
-// sees the exact remaining balance inline instead of a figureless toast after
-// submit. Active for both creation and edits (e.g. promoting an existing
-// transaction into a loan payment via the type/destination pickers) –
-// `existingLoanLegAmount` above keeps the threshold aligned with the
-// backend's row-locked guard in either case.
-const isLoanOverpayCheckActive = computed(() => isLoanDestination.value && !!form.value.toAccount);
-
-// Soft warning when a loan payment would overdraw the source. Only flags a positive
-// balance going negative – credit lines already in the red overdraw by design. Non-blocking.
-const wouldOverdrawLoanSource = computed(() => {
-  if (!isLoanDestination.value) return false;
-  const account = liveAccount({ account: form.value.account });
-  if (!account) return false;
-  return wouldOverdrawLoanPaymentSource({ account, amount: form.value.amount });
-});
-
-// Reuses the Loans page's TanStack Query cache – no extra request fires when the dialog opens.
-const { data: loansData } = useLoans();
-
-// Hint: tx date is before the loan's balance anchor date, so this payment is already
-// baked into the opening snapshot and won't adjust the outstanding balance.
-const isPreAnchorLoanPayment = computed(() => {
-  if (!isLoanDestination.value) return false;
-  const toAccountId = form.value.toAccount?.id;
-  if (!toAccountId) return false;
-  const loan = loansData.value?.find((l) => l.id === toAccountId);
-  return isLoanPaymentPreAnchor({
-    paymentDate: form.value.time,
-    balanceAnchorDate: loan?.loanDetails.balanceAnchorDate,
-  });
-});
-
-// Pre-fills the loan-currency target from the live rate so cross-currency payments
-// default to the converted amount. Reruns on each Amount blur; a hand-typed value survives.
-const prefillLoanTargetAmount = () => {
-  if (!isLoanDestination.value || !isCurrenciesDifferent.value) return;
-  if (form.value.amount == null) return;
-  const sourceCode = form.value.account?.currencyCode;
-  const loanCode = form.value.toAccount?.currencyCode;
-  if (!sourceCode || !loanCode) return;
-  const converted = convertCurrency({ amount: Number(form.value.amount), from: sourceCode, to: loanCode });
-  if (converted == null) return;
-  form.value.targetAmount = converted;
-};
 
 watch(transferDestinationType, (type, prev) => {
   if (type === 'portfolio') {
