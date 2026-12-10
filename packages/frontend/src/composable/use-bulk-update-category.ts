@@ -1,10 +1,12 @@
 import { bulkUpdateTransactions } from '@/api/transactions';
-import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
+import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { useNotificationCenter } from '@/components/notification-center';
 import { i18n } from '@/i18n';
 import { ApiErrorResponseError } from '@/js/errors';
 import type { BulkUpdateTransactionsBody } from '@bt/shared/types';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
+
+import { invalidatePayeesScope } from './data-queries/invalidate-payee-state';
 
 export function useBulkUpdateCategory({ onSuccess }: { onSuccess?: () => void } = {}) {
   const queryClient = useQueryClient();
@@ -21,10 +23,7 @@ export function useBulkUpdateCategory({ onSuccess }: { onSuccess?: () => void } 
       // Payee assignments change every dropdown's stats (txCount, lastSeenAt,
       // topCategoryId), so refresh the Payee caches on every bulk update —
       // cheap and keeps autocomplete ordering accurate.
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesList });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesLookup });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesByAccount });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeeById });
+      invalidatePayeesScope(queryClient);
 
       addSuccessNotification(i18n.global.t('transactions.bulkEdit.successMessage', { count: result.updatedCount }));
 

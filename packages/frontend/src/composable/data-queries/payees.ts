@@ -32,6 +32,10 @@ import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } f
 import { type MaybeRefOrGetter, computed, toValue, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { invalidatePayeesScope } from './invalidate-payee-state';
+
+export { invalidatePayeesScope } from './invalidate-payee-state';
+
 const PAYEES_PAGE_SIZE = 50;
 
 export const usePayees = ({
@@ -261,13 +265,6 @@ export const usePayee = ({
     }),
     staleTime: QUERY_CACHE_STALE_TIME.ANALYTICS,
   });
-};
-
-export const invalidatePayeesScope = (queryClient: ReturnType<typeof useQueryClient>) => {
-  queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesList });
-  queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesLookup });
-  queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesByAccount });
-  queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeeById });
 };
 
 export const useCreatePayee = () => {
