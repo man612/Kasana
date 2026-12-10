@@ -21,6 +21,9 @@ interface bulkUploadSecurityPrices {
 
 // Fallback date if no providers are registered (should not happen in practice)
 const FALLBACK_MIN_DATE = new Date('1999-01-04');
+// PostgreSQL DECIMAL(20, 10) rounds positive ties away from zero. A half
+// storage unit rounds up to 0.0000000001; smaller positives become zero.
+const MIN_NONZERO_UPLOAD_PRICE = 5e-11;
 
 function getMinAllowedDate(): Date {
   return exchangeRateProviderRegistry.getEarliestHistoricalDate() ?? FALLBACK_MIN_DATE;
@@ -28,6 +31,15 @@ function getMinAllowedDate(): Date {
 
 export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices) => {
   const { searchResult, prices, autoFilter = false, override = false } = params;
+
+  // Check the whole submitted batch before filtering dates, creating a
+  // security, or writing any price (including sequential override writes).
+  const tinyPriceIndex = prices.findIndex(({ price }) => price > 0 && price < MIN_NONZERO_UPLOAD_PRICE);
+  if (tinyPriceIndex !== -1) {
+    throw new ValidationError({
+      message: `Price on row ${tinyPriceIndex + 1} (${prices[tinyPriceIndex]!.date}) would round to zero. Enter a price of at least 0.00000000005.`,
+    });
+  }
 
   // Get or create the security from search result (skip price fetch - we're uploading them manually)
   const { security } = await addSecurityFromSearch({ searchResult, skipPriceFetch: true });

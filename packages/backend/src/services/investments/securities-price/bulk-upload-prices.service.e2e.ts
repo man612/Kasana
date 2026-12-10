@@ -157,6 +157,120 @@ describe('POST /investments/securities/prices/bulk-upload', () => {
       }
     });
 
+    it('rejects a price just below the half-unit before creating a security, even with auto-filter', async () => {
+      const searchResult = await helpers.searchSecurityViaFmp({
+        symbol: 'TESTNEWTINYPRICE',
+        name: 'New Tiny Price Security',
+        currencyCode: 'USD',
+      });
+      const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+      const date = day(new Date(info.newestDate));
+      const outsideRange = day(new Date(new Date(date).getTime() + 86400000));
+      const identity = { providerSymbol: searchResult.providerSymbol };
+      const pricesBefore = await SecurityPricing.count();
+      expect(await Securities.count({ where: identity })).toBe(0);
+
+      const response = await helpers.bulkUploadSecurityPrices({
+        payload: {
+          searchResult,
+          autoFilter: true,
+          prices: [
+            { date, price: 5e-11, currency: 'USD' },
+            { date: outsideRange, price: 4.9999999999999995e-11, currency: 'USD' },
+          ],
+        },
+      });
+
+      expect(response.statusCode).toBe(ERROR_CODES.ValidationError);
+      expect(response.body.response).toMatchObject({
+        message: `Price on row 2 (${outsideRange}) would round to zero. Enter a price of at least 0.00000000005.`,
+      });
+      expect(await Securities.count({ where: identity })).toBe(0);
+      expect(await SecurityPricing.count()).toBe(pricesBefore);
+    });
+
+    it.each([false, true])(
+      'rejects a mixed tiny-price batch without changing stored rows (override=%s)',
+      async (override) => {
+        const searchResult = await helpers.searchSecurityViaFmp({
+          symbol: 'TESTMIXEDTINY',
+          name: 'Mixed Tiny Price Security',
+          currencyCode: 'USD',
+        });
+        const info = await helpers.getPriceUploadInfo({ payload: { currencyCode: 'USD' }, raw: true });
+        const date = day(new Date(info.newestDate));
+        const nextDates = [1, 2].map((offset) => new Date(new Date(date).getTime() + offset * 86400000));
+        try {
+          for (const nextDate of nextDates) {
+            await helpers.seedUsdExchangeRates({ date: nextDate, ratesPerUsd: { EUR: 1 } });
+          }
+          const initial = await helpers.bulkUploadSecurityPrices({
+            payload: { searchResult, prices: [{ date, price: 100, currency: 'USD' }] },
+            raw: true,
+          });
+          expect(initial.summary).toEqual({ inserted: 1, duplicates: 0, filtered: 0 });
+          const security = await Securities.findOne({ where: { providerSymbol: searchResult.providerSymbol } });
+          expect(security).not.toBeNull();
+
+          const readPrices = async () => {
+            const rows = await SecurityPricing.findAll({
+              where: { securityId: security!.id },
+              order: [['date', 'ASC']],
+            });
+            return rows.map((row) => ({
+              id: row.id,
+              date: row.date,
+              price: row.priceClose.toDecimalString(10),
+              source: row.source,
+              createdAt: row.createdAt,
+              updatedAt: row.updatedAt,
+            }));
+          };
+          const before = await readPrices();
+          expect(before).toHaveLength(1);
+          expect(before[0]!.price).toBe('100.0000000000');
+
+          const invalidDate = day(nextDates[1]!);
+          const rejected = await helpers.bulkUploadSecurityPrices({
+            payload: {
+              searchResult,
+              override,
+              prices: [
+                { date, price: 200, currency: 'USD' },
+                { date: day(nextDates[0]!), price: 5e-11, currency: 'USD' },
+                { date: invalidDate, price: 4.9e-11, currency: 'USD' },
+              ],
+            },
+          });
+
+          expect(rejected.statusCode).toBe(ERROR_CODES.ValidationError);
+          expect(rejected.body.response).toMatchObject({
+            message: `Price on row 3 (${invalidDate}) would round to zero. Enter a price of at least 0.00000000005.`,
+          });
+          expect(await readPrices()).toEqual(before);
+
+          // The exact half-unit rounds up. A full storage unit stays nonzero.
+          const accepted = await helpers.bulkUploadSecurityPrices({
+            payload: {
+              searchResult,
+              override,
+              prices: [
+                { date: day(nextDates[0]!), price: 5e-11, currency: 'USD' },
+                { date: day(nextDates[1]!), price: 1e-10, currency: 'USD' },
+              ],
+            },
+            raw: true,
+          });
+          expect(accepted.summary).toEqual({ inserted: 2, duplicates: 0, filtered: 0 });
+          const after = await readPrices();
+          expect(after[0]).toEqual(before[0]);
+          expect(after.slice(1).map((row) => row.price)).toEqual(['0.0000000001', '0.0000000001']);
+        } finally {
+          await helpers.clearExchangeRatesForDates({ dates: nextDates });
+        }
+      },
+    );
+
     it('accepts a representable large price below the database limit', async () => {
       const searchResult = await helpers.searchSecurityViaFmp({
         symbol: 'TESTPRICELIMIT',
