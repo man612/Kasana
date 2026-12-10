@@ -48,3 +48,45 @@ it('preserves required create fields and sparse updates', () => {
   expect(createSubscriptionBodySchema.safeParse({ notes: 'Note' }).success).toBe(false);
   expect(updateSubscriptionBodySchema.parse({ notes: 'Note' })).toStrictEqual({ notes: 'Note' });
 });
+
+it('validates paired amount and currency while preserving fields omitted in a patch', () => {
+  const creation = createSubscriptionBodySchema.safeParse({ ...CREATE_FIELDS, expectedAmount: 0 });
+  expect(creation.error?.issues.map(({ path }) => path)).toEqual([['expectedCurrencyCode']]);
+  const partial = updateSubscriptionBodySchema.parse({ expectedAmount: 0 });
+  expect(partial).toStrictEqual({ expectedAmount: 0 });
+  const inconsistent = updateSubscriptionBodySchema.safeParse({ expectedAmount: null, expectedCurrencyCode: 'USD' });
+  expect(inconsistent.error?.issues.map(({ path }) => path)).toEqual([['expectedAmount']]);
+  expect(updateSubscriptionBodySchema.parse({ expectedAmount: null, expectedCurrencyCode: null })).toStrictEqual({
+    expectedAmount: null,
+    expectedCurrencyCode: null,
+  });
+});
+
+it('requires booking inputs on create, but passes omitted patch inputs through to the stored-row check', () => {
+  const matchingRules = { rules: [{ field: 'note', operator: 'contains_any', value: ['synthetic'] }] };
+  const creation = createSubscriptionBodySchema.safeParse({
+    ...CREATE_FIELDS,
+    type: SUBSCRIPTION_TYPES.installment,
+    dueDate: '2026-02-01',
+    maxOccurrences: 3,
+    autoRecord: true,
+    matchingRules,
+  });
+  expect(creation.error?.issues.map(({ path }) => path)).toEqual([
+    ['accountId'],
+    ['expectedAmount'],
+    ['matchingRules'],
+  ]);
+  expect(updateSubscriptionBodySchema.parse({ autoRecord: true })).toStrictEqual({ autoRecord: true });
+  const explicitClear = updateSubscriptionBodySchema.safeParse({
+    autoRecord: true,
+    accountId: null,
+    expectedAmount: null,
+    matchingRules,
+  });
+  expect(explicitClear.error?.issues.map(({ path }) => path)).toEqual([
+    ['accountId'],
+    ['expectedAmount'],
+    ['matchingRules'],
+  ]);
+});
