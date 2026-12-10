@@ -111,6 +111,7 @@ import {
   useUnlinkTransactions,
 } from './composables';
 import type { TransferDestinationType } from './composables/transfer-form';
+import { useCreateCategoryReconciliation } from './composables/use-create-category-reconciliation';
 import { useDefaultPaymentType } from './composables/use-default-payment-type';
 import { useTransactionValidation } from './composables/use-transaction-validation';
 import { useTransactionDetails } from './composables/use-transaction-details';
@@ -1212,25 +1213,6 @@ const prepopulateIfReady = () => {
 onMounted(prepopulateIfReady);
 watch([isCategoriesReady, isAccountsFetched, isInitialRefundsDataLoaded], prepopulateIfReady);
 
-// The category set swaps whenever the picked account moves between own and shared. Drop a
-// selection the new set no longer contains, so the required rule blocks Create with a visible
-// message instead of posting a categoryId belonging to another owner. A shared set is empty
-// while loading, so the check waits for the load to end, failed loads included.
-watch([effectiveFormattedCategories, isCategoriesReady], ([categories, isReady]) => {
-  if (!isFormCreation.value || !isReady) return;
-  const selected = form.value.category;
-  if (!selected) {
-    if (form.value.categoryUserTouched) return;
-    // An applied template that resolved no category must stay empty, not fall back to the first.
-    if (templating.applied.value) return;
-    form.value.category = categories[0] ?? null;
-    applyCategoryTags({ category: form.value.category });
-    return;
-  }
-  if (effectiveCategoriesMap.value[selected.id]) return;
-  form.value.category = null;
-});
-
 const amountFieldRef = ref<InstanceType<typeof FormattedAmountField> | null>(null);
 const paymentLegsFieldRef = ref<InstanceType<typeof PaymentLegsField> | null>(null);
 const editableAmountFieldRef = computed(() =>
@@ -1266,6 +1248,27 @@ const templating = useTransactionTemplating({
   },
   focusCategoryField: () => categoryFieldRef.value?.focus(),
   submit: () => submit(),
+});
+
+// Never submit a category from another owner. Restore the automatic default
+// only when the writable account-detail route provided this shared account
+// and its scoped categories succeeded; other invalid choices still clear.
+useCreateCategoryReconciliation({
+  categories: () => effectiveFormattedCategories.value,
+  isReady: () => isCategoriesReady.value,
+  isCreating: () => isFormCreation.value,
+  currentCategory: () => form.value.category,
+  containsCategory: (id) => Boolean(effectiveCategoriesMap.value[id]),
+  canDefault: () => !isAccountSharedWithCaller.value || (isMutable.value && sharedAccountCategories.isSuccess.value),
+  replaceInvalidDefault: () =>
+    isAccountSharedWithCaller.value &&
+    route.name === ROUTES_NAMES.account &&
+    route.params.id === resolvedAccountId.value,
+  isCategoryExplicit: () => Boolean(form.value.categoryUserTouched || templating.applied.value),
+  setCategory: (category) => {
+    form.value.category = category;
+    applyCategoryTags({ category });
+  },
 });
 
 // A default category the current type doesn't list would sit selected yet missing from the picker.
