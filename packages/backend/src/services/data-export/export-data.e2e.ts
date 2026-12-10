@@ -161,6 +161,10 @@ describe('Data export (POST /user/data-export)', () => {
     it('rejects an unauthenticated request with 401', async () => {
       const response = await helpers.exportData({ withoutAuth: true });
       expect(response.statusCode).toBe(401);
+      expect(response.contentType).toContain('application/json');
+      expect(response.filename).toBeNull();
+      expect(response.totalRows).toBeNull();
+      expect(response.errorBody).not.toBeNull();
     });
   });
 
@@ -1839,6 +1843,9 @@ describe('Data export (POST /user/data-export)', () => {
 
         const response = await helpers.exportData({ format: 'json' });
         expect(response.statusCode).toBe(409);
+        expect(response.contentType).toContain('application/json');
+        expect(response.filename).toBeNull();
+        expect(response.totalRows).toBeNull();
         const body = response.errorBody as { response?: { code?: string } } | null;
         expect(body?.response?.code).toBe(API_ERROR_CODES.payloadTooLarge);
       } finally {

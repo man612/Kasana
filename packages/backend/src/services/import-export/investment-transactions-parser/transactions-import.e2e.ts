@@ -83,7 +83,7 @@ const EXPECTED_GEMINI_MODEL = FALLBACK_SERVER_MODELS[AI_FEATURE.investmentTransa
  * The Vercel AI SDK with `createGoogleGenerativeAI({ apiKey })` calls
  * https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent
  */
-function geminiCsvHandler({ csv }: { csv: string }) {
+function geminiCsvHandler({ csv, finishReason = 'STOP' }: { csv: string; finishReason?: string }) {
   return http.post(GEMINI_API_URL, ({ request }) => {
     const modelMismatch = rejectIfWrongModel({ request, expectedModel: EXPECTED_GEMINI_MODEL });
     if (modelMismatch) return modelMismatch;
@@ -92,7 +92,7 @@ function geminiCsvHandler({ csv }: { csv: string }) {
       candidates: [
         {
           content: { parts: [{ text: csv }], role: 'model' },
-          finishReason: 'STOP',
+          finishReason,
           index: 0,
         },
       ],
@@ -240,6 +240,27 @@ describe('Investment transactions AI import — E2E', () => {
   });
 
   describe('extract', () => {
+    it('rejects truncated AI output even when its CSV rows are valid', async () => {
+      const portfolio = await helpers.createPortfolio({
+        payload: helpers.buildPortfolioPayload({ name: 'Crypto' }),
+        raw: true,
+      });
+      installCoingeckoMock({ coins: [] });
+      const csv = csvRow({ symbol: 'BTC', date: '2024-01-15', side: 'B', quantity: '0.05', price: '42000' });
+
+      global.mswMockServer.use(geminiCsvHandler({ csv, finishReason: 'MAX_TOKENS' }));
+
+      const response = await helpers.investmentImportExtract({
+        payload: {
+          fileBase64: encodeFile({ text: 'Synthetic investment statement' }),
+          defaultPortfolioId: portfolio.id,
+        },
+      });
+
+      expect(response.statusCode).toBe(422);
+      expect(JSON.stringify(response)).toContain('Please import it in smaller parts.');
+    });
+
     it('resolves AI rows and groups them into one hierarchical holding per symbol', async () => {
       const portfolio = await helpers.createPortfolio({
         payload: helpers.buildPortfolioPayload({ name: 'Crypto' }),

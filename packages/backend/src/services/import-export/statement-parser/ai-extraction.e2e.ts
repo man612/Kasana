@@ -1,4 +1,6 @@
+import { AI_FEATURE } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
+import { FALLBACK_SERVER_MODELS } from '@services/ai/resolution-ladder';
 import {
   ENCRYPTED_STATEMENT_PASSWORD,
   PNG_1X1_BASE64,
@@ -160,6 +162,22 @@ const AI_CSV_REPLY = [
 
 describe('Statement parser extraction of an image', () => {
   useSelfHostWithoutServerAiKeys();
+
+  it('rejects truncated AI output even when its CSV rows are valid', async () => {
+    process.env.GEMINI_API_KEY = VALID_GEMINI_API_KEY;
+    global.mswMockServer.use(
+      createGeminiMock({
+        rawText: AI_CSV_REPLY,
+        finishReason: 'MAX_TOKENS',
+        expectedModel: FALLBACK_SERVER_MODELS[AI_FEATURE.statementParsing].model,
+      }),
+    );
+
+    const response = await helpers.statementExtract({ payload: { fileBase64: PNG_1X1_BASE64 } });
+
+    expect(response.statusCode).toBe(422);
+    expect(errorMessage({ response })).toMatch(/please import it in smaller parts/i);
+  });
 
   it('sends the image itself to the model and reads the transactions it answers with', async () => {
     await createFirstConnection();
