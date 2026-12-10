@@ -35,15 +35,15 @@ mockedFmpClient.mockImplementation(
 );
 
 const mockedCoingecko = jest.mocked(Coingecko);
-const mockedCoingeckoMarketChartGetRange = jest.fn<any>();
+const mockedCoingeckoMarketChartGetRange = jest.fn<() => Promise<{ prices: number[][] }>>();
 mockedCoingecko.mockImplementation(
   () =>
     ({
-      search: { get: jest.fn<any>().mockResolvedValue({ coins: [] }) },
-      simple: { price: { get: jest.fn<any>().mockResolvedValue({}) } },
+      search: { get: jest.fn<() => Promise<{ coins: never[] }>>().mockResolvedValue({ coins: [] }) },
+      simple: { price: { get: jest.fn<() => Promise<Record<string, never>>>().mockResolvedValue({}) } },
       coins: {
         marketChart: {
-          get: jest.fn<any>().mockResolvedValue({ prices: [] }),
+          get: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
           getRange: mockedCoingeckoMarketChartGetRange,
         },
       },

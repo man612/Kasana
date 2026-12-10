@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type { PostHog } from 'posthog-node';
 
 const originalEnv = process.env;
 const capture = jest.fn();
 const identify = jest.fn();
 const shutdown = jest.fn<() => Promise<void>>();
-const mockPostHog = jest.fn(() => ({ capture, identify, shutdown }));
+const mockPostHog = jest.fn<
+  (...args: ConstructorParameters<typeof PostHog>) => {
+    capture: typeof capture;
+    identify: typeof identify;
+    shutdown: typeof shutdown;
+  }
+>(() => ({ capture, identify, shutdown }));
 
 beforeEach(() => {
   jest.resetModules();

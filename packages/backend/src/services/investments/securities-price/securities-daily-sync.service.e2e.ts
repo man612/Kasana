@@ -42,9 +42,15 @@ mockedFmpClient.mockImplementation(
 // Yahoo is now the primary provider for all operations.
 // Override constructor to use shared mocks so tests can configure per-test.
 const mockedYahooFinance = jest.mocked(YahooFinance);
-const mockedYahooSearch = jest.fn<any>();
-const mockedYahooQuote = jest.fn<any>();
-const mockedYahooChart = jest.fn<any>();
+const mockedYahooSearch = jest.fn<() => Promise<never>>();
+const mockedYahooQuote = jest.fn<() => Promise<never>>();
+const mockedYahooChart =
+  jest.fn<
+    (
+      symbol: string,
+      options: { period1: string },
+    ) => Promise<{ quotes: { date: Date; close: number | null; adjclose: number | null }[] }>
+  >();
 
 mockedYahooFinance.mockImplementation(
   () =>
@@ -59,7 +65,8 @@ mockedYahooFinance.mockImplementation(
 // CoinGecko global mock (registered in setupIntegrationTests.ts). Rebound
 // per-test so a previous override doesn't leak.
 const mockedCoingecko = jest.mocked(Coingecko);
-const mockedCoingeckoSimplePriceGet = jest.fn<any>();
+const mockedCoingeckoSimplePriceGet =
+  jest.fn<() => Promise<Record<string, { usd: number; last_updated_at?: number }>>>();
 
 const installCoingeckoMock = () => {
   mockedCoingeckoSimplePriceGet.mockReset();
@@ -67,12 +74,12 @@ const installCoingeckoMock = () => {
   mockedCoingecko.mockImplementation(
     () =>
       ({
-        search: { get: jest.fn<any>().mockResolvedValue({ coins: [] }) },
+        search: { get: jest.fn<() => Promise<{ coins: never[] }>>().mockResolvedValue({ coins: [] }) },
         simple: { price: { get: mockedCoingeckoSimplePriceGet } },
         coins: {
           marketChart: {
-            get: jest.fn<any>().mockResolvedValue({ prices: [] }),
-            getRange: jest.fn<any>().mockResolvedValue({ prices: [] }),
+            get: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
+            getRange: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
           },
         },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -350,14 +357,16 @@ describe('Securities Daily Sync Service (via API Endpoint)', () => {
       // Mock database constraint error that would cause bulk create to fail
       const originalBulkCreate = SecurityPricing.bulkCreate;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mockBulkCreate = jest.fn<any>().mockRejectedValue(new Error('Bulk create constraint violation'));
+      const mockBulkCreate = jest
+        .fn<() => Promise<never>>()
+        .mockRejectedValue(new Error('Bulk create constraint violation'));
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       SecurityPricing.bulkCreate = mockBulkCreate as any;
 
       // Mock individual upsert to succeed
       const originalUpsert = SecurityPricing.upsert;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mockUpsert = jest.fn<any>().mockResolvedValue([{} as SecurityPricing, true]);
+      const mockUpsert = jest.fn<typeof SecurityPricing.upsert>().mockResolvedValue([{} as SecurityPricing, true]);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       SecurityPricing.upsert = mockUpsert as any;
 

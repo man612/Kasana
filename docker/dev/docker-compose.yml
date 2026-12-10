@@ -7,6 +7,7 @@ services:
         OFFLINE_MODE: ${DOCKER_OFFLINE_MODE:-false}
     volumes:
       - ../../packages/backend:/app/packages/backend
+      - ../../patches/dev-jest-packages:/app/patches/dev-jest-packages:ro
       - ../../packages/shared:/app/packages/shared
       # Mount SSL certificates for HTTPS
       - ../../docker/dev/certs:/app/docker/dev/certs:ro
@@ -28,6 +29,8 @@ services:
         OFFLINE_MODE: ${DOCKER_OFFLINE_MODE:-false}
     volumes:
       - ../../packages/frontend:/app/packages/frontend
+      - ../../patches/dev-jest-packages:/app/patches/dev-jest-packages:ro
+      - ../../packages/backend/vendor-public:/app/packages/backend/vendor-public:ro
       - ../../packages/shared:/app/packages/shared
       # Mount SSL certificates for HTTPS
       - ../../docker/dev/certs:/app/docker/dev/certs:ro

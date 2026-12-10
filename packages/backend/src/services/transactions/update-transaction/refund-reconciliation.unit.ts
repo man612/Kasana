@@ -188,15 +188,17 @@ describe('refund reconciliation write phases', () => {
     const first = Promise.withResolvers<RefundTransactions>();
     const failure = new Error('synthetic link validation failure');
     createLink.mockReturnValueOnce(first.promise).mockRejectedValueOnce(failure);
+    const [firstLink, secondLink] = result.links;
+    if (!firstLink || !secondLink) throw new Error('expected two candidate links');
     const processing = relinkRefunds(result.links);
     const rejection = expect(processing).rejects.toBe(failure);
 
     expect(createLink).toHaveBeenCalledTimes(1);
-    expect(createLink).toHaveBeenNthCalledWith(1, result.links[0]);
+    expect(createLink).toHaveBeenNthCalledWith(1, firstLink);
     first.resolve({} as RefundTransactions);
     await rejection;
     expect(createLink).toHaveBeenCalledTimes(2);
-    expect(createLink).toHaveBeenNthCalledWith(2, result.links[1]);
+    expect(createLink).toHaveBeenNthCalledWith(2, secondLink);
   });
 
   it('propagates an unlink failure before a replacement is returned', async () => {

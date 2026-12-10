@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { FEATURES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { transactionFilterFields } from '@controllers/transactions.controller/transaction-filters';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -88,10 +89,10 @@ const ventureLink = jest.mocked(getTransactionVentureLink);
 const attachmentsList = jest.mocked(listAttachments);
 const attachmentDelete = jest.mocked(deleteAttachment);
 
-const ID_1 = '11111111-1111-4111-8111-111111111111';
-const ID_2 = '22222222-2222-4222-8222-222222222222';
-const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333';
-const PAYEE_ID = '44444444-4444-4444-8444-444444444444';
+const ID_1 = '11111111-1111-4111-8111-111111111111' as RecordId;
+const ID_2 = '22222222-2222-4222-8222-222222222222' as RecordId;
+const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333' as RecordId;
+const PAYEE_ID = '44444444-4444-4444-8444-444444444444' as RecordId;
 
 /** An API-shaped transaction, as the REST serializer would hand it to the slimmer. */
 const makeTx = (patch: Record<string, unknown> = {}) => ({

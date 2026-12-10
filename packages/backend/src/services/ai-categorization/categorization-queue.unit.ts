@@ -23,9 +23,9 @@ jest.mock('./categorization-service', () => ({
   categorizeTransactions: jest.fn(),
 }));
 
-type AsyncMock = jest.Mock<(...args: never[]) => Promise<unknown>>;
-
-const redisSetMock = jest.mocked(redisClient.set) as unknown as AsyncMock;
+const redisSetMock = jest.mocked(redisClient.set) as unknown as jest.Mock<
+  (key: string, value: string, mode: 'EX', seconds: number) => Promise<'OK'>
+>;
 
 describe('categorization-queue', () => {
   beforeEach(() => {

@@ -758,17 +758,19 @@ describe('Investment holdings', () => {
       });
 
       it("fetches the first price through the stored security's provider and symbol, not the ones in the request", async () => {
-        const mockedYahooQuote = jest.fn<any>().mockResolvedValue({
-          symbol: 'MEUD.PA',
-          regularMarketPrice: 92.5,
-          regularMarketTime: new Date(),
-        });
+        const mockedYahooQuote = jest
+          .fn<(symbol: string) => Promise<{ symbol: string; regularMarketPrice: number; regularMarketTime: Date }>>()
+          .mockResolvedValue({
+            symbol: 'MEUD.PA',
+            regularMarketPrice: 92.5,
+            regularMarketTime: new Date(),
+          });
         mockedYahooFinance.mockImplementation(
           () =>
             ({
-              search: jest.fn<any>().mockRejectedValue(new Error('not configured')),
+              search: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('not configured')),
               quote: mockedYahooQuote,
-              chart: jest.fn<any>().mockResolvedValue({ quotes: [] }),
+              chart: jest.fn<() => Promise<{ quotes: never[] }>>().mockResolvedValue({ quotes: [] }),
             }) as any,
         );
         dataProviderFactory.clearCache();
@@ -873,14 +875,25 @@ describe('Investment holdings', () => {
         jest.mocked(FmpClient).mockImplementation(
           () =>
             ({
-              getQuote: jest.fn<any>().mockResolvedValue([
-                {
-                  symbol: 'IVV',
-                  price: LAST_PRICE,
-                  previousClose: PREVIOUS_SESSION_CLOSE,
-                  timestamp: SESSION_END.getTime() / 1000,
-                },
-              ]),
+              getQuote: jest
+                .fn<
+                  (
+                    symbol: string,
+                  ) => Promise<
+                    Pick<
+                      Awaited<ReturnType<FmpClient['getQuote']>>[number],
+                      'symbol' | 'price' | 'previousClose' | 'timestamp'
+                    >[]
+                  >
+                >()
+                .mockResolvedValue([
+                  {
+                    symbol: 'IVV',
+                    price: LAST_PRICE,
+                    previousClose: PREVIOUS_SESSION_CLOSE,
+                    timestamp: SESSION_END.getTime() / 1000,
+                  },
+                ]),
             }) as any,
         );
         dataProviderFactory.clearCache();
@@ -918,18 +931,20 @@ describe('Investment holdings', () => {
         jest.mocked(Coingecko).mockImplementation(
           () =>
             ({
-              search: { get: jest.fn<any>().mockResolvedValue({ coins: [] }) },
+              search: { get: jest.fn<() => Promise<{ coins: never[] }>>().mockResolvedValue({ coins: [] }) },
               simple: {
                 price: {
-                  get: jest.fn<any>().mockResolvedValue({
-                    bitcoin: { usd: 65000, last_updated_at: lastUpdatedAt.getTime() / 1000 },
-                  }),
+                  get: jest
+                    .fn<() => Promise<Record<string, { usd: number; last_updated_at?: number }>>>()
+                    .mockResolvedValue({
+                      bitcoin: { usd: 65000, last_updated_at: lastUpdatedAt.getTime() / 1000 },
+                    }),
                 },
               },
               coins: {
                 marketChart: {
-                  get: jest.fn<any>().mockResolvedValue({ prices: [] }),
-                  getRange: jest.fn<any>().mockResolvedValue({ prices: [] }),
+                  get: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
+                  getRange: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
                 },
               },
             }) as any,
@@ -1211,9 +1226,9 @@ describe('Investment holdings', () => {
         mockedYahooFinance.mockImplementation(
           () =>
             ({
-              search: jest.fn<any>().mockRejectedValue(new Error('not configured')),
-              quote: jest.fn<any>().mockRejectedValue(new Error('not configured')),
-              chart: jest.fn<any>().mockRejectedValue(new Error('Yahoo: no data for symbol')),
+              search: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('not configured')),
+              quote: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('not configured')),
+              chart: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('Yahoo: no data for symbol')),
             }) as any,
         );
 

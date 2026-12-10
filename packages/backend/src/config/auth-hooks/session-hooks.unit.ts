@@ -18,7 +18,11 @@ jest.mock('@js/utils/logger', () => ({ logger: { info: jest.fn(), error: jest.fn
 jest.mock('@js/utils/posthog', () => ({ identifyUser: jest.fn(), trackLogin: jest.fn() }));
 
 const findUser = jest.mocked(Users.findOne) as unknown as jest.Mock<
-  () => Promise<{ id: number; role: string } | null>
+  (options: {
+    where: { authUserId: string };
+    attributes: string[];
+    raw: boolean;
+  }) => Promise<{ id: number; role: string } | null>
 >;
 const cleanup = jest.mocked(cleanupDemoUser);
 const session = { userId: 'synthetic-auth-user' };

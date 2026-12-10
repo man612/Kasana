@@ -5,6 +5,8 @@ services:
       dockerfile: docker/dev/frontend/Dockerfile
     volumes:
       - ../../packages/frontend:/app/packages/frontend
+      - ../../patches/dev-jest-packages:/app/patches/dev-jest-packages:ro
+      - ../../packages/backend/vendor-public:/app/packages/backend/vendor-public:ro
       - ../../packages/shared:/app/packages/shared
       - root_node_modules:/app/node_modules
       - frontend_node_modules:/app/packages/frontend/node_modules

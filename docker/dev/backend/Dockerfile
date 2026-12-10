@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.10
 FROM node:24.22.1
 
 # Build arg to control offline mode
@@ -21,14 +22,17 @@ COPY packages/shared/tsconfig*.json ./packages/shared/
 # Install dependencies
 # In offline mode, skip installation (use cached layer from previous build)
 RUN chmod +x ./post-install.sh
-RUN if [ "$OFFLINE_MODE" = "false" ]; then \
-      npm ci; \
+RUN --mount=type=bind,source=patches/dev-jest-packages,target=/app/patches/dev-jest-packages,readonly \
+    --mount=type=bind,source=packages/backend/vendor-public,target=/app/packages/backend/vendor-public,readonly \
+    if [ "$OFFLINE_MODE" = "false" ]; then \
+      npm ci --cache /tmp/lajur-npm-cache && rm -rf /tmp/lajur-npm-cache; \
     else \
       echo "Offline mode: skipping npm ci, using cached dependencies"; \
     fi && node scripts/check-provider-runtime.cjs
 
 # Copy source code
-COPY packages/backend ./packages/backend
+RUN --mount=type=bind,source=packages/backend,target=/tmp/lajur-backend-source,readonly \
+    node -e 'const p="/tmp/lajur-backend-source";require("node:fs").cpSync(p,"./packages/backend",{recursive:true,verbatimSymlinks:true,filter:(source)=>source!==p+"/vendor-public"})'
 COPY packages/shared ./packages/shared
 
 ENV NODE_ENV=development

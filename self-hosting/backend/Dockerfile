@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.10
 # 🏗️ Stage 1️⃣: Build
 FROM node:24.22.1-alpine AS build-stage
 
@@ -17,12 +18,16 @@ RUN chmod +x ./post-install.sh
 COPY packages/backend/package*.json ./packages/backend/
 
 # Install all dependencies (including dev dependencies for build)
-RUN npm ci && node scripts/check-provider-runtime.cjs
+RUN --mount=type=bind,source=patches/dev-jest-packages,target=/app/patches/dev-jest-packages,readonly \
+    --mount=type=bind,source=packages/backend/vendor-public,target=/app/packages/backend/vendor-public,readonly \
+    npm ci --cache /tmp/lajur-npm-cache \
+    && node scripts/check-provider-runtime.cjs && rm -rf /tmp/lajur-npm-cache
 
 # Copy the rest of the code needed for build
 COPY tsconfig.json ./
 COPY packages/shared ./packages/shared
-COPY packages/backend ./packages/backend
+RUN --mount=type=bind,source=packages/backend,target=/tmp/lajur-backend-source,readonly \
+    node -e 'const p="/tmp/lajur-backend-source";require("node:fs").cpSync(p,"./packages/backend",{recursive:true,verbatimSymlinks:true,filter:(source)=>source!==p+"/vendor-public"})'
 COPY self-hosting ./self-hosting
 
 # Build the backend
@@ -53,7 +58,9 @@ COPY --chown=nodejs:nodejs packages/backend/package*.json ./packages/backend/
 # Install with lifecycle scripts so native modules and the provider patch are
 # built correctly. Prune only after patching; never ship compiler/cache layers.
 # Sequelize CLI, ts-node and its TypeScript peer must remain for migrations.
-RUN apk add --no-cache --virtual .lajur-build-deps python3 make g++ \
+RUN --mount=type=bind,source=patches/dev-jest-packages,target=/app/patches/dev-jest-packages,readonly \
+    --mount=type=bind,source=packages/backend/vendor-public,target=/app/packages/backend/vendor-public,readonly \
+    apk add --no-cache --virtual .lajur-build-deps python3 make g++ \
     && npm ci --include=dev --no-audit --no-fund \
     && npm prune --omit=dev --ignore-scripts --offline --no-audit --no-fund \
     && node scripts/check-provider-runtime.cjs \

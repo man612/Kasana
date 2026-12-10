@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { FEATURES, USER_ROLES } from '@bt/shared/types';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { NotFoundError } from '@js/errors';
@@ -43,11 +44,11 @@ import { setBudgetPlanAccountsTool } from './set-budget-plan-accounts';
 import { updateBudgetPlanTool } from './update-budget-plan';
 import { updateBudgetPlanGroupTool } from './update-budget-plan-group';
 
-const PLAN_ID = '11111111-1111-4111-8111-111111111111';
-const GROUP_ID = '22222222-2222-4222-8222-222222222222';
-const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333';
-const OTHER_ACCOUNT_ID = '44444444-4444-4444-8444-444444444444';
-const LINE_ID = '55555555-5555-4555-8555-555555555555';
+const PLAN_ID = '11111111-1111-4111-8111-111111111111' as RecordId;
+const GROUP_ID = '22222222-2222-4222-8222-222222222222' as RecordId;
+const ACCOUNT_ID = '33333333-3333-4333-8333-333333333333' as RecordId;
+const OTHER_ACCOUNT_ID = '44444444-4444-4444-8444-444444444444' as RecordId;
+const LINE_ID = '55555555-5555-4555-8555-555555555555' as RecordId;
 
 const WITH_PLAN = makeExtra({ features: [FEATURES.budget_plan] });
 // A lapsed plan: the user holds the delete scope but not the budget plan feature.
@@ -144,7 +145,7 @@ const VALID_CREATE = {
   cadence: 'months',
   anchorDate: '2026-01-01',
   accountIds: [ACCOUNT_ID],
-};
+} satisfies Omit<Parameters<typeof createPlan>[0], 'userId'>;
 
 beforeEach(() => {
   jest.resetAllMocks();

@@ -9,11 +9,11 @@ import {
   writeTerminalOutcome,
 } from './categorization-terminal-outcome';
 
-type AsyncMock = jest.Mock<(...args: never[]) => Promise<unknown>>;
-
-const redisGetMock = jest.mocked(redisClient.get) as unknown as AsyncMock;
-const redisSetMock = jest.mocked(redisClient.set) as unknown as AsyncMock;
-const redisDelMock = jest.mocked(redisClient.del) as unknown as AsyncMock;
+const redisGetMock = jest.mocked(redisClient.get);
+const redisSetMock = jest.mocked(redisClient.set) as unknown as jest.Mock<
+  (key: string, value: string, mode: 'EX', seconds: number) => Promise<'OK'>
+>;
+const redisDelMock = jest.mocked(redisClient.del);
 
 const USER_ID = 42;
 const KEY = buildTerminalOutcomeKey({ userId: USER_ID });

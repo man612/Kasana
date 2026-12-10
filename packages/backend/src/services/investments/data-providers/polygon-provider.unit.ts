@@ -9,11 +9,11 @@ const mockGrouped = jest.fn<AsyncCall>();
 const mockAggregates = jest.fn<AsyncCall>();
 const mockPrevious = jest.fn<AsyncCall>();
 const mockDetails = jest.fn<AsyncCall>();
-const mockRestClient = jest.fn(() => ({
+const mockRestClient = jest.fn((_apiKey: string) => ({
   stocks: { aggregatesGroupedDaily: mockGrouped, aggregates: mockAggregates, previousClose: mockPrevious },
   reference: { tickerDetails: mockDetails },
 }));
-jest.mock('@polygon.io/client-js', () => ({ restClient: (...args: []) => mockRestClient(...args) }));
+jest.mock('@polygon.io/client-js', () => ({ restClient: (apiKey: string) => mockRestClient(apiKey) }));
 jest.mock('@js/utils', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 
 const timestamp = Date.UTC(2024, 0, 1);

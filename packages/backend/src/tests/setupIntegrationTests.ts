@@ -84,9 +84,9 @@ jest.mock('../services/investments/data-providers/clients/fmp-client', () => ({
 // exercise Yahoo behaviour must override these mocks per-test.
 jest.mock('yahoo-finance2', () => {
   const MockYahooFinance = jest.fn().mockImplementation(() => ({
-    search: jest.fn<any>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
-    quote: jest.fn<any>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
-    chart: jest.fn<any>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
+    search: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
+    quote: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
+    chart: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
   }));
   return { __esModule: true, default: MockYahooFinance };
 });
@@ -98,17 +98,17 @@ jest.mock('yahoo-finance2', () => {
 jest.mock('@coingecko/coingecko-typescript', () => {
   const MockCoingecko = jest.fn().mockImplementation(() => ({
     search: {
-      get: jest.fn<any>().mockResolvedValue({ coins: [] }),
+      get: jest.fn<() => Promise<{ coins: never[] }>>().mockResolvedValue({ coins: [] }),
     },
     simple: {
       price: {
-        get: jest.fn<any>().mockResolvedValue({}),
+        get: jest.fn<() => Promise<Record<string, never>>>().mockResolvedValue({}),
       },
     },
     coins: {
       marketChart: {
-        get: jest.fn<any>().mockResolvedValue({ prices: [] }),
-        getRange: jest.fn<any>().mockResolvedValue({ prices: [] }),
+        get: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
+        getRange: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
       },
     },
   }));

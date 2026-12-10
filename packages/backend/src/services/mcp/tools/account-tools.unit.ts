@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { ACCOUNT_CATEGORIES, ACCOUNT_TYPES, USER_ROLES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -31,7 +32,7 @@ import { updateAccountTool } from './update-account';
 const WRITE = makeExtra({ scopes: ['finance:read', 'finance:write'] });
 const DELETE = makeExtra({ scopes: ['finance:read', 'finance:delete'] });
 
-const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
+const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111' as RecordId;
 
 const lockCheck = jest.mocked(isBaseCurrencyChangeLocked);
 const service = jest.mocked(accountsService);

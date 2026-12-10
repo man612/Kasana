@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { TRACKER_STATUSES, TAG_REMINDER_FREQUENCIES, TAG_REMINDER_TYPES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { createReminderBodySchema, updateReminderBodySchema } from '@controllers/tag-reminders/shared-schemas';
@@ -53,10 +54,10 @@ const remById = jest.mocked(getReminderById);
 const remsForTag = jest.mocked(getRemindersForTag);
 const updateRem = jest.mocked(updateReminder);
 
-const TRACKER_ID = '11111111-1111-4111-8111-111111111111';
-const TAG_ID = '22222222-2222-4222-8222-222222222222';
-const REMINDER_ID = '33333333-3333-4333-8333-333333333333';
-const CATEGORY_ID = '44444444-4444-4444-8444-444444444444';
+const TRACKER_ID = '11111111-1111-4111-8111-111111111111' as RecordId;
+const TAG_ID = '22222222-2222-4222-8222-222222222222' as RecordId;
+const REMINDER_ID = '33333333-3333-4333-8333-333333333333' as RecordId;
+const CATEGORY_ID = '44444444-4444-4444-8444-444444444444' as RecordId;
 
 const call = async ({
   tool,

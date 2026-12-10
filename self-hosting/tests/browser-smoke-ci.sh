@@ -6,6 +6,7 @@ if [ "${RUNNER_ENVIRONMENT:-}" != "github-hosted" ] || [ "$GITHUB_ACTIONS" != "t
   exit 1
 fi
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
+bash "$repo/patches/runtime-dependencies/stage-ci.sh"
 cd "$repo/self-hosting"
 if [ -e .env ] || [ -e stack.env ]; then
   echo "Refusing to overwrite any existing server configuration" >&2
@@ -58,7 +59,7 @@ echo "Disposable Kasana frontend/backend/Postgres/Redis/rates stack is healthy"
 node "$repo/self-hosting/tests/runtime-evidence-ci.mjs"
 cd "$repo"
 phase_start=$SECONDS
-npm ci
+npm ci --cache "$RUNNER_TEMP/lajur-npm-cache"
 echo "B005 timing browser-dependencies: $((SECONDS - phase_start))s"
 phase_start=$SECONDS
 npx playwright install --with-deps chromium

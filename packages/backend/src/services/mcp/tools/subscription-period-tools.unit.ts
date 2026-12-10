@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import {
   acceptCandidateBodySchema,
@@ -57,12 +58,12 @@ const skip = jest.mocked(skipPeriod);
 const unlink = jest.mocked(unlinkTransaction);
 const revert = jest.mocked(revertPeriod);
 
-const SUB_ID = '11111111-1111-4111-8111-111111111111';
-const PERIOD_ID = '22222222-2222-4222-8222-222222222222';
-const TX_ID = '33333333-3333-4333-8333-333333333333';
-const ACCOUNT_ID = '44444444-4444-4444-8444-444444444444';
-const CANDIDATE_ID = '55555555-5555-4555-8555-555555555555';
-const PAYEE_ID = '66666666-6666-4666-8666-666666666666';
+const SUB_ID = '11111111-1111-4111-8111-111111111111' as RecordId;
+const PERIOD_ID = '22222222-2222-4222-8222-222222222222' as RecordId;
+const TX_ID = '33333333-3333-4333-8333-333333333333' as RecordId;
+const ACCOUNT_ID = '44444444-4444-4444-8444-444444444444' as RecordId;
+const CANDIDATE_ID = '55555555-5555-4555-8555-555555555555' as RecordId;
+const PAYEE_ID = '66666666-6666-4666-8666-666666666666' as RecordId;
 
 const call = async ({
   tool,

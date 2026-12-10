@@ -15,6 +15,8 @@ export interface ExportWriterInput {
    * not need it.
    */
   user?: ExportUserHeader;
+  /** Optional caller cancellation for the streaming XLSX writer only. */
+  xlsxSignal?: AbortSignal;
 }
 
 export interface ExportWriter {

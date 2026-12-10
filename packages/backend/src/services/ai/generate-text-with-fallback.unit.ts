@@ -183,7 +183,10 @@ describe('generateTextWithFallback', () => {
     const { model } = await pending;
 
     expect(model.model).toBe('model-b');
-    expect(redisClient.set).toHaveBeenCalledWith('ai_cooldown:anthropic:model-a', '1', 'EX', 120);
+    const redisSetWithExpiry = jest.mocked(redisClient.set) as unknown as jest.Mock<
+      (key: string, value: string, mode: 'EX', seconds: number) => Promise<'OK'>
+    >;
+    expect(redisSetWithExpiry).toHaveBeenCalledWith('ai_cooldown:anthropic:model-a', '1', 'EX', 120);
     expect(logger.info).toHaveBeenCalledWith(
       '[Test] Attempt failed',
       expect.objectContaining({ model: 'model-a', kind: 'timeout' }),

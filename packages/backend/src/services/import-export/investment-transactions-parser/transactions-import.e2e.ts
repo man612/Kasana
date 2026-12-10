@@ -200,19 +200,19 @@ function installCoingeckoMock({
   coins: Array<{ id: string; symbol: string; name: string; market_cap_rank: number }>;
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const searchGet = jest.fn<any>().mockResolvedValue({ coins });
+  const searchGet = jest.fn<() => Promise<{ coins: typeof coins }>>().mockResolvedValue({ coins });
   mockedCoingecko.mockImplementation(
     () =>
       ({
         search: { get: searchGet },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        simple: { price: { get: jest.fn<any>().mockResolvedValue({}) } },
+        simple: { price: { get: jest.fn<() => Promise<Record<string, never>>>().mockResolvedValue({}) } },
         coins: {
           marketChart: {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            get: jest.fn<any>().mockResolvedValue({ prices: [] }),
+            get: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            getRange: jest.fn<any>().mockResolvedValue({ prices: [] }),
+            getRange: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
           },
         },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

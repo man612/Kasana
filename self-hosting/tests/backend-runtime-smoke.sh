@@ -14,6 +14,12 @@ trap cleanup EXIT
 
 docker run --rm --network none --entrypoint sh "$image" -ec '
   test -x /app/node_modules/.bin/sequelize-cli
+  for inputs in /app/patches/dev-jest-packages /app/packages/backend/vendor-public; do
+    if [ -d "$inputs" ] && [ -n "$(find "$inputs" -type f -print)" ]; then
+      echo "Unexpected staged npm input in runtime image." >&2
+      exit 1
+    fi
+  done
   for tool in jest oxlint oxfmt; do
     test ! -e "/app/node_modules/$tool"
   done

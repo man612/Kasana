@@ -1,3 +1,4 @@
+/** @jest-config-loader ts-node */
 import baseConfig from './jest.config.base';
 
 console.log('❗ RUNNING UNIT TESTS');

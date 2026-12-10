@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { LOAN_TYPE, type LoanApiResponse } from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -59,12 +60,18 @@ const unlinkService = jest.mocked(unlinkLoanPayment);
 const balanceHistory = jest.mocked(getLoanBalanceHistory);
 const loanView = jest.mocked(getLoanView);
 const loanViews = jest.mocked(getLoanViews);
-const assembleView = jest.mocked(toLoanView);
+// This serializer mock receives our plain loan fixture, not a Sequelize instance.
+type LoanViewInput = Omit<Parameters<typeof toLoanView>[0], 'loanDetails'> & {
+  loanDetails: ReturnType<typeof makeLoanDetails>;
+};
+const assembleView = jest.mocked(toLoanView) as unknown as jest.Mock<
+  (input: LoanViewInput) => ReturnType<typeof toLoanView>
+>;
 
-const LOAN_ID = '11111111-1111-4111-8111-111111111111';
-const OTHER_LOAN_ID = '22222222-2222-4222-8222-222222222222';
-const TX_ID = '33333333-3333-4333-8333-333333333333';
-const TX_ID_2 = '44444444-4444-4444-8444-444444444444';
+const LOAN_ID = '11111111-1111-4111-8111-111111111111' as RecordId;
+const OTHER_LOAN_ID = '22222222-2222-4222-8222-222222222222' as RecordId;
+const TX_ID = '33333333-3333-4333-8333-333333333333' as RecordId;
+const TX_ID_2 = '44444444-4444-4444-8444-444444444444' as RecordId;
 
 const call = async ({
   tool,
