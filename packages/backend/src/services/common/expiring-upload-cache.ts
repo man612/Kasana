@@ -25,6 +25,10 @@ import { join } from 'node:path';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The owner is part of the filename, so reads are scoped by construction —
+ *  another user asking for the same id builds a path that does not exist. */
+const entryKey = ({ userId, id }: { userId: number; id: string }) => `${userId}-${id}`;
+
 const META_SUFFIX = '.meta.json';
 const PAYLOAD_SUFFIX = '.json';
 
@@ -111,6 +115,24 @@ export function createExpiringUploadCache<TPayload>({
 
   let lastSweepAtMs = 0;
 
+  const entryTasks = new Map<string, Promise<void>>();
+
+  // The cache is single-process. Serialize only operations on the same owner's entry,
+  // so a stale cleanup cannot delete a newer lease in the gap before its unlink.
+  const withEntryLock = async <T>({ key, task }: { key: string; task: () => Promise<T> }): Promise<T> => {
+    const previous = entryTasks.get(key);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    entryTasks.set(key, promise);
+
+    try {
+      await previous;
+      return await task();
+    } finally {
+      resolve();
+      if (entryTasks.get(key) === promise) entryTasks.delete(key);
+    }
+  };
+
   const missing = () => new NotFoundError({ message: missingMessage });
 
   /**
@@ -122,12 +144,11 @@ export function createExpiringUploadCache<TPayload>({
     if (!UUID_PATTERN.test(id)) throw missing();
   };
 
-  /** The owner is part of the filename, so reads are scoped by construction —
-   *  another user asking for the same id builds a path that does not exist. */
   const payloadPath = ({ userId, id }: { userId: number; id: string }) =>
-    join(directory, `${userId}-${id}${PAYLOAD_SUFFIX}`);
+    join(directory, `${entryKey({ userId, id })}${PAYLOAD_SUFFIX}`);
 
-  const metaPath = ({ userId, id }: { userId: number; id: string }) => join(directory, `${userId}-${id}${META_SUFFIX}`);
+  const metaPath = ({ userId, id }: { userId: number; id: string }) =>
+    join(directory, `${entryKey({ userId, id })}${META_SUFFIX}`);
 
   /**
    * Delete a file, treating one that is already gone as done. Any other errno
@@ -156,8 +177,8 @@ export function createExpiringUploadCache<TPayload>({
     }
   };
 
-  const remove = async ({ userId, id }: { userId: number; id: string }): Promise<void> => {
-    assertPlainId({ id });
+  // Callers already own the entry lock, and have already checked the plain id.
+  const removeEntry = async ({ userId, id }: { userId: number; id: string }): Promise<void> => {
     await Promise.all([metaPath({ userId, id }), payloadPath({ userId, id })].map((path) => deleteFile({ path })));
   };
 
@@ -235,7 +256,7 @@ export function createExpiringUploadCache<TPayload>({
 
     const meta = parseMeta({ raw });
     if (!meta || new Date(meta.expiresAt).getTime() <= Date.now()) {
-      await remove({ userId, id });
+      await removeEntry({ userId, id });
       return null;
     }
 
@@ -258,18 +279,23 @@ export function createExpiringUploadCache<TPayload>({
   }): Promise<ResourceLease> => {
     assertPlainId({ id });
 
-    const meta = await loadLiveMeta({ userId, id });
-    if (!meta) throw missing();
+    return withEntryLock({
+      key: entryKey({ userId, id }),
+      task: async () => {
+        const meta = await loadLiveMeta({ userId, id });
+        if (!meta) throw missing();
 
-    const updated = await next({ meta });
-    if (!updated) {
-      await remove({ userId, id });
-      throw missing();
-    }
+        const updated = await next({ meta });
+        if (!updated) {
+          await removeEntry({ userId, id });
+          throw missing();
+        }
 
-    await writeMeta({ userId, id, meta: updated });
+        await writeMeta({ userId, id, meta: updated });
 
-    return toLease({ meta: updated });
+        return toLease({ meta: updated });
+      },
+    });
   };
 
   /**
@@ -286,27 +312,38 @@ export function createExpiringUploadCache<TPayload>({
 
     let unreadable: Error | null = null;
 
-    for (const entry of metaEntries) {
-      let raw: string | null;
+    const readSweepMeta = async ({ entry }: { entry: string }): Promise<string | null | undefined> => {
       try {
-        raw = await readFile(join(directory, entry), 'utf8');
+        return await readFile(join(directory, entry), 'utf8');
       } catch (err) {
-        // A meta that is genuinely gone leaves a payload behind to collect. One we
-        // merely failed to read says nothing about whether its entry is alive, and
-        // this walks every user's entries — so leave it for the next round.
-        if (!isMissingFileError({ error: err })) {
-          unreadable = err as Error;
-          continue;
-        }
-        raw = null;
+        // Missing meta can leave an orphan. An unreadable one may still be live.
+        if (isMissingFileError({ error: err })) return null;
+        unreadable = err as Error;
+        return undefined;
       }
+    };
+
+    for (const entry of metaEntries) {
+      const raw = await readSweepMeta({ entry });
+      if (raw === undefined) continue;
 
       const meta = raw === null ? null : parseMeta({ raw });
       if (meta && new Date(meta.expiresAt).getTime() > Date.now()) continue;
 
       const key = entry.slice(0, -META_SUFFIX.length);
-      await deleteFile({ path: join(directory, entry) });
-      await deleteFile({ path: join(directory, `${key}${PAYLOAD_SUFFIX}`) });
+      await withEntryLock({
+        key,
+        task: async () => {
+          // A claim or refresh can have replaced the snapshot while the scan was waiting.
+          const current = await readSweepMeta({ entry });
+          if (current === undefined) return;
+          const live = current === raw ? meta : current === null ? null : parseMeta({ raw: current });
+          if (live && new Date(live.expiresAt).getTime() > Date.now()) return;
+
+          await deleteFile({ path: join(directory, entry) });
+          await deleteFile({ path: join(directory, `${key}${PAYLOAD_SUFFIX}`) });
+        },
+      });
     }
 
     if (unreadable) {
@@ -370,25 +407,30 @@ export function createExpiringUploadCache<TPayload>({
     async read({ userId, id }) {
       assertPlainId({ id });
 
-      const meta = await loadLiveMeta({ userId, id });
-      if (!meta) throw missing();
+      return withEntryLock({
+        key: entryKey({ userId, id }),
+        task: async () => {
+          const meta = await loadLiveMeta({ userId, id });
+          if (!meta) throw missing();
 
-      const raw = await readEntryFile({ path: payloadPath({ userId, id }) });
-      if (raw === null) {
-        await remove({ userId, id });
-        throw missing();
-      }
+          const raw = await readEntryFile({ path: payloadPath({ userId, id }) });
+          if (raw === null) {
+            await removeEntry({ userId, id });
+            throw missing();
+          }
 
-      try {
-        return JSON.parse(raw) as TPayload;
-      } catch (err) {
-        // A truncated entry can never become readable, so drop it instead of
-        // leaving it to fail every retry until the sweeper catches up. Logged
-        // because the caller only sees the same message an expiry produces.
-        logger.error({ message: `[${namespace}] Failed to parse cached payload`, error: err as Error });
-        await remove({ userId, id });
-        throw missing();
-      }
+          try {
+            return JSON.parse(raw) as TPayload;
+          } catch (err) {
+            // A truncated entry can never become readable, so drop it instead of
+            // leaving it to fail every retry until the sweeper catches up. Logged
+            // because the caller only sees the same message an expiry produces.
+            logger.error({ message: `[${namespace}] Failed to parse cached payload`, error: err as Error });
+            await removeEntry({ userId, id });
+            throw missing();
+          }
+        },
+      });
     },
 
     refresh({ userId, id }) {
@@ -428,7 +470,10 @@ export function createExpiringUploadCache<TPayload>({
       });
     },
 
-    remove,
+    async remove({ userId, id }) {
+      assertPlainId({ id });
+      await withEntryLock({ key: entryKey({ userId, id }), task: () => removeEntry({ userId, id }) });
+    },
 
     sweepExpired,
   };
