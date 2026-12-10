@@ -33,7 +33,6 @@
           <div class="border-border rounded-lg border">
             <div class="flex items-center justify-between p-4">
               <div class="flex items-center gap-2">
-                <ClaudeLogo class="size-7" />
                 <span class="font-medium">Claude</span>
               </div>
               <div class="flex items-center gap-2">
@@ -90,7 +89,6 @@
           <div class="border-border rounded-lg border">
             <div class="flex items-center justify-between p-4">
               <div class="flex items-center gap-2">
-                <OpenAiLogo class="size-8" />
                 <span class="font-medium">ChatGPT</span>
               </div>
               <div class="flex items-center gap-2">
@@ -216,8 +214,6 @@ import { MCP_TOOLSET_LABELS } from '@/common/const/mcp-toolsets';
 import { HIDDEN_OAUTH_SCOPES } from '@/common/const/oauth-scopes';
 import { useClipboard } from '@vueuse/core';
 import { useDateLocale } from '@/composable/use-date-locale';
-import ClaudeLogo from '@/assets/icons/logos/claude.svg';
-import OpenAiLogo from '@/assets/icons/logos/openai.svg';
 import { MCP_OPTIONAL_TOOLSETS, mcpToolsetScope } from '@bt/shared/types';
 import { CheckIcon, ChevronDownIcon, CopyIcon, ExternalLinkIcon, PlugIcon } from '@lucide/vue';
 import { ref } from 'vue';
