@@ -122,7 +122,7 @@ export async function parseValidRows({
 
     // Parse amount
     const amountStr = row[amountIndex]?.trim() || '';
-    const parsedAmount = parseAmount(amountStr);
+    const parsedAmount = parseAmount(amountStr, { repeatedGrouping: true });
     if (parsedAmount === null) {
       errors.push(t({ key: 'csvImport.invalidAmount', variables: { amountStr } }));
     }
