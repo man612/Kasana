@@ -38,6 +38,53 @@ const buildBaseFormMock = (
 });
 
 describe('prepareTxUpdationParams', () => {
+  it('serializes valid split rows and clears existing splits only when the normalized form is empty', () => {
+    const category = USER_CATEGORIES[0]!;
+    const transaction = buildSystemExpenseTransaction();
+    const originallySplit: TransactionModel = {
+      ...transaction,
+      splits: [
+        {
+          id: '00000000-0000-0000-0000-000000000333' as RecordId,
+          transactionId: transaction.id,
+          userId: 1,
+          categoryId: category.id,
+          amount: 12,
+          refAmount: 12,
+          note: null,
+        },
+      ],
+    };
+    const invalidRows = [
+      { category: null, amount: 20 },
+      { category, amount: 0 },
+    ];
+    const serialize = (record: TransactionModel, splits: UI_FORM_STRUCT['splits']) =>
+      prepareTxUpdationParams({
+        transaction: record,
+        form: {
+          ...buildBaseFormMock(record),
+          type: FORM_TYPES.expense,
+          account: getUahAccount() as AccountModel,
+          amount: 1500,
+          category,
+          splits,
+        },
+        linkedTransaction: null,
+        isTransferTx: false,
+        isRecordExternal: false,
+        isCurrenciesDifferent: false,
+        isOriginalRefundsOverriden: false,
+      });
+
+    expect(serialize(originallySplit, [...invalidRows, { category, amount: 13.25, note: '' }]).splits).toStrictEqual([
+      { categoryId: category.id, amount: 13.25, note: undefined },
+    ]);
+    expect(serialize(originallySplit, invalidRows).splits).toBeNull();
+    expect(serialize(originallySplit, undefined).splits).toBeNull();
+    expect(serialize({ ...transaction, splits: [] }, invalidRows)).not.toHaveProperty('splits');
+  });
+
   let sourceAccount: ReturnType<typeof getUahAccount>;
   let destinationAccount: ReturnType<typeof getUahAccount>;
   let transactionMock: ReturnType<typeof buildOutOfWalletTransaction>;

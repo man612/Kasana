@@ -15,6 +15,7 @@ import {
   resolveOriginalCurrencyPair,
 } from '../helpers';
 import { type FormSplit, UI_FORM_STRUCT } from '../types';
+import { normalizeFormSplits } from './normalize-form-splits';
 import { formLegsToPaymentLegs } from './payment-legs';
 import { resolveFormLocation } from './resolve-form-location';
 
@@ -24,13 +25,7 @@ import { resolveFormLocation } from './resolve-form-location';
 const formSplitsToApiSplits = (splits: FormSplit[] | undefined): SplitInput[] | undefined => {
   if (!splits || splits.length === 0) return undefined;
 
-  return splits
-    .filter((split) => split.category && split.amount !== null && split.amount > 0)
-    .map((split) => ({
-      categoryId: split.category!.id,
-      amount: split.amount as number,
-      note: split.note || undefined,
-    }));
+  return normalizeFormSplits({ splits });
 };
 
 export const prepareTxCreationParams = ({

@@ -64,6 +64,36 @@ const createBaseForm = (overrides: Partial<UI_FORM_STRUCT> = {}): UI_FORM_STRUCT
 });
 
 describe('prepareTxCreationParams', () => {
+  it('serializes only valid split rows in order and omits an empty result', () => {
+    const category = createMockCategory();
+    const invalidRows = [
+      { category: null, amount: 15 },
+      { category, amount: null },
+      { category, amount: 0 },
+      { category, amount: -10 },
+    ];
+    const serialize = (splits: UI_FORM_STRUCT['splits']) =>
+      prepareTxCreationParams({
+        form: createBaseForm({ splits }),
+        isTransferTx: false,
+        isCurrenciesDifferent: false,
+      });
+
+    expect(
+      serialize([
+        invalidRows[0]!,
+        { category, amount: 13.25, note: 'first' },
+        ...invalidRows.slice(1),
+        { category, amount: 21.75, note: '' },
+      ]).splits,
+    ).toStrictEqual([
+      { categoryId: category.id, amount: 13.25, note: 'first' },
+      { categoryId: category.id, amount: 21.75, note: undefined },
+    ]);
+    expect(serialize(invalidRows)).not.toHaveProperty('splits');
+    expect(serialize(undefined)).not.toHaveProperty('splits');
+  });
+
   describe('basic transactions', () => {
     it('creates expense transaction params', () => {
       const form = createBaseForm({ type: FORM_TYPES.expense });
