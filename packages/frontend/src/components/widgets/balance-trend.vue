@@ -409,8 +409,8 @@ import { compareBalancePeriods } from './compare-balance-periods';
 import { buildBalanceTrendHeadline } from './balance-trend-headline';
 import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
 import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
+import { useBalanceTrendHistory } from './use-balance-trend-history';
 import { getMiniKeyboardIndex, useBalanceTrendInteraction } from './use-balance-trend-interaction';
-import { loadCombinedBalanceTrendData } from '@/services/stats';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { useUserStore } from '@/stores/user';
@@ -418,7 +418,7 @@ import { SORT_DIRECTIONS } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
 import * as d3 from 'd3';
-import { differenceInDays, endOfDay, format, min, startOfDay, subDays } from 'date-fns';
+import { endOfDay, format, min, startOfDay } from 'date-fns';
 import { ChartLineIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
@@ -554,81 +554,17 @@ const { updateTooltipPosition } = useChartTooltipPosition({
   strategy: 'fixed',
 });
 
-// We store actual and prev period separately, so when new data is loading, we
-// can still show the old period, to avoid UI flickering
-const actualDataPeriod = ref(props.selectedPeriod);
-const prevDataPeriod = ref(props.selectedPeriod);
-// Include both from and to in query key to ensure cache invalidation when period changes
-const periodQueryKey = computed(() => `${props.selectedPeriod.from.getTime()}-${props.selectedPeriod.to.getTime()}`);
-
-// For data fetching, cap the 'to' date at today - we can't have balance history
-// for future dates. The chart x-axis end is controlled separately by `chartXAxisEnd`.
-const fetchPeriod = computed(() => ({
-  from: props.selectedPeriod.from,
-  to: min([props.selectedPeriod.to, new Date()]),
-}));
-
 const {
-  data: balanceHistory,
-  isFetching: isBalanceHistoryFetching,
-  isError: balanceHistoryError,
-  refetch: refetchBalanceHistory,
-} = useQuery({
-  queryKey: [...VUE_QUERY_CACHE_KEYS.widgetBalanceTrend, periodQueryKey],
-  queryFn: () => loadCombinedBalanceTrendData(fetchPeriod.value),
-  staleTime: Infinity,
-  placeholderData: (prevData) => prevData,
-});
-
-// Fetch the previous period's balance to compare against
-// The previous period has the same duration and ends right before the current period starts
-const prevPeriod = computed(() => {
-  const durationInDays = differenceInDays(props.selectedPeriod.to, props.selectedPeriod.from) + 1;
-  const prevTo = subDays(props.selectedPeriod.from, 1); // Day before current period starts
-  const prevFrom = subDays(props.selectedPeriod.from, durationInDays);
-
-  return {
-    from: prevFrom,
-    to: min([prevTo, new Date()]),
-  };
-});
-
-const { data: prevPeriodBalance, isFetching: isPrevPeriodBalanceFetching } = useQuery({
-  queryKey: [...VUE_QUERY_CACHE_KEYS.widgetBalanceTrendPrev, periodQueryKey],
-  queryFn: () => loadCombinedBalanceTrendData(prevPeriod.value),
-  staleTime: Infinity,
-  placeholderData: (prevData) => prevData,
-});
-
-const isWidgetDataFetching = computed(() => isBalanceHistoryFetching.value || isPrevPeriodBalanceFetching.value);
-// Only show full loading state on initial load (when we have no data to display)
-const isInitialLoading = computed(() => isWidgetDataFetching.value && !balanceHistory.value);
-
-// On each "selectedPeriod" change we immediately set it as "actualDataPeriod"
-// but if "isWidgetDataFetching" is also triggered, means we started loading new
-// data, then we need to actually reassing "actualDataPeriod" to be as "prevDataPeriod",
-// so there won't be any data flickering. Once data is fully loaded, we assign
-// actual values to both of them
-watch(
-  () => props.selectedPeriod,
-  (value) => {
-    actualDataPeriod.value = value;
-  },
-);
-watch(
+  actualDataPeriod,
+  periodQueryKey,
+  balanceHistory,
+  balanceHistoryError,
+  refetchBalanceHistory,
+  prevPeriodBalance,
   isWidgetDataFetching,
-  (value) => {
-    if (value) {
-      actualDataPeriod.value = prevDataPeriod.value;
-    } else {
-      actualDataPeriod.value = props.selectedPeriod;
-      prevDataPeriod.value = props.selectedPeriod;
-    }
-  },
-  { immediate: true },
-);
-
-const isDataEmpty = computed(() => !balanceHistory.value?.length);
+  isInitialLoading,
+  isDataEmpty,
+} = useBalanceTrendHistory(() => props.selectedPeriod);
 
 // True when the user has any venture activity reflected in the loaded series.
 // Gates the venture tooltip row and the venture option in the balance-type
