@@ -35,6 +35,23 @@ const commaJoinedIds = (lists: Record<string, string[] | undefined>): Record<str
   return params;
 };
 
+const portfolioPeriodParams = ({
+  from,
+  to,
+  granularity,
+  portfolioIds,
+}: {
+  from: Date;
+  to: Date;
+  granularity: NetWorthDriversGranularity | InvestmentContributionsGranularity;
+  portfolioIds?: string[];
+}): Record<string, string> => ({
+  from: formatDate(from),
+  to: formatDate(to),
+  granularity,
+  ...commaJoinedIds({ portfolioIds }),
+});
+
 interface Params {
   accountId?: GetBalanceHistoryPayload['accountId'];
   from?: Date;
@@ -265,22 +282,8 @@ interface GetNetWorthDriversParams {
   portfolioIds?: string[];
 }
 
-export const getNetWorthDrivers = async ({
-  from,
-  to,
-  granularity,
-  portfolioIds,
-}: GetNetWorthDriversParams): Promise<GetNetWorthDriversResponse> => {
-  const params: Record<string, string> = {
-    from: formatDate(from),
-    to: formatDate(to),
-    granularity,
-  };
-
-  if (portfolioIds && portfolioIds.length > 0) params.portfolioIds = portfolioIds.join(',');
-
-  return api.get('/stats/net-worth-drivers', params);
-};
+export const getNetWorthDrivers = async (params: GetNetWorthDriversParams): Promise<GetNetWorthDriversResponse> =>
+  api.get('/stats/net-worth-drivers', portfolioPeriodParams(params));
 
 interface GetNetWorthHistoryParams {
   from: Date;
@@ -311,22 +314,10 @@ interface GetInvestmentContributionsParams {
   portfolioIds?: string[];
 }
 
-export const getInvestmentContributions = async ({
-  from,
-  to,
-  granularity,
-  portfolioIds,
-}: GetInvestmentContributionsParams): Promise<GetInvestmentContributionsResponse> => {
-  const params: Record<string, string> = {
-    from: formatDate(from),
-    to: formatDate(to),
-    granularity,
-  };
-
-  if (portfolioIds && portfolioIds.length > 0) params.portfolioIds = portfolioIds.join(',');
-
-  return api.get('/stats/investment-contributions', params);
-};
+export const getInvestmentContributions = async (
+  params: GetInvestmentContributionsParams,
+): Promise<GetInvestmentContributionsResponse> =>
+  api.get('/stats/investment-contributions', portfolioPeriodParams(params));
 
 export const getVentureContributions = async ({
   from,
