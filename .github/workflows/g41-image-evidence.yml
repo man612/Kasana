@@ -1,0 +1,95 @@
+name: G4.1 final image evidence
+on:
+  push:
+    branches: [diagnostics/g41-image-ffcbe5e]
+permissions:
+  contents: read
+jobs:
+  scan-backend:
+    if: github.repository == 'man612/Kasana' && github.ref == 'refs/heads/diagnostics/g41-image-ffcbe5e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Bind reviewed source and verify capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse HEAD^{tree}
+          test "$(git rev-parse HEAD^)" = 42ecf1ef365f44cd9859cc6e5d2286d431308c20
+          (
+            export GIT_INDEX_FILE="$RUNNER_TEMP/g41-source-index"
+            git read-tree HEAD
+            git update-index --force-remove -- .github/workflows/g41-image-evidence.yml
+            source_tree="$(git write-tree)"
+            test "$source_tree" = ffcbe5eec11c99d5f0b73e77ebb29171a2a229b0
+            printf 'reviewed_source_tree=%s\n' "$source_tree"
+          )
+          docker info --format '{{.DockerRootDir}}'
+          df -h . /var/lib/docker
+          df -i . /var/lib/docker
+          free -h
+          test "$(df --output=avail -BM /var/lib/docker | tail -1 | tr -cd '0-9')" -ge 12000
+      - name: Build canonical Alpine backend without publishing
+        id: build
+        uses: ./.github/actions/backend-docker-build
+      - name: Scan final local image and print a sanitized receipt
+        shell: bash
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.docker-build-digest }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/g41-image.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          config_digest="$(docker image inspect --format '{{.Id}}' local/budget-tracker-be:latest)"
+          [[ "$config_digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'manifest_digest=%s\nconfig_digest=%s\n' "$IMAGE_DIGEST" "$config_digest"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 \
+            -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          printf '%s  %s\n' c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 trivy.tar.gz | sha256sum --check
+          tar -xzf trivy.tar.gz trivy
+          sha256sum trivy
+          ./trivy --version
+          if ! ./trivy image --cache-dir "$work/cache" --download-db-only \
+            --db-repository ghcr.io/aquasecurity/trivy-db:2 >init.log 2>&1; then
+            echo 'BLOCKED: Official vulnerability database could not be downloaded' >&2
+            exit 1
+          fi
+          test -s cache/db/trivy.db
+          test -s cache/db/metadata.json
+          sha256sum cache/db/trivy.db cache/db/metadata.json
+          jq -c '{Version,UpdatedAt,NextUpdate,DownloadedAt}' cache/db/metadata.json
+          python3 -c 'import datetime as d,json; v=json.load(open("cache/db/metadata.json")); updated=d.datetime.fromisoformat(v["UpdatedAt"].replace("Z","+00:00")); now=d.datetime.now(d.timezone.utc); assert -d.timedelta(hours=2) <= now-updated <= d.timedelta(hours=48), "Official vulnerability database is stale or invalid"'
+          if ! ./trivy image --cache-dir "$work/cache" --skip-db-update --offline-scan \
+            --image-src docker --scanners vuln --list-all-pkgs --format json --output "$work/result.json" \
+            local/budget-tracker-be:latest >scan.log 2>&1; then
+            echo 'BLOCKED: Scan did not produce complete results' >&2
+            exit 1
+          fi
+          python3 - "$config_digest" <<'PY'
+          import collections
+          import json
+          import sys
+          from pathlib import Path
+
+          scan = json.loads(Path("result.json").read_text())
+          assert scan["Metadata"]["ImageID"] == sys.argv[1], "Scanner inspected a different image config"
+          results = scan["Results"]
+          inventory = collections.Counter()
+          severity = collections.Counter()
+          for result in results:
+              inventory[result.get("Class", "")] += len(result.get("Packages") or [])
+              for vuln in result.get("Vulnerabilities") or []:
+                  severity[(vuln.get("Severity") or "UNKNOWN").upper()] += 1
+          assert inventory["os-pkgs"] and inventory["lang-pkgs"], "Missing OS or application package inventory"
+          print(json.dumps({"package_records_by_class": dict(inventory), "findings_by_severity": dict(severity)}, sort_keys=True))
+          if severity["HIGH"] or severity["CRITICAL"] or severity["UNKNOWN"]:
+              sys.exit("HOLD: findings require private review; raw results not published")
+          PY
