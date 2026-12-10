@@ -41,7 +41,11 @@ def selected(name, path):
 def build(name, src, out, native_reader):
     original,m,githead=read_members(src,name)
     files={p:v for p,v in original.items() if selected(name,p)}
-    m['version']=INPUTS[name][0]+'-lajur.public.'+(('6' if native_reader else '2') if name=='exceljs' else '1')
+    # This is a build of the fixed release, not an upstream prerelease.
+    if name == 'sequelize-typescript':
+        m['version']=INPUTS[name][0]+'+lajur.public.1'
+    else:
+        m['version']=INPUTS[name][0]+'-lajur.public.'+('6' if native_reader else '2')
     m['engines']={'node':'>=24'}
     m.pop('browser',None); m.pop('scripts',None); m.pop('devDependencies',None); m.pop('husky',None); m.pop('gitHead',None)
     if name=='sequelize-typescript':

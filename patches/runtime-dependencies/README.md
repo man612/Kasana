@@ -21,3 +21,8 @@ npm ci
 ```
 
 Run staging before each clean npm install or Docker build context is assembled. These generated archives are not source files and must not be committed. CI/build admission must verify how each npm consumer receives them; they are not runtime artifacts to include with the final image. An npm warm cache does not substitute for reproducing and verifying the six exact files.
+
+The Node-only Sequelize adapter derives from patched upstream 2.1.6. The
+`+lajur.public.1` build suffix identifies the reconstructed tarball without
+changing SemVer precedence. Its local archive path and integrity remain
+explicit in the lockfile.

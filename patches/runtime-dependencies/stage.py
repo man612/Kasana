@@ -20,7 +20,7 @@ NAMES = {
     },
     RUNTIME: {
         "exceljs-4.4.0-lajur.public.6.tgz",
-        "sequelize-typescript-2.1.6-lajur.public.1.tgz",
+        "sequelize-typescript-2.1.6+lajur.public.1.tgz",
     },
 }
 
