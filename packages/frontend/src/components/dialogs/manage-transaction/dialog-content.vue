@@ -3,7 +3,7 @@ import CurrencyChip from '@/components/common/currency-chip.vue';
 import { loadTransactionById } from '@/api/transactions';
 import { OUT_OF_WALLET_ACCOUNT_MOCK } from '@/common/const';
 import type { FormattedCategory } from '@/common/types';
-import { getMaxLoanPayment, isLoanPaymentPreAnchor } from '@/common/utils/loan-payment';
+import { getMaxLoanPayment, isLoanPaymentPreAnchor, wouldOverdrawLoanPaymentSource } from '@/common/utils/loan-payment';
 import { isMacPlatform } from '@/common/utils/platform';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import { captureException } from '@/lib/sentry';
@@ -793,9 +793,7 @@ const wouldOverdrawLoanSource = computed(() => {
   if (!isLoanDestination.value) return false;
   const account = liveAccount({ account: form.value.account });
   if (!account) return false;
-  const amount = Number(form.value.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return false;
-  return account.currentBalance >= 0 && amount > account.currentBalance;
+  return wouldOverdrawLoanPaymentSource({ account, amount: form.value.amount });
 });
 
 // Reuses the Loans page's TanStack Query cache – no extra request fires when the dialog opens.

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getMaxLoanPayment, isLoanOverpayment, isLoanPaymentPreAnchor } from './loan-payment';
+import {
+  getMaxLoanPayment,
+  isLoanOverpayment,
+  isLoanPaymentPreAnchor,
+  wouldOverdrawLoanPaymentSource,
+} from './loan-payment';
 
 describe('getMaxLoanPayment', () => {
   it('returns the magnitude of a negative (owed) loan balance', () => {
@@ -78,5 +83,17 @@ describe('isLoanPaymentPreAnchor', () => {
 
   it('is false when the payment date is missing', () => {
     expect(isLoanPaymentPreAnchor({ paymentDate: null, balanceAnchorDate: '2026-01-15' })).toBe(false);
+  });
+});
+
+describe('wouldOverdrawLoanPaymentSource', () => {
+  it('matches the former warning at zero, exact balance, negative and non-finite boundaries', () => {
+    for (const currentBalance of [-100, -0, 0, 10, Number.NaN, Infinity, -Infinity]) {
+      for (const amount of [null, -1, -0, 0, 0.01, 10, 10.01, Number.NaN, Infinity, -Infinity]) {
+        const parsed = Number(amount);
+        const legacy = Number.isFinite(parsed) && parsed > 0 && currentBalance >= 0 && parsed > currentBalance;
+        expect(wouldOverdrawLoanPaymentSource({ account: { currentBalance }, amount })).toBe(legacy);
+      }
+    }
   });
 });

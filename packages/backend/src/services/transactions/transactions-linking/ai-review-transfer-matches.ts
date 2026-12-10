@@ -1,5 +1,5 @@
 import { LOCALE_NAMES, type SupportedLocale } from '@bt/shared/i18n/locales';
-import { AI_FEATURE, TRANSACTION_TYPES, TRANSFER_AI_VERDICTS, type TransferAiVerdict } from '@bt/shared/types';
+import { AI_FEATURE, TRANSFER_AI_VERDICTS, type TransferAiVerdict } from '@bt/shared/types';
 import { ValidationError } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import Categories from '@models/categories.model';
@@ -9,9 +9,9 @@ import type Transactions from '@models/transactions.model';
 import { AI_MAX_OUTPUT_TOKENS, aiCallGuards, createAIClient } from '@services/ai';
 import { isWithinAiAllowance } from '@services/ai/ai-allowance';
 import { describeMissingAiConfiguration } from '@services/ai/connection-failure';
-import { cell } from '@services/ai/prompt-cells';
 import { createShortIds } from '@services/ai/short-ids';
 import { trackAiUsage } from '@services/ai/track-ai-usage';
+import { formatTransactionPromptRow } from '@services/ai/transaction-prompt-row';
 import { resolveAiExtractionFailure } from '@services/import-export/core/ai-extraction-failure';
 import { markConnectionValid } from '@services/user-settings/ai-connections';
 import { getUserSettings } from '@services/user-settings/get-user-settings';
@@ -28,19 +28,6 @@ type PromptTransaction = Transactions & {
   account?: { name: string };
   payee?: { name: string } | null;
   category?: { name: string } | null;
-};
-
-const formatSide = ({ tx }: { tx: PromptTransaction }) => {
-  const amount = tx.transactionType === TRANSACTION_TYPES.expense ? tx.amount.negate() : tx.amount;
-  return [
-    amount.toNumber(),
-    tx.currencyCode,
-    cell({ value: tx.account?.name, max: 100 }),
-    tx.time.toISOString(),
-    cell({ value: tx.payee?.name, max: 100 }),
-    cell({ value: tx.note, max: 200 }),
-    cell({ value: tx.category?.name, max: 100 }),
-  ].join('|');
 };
 
 const SIDE_COLUMNS = ['amount', 'currency', 'account', 'datetime', 'payee', 'note', 'category'];
@@ -114,7 +101,7 @@ export const aiReviewTransferMatches = async ({
       const income = byId.get(pair.incomeId);
       if (!expense || !income) return [];
       return [
-        `${shortIds.aliasOf({ id: transferPairKey(pair) })}|${formatSide({ tx: expense })}|${formatSide({ tx: income })}`,
+        `${shortIds.aliasOf({ id: transferPairKey(pair) })}|${formatTransactionPromptRow({ tx: expense })}|${formatTransactionPromptRow({ tx: income })}`,
       ];
     });
 
