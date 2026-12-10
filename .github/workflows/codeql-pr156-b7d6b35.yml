@@ -1,0 +1,100 @@
+name: Exact public CodeQL diagnostic
+
+on:
+  push:
+    branches: [diagnostics/codeql-pr156-b7d6b35]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-pr156-b7d6b35
+  cancel-in-progress: false
+
+jobs:
+  javascript-typescript:
+    if: github.repository == 'man612/Kasana' && github.ref == 'refs/heads/diagnostics/codeql-pr156-b7d6b35'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Analyze exact public tree without publishing findings
+        shell: bash
+        env:
+          EXPECTED_COMMIT: b7d6b35dbc8eea2f44bf9d0b8bc6496ed69cb4f5
+          EXPECTED_TREE: 3162a72f70c93b4286657b03ca2bd590e44dd894
+          CODEQL_SHA256: 872a02eaa11b6ed6dac33796d1b964827d12ab93582db5479de579ea8f6a3539
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$(mktemp -d "${RUNNER_TEMP:?}/codeql-pr156.XXXXXXXX")"
+          trap 'rm -rf -- "$root"' EXIT
+          free_kib="$(df -Pk "$root" | awk 'NR == 2 {print $4}')"
+          mem_kib="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)"
+          test "$free_kib" -ge 10485760
+          test "$mem_kib" -ge 14680064
+          test "$(uname -m)" = x86_64
+
+          git init -q "$root/src"
+          GIT_TERMINAL_PROMPT=0 git -C "$root/src" fetch --quiet --no-tags --depth=1 https://github.com/man612/Kasana.git "$EXPECTED_COMMIT"
+          git -C "$root/src" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$root/src" rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git -C "$root/src" rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+
+          url=https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.6/codeql-bundle-javascript-linux64.tar.zst
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-time 180 "$url" -o "$root/bundle.tar.zst"
+          printf '%s  %s\n' "$CODEQL_SHA256" "$root/bundle.tar.zst" | sha256sum --check --status
+          tar --zstd -xf "$root/bundle.tar.zst" -C "$root"
+          ql="$root/codeql/codeql"
+          test -x "$ql"
+          "$ql" version --format=json >"$root/version.json"
+          suite='codeql/javascript-queries:codeql-suites/javascript-code-scanning.qls'
+          "$ql" resolve queries --format=text "$suite" >"$root/queries.txt" 2>"$root/query-resolution.log" ||
+            { echo 'Pinned CodeQL suite could not be resolved.' >&2; exit 4; }
+          grep -Eq '\.ql[[:space:]]*$' "$root/queries.txt"
+          "$ql" database create "$root/db" --language=javascript-typescript --build-mode=none --source-root="$root/src" --threads=3 --ram=10500 >"$root/extract.log" 2>&1 ||
+            { echo 'CodeQL extraction failed (diagnostic output kept off public logs).' >&2; exit 2; }
+          "$ql" database analyze "$root/db" "$suite" --threads=3 --ram=10500 --format=sarifv2.1.0 --output="$root/private.sarif" >"$root/analysis.log" 2>&1 ||
+            { echo 'CodeQL analysis failed (diagnostic output kept off public logs).' >&2; exit 3; }
+          python3 - "$root" "$EXPECTED_COMMIT" "$EXPECTED_TREE" "$suite" <<'PY'
+          import collections, json, pathlib, sys
+          root, commit, tree, suite = sys.argv[1:]
+          p = pathlib.Path(root)
+          report = json.loads((p / 'private.sarif').read_text())
+          runs = report['runs']
+          if report['version'] != '2.1.0' or not runs:
+              raise SystemExit('CodeQL returned no valid SARIF run')
+          counts = collections.Counter()
+          rules_total = 0
+          analyzed_files = 0
+          for run in runs:
+              if any(inv.get('executionSuccessful') is False for inv in run.get('invocations', [])):
+                  raise SystemExit('CodeQL reported unsuccessful analysis')
+              driver = run['tool']['driver']
+              rules = {r['id']: r for r in driver.get('rules', [])}
+              rules_total += len(rules)
+              analyzed_files += len(run.get('artifacts', []))
+              for item in run.get('results', []):
+                  props = rules.get(item.get('ruleId'), {}).get('properties', {})
+                  severity = props.get('security-severity')
+                  if severity is None:
+                      bucket = 'unclassified'
+                  else:
+                      score = float(severity)
+                      bucket = 'critical' if score >= 9 else 'high' if score >= 7 else 'medium' if score >= 4 else 'low'
+                  counts[bucket] += 1
+          query_count = sum(line.rstrip().endswith('.ql') for line in (p / 'queries.txt').read_text().splitlines())
+          if not query_count:
+              raise SystemExit('CodeQL suite did not resolve any query')
+          version = json.loads((p / 'version.json').read_text())['version']
+          lines = [
+              '### Exact public-source CodeQL diagnostic',
+              f'Commit: `{commit}`; tree: `{tree}`',
+              f'CodeQL CLI: `{version}`; query suite: `{suite}`',
+              f'Resolved queries: {query_count}; rule metadata entries: {rules_total}; SARIF artifact entries (not extraction coverage): {analyzed_files}',
+              'Result counts: ' + ', '.join(f'{k} {counts[k]}' for k in ('critical', 'high', 'medium', 'low', 'unclassified')),
+              'No files, identities, paths, SARIF, database, or raw findings uploaded.',
+          ]
+          import os
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              f.write('\n'.join(lines) + '\n')
+          PY
