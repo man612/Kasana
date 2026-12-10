@@ -4,6 +4,8 @@ import type { FeedbackType } from '@/components/dialogs/feedback-submission';
 import type { AI_PROVIDER, BillingCycle, BillingTier, Feature, Plan } from '@bt/shared/types';
 import type { Router } from 'vue-router';
 
+import { minimizePostHogRouting } from './telemetry-route';
+
 // ============================================
 // Event Types
 // ============================================
@@ -102,10 +104,14 @@ function isPostHogEnabled(): boolean {
 
 type PostHog = typeof import('posthog-js').default;
 let posthogReady: Promise<PostHog | undefined> | undefined;
+let telemetryRouter: Pick<Router, 'resolve'> | undefined;
 
-export function initPostHog(): Promise<PostHog | undefined> | undefined {
+export function initPostHog({ router }: { router?: Pick<Router, 'resolve'> } = {}):
+  | Promise<PostHog | undefined>
+  | undefined {
   const posthogKey = config.posthogKey;
   if (!isPostHogEnabled() || !posthogKey) return undefined;
+  if (router) telemetryRouter = router;
 
   posthogReady ??= import('posthog-js')
     .then(({ default: posthog }) => {
@@ -149,6 +155,29 @@ function configurePostHog({ posthog, posthogKey }: { posthog: PostHog; posthogKe
     persistence: 'localStorage+cookie',
     // Cross-subdomain cookies
     cross_subdomain_cookie: false,
+    before_send: (event) => {
+      if (!event) return event;
+
+      const options = {
+        router: telemetryRouter,
+        origin: window.location.origin,
+      };
+      const properties = minimizePostHogRouting({
+        ...options,
+        properties: event.properties ?? {},
+        includeFunnelPath: event.event === 'demo_feature_blocked' || event.event === 'paywall_hit',
+      });
+      return {
+        ...event,
+        properties,
+        ...(event.$set && {
+          $set: minimizePostHogRouting({ ...options, properties: event.$set }),
+        }),
+        ...(event.$set_once && {
+          $set_once: minimizePostHogRouting({ ...options, properties: event.$set_once }),
+        }),
+      };
+    },
     // Silently handle errors (e.g., when blocked by ad blockers)
     on_request_error: () => {
       // Silently ignore - user likely has an ad blocker
@@ -220,6 +249,7 @@ export function trackPageviews({ router }: { router: Router }): void {
   router.afterEach((to) => {
     const url = window.location.href;
     withPostHog((posthog) => {
+      if (posthog.has_opted_out_capturing()) return;
       posthog.capture('$pageview', { $current_url: url, $pathname: to.path });
     });
   });

@@ -2,6 +2,8 @@ import { config } from '@/common/config';
 import type { App } from 'vue';
 import type { Router } from 'vue-router';
 
+import { createSentryUrlBoundary } from './sentry-url-boundary';
+
 type SentryModule = typeof import('@sentry/vue');
 let sentry: SentryModule | undefined;
 
@@ -39,6 +41,10 @@ export async function initSentry({ app, router }: { app: App; router: Router }):
   const dsn = config.sentryDsn;
   if (!import.meta.env.PROD || !dsn) return;
   const Sentry = await import('@sentry/vue');
+  const urlBoundary = createSentryUrlBoundary({
+    router,
+    origin: window.location.origin,
+  });
 
   Sentry.init({
     app,
@@ -131,14 +137,23 @@ export async function initSentry({ app, router }: { app: App; router: Router }):
       // Fixes MONEY-MATTER-CLIENT-1P + MONEY-MATTER-CLIENT-1Q + MONEY-MATTER-CLIENT-1F
       /resolved without message content/,
     ],
-    // Before sending error, add extra context
+    beforeBreadcrumb(breadcrumb) {
+      return urlBoundary.normalizeBreadcrumb(breadcrumb);
+    },
+    beforeSendSpan(span) {
+      return urlBoundary.normalizeSpan(span);
+    },
+    beforeSendTransaction(event) {
+      return urlBoundary.normalizeTransaction(event);
+    },
     beforeSend(event, hint) {
       // Don't send errors in development
       if (import.meta.env.DEV) {
         console.error('[Sentry Debug]', hint.originalException || hint.syntheticException);
         return null;
       }
-      return event;
+
+      return urlBoundary.normalizeError(event);
     },
   });
   sentry = Sentry;
