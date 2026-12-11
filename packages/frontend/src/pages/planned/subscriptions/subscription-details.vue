@@ -16,7 +16,6 @@ import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subs
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { useFormatCurrency } from '@/composable/formatters';
 import { isNotFoundError } from '@/js/errors';
-import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
 import { useTagsStore } from '@/stores/tags';
@@ -43,21 +42,19 @@ import { useRoute, useRouter } from 'vue-router';
 import BrandLogo from '@/components/common/brand-logo.vue';
 import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
 
-import { AUTOMATION_MODES } from './automation-editor-state';
 import EditAutomationDialog from './components/edit-automation-dialog.vue';
 import EditBasicsDialog from './components/edit-basics-dialog.vue';
 import EditOrganizeDialog from './components/edit-organize-dialog.vue';
 import EditScheduleDialog from './components/edit-schedule-dialog.vue';
 import LinkedTransactionsSection from './components/linked-transactions-section.vue';
-import SubscriptionEditorTrigger from './components/subscription-editor-trigger.vue';
 import SubscriptionMarkPaidDialog from './components/subscription-mark-paid-dialog.vue';
+import SubscriptionSummaryCards from './components/subscription-summary-cards.vue';
 import SubscriptionTypeBadge from './components/subscription-type-badge.vue';
 import { useSubscriptionDetailActions } from './use-subscription-detail-actions';
 import { useSubscriptionDetailPresentation } from './use-subscription-detail-presentation';
 import { useSubscriptionPeriodActions } from './use-subscription-period-actions';
 import { useSubscriptionPeriodPresentation } from './use-subscription-period-presentation';
 import { useSubscriptionSuggestions } from './use-subscription-suggestions';
-import { formatFrequency, getTransactionTypeStyles } from './utils';
 
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
@@ -380,201 +377,21 @@ watch(
       </Popover>
     </div>
 
-    <!-- Summary cards: each one is a read-only digest of the slice its editor owns. -->
-    <div class="@container mb-6">
-      <div class="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.basics.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.basics.edit')"
-              @activate="openSummaryEditor('basics', $event)"
-            />
-          </div>
-          <dl class="grid gap-1.5 text-sm">
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.amount') }}</dt>
-              <dd class="text-right font-medium" :class="getTransactionTypeStyles(subscription.transactionType, '')">
-                {{ formattedAmount ?? '–' }}
-              </dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.typeLabel') }}</dt>
-              <dd class="text-right font-medium">{{ $t(KIND_LABEL_KEYS[subscription.type]) }}</dd>
-            </div>
-            <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.currencyLabel') }}</dt>
-              <dd class="flex items-center gap-1.5 text-right font-medium">
-                <template v-if="subscription.expectedCurrencyCode">
-                  <img
-                    v-if="!currencyFlagFailed"
-                    :src="getCurrencyIcon(subscription.expectedCurrencyCode)"
-                    :alt="subscription.expectedCurrencyCode"
-                    class="size-3.5 shrink-0 rounded-[2px]"
-                    loading="lazy"
-                    @error="currencyFlagFailed = true"
-                  />
-                  {{ subscription.expectedCurrencyCode }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.schedule.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.schedule.edit')"
-              @activate="openSummaryEditor('schedule', $event)"
-            />
-          </div>
-          <dl class="grid gap-1.5 text-sm">
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.frequencyLabel') }}</dt>
-              <dd class="text-right font-medium">{{ formatFrequency({ frequency: subscription.frequency, t }) }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.nextExpected') }}</dt>
-              <dd class="text-right font-medium">
-                {{
-                  subscription.nextExpectedDate ? format(parseISO(subscription.nextExpectedDate), 'MMM d, yyyy') : '–'
-                }}
-              </dd>
-            </div>
-            <div v-if="subscription.endDate" class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.endDateLabel') }}</dt>
-              <dd class="text-right font-medium">{{ format(parseISO(subscription.endDate), 'MMM d, yyyy') }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.remindBeforeLabel') }}</dt>
-              <dd class="text-right font-medium">{{ remindersSummary ?? '–' }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.notifyEmailLabel') }}</dt>
-              <dd class="text-right font-medium">
-                {{
-                  subscription.notifyEmail
-                    ? $t('planned.subscriptions.editors.schedule.emailOn')
-                    : $t('planned.subscriptions.editors.schedule.emailOff')
-                }}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.automation.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.automation.edit')"
-              @activate="openSummaryEditor('automation', $event)"
-            />
-          </div>
-          <p class="text-sm font-medium">{{ $t(AUTOMATION_MODE_LABEL_KEYS[automationMode]) }}</p>
-          <p class="text-muted-foreground mt-0.5 text-sm">
-            <template v-if="automationMode === AUTOMATION_MODES.match">
-              {{ $t('planned.subscriptions.form.rulesCount', { count: subscription.matchingRules.rules.length }) }}
-            </template>
-            <template v-else-if="automationMode === AUTOMATION_MODES.record">
-              {{
-                subscription.account
-                  ? $t('planned.subscriptions.editors.automation.summaryRecord', { account: subscription.account.name })
-                  : $t('planned.subscriptions.editors.automation.summaryRecordNoAccount')
-              }}
-            </template>
-            <template v-else>
-              {{ $t('planned.subscriptions.editors.automation.summaryManual') }}
-            </template>
-          </p>
-          <p v-if="subscription.account" class="text-muted-foreground mt-1.5 text-sm">
-            {{ $t('planned.subscriptions.form.accountLabel') }}:
-            <span class="text-foreground font-medium">
-              {{ subscription.account.name }} ({{ subscription.account.currencyCode }})
-            </span>
-          </p>
-        </div>
-
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.organize.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.organize.edit')"
-              @activate="openSummaryEditor('organize', $event)"
-            />
-          </div>
-          <dl class="grid gap-1.5 text-sm">
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.categoryLabel') }}</dt>
-              <dd class="flex items-center gap-1.5 text-right font-medium">
-                <template v-if="subscription.category">
-                  <span
-                    class="inline-block size-2.5 shrink-0 rounded-full"
-                    :style="{ backgroundColor: subscription.category.color }"
-                  />
-                  {{ subscription.category.name }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-            <div v-if="subscription.payeeId" class="flex items-center justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.payeeLabel') }}</dt>
-              <dd class="flex items-center gap-1.5 text-right font-medium">
-                <template v-if="resolvedPayee">
-                  <BrandLogo
-                    v-bind="toEntityLogoDisplayProps(resolvedPayee)"
-                    :name="resolvedPayee.name"
-                    class="size-5 shrink-0"
-                  />
-                  {{ resolvedPayee.name }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.tagsLabel') }}</dt>
-              <dd class="flex flex-wrap justify-end gap-1 text-right font-medium">
-                <template v-if="resolvedTags.length">
-                  <span
-                    v-for="tag in visibleTags"
-                    :key="tag.id"
-                    class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium text-white/90"
-                    :style="{ backgroundColor: tag.color }"
-                  >
-                    {{ tag.name }}
-                  </span>
-                  <span
-                    v-if="hiddenTagsCount > 0"
-                    class="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
-                  >
-                    {{ $t('planned.subscriptions.editors.organize.tagsMore', { count: hiddenTagsCount }) }}
-                  </span>
-                </template>
-                <template v-else-if="subscription.tagIds?.length">
-                  {{ subscription.tagIds.length }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-            <div v-if="subscription.notes" class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.notesLabel') }}</dt>
-              <dd class="text-right font-medium">
-                {{ $t('planned.subscriptions.editors.organize.notesAdded') }}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-    </div>
+    <SubscriptionSummaryCards
+      :subscription="subscription"
+      :kind-label-key="KIND_LABEL_KEYS[subscription.type]"
+      :formatted-amount="formattedAmount"
+      :currency-flag-failed="currencyFlagFailed"
+      :reminders-summary="remindersSummary"
+      :automation-mode="automationMode"
+      :automation-mode-label-key="AUTOMATION_MODE_LABEL_KEYS[automationMode]"
+      :resolved-payee="resolvedPayee"
+      :has-resolved-tags="resolvedTags.length > 0"
+      :visible-tags="visibleTags"
+      :hidden-tags-count="hiddenTagsCount"
+      @edit="openSummaryEditor"
+      @currency-flag-error="currencyFlagFailed = true"
+    />
 
     <!-- Installment / capped-plan progress -->
     <div v-if="installmentProgress" class="border-border mb-6 rounded-lg border p-4">
