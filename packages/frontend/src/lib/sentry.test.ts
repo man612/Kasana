@@ -174,7 +174,7 @@ describe('optional Sentry URL boundary', () => {
       span_id: childId,
       parent_span_id: rootId,
       op: 'http.client',
-      description: 'GET account fixture',
+      description: 'GET /account/synthetic-account',
       start_timestamp: 21,
       timestamp: 23,
       data: {
@@ -185,12 +185,14 @@ describe('optional Sentry URL boundary', () => {
         url: 'https://external.example/synthetic?view=fixture#section',
         'http.query': 'view=fixture',
         'http.fragment': '#section',
+        'http.request.header.referer': `${origin}/account/synthetic-account?period=fixture`,
         'http.response.status_code': 200,
       },
     };
 
     const expectedSpan = {
       ...span,
+      description: 'GET /account/:id',
       data: {
         'http.url': `${origin}/account/:id`,
         'url.full': `${origin}/account/:id`,
@@ -199,11 +201,15 @@ describe('optional Sentry URL boundary', () => {
         url: '/_external',
         'http.query': '',
         'http.fragment': '',
+        'http.request.header.referer': `${origin}/account/:id`,
         'http.response.status_code': 200,
       },
     };
 
     expect(options.beforeSendSpan!(span)).toEqual(expectedSpan);
+
+    const safeNonHttpSpan = { ...span, op: 'app.fixture', description: 'Stable diagnostic label', data: undefined };
+    expect(options.beforeSendSpan!(safeNonHttpSpan)).toEqual(safeNonHttpSpan);
 
     const transaction = {
       type: 'transaction' as const,

@@ -102,7 +102,7 @@ export function createSentryUrlBoundary({ router, origin }: { router: Pick<Route
   function normalizeSpanData<T extends Record<string, unknown>>(data: T): T {
     const result: Record<string, unknown> = { ...data };
 
-    for (const key of ['http.url', 'url.full', 'url'] as const) {
+    for (const key of ['http.url', 'url.full', 'url', 'http.request.header.referer'] as const) {
       const value = result[key];
 
       if (typeof value === 'string') {
@@ -122,11 +122,13 @@ export function createSentryUrlBoundary({ router, origin }: { router: Pick<Route
   }
 
   function normalizeSpan(span: Span): Span {
-    if (!span.data) return span;
+    // The SDK sends HTTP span descriptions separately from URL attributes.
+    const httpLabel = span.op === 'http.client' && span.description?.match(/^([A-Z]+) ((?:https?:\/\/|\/).+)$/i);
 
     return {
       ...span,
-      data: normalizeSpanData(span.data),
+      ...(httpLabel ? { description: `${httpLabel[1]} ${routePath(httpLabel[2]!)}` } : {}),
+      ...(span.data ? { data: normalizeSpanData(span.data) } : {}),
     };
   }
 
