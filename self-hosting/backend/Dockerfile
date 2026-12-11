@@ -74,10 +74,11 @@ RUN --mount=type=bind,source=patches/dev-jest-packages,target=/app/patches/dev-j
 RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
     && for spec in busybox:1.37.0-r32 busybox-binsh:1.37.0-r32 ssl_client:1.37.0-r32 libcrypto3:3.5.10-r0 libssl3:3.5.10-r0; do \
       pkg="${spec%%:*}"; floor="${spec#*:}"; \
-      installed="$(apk info -v "$pkg" | head -n 1)"; \
-      case "$installed" in "$pkg"-*) ;; *) exit 1 ;; esac; \
-      comparison="$(apk version -t "${installed#"$pkg"-}" "$floor")"; \
-      case "$comparison" in "="|">") ;; *) exit 1 ;; esac; \
+      manifest="$(apk --no-network list --installed --manifest "$pkg")" || exit 1; \
+      installed="$(printf '%s\n' "$manifest" | awk -v pkg="$pkg" '$1 == pkg && NF == 2 { version=$2; count++ } END { if (count != 1) exit 1; print version }')" \
+        || { printf 'Missing or ambiguous installed Alpine package: %s\n' "$pkg" >&2; exit 1; }; \
+      comparison="$(apk version -t "$installed" "$floor")" || exit 1; \
+      case "$comparison" in "="|">") ;; *) printf '%s: installed %s is below %s\n' "$pkg" "$installed" "$floor" >&2; exit 1 ;; esac; \
     done \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
     && test ! -e /usr/local/lib/node_modules/npm \

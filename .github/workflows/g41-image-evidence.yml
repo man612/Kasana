@@ -1,22 +1,22 @@
 name: G4.1 remediated final image evidence
 on:
   push:
-    branches: [diagnostics/g41-remediate-f703baf]
+    branches: [diagnostics/g41-remediate-apk-manifest]
 permissions:
   contents: read
 jobs:
   scan-backend:
-    if: github.repository == 'man612/Kasana' && github.ref == 'refs/heads/diagnostics/g41-remediate-f703baf' && github.run_attempt == 1
+    if: github.repository == 'man612/Kasana' && github.ref == 'refs/heads/diagnostics/g41-remediate-apk-manifest' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
-      group: g41-remediate-f703baf
+      group: g41-remediate-apk-manifest
       cancel-in-progress: false
     env:
       DOCKER_BUILD_RECORD_UPLOAD: 'false'
       DOCKER_BUILD_SUMMARY: 'false'
       # Must be replaced after review of the candidate tree excluding this workflow.
-      REVIEWED_SOURCE_TREE: 4c232452a0cf8acbd298ae37d289fd8199622bb3
+      REVIEWED_SOURCE_TREE: abd21092c415718bb46d27eeb94e7fab8991329c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,13 +28,11 @@ jobs:
           set -euo pipefail
           git rev-parse HEAD
           git rev-parse HEAD^{tree}
-          test "$(git rev-parse HEAD^)" = f703baf884fff742f0d7942714ca6c87e4d1e998
+          test "$(git rev-parse HEAD^)" = dd570e4e1452fd181bd85d5ecca24e2515b3c88c
           [[ "$REVIEWED_SOURCE_TREE" =~ ^[a-f0-9]{40}$ ]]
           test "$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)" = "$(printf '%s\n' \
             .github/workflows/g41-image-evidence.yml \
-            self-hosting/backend/Dockerfile \
-            self-hosting/backend/docker-entrypoint.sh \
-            self-hosting/tests/backend-runtime-smoke.sh)"
+            self-hosting/backend/Dockerfile)"
           (
             export GIT_INDEX_FILE="$RUNNER_TEMP/g41-remediate-index"
             git read-tree HEAD
