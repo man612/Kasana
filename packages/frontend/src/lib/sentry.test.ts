@@ -208,7 +208,7 @@ describe('optional Sentry URL boundary', () => {
 
     expect(options.beforeSendSpan!(span)).toEqual(expectedSpan);
 
-    const safeNonHttpSpan = { ...span, op: 'app.fixture', description: 'Stable diagnostic label', data: undefined };
+    const safeNonHttpSpan = { ...span, op: 'app.fixture', description: 'Stable diagnostic label', data: {} };
     expect(options.beforeSendSpan!(safeNonHttpSpan)).toEqual(safeNonHttpSpan);
 
     const transaction = {
