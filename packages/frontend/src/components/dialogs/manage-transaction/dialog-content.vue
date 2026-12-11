@@ -39,7 +39,7 @@ import {
   type CurrencyModel,
   type TransactionModel,
 } from '@bt/shared/types';
-import { createReusableTemplate, useEventListener } from '@vueuse/core';
+import { createReusableTemplate } from '@vueuse/core';
 import { CalendarClockIcon, LayersIcon, XIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { DialogTitle } from 'reka-ui';
@@ -66,7 +66,6 @@ import TypeSelector from './components/type-selector.vue';
 import TemplateFormDialog from './components/templates/template-form-dialog.vue';
 import TemplatesDrawer from './components/templates/templates-drawer.vue';
 import TemplatesPanel from './components/templates/templates-panel.vue';
-import { openCreateTransactionDialog } from '@/composable/global-state/create-transaction-dialog';
 import { useAccountAccess } from '@/composable/use-account-access';
 import { useAccountCategories } from '@/composable/data-queries/categories';
 import { usePortfolios } from '@/composable/data-queries/portfolios';
@@ -90,8 +89,7 @@ import { useTransactionDetails } from './composables/use-transaction-details';
 import { useOptionalFields } from './composables/use-optional-fields';
 import { useMultiAccountEditor } from './composables/use-multi-account-editor';
 import { useOriginalAmountSuggestion } from './composables/use-original-amount-suggestion';
-import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
-import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
+import { useTransactionEditorCommands } from './composables/use-transaction-editor-commands';
 import { useTransactionDialogSubmission } from './composables/use-transaction-dialog-submission';
 import { useTransactionDraftState } from './composables/use-transaction-draft-state';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
@@ -905,51 +903,28 @@ watch(
   { immediate: true },
 );
 
-const isDuplicateVisible = computed(
-  () =>
-    !isFormCreation.value &&
-    isMutable.value &&
-    hasPrepopulated.value &&
-    canDuplicateTransaction({
-      transferNature: transaction.value?.transferNature,
-      form: form.value,
-      transferDestinationType: transferDestinationType.value,
-      hasLockedLeg: !!linkedTransaction.value || isRecordExternal.value || isOppositeTxExternal.value,
-      hasOppositeTransaction: !!oppositeTransaction.value,
-      sourceAccounts: txTargetableSourceAccountsActiveFirst.value,
-      plannedAccounts: plannedTargetableAccountsActiveFirst.value,
-      destinationAccounts: transferDestinationAccounts.value,
-    }),
-);
-
-const isDuplicateConfirmOpen = ref(false);
-const duplicate = () => {
-  if (isFormFieldsDisabled.value) return;
-  const prefill = formToDuplicatePrefill({ form: form.value, now: new Date() });
-  handOffToNextEntry();
-  closeModal();
-  // Lets the host start closing this dialog first, so the two don't fight over scroll lock and focus.
-  nextTick(() => openCreateTransactionDialog({ prefill }));
-};
-
-// On document so keys pressed inside portaled pickers count, and the browser's bookmark shortcut never fires here.
-useEventListener(document, 'keydown', (event: KeyboardEvent) => {
-  const isDuplicateHotkey =
-    event.code === 'KeyD' && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey;
-  if (!isDuplicateHotkey || isFormCreation.value) return;
-  event.preventDefault();
-  if (isDuplicateVisible.value) isDuplicateConfirmOpen.value = true;
+const { isDuplicateVisible, isDuplicateConfirmOpen, duplicate, onKeydown } = useTransactionEditorCommands({
+  form,
+  isFormCreation,
+  isMutable,
+  hasPrepopulated,
+  isFormFieldsDisabled,
+  isCreateMoreAvailable,
+  getDuplicateCandidate: () => ({
+    transferNature: transaction.value?.transferNature,
+    form: form.value,
+    transferDestinationType: transferDestinationType.value,
+    hasLockedLeg: !!linkedTransaction.value || isRecordExternal.value || isOppositeTxExternal.value,
+    hasOppositeTransaction: !!oppositeTransaction.value,
+    sourceAccounts: txTargetableSourceAccountsActiveFirst.value,
+    plannedAccounts: plannedTargetableAccountsActiveFirst.value,
+    destinationAccounts: transferDestinationAccounts.value,
+  }),
+  handOffToNextEntry,
+  closeModal,
+  submitCreateMore: () => submit({ keepOpen: true }),
+  onTemplateKeydown: templating.onKeydown,
 });
-
-const onKeydown = (event: KeyboardEvent) => {
-  const isCreateMoreHotkey = event.key === 'Enter' && (event.metaKey || event.ctrlKey) && event.shiftKey;
-  if (isCreateMoreHotkey && isCreateMoreAvailable.value) {
-    event.preventDefault();
-    if (!isFormFieldsDisabled.value) submit({ keepOpen: true });
-    return;
-  }
-  templating.onKeydown(event);
-};
 
 const { trackedFormFingerprint, initialFormFingerprint, isEditUnchanged, hasUnsavedChanges, isSaving } =
   useTransactionDraftState({
