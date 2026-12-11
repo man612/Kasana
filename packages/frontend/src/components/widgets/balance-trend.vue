@@ -108,7 +108,7 @@
               stroke-dasharray="3,3"
               vector-effect="non-scaling-stroke"
             />
-            <circle :cy="miniTrend.y(tooltip.totalBalance)" r="3" fill="currentColor" />
+            <circle :cy="miniTrend.y(tooltip.content.totalBalance)" r="3" fill="currentColor" />
           </g>
         </svg>
       </div>
@@ -125,44 +125,20 @@
           >
             <!-- Own the compact readout's ARIA inside the portal. Modal focus isolation may
                  independently set and remove aria-hidden on the body-level portal root. -->
-            <ChartTooltip data-testid="balance-trend-tooltip-content" :aria-hidden="showDetails ? undefined : 'true'">
-              <ChartTooltipHeader>{{ tooltip.date }}</ChartTooltipHeader>
-
-              <ChartTooltipRow v-for="row in tooltipComponentRows" :key="row.key" :label="row.label">
-                <template #value>
-                  {{ formatBaseCurrency(row.value)
-                  }}<span
-                    v-if="shouldDisplayBalanceDelta({ delta: row.delta })"
-                    class="ml-1 text-xs font-medium"
-                    :class="deltaColorClass(row.delta)"
-                    >({{ formatBalanceDelta({ delta: row.delta, currency: tooltipCurrency }) }})</span
-                  >
-                </template>
-              </ChartTooltipRow>
-
-              <ChartTooltipDivider v-if="tooltipComponentRows.length" />
-
-              <ChartTooltipRow
-                total
-                :label="
-                  selectedBalanceType.value === 'total'
-                    ? $t('dashboard.widgets.balanceTrend.tooltip.total')
-                    : metricLabel
-                "
-                :value="formatBaseCurrency(tooltip.totalBalance)"
-              />
-
-              <div
-                v-if="tooltip.deltaAbsolute !== null"
-                class="mt-1 text-xs font-semibold tabular-nums"
-                :class="deltaColorClass(usesLoanBalance ? -tooltip.deltaAbsolute : tooltip.deltaAbsolute)"
-              >
-                {{ formatBalanceDelta({ delta: tooltip.deltaAbsolute, currency: tooltipCurrency }) }}
-                <template v-if="tooltip.deltaPercent !== null">
-                  ({{ formatBalanceDeltaPercent({ percent: tooltip.deltaPercent }) }})
-                </template>
-              </div>
-            </ChartTooltip>
+            <BalanceTrendTooltipReadout
+              :content="tooltip.content"
+              :balance-type="selectedBalanceType.value"
+              :metric-label="metricLabel"
+              :uses-loan-balance="usesLoanBalance"
+              :aria-hidden="showDetails ? undefined : 'true'"
+              :currency="baseCurrency?.currency?.code"
+              :included="{
+                ventures: hasVentureData && includeVenturesInTotal,
+                vehicles: hasVehicleData && includeVehiclesInTotal,
+                loans: hasLoanData && includeLoansInTotal,
+              }"
+              :format-base-currency="formatBaseCurrency"
+            />
           </div>
         </Transition>
       </Teleport>
@@ -348,12 +324,6 @@
 import { loadTransactions } from '@/api/transactions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import {
-  ChartTooltip,
-  ChartTooltipDivider,
-  ChartTooltipHeader,
-  ChartTooltipRow,
-} from '@/components/common/charts/chart-tooltip';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import FitAmount from '@/components/common/fit-amount.vue';
 import { Button } from '@/components/lib/ui/button';
@@ -402,7 +372,8 @@ import {
   type BalanceTypeValue,
   type ChartPoint,
 } from './balance-trend-series';
-import { formatBalanceDelta, formatBalanceDeltaPercent, shouldDisplayBalanceDelta } from './balance-trend-delta';
+import { buildBalanceTrendTooltipData } from './balance-trend-tooltip-data';
+import BalanceTrendTooltipReadout from './balance-trend-tooltip-readout.vue';
 import { type BalanceProjection, buildBalanceProjection } from './balance-trend-projection';
 import BalanceTrendSettingsPopover from './components/balance-trend-settings-popover.vue';
 import { readIncludePlanned } from './use-include-planned-config';
@@ -493,23 +464,7 @@ const tooltip = reactive({
   visible: false,
   x: 0,
   y: 0,
-  date: '',
-  accountsBalance: 0,
-  portfoliosBalance: 0,
-  venturesBalance: 0,
-  vehiclesBalance: 0,
-  loansBalance: 0,
-  totalBalance: 0,
-  // Point-over-point change of each component, so the tooltip can show which
-  // portion of net worth actually moved between the hovered day and the prior one.
-  accountsDelta: 0,
-  portfoliosDelta: 0,
-  venturesDelta: 0,
-  vehiclesDelta: 0,
-  loansDelta: 0,
-  // Change of the currently-charted line (matches the selected balance type).
-  deltaAbsolute: null as number | null,
-  deltaPercent: null as number | null,
+  content: buildBalanceTrendTooltipData({}),
 });
 
 const { updateTooltipPosition } = useChartTooltipPosition({
@@ -546,78 +501,6 @@ const hasVehicleData = computed(
 
 // Same gating for loans; balances are negative, so check `!== 0` (not `> 0`) to detect any active loan.
 const hasLoanData = computed(() => !!balanceHistory.value && balanceHistory.value.some((i) => i.loansBalance !== 0));
-
-// Tooltip rows for vehicles/ventures/loans show when the component contributes
-// to what the user is currently viewing — either it's flowing into the Total
-// (and Total is the selected line), or the user explicitly picked that
-// component's line from the dropdown. Hidden when toggled out of Total to
-// avoid showing a value that doesn't add up to the displayed Total.
-const showVehiclesRow = computed(() => {
-  if (!hasVehicleData.value) return false;
-  if (selectedBalanceType.value.value === 'vehicles') return true;
-  return includeVehiclesInTotal.value;
-});
-const showVenturesRow = computed(() => {
-  if (!hasVentureData.value) return false;
-  if (selectedBalanceType.value.value === 'ventures') return true;
-  return includeVenturesInTotal.value;
-});
-const showLoansRow = computed(() => {
-  if (!hasLoanData.value) return false;
-  if (selectedBalanceType.value.value === 'loans') return true;
-  return includeLoansInTotal.value;
-});
-
-const tooltipCurrency = computed(() => baseCurrency.value?.currency?.code);
-const deltaColorClass = (delta: number) => ({
-  'text-success-text': delta > 0,
-  'text-app-expense-color': delta < 0,
-  'text-card-tooltip-muted': delta === 0,
-});
-
-// Component breakdown shown in the tooltip, gated the same way as the standalone
-// row flags so the visible deltas always sum to the displayed Total.
-const tooltipComponentRows = computed(() =>
-  selectedBalanceType.value.value !== 'total'
-    ? []
-    : [
-        {
-          key: 'accounts',
-          label: t('dashboard.widgets.balanceTrend.tooltip.accounts'),
-          value: tooltip.accountsBalance,
-          delta: tooltip.accountsDelta,
-          show: true,
-        },
-        {
-          key: 'portfolios',
-          label: t('dashboard.widgets.balanceTrend.tooltip.portfolios'),
-          value: tooltip.portfoliosBalance,
-          delta: tooltip.portfoliosDelta,
-          show: true,
-        },
-        {
-          key: 'ventures',
-          label: t('dashboard.widgets.balanceTrend.tooltip.ventures'),
-          value: tooltip.venturesBalance,
-          delta: tooltip.venturesDelta,
-          show: showVenturesRow.value,
-        },
-        {
-          key: 'vehicles',
-          label: t('dashboard.widgets.balanceTrend.tooltip.vehicles'),
-          value: tooltip.vehiclesBalance,
-          delta: tooltip.vehiclesDelta,
-          show: showVehiclesRow.value,
-        },
-        {
-          key: 'loans',
-          label: t('dashboard.widgets.balanceTrend.tooltip.loans'),
-          value: tooltip.loansBalance,
-          delta: tooltip.loansDelta,
-          show: showLoansRow.value,
-        },
-      ].filter((row) => row.show),
-);
 
 const balanceTypeOptions = computed<BalanceTypeOption[]>(() => {
   const options: BalanceTypeOption[] = [
@@ -783,23 +666,8 @@ function hidePoint({ preserveSelection = false }: { preserveSelection?: boolean 
 const inspectPoint = ({ point, anchor }: { point: ChartPoint; anchor: { clientX: number; clientY: number } }) => {
   if (tooltip.visible && inspectedDate.value === point.date) return;
   inspectedDate.value = point.date;
-  tooltip.date = formatDate(point.date, 'PP');
-  tooltip.accountsBalance = point.accountsBalance;
-  tooltip.portfoliosBalance = point.portfoliosBalance;
-  tooltip.venturesBalance = point.venturesBalance;
-  tooltip.vehiclesBalance = point.vehiclesBalance;
-  tooltip.loansBalance = point.loansBalance;
-  tooltip.totalBalance = point.value;
-
   const previous = chartData.value[(pointIndices.value.get(point.date) ?? 0) - 1];
-  const diff = compareBalancePeriods({ current: point.value, previous: previous?.value });
-  tooltip.deltaAbsolute = diff.absolute;
-  tooltip.deltaPercent = diff.percent;
-  tooltip.accountsDelta = previous ? point.accountsBalance - previous.accountsBalance : 0;
-  tooltip.portfoliosDelta = previous ? point.portfoliosBalance - previous.portfoliosBalance : 0;
-  tooltip.venturesDelta = previous ? point.venturesBalance - previous.venturesBalance : 0;
-  tooltip.vehiclesDelta = previous ? point.vehiclesBalance - previous.vehiclesBalance : 0;
-  tooltip.loansDelta = previous ? point.loansBalance - previous.loansBalance : 0;
+  tooltip.content = buildBalanceTrendTooltipData({ point, previous, dateLabel: formatDate(point.date, 'PP') });
   tooltip.visible = true;
 
   // Measure the new tooltip content after Vue commits it, including on the first touch.
