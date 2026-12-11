@@ -58,7 +58,6 @@ import {
   CornerDownLeftIcon,
   ExternalLinkIcon,
   CalendarClockIcon,
-  InfoIcon,
   PlusIcon,
   LayersIcon,
   LocateIcon,
@@ -139,6 +138,7 @@ import {
   isTransactionSourceAmountDisabled,
   prepopulateForm,
 } from './helpers';
+import TransactionModeHelp from './components/transaction-mode-help.vue';
 import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
 import { isPaymentLegIncomplete, sumPaymentRows } from './utils/payment-legs';
 
@@ -1821,27 +1821,7 @@ onUnmounted(() => {
               class="mb-2"
               @change-tx-type="selectTransactionType"
             />
-            <div class="lajur-transaction-mode-copy relative grid min-h-[2lh] text-xs leading-relaxed">
-              <Transition name="lajur-form-copy">
-                <p
-                  :key="currentTxType"
-                  class="text-muted-foreground col-start-1 row-start-1 flex items-start gap-1.5 px-0.5"
-                  data-testid="transaction-mode-help"
-                  role="note"
-                >
-                  <InfoIcon class="mt-0.5 size-3.5 shrink-0" />
-                  {{
-                    $t(
-                      currentTxType === FORM_TYPES.expense
-                        ? 'dialogs.manageTransaction.typeSelector.expenseHint'
-                        : currentTxType === FORM_TYPES.income
-                          ? 'dialogs.manageTransaction.typeSelector.incomeHint'
-                          : 'dialogs.manageTransaction.typeSelector.transferHint',
-                    )
-                  }}
-                </p>
-              </Transition>
-            </div>
+            <TransactionModeHelp :transaction-type="currentTxType" />
           </div>
 
           <div>
