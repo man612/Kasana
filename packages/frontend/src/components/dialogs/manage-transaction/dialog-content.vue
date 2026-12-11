@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import CurrencyChip from '@/components/common/currency-chip.vue';
 import { loadTransactionById } from '@/api/transactions';
 import type { FormattedCategory } from '@/common/types';
 import { isMacPlatform } from '@/common/utils/platform';
@@ -10,7 +9,6 @@ import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.v
 import OptionalRemoveButton from './components/optional-remove-button.vue';
 import PayeeSelectField from '@/components/fields/payee-select-field.vue';
 import DateField from '@/components/fields/date-field.vue';
-import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import PaymentMethodDialog from '@/components/fields/payment-method-dialog.vue';
 import TagSelectField from '@/components/fields/tag-select-field.vue';
@@ -60,7 +58,7 @@ import PortfolioLinkedView from './components/portfolio-linked-view.vue';
 import VehicleLinkedView from './components/vehicle-linked-view.vue';
 import VentureLinkedView from './components/venture-linked-view.vue';
 import MarkAsRefundField from './components/mark-as-refund/mark-as-refund-field.vue';
-import AmountWithCurrencyField from './components/amount-with-currency-field.vue';
+import TransactionOriginalAmount from './components/transaction-original-amount.vue';
 import LabelPill from './components/label-pill.vue';
 import PaymentLegsField from './components/payment-legs-field.vue';
 import SplitDialog from './components/split-dialog.vue';
@@ -111,6 +109,8 @@ import {
 } from './helpers';
 import TransactionCategorySection from './components/transaction-category-section.vue';
 import TransactionModeHelp from './components/transaction-mode-help.vue';
+import TransactionSourceAmount from './components/transaction-source-amount.vue';
+import TransactionDestinationAmount from './components/transaction-destination-amount.vue';
 import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
 import { sumPaymentRows } from './utils/payment-legs';
 
@@ -832,7 +832,7 @@ useTransactionFormHydration({
   },
 });
 
-const amountFieldRef = ref<InstanceType<typeof FormattedAmountField> | null>(null);
+const amountFieldRef = ref<InstanceType<typeof TransactionSourceAmount> | null>(null);
 const paymentLegsFieldRef = ref<InstanceType<typeof PaymentLegsField> | null>(null);
 const editableAmountFieldRef = computed(() =>
   isMultiAccount.value ? paymentLegsFieldRef.value : amountFieldRef.value,
@@ -845,7 +845,7 @@ const paymentTotalAmount = computed(() =>
     mainCurrencyCode: form.value.account?.currencyCode,
   }),
 );
-const targetAmountFieldRef = ref<InstanceType<typeof FormattedAmountField> | null>(null);
+const targetAmountFieldRef = ref<InstanceType<typeof TransactionDestinationAmount> | null>(null);
 const categoryFieldRef = ref<InstanceType<typeof TransactionCategorySection> | null>(null);
 
 const templating = useTransactionTemplating({
@@ -1144,34 +1144,21 @@ onUnmounted(() => {
         @clear-location="clearLocation"
         @select-location="applyPickedLocation"
       />
-      <Transition name="lajur-flow-row" @after-enter="revealOptionalField">
-        <div v-if="!isTransferTx && shownFields.originalAmount" class="lajur-flow-row">
-          <div>
-            <FormRow data-optional-field="originalAmount">
-              <AmountWithCurrencyField
-                v-model:amount="form.originalAmount"
-                v-model:currency="form.originalCurrency"
-                :currencies="systemCurrencies"
-                :option-label="currencyOptionLabel"
-                :label="$t('dialogs.manageTransaction.form.originalAmountLabel')"
-                :disabled="isFormFieldsDisabled"
-                :suggest-visible="isOriginalAmountSuggestVisible"
-                :suggested-amount="suggestedOriginalAmount"
-                :suggested-date="form.time"
-                @apply-suggestion="applySuggestedOriginalAmount"
-              >
-                <template #label-right>
-                  <OptionalRemoveButton
-                    :label="t(optionalFieldNames.originalAmount)"
-                    :disabled="isFormFieldsDisabled"
-                    @remove="requestOptionalRemoval('originalAmount')"
-                  />
-                </template>
-              </AmountWithCurrencyField>
-            </FormRow>
-          </div>
-        </div>
-      </Transition>
+      <TransactionOriginalAmount
+        v-model:amount="form.originalAmount"
+        v-model:currency="form.originalCurrency"
+        :visible="!isTransferTx && shownFields.originalAmount"
+        :disabled="isFormFieldsDisabled"
+        :currencies="systemCurrencies"
+        :option-label="currencyOptionLabel"
+        :suggest-visible="isOriginalAmountSuggestVisible"
+        :suggested-amount="suggestedOriginalAmount"
+        :suggested-date="form.time"
+        :remove-label-key="optionalFieldNames.originalAmount"
+        @after-enter="revealOptionalField"
+        @apply-suggestion="applySuggestedOriginalAmount"
+        @remove="requestOptionalRemoval('originalAmount')"
+      />
       <!-- Refund linking on accounts shared *with* the caller isn't supported by the
            backend yet — hide the field rather than offering a button that errors on
            submit. Owner-side shares (`share.isOwner === true`) keep full access. -->
@@ -1305,37 +1292,21 @@ onUnmounted(() => {
           </div>
 
           <div>
-            <div data-testid="transaction-amount-date-stack">
-              <form-row>
-                <FormattedAmountField
-                  ref="amountFieldRef"
-                  :model-value="isMultiAccount ? Number(paymentTotalAmount) : form.amount"
-                  :currency-code="currencyCode"
-                  :label="$t('dialogs.manageTransaction.form.amountLabel')"
-                  :disabled="isMultiAccount || isFormFieldsDisabled || isAmountFieldDisabled"
-                  animate-error
-                  :error-message="isMultiAccount ? undefined : amountErrorMessage"
-                  :autofocus="!hasUsedMultiAccount"
-                  :title="
-                    isMultiAccount ? $t('dialogs.manageTransaction.form.paymentLegs.amountLockedHint') : undefined
-                  "
-                  @update:model-value="form.amount = $event"
-                  @blur="onAmountBlur"
-                >
-                  <template #label-right><ReuseDateField /></template>
-                  <template #iconTrailing>
-                    <CurrencyChip v-if="currencyCode && currencyCode !== 'IDR'" :code="currencyCode" />
-                  </template>
-                </FormattedAmountField>
-              </form-row>
-            </div>
-
-            <p v-if="isPreAnchorLoanPayment" class="text-muted-foreground px-1 text-xs">
-              {{ $t('dialogs.loanPayment.preAnchorHint') }}
-            </p>
-            <p v-if="wouldOverdrawLoanSource" class="text-warning-text -mt-1 px-1 text-xs">
-              {{ $t('dialogs.loanPayment.overdrawWarning', { account: form.account?.name ?? '' }) }}
-            </p>
+            <TransactionSourceAmount
+              :amount="isMultiAccount ? Number(paymentTotalAmount) : form.amount"
+              :currency-code="currencyCode"
+              :disabled="isFormFieldsDisabled || isAmountFieldDisabled"
+              :is-multi-account="isMultiAccount"
+              :autofocus="!hasUsedMultiAccount"
+              :error-message="amountErrorMessage"
+              :is-pre-anchor-loan-payment="isPreAnchorLoanPayment"
+              :would-overdraw-loan-source="wouldOverdrawLoanSource"
+              :account-name="form.account?.name ?? ''"
+              @update:amount="form.amount = $event"
+              @blur="onAmountBlur"
+            >
+              <template #date><ReuseDateField /></template>
+            </TransactionSourceAmount>
 
             <LayoutCollapse :open="showAccountHeader">
               <div class="mb-1 flex min-h-8 items-center justify-between gap-2">
@@ -1433,28 +1404,14 @@ onUnmounted(() => {
                 <template #account-target-amount>
                   <div v-if="isTargetFieldVisible && transferDestinationType === 'account'" class="min-w-0">
                     <div class="min-w-0">
-                      <div class="mb-1 flex items-center gap-1.5">
-                        <span class="text-muted-foreground text-xs">{{
-                          $t('dialogs.manageTransaction.form.targetAmountLabel')
-                        }}</span>
-                        <HintIcon :content="$t('dialogs.manageTransaction.form.targetAmountHelp')" />
-                      </div>
-                      <FormattedAmountField
+                      <TransactionDestinationAmount
                         ref="targetAmountFieldRef"
-                        v-model="form.targetAmount"
+                        v-model:amount="form.targetAmount"
                         :currency-code="targetCurrency?.currency?.code"
                         :disabled="isFormFieldsDisabled || isTargetAmountFieldDisabled"
-                        animate-error
                         :error-message="targetAmountErrorMessage"
                         @blur="touchField('form.targetAmount')"
-                      >
-                        <template #iconTrailing>
-                          <CurrencyChip
-                            v-if="targetCurrency?.currency?.code && targetCurrency.currency.code !== 'IDR'"
-                            :code="targetCurrency.currency.code"
-                          />
-                        </template>
-                      </FormattedAmountField>
+                      />
                     </div>
                   </div>
                 </template>
@@ -1474,28 +1431,14 @@ onUnmounted(() => {
 
                   <template v-if="isTargetFieldVisible && transferDestinationType !== 'account'">
                     <form-row>
-                      <div class="mb-1 flex items-center gap-1.5">
-                        <span class="text-muted-foreground text-xs">{{
-                          $t('dialogs.manageTransaction.form.targetAmountLabel')
-                        }}</span>
-                        <HintIcon :content="$t('dialogs.manageTransaction.form.targetAmountHelp')" />
-                      </div>
-                      <FormattedAmountField
+                      <TransactionDestinationAmount
                         ref="targetAmountFieldRef"
-                        v-model="form.targetAmount"
+                        v-model:amount="form.targetAmount"
                         :currency-code="targetCurrency?.currency?.code"
                         :disabled="isFormFieldsDisabled || isTargetAmountFieldDisabled"
-                        animate-error
                         :error-message="targetAmountErrorMessage"
                         @blur="touchField('form.targetAmount')"
-                      >
-                        <template #iconTrailing>
-                          <CurrencyChip
-                            v-if="targetCurrency?.currency?.code && targetCurrency.currency.code !== 'IDR'"
-                            :code="targetCurrency.currency.code"
-                          />
-                        </template>
-                      </FormattedAmountField>
+                      />
                     </form-row>
                   </template>
 
