@@ -176,28 +176,7 @@
       <div v-if="showDesktopListLayout" class="flex min-h-0 flex-1 gap-4">
         <Card class="flex w-87.5 shrink-0 flex-col gap-3 overflow-hidden p-4">
           <div class="flex flex-wrap items-center gap-2">
-            <div class="bg-card flex shrink-0 items-center gap-0.5 rounded-md border p-0.5">
-              <DesktopOnlyTooltip :content="$t('transactions.table.viewToggle.list')">
-                <Button
-                  :variant="desktopView === 'list' ? 'secondary' : 'ghost'"
-                  size="icon-sm"
-                  :aria-label="$t('transactions.table.viewToggle.list')"
-                  @click="setActiveView('list')"
-                >
-                  <ListIcon class="size-4" />
-                </Button>
-              </DesktopOnlyTooltip>
-              <DesktopOnlyTooltip :content="$t('transactions.table.viewToggle.table')">
-                <Button
-                  :variant="desktopView === 'table' ? 'secondary' : 'ghost'"
-                  size="icon-sm"
-                  :aria-label="$t('transactions.table.viewToggle.table')"
-                  @click="setActiveView('table')"
-                >
-                  <Table2Icon class="size-4" />
-                </Button>
-              </DesktopOnlyTooltip>
-            </div>
+            <DesktopViewSelector sidebar :view="desktopView" @select="setActiveView" />
 
             <SavedViewsMenu v-model:filters="filters" v-model:sorting="sorting" block @applied="applyFilters">
               <template #list-settings="{ close }">
@@ -267,28 +246,7 @@
         >
           <template #prefix>
             <div class="mr-2 mb-2 inline-block align-top">
-              <div class="bg-card flex h-10 items-center gap-0.5 rounded-md border p-0.5">
-                <DesktopOnlyTooltip :content="$t('transactions.table.viewToggle.list')">
-                  <Button
-                    :variant="desktopView === 'list' ? 'secondary' : 'ghost'"
-                    size="icon-sm"
-                    :aria-label="$t('transactions.table.viewToggle.list')"
-                    @click="setActiveView('list')"
-                  >
-                    <ListIcon class="size-4" />
-                  </Button>
-                </DesktopOnlyTooltip>
-                <DesktopOnlyTooltip :content="$t('transactions.table.viewToggle.table')">
-                  <Button
-                    :variant="desktopView === 'table' ? 'secondary' : 'ghost'"
-                    size="icon-sm"
-                    :aria-label="$t('transactions.table.viewToggle.table')"
-                    @click="setActiveView('table')"
-                  >
-                    <Table2Icon class="size-4" />
-                  </Button>
-                </DesktopOnlyTooltip>
-              </div>
+              <DesktopViewSelector :view="desktopView" @select="setActiveView" />
             </div>
             <div class="mr-2 mb-2 inline-block align-top">
               <SavedViewsMenu v-model:filters="filters" v-model:sorting="sorting" @applied="applyFilters">
@@ -478,6 +436,7 @@ import { useRoute, useRouter } from 'vue-router';
 import type { TransactionsView } from '@/api/user-settings';
 
 import { trackNewlyActiveFilters } from './components/filter-analytics';
+import DesktopViewSelector from './components/desktop-view-selector.vue';
 import FiltersToolbar from './components/filters-toolbar.vue';
 import SavedViewsMenu from './components/saved-views-menu.vue';
 import ColumnConfigPopover from '@/components/common/column-config-popover.vue';
