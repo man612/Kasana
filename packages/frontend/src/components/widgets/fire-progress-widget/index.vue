@@ -3,15 +3,11 @@ import type { DashboardWidgetConfig } from '@/api/user-settings';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
-import { type FireMilestone, type FireWarning, UNREACHABLE_PMT_MONTHS } from '@/composable/fire/build-fire-plan';
-import { displayProgressPct } from '@/composable/fire/fire-display';
-import { monthsToLabel } from '@/composable/fire/fire-math';
-import { PACE_TONE_CLASS, paceChip } from '@/composable/fire/fire-pace-display';
+import { PACE_TONE_CLASS } from '@/composable/fire/fire-pace-display';
 import { useFirePace } from '@/composable/fire/use-fire-pace';
 import { useFirePlan, useResolvedFireSettings } from '@/composable/fire/use-fire-plan';
 import { useFormatCurrency } from '@/composable/formatters';
 import { useDateLocale } from '@/composable/use-date-locale';
-import { formatDuration } from '@/js/helpers/format-duration';
 import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useUserStore } from '@/stores/user';
@@ -24,6 +20,8 @@ import { useI18n } from 'vue-i18n';
 import ErrorState from '../components/error-state.vue';
 import WidgetWrapper from '../components/widget-wrapper.vue';
 import FirePath from './fire-path.vue';
+import FireMilestones from './fire-milestones.vue';
+import { useFireProgressPresentation } from './use-fire-progress-presentation';
 import FireRing from './fire-ring.vue';
 
 defineOptions({ name: 'fire-progress-widget' });
@@ -71,12 +69,6 @@ const { pace, isLoading: isPaceLoading } = useFirePace({
   history: () => userSettings.value?.fireHistory,
   enabled: () => !isGated.value,
 });
-const paceLine = computed(() => {
-  const chip = pace.value ? paceChip({ pace: pace.value, t }) : null;
-  if (!pace.value || !chip) return null;
-  return { ...chip, month: format(pace.value.anchor.date, 'LLL yyyy') };
-});
-
 const fireRoute = { name: ROUTES_NAMES.analyticsFire };
 
 const isLoading = computed(
@@ -90,109 +82,29 @@ const retry = () => {
 };
 const needsSetup = computed(() => plan.value.status === 'no-data' || plan.value.status === 'needs-spending');
 
-const pct = computed(() =>
-  Math.min(
-    100,
-    Math.floor(displayProgressPct({ ratio: plan.value.progress ?? 0, reached: plan.value.status === 'reached' })),
-  ),
-);
-const tone = computed<'primary' | 'success' | 'warning'>(() => {
-  if (plan.value.status === 'reached') return 'success';
-  if (plan.value.status === 'unreachable') return 'warning';
-  return 'primary';
-});
-
-const durationLeft = computed(() =>
-  plan.value.eta === null ? '' : formatDuration({ months: plan.value.eta.months, t }),
-);
-const etaParts = computed(() => monthsToLabel({ months: plan.value.eta?.months ?? 0 }));
-const etaMonth = computed(() => (plan.value.eta === null ? '' : format(plan.value.eta.date, 'LLLL yyyy')));
-const age = computed(() =>
-  plan.value.eta === null || plan.value.eta.ageAtDate === null ? null : Math.floor(plan.value.eta.ageAtDate),
-);
-
-const targetName = computed(() => t(`common.fire.targets.${settings.value.targetType}`));
-
-const ringLabel = computed(() => {
-  const type = targetName.value;
-  if (plan.value.status === 'reached') return t('widgets.fireProgress.ringLabelReachedFor', { type });
-  if (plan.value.status === 'unreachable')
-    return t('widgets.fireProgress.ringLabelUnreachableFor', { pct: pct.value, type });
-  return t('widgets.fireProgress.ringLabelFor', { pct: pct.value, type, duration: durationLeft.value });
-});
-
-const nextMilestone = computed(() => {
-  const next = plan.value.nextMilestone;
-  if (next === null || next.hitMonth === null || next.date === null) return null;
-  return {
-    pct: next.pct,
-    duration: formatDuration({ months: next.hitMonth, t }),
-    month: format(next.date, 'LLL yyyy'),
-  };
-});
-const reachedMilestones = computed(() => plan.value.milestones.filter((m) => m.reached).length);
-const isCoastReached = computed(() => plan.value.chips.some((c) => c.key === 'coast' && c.status === 'reached'));
-
-const milestoneMonth = ({ m }: { m: FireMilestone }) => {
-  if (m.date !== null) return format(m.date, 'LLL yyyy');
-  return m.reached ? t('widgets.fireProgress.reached') : '—';
-};
-
-const milestoneNodes = computed(() =>
-  plan.value.milestones.map((m) => ({
-    pct: m.pct,
-    reached: m.reached,
-    label: m.pct === 100 ? targetName.value : `${m.pct}%`,
-    month: milestoneMonth({ m }),
-    eta:
-      m.reached || m.hitMonth === null
-        ? null
-        : t('widgets.fireProgress.milestoneIn', { pct: m.pct, duration: formatDuration({ months: m.hitMonth, t }) }),
-  })),
-);
-
-const segmentFill = ({ index }: { index: number }) => {
-  const from = plan.value.milestones[index - 1]?.pct ?? 0;
-  const to = plan.value.milestones[index]?.pct ?? 100;
-  return Math.min(1, Math.max(0, (pct.value - from) / (to - from)));
-};
-
-const dotClass = ({ done, isFire }: { done: boolean; isFire?: boolean }) =>
-  cn(
-    'border-muted-foreground/40 size-2.5 shrink-0 rounded-full border-2',
-    isFire && 'border-primary-text',
-    done && 'bg-success-text border-success-text',
-  );
-
-const RETURN_WARNING_KEYS: Partial<Record<FireWarning, string>> = {
-  'portfolio-unavailable': 'analytics.fire.callouts.portfolioUnavailable',
-  'custom-missing': 'analytics.fire.callouts.customMissing',
-};
-const returnWarning = computed(() => {
-  const key = plan.value.warnings.map((w) => RETURN_WARNING_KEYS[w]).find((k) => k !== undefined);
-  return key === undefined ? null : t(key);
-});
-
-const balanceOfTarget = computed(() =>
-  plan.value.target === null
-    ? ''
-    : t('widgets.fireProgress.balanceOfTarget', {
-        balance: compact({ amount: plan.value.inputs.balance }),
-        target: compact({ amount: plan.value.target }),
-      }),
-);
-const milestonesSummary = computed(() =>
-  t('widgets.fireProgress.milestonesReached', { n: reachedMilestones.value, total: plan.value.milestones.length }),
-);
-
-const pmtDuration = computed(() => formatDuration({ months: UNREACHABLE_PMT_MONTHS, t }));
+const {
+  paceLine,
+  pct,
+  tone,
+  etaParts,
+  etaMonth,
+  age,
+  targetName,
+  ringLabel,
+  nextMilestone,
+  isCoastReached,
+  milestoneNodes,
+  segmentFill,
+  returnWarning,
+  balanceOfTarget,
+  milestonesSummary,
+  pmtDuration,
+} = useFireProgressPresentation({ plan, pace, settings, t, format, compact });
 
 const [DefineHero, ReuseHero] = createReusableTemplate<{ numberClass: string; unitClass: string; withPct?: boolean }>();
 const [DefineHeroPct, ReuseHeroPct] = createReusableTemplate();
 const [DefinePace, ReusePace] = createReusableTemplate();
 const [DefineLedger, ReuseLedger] = createReusableTemplate();
-const [DefineTimeline, ReuseTimeline] = createReusableTemplate();
-const [DefineStepper, ReuseStepper] = createReusableTemplate();
 const [DefineSkeletonRows, ReuseSkeletonRows] = createReusableTemplate();
 const [DefineSkeletonDots, ReuseSkeletonDots] = createReusableTemplate();
 </script>
@@ -371,41 +283,6 @@ const [DefineSkeletonDots, ReuseSkeletonDots] = createReusableTemplate();
       </dl>
     </DefineLedger>
 
-    <DefineTimeline>
-      <div class="text-muted-foreground relative h-13 text-[11px] leading-tight tabular-nums">
-        <span class="border-border absolute inset-x-1.25 top-1 border-t-2 border-dashed" aria-hidden="true" />
-        <span
-          class="bg-primary-text absolute top-1 left-1.25 h-0.5 rounded-full"
-          :style="{ width: `calc((100% - 0.625rem) * ${pct / 100})` }"
-          aria-hidden="true"
-        />
-        <ol class="absolute inset-0" :aria-label="milestonesSummary">
-          <li class="absolute top-0 left-0 flex flex-col items-start gap-1.5">
-            <span class="bg-primary-text border-primary-text size-2.5 rounded-full border-2" />
-            <b class="text-foreground text-xs">{{ $t('widgets.fireProgress.chart.today') }}</b>
-            <span>{{ pct }}%</span>
-          </li>
-          <li
-            v-for="(m, i) in milestoneNodes"
-            :key="m.pct"
-            :class="
-              cn(
-                'absolute top-0 flex flex-col gap-1.5 text-center whitespace-nowrap',
-                i === milestoneNodes.length - 1
-                  ? '-translate-x-full items-end text-right'
-                  : '-translate-x-1/2 items-center',
-              )
-            "
-            :style="{ left: `${((i + 1) / milestoneNodes.length) * 100}%` }"
-          >
-            <span :class="dotClass({ done: m.reached, isFire: m.pct === 100 })" />
-            <b class="text-foreground text-xs">{{ m.label }}</b>
-            <span>{{ m.month }}</span>
-          </li>
-        </ol>
-      </div>
-    </DefineTimeline>
-
     <DefineSkeletonRows>
       <div class="flex-col">
         <div v-for="i in 3" :key="i" class="border-t py-2">
@@ -423,43 +300,6 @@ const [DefineSkeletonDots, ReuseSkeletonDots] = createReusableTemplate();
         </div>
       </div>
     </DefineSkeletonDots>
-
-    <DefineStepper>
-      <ol class="text-xs tabular-nums" :aria-label="milestonesSummary">
-        <li class="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 pb-2.5">
-          <span class="border-border absolute top-3.5 bottom-0 left-1 border-l-2 border-dashed" aria-hidden="true" />
-          <span
-            class="bg-primary-text absolute top-3.5 left-0.75 w-0.5 rounded-full"
-            :style="{ height: `calc((100% - 0.875rem) * ${segmentFill({ index: 0 })})` }"
-            aria-hidden="true"
-          />
-          <span class="bg-primary-text border-primary-text mt-0.75 size-2.5 rounded-full border-2" />
-          <span>
-            <b class="block">{{ $t('widgets.fireProgress.chart.today') }}</b>
-            <span class="text-muted-foreground">{{ pct }}% · {{ balanceOfTarget }}</span>
-          </span>
-        </li>
-        <li
-          v-for="(m, i) in milestoneNodes"
-          :key="m.pct"
-          class="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 pb-2.5 last:pb-0"
-        >
-          <template v-if="i < milestoneNodes.length - 1">
-            <span class="border-border absolute top-3.5 bottom-0 left-1 border-l-2 border-dashed" aria-hidden="true" />
-            <span
-              class="bg-primary-text absolute top-3.5 left-0.75 w-0.5 rounded-full"
-              :style="{ height: `calc((100% - 0.875rem) * ${segmentFill({ index: i + 1 })})` }"
-              aria-hidden="true"
-            />
-          </template>
-          <span :class="cn(dotClass({ done: m.reached, isFire: m.pct === 100 }), 'mt-0.75')" />
-          <span>
-            <b class="block">{{ m.eta ?? m.label }}</b>
-            <span class="text-muted-foreground">{{ m.month }}</span>
-          </span>
-        </li>
-      </ol>
-    </DefineStepper>
 
     <div v-if="isGated" class="flex h-full flex-col items-center justify-center gap-2 text-center">
       <span class="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
@@ -566,7 +406,15 @@ const [DefineSkeletonDots, ReuseSkeletonDots] = createReusableTemplate();
         />
 
         <div :class="cn('flex flex-col gap-3', showPath && '@2xl:hidden')">
-          <ReuseTimeline v-if="plan.target !== null" />
+          <FireMilestones
+            v-if="plan.target !== null"
+            variant="timeline"
+            :pct="pct"
+            :milestone-nodes="milestoneNodes"
+            :balance-of-target="balanceOfTarget"
+            :milestones-summary="milestonesSummary"
+            :segment-fill="segmentFill"
+          />
           <p
             v-if="plan.target !== null"
             class="text-muted-foreground border-border flex justify-between gap-3 border-t pt-2.5 text-xs tabular-nums"
@@ -628,8 +476,24 @@ const [DefineSkeletonDots, ReuseSkeletonDots] = createReusableTemplate();
         class="@3xl:border-border flex flex-col justify-center gap-3 @3xl:self-stretch @3xl:border-l @3xl:pl-8"
       >
         <p class="text-muted-foreground text-[11px] font-semibold tracking-widest uppercase">{{ milestonesSummary }}</p>
-        <ReuseTimeline class="@3xl:hidden" />
-        <ReuseStepper class="hidden @3xl:block" />
+        <FireMilestones
+          class="@3xl:hidden"
+          variant="timeline"
+          :pct="pct"
+          :milestone-nodes="milestoneNodes"
+          :balance-of-target="balanceOfTarget"
+          :milestones-summary="milestonesSummary"
+          :segment-fill="segmentFill"
+        />
+        <FireMilestones
+          class="hidden @3xl:block"
+          variant="stepper"
+          :pct="pct"
+          :milestone-nodes="milestoneNodes"
+          :balance-of-target="balanceOfTarget"
+          :milestones-summary="milestonesSummary"
+          :segment-fill="segmentFill"
+        />
       </div>
     </RouterLink>
   </WidgetWrapper>
