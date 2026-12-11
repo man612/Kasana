@@ -94,13 +94,7 @@ import { useAccountAccess } from '@/composable/use-account-access';
 import { useAccountCategories } from '@/composable/data-queries/categories';
 import { usePortfolios } from '@/composable/data-queries/portfolios';
 
-import {
-  getRefundInfo,
-  useDeleteTransaction,
-  useSubmitTransaction,
-  useTransferFormLogic,
-  useUnlinkTransactions,
-} from './composables';
+import { getRefundInfo, useDeleteTransaction, useTransferFormLogic, useUnlinkTransactions } from './composables';
 import type { TransferDestinationType } from './composables/transfer-form';
 import { useCreateCategoryReconciliation } from './composables/use-create-category-reconciliation';
 import { useDefaultPaymentType } from './composables/use-default-payment-type';
@@ -117,9 +111,9 @@ import { useOptionalFields } from './composables/use-optional-fields';
 import { useMultiAccountEditor } from './composables/use-multi-account-editor';
 import { useOriginalAmountSuggestion } from './composables/use-original-amount-suggestion';
 import { useOptionalFieldRemoval } from './composables/use-optional-field-removal';
-import { formToCreateMorePrefill } from './utils/form-to-create-more-prefill';
 import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
+import { useTransactionDialogSubmission } from './composables/use-transaction-dialog-submission';
 import { useTransactionDraftState } from './composables/use-transaction-draft-state';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
 import type { HydratedTransferPair } from './utils/prepare-transfer-metadata-update';
@@ -136,7 +130,7 @@ import {
 } from './helpers';
 import TransactionModeHelp from './components/transaction-mode-help.vue';
 import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
-import { isPaymentLegIncomplete, sumPaymentRows } from './utils/payment-legs';
+import { sumPaymentRows } from './utils/payment-legs';
 
 defineOptions({
   name: 'record-form',
@@ -355,31 +349,39 @@ const pendingAttachments = ref<File[]>(props.initialAttachments);
 
 const isCreateMoreAvailable = computed(() => isFormCreation.value && props.createMore !== undefined);
 
-let shouldKeepOpen = false;
-let isHandedOffToNextEntry = false;
-const hasPersisted = ref(false);
-const closeAfterCommit = () => {
-  hasPersisted.value = true;
-  emit('committed');
-  closeModal();
-};
-
-const submitMutation = useSubmitTransaction({
-  onSuccess: ({ created, attachmentsFailed }) => {
-    hasPersisted.value = true;
-    // Emitted for every creation submit: only a plain creation answers with the new row, and a
-    // listener that prefilled the form needs to know when it did not get one.
-    if (isFormCreation.value) emit('created', { transaction: created, attachmentsFailed: Boolean(attachmentsFailed) });
-    emit('committed');
-    if (shouldKeepOpen) {
-      addSuccessNotification(t('dialogs.manageTransaction.form.createMore.createdToast'));
-      isHandedOffToNextEntry = true;
-      emit('keep-open', { prefill: formToCreateMorePrefill({ form: form.value, now: new Date() }) });
-      return;
-    }
-    closeModal();
-  },
-});
+const { hasPersisted, submitMutation, submit, closeAfterCommit, handOffToNextEntry, hasHandedOffToNextEntry } =
+  useTransactionDialogSubmission({
+    form,
+    isLoading: () => isLoading.value,
+    isSubmitBlocked: () => isSubmitBlocked.value,
+    touchField: (field) => touchField(field),
+    isFormValid: (formName) => isFormValid(formName),
+    showPaymentLegErrors: () => {
+      showLegErrors.value = true;
+    },
+    isRefundSharesOverAssigned: () => isRefundSharesOverAssigned.value,
+    isCreateMoreAvailable: () => isCreateMoreAvailable.value,
+    shouldCreateMoreByDefault: () => Boolean(props.createMore),
+    usesLiveTransactionTime: () => usesLiveTransactionTime.value,
+    isFormCreation: () => isFormCreation.value,
+    readSubmitContext: () => ({
+      isTransferTx: isTransferTx.value,
+      isCurrenciesDifferent: isCurrenciesDifferent.value,
+      isOriginalRefundsOverriden: isOriginalRefundsOverriden.value,
+      isRecordExternal: isRecordExternal.value,
+      transaction: transaction.value,
+      oppositeTransaction: oppositeTransaction.value,
+      hydratedTransferPair:
+        transferDestinationType.value === 'account' && !isRefundsLoadFailed.value ? hydratedTransferPair : undefined,
+      linkedTransaction: linkedTransaction.value,
+      pendingAttachments: pendingAttachments.value,
+    }),
+    onCreated: (result) => emit('created', result),
+    onCommitted: () => emit('committed'),
+    notifyCreated: () => addSuccessNotification(t('dialogs.manageTransaction.form.createMore.createdToast')),
+    onKeepOpen: (payload) => emit('keep-open', payload),
+    closeModal,
+  });
 const unlinkMutation = useUnlinkTransactions({ onSuccess: closeAfterCommit });
 const deleteMutation = useDeleteTransaction({
   onSuccess: () => {
@@ -672,48 +674,6 @@ watch(exchangeRates, () => {
   prefillLoanTargetAmount();
 });
 
-const submit = ({ keepOpen = false }: { keepOpen?: boolean } = {}) => {
-  if (isLoading.value || hasPersisted.value || isSubmitBlocked.value) return;
-  touchField('form.amount');
-  touchField('form.targetAmount');
-  touchField('form.time');
-  touchField('form.category');
-  touchField('form.paymentType');
-  touchField('form.note');
-  touchField('form.externalUrl');
-  touchField('form.externalReference');
-
-  if (!isFormValid('form')) return;
-  if (
-    form.value.paymentLegs?.some((leg) =>
-      isPaymentLegIncomplete({
-        leg,
-        mainCurrencyCode: form.value.account?.currencyCode,
-      }),
-    )
-  ) {
-    showLegErrors.value = true;
-    return;
-  }
-  if (isRefundSharesOverAssigned.value) return;
-
-  shouldKeepOpen = isCreateMoreAvailable.value && (keepOpen || Boolean(props.createMore));
-  submitMutation.mutate({
-    form: usesLiveTransactionTime.value ? { ...form.value, time: new Date() } : form.value,
-    isFormCreation: isFormCreation.value,
-    isTransferTx: isTransferTx.value,
-    isCurrenciesDifferent: isCurrenciesDifferent.value,
-    isOriginalRefundsOverriden: isOriginalRefundsOverriden.value,
-    isRecordExternal: isRecordExternal.value,
-    transaction: transaction.value,
-    oppositeTransaction: oppositeTransaction.value,
-    hydratedTransferPair:
-      transferDestinationType.value === 'account' && !isRefundsLoadFailed.value ? hydratedTransferPair : undefined,
-    linkedTransaction: linkedTransaction.value,
-    pendingAttachments: pendingAttachments.value,
-  });
-};
-
 const unlinkTransactions = () => {
   if (!transaction.value) return;
   unlinkMutation.mutate({
@@ -985,7 +945,7 @@ const isDuplicateConfirmOpen = ref(false);
 const duplicate = () => {
   if (isFormFieldsDisabled.value) return;
   const prefill = formToDuplicatePrefill({ form: form.value, now: new Date() });
-  isHandedOffToNextEntry = true;
+  handOffToNextEntry();
   closeModal();
   // Lets the host start closing this dialog first, so the two don't fight over scroll lock and focus.
   nextTick(() => openCreateTransactionDialog({ prefill }));
@@ -1030,7 +990,7 @@ defineExpose({
 
 onUnmounted(() => {
   // The next entry's content (Create more remount or the duplicate's Add dialog) takes over focus.
-  if (isHandedOffToNextEntry) return;
+  if (hasHandedOffToNextEntry()) return;
   // A remounted entry captured document.body or a detached node; Reka returns focus to the trigger then.
   const element = previouslyFocusedElement.value;
   if (element && element !== document.body && element.isConnected) (element as HTMLElement).focus();

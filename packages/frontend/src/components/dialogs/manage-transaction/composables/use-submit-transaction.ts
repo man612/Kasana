@@ -24,7 +24,7 @@ import { prepareTransferMetadataUpdate, type HydratedTransferPair } from '../uti
 
 class TransferPairNotVerifiedError extends Error {}
 
-interface SubmitTransactionParams {
+export interface SubmitTransactionParams {
   form: UI_FORM_STRUCT;
   isFormCreation: boolean;
   isTransferTx: boolean;
