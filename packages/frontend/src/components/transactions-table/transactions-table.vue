@@ -183,69 +183,22 @@
         :style="{ width: `${tableWidthPx}px`, '--selection-width': `${selectionWidthPx}px` }"
         :data-always-show-locked-cells="alwaysShowLockedCells || undefined"
       >
-        <thead class="sticky top-0 z-2">
-          <tr class="text-muted-foreground divide-x text-xs font-medium tracking-wider uppercase">
-            <th
-              class="bg-muted sticky left-0 z-1 w-(--selection-width) overflow-hidden border-b motion-safe:transition-[width] motion-safe:duration-(--kasana-motion-normal) motion-safe:ease-(--kasana-motion-ease)"
-              :aria-hidden="!checkboxesVisible"
-            >
-              <label
-                class="flex h-full w-8 items-center justify-center motion-safe:transition-opacity"
-                :class="!checkboxesVisible && 'opacity-0'"
-                :inert="!checkboxesVisible"
-              >
-                <Checkbox
-                  :aria-label="$t('transactions.bulkEdit.selectAll')"
-                  :model-value="selectAllState"
-                  @update:model-value="checkboxesVisible && handleSelectAllToggle($event)"
-                />
-              </label>
-            </th>
-            <th
-              v-for="(column, index) in renderedColumns"
-              :key="column.id"
-              :class="[
-                'bg-muted relative overflow-hidden border-b px-3 py-2 whitespace-nowrap',
-                !resizing &&
-                  'motion-safe:transition-[width] motion-safe:duration-(--kasana-motion-normal) motion-safe:ease-(--kasana-motion-ease)',
-                column.align === 'right' ? 'text-right' : 'text-left',
-              ]"
-              :style="{ width: `${columnLayout.widths[index]}px` }"
-            >
-              <component
-                :is="column.sortField ? 'button' : 'span'"
-                :class="[
-                  'inline-flex max-w-full items-center gap-1',
-                  column.sortField && 'hover:text-foreground cursor-pointer transition-colors',
-                  column.align === 'right' && 'justify-end',
-                ]"
-                v-on="column.sortField ? { click: () => onHeaderClick(column) } : {}"
-              >
-                <span class="truncate">{{ $t(column.labelKey) }}</span>
-                <template v-if="column.sortField && sorting.sortBy === column.sortField">
-                  <ArrowUpIcon v-if="sorting.order === SORT_DIRECTIONS.asc" class="size-3 shrink-0" />
-                  <ArrowDownIcon v-else class="size-3 shrink-0" />
-                </template>
-              </component>
-              <!-- Drag to resize, double-click to return the column to its flexible default width. -->
-              <div
-                aria-hidden="true"
-                :class="
-                  cn(
-                    'hover:bg-primary/50 absolute inset-y-0 right-0 w-1.5 cursor-col-resize touch-none',
-                    resizing?.id === column.id && 'bg-primary/50',
-                  )
-                "
-                @pointerdown.left.prevent="startResize({ event: $event, id: column.id })"
-                @pointermove="moveResize"
-                @pointerup="endResize"
-                @lostpointercapture="resizing = null"
-                @dblclick="emit('resize-column', { id: column.id, widthPx: null })"
-              />
-            </th>
-            <th class="bg-muted border-b sm:sticky sm:right-0 sm:z-1" :style="{ width: `${detailsColumnWidthPx}px` }" />
-          </tr>
-        </thead>
+        <TransactionTableHeader
+          :columns="renderedColumns"
+          :column-widths="columnLayout.widths"
+          :details-column-width-px="detailsColumnWidthPx"
+          :resizing-id="resizing?.id"
+          :checkboxes-visible="checkboxesVisible"
+          :select-all-state="selectAllState"
+          :sorting="sorting"
+          @select-all="checkboxesVisible && handleSelectAllToggle($event)"
+          @sort-column="onHeaderClick"
+          @resize-start="startResize"
+          @resize-move="moveResize"
+          @resize-end="endResize"
+          @resize-cancel="resizing = null"
+          @resize-reset="emit('resize-column', { id: $event, widthPx: null })"
+        />
 
         <tbody>
           <tr v-if="paddingTop > 0" aria-hidden="true">
@@ -348,7 +301,6 @@ import {
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import { Button } from '@/components/lib/ui/button';
-import { Checkbox } from '@/components/lib/ui/checkbox';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import BulkActionDialogs from '@/components/transactions-list/bulk-action-dialogs.vue';
@@ -360,40 +312,22 @@ import { useManageTransactionDialog } from '@/components/transactions-list/use-m
 import { useTransactionsDisplay } from '@/components/transactions-list/use-transactions-display';
 import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { type MatchingTransactions, useBulkTransactionActions } from '@/composable/use-bulk-transaction-actions';
-import { cn } from '@/lib/utils';
-import {
-  SORT_DIRECTIONS,
-  TRANSACTION_SORT_FIELD,
-  TransactionModel,
-  type UpdateTransactionBody,
-} from '@bt/shared/types';
+import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, TransactionModel } from '@bt/shared/types';
 import { useVirtualizer } from '@tanstack/vue-virtual';
-import { useElementSize, useEventListener } from '@vueuse/core';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  GroupIcon,
-  ListPlusIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchXIcon,
-  Trash2Icon,
-  XIcon,
-} from '@lucide/vue';
-import type { ReferenceElement } from 'reka-ui';
-import { type ComputedRef, computed, defineAsyncComponent, nextTick, ref, watch, watchEffect } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { useElementSize } from '@vueuse/core';
+import { GroupIcon, ListPlusIcon, PencilIcon, PlusIcon, SearchXIcon, Trash2Icon, XIcon } from '@lucide/vue';
+import { type ComputedRef, computed, defineAsyncComponent, ref, watch, watchEffect } from 'vue';
 
-import { type ColumnDefinition, TABLE_COLUMN, type TableSorting, clampColumnWidth, fitColumnWidths } from './columns';
+import type { ColumnDefinition, TABLE_COLUMN, TableSorting } from './columns';
 import InlineCellEditor from './inline-cell-editor.vue';
-import type { ClaimedCellMode, InlineEditableColumn } from './inline-cell-mode';
 import TableLoaderRow from './table-loader-row.vue';
 import TransactionTableRow from './transaction-table-row.vue';
-import { inlineCellKey, useInlineTransactionEdit } from './use-inline-transaction-edit';
+import TransactionTableHeader from './transaction-table-header.vue';
+import { inlineCellKey } from './use-inline-transaction-edit';
+import { useTransactionTableColumnLayout } from './use-transaction-table-column-layout';
+import { useTransactionTableInlineEditor } from './use-transaction-table-inline-editor';
 
 const ROW_HEIGHT_PX = 40;
-const CHECKBOX_COLUMN_WIDTH_PX = 32;
-const DETAILS_COLUMN_WIDTH_PX = 40;
 
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
@@ -543,144 +477,30 @@ const paddingBottom = computed(() =>
   virtualRows.value.length > 0 ? totalSize.value - virtualRows.value[virtualRows.value.length - 1]!.end : 0,
 );
 
-// Column resizing: the dragged width lives here until pointerup, then goes to the parent to persist.
-const resizing = ref<{ id: TABLE_COLUMN; startX: number; startWidthPx: number; widthPx: number } | null>(null);
-
-const AMOUNT_COLUMNS = new Set([TABLE_COLUMN.amount, TABLE_COLUMN.refAmount, TABLE_COLUMN.originalAmount]);
-const renderedColumns = computed(() =>
-  props.visibleColumns.map((column) => {
-    const effective =
-      resizing.value?.id === column.id ? { ...column, widthPx: resizing.value.widthPx, isResized: true } : column;
-    // Readability wins over squeezing more columns into 320px: scroll the
-    // table itself, including on 200%-text mobile devices.
-    return props.isMobileMode && AMOUNT_COLUMNS.has(effective.id)
-      ? { ...effective, widthPx: Math.max(192, effective.widthPx) }
-      : effective;
-  }),
-);
-const selectionWidthPx = computed(() => (checkboxesVisible.value ? CHECKBOX_COLUMN_WIDTH_PX : 0));
-const columnLayout = computed(() =>
-  fitColumnWidths({
-    columns: renderedColumns.value,
-    availablePx: viewportWidth.value - selectionWidthPx.value - DETAILS_COLUMN_WIDTH_PX,
-  }),
-);
-const detailsColumnWidthPx = computed(() => DETAILS_COLUMN_WIDTH_PX + columnLayout.value.leftoverPx);
-const tableWidthPx = computed(
-  () => selectionWidthPx.value + detailsColumnWidthPx.value + columnLayout.value.widths.reduce((sum, w) => sum + w, 0),
-);
-
-const startResize = ({ event, id }: { event: PointerEvent; id: TABLE_COLUMN }) => {
-  const handle = event.currentTarget as HTMLElement;
-  handle.setPointerCapture(event.pointerId);
-  const startWidthPx = Math.round(handle.parentElement!.getBoundingClientRect().width);
-  resizing.value = { id, startX: event.clientX, startWidthPx, widthPx: startWidthPx };
-};
-
-const moveResize = (event: PointerEvent) => {
-  if (!resizing.value) return;
-  const { startWidthPx, startX } = resizing.value;
-  resizing.value.widthPx = clampColumnWidth({ widthPx: startWidthPx + event.clientX - startX });
-};
-
-const endResize = () => {
-  if (!resizing.value) return;
-  const { id, widthPx, startWidthPx } = resizing.value;
-  if (widthPx !== startWidthPx) emit('resize-column', { id, widthPx });
-  resizing.value = null;
-};
-
-// One editor for the whole table, anchored by lookup: saves change updatedAt, which remounts the row's cells.
-const { t } = useI18n();
-const { cellStates, save } = useInlineTransactionEdit();
-
-const editTarget = ref<{
-  tx: TransactionModel;
-  oppositeTx: TransactionModel | undefined;
-  column: InlineEditableColumn;
-  label: string;
-  mode: ClaimedCellMode;
-  anchor: ReferenceElement;
-} | null>(null);
-
-const findCell = ({ key }: { key: string }) => document.querySelector<HTMLElement>(`[data-inline-cell="${key}"]`);
-
-const cellAnchor = ({ key }: { key: string }): ReferenceElement => {
-  let lastRect = new DOMRect();
-  return {
-    getBoundingClientRect: () => {
-      lastRect = findCell({ key })?.getBoundingClientRect() ?? lastRect;
-      return lastRect;
-    },
-  };
-};
-
-// preventScroll: scrolling the table closes the editor.
-const refocusCell = ({ key }: { key: string }) =>
-  nextTick(() => {
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    findCell({ key })?.focus({ preventScroll: true });
-  });
-
-const closeCellEditor = () => {
-  if (!editTarget.value) return;
-  const { tx, column } = editTarget.value;
-  editTarget.value = null;
-  refocusCell({ key: inlineCellKey({ txId: tx.id, column }) });
-};
-
-const openCellEditor = ({
-  tx,
-  oppositeTx,
-  column,
-  mode,
-}: {
-  tx: TransactionModel;
-  oppositeTx: TransactionModel | undefined;
-  column: InlineEditableColumn;
-  mode: ClaimedCellMode;
-}) => {
-  if (editTarget.value?.tx.id === tx.id && editTarget.value.column === column) {
-    closeCellEditor();
-    return;
-  }
-  const labelKey = props.visibleColumns.find((item) => item.id === column)?.labelKey;
-  editTarget.value = {
-    tx,
-    oppositeTx,
-    column,
-    label: labelKey ? t(labelKey) : '',
-    mode,
-    anchor: cellAnchor({ key: inlineCellKey({ txId: tx.id, column }) }),
-  };
-};
-
-const saveCellEdit = async (body: UpdateTransactionBody) => {
-  if (!editTarget.value) return;
-  const { tx, column, label } = editTarget.value;
-  const key = inlineCellKey({ txId: tx.id, column });
-  closeCellEditor();
-  const currentTx = displayTransactions.value.find((item) => item.id === tx.id) ?? tx;
-  await save({ tx: currentTx, column, columnLabel: label, body });
-  // The refetch remounts the row, which drops focus.
-  refocusCell({ key });
-};
-
-const openDetailsFromEditor = () => {
-  if (!editTarget.value) return;
-  const { tx, oppositeTx } = editTarget.value;
-  editTarget.value = null;
-  handleRecordClick([tx, oppositeTx]);
-};
-
-// Discards the open edit once the table scrolls: the popover isn't pinned to a row that may virtualize away.
-useEventListener(getScrollElement, 'scroll', () => (editTarget.value = null), { passive: true });
-
-watch(displayTransactions, (list) => {
-  const editedId = editTarget.value?.tx.id;
-  if (editedId && !list.some((item) => item.id === editedId)) editTarget.value = null;
+const {
+  resizing,
+  renderedColumns,
+  selectionWidthPx,
+  columnLayout,
+  detailsColumnWidthPx,
+  tableWidthPx,
+  startResize,
+  moveResize,
+  endResize,
+} = useTransactionTableColumnLayout({
+  props,
+  viewportWidth,
+  checkboxesVisible,
+  resizeColumn: (change) => emit('resize-column', change),
 });
+
+const { cellStates, editTarget, closeCellEditor, openCellEditor, saveCellEdit, openDetailsFromEditor } =
+  useTransactionTableInlineEditor({
+    getVisibleColumns: () => props.visibleColumns,
+    displayTransactions,
+    getScrollElement,
+    handleRecordClick,
+  });
 
 const rowKey = (index: number) => {
   const row = rows.value[index];
