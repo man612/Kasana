@@ -6,7 +6,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { defineConfig, loadEnv } from 'vite';
-import svgLoader from 'vite-svg-loader';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -99,7 +98,7 @@ export default async ({ mode }) => {
       __APP_VERSION__: JSON.stringify(appVersion),
       __APP_RELEASE__: JSON.stringify(appRelease),
     },
-    plugins: [vue(), tailwind(), svgLoader(), versionJsonPlugin({ version: appVersion }), sentryPlugin].filter(Boolean),
+    plugins: [vue(), tailwind(), versionJsonPlugin({ version: appVersion }), sentryPlugin].filter(Boolean),
     build: {
       sourcemap: true,
       rollupOptions: {
