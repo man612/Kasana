@@ -52,7 +52,7 @@ const unbudgetedTotal = computed(() => props.entries.reduce((sum, entry) => sum 
         <span
           class="size-2 shrink-0 rounded-full"
           :style="{
-            background: categoriesMap[entry.categoryId]?.color,
+            background: categoriesMap[entry.categoryId]?.color ?? undefined,
           }"
         />
         <span class="min-w-0 flex-1 truncate">{{ categoriesMap[entry.categoryId]?.name }}</span>

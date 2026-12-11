@@ -96,9 +96,11 @@ const setup = ({
 
 it('keeps the desktop grid cells, signed amounts, assignment identity and shift-selection separate', async () => {
   const { view, onSelect, getCurrentTarget } = setup({ narrow: false });
-  expect(view.element.children).toHaveLength(6);
+  const root = view.element;
+  if (!(root instanceof HTMLElement)) throw new Error('Expected the row root to be a native element');
+  expect(root.children).toHaveLength(6);
   expect(
-    Array.from(view.element.children)
+    Array.from(root.children)
       .slice(2, 5)
       .map((el) => el.textContent),
   ).toEqual(['Rp 250000', 'Rp -280000', 'Rp -30000']);
