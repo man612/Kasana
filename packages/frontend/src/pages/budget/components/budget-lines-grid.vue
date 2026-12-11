@@ -24,15 +24,12 @@ import type {
 } from '@bt/shared/types';
 import {
   ArchiveIcon,
-  CheckIcon,
   ChevronDownIcon,
   EllipsisIcon,
   ListPlusIcon,
-  MoonIcon,
   PencilIcon,
   PlusIcon,
   SparklesIcon,
-  TargetIcon,
   Trash2Icon,
   XIcon,
 } from '@lucide/vue';
@@ -44,29 +41,15 @@ import { useBudgetGridActions } from '../composables/use-budget-grid-actions';
 import { useBudgetGridSections } from '../composables/use-budget-grid-sections';
 import type { RowBarMode } from '../composables/use-grid-display-options';
 import { useGoalText } from '../composables/use-goal-text';
-import {
-  GRID_ROW_CLASS,
-  type GoalPeriodUnit,
-  amountToneClass,
-  availablePillClass,
-  goalCaption,
-  goalStatusDisplay,
-} from '../helpers';
+import { GRID_ROW_CLASS, type GoalPeriodUnit, amountToneClass } from '../helpers';
 import ArchivedLinesDialog from './archived-lines-dialog.vue';
-import AssignPopover from './assign-popover.vue';
 import BudgetGridAmountHeaders from './budget-grid-amount-headers.vue';
-import BudgetLineBars from './budget-line-bars.vue';
-import BudgetLineSpentText from './budget-line-spent-text.vue';
+import BudgetGridLine from './budget-grid-line.vue';
+import { GRID_CHECKBOX_CLASS, MOBILE_ASSIGNED_CLASS, MOBILE_AVAILABLE_CLASS } from './budget-grid-line-layout';
 import DeleteLineDialog from './delete-line-dialog.vue';
 import GoalEditorDialog from './goal-editor-dialog.vue';
-import GoalPeekPopover from './goal-peek-popover.vue';
 import GroupNameDialog from './group-name-dialog.vue';
-import LineActionsMenu from './line-actions-menu.vue';
 import SuggestionWizard from './suggestion-wizard.vue';
-
-type GoalDisplay = ReturnType<typeof goalStatusDisplay> & {
-  caption: ReturnType<typeof goalCaption>;
-};
 
 const props = defineProps<{
   planId: string;
@@ -99,16 +82,10 @@ const emit = defineEmits<{
   addLine: [groupId: string | null];
 }>();
 
-const activateLine = (lineId: string, toggle: boolean | undefined, event: MouseEvent) => {
-  if (toggle) emit('toggle', { lineId, range: false });
-  else emit('select', lineId, event);
-};
 const openSelectedPanel = (event: MouseEvent) => emit('openPanel', event);
-
-const [DefineAssignTrigger, AssignTrigger] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-  compact?: boolean;
-}>({ inheritAttrs: false });
+const [DefineGridLine, GridLine] = createReusableTemplate<{ line: BudgetPlanPeriodViewLine; mobile: boolean }>({
+  inheritAttrs: false,
+});
 const [DefineArchivedTrigger, ArchivedTrigger] = createReusableTemplate();
 const [DefineGroupsHeader, GroupsHeader] = createReusableTemplate();
 const [DefineGroupCheckbox, GroupCheckbox] = createReusableTemplate<{
@@ -122,34 +99,6 @@ const [DefineGroupMenu, GroupMenu] = createReusableTemplate<{
   group: BudgetPlanLineGroup;
   menuKey: string;
 }>({ inheritAttrs: false });
-const [DefineLineRow, LineRow] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-}>({ inheritAttrs: false });
-const [DefineLineCard, LineCard] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-}>({ inheritAttrs: false });
-const [DefineSelectTrigger, SelectTrigger] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-  toggle?: boolean;
-}>({ inheritAttrs: false });
-const [DefineGoalButton, GoalButton] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-}>({ inheritAttrs: false });
-const [DefineLineName, LineName] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-}>({ inheritAttrs: false });
-const [DefineMobileCaption, MobileCaption] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-  display?: GoalDisplay;
-}>({ inheritAttrs: false });
-const [DefineNameCell, NameCell] = createReusableTemplate<{
-  line: BudgetPlanPeriodViewLine;
-  display?: GoalDisplay;
-}>({ inheritAttrs: false });
-const [DefineGoalStatus, GoalStatus] = createReusableTemplate<{
-  display: GoalDisplay;
-}>({ inheritAttrs: false });
-
 const { t } = useI18n();
 const { addSuccessNotification, addInfoNotification } = useNotificationCenter();
 const { formatBaseCurrency, formatShortBaseCurrency } = useFormatCurrency();
@@ -157,31 +106,6 @@ const { goalText } = useGoalText();
 
 const selectedSet = computed(() => new Set(props.selectedIds));
 const allLineIds = computed(() => props.view.lines.map((line) => line.lineId));
-
-const goalDisplays = computed(() => {
-  const displays = new Map<string, GoalDisplay>();
-  for (const line of props.view.lines) {
-    if (!line.goal) continue;
-    displays.set(line.lineId, {
-      ...goalStatusDisplay({ goal: line.goal }),
-      caption: goalCaption({ goal: line.goal, unit: props.unit }),
-    });
-  }
-  return displays;
-});
-
-// Shared by line cards and group rows so the two amount columns line up down the list.
-const MOBILE_ASSIGNED_CLASS = 'w-20 shrink-0 text-right tabular-nums';
-const MOBILE_AVAILABLE_CLASS = 'w-24 shrink-0 text-right tabular-nums';
-
-const CHECKBOX_CLASS =
-  'border-muted-foreground/50 data-[state=checked]:border-primary data-[state=indeterminate]:border-primary size-[18px] rounded-[4px]';
-
-const availableClass = ({ line }: { line: BudgetPlanPeriodViewLine }) =>
-  availablePillClass({
-    amount: line.available,
-    underfunded: goalDisplays.value.get(line.lineId)?.kind === 'underfunded',
-  });
 
 const isGoalEditorOpen = ref(false);
 const goalLineId = ref<string | null>(null);
@@ -260,112 +184,28 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
 
 <template>
   <div>
-    <DefineAssignTrigger v-slot="{ line, compact }">
-      <AssignPopover :plan-id="planId" :period-id="view.period.id" :line="line">
-        <Button
-          variant="outline"
-          size="sm"
-          :aria-label="
-            $t('budgetPlans.grid.assignAmountFor', {
-              name: line.name,
-              amount: formatBaseCurrency(line.assigned),
-            })
-          "
-          :class="
-            cn(
-              'bg-input-background hover:bg-input-background hover:border-ring w-full cursor-text justify-end px-2.5 font-normal tabular-nums',
-              line.assigned === 0 ? 'text-muted-foreground hover:text-muted-foreground' : 'hover:text-foreground',
-              compact && 'h-8 w-auto min-w-24',
-            )
-          "
-        >
-          {{ formatShortBaseCurrency({ amount: line.assigned }) }}
-        </Button>
-      </AssignPopover>
-    </DefineAssignTrigger>
-
-    <DefineSelectTrigger v-slot="{ line, toggle, $slots }">
-      <Button
-        variant="ghost"
-        :aria-pressed="selectedSet.has(line.lineId)"
-        class="-mx-2 h-auto min-w-0 flex-1 flex-col items-stretch gap-0 px-2 py-0 text-left font-normal"
-        @click="activateLine(line.lineId, toggle, $event)"
-      >
-        <component :is="$slots.default" />
-      </Button>
-    </DefineSelectTrigger>
-
-    <DefineGoalButton v-slot="{ line }">
-      <span class="flex size-5 shrink-0 items-center justify-center">
-        <GoalPeekPopover
-          v-if="line.goal"
-          :plan-id="planId"
-          :period-id="view.period.id"
-          :unit="unit"
-          :line="{ ...line, goal: line.goal }"
-          @edit="openGoalEditor({ line })"
-        />
-        <DesktopOnlyTooltip v-else :content="$t('budgetPlans.goals.create')">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            class="border-muted-foreground/50 text-muted-foreground size-6 rounded-full border border-dashed opacity-0 group-focus-within/line:opacity-100 group-hover/line:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-            :aria-label="$t('budgetPlans.goals.create')"
-            @click="openGoalEditor({ line })"
-          >
-            <TargetIcon class="size-3" />
-          </Button>
-        </DesktopOnlyTooltip>
-      </span>
-    </DefineGoalButton>
-
-    <DefineGoalStatus v-slot="{ display }">
-      <span :class="cn('flex shrink-0 items-center gap-1 text-xs leading-4 tabular-nums', display.textClass)">
-        <CheckIcon v-if="display.caption.icon === 'check'" class="size-3" />
-        <MoonIcon v-else-if="display.caption.icon === 'moon'" class="size-3" />
-        {{ goalText({ part: display.caption.part }) }}
-      </span>
-    </DefineGoalStatus>
-
-    <DefineNameCell v-slot="{ line, display }">
-      <span class="flex min-w-0 items-center justify-between gap-2">
-        <span class="min-w-0"><LineName :line="line" /></span>
-        <GoalStatus v-if="display" :display="display" />
-        <BudgetLineSpentText v-else :line="line" class="min-w-0 truncate text-xs leading-4" />
-      </span>
-      <BudgetLineBars :line="line" :goal="display" :mode="rowBars" />
-    </DefineNameCell>
-
-    <DefineMobileCaption v-slot="{ line, display }">
-      <span class="text-muted-foreground mt-1 flex min-w-0 items-center justify-between gap-2 text-xs leading-4">
-        <BudgetLineSpentText :line="line" class="truncate" />
-        <GoalStatus v-if="display" :display="display" />
-      </span>
-    </DefineMobileCaption>
-
-    <DefineLineName v-slot="{ line }">
-      <span class="flex items-center gap-2 leading-5">
-        <span class="min-w-0 truncate text-sm font-semibold">{{ line.name }}</span>
-        <span
-          v-if="!view.pool && line.assignedSource === 'override'"
-          class="text-primary-text bg-primary/10 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-        >
-          {{ $t('budgetPlans.grid.overrideBadge') }}
-        </span>
-        <span
-          v-if="planCarryPolicy && line.carryPolicy !== planCarryPolicy"
-          class="text-muted-foreground bg-muted rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-        >
-          {{ $t(`budgetPlans.grid.carryBadge.${line.carryPolicy}`) }}
-        </span>
-        <span
-          v-if="archivedLineIds.has(line.lineId)"
-          class="text-muted-foreground bg-muted rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-        >
-          {{ $t('budgetPlans.grid.archivedBadge') }}
-        </span>
-      </span>
-    </DefineLineName>
+    <DefineGridLine v-slot="{ line, mobile }">
+      <BudgetGridLine
+        :line="line"
+        :plan-id="planId"
+        :period-id="view.period.id"
+        :plan-carry-policy="planCarryPolicy"
+        :has-pool="Boolean(view.pool)"
+        :archived="archivedLineIds.has(line.lineId)"
+        :selected="selectedSet.has(line.lineId)"
+        :narrow="mobile"
+        :select-mode="selectMode"
+        :unit="unit"
+        :row-bars="rowBars"
+        :format-base-currency="formatBaseCurrency"
+        :format-short-base-currency="formatShortBaseCurrency"
+        :goal-text="goalText"
+        @select="(lineId, event) => emit('select', lineId, event)"
+        @toggle="(intent) => emit('toggle', intent)"
+        @edit-goal="(line) => openGoalEditor({ line })"
+        @line-action="pickMenuAction"
+      />
+    </DefineGridLine>
 
     <DefineGroupsHeader>
       <div class="flex min-w-0 items-center gap-1">
@@ -402,7 +242,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
     <DefineGroupCheckbox v-slot="{ group, lines }">
       <Checkbox
         :model-value="stateOf({ lineIds: lines.map((line) => line.lineId) })"
-        :class="CHECKBOX_CLASS"
+        :class="GRID_CHECKBOX_CLASS"
         :disabled="!lines.length"
         :aria-label="$t('budgetPlans.groups.selectLines', { name: group.name })"
         @click="
@@ -513,75 +353,6 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
       </DesktopOnlyTooltip>
     </DefineGroupMenu>
 
-    <DefineLineRow v-slot="{ line }">
-      <div
-        :class="
-          cn(
-            GRID_ROW_CLASS,
-            'group/line border-border hover:bg-accent/40 border-t py-1 select-none',
-            selectedSet.has(line.lineId) && 'bg-accent hover:bg-accent',
-          )
-        "
-      >
-        <Checkbox
-          :model-value="selectedSet.has(line.lineId)"
-          :class="CHECKBOX_CLASS"
-          :aria-label="$t('budgetPlans.grid.selectLine', { name: line.name })"
-          @click="(event: MouseEvent) => emit('toggle', { lineId: line.lineId, range: event.shiftKey })"
-        />
-        <div class="flex min-w-0 items-center gap-2">
-          <GoalButton :line="line" />
-          <SelectTrigger :line="line">
-            <NameCell :line="line" :display="goalDisplays.get(line.lineId)" />
-          </SelectTrigger>
-        </div>
-
-        <AssignTrigger :line="line" />
-
-        <span class="text-muted-foreground text-right text-sm tabular-nums">{{
-          formatShortBaseCurrency({ amount: line.activity })
-        }}</span>
-        <span class="text-right">
-          <span :class="availableClass({ line })">{{ formatShortBaseCurrency({ amount: line.available }) }}</span>
-        </span>
-
-        <span v-if="archivedLineIds.has(line.lineId)" />
-        <LineActionsMenu v-else @pick="(action) => pickMenuAction({ line, action })" />
-      </div>
-    </DefineLineRow>
-
-    <DefineLineCard v-slot="{ line }">
-      <div
-        :class="
-          cn(
-            'group/line border-border flex items-center gap-3 border-t px-4 py-2',
-            selectedSet.has(line.lineId) && 'bg-accent',
-          )
-        "
-      >
-        <Checkbox
-          v-if="selectMode"
-          :model-value="selectedSet.has(line.lineId)"
-          :class="CHECKBOX_CLASS"
-          :aria-label="$t('budgetPlans.grid.selectLine', { name: line.name })"
-          @click="emit('toggle', { lineId: line.lineId, range: false })"
-        />
-        <SelectTrigger :line="line" :toggle="selectMode">
-          <span class="flex min-w-0 items-center gap-3">
-            <span class="min-w-0 flex-1"><LineName :line="line" /></span>
-            <span :class="cn(MOBILE_ASSIGNED_CLASS, 'text-muted-foreground text-sm')">
-              {{ formatShortBaseCurrency({ amount: line.assigned }) }}
-            </span>
-            <span :class="MOBILE_AVAILABLE_CLASS">
-              <span :class="availableClass({ line })">{{ formatShortBaseCurrency({ amount: line.available }) }}</span>
-            </span>
-          </span>
-          <BudgetLineBars :line="line" :goal="goalDisplays.get(line.lineId)" :mode="rowBars" />
-          <MobileCaption :line="line" :display="goalDisplays.get(line.lineId)" />
-        </SelectTrigger>
-      </div>
-    </DefineLineCard>
-
     <DefineArchivedTrigger>
       <Button
         v-if="archivedLines.length"
@@ -645,7 +416,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
         >
           <Checkbox
             :model-value="stateOf({ lineIds: allLineIds })"
-            :class="CHECKBOX_CLASS"
+            :class="GRID_CHECKBOX_CLASS"
             :disabled="!allLineIds.length"
             :aria-label="$t('budgetPlans.grid.selectAll')"
             @click="emit('toggleMany', allLineIds)"
@@ -686,7 +457,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
           </div>
         </div>
 
-        <LineRow v-for="line in sections.ungrouped" :key="line.lineId" :line="line" />
+        <GridLine v-for="line in sections.ungrouped" :key="line.lineId" :line="line" :mobile="false" />
 
         <template v-for="section in sections.groups" :key="section.group.id">
           <div
@@ -708,7 +479,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
           </div>
 
           <template v-if="!collapsedIds.has(section.group.id)">
-            <LineRow v-for="line in section.lines" :key="line.lineId" :line="line" />
+            <GridLine v-for="line in section.lines" :key="line.lineId" :line="line" :mobile="false" />
           </template>
         </template>
 
@@ -742,7 +513,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
           <GroupsHeader />
         </div>
 
-        <LineCard v-for="line in sections.ungrouped" :key="line.lineId" :line="line" />
+        <GridLine v-for="line in sections.ungrouped" :key="line.lineId" :line="line" :mobile="true" />
 
         <template v-for="section in sections.groups" :key="section.group.id">
           <div
@@ -768,7 +539,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
           </div>
 
           <template v-if="!collapsedIds.has(section.group.id)">
-            <LineCard v-for="line in section.lines" :key="line.lineId" :line="line" />
+            <GridLine v-for="line in section.lines" :key="line.lineId" :line="line" :mobile="true" />
           </template>
         </template>
 
