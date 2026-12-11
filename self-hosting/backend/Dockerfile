@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.10
 # 🏗️ Stage 1️⃣: Build
-FROM node:24.22.1-alpine AS build-stage
+FROM node:24.22.1-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS build-stage
 
 WORKDIR /app
 
@@ -35,7 +35,7 @@ WORKDIR /app/packages/backend
 RUN npm run build
 
 # 🚀 Stage 2️⃣: Production
-FROM node:24.22.1-alpine AS production
+FROM node:24.22.1-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS production
 
 LABEL org.opencontainers.image.source="https://github.com/man612/Kasana"
 
@@ -68,6 +68,21 @@ RUN --mount=type=bind,source=patches/dev-jest-packages,target=/app/patches/dev-j
     && node -e "require.resolve('typescript'); require.resolve('ts-node'); require.resolve('cross-env')" \
     && npm cache clean --force \
     && apk del .lajur-build-deps
+
+# Refresh only the affected installed Alpine packages; require the fixed floors.
+# npm is needed during installation, not by the final application or migrations.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
+    && for spec in busybox:1.37.0-r32 busybox-binsh:1.37.0-r32 ssl_client:1.37.0-r32 libcrypto3:3.5.10-r0 libssl3:3.5.10-r0; do \
+      pkg="${spec%%:*}"; floor="${spec#*:}"; \
+      manifest="$(apk --no-network list --installed --manifest "$pkg")" || exit 1; \
+      installed="$(printf '%s\n' "$manifest" | awk -v pkg="$pkg" '$1 == pkg && NF == 2 { version=$2; count++ } END { if (count != 1) exit 1; print version }')" \
+        || { printf 'Missing or ambiguous installed Alpine package: %s\n' "$pkg" >&2; exit 1; }; \
+      comparison="$(apk version -t "$installed" "$floor")" || exit 1; \
+      case "$comparison" in "="|">") ;; *) printf '%s: installed %s is below %s\n' "$pkg" "$installed" "$floor" >&2; exit 1 ;; esac; \
+    done \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+    && test ! -e /usr/local/lib/node_modules/npm \
+    && ! command -v npm && ! command -v npx
 
 COPY --from=build-stage --chown=nodejs:nodejs /app/tsconfig.json ./
 

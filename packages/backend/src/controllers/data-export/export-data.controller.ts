@@ -30,21 +30,34 @@ export const exportDataController = createController(
   async ({ user, body, res }) => {
     // The request stream can close as soon as its body is read. Observe
     // the response stream to detect interruption during export or delivery.
-    res.once('close', () => {
-      if (!res.writableFinished) {
+    const cancellation = new AbortController();
+    const cleanup = () => {
+      res.removeListener('close', onClose);
+      res.removeListener('finish', cleanup);
+    };
+    const onClose = () => {
+      cleanup();
+      if (!res.writableFinished && !cancellation.signal.aborted) {
+        cancellation.abort();
         logger.info(
           `Data export response aborted by client (format=${body.format}, userId=${user.id}, groupCount=${body.groups.length})`,
         );
       }
-    });
+    };
+    res.once('close', onClose);
+    res.once('finish', cleanup);
+    if (res.destroyed) onClose();
     try {
+      if (cancellation.signal.aborted) return;
       const result = await exportUserData({
         userId: user.id,
         format: body.format,
         groups: body.groups,
         dateRange: body.dateRange,
         accountIds: body.accountIds,
+        xlsxSignal: body.format === 'xlsx' ? cancellation.signal : undefined,
       });
+      if (cancellation.signal.aborted || res.destroyed) return;
 
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
@@ -53,6 +66,7 @@ export const exportDataController = createController(
       res.status(200).end(result.buffer);
       return;
     } catch (err) {
+      if (cancellation.signal.aborted && err === cancellation.signal.reason) return;
       if (err instanceof ExportTooLargeError) {
         // Surface a clean 409 with a code the frontend can show as a specific
         // copy ("your data exceeds X rows…") rather than a generic 500.
@@ -67,6 +81,9 @@ export const exportDataController = createController(
         error: err as Error,
       });
       throw err;
+    } finally {
+      // Keep observing a pending delivery until finish or close.
+      if (!res.writableEnded || res.writableFinished || res.destroyed) cleanup();
     }
   },
 );
