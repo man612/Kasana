@@ -49,6 +49,7 @@ import { useRoute, useRouter } from 'vue-router';
 import BudgetLinesGrid from './components/budget-lines-grid.vue';
 import BudgetPlanSkeleton from './components/budget-plan-skeleton.vue';
 import BudgetSidePanelSkeleton from './components/budget-side-panel-skeleton.vue';
+import BudgetOverviewStats from './components/budget-overview-stats.vue';
 import BudgetSummaryStrip from './components/budget-summary-strip.vue';
 import BudgetSidePanel from './components/budget-side-panel.vue';
 import BudgetTrialNotice from './components/budget-trial-notice.vue';
@@ -479,12 +480,7 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               )
             "
           >
-            <Button
-              variant="ghost"
-              size="sm"
-              data-budget-select-mode-cancel
-              @click="cancelSelectMode"
-            >
+            <Button variant="ghost" size="sm" data-budget-select-mode-cancel @click="cancelSelectMode">
               {{ $t('common.actions.cancel') }}
             </Button>
             <span class="text-sm font-semibold">{{ $t('budgetPlans.grid.selectedCount', selection.count.value) }}</span>
@@ -512,48 +508,13 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               :previous-period="previousPeriod"
               :zero-sum="plan?.plan.zeroSum ?? false"
             />
-            <dl
+            <BudgetOverviewStats
               v-if="overviewStats"
-              :class="
-                cn(
-                  'min-w-0',
-                  view?.pool
-                    ? 'border-border grid max-w-130 grid-cols-2 gap-x-7 gap-y-1 border-x px-5'
-                    : 'divide-border flex flex-1 divide-x',
-                )
-              "
-            >
-              <div
-                v-for="stat in overviewStats.stats"
-                :key="stat.key"
-                :class="
-                  cn('min-w-0', view?.pool ? 'flex items-baseline justify-between gap-3' : 'flex-1 px-4 first:pl-0')
-                "
-              >
-                <dt class="text-muted-foreground flex min-w-0 gap-1 text-[11px] font-medium tracking-wide uppercase">
-                  <span class="truncate">{{ $t(stat.labelKey) }}</span>
-                  <span v-if="stat.key === 'overspent'" class="shrink-0">
-                    ·
-                    {{
-                      $t('budgetPlans.tiles.overspentLines', {
-                        count: overviewStats.overspentLineCount,
-                      })
-                    }}
-                  </span>
-                </dt>
-                <dd
-                  :class="
-                    cn(
-                      'font-bold tabular-nums',
-                      view?.pool ? 'text-sm' : 'text-lg',
-                      stat.toned && amountToneClass({ amount: stat.amount }),
-                    )
-                  "
-                >
-                  {{ formatBaseCurrency(stat.amount) }}
-                </dd>
-              </div>
-            </dl>
+              :overview-stats="overviewStats"
+              :has-pool="Boolean(view?.pool)"
+              :format-base-currency="formatBaseCurrency"
+              placement="strip"
+            />
 
             <div class="ml-auto flex shrink-0 items-center gap-2">
               <OptionsMenu />
@@ -796,31 +757,11 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
                 @select-line="(lineId) => toggleLine({ lineId })"
               >
                 <template v-if="!selectedLines.length && overviewStats" #summary>
-                  <dl class="grid grid-cols-2 gap-3">
-                    <div
-                      v-for="stat in overviewStats.stats"
-                      :key="stat.key"
-                      class="border-border bg-muted/40 rounded-lg border px-3 py-2"
-                    >
-                      <dt class="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
-                        {{ $t(stat.labelKey) }}
-                      </dt>
-                      <dd
-                        :class="
-                          cn('text-lg font-bold tabular-nums', stat.toned && amountToneClass({ amount: stat.amount }))
-                        "
-                      >
-                        {{ formatBaseCurrency(stat.amount) }}
-                      </dd>
-                      <dd v-if="stat.key === 'overspent'" class="text-muted-foreground text-[11px]">
-                        {{
-                          $t('budgetPlans.tiles.overspentLines', {
-                            count: overviewStats.overspentLineCount,
-                          })
-                        }}
-                      </dd>
-                    </div>
-                  </dl>
+                  <BudgetOverviewStats
+                    :overview-stats="overviewStats"
+                    :format-base-currency="formatBaseCurrency"
+                    placement="drawer"
+                  />
                 </template>
                 <template v-if="selectedLine" #actions>
                   <AssignPopover :plan-id="planId" :period-id="view.period.id" :line="selectedLine">
