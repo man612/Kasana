@@ -140,8 +140,10 @@ describe('spending pace mounted plot', () => {
       expect(svg().attributes('role')).toBe('img');
       expect(svg().attributes('tabindex')).toBeUndefined();
       const lastMonthButton = wrapper.get('button[data-value="last"]');
+      const lastMonthElement = lastMonthButton.element;
+      if (!(lastMonthElement instanceof HTMLButtonElement)) throw new Error('Expected a native comparison button');
       expect(lastMonthButton.attributes('aria-pressed')).toBe('true');
-      expect(lastMonthButton.element.tabIndex).toBe(0);
+      expect(lastMonthElement.tabIndex).toBe(0);
       expect(lastMonthButton.text()).toBe('Last month');
       expect(
         svg()
