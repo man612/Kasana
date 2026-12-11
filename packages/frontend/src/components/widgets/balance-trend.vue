@@ -365,12 +365,7 @@ import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useHorizontalTabSwipe } from '@/composable/use-horizontal-tab-swipe';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
-import {
-  SPIKE_DEFAULTS,
-  type SpikeDetectionOptions,
-  type SpikePoint,
-  useSpikeDetection,
-} from '@/composable/charts/use-spike-detection';
+import { SPIKE_DEFAULTS, type SpikeDetectionOptions, useSpikeDetection } from '@/composable/charts/use-spike-detection';
 import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
@@ -387,7 +382,6 @@ import { useUserStore } from '@/stores/user';
 import { SORT_DIRECTIONS } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
-import * as d3 from 'd3';
 import { endOfDay, format, min, startOfDay } from 'date-fns';
 import { ChartLineIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
@@ -398,12 +392,13 @@ import { useI18n } from 'vue-i18n';
 import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
 
 import { getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
-import { layoutBalanceTrendAxes } from './balance-trend-axis-layout';
+import { type BalanceTrendPlotPointer, renderBalanceTrendDetailPlot } from './balance-trend-detail-plot';
 import {
   buildBalanceTrendSeries,
   buildMiniTrend,
   summarizeBalanceTrend,
   sampleBalanceTrendRows,
+  nearestBalanceTrendPointIndex,
   type BalanceTypeValue,
   type ChartPoint,
 } from './balance-trend-series';
@@ -715,7 +710,6 @@ const chartData = computed(() =>
   }),
 );
 const pointIndices = computed(() => new Map(chartData.value.map(({ date }, index) => [date, index])));
-const nearestPointIndex = d3.bisector<ChartPoint, number>(({ date }) => date).center;
 const miniTrend = computed(() => buildMiniTrend(chartData.value));
 const miniPointIndex = computed(
   () => pointIndices.value.get(inspectedDate.value ?? NaN) ?? Math.max(0, chartData.value.length - 1),
@@ -876,7 +870,7 @@ const inspectMini = (event: PointerEvent) => {
       if (!trend || !matrix) return;
       const target = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
       const points = chartData.value;
-      const point = points[nearestPointIndex(points, trend.x.invert(target.x))];
+      const point = points[nearestBalanceTrendPointIndex(points, trend.x.invert(target.x))];
       if (!point) return;
       const anchor = new DOMPoint(trend.x(point.date), trend.y(point.value)).matrixTransform(matrix);
       inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
@@ -1018,13 +1012,25 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleEscapeKey);
 });
 
-const getColors = () => {
-  const { grid, text, primary } = getChartColors();
-  return { grid, text, primary };
-};
-
 const formatAxisValue = (value: number, step?: number) =>
   formatAxisCurrency({ value, symbol: getCurrencySymbol(), currencyCode: baseCurrency.value?.currency?.code, step });
+
+const inspectPlotPointer = ({ event, resolvePoint }: BalanceTrendPlotPointer) => {
+  queuePointInspection({
+    event,
+    inspect: () => {
+      const point = resolvePoint();
+      if (point === null) {
+        hidePoint({ preserveSelection: true });
+        return;
+      }
+      if (!point || (tooltip.visible && inspectedDate.value === point.date)) return;
+      pointSelectedFromTable = false;
+      const anchor = showChartHover?.(point);
+      if (anchor) inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
+    },
+  });
+};
 
 const renderChart = () => {
   showChartHover = undefined;
@@ -1035,308 +1041,39 @@ const renderChart = () => {
   }
   cancelHover();
 
-  const points = chartWindow.value ?? chartData.value;
-  const visibleProjection = chartWindow.value ? null : projection.value;
-  const colors = getColors();
-  const svg = d3.select(svgRef.value);
-  svg.selectAll('*').remove();
-
-  const fromDate = chartWindow.value ? new Date(points[0]!.date) : actualDataPeriod.value.from;
-  const toDate = chartWindow.value ? new Date(points.at(-1)!.date) : chartXAxisEnd.value;
-  const { isMobile, margin, innerWidth, innerHeight, xAxisTicks, xScale, yScale, yTickStep, yTickValues } =
-    layoutBalanceTrendAxes({
-      width: containerRef.value.clientWidth,
-      height: containerRef.value.clientHeight,
+  const window = chartWindow.value;
+  const points = window ?? chartData.value;
+  const { clearHover, showHover } = renderBalanceTrendDetailPlot({
+    host: svgRef.value,
+    width: containerRef.value.clientWidth,
+    height: containerRef.value.clientHeight,
+    series: {
       points,
-      projectedPoints: visibleProjection?.points ?? [],
-      fromDate,
-      toDate,
+      projection: window ? null : projection.value,
+      spikes: spikePoints.value,
+      fromDate: window ? new Date(points[0]!.date) : actualDataPeriod.value.from,
+      toDate: window ? new Date(points.at(-1)!.date) : chartXAxisEnd.value,
+      usesLoanBalance: usesLoanBalance.value,
+    },
+    labels: {
+      locale: locale.value,
       formatAxisValue,
-    });
-  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-  const visibleSpikes = spikePoints.value.filter((point) => point.date >= +fromDate && point.date <= +toDate);
-
-  // Grid lines - exactly 5 ticks
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickValues(yTickValues)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.4);
-    });
-
-  // Create gradient for area fill
-  const defs = svg.append('defs');
-  const gradient = defs
-    .append('linearGradient')
-    .attr('id', gradientId)
-    .attr('x1', '0%')
-    .attr('y1', '0%')
-    .attr('x2', '0%')
-    .attr('y2', '100%');
-
-  gradient.append('stop').attr('offset', '0%').attr('stop-color', 'var(--primary)').attr('stop-opacity', 0.14);
-
-  gradient.append('stop').attr('offset', '100%').attr('stop-color', 'var(--primary)').attr('stop-opacity', 0);
-
-  // Area generator
-  const area = d3
-    .area<(typeof chartData.value)[0]>()
-    .x((d) => xScale(d.date))
-    .y0(innerHeight)
-    .y1((d) => yScale(d.value))
-    .curve(d3.curveMonotoneX);
-
-  // Line generator
-  const line = d3
-    .line<(typeof chartData.value)[0]>()
-    .x((d) => xScale(d.date))
-    .y((d) => yScale(d.value))
-    .curve(d3.curveMonotoneX);
-
-  // A constant balance is a line, not a large filled rectangle. Avoid
-  // implying volatility when the data has not actually moved.
-  const hasMovement = points.some((point) => point.value !== points[0]?.value);
-  if (hasMovement) {
-    g.append('path').datum(points).attr('class', 'area').attr('fill', `url(#${gradientId})`).attr('d', area);
-  }
-
-  // Draw line
-  g.append('path')
-    .datum(points)
-    .attr('class', 'line')
-    .attr('fill', 'none')
-    .attr('stroke', 'var(--primary)')
-    .attr('stroke-width', 2.5)
-    .attr('d', line);
-
-  const latestRealPoint = points.at(-1);
-  if (latestRealPoint) {
-    g.append('circle')
-      .attr('cx', xScale(latestRealPoint.date))
-      .attr('cy', yScale(latestRealPoint.value))
-      .attr('r', isMobile ? 4 : 5)
-      .attr('fill', 'var(--primary)')
-      .attr('stroke', 'var(--card)')
-      .attr('stroke-width', 2)
-      .attr('pointer-events', 'none');
-  }
-
-  // X axis with tick indicators
-  g.append('g')
-    .attr('class', 'x-axis')
-    .attr('transform', `translate(0,${innerHeight})`)
-    .call(
-      d3
-        .axisBottom(xScale)
-        .tickValues(xAxisTicks)
-        .tickSize(6)
-        .tickFormat((d) => {
-          const date = new Date(d as number);
-          return date.toLocaleDateString(locale.value, { month: 'short', day: 'numeric' });
-        }),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid).attr('stroke-opacity', 0.4);
-      axis.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.4);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', '11px').attr('dy', '1em');
-    });
-
-  // Y axis - exactly 5 ticks using same values as grid
-  g.append('g')
-    .attr('class', 'y-axis')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickValues(yTickValues)
-        .tickFormat((d) => formatAxisValue(d as number, yTickStep)),
-    )
-    .call((axis) => {
-      axis.select('.domain').remove();
-      axis.selectAll('.tick line').remove();
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', '11px').attr('dx', '-0.3em');
-    });
-
-  const hoverGuide = g.append('g').attr('pointer-events', 'none').attr('visibility', 'hidden');
-  const hoverLine = hoverGuide
-    .append('line')
-    .attr('class', 'hover-line')
-    .attr('stroke', 'var(--primary)')
-    .attr('stroke-width', 1)
-    .attr('stroke-dasharray', '4,4')
-    .attr('stroke-opacity', 0.5)
-    .attr('y1', 0)
-    .attr('y2', innerHeight);
-  const hoverDot = hoverGuide
-    .append('circle')
-    .attr('class', 'hover-dot')
-    .attr('r', 5)
-    .attr('fill', 'var(--primary)')
-    .attr('stroke', 'var(--card)')
-    .attr('stroke-width', 2);
-
-  clearChartHover = () => hoverGuide.attr('visibility', 'hidden');
-  showChartHover = (point) => {
-    const x = xScale(point.date);
-    const y = yScale(point.value);
-    hoverDot.attr('cx', x).attr('cy', y);
-    hoverLine.attr('x1', x).attr('x2', x);
-    hoverGuide.attr('visibility', 'visible');
-    const matrix = g.node()?.getScreenCTM();
-    return matrix ? new DOMPoint(x, y).matrixTransform(matrix) : null;
-  };
-  if (inspectedDate.value !== null && (pointSelectedFromTable || tooltip.visible)) {
-    const point = points.find(({ date }) => date === inspectedDate.value);
-    if (point) showChartHover(point);
-  }
-
-  const plot = g.node()!;
-  g.append('rect')
-    .attr('class', 'overlay')
-    .attr('width', innerWidth)
-    .attr('height', innerHeight)
-    .attr('fill', 'transparent')
-    .attr('cursor', 'crosshair');
-
-  g.on('pointermove pointerdown', (event: PointerEvent) => {
-    queuePointInspection({
-      event,
-      inspect: () => {
-        const [x, y] = d3.pointer(event, plot);
-        if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
-          hidePoint({ preserveSelection: true });
-          return;
-        }
-
-        const point = points[nearestPointIndex(points, xScale.invert(x))];
-        if (!point || (tooltip.visible && inspectedDate.value === point.date)) return;
-        pointSelectedFromTable = false;
-        const anchor = showChartHover?.(point);
-        if (anchor) inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
-      },
-    });
+      formatSpikeLabel: (spike) =>
+        `${t('dashboard.widgets.balanceTrend.title')}, ${formatDate(spike.date, 'PP')}, ${formatBaseCurrency(spike.deltaAbsolute)}`,
+      formatBaseCurrency,
+    },
+    colors: getChartColors(),
+    gradientId,
+    interaction: {
+      restoreDate: pointSelectedFromTable || tooltip.visible ? inspectedDate.value : null,
+      inspectPointer: inspectPlotPointer,
+      selectedSpikeDate: spikePanel.visible ? spikePanel.spikePoint?.date : undefined,
+      openSpikePanel,
+      rebindSpikeAnchor,
+    },
   });
-
-  // Spike markers — appended after overlay so they sit on top in SVG z-order
-  const markerRadius = isMobile ? 5 : 6;
-  const hitAreaRadius = markerRadius + 12;
-  const markers = g.append('g').attr('class', 'spike-markers');
-
-  // Invisible hit areas (larger click target)
-  const hitAreas = markers
-    .selectAll<SVGCircleElement, SpikePoint>('.spike-hit-area')
-    .data(visibleSpikes)
-    .join('circle')
-    .attr('class', 'spike-hit-area')
-    .attr('cx', (d) => xScale(d.date))
-    .attr('cy', (d) => yScale(d.value))
-    .attr('r', hitAreaRadius)
-    .attr('fill', 'transparent')
-    .attr('cursor', 'pointer')
-    .attr('tabindex', 0)
-    .attr('role', 'button')
-    .attr('aria-haspopup', 'dialog')
-    .attr('aria-expanded', 'false')
-    .attr(
-      'aria-label',
-      (d) =>
-        `${t('dashboard.widgets.balanceTrend.title')}, ${formatDate(d.date, 'PP')}, ${formatBaseCurrency(d.deltaAbsolute)}`,
-    )
-    .on('click', function (event: MouseEvent, spike) {
-      event.stopPropagation();
-      openSpikePanel({ marker: this, spike });
-    })
-    .on('keydown', function (event: KeyboardEvent, spike) {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      openSpikePanel({ marker: this, spike });
-    });
-  rebindSpikeAnchor(
-    hitAreas.filter((spike) => spikePanel.visible && spikePanel.spikePoint?.date === spike.date).node() ?? undefined,
-  );
-
-  // Visible markers
-  markers
-    .selectAll('.spike-dot')
-    .data(visibleSpikes)
-    .join('circle')
-    .attr('class', 'spike-dot')
-    .attr('cx', (d) => xScale(d.date))
-    .attr('cy', (d) => yScale(d.value))
-    .attr('r', markerRadius)
-    .attr('fill', (d) =>
-      d.isPositive !== usesLoanBalance.value ? 'var(--color-app-income-color)' : 'var(--color-app-expense-color)',
-    )
-    .attr('stroke', 'var(--card)')
-    .attr('stroke-width', 2)
-    .attr('cursor', 'pointer')
-    .attr('pointer-events', 'none')
-    .style('filter', 'drop-shadow(0 0 3px rgba(0,0,0,0.3))');
-
-  // Projected continuation: dashed step-line from the last real point, one hollow dot
-  // per plan date, holding the final level to the period end.
-  if (visibleProjection) {
-    const projectionGroup = g.append('g').attr('class', 'projection');
-
-    const todayTs = startOfDay(new Date()).getTime();
-    const [domainStart, domainEnd] = xScale.domain() as [number, number];
-    if (todayTs >= domainStart && todayTs < domainEnd) {
-      projectionGroup
-        .append('line')
-        .attr('x1', xScale(todayTs))
-        .attr('x2', xScale(todayTs))
-        .attr('y1', 0)
-        .attr('y2', innerHeight)
-        .attr('stroke', colors.grid)
-        .attr('stroke-opacity', 0.6)
-        .attr('stroke-dasharray', '2,3');
-    }
-
-    const projectionLine = d3
-      .line<{ date: number; value: number }>()
-      .x((d) => xScale(d.date))
-      .y((d) => yScale(d.value))
-      .curve(d3.curveStepAfter);
-
-    projectionGroup
-      .append('path')
-      .datum(visibleProjection.points)
-      .attr('fill', 'none')
-      .attr('stroke', 'var(--primary)')
-      .attr('stroke-width', 1.5)
-      .attr('stroke-opacity', 0.85)
-      .attr('stroke-dasharray', '5,4')
-      .attr('d', projectionLine);
-
-    projectionGroup
-      .selectAll('.projection-dot')
-      .data(visibleProjection.steps)
-      .join('circle')
-      .attr('class', 'projection-dot')
-      .attr('cx', (d) => xScale(d.date))
-      .attr('cy', (d) => yScale(d.value))
-      .attr('r', 3.5)
-      .attr('fill', 'var(--card)')
-      .attr('stroke', 'var(--primary)')
-      .attr('stroke-width', 1.5)
-      .append('title')
-      .text((d) =>
-        d.planLabels
-          .map((plan) => {
-            const amount =
-              plan.refDelta > 0 ? `+${formatBaseCurrency(plan.refDelta)}` : formatBaseCurrency(plan.refDelta);
-            return plan.note ? `${amount} · ${plan.note}` : amount;
-          })
-          .join('\n'),
-      );
-  }
-  hoverGuide.raise();
+  clearChartHover = clearHover;
+  showChartHover = showHover;
 };
 
 const displayBalance = computed(() =>
