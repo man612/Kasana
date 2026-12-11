@@ -59,11 +59,11 @@ const trashed = makePeriod({
 const mountTimeline = ({ periods, inactive = false }: { periods: SubscriptionPeriodModel[]; inactive?: boolean }) => {
   const i18n = createI18n({
     legacy: false,
-    locale: 'en',
+    locale: 'en-US',
     missingWarn: false,
     fallbackWarn: false,
     messages: {
-      en: {
+      'en-US': {
         planned: {
           subscriptions: { periods: { dueOn: 'Due {date}' }, progress: { paidOfTotal: '{paid}/{total} paid' } },
         },
