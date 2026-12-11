@@ -17,8 +17,6 @@ import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import PaymentMethodDialog from '@/components/fields/payment-method-dialog.vue';
 import TagSelectField from '@/components/fields/tag-select-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
-import CategorySelectField from '@/components/fields/category-select-field.vue';
-import { formatUIAmount } from '@/js/helpers';
 import { Button } from '@/components/lib/ui/button';
 import HintIcon from '@/components/common/hint-icon.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
@@ -59,7 +57,6 @@ import {
   LocateIcon,
   MapIcon,
   MapPinIcon,
-  SplitIcon,
   Trash2Icon,
   XIcon,
 } from '@lucide/vue';
@@ -128,6 +125,7 @@ import {
   isTxEditableAsManual,
   isTransactionSourceAmountDisabled,
 } from './helpers';
+import TransactionCategorySection from './components/transaction-category-section.vue';
 import TransactionModeHelp from './components/transaction-mode-help.vue';
 import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
 import { sumPaymentRows } from './utils/payment-legs';
@@ -865,7 +863,7 @@ const paymentTotalAmount = computed(() =>
   }),
 );
 const targetAmountFieldRef = ref<InstanceType<typeof FormattedAmountField> | null>(null);
-const categoryFieldRef = ref<InstanceType<typeof CategorySelectField> | null>(null);
+const categoryFieldRef = ref<InstanceType<typeof TransactionCategorySection> | null>(null);
 
 const templating = useTransactionTemplating({
   session: { form, transferDestinationType, linkedTransaction },
@@ -1771,72 +1769,29 @@ onUnmounted(() => {
             <Transition name="lajur-flow-row">
               <div v-if="!isTransferTx" class="lajur-flow-row">
                 <div>
-                  <form-row>
-                    <category-select-field
-                      ref="categoryFieldRef"
-                      v-model="form.category"
-                      :label="$t('dialogs.manageTransaction.form.categoryLabel')"
-                      :placeholder="$t('dialogs.manageTransaction.form.selectCategoryPlaceholder')"
-                      :values="effectiveFormattedCategories"
-                      :clearable="false"
-                      :unlisted-ids="unlistedCategoryIds"
-                      animate-error
-                      :error-message="categoryErrorMessage"
-                      :categories-map="isAccountSharedWithCaller ? effectiveCategoriesMap : undefined"
-                      :shared-owner-username="isAccountSharedWithCaller ? accountShare?.owner.username : undefined"
-                      label-key="name"
-                      :disabled="isFormFieldsDisabled"
-                      @update:model-value="handleCategoryPicked"
-                    >
-                      <template #field-right>
-                        <LabelPill
-                          data-test="split-toggle"
-                          variant="addon"
-                          :active="hasSplits"
-                          :disabled="isFormFieldsDisabled || isMultiAccount"
-                          :aria-label="$t('dialogs.manageTransaction.form.splitPillLabel')"
-                          :title="$t('dialogs.manageTransaction.form.splitPillLabel')"
-                          :aria-pressed="Boolean(hasSplits)"
-                          aria-haspopup="dialog"
-                          class="w-11 shrink-0 justify-center px-0"
-                          @click="isSplitDialogOpen = true"
-                        >
-                          <SplitIcon class="size-3.5 shrink-0" aria-hidden="true" />
-                        </LabelPill>
-                      </template>
-                    </category-select-field>
-
-                    <p v-if="isMultiAccount" class="text-muted-foreground mt-1 px-1 text-xs">
-                      {{ $t('dialogs.manageTransaction.form.paymentLegs.splitUnavailableHint') }}
-                    </p>
-
-                    <p v-if="templating.isCategoryDeleted.value" class="text-warning-text mt-1 px-1 text-xs">
-                      {{ $t('dialogs.manageTransaction.templates.categoryDeletedHint') }}
-                    </p>
-
-                    <Button
-                      v-if="hasSplits"
-                      type="button"
-                      variant="ghost"
-                      class="border-border bg-muted/30 hover:bg-muted/50 mt-2 h-auto w-full justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-normal transition-colors"
-                      :disabled="isFormFieldsDisabled"
-                      @click="isSplitDialogOpen = true"
-                    >
-                      <span class="flex items-center gap-1.5">
-                        <SplitIcon class="text-muted-foreground size-3.5" />
-                        <span class="font-medium">
-                          {{
-                            $t('dialogs.manageTransaction.form.splitInfo', { count: (form.splits?.length ?? 0) + 1 })
-                          }}
-                        </span>
-                      </span>
-                      <span class="text-muted-foreground flex items-center gap-1.5 tabular-nums">
-                        {{ formatUIAmount(splitsTotal, { currency: currencyCode }) }}
-                        <span aria-hidden="true">·</span>
-                        {{ $t('dialogs.manageTransaction.form.editSplit') }}
-                      </span>
-                    </Button>
-                  </form-row>
+                  <TransactionCategorySection
+                    ref="categoryFieldRef"
+                    :category="form.category"
+                    :categories="effectiveFormattedCategories"
+                    :unlisted-category-ids="unlistedCategoryIds"
+                    :category-error-message="categoryErrorMessage"
+                    :categories-map="isAccountSharedWithCaller ? effectiveCategoriesMap : undefined"
+                    :shared-owner-username="isAccountSharedWithCaller ? accountShare?.owner.username : undefined"
+                    :is-form-fields-disabled="isFormFieldsDisabled"
+                    :has-splits="Boolean(hasSplits)"
+                    :is-multi-account="isMultiAccount"
+                    :is-category-deleted="templating.isCategoryDeleted.value"
+                    :split-count="(form.splits?.length ?? 0) + 1"
+                    :splits-total="splitsTotal"
+                    :currency-code="currencyCode"
+                    @pick-category="
+                      (category) => {
+                        form.category = category;
+                        handleCategoryPicked(category);
+                      }
+                    "
+                    @open-split="isSplitDialogOpen = true"
+                  />
                 </div>
               </div>
             </Transition>
