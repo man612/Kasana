@@ -1,16 +1,13 @@
 <script lang="ts" setup>
 import CurrencyChip from '@/components/common/currency-chip.vue';
 import { loadTransactionById } from '@/api/transactions';
-import { OUT_OF_WALLET_ACCOUNT_MOCK } from '@/common/const';
 import type { FormattedCategory } from '@/common/types';
 import { isMacPlatform } from '@/common/utils/platform';
-import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import { captureException } from '@/lib/sentry';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
 import TransactionTimeLabel from './components/transaction-time-label.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import OptionalRemoveButton from './components/optional-remove-button.vue';
-import CategorySelectField from '@/components/fields/category-select-field.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
 import PayeeSelectField from '@/components/fields/payee-select-field.vue';
 import DateField from '@/components/fields/date-field.vue';
@@ -20,6 +17,8 @@ import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import PaymentMethodDialog from '@/components/fields/payment-method-dialog.vue';
 import TagSelectField from '@/components/fields/tag-select-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
+import CategorySelectField from '@/components/fields/category-select-field.vue';
+import { formatUIAmount } from '@/js/helpers';
 import { Button } from '@/components/lib/ui/button';
 import HintIcon from '@/components/common/hint-icon.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
@@ -30,7 +29,6 @@ import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useCurrencyName, useFormatCurrency } from '@/composable/formatters';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
-import { formatUIAmount } from '@/js/helpers';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useAccountsStore } from '@/stores/accounts';
@@ -39,7 +37,6 @@ import { useCurrenciesStore } from '@/stores/currencies';
 import { useTagsStore } from '@/stores/tags';
 import { useUserStore } from '@/stores/user';
 import {
-  isDedicatedFlowAccountCategory,
   isTwoLegTransfer,
   ACCOUNT_CATEGORIES,
   ACCOUNT_TYPES,
@@ -47,7 +44,6 @@ import {
   TRANSACTION_TYPES,
   type AccountModel,
   type CurrencyModel,
-  type TransactionLocation,
   type TransactionModel,
 } from '@bt/shared/types';
 import { createReusableTemplate, useEventListener } from '@vueuse/core';
@@ -69,7 +65,7 @@ import {
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { DialogTitle } from 'reka-ui';
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
@@ -95,7 +91,6 @@ import TemplatesDrawer from './components/templates/templates-drawer.vue';
 import TemplatesPanel from './components/templates/templates-panel.vue';
 import { openCreateTransactionDialog } from '@/composable/global-state/create-transaction-dialog';
 import { useAccountAccess } from '@/composable/use-account-access';
-import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
 import { useAccountCategories } from '@/composable/data-queries/categories';
 import { usePortfolios } from '@/composable/data-queries/portfolios';
 
@@ -109,6 +104,10 @@ import {
 import type { TransferDestinationType } from './composables/transfer-form';
 import { useCreateCategoryReconciliation } from './composables/use-create-category-reconciliation';
 import { useDefaultPaymentType } from './composables/use-default-payment-type';
+import { useTransactionAutoDefaults } from './composables/use-transaction-auto-defaults';
+import { useTransactionPlanning } from './composables/use-transaction-planning';
+import { useTransactionTransferTransitions } from './composables/use-transaction-transfer-transitions';
+import { useTransactionFormHydration } from './composables/use-transaction-form-hydration';
 import { useTransactionValidation } from './composables/use-transaction-validation';
 import { useTransferLoanPayment } from './composables/use-transfer-loan-payment';
 import { useTransactionDetails } from './composables/use-transaction-details';
@@ -123,9 +122,8 @@ import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
 import { useTransactionDraftState } from './composables/use-transaction-draft-state';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
-import { captureHydratedTransferPair, type HydratedTransferPair } from './utils/prepare-transfer-metadata-update';
+import type { HydratedTransferPair } from './utils/prepare-transfer-metadata-update';
 import { useTransactionTemplating } from './composables/use-transaction-templating';
-import { useAutoTagApply } from '@/composable/use-auto-tag-apply';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 
 import {
@@ -133,10 +131,8 @@ import {
   hasMissingRequiredTransactionFields,
   getUnlistedCategoryIds,
   isPaymentTransaction,
-  isConnectedAccount,
   isTxEditableAsManual,
   isTransactionSourceAmountDisabled,
-  prepopulateForm,
 } from './helpers';
 import TransactionModeHelp from './components/transaction-mode-help.vue';
 import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
@@ -266,67 +262,12 @@ watch(
   },
 );
 
-// PayeeField → category auto-fill (one-shot) + tag auto-apply.
-// The form is unaware whether the category was set by the user or by Payee
-// auto-fill; mark `categoryUserTouched` whenever the user opens the picker so
-// later Payee selections respect their intent. The Payee's explicit default
-// wins; the top (most-used) category is a fallback so users who never set
-// defaults still get a useful suggestion.
-//
-// Tags use a different model — see `useAutoTagApply`. In edit mode its
-// trackers start empty, so the row's saved tags count as manual: a payee or
-// category change only adds, never removes. Prepopulation sets `payeeId` and
-// `category` without going through the clear path, consistent with that.
-const formTagIds = computed({
-  get: () => form.value.tagIds ?? [],
-  set: (value: string[]) => {
-    form.value.tagIds = value;
-  },
-});
-const { apply: applyAutoTags, reset: resetAutoTagTracking } = useAutoTagApply({
-  tagIds: formTagIds,
-  sources: {
-    payee: () => form.value.payeeId,
-    category: () => form.value.category?.id,
-  },
-  // Transfers carry no category.
-  suspended: { category: () => form.value.type === FORM_TYPES.transfer },
-});
-const applyCategoryTags = ({ category }: { category: FormattedCategory | null }) => {
-  if (!category) return;
-  applyAutoTags({ source: 'category', autoTagIds: category.defaultTagIds });
-};
-const handlePayeeSelected = ({
-  defaultCategoryId,
-  topCategoryId,
-  defaultTagIds,
-  defaultLocation,
-}: {
-  payeeId: string;
-  defaultCategoryId: string | null;
-  topCategoryId: string | null;
-  defaultTagIds: string[];
-  defaultLocation: TransactionLocation | null;
-}) => {
-  applyAutoTags({ source: 'payee', autoTagIds: defaultTagIds });
-
-  if (defaultLocation && !isLocationFilled.value) {
-    form.value.latitude = defaultLocation.latitude;
-    form.value.longitude = defaultLocation.longitude;
-  }
-
-  if (form.value.categoryUserTouched) return;
-  const targetId = defaultCategoryId ?? topCategoryId;
-  if (!targetId) return;
-  const match = findFormattedCategoryById(effectiveFormattedCategories.value, targetId);
-  if (!match) return;
-  form.value.category = match;
-  applyCategoryTags({ category: match });
-};
-const handleCategoryPicked = (category: FormattedCategory | null) => {
-  form.value.categoryUserTouched = true;
-  applyCategoryTags({ category });
-};
+const { applyCategoryTags, handlePayeeSelected, handleCategoryPicked, resetAutoTagTracking } =
+  useTransactionAutoDefaults({
+    form,
+    isLocationFilled: () => isLocationFilled.value,
+    getEffectiveCategories: () => effectiveFormattedCategories.value,
+  });
 
 const transferDestinationType = ref<TransferDestinationType>('account');
 
@@ -413,6 +354,7 @@ watch(
 const pendingAttachments = ref<File[]>(props.initialAttachments);
 
 const isCreateMoreAvailable = computed(() => isFormCreation.value && props.createMore !== undefined);
+
 let shouldKeepOpen = false;
 let isHandedOffToNextEntry = false;
 const hasPersisted = ref(false);
@@ -617,124 +559,32 @@ const isAmountFieldDisabled = computed(() =>
   }),
 );
 
-// Only the bank sync confirms a plan on a connected account, so edit mode keeps the
-// toggle interactive solely for manual-account plans: turning it off books the money
-// for real on save. Plans on accounts shared *with* the caller belong to the owner only.
-const isSavedManualPlanTogglable = computed(
-  () =>
-    !isFormCreation.value &&
-    Boolean(transaction.value?.isPlanned) &&
-    transaction.value?.accountType === ACCOUNT_TYPES.system &&
-    !isAccountSharedWithCaller.value,
-);
-
-// Loan and vehicle balances are recomputed by replaying transactions, and plans on
-// accounts shared *with* the caller belong to the owner only.
-const isPlannedToggleVisible = computed(() => {
-  if (!isFormCreation.value) return isSavedManualPlanTogglable.value;
-  if (isTransferTx.value) return false;
-  if (isAccountSharedWithCaller.value) return false;
-  // The toggle is what unlocks bank-connected accounts in the picker, so an empty picker
-  // must not hide it. Only a user with no accounts at all has nothing to plan against.
-  if (!allAccounts.value?.length) return false;
-  const account = resolvedAccount.value;
-  if (!account) return true;
-  return !isDedicatedFlowAccountCategory(account.accountCategory);
+const {
+  isPlannedToggleVisible,
+  isPlannedBadgeVisible,
+  nonTransferSourceAccounts,
+  hasConnectedAccountsToOffer,
+  plannedTooltipOverride,
+  usesLiveTransactionTime,
+  isPastDateRequired,
+  setPlannedMode,
+  onDateUpdate,
+} = useTransactionPlanning({
+  form,
+  transaction,
+  isFormCreation,
+  isTransferTx,
+  isAccountSharedWithCaller,
+  allAccounts,
+  resolvedAccount,
+  plannedTargetableAccountsActiveFirst,
+  txTargetableSourceAccountsActiveFirst,
+  hasPrefilledTime: () => !!props.prefill?.time,
+  isMobileView,
+  t,
+  addInfoNotification,
+  touchField: (field) => touchField(field),
 });
-
-const isPlannedBadgeVisible = computed(
-  () => !isFormCreation.value && Boolean(form.value.isPlanned) && !isSavedManualPlanTogglable.value,
-);
-
-// Real transactions on a bank-connected account come from the sync, so the account picker
-// only offers those once the row is a plan.
-const isSelectedAccountConnected = computed(() => {
-  const account = resolvedAccount.value;
-  if (!account) return false;
-  return isConnectedAccount({ account });
-});
-
-const nonTransferSourceAccounts = computed(() =>
-  form.value.isPlanned ? plannedTargetableAccountsActiveFirst.value : txTargetableSourceAccountsActiveFirst.value,
-);
-
-const hasConnectedAccountsToOffer = computed(() =>
-  plannedTargetableAccountsActiveFirst.value.some((account) => account.type !== ACCOUNT_TYPES.system),
-);
-
-// Turning the mode off strands both fields it had unlocked, so the tooltip warns before
-// the click rather than explaining the empty account afterwards. In edit mode the toggle
-// means "the money actually moved", which deserves its own wording.
-const plannedTooltipOverride = computed(() => {
-  if (!isFormCreation.value) return t('dialogs.manageTransaction.form.plannedConfirmTooltip');
-  return isSelectedAccountConnected.value
-    ? t('dialogs.manageTransaction.form.plannedConnectedAccountTooltip')
-    : undefined;
-});
-
-watch(isPlannedToggleVisible, (isVisible) => {
-  // Edit mode: visibility only shifts while shared-account access resolves; the saved
-  // flag must survive that, so only creation-mode account switches reset it.
-  if (!isFormCreation.value) return;
-  if (isVisible || !form.value.isPlanned) return;
-  form.value.isPlanned = false;
-  addInfoNotification(t('dialogs.manageTransaction.form.plannedUnavailableNotification'));
-});
-
-// In edit mode `isPlanned` mirrors the saved row, so nothing here may touch it. The accounts
-// store resolves the account after mount, and stamping the flag on an already-saved
-// bank-synced row makes the update fail.
-watch(isSelectedAccountConnected, (isConnected) => {
-  if (!isFormCreation.value) return;
-  if (!isConnected || !isPlannedToggleVisible.value) return;
-  form.value.isPlanned = true;
-});
-
-// A future date is legitimate on a planned row, and plain rows in the wild already carry
-// them, so only a date the user edits after unchecking gets validated.
-const isDateUserTouched = ref(false);
-const wasPlannedUnchecked = ref(false);
-const usesLiveTransactionTime = computed(
-  () => isFormCreation.value && !form.value.isPlanned && !isDateUserTouched.value && !props.prefill?.time,
-);
-
-// Turning the mode off (or losing it to a type switch) strands the two things it had
-// unlocked: a connected account the picker no longer offers, and a future date. Clear both
-// so the user re-picks deliberately instead of submitting a shape the backend rejects.
-watch(
-  () => form.value.isPlanned,
-  (isPlanned, wasPlanned) => {
-    if (isPlanned) return;
-    if (wasPlanned) wasPlannedUnchecked.value = true;
-
-    if (isSelectedAccountConnected.value) {
-      form.value.account = null;
-    }
-
-    if (form.value.time && form.value.time.getTime() > Date.now()) {
-      form.value.time = new Date();
-    }
-  },
-);
-
-// Keep planned-mode changes out of the numeric field's focus path. Turning a
-// schedule off must never open the Android keyboard unexpectedly.
-const setPlannedMode = (value: boolean) => {
-  if (value && usesLiveTransactionTime.value) form.value.time = new Date();
-  form.value.isPlanned = value;
-  if (!value && isMobileView.value) {
-    void nextTick().then(() => {
-      requestAnimationFrame(() => {
-        const focused = document.activeElement;
-        if (focused instanceof HTMLInputElement && focused.inputMode === 'decimal') focused.blur();
-      });
-    });
-  }
-};
-
-const isPastDateRequired = computed(
-  () => wasPlannedUnchecked.value && isDateUserTouched.value && !form.value.isPlanned,
-);
 
 const isCurrenciesDifferent = computed(() => {
   if (!form.value.account || !form.value.toAccount) return false;
@@ -761,89 +611,17 @@ const {
   isCurrenciesDifferent,
 });
 
-watch(transferDestinationType, (type, prev) => {
-  if (type === 'portfolio') {
-    form.value.toAccount = null;
-    return;
-  }
-  // Auto-pick first loan on switch to 'loan' unless already selected (edit prepop runs first).
-  // Clear toAccount on exit so a loan selection doesn't leak into the account picker.
-  form.value.toPortfolio = null;
-  form.value.portfolioCashAlreadyReflected = false;
-  if (type === 'loan' && prev !== 'loan') {
-    if (form.value.toAccount?.accountCategory !== ACCOUNT_CATEGORIES.loan) {
-      form.value.toAccount = loanDestinationAccounts.value[0] ?? null;
-    }
-  } else if (prev === 'loan' && type !== 'loan') {
-    form.value.toAccount = null;
-  }
+useTransactionTransferTransitions({
+  form,
+  transaction,
+  oppositeTransaction,
+  linkedTransaction,
+  accountsRecord,
+  transferDestinationType,
+  loanDestinationAccounts,
+  currentTxType,
+  isTransferTx,
 });
-
-watch(
-  () => [currentTxType.value, linkedTransaction.value],
-  ([txType, isLinked], [prevTxType]) => {
-    if (txType !== FORM_TYPES.transfer) {
-      transferDestinationType.value = 'account';
-      form.value.toPortfolio = null;
-      form.value.portfolioCashAlreadyReflected = false;
-    }
-    if (transaction.value) {
-      // If it's a transaction coming from props it means user currectly edits the form.
-      // When switching between transfer type and others we need to keep consistent fields
-      // fulfillment
-      const { amount, transactionType, accountId, transferNature } = transaction.value;
-
-      if (isLinked) {
-        form.value.amount = amount;
-        form.value.account = accountsRecord.value[accountId] ?? null;
-      } else if (txType === FORM_TYPES.transfer) {
-        if (transactionType === TRANSACTION_TYPES.income) {
-          form.value.targetAmount = amount;
-          form.value.amount = null;
-
-          form.value.toAccount = accountsRecord.value[accountId] ?? null;
-          form.value.account = null;
-
-          if (transferNature === TRANSACTION_TRANSFER_NATURE.transfer_out_wallet) {
-            form.value.account = OUT_OF_WALLET_ACCOUNT_MOCK;
-          } else if (oppositeTransaction.value) {
-            // Restore the source (expense) side from the opposite transaction so the
-            // form keeps the previously known source values (e.g. when re-entering
-            // transfer mode after toggling income → transfer for an external income tx).
-            form.value.amount = oppositeTransaction.value.amount;
-            form.value.account = accountsRecord.value[oppositeTransaction.value.accountId] ?? null;
-          }
-        }
-      } else if (prevTxType === FORM_TYPES.transfer) {
-        if (transactionType === TRANSACTION_TYPES.income) {
-          form.value.amount = amount;
-          form.value.targetAmount = null;
-
-          form.value.account = accountsRecord.value[accountId] ?? null;
-          form.value.toAccount = null;
-        }
-      }
-    }
-  },
-);
-
-// In transfer mode, when source and destination accounts share the same currency,
-// mirror the missing side from the populated one. Covers the income → transfer
-// edit flow where `amount` starts empty after the user picks a source account.
-watch(
-  () => [form.value.account?.currencyCode, form.value.toAccount?.currencyCode] as const,
-  ([fromCurrency, toCurrency]) => {
-    if (!isTransferTx.value) return;
-    if (!fromCurrency || !toCurrency) return;
-    if (fromCurrency !== toCurrency) return;
-
-    if (form.value.amount == null && form.value.targetAmount != null) {
-      form.value.amount = form.value.targetAmount;
-    } else if (form.value.targetAmount == null && form.value.amount != null) {
-      form.value.targetAmount = form.value.amount;
-    }
-  },
-);
 
 const {
   isFormValid,
@@ -887,13 +665,6 @@ const currencyOptionLabel = (item: CurrencyModel) =>
 
 const { isOriginalAmountSuggestVisible, suggestedOriginalAmount, applySuggestedOriginalAmount } =
   useOriginalAmountSuggestion({ form, isFormFieldsDisabled });
-
-const onDateUpdate = (value: Date) => {
-  isDateUserTouched.value = true;
-  if (value.getTime() === form.value.time?.getTime()) return;
-  form.value.time = value;
-  touchField('form.time');
-};
 
 // Rates load async – fill the loan target once they arrive, but only if still empty so a manual entry isn't clobbered.
 watch(exchangeRates, () => {
@@ -1096,57 +867,29 @@ const {
   addSuccessNotification,
 });
 
-// Hydrate the transaction and its saved refund links together. The draft takes its
-// baseline when prepopulation completes, so neither request may finish the draft alone.
-const { resolveDefaultAccount } = useAccountDropdownPrefs();
-const prepopulateIfReady = () => {
-  if (hasPrepopulated.value) return;
-  // Wait for the first accounts fetch: the query serves `placeholderData: []` until then, and
-  // latching on that empty list leaves the account permanently unresolved.
-  if (!isAccountsFetched.value || !isInitialRefundsDataLoaded.value) return;
-  if (!transaction.value) {
-    const accounts = txTargetableSourceAccountsActiveFirst.value;
-    // On an account page the open account wins over the favorite one.
-    const pageAccount =
-      route.name === ROUTES_NAMES.account ? accounts.find((account) => account.id === route.params.id) : undefined;
-    form.value.account = pageAccount ?? resolveDefaultAccount({ accounts });
-    Object.assign(form.value, initialPrefill);
-    form.value.paymentType =
-      initialPrefill?.paymentType ??
-      resolveAccountPaymentType({ account: form.value.account, fallback: defaultPaymentType.value });
-    form.value.paymentTypeUserTouched = !!initialPrefill?.paymentType;
-    // Keeps the payee auto-fill from replacing a prefilled category.
-    form.value.categoryUserTouched = !!initialPrefill?.category;
-    // A prefilled category arrives with the tag list its source already settled on.
-    if (!initialPrefill?.category) applyCategoryTags({ category: form.value.category });
-  } else {
-    if (!isCategoriesReady.value) return;
-    const data = prepopulateForm({
-      transaction: transaction.value,
-      oppositeTransaction: oppositeTransaction.value,
-      accounts: accountsRecord.value,
-      categories: effectiveCategoriesMap.value,
-      formattedCategories: effectiveFormattedCategories.value,
-      systemCurrencies: systemCurrencies.value,
-    });
-    if (data) {
-      form.value = { ...data, ...initialRefundsFormSlice.value };
-      hydratedTransferPair = captureHydratedTransferPair({
-        transaction: transaction.value,
-        oppositeTransaction: oppositeTransaction.value,
-        form: form.value,
-      });
-    }
-  }
-  // A loan destination switches the picker to the Loan pill so it matches the account.
-  if (form.value.toAccount?.accountCategory === ACCOUNT_CATEGORIES.loan) {
-    transferDestinationType.value = 'loan';
-  }
-  hasPrepopulated.value = true;
-};
-
-onMounted(prepopulateIfReady);
-watch([isCategoriesReady, isAccountsFetched, isInitialRefundsDataLoaded], prepopulateIfReady);
+useTransactionFormHydration({
+  form,
+  transaction,
+  oppositeTransaction,
+  hasPrepopulated,
+  isAccountsFetched,
+  isInitialRefundsDataLoaded,
+  isCategoriesReady,
+  txTargetableSourceAccountsActiveFirst,
+  route,
+  initialPrefill,
+  defaultPaymentType,
+  applyCategoryTags,
+  accountsRecord,
+  effectiveCategoriesMap,
+  effectiveFormattedCategories,
+  systemCurrencies,
+  initialRefundsFormSlice,
+  transferDestinationType,
+  onHydratedTransferPair: (pair) => {
+    hydratedTransferPair = pair;
+  },
+});
 
 const amountFieldRef = ref<InstanceType<typeof FormattedAmountField> | null>(null);
 const paymentLegsFieldRef = ref<InstanceType<typeof PaymentLegsField> | null>(null);
