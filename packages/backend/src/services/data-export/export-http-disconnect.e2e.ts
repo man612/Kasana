@@ -7,7 +7,7 @@ import express from 'express';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, createConnection } from 'node:net';
 import type { PassThrough } from 'node:stream';
 
 import * as tableBuilder from './build-export-tables.service';
@@ -80,6 +80,7 @@ async function fixtureServer() {
     });
   return {
     send,
+    connect: () => createConnection({ host: '127.0.0.1', port }),
     closed,
     handled,
     state: () => ({ response, ends: endCalls?.() ?? 0, jsons: jsonCalls?.() ?? 0, handlerError }),
@@ -94,13 +95,13 @@ async function fixtureServer() {
 }
 
 // Bounded waits ensure a broken cancellation path fails instead of hanging the suite.
-async function bounded<T>(promise: Promise<T>): Promise<T> {
+async function bounded<T>(promise: Promise<T>, phase = 'response'): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       promise,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('export fixture timed out')), 5000);
+        timer = setTimeout(() => reject(new Error(`export fixture timed out: ${phase}`)), 5000);
       }),
     ]);
   } finally {
@@ -136,25 +137,27 @@ describe('XLSX HTTP disconnect boundary', () => {
       }
       await originalDrain.apply(this, args);
     });
-    const client = fixture.send();
+    // MSW intercepts node:http in the canonical E2E setup. Use a real loopback
+    // socket so destroy() closes the connection that Express actually accepted.
+    const client = fixture.connect();
     let receivedResponse = false;
-    client.on('response', (res) => {
+    client.on('data', () => {
       receivedResponse = true;
-      res.resume();
     });
     client.on('error', () => undefined);
-    const clientClosed = once(client, 'close');
-    // once() rejects on the expected socket error; observe it immediately.
-    void clientClosed.catch(() => undefined);
-    client.end(payload);
     try {
-      await bounded(entered.promise);
+      await bounded(once(client, 'connect'), 'TCP connect');
+      client.write(
+        'POST /export HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Type: application/json\r\n' +
+          `Content-Length: ${Buffer.byteLength(payload)}\r\n\r\n${payload}`,
+      );
+      await bounded(entered.promise, 'writer reached first data row');
       client.destroy();
-      await bounded(fixture.closed.promise);
+      await bounded(fixture.closed.promise, 'Express response closed');
       // The actual response close must already have reached the writer's signal.
       expect(drain.mock.calls[1]?.[1]?.aborted).toBe(true);
       release.resolve();
-      await bounded(fixture.handled.promise);
+      await bounded(fixture.handled.promise, 'export handler settled');
       expect(calls).toBe(2);
       expect(abort).toHaveBeenCalled();
       expect(outputStream?.destroyed).toBe(true);
