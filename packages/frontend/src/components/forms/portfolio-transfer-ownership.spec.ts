@@ -1,0 +1,415 @@
+import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
+import AccountSelectField from '@/components/fields/account-select-field.vue';
+import DateField from '@/components/fields/date-field.vue';
+import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
+import TextareaField from '@/components/fields/textarea-field.vue';
+import {
+  ACCOUNT_CATEGORIES,
+  ACCOUNT_STATUSES,
+  ACCOUNT_TYPES,
+  NONEXISTENT_ID,
+  PAYMENT_TYPES,
+  PORTFOLIO_TYPE,
+  TRANSACTION_TRANSFER_NATURE,
+  TRANSACTION_TYPES,
+  type AccountModel,
+  type PortfolioModel,
+  type RecordId,
+  type TransactionModel,
+  type UserCurrencyModel,
+} from '@bt/shared/types';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { createI18n } from 'vue-i18n';
+
+import PortfolioTransferForm from './portfolio-transfer-form.vue';
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  deposit: vi.fn(),
+  withdrawal: vi.fn(),
+  link: vi.fn(),
+  format: vi.fn(),
+  notify: vi.fn(),
+  refetch: vi.fn(),
+}));
+const at = new Date('2026-01-02T00:15:00.000Z');
+const noLogo = { logoDomain: null, logoInitials: null, logoColor: null, logoIcon: null, logoImageId: null };
+const bank: AccountModel = {
+  ...noLogo,
+  id: '00000000-0000-4000-8000-000000000011' as RecordId,
+  name: 'Synthetic EUR bank',
+  currencyCode: 'EUR',
+  userId: 1,
+  type: ACCOUNT_TYPES.system,
+  initialBalance: 0,
+  refInitialBalance: 0,
+  currentBalance: 0,
+  refCurrentBalance: 0,
+  creditLimit: 0,
+  refCreditLimit: 0,
+  accountCategory: ACCOUNT_CATEGORIES.general,
+  defaultPaymentType: null,
+  status: ACCOUNT_STATUSES.active,
+  excludeFromStats: false,
+};
+const model = (currencyCode: string): UserCurrencyModel => ({
+  id: NONEXISTENT_ID,
+  userId: 1,
+  currencyCode,
+  exchangeRate: 1,
+  liveRateUpdate: false,
+  isDefaultCurrency: currencyCode === 'IDR',
+  currency: { code: currencyCode, currency: currencyCode, digits: 2, number: 0, isDisabled: false },
+});
+const idr = model('IDR');
+const eur = model('EUR');
+const usd = model('USD');
+const source: PortfolioModel = {
+  ...noLogo,
+  id: '00000000-0000-4000-8000-000000000021',
+  name: 'Synthetic origin portfolio',
+  userId: 1,
+  portfolioType: PORTFOLIO_TYPE.investment,
+  description: null,
+  displayCurrencyCode: 'IDR',
+  isEnabled: true,
+  createdAt: at,
+  updatedAt: at,
+  deletedAt: null,
+};
+const destination: PortfolioModel = {
+  ...source,
+  id: '00000000-0000-4000-8000-000000000022',
+  name: 'Synthetic destination portfolio',
+};
+const txId = '00000000-0000-4000-8000-000000000091' as RecordId;
+const amount = 1234.56;
+
+vi.mock('pinia', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('pinia')>()),
+  storeToRefs: (store: Record<string, unknown>) => store,
+}));
+vi.mock('@/stores/accounts', async () => {
+  const { ref } = await import('vue');
+  return {
+    useAccountsStore: () => ({
+      txTargetableSourceAccountsActiveFirst: ref([bank]),
+      accountsRecord: ref({ [bank.id]: bank }),
+      refetchAccounts: mocks.refetch,
+    }),
+  };
+});
+vi.mock('@/stores/currencies', async () => {
+  const { ref } = await import('vue');
+  return { useCurrenciesStore: () => ({ baseCurrency: ref(idr), currencies: ref([idr, eur, usd]) }) };
+});
+vi.mock('@/composable/data-queries/portfolios', async () => {
+  const { ref } = await import('vue');
+  return { usePortfolios: () => ({ data: ref([source, destination]) }) };
+});
+vi.mock('@/composable/data-queries/use-portfolio-currency-sorting', async () => {
+  const { ref } = await import('vue');
+  return {
+    usePortfolioCurrencySorting: () => ({
+      balancesByCurrency: ref(new Map([['USD', 100]])),
+      sortedCurrencies: ref([idr, eur, usd]),
+      currencyLabel: (currency: UserCurrencyModel) => currency.currencyCode,
+    }),
+  };
+});
+vi.mock('@/composable/data-queries/portfolio-transfers', async () => {
+  const { ref } = await import('vue');
+  const mutation = (mutateAsync: typeof mocks.create) => () => ({ mutateAsync, isPending: ref(false) });
+  return {
+    useCreatePortfolioTransfer: mutation(mocks.create),
+    useAccountToPortfolioTransfer: mutation(mocks.deposit),
+    usePortfolioToAccountTransfer: mutation(mocks.withdrawal),
+    useLinkTransactionToPortfolio: mutation(mocks.link),
+  };
+});
+vi.mock('@/components/notification-center', () => ({
+  NotificationType: { success: 'success', error: 'error' },
+  useNotificationCenter: () => ({ addNotification: mocks.notify }),
+}));
+vi.mock('@/js/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/js/helpers')>()),
+  formatUIAmount: mocks.format,
+}));
+
+const mutations = [mocks.create, mocks.deposit, mocks.withdrawal, mocks.link];
+const cleanup: Array<() => void> = [];
+afterEach(() => cleanup.splice(0).forEach((dispose) => dispose()));
+beforeEach(() => {
+  vi.resetAllMocks();
+  for (const mutation of mutations) mutation.mockResolvedValue(undefined);
+  mocks.format.mockImplementation((value: number, { currency }: { currency: string }) => `${currency}:${value}`);
+});
+
+const fixture = (context: 'portfolio' | 'account') => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const wrapper = mount(PortfolioTransferForm, {
+    attachTo: host,
+    props: { context, initialPortfolio: source, initialAccount: bank, formId: 'synthetic-transfer-form' },
+    global: {
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'en',
+          missingWarn: false,
+          fallbackWarn: false,
+          messages: {
+            en: {
+              forms: {
+                portfolioTransfer: {
+                  linkedTransactionLabel: 'Linked account',
+                  confirmDialog: {
+                    title: 'Synthetic transfer preview',
+                    description: '{action}: {amount} from {from} to {to}',
+                    actionTransfer: 'Transfer',
+                    actionDeposit: 'Deposit',
+                    actionWithdrawal: 'Withdrawal',
+                    cancelButton: 'Cancel preview',
+                    confirmButton: 'Confirm preview',
+                  },
+                },
+              },
+            },
+          },
+        }),
+      ],
+      stubs: {
+        AccountSelectField: true,
+        SelectField: true,
+        FormattedAmountField: true,
+        DateField: true,
+        TextareaField: true,
+        PickTransactionDialog: true,
+        TransactionRecord: true,
+      },
+    },
+  });
+  cleanup.push(() => {
+    wrapper.unmount();
+    host.remove();
+  });
+  const select = (suffix: string) =>
+    wrapper.findAllComponents({ name: 'SelectField' }).find((field) => field.props('label')?.endsWith(`.${suffix}`))!;
+  const submit = async () => {
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+  };
+  return { wrapper, select, submit };
+};
+
+const dialog = () => document.querySelector('[role="alertdialog"][data-state="open"]');
+const dialogClick = (label: string) => {
+  const button = Array.from(dialog()?.querySelectorAll('button') ?? []).find((b) => b.textContent?.trim() === label);
+  expect(button).toBeDefined();
+  button!.click();
+};
+
+const transaction = (direction: TRANSACTION_TYPES, accountId: RecordId): TransactionModel => ({
+  id: txId,
+  accountId,
+  amount,
+  currencyCode: 'USD',
+  refAmount: amount,
+  note: '',
+  externalUrl: null,
+  externalReference: null,
+  location: null,
+  time: at,
+  userId: 1,
+  creatorSnapshot: null,
+  transactionType: direction,
+  paymentType: PAYMENT_TYPES.bankTransfer,
+  categoryId: NONEXISTENT_ID,
+  accountType: bank.type,
+  refCurrencyCode: 'USD',
+  transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+  transferId: NONEXISTENT_ID,
+  originalId: '',
+  externalData: {},
+  commissionRate: 0,
+  refCommissionRate: 0,
+  cashbackAmount: 0,
+  originalAmount: null,
+  originalCurrencyCode: null,
+  refundLinked: false,
+  isPlanned: false,
+  createdAt: at,
+  updatedAt: at,
+});
+
+describe('portfolio transfer endpoint and confirmation contracts', () => {
+  it.each([
+    {
+      context: 'portfolio',
+      kind: 'portfolio-to-portfolio',
+      action: 'Transfer',
+      from: source,
+      to: destination,
+      currency: 'USD',
+    },
+    {
+      context: 'portfolio',
+      kind: 'portfolio-to-account',
+      action: 'Withdrawal',
+      from: source,
+      to: bank,
+      currency: 'USD',
+    },
+    {
+      context: 'account',
+      kind: 'account-to-portfolio',
+      action: 'Deposit',
+      from: bank,
+      to: destination,
+      currency: 'EUR',
+    },
+  ] as const)('$kind keeps paired roles and a no-write preview before exact acceptance', async (row) => {
+    const { wrapper, select, submit } = fixture(row.context);
+    expect(wrapper.get('form').attributes('id')).toBe('synthetic-transfer-form');
+
+    const typeField = select('transferTypeLabel');
+    expect(typeField.props('values').map((option: { value: string }) => option.value)).toEqual(
+      row.context === 'portfolio' ? ['portfolio-to-portfolio', 'portfolio-to-account'] : ['account-to-portfolio'],
+    );
+    const chosenType = typeField.props('values').find((option: { value: string }) => option.value === row.kind);
+    typeField.vm.$emit('update:modelValue', chosenType);
+    await nextTick();
+
+    if (row.context === 'portfolio') {
+      expect(select('fromPortfolioLabel').props('disabled')).toBe(true);
+      expect(select('fromPortfolioLabel').props('modelValue')).toEqual(source);
+    } else {
+      const accountField = wrapper.getComponent(AccountSelectField);
+      expect(accountField.props('disabled')).toBe(true);
+      expect(accountField.props('modelValue')).toEqual(bank);
+      expect(select('currencyLabel')).toBeUndefined();
+    }
+
+    if (row.kind === 'portfolio-to-account') {
+      wrapper.getComponent(AccountSelectField).vm.$emit('update:modelValue', bank);
+    } else {
+      const to = select('toPortfolioLabel');
+      expect(to.props('values').map((p: PortfolioModel) => p.id)).toEqual(
+        row.context === 'portfolio' ? [destination.id] : [source.id, destination.id],
+      );
+      to.vm.$emit('update:modelValue', destination);
+    }
+    await nextTick();
+    if (row.kind === 'portfolio-to-portfolio') {
+      expect(
+        select('fromPortfolioLabel')
+          .props('values')
+          .map((p: PortfolioModel) => p.id),
+      ).toEqual([source.id]);
+    }
+    wrapper.getComponent(FormattedAmountField).vm.$emit('update:modelValue', 0.001);
+    await nextTick();
+    await submit();
+    expect(dialog()).toBeNull();
+
+    wrapper.getComponent(FormattedAmountField).vm.$emit('update:modelValue', amount);
+    wrapper.getComponent(DateField).vm.$emit('update:modelValue', at);
+    wrapper.getComponent(TextareaField).vm.$emit('update:modelValue', 'synthetic memo');
+    await nextTick();
+    await submit();
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(dialog()?.textContent).toContain(
+      `${row.action}: ${row.currency}:${amount} from ${row.from.name} to ${row.to.name}`,
+    );
+    for (const mutation of mutations) expect(mutation).not.toHaveBeenCalled();
+
+    dialogClick('Cancel preview');
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    for (const mutation of mutations) expect(mutation).not.toHaveBeenCalled();
+    expect(wrapper.emitted('success')).toBeUndefined();
+
+    await submit();
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    dialogClick('Confirm preview');
+    await flushPromises();
+    const fields = { amount: String(amount), date: '2026-01-02', description: 'synthetic memo' };
+    const selectedMutation =
+      row.kind === 'portfolio-to-portfolio'
+        ? mocks.create
+        : row.kind === 'portfolio-to-account'
+          ? mocks.withdrawal
+          : mocks.deposit;
+    const expected =
+      row.kind === 'portfolio-to-portfolio'
+        ? { ...fields, fromPortfolioId: source.id, toPortfolioId: destination.id, currencyCode: 'USD' }
+        : row.kind === 'portfolio-to-account'
+          ? { ...fields, portfolioId: source.id, accountId: bank.id, currencyCode: 'USD' }
+          : { ...fields, portfolioId: destination.id, accountId: bank.id };
+    expect(selectedMutation).toHaveBeenCalledExactlyOnceWith(expected);
+    for (const mutation of mutations) if (mutation !== selectedMutation) expect(mutation).not.toHaveBeenCalled();
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('success')).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      context: 'portfolio',
+      kind: 'portfolio-to-account',
+      direction: TRANSACTION_TYPES.income,
+      account: NONEXISTENT_ID,
+    },
+    { context: 'account', kind: 'account-to-portfolio', direction: TRANSACTION_TYPES.expense, account: bank.id },
+  ] as const)('$kind links existing transfer id (not a new write shape) after preview', async (row) => {
+    const { wrapper, select, submit } = fixture(row.context);
+    if (row.context === 'portfolio') {
+      const kind = select('transferTypeLabel');
+      kind.vm.$emit(
+        'update:modelValue',
+        kind.props('values').find(({ value }: { value: string }) => value === row.kind),
+      );
+    } else {
+      select('toPortfolioLabel').vm.$emit('update:modelValue', destination);
+    }
+    await nextTick();
+
+    const picker = wrapper.getComponent(PickTransactionDialog);
+    expect(picker.props('transactionType')).toBe(row.direction);
+    picker.vm.$emit('select', transaction(row.direction, row.account));
+    await nextTick();
+    // This form intentionally accepts on select, unlike the separate Direct Cash nested-close flow.
+    expect(wrapper.findComponent(FormattedAmountField).exists()).toBe(false);
+    await submit();
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    const preview =
+      row.context === 'portfolio'
+        ? `Withdrawal: USD:${amount} from ${source.name} to Linked account`
+        : `Deposit: USD:${amount} from ${bank.name} to ${destination.name}`;
+    expect(dialog()?.textContent).toContain(preview);
+    for (const mutation of mutations) expect(mutation).not.toHaveBeenCalled();
+
+    if (row.context === 'account') {
+      mocks.link.mockRejectedValueOnce(new Error('Synthetic link failure'));
+      dialogClick('Confirm preview');
+      await flushPromises();
+      expect(mocks.notify).toHaveBeenCalledExactlyOnceWith({ text: 'Synthetic link failure', type: 'error' });
+      expect(wrapper.emitted('success')).toBeUndefined();
+      expect(mocks.refetch).not.toHaveBeenCalled();
+      expect(wrapper.findComponent(FormattedAmountField).exists()).toBe(false);
+      await submit();
+      await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    }
+    dialogClick('Confirm preview');
+    await flushPromises();
+    const linkedPayload = {
+      transactionId: txId,
+      portfolioId: row.context === 'portfolio' ? source.id : destination.id,
+    };
+    expect(mocks.link.mock.calls).toEqual(
+      row.context === 'portfolio' ? [[linkedPayload]] : [[linkedPayload], [linkedPayload]],
+    );
+    for (const mutation of mutations) if (mutation !== mocks.link) expect(mutation).not.toHaveBeenCalled();
+    expect(wrapper.emitted('success')).toHaveLength(1);
+  });
+});
