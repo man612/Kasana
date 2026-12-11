@@ -15,7 +15,7 @@ import {
   markSignedInOnDevice,
 } from '@/lib/demo-origin';
 import { setLastLoginMethod, setPendingLoginMethod } from '@/lib/last-login-method';
-import { identifyUser, resetUser, startSessionRecording, trackAnalyticsEvent } from '@/lib/posthog';
+import { identifyUser, resetUser, trackAnalyticsEvent } from '@/lib/posthog';
 import { collectPersistedQueryGarbage, resetQueryCaches } from '@/lib/query-persister';
 import { captureException, clearSentryUser, setSentryUser } from '@/lib/sentry';
 import { ROUTES_NAMES, router } from '@/routes';
@@ -34,11 +34,6 @@ import { resetAllDefinedStores } from './setup';
  */
 function identifyUserForTracking(user: UserInfoResponse) {
   const isDemo = user.role === USER_ROLES.demo;
-
-  // Demo accounts hold generated data, so recording exposes no real finances and keeps quota small.
-  if (isDemo) {
-    startSessionRecording();
-  }
 
   // Read the device flag before setting it, otherwise this sign-in gates itself out.
   const demoOriginProperties = isDemo
