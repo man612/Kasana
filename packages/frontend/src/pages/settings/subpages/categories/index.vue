@@ -18,98 +18,25 @@
       </CardHeader>
 
       <CardContent class="mt-6">
-        <!-- The toolbar is sticky and scrolls over the tree, so every state it can take needs an
-             opaque background. It is a single non-wrapping row with truncating text: state changes
-             swap the message but must never change the toolbar height, or the tree shifts mid-drag. -->
-        <div
-          v-if="!isTouchPointer"
-          :class="
-            cn([
-              'bg-card sticky top-0 z-10 mb-3 flex min-h-12 items-center gap-3 rounded-md border px-3 py-2 transition-colors',
-              canDropOnTopLevel && 'border-primary bg-accent border-dashed',
-              isTopLevelZoneActive && 'ring-primary ring-2 ring-inset',
-            ])
-          "
-          @dragover="handleTopLevelDragOver"
-          @dragleave="isTopLevelZoneActive = false"
-          @drop.prevent="handleDropOnTopLevel"
-        >
-          <div class="flex min-w-0 flex-1 items-center gap-3">
-            <template v-if="draggedCategory">
-              <span v-if="dragHoverError" class="text-warning-text truncate text-sm">{{ dragHoverError }}</span>
-              <span v-else-if="canDropOnTopLevel" class="text-primary-text truncate text-sm">
-                {{ $t('settings.categories.dropToTopLevel', { name: draggedCategory.name }) }}
-              </span>
-              <span v-else class="text-muted-foreground truncate text-sm">
-                {{ $t('settings.categories.dropErrors.alreadyTopLevel') }}
-              </span>
-            </template>
-
-            <template v-else-if="isOrganizing">
-              <template v-if="queuedMoves.length">
-                <Popover v-model:open="queuePopoverOpen">
-                  <PopoverTrigger as-child>
-                    <Button variant="soft-primary" size="sm" class="shrink-0 gap-1">
-                      {{ $t('settings.categories.movesQueued', queuedMoves.length) }}
-                      <ChevronDownIcon class="size-3.5" />
-                    </Button>
-                  </PopoverTrigger>
-                  <!-- Auto-focus would land on the first ✕ button and instantly open its tooltip. -->
-                  <PopoverContent align="start" class="w-80 p-1" @open-auto-focus.prevent>
-                    <div
-                      v-for="move in queuedMoves"
-                      :key="move.categoryId"
-                      class="flex items-center gap-2 rounded-md px-2 py-1 text-sm"
-                    >
-                      <span class="truncate">{{ move.name }}</span>
-                      <span class="text-muted-foreground truncate">→ {{ move.destinationName }}</span>
-                      <DesktopOnlyTooltip :content="$t('settings.categories.unqueueMove')">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          class="ml-auto size-7 shrink-0"
-                          @click="unqueueMove(move.categoryId)"
-                        >
-                          <XIcon class="size-3.5" />
-                        </Button>
-                      </DesktopOnlyTooltip>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-                <span v-if="queuedMoves.length === 1" class="text-muted-foreground truncate text-sm">
-                  {{ queuedMoves[0]?.name }} → {{ queuedMoves[0]?.destinationName }}
-                </span>
-              </template>
-              <span v-else class="text-muted-foreground truncate text-sm">{{
-                $t('settings.categories.organizeHint')
-              }}</span>
-            </template>
-
-            <span v-else class="text-muted-foreground truncate text-sm">
-              {{ $t('settings.categories.categoriesCount', ownCategories.length) }}
-            </span>
-          </div>
-
-          <div class="flex shrink-0 items-center gap-2">
-            <template v-if="isOrganizing">
-              <Button variant="ghost" size="sm" :disabled="isSavingMoves" @click="cancelOrganizing">
-                {{ $t('common.actions.cancel') }}
-              </Button>
-              <Button
-                size="sm"
-                class="gap-1.5"
-                :disabled="!hasPendingChanges || isSavingMoves"
-                @click="savePendingMoves"
-              >
-                <LoaderCircleIcon v-if="isSavingMoves" class="size-4 animate-spin" />
-                {{ $t('settings.categories.saveChanges') }}
-              </Button>
-            </template>
-            <Button v-else variant="outline" size="sm" @click="isOrganizing = true">
-              {{ $t('settings.categories.organizeButton') }}
-            </Button>
-          </div>
-        </div>
+        <CategoryOrganizeToolbar
+          v-model:queue-popover-open="queuePopoverOpen"
+          :category-count="ownCategories.length"
+          :is-organizing="isOrganizing"
+          :is-saving-moves="isSavingMoves"
+          :has-pending-changes="hasPendingChanges"
+          :queued-moves="queuedMoves"
+          :dragged-category="draggedCategory"
+          :drag-hover-error="dragHoverError"
+          :can-drop-on-top-level="canDropOnTopLevel"
+          :is-top-level-zone-active="isTopLevelZoneActive"
+          @top-dragover="handleTopLevelDragOver"
+          @top-dragleave="isTopLevelZoneActive = false"
+          @top-drop="handleDropOnTopLevel"
+          @unqueue="unqueueMove"
+          @cancel="cancelOrganizing"
+          @save="savePendingMoves"
+          @organize="isOrganizing = true"
+        />
 
         <div class="grid gap-2">
           <template v-if="localCategories.length">
@@ -187,8 +114,8 @@
 </template>
 
 <script setup lang="ts">
-import { deleteCategory as apiDeleteCategory, editCategory, getCategoryTransactionCount } from '@/api';
-import { type CategoryDropPosition, type FormattedCategory } from '@/common/types';
+import { deleteCategory as apiDeleteCategory, getCategoryTransactionCount } from '@/api';
+import { type FormattedCategory } from '@/common/types';
 import { buildTrendsLocation } from '@/common/utils/trends-deep-link';
 import Accordion from '@/components/common/accordion/accordion.vue';
 import DocsLink from '@/components/common/docs-link.vue';
@@ -206,38 +133,20 @@ import {
 } from '@/components/lib/ui/alert-dialog';
 import { Button } from '@/components/lib/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { ApiErrorResponseError } from '@/js/errors';
-import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
 import { useCategoriesStore } from '@/stores/categories/categories';
-import { buildCategoriesObjectGraph, findFormattedCategoryById } from '@/stores/categories/helpers';
-import {
-  CATEGORY_ORDER_ROOT_KEY,
-  MAX_CATEGORIES_NESTING,
-  API_ERROR_CODES,
-  type CategoryOrder,
-  type RecordId,
-} from '@bt/shared/types';
-import { ChevronDownIcon, LoaderCircleIcon, PlusIcon, XIcon } from '@lucide/vue';
-import { useMediaQuery } from '@vueuse/core';
+import { MAX_CATEGORIES_NESTING, API_ERROR_CODES } from '@bt/shared/types';
+import { PlusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, reactive, ref, watch } from 'vue';
+import { reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
-import {
-  type PendingCategoryMove,
-  applyPendingMoves,
-  netMoves,
-  reorderSiblingIds,
-  sanitizeMoves,
-} from './apply-pending-moves';
-import { type CategoryDropError, categoryDropError, categorySiblingDropError } from './can-drop-category';
+import CategoryOrganizeToolbar from './components/category-organize-toolbar.vue';
 import MoveCategoryDialog from './components/move-category-dialog.vue';
+import { useCategoryOrganization } from './use-category-organization';
 
 defineOptions({
   name: 'settings-categories',
@@ -248,21 +157,32 @@ const router = useRouter();
 const categoriesStore = useCategoriesStore();
 const { addErrorNotification, addSuccessNotification } = useNotificationCenter();
 
-const { ownCategories, categoriesMap, categoryOrder } = storeToRefs(categoriesStore);
-const { patchAsync: patchSettings } = useUserSettings();
+const { ownCategories } = storeToRefs(categoriesStore);
 
 const expandedCategories = ref<string[]>([]);
 const selectedCategoryId = ref<string | null>(null);
 
-const pendingMoves = ref<PendingCategoryMove[]>([]);
-const pendingOrder = ref<CategoryOrder>({});
-
-const localCategories = computed<FormattedCategory[]>(() =>
-  buildCategoriesObjectGraph({
-    items: applyPendingMoves({ categories: ownCategories.value, moves: pendingMoves.value }),
-    order: { ...categoryOrder.value, ...pendingOrder.value },
-  }),
-);
+const {
+  localCategories,
+  draggedCategory,
+  isTopLevelZoneActive,
+  isSavingMoves,
+  isOrganizing,
+  dragHoverError,
+  queuePopoverOpen,
+  hasPendingChanges,
+  queuedMoves,
+  unqueueMove,
+  cancelOrganizing,
+  canDropOnTopLevel,
+  categoryDropErrorMessage,
+  handleDragStart,
+  handleDragEnd,
+  handleTopLevelDragOver,
+  handleDropOnCategory,
+  handleDropOnTopLevel,
+  savePendingMoves,
+} = useCategoryOrganization(expandedCategories);
 
 const dialogState = reactive<{
   isOpen: boolean;
@@ -403,201 +323,6 @@ const handleDeleteCategory = async () => {
   } finally {
     deleteDialogState.isOpen = false;
     deleteDialogState.category = undefined;
-  }
-};
-
-const draggedCategory = ref<FormattedCategory | null>(null);
-const isTopLevelZoneActive = ref(false);
-const isSavingMoves = ref(false);
-const isOrganizing = ref(false);
-// Native HTML5 drag never fires from touch input, so coarse-pointer devices skip
-// Organize mode; there, moving happens via "Move to…" and the Edit dialog.
-const isTouchPointer = useMediaQuery('(pointer: coarse)');
-const dragHoverError = ref<string | null>(null);
-const queuePopoverOpen = ref(false);
-
-const hasPendingChanges = computed(() => pendingMoves.value.length > 0 || Object.keys(pendingOrder.value).length > 0);
-
-const queuedMoves = computed(() =>
-  netMoves({ moves: pendingMoves.value, categories: ownCategories.value }).map((move) => ({
-    ...move,
-    name: categoriesMap.value[move.categoryId]?.name ?? '',
-    destinationName: move.parentId
-      ? (categoriesMap.value[move.parentId]?.name ?? '')
-      : t('settings.categories.topLevel'),
-  })),
-);
-
-// Re-validate on every queue mutation: each queued move was validated against the tree
-// its predecessors produced, so removing or invalidating one entry can leave survivors
-// that cycle or orphan, and an inconsistent queue renders a broken tree.
-const setPendingMoves = (moves: PendingCategoryMove[]) => {
-  const sanitized = sanitizeMoves({ categories: ownCategories.value, moves, maxNesting: MAX_CATEGORIES_NESTING });
-  const dropped = moves.length - sanitized.length;
-  if (dropped > 0) {
-    addErrorNotification(t('settings.categories.notifications.staleMovesRemoved', dropped));
-  }
-  pendingMoves.value = sanitized;
-  if (!sanitized.length) queuePopoverOpen.value = false;
-};
-
-const unqueueMove = (categoryId: RecordId) => {
-  setPendingMoves(pendingMoves.value.filter((move) => move.categoryId !== categoryId));
-};
-
-// A reload can invalidate queued moves (a category deleted, a dialog edit applied), so
-// re-check the queue against every fresh tree.
-watch(ownCategories, () => {
-  if (pendingMoves.value.length) setPendingMoves(pendingMoves.value);
-});
-
-const cancelOrganizing = () => {
-  pendingMoves.value = [];
-  pendingOrder.value = {};
-  queuePopoverOpen.value = false;
-  isOrganizing.value = false;
-};
-
-const canDropOnTopLevel = computed(
-  () =>
-    !!draggedCategory.value &&
-    categoryDropError({ dragged: draggedCategory.value, target: null, maxNesting: MAX_CATEGORIES_NESTING }) === null,
-);
-
-// 'self' maps to no message: the source row is already dimmed, a chip there is noise.
-const DROP_ERROR_MESSAGE_KEYS: Partial<Record<CategoryDropError, string>> = {
-  'current-parent': 'settings.categories.dropErrors.currentParent',
-  'inside-itself': 'settings.categories.dropErrors.insideItself',
-  'internal-target': 'settings.categories.dropErrors.internalTarget',
-  'too-deep': 'settings.categories.dropErrors.tooDeep',
-  'children-too-deep': 'settings.categories.dropErrors.childrenTooDeep',
-};
-
-const categoryDropErrorMessage = ({
-  target,
-  depth,
-  position,
-}: {
-  target: FormattedCategory;
-  depth: number;
-  position: CategoryDropPosition;
-}): string | null => {
-  if (!draggedCategory.value) return '';
-
-  const params = { dragged: draggedCategory.value, target, targetDepth: depth, maxNesting: MAX_CATEGORIES_NESTING };
-  const reason = position === 'inside' ? categoryDropError(params) : categorySiblingDropError(params);
-
-  if (reason === null) return null;
-
-  const key = DROP_ERROR_MESSAGE_KEYS[reason];
-  return key ? t(key, { max: MAX_CATEGORIES_NESTING }) : '';
-};
-
-const handleDragStart = (category: FormattedCategory) => {
-  draggedCategory.value = category;
-};
-
-const handleDragEnd = () => {
-  draggedCategory.value = null;
-  isTopLevelZoneActive.value = false;
-  dragHoverError.value = null;
-};
-
-const handleTopLevelDragOver = (event: DragEvent) => {
-  if (!canDropOnTopLevel.value) return;
-
-  event.preventDefault();
-  isTopLevelZoneActive.value = true;
-};
-
-const queueMove = ({ parentId }: { parentId: RecordId | null }) => {
-  const dragged = draggedCategory.value;
-
-  handleDragEnd();
-
-  if (!dragged) return;
-
-  pendingMoves.value.push({ categoryId: dragged.id, parentId });
-
-  if (parentId && !expandedCategories.value.includes(parentId)) {
-    expandedCategories.value.push(parentId);
-  }
-};
-
-const handleDropOnCategory = ({ target, position }: { target: FormattedCategory; position: CategoryDropPosition }) => {
-  const dragged = draggedCategory.value;
-  if (!dragged || position === 'inside') return queueMove({ parentId: target.id });
-
-  if (dragged.parentId === target.parentId) handleDragEnd();
-  else queueMove({ parentId: target.parentId });
-
-  const siblings = target.parentId
-    ? findFormattedCategoryById(localCategories.value, target.parentId)?.subCategories
-    : localCategories.value;
-  const ids =
-    siblings &&
-    reorderSiblingIds({
-      siblingIds: siblings.map((category) => category.id),
-      draggedId: dragged.id,
-      targetId: target.id,
-      position,
-    });
-  if (ids) pendingOrder.value = { ...pendingOrder.value, [target.parentId ?? CATEGORY_ORDER_ROOT_KEY]: ids };
-};
-
-const handleDropOnTopLevel = () => queueMove({ parentId: null });
-
-const savePendingMoves = async () => {
-  if (!hasPendingChanges.value || isSavingMoves.value) return;
-
-  const moves = [...pendingMoves.value];
-  isSavingMoves.value = true;
-
-  let completed = 0;
-  let failure: unknown = null;
-
-  try {
-    // Each move was validated against the tree its predecessors produced, so replaying
-    // them out of order or in parallel can trip the nesting limit server-side.
-    for (const move of moves) {
-      try {
-        await editCategory({ categoryId: move.categoryId, parentId: move.parentId });
-        completed += 1;
-      } catch (err) {
-        failure = err;
-        break;
-      }
-    }
-
-    // On failure the completed prefix is already persisted; the failed move is reported
-    // and dropped, while moves that never ran stay queued for re-validation after reload.
-    pendingMoves.value = failure ? moves.slice(completed + 1) : [];
-
-    // A failed patch is already reported by `useUserSettings`, and the order stays queued.
-    let isOrderSaved = true;
-    if (!failure && Object.keys(pendingOrder.value).length) {
-      isOrderSaved = await patchSettings({ categoryOrder: pendingOrder.value }).then(
-        () => true,
-        () => false,
-      );
-      if (isOrderSaved) pendingOrder.value = {};
-    }
-
-    await categoriesStore.loadCategories({ force: true });
-
-    if (failure) {
-      addErrorNotification(
-        failure instanceof ApiErrorResponseError && failure.data.message
-          ? failure.data.message
-          : t('settings.categories.notifications.moveFailed'),
-      );
-    } else if (isOrderSaved) {
-      addSuccessNotification(t('settings.categories.notifications.saveSuccess'));
-      queuePopoverOpen.value = false;
-      isOrganizing.value = false;
-    }
-  } finally {
-    isSavingMoves.value = false;
   }
 };
 
