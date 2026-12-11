@@ -19,7 +19,6 @@ import { Button } from '@/components/lib/ui/button';
 import HintIcon from '@/components/common/hint-icon.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { cn } from '@/lib/utils';
-import { Switch } from '@/components/lib/ui/switch';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
@@ -43,7 +42,7 @@ import {
   type TransactionModel,
 } from '@bt/shared/types';
 import { createReusableTemplate, useEventListener } from '@vueuse/core';
-import { CalendarClockIcon, LayersIcon, XIcon, CopyIcon, CornerDownLeftIcon, Trash2Icon } from '@lucide/vue';
+import { CalendarClockIcon, LayersIcon, XIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { DialogTitle } from 'reka-ui';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
@@ -85,6 +84,7 @@ import { useTransactionFormHydration } from './composables/use-transaction-form-
 import { useTransactionValidation } from './composables/use-transaction-validation';
 import { useTransferLoanPayment } from './composables/use-transfer-loan-payment';
 import TransactionReferenceFields from './components/transaction-reference-fields.vue';
+import TransactionDialogFooter from './components/transaction-dialog-footer.vue';
 import TransactionLocationFields from './components/transaction-location-fields.vue';
 import TransactionOptionalFieldsMenu from './components/transaction-optional-fields-menu.vue';
 import { useTransactionOptionalDetails } from './composables/use-transaction-optional-details';
@@ -1654,27 +1654,28 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div
+    <TransactionDialogFooter
       v-if="!isReadOnly || canDelete"
-      class="border-border bg-dialog flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-3 md:gap-3 md:px-6"
+      :is-mobile-view="isMobileView"
+      :is-mac="isMac"
+      :can-delete="canDelete"
+      :is-delete-blocked-by-payment="isDeleteBlockedByPayment"
+      :is-duplicate-visible="isDuplicateVisible"
+      :is-read-only="isReadOnly"
+      :is-form-fields-disabled="isFormFieldsDisabled"
+      :is-form-creation="isFormCreation"
+      :is-edit-unchanged="isEditUnchanged"
+      :is-submit-disabled="isFormFieldsDisabled || isSubmitBlocked || isEditUnchanged"
+      :has-required-missing="hasRequiredMissing"
+      :is-loading="isLoading"
+      :is-create-more-available="isCreateMoreAvailable"
+      :create-more="createMore"
+      @request-close="requestCloseModal"
+      @open-delete="isDeleteConfirmOpen = true"
+      @open-duplicate="isDuplicateConfirmOpen = true"
+      @update:create-more="(value) => emit('update:createMore', value)"
+      @submit="submit()"
     >
-      <Button v-if="isMobileView" type="button" variant="ghost" class="min-h-11" @click="requestCloseModal">
-        {{ $t('common.actions.cancel') }}
-      </Button>
-      <Button
-        v-if="canDelete"
-        class="min-w-25"
-        :disabled="isFormFieldsDisabled"
-        :aria-label="$t('dialogs.manageTransaction.form.deleteAriaLabel')"
-        variant="destructive"
-        @click="isDeleteConfirmOpen = true"
-      >
-        <Trash2Icon class="size-4" />
-        {{ $t('dialogs.manageTransaction.form.deleteButton') }}
-      </Button>
-      <p v-else-if="isDeleteBlockedByPayment" class="text-muted-foreground text-sm">
-        {{ $t('dialogs.manageTransaction.form.deleteBlockedByPayment') }}
-      </p>
       <ResponsiveAlertDialog
         v-if="canDelete"
         v-model:open="isDeleteConfirmOpen"
@@ -1715,82 +1716,6 @@ onUnmounted(() => {
         <template #title>{{ $t('kasana.optionalFields.confirmTitle', { name: requestedOptionalName }) }}</template>
         <template #description>{{ $t('kasana.optionalFields.confirmDescription') }}</template>
       </ResponsiveAlertDialog>
-
-      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-        <DesktopOnlyTooltip
-          v-if="isDuplicateVisible"
-          :content="$t('dialogs.manageTransaction.form.duplicateButton')"
-          :disabled="!isMobileView"
-        >
-          <Button
-            variant="outline"
-            :size="isMobileView ? 'icon' : 'default'"
-            :aria-label="$t('dialogs.manageTransaction.form.duplicateButton')"
-            :disabled="isFormFieldsDisabled"
-            @click="isDuplicateConfirmOpen = true"
-          >
-            <CopyIcon class="size-4" />
-            <template v-if="!isMobileView">
-              {{ $t('dialogs.manageTransaction.form.duplicateButton') }}
-              <kbd
-                aria-hidden="true"
-                class="text-muted-foreground inline-flex items-center gap-0.5 text-xs font-medium"
-              >
-                <CommandIcon v-if="isMac" class="size-3" />
-                <template v-else>Ctrl</template>
-                D
-              </kbd>
-            </template>
-          </Button>
-        </DesktopOnlyTooltip>
-        <div v-if="isCreateMoreAvailable" class="flex items-center gap-1">
-          <label
-            :class="cn('flex items-center gap-2 text-sm whitespace-nowrap', !isFormFieldsDisabled && 'cursor-pointer')"
-          >
-            <Switch
-              :model-value="createMore"
-              :disabled="isFormFieldsDisabled"
-              @update:model-value="(value: boolean) => emit('update:createMore', value)"
-            />
-            <span class="leading-none">{{ $t('dialogs.manageTransaction.form.createMore.label') }}</span>
-          </label>
-          <HintIcon
-            :title="$t('dialogs.manageTransaction.form.createMore.label')"
-            :content="$t('dialogs.manageTransaction.form.createMoreHint')"
-          />
-        </div>
-        <Button
-          v-if="!isReadOnly"
-          class="min-h-11 min-w-19 md:min-w-30"
-          :aria-label="
-            isFormCreation
-              ? $t('dialogs.manageTransaction.form.createAriaLabel')
-              : $t('dialogs.manageTransaction.form.editAriaLabel')
-          "
-          :disabled="isFormFieldsDisabled || isSubmitBlocked || isEditUnchanged"
-          :aria-disabled="hasRequiredMissing ? 'true' : undefined"
-          :class="(hasRequiredMissing || isEditUnchanged) && 'opacity-55 saturate-40 hover:opacity-80'"
-          :title="hasRequiredMissing ? $t('dialogs.manageTransaction.form.requiredSubmitHelp') : undefined"
-          @click="submit()"
-        >
-          {{
-            isLoading
-              ? $t('dialogs.manageTransaction.form.loadingButton')
-              : isFormCreation
-                ? $t('dialogs.manageTransaction.form.createButton')
-                : $t('dialogs.manageTransaction.form.editButton')
-          }}
-          <kbd
-            v-if="!isMobileView"
-            aria-hidden="true"
-            class="text-primary-foreground/70 inline-flex items-center gap-0.5 text-xs font-medium"
-          >
-            <CommandIcon v-if="isMac" class="size-3" />
-            <template v-else>Ctrl</template>
-            <CornerDownLeftIcon class="size-3" />
-          </kbd>
-        </Button>
-      </div>
-    </div>
+    </TransactionDialogFooter>
   </div>
 </template>
