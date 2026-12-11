@@ -6,35 +6,32 @@ import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
-import * as AlertDialog from '@/components/lib/ui/alert-dialog';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { Separator } from '@/components/lib/ui/separator';
-import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
-import { useFormatCurrency } from '@/composable';
-import {
-  useAccountToPortfolioTransfer,
-  useCreateDirectCashTransaction,
-  useLinkTransactionToPortfolio,
-  usePortfolioToAccountTransfer,
-} from '@/composable/data-queries/portfolio-transfers';
 import { usePortfolioCurrencySorting } from '@/composable/data-queries/use-portfolio-currency-sorting';
 import { useFormValidation } from '@/composable/form-validator';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
-import type { AccountModel, PortfolioModel, TransactionModel, UserCurrencyModel } from '@bt/shared/types';
-import { TRANSACTION_TYPES } from '@bt/shared/types';
+import type { PortfolioModel } from '@bt/shared/types';
 import { ArrowDownIcon, ArrowUpIcon, X } from '@lucide/vue';
 import { minValue, required } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-type OperationType = 'deposit' | 'withdrawal';
-type MethodType = 'direct' | 'transfer';
+import DirectCashConfirmation from './direct-cash-confirmation.vue';
+import { useDirectCashLinkedTransaction } from './direct-cash-linked-transaction';
+import {
+  type DirectCashDraft,
+  type DirectCashMethod,
+  type DirectCashOperation,
+  type TransferCashDraft,
+  useDirectCashSubmission,
+} from './direct-cash-submission';
 
 interface Emit {
   (e: 'success'): void;
@@ -51,13 +48,11 @@ const props = defineProps<{
 const emit = defineEmits<Emit>();
 
 const { t } = useI18n();
-const { addNotification } = useNotificationCenter();
 const accountsStore = useAccountsStore();
 // Loan accounts excluded – money only flows INTO a loan (transfer_to_loan), so they can't be a transfer source.
 const { txTargetableSourceAccountsActiveFirst: txTargetableAccountsActiveFirst, accountsRecord } =
   storeToRefs(accountsStore);
 const { baseCurrency, currencies } = storeToRefs(useCurrenciesStore());
-const { formatAmountByCurrencyCode } = useFormatCurrency();
 const { balancesByCurrency, sortedCurrencies, currencyLabel } = usePortfolioCurrencySorting(
   computed(() => props.portfolioId),
 );
@@ -66,15 +61,9 @@ const { resolveDefaultAccount } = useAccountDropdownPrefs();
 const defaultTransferAccount = () =>
   resolveDefaultAccount({ accounts: txTargetableAccountsActiveFirst.value, fallbackToFirst: false });
 
-// Mutations
-const directCashMutation = useCreateDirectCashTransaction();
-const accountToPortfolioMutation = useAccountToPortfolioTransfer();
-const portfolioToAccountMutation = usePortfolioToAccountTransfer();
-const linkToPortfolioMutation = useLinkTransactionToPortfolio();
-
 // Tab state
-const operationType = ref<OperationType>('deposit');
-const methodType = ref<MethodType>('direct');
+const operationType = ref<DirectCashOperation>('deposit');
+const methodType = ref<DirectCashMethod>('direct');
 
 const outerItems = computed(() => [
   {
@@ -101,13 +90,7 @@ const innerItems = computed(() => [
 ]);
 
 // Direct mode form
-const directForm = reactive<{
-  amount: string;
-  selectedCurrency: UserCurrencyModel | null;
-  date: Date;
-  description: string;
-  isAdjustment: boolean;
-}>({
+const directForm = reactive<DirectCashDraft>({
   amount: '',
   selectedCurrency: null,
   date: new Date(),
@@ -137,13 +120,7 @@ const directAmountValue = computed({
 });
 
 // Transfer mode form
-const transferForm = reactive<{
-  selectedAccount: AccountModel | null;
-  amount: string;
-  selectedCurrency: UserCurrencyModel | null;
-  date: Date;
-  description: string;
-}>({
+const transferForm = reactive<TransferCashDraft>({
   selectedAccount: defaultTransferAccount(),
   amount: '',
   selectedCurrency: null,
@@ -158,41 +135,16 @@ const transferAmountValue = computed({
   },
 });
 
-// Link existing transaction state
-const linkedTransaction = ref<TransactionModel | null>(null);
-let pendingLinkedTransaction: TransactionModel | undefined;
-const linkedCashAlreadyReflected = ref(false);
-const isPickerOpen = ref(false);
-const isLinkMode = computed(() => !!linkedTransaction.value);
-
-const clearLinkedTransaction = () => {
-  pendingLinkedTransaction = undefined;
-  linkedTransaction.value = null;
-  linkedCashAlreadyReflected.value = false;
-};
-const acceptPickedTransaction = () => {
-  if (!pendingLinkedTransaction) return;
-  linkedTransaction.value = pendingLinkedTransaction;
-  pendingLinkedTransaction = undefined;
-  linkedCashAlreadyReflected.value = false;
-};
-
-// Confirmation dialog state
-const showConfirmDialog = ref(false);
-const confirmDialogData = ref<{
-  from: string;
-  to: string;
-  amount: string;
-  action: string;
-} | null>(null);
-
-// Transaction type filter for picker
-const pickerTransactionType = computed(() => {
-  // Deposit = money coming IN to portfolio = the account transaction is an EXPENSE
-  // Withdrawal = money going OUT of portfolio = the account transaction is INCOME
-  if (operationType.value === 'deposit') return TRANSACTION_TYPES.expense;
-  return TRANSACTION_TYPES.income;
-});
+const {
+  linkedTransaction,
+  linkedCashAlreadyReflected,
+  isPickerOpen,
+  isLinkMode,
+  clearLinkedTransaction,
+  setPendingLinkedTransaction,
+  acceptPickedTransaction,
+  pickerTransactionType,
+} = useDirectCashLinkedTransaction(operationType);
 
 // Show currency selector only for withdrawal+transfer (user picks currency from portfolio)
 const showTransferCurrency = computed(() => operationType.value === 'withdrawal' && methodType.value === 'transfer');
@@ -290,164 +242,27 @@ const resetTransferForm = () => {
   resetTransferValidation();
 };
 
-const prepareConfirmationData = () => {
-  let fromName: string;
-  let toName: string;
-  let amount: string;
-  let action: string;
-  let accountName: string;
-
-  if (isLinkMode.value && linkedTransaction.value) {
-    const tx = linkedTransaction.value;
-    amount = formatAmountByCurrencyCode(tx.amount, tx.currencyCode);
-    accountName = accountsRecord.value[tx.accountId]?.name || t('forms.directCashTransaction.linkedTransactionLabel');
-  } else {
-    const currencyCode =
-      transferForm.selectedCurrency?.currency?.code || transferForm.selectedAccount?.currencyCode || '';
-    amount = formatAmountByCurrencyCode(Number(transferForm.amount), currencyCode);
-    accountName = transferForm.selectedAccount?.name || '';
-  }
-
-  if (operationType.value === 'deposit') {
-    action = t('forms.directCashTransaction.confirmDialog.actionDeposit');
-    fromName = accountName;
-    toName = props.portfolio.name;
-  } else {
-    action = t('forms.directCashTransaction.confirmDialog.actionWithdrawal');
-    fromName = props.portfolio.name;
-    toName = accountName;
-  }
-
-  confirmDialogData.value = { from: fromName, to: toName, amount, action };
-};
-
-const onSubmit = async () => {
-  if (methodType.value === 'direct') {
-    touchDirectField('directForm.amount');
-    touchDirectField('directForm.selectedCurrency');
-    touchDirectField('directForm.date');
-
-    if (!isDirectFormValid('directForm')) return;
-
-    // Direct mode submits immediately without confirmation
-    try {
-      await directCashMutation.mutateAsync({
-        portfolioId: props.portfolioId,
-        type: operationType.value,
-        amount: String(directForm.amount),
-        currencyCode: directForm.selectedCurrency!.currencyCode,
-        date: directForm.date.toISOString().split('T')[0]!,
-        description: directForm.description || undefined,
-        isAdjustment: directForm.isAdjustment,
-      });
-
-      addNotification({
-        text: t('forms.directCashTransaction.notifications.success'),
-        type: NotificationType.success,
-      });
-
-      resetDirectForm();
-      emit('success');
-    } catch (error) {
-      addNotification({
-        text: error instanceof Error ? error.message : t('forms.directCashTransaction.notifications.error'),
-        type: NotificationType.error,
-      });
-    }
-  } else {
-    // Transfer mode
-    if (isLinkMode.value) {
-      if (!linkedTransaction.value) return;
-    } else {
-      touchTransferField('transferForm.selectedAccount');
-      touchTransferField('transferForm.amount');
-      if (showTransferCurrency.value) {
-        touchTransferField('transferForm.selectedCurrency');
-      }
-
-      if (!isTransferFormValid('transferForm')) return;
-    }
-
-    prepareConfirmationData();
-    showConfirmDialog.value = true;
-  }
-};
-
-const confirmTransfer = async () => {
-  try {
-    showConfirmDialog.value = false;
-
-    if (isLinkMode.value && linkedTransaction.value) {
-      await linkToPortfolioMutation.mutateAsync({
-        transactionId: linkedTransaction.value.id,
-        portfolioId: props.portfolioId,
-        affectsCash: !linkedCashAlreadyReflected.value,
-      });
-    } else if (operationType.value === 'deposit') {
-      // Account to portfolio transfer
-      await accountToPortfolioMutation.mutateAsync({
-        portfolioId: props.portfolioId,
-        accountId: transferForm.selectedAccount!.id,
-        amount: String(transferForm.amount),
-        date: transferForm.date.toISOString().split('T')[0]!,
-        description: transferForm.description || undefined,
-      });
-    } else {
-      // Portfolio to account transfer
-      await portfolioToAccountMutation.mutateAsync({
-        portfolioId: props.portfolioId,
-        accountId: transferForm.selectedAccount!.id,
-        amount: String(transferForm.amount),
-        currencyCode: transferForm.selectedCurrency!.currencyCode,
-        date: transferForm.date.toISOString().split('T')[0]!,
-        description: transferForm.description || undefined,
-      });
-    }
-
-    addNotification({
-      text: t('forms.directCashTransaction.notifications.success'),
-      type: NotificationType.success,
-    });
-
-    resetTransferForm();
-    linkedTransaction.value = null;
-    linkedCashAlreadyReflected.value = false;
-    accountsStore.refetchAccounts();
-    emit('success');
-  } catch (error) {
-    addNotification({
-      text: error instanceof Error ? error.message : t('forms.directCashTransaction.notifications.error'),
-      type: NotificationType.error,
-    });
-  }
-};
-
-const isAnyMutationPending = computed(
-  () =>
-    directCashMutation.isPending.value ||
-    accountToPortfolioMutation.isPending.value ||
-    portfolioToAccountMutation.isPending.value ||
-    linkToPortfolioMutation.isPending.value,
-);
-
-const isSubmitDisabled = computed(() => {
-  if (props.disabled || isAnyMutationPending.value) return true;
-
-  if (methodType.value === 'direct') {
-    return !directForm.amount || !directForm.selectedCurrency;
-  }
-
-  // Transfer mode
-  if (isLinkMode.value) {
-    return !linkedTransaction.value;
-  }
-
-  return (
-    !transferForm.selectedAccount ||
-    !transferForm.amount ||
-    (showTransferCurrency.value && !transferForm.selectedCurrency)
-  );
-});
+const { showConfirmDialog, confirmDialogData, isAnyMutationPending, isSubmitDisabled, onSubmit, confirmTransfer } =
+  useDirectCashSubmission({
+    props,
+    operationType,
+    methodType,
+    directForm,
+    transferForm,
+    linkedTransaction,
+    linkedCashAlreadyReflected,
+    isLinkMode,
+    showTransferCurrency,
+    touchDirectField,
+    touchTransferField,
+    isDirectFormValid,
+    isTransferFormValid,
+    resetDirectForm,
+    resetTransferForm,
+    getLinkedAccountName: (accountId) => accountsRecord.value[accountId]?.name,
+    refetchAccounts: () => accountsStore.refetchAccounts(),
+    onSuccess: () => emit('success'),
+  });
 
 const accountLabel = computed(() =>
   operationType.value === 'deposit'
@@ -644,45 +459,13 @@ defineExpose({ isSubmitDisabled: isSubmitDisabled, isSubmitting: isAnyMutationPe
         <PickTransactionDialog
           v-model:open="isPickerOpen"
           :transaction-type="pickerTransactionType"
-          @select="(tx: TransactionModel) => (pendingLinkedTransaction = tx)"
+          @select="setPendingLinkedTransaction"
           @closed="acceptPickedTransaction"
         />
       </template>
     </form>
 
     <!-- Confirmation dialog for transfer mode -->
-    <AlertDialog.AlertDialog v-model:open="showConfirmDialog">
-      <AlertDialog.AlertDialogContent>
-        <AlertDialog.AlertDialogHeader>
-          <AlertDialog.AlertDialogTitle>
-            {{ $t('forms.directCashTransaction.confirmDialog.title') }}
-          </AlertDialog.AlertDialogTitle>
-          <AlertDialog.AlertDialogDescription>
-            <i18n-t keypath="forms.directCashTransaction.confirmDialog.description" tag="span">
-              <template #amount>
-                <strong>{{ confirmDialogData?.amount }}</strong>
-              </template>
-              <template #action>
-                <span>{{ confirmDialogData?.action }}</span>
-              </template>
-              <template #from>
-                <strong>{{ confirmDialogData?.from }}</strong>
-              </template>
-              <template #to>
-                <strong>{{ confirmDialogData?.to }}</strong>
-              </template>
-            </i18n-t>
-          </AlertDialog.AlertDialogDescription>
-        </AlertDialog.AlertDialogHeader>
-        <AlertDialog.AlertDialogFooter>
-          <AlertDialog.AlertDialogCancel>
-            {{ $t('forms.directCashTransaction.confirmDialog.cancelButton') }}
-          </AlertDialog.AlertDialogCancel>
-          <AlertDialog.AlertDialogAction variant="default" @click="confirmTransfer">
-            {{ $t('forms.directCashTransaction.confirmDialog.confirmButton') }}
-          </AlertDialog.AlertDialogAction>
-        </AlertDialog.AlertDialogFooter>
-      </AlertDialog.AlertDialogContent>
-    </AlertDialog.AlertDialog>
+    <DirectCashConfirmation v-model:open="showConfirmDialog" :details="confirmDialogData" @confirm="confirmTransfer" />
   </div>
 </template>
