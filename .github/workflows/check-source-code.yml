@@ -400,7 +400,18 @@ jobs:
         if: needs.detect-changes.outputs.frontend-only != 'true'
         env:
           TEST_RUNNER_IMAGE: bt-e2e-test-runner:ci
-        run: npm run test:e2e -w packages/backend -- --shard=${{ matrix.shardIndex }}/${{ env.BACKEND_E2E_SHARD_TOTAL }}
+        # Bound external diagnostic time without changing the retained shard or worker count.
+        run: timeout --signal=TERM --kill-after=20s 10m npm run test:e2e -w packages/backend -- --forceExit=false --shard=${{ matrix.shardIndex }}/${{ env.BACKEND_E2E_SHARD_TOTAL }}
+
+      - name: Prove natural exit with filtered and empty collected suites
+        if: needs.detect-changes.outputs.frontend-only != 'true' && matrix.shardIndex == 1
+        env:
+          TEST_RUNNER_IMAGE: bt-e2e-test-runner:ci
+        run: |
+          suite_a=packages/backend/src/services/venture/events/event-write-boundary.e2e.ts
+          suite_b=packages/backend/src/services/subscriptions/check-subscription-reminders.e2e.ts
+          timeout --signal=TERM --kill-after=20s 7m npm run test:e2e -w packages/backend -- --forceExit=false --runInBand --runTestsByPath "$suite_a" "$suite_b" --testNamePattern='preserves NAV-only null cash fields'
+          timeout --signal=TERM --kill-after=20s 7m npm run test:e2e -w packages/backend -- --forceExit=false --runInBand --runTestsByPath "$suite_a" "$suite_b" --testNamePattern='^G32 diagnostic no test matches$'
 
   backend-docker-build:
     name: Build backend Docker image
