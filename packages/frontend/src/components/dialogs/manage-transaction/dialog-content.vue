@@ -8,10 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/pop
 import TransactionTimeLabel from './components/transaction-time-label.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import OptionalRemoveButton from './components/optional-remove-button.vue';
-import FieldLabel from '@/components/fields/components/field-label.vue';
 import PayeeSelectField from '@/components/fields/payee-select-field.vue';
 import DateField from '@/components/fields/date-field.vue';
-import InputField from '@/components/fields/input-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import PaymentMethodDialog from '@/components/fields/payment-method-dialog.vue';
@@ -20,8 +18,8 @@ import TextareaField from '@/components/fields/textarea-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import HintIcon from '@/components/common/hint-icon.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
-import { Switch } from '@/components/lib/ui/switch';
 import { cn } from '@/lib/utils';
+import { Switch } from '@/components/lib/ui/switch';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
@@ -45,21 +43,7 @@ import {
   type TransactionModel,
 } from '@bt/shared/types';
 import { createReusableTemplate, useEventListener } from '@vueuse/core';
-import {
-  CommandIcon,
-  CopyIcon,
-  ClipboardPasteIcon,
-  CornerDownLeftIcon,
-  ExternalLinkIcon,
-  CalendarClockIcon,
-  PlusIcon,
-  LayersIcon,
-  LocateIcon,
-  MapIcon,
-  MapPinIcon,
-  Trash2Icon,
-  XIcon,
-} from '@lucide/vue';
+import { CalendarClockIcon, LayersIcon, XIcon, CopyIcon, CornerDownLeftIcon, Trash2Icon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { DialogTitle } from 'reka-ui';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
@@ -79,7 +63,6 @@ import VentureLinkedView from './components/venture-linked-view.vue';
 import MarkAsRefundField from './components/mark-as-refund/mark-as-refund-field.vue';
 import AmountWithCurrencyField from './components/amount-with-currency-field.vue';
 import LabelPill from './components/label-pill.vue';
-import LocationPickerDialog from './components/location-picker-dialog.vue';
 import PaymentLegsField from './components/payment-legs-field.vue';
 import SplitDialog from './components/split-dialog.vue';
 import TypeSelector from './components/type-selector.vue';
@@ -101,13 +84,14 @@ import { useTransactionTransferTransitions } from './composables/use-transaction
 import { useTransactionFormHydration } from './composables/use-transaction-form-hydration';
 import { useTransactionValidation } from './composables/use-transaction-validation';
 import { useTransferLoanPayment } from './composables/use-transfer-loan-payment';
+import TransactionReferenceFields from './components/transaction-reference-fields.vue';
+import TransactionLocationFields from './components/transaction-location-fields.vue';
+import TransactionOptionalFieldsMenu from './components/transaction-optional-fields-menu.vue';
+import { useTransactionOptionalDetails } from './composables/use-transaction-optional-details';
 import { useTransactionDetails } from './composables/use-transaction-details';
-import { useFieldReveal } from './composables/use-field-reveal';
-import { useDetailReveal } from './composables/use-detail-reveal';
 import { useOptionalFields } from './composables/use-optional-fields';
 import { useMultiAccountEditor } from './composables/use-multi-account-editor';
 import { useOriginalAmountSuggestion } from './composables/use-original-amount-suggestion';
-import { useOptionalFieldRemoval } from './composables/use-optional-field-removal';
 import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
 import { useTransactionDialogSubmission } from './composables/use-transaction-dialog-submission';
@@ -771,17 +755,27 @@ watch(isRefundAvailable, (isAvailable) => {
 const refundFieldRef = ref<InstanceType<typeof MarkAsRefundField> | null>(null);
 
 const moreOptionsRef = ref<HTMLElement | null>(null);
-const { isAddDetailOpen, selectDetail, restoreDetailFocus, onReveal, revealOptionalField, cancelPendingReveal } =
-  useDetailReveal({ isMobileView });
-
 const {
-  shown: shownFields,
-  chips: addFieldChips,
-  hide: hideOptionalField,
-} = useFieldReveal({
+  isAddDetailOpen,
+  selectDetail,
+  restoreDetailFocus,
+  revealOptionalField,
+  cancelPendingReveal,
+  shownFields,
+  addFieldChips,
+  optionalFieldNames,
+  pendingOptionalRemoval,
+  isOptionalRemovalConfirmOpen,
+  visibleExtraFields,
+  requestedOptionalName,
+  requestOptionalRemoval,
+  confirmOptionalRemoval,
+} = useTransactionOptionalDetails({
   form,
-  hasPendingAttachments: () => pendingAttachments.value.length > 0,
+  pendingAttachments,
   isMobileView,
+  isFormFieldsDisabled,
+  t,
   isSavedTransaction: () => !!transaction.value?.id,
   isTransferTx,
   isLoanDestination,
@@ -790,18 +784,7 @@ const {
   isRefundLinked,
   isOptionalFieldEnabled,
   onLinkRefund: () => refundFieldRef.value!.open(),
-  onReveal,
 });
-
-const {
-  optionalFieldNames,
-  pendingOptionalRemoval,
-  isOptionalRemovalConfirmOpen,
-  visibleExtraFields,
-  requestedOptionalName,
-  requestOptionalRemoval,
-  confirmOptionalRemoval,
-} = useOptionalFieldRemoval({ form, pendingAttachments, shownFields, hideOptionalField, isFormFieldsDisabled, t });
 
 const {
   canUseClipboard,
@@ -1119,222 +1102,47 @@ onUnmounted(() => {
           </div>
         </div>
       </Transition>
-      <Transition name="lajur-flow-row" @after-enter="revealOptionalField">
-        <div v-if="shownFields.externalUrl" class="lajur-flow-row">
-          <div>
-            <FormRow data-optional-field="externalUrl">
-              <InputField
-                v-model="form.externalUrl"
-                type="url"
-                :placeholder="$t('dialogs.manageTransaction.form.externalUrlPlaceholder')"
-                :disabled="isFormFieldsDisabled"
-                :label="$t('dialogs.manageTransaction.form.externalUrlLabel')"
-                error-placement="animated"
-                :error-message="externalUrlErrorMessage"
-                @blur="touchField('form.externalUrl')"
-                non-label-wrapper
-                trailing-icon-css-class="gap-0.5 px-1.5"
-                class="w-full [&_input]:w-full [&_input]:pr-20"
-              >
-                <template #iconTrailing>
-                  <Transition mode="out-in" name="kasana-feedback">
-                    <div v-if="!form.externalUrl?.trim()" key="paste" class="flex items-center">
-                      <DesktopOnlyTooltip :content="$t('dialogs.manageTransaction.form.externalUrlPaste')">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          :disabled="isFormFieldsDisabled || !canUseClipboard"
-                          :aria-label="$t('dialogs.manageTransaction.form.externalUrlPaste')"
-                          @click="pasteExternalUrl"
-                        >
-                          <ClipboardPasteIcon class="size-4" />
-                        </Button>
-                      </DesktopOnlyTooltip>
-                    </div>
-                    <div v-else key="actions" class="flex items-center gap-0.5">
-                      <DesktopOnlyTooltip :content="$t('dialogs.manageTransaction.form.externalUrlCopy')">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          :disabled="!canUseClipboard"
-                          :aria-label="$t('dialogs.manageTransaction.form.externalUrlCopy')"
-                          @click="copyExternalUrl"
-                        >
-                          <CopyIcon class="size-4" />
-                        </Button>
-                      </DesktopOnlyTooltip>
-                      <DesktopOnlyTooltip :content="$t('dialogs.manageTransaction.form.externalUrlClear')">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          :disabled="isFormFieldsDisabled"
-                          :aria-label="$t('dialogs.manageTransaction.form.externalUrlClear')"
-                          @click="clearExternalUrl"
-                        >
-                          <XIcon class="size-4" />
-                        </Button>
-                      </DesktopOnlyTooltip>
-                    </div>
-                  </Transition>
-                </template>
-                <template #label-right>
-                  <OptionalRemoveButton
-                    :label="t(optionalFieldNames.externalUrl)"
-                    :disabled="isFormFieldsDisabled"
-                    @remove="requestOptionalRemoval('externalUrl')"
-                  />
-                </template>
-                <template v-if="externalUrlHref" #label-after>
-                  <DesktopOnlyTooltip :content="$t('common.transactions.record.externalLinkTooltip')">
-                    <a
-                      :href="externalUrlHref"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      :aria-label="$t('common.transactions.record.externalLinkTooltip')"
-                      class="hover:text-foreground flex size-5 items-center justify-center"
-                    >
-                      <ExternalLinkIcon class="size-3.5" />
-                    </a>
-                  </DesktopOnlyTooltip>
-                </template>
-              </InputField>
-            </FormRow>
-          </div>
-        </div>
-      </Transition>
-      <Transition name="lajur-flow-row" @after-enter="revealOptionalField">
-        <div v-if="shownFields.externalReference" class="lajur-flow-row">
-          <div>
-            <FormRow data-optional-field="externalReference">
-              <InputField
-                v-model="form.externalReference"
-                :placeholder="$t('dialogs.manageTransaction.form.externalReferencePlaceholder')"
-                :disabled="isFormFieldsDisabled"
-                :label="$t('dialogs.manageTransaction.form.externalReferenceLabel')"
-                error-placement="animated"
-                :error-message="externalReferenceErrorMessage"
-                @blur="touchField('form.externalReference')"
-                non-label-wrapper
-              >
-                <template #label-right>
-                  <OptionalRemoveButton
-                    :label="t(optionalFieldNames.externalReference)"
-                    :disabled="isFormFieldsDisabled"
-                    @remove="requestOptionalRemoval('externalReference')"
-                  />
-                </template>
-              </InputField>
-            </FormRow>
-          </div>
-        </div>
-      </Transition>
-      <Transition name="lajur-flow-row" @after-enter="revealOptionalField">
-        <div v-if="shownFields.location" class="lajur-flow-row">
-          <div>
-            <FormRow data-optional-field="location">
-              <FieldLabel :label="$t('dialogs.manageTransaction.form.location.label')" only-template>
-                <template v-if="locationMapUrl" #label-after>
-                  <DesktopOnlyTooltip :content="$t('common.transactions.record.locationTooltip')">
-                    <a
-                      :href="locationMapUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      :aria-label="$t('common.transactions.record.locationTooltip')"
-                      class="hover:text-foreground flex size-5 items-center justify-center"
-                    >
-                      <MapPinIcon class="size-3.5" />
-                    </a>
-                  </DesktopOnlyTooltip>
-                </template>
-                <template #label-right>
-                  <div class="flex items-center gap-1">
-                    <OptionalRemoveButton
-                      :label="t(optionalFieldNames.location)"
-                      :disabled="isFormFieldsDisabled"
-                      @remove="requestOptionalRemoval('location')"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost-primary"
-                      size="sm"
-                      class="h-6 px-2 text-xs"
-                      :disabled="isFormFieldsDisabled || isLocating"
-                      @click="useCurrentLocation"
-                    >
-                      <LocateIcon class="size-3.5" />
-                      {{ $t('dialogs.manageTransaction.form.location.useCurrent') }}
-                    </Button>
-                    <DesktopOnlyTooltip
-                      v-if="isLocationFilled"
-                      :content="$t('dialogs.manageTransaction.form.location.clear')"
-                    >
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        class="size-6"
-                        :disabled="isFormFieldsDisabled"
-                        :aria-label="$t('dialogs.manageTransaction.form.location.clear')"
-                        @click="clearLocation"
-                      >
-                        <XIcon class="size-3.5" />
-                      </Button>
-                    </DesktopOnlyTooltip>
-                  </div>
-                </template>
-                <div class="grid grid-cols-[1fr_1fr_auto] gap-2">
-                  <InputField
-                    v-model="form.latitude"
-                    type="number"
-                    :placeholder="$t('dialogs.manageTransaction.form.location.latitudePlaceholder')"
-                    :aria-label="$t('dialogs.manageTransaction.form.location.latitudePlaceholder')"
-                    :disabled="isFormFieldsDisabled"
-                    error-placement="animated"
-                    :error-message="latitudeErrorMessage"
-                    @blur="touchField('form.latitude')"
-                  />
-                  <InputField
-                    v-model="form.longitude"
-                    type="number"
-                    :placeholder="$t('dialogs.manageTransaction.form.location.longitudePlaceholder')"
-                    :aria-label="$t('dialogs.manageTransaction.form.location.longitudePlaceholder')"
-                    :disabled="isFormFieldsDisabled"
-                    error-placement="animated"
-                    :error-message="longitudeErrorMessage"
-                    @blur="touchField('form.longitude')"
-                  />
-                  <DesktopOnlyTooltip :content="$t('dialogs.manageTransaction.form.location.pickOnMap')">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="icon"
-                      class="size-10 shrink-0 md:size-9"
-                      :disabled="isFormFieldsDisabled"
-                      :aria-label="$t('dialogs.manageTransaction.form.location.pickOnMap')"
-                      @click="isLocationPickerOpen = true"
-                    >
-                      <MapIcon class="size-4" />
-                    </Button>
-                  </DesktopOnlyTooltip>
-                </div>
-                <div v-if="locationLabel" class="text-muted-foreground mt-1.5 flex items-center gap-1 text-xs">
-                  <MapPinIcon class="size-3 shrink-0" />
-                  <span class="truncate">{{ locationLabel }}</span>
-                </div>
-              </FieldLabel>
-            </FormRow>
-          </div>
-        </div>
-      </Transition>
-      <LocationPickerDialog
-        v-if="shownFields.location"
+      <TransactionReferenceFields
+        v-model:url="form.externalUrl"
+        v-model:reference="form.externalReference"
+        :show-url="shownFields.externalUrl"
+        :show-reference="shownFields.externalReference"
+        :is-form-fields-disabled="isFormFieldsDisabled"
+        :can-use-clipboard="canUseClipboard"
+        :external-url-href="externalUrlHref"
+        :external-url-error-message="externalUrlErrorMessage"
+        :external-reference-error-message="externalReferenceErrorMessage"
+        :url-remove-label-key="optionalFieldNames.externalUrl"
+        :reference-remove-label-key="optionalFieldNames.externalReference"
+        @after-enter="revealOptionalField"
+        @touch-url="touchField('form.externalUrl')"
+        @touch-reference="touchField('form.externalReference')"
+        @paste-url="pasteExternalUrl"
+        @copy-url="copyExternalUrl"
+        @clear-url="clearExternalUrl"
+        @remove-url="requestOptionalRemoval('externalUrl')"
+        @remove-reference="requestOptionalRemoval('externalReference')"
+      />
+      <TransactionLocationFields
+        v-model:latitude="form.latitude"
+        v-model:longitude="form.longitude"
         v-model:open="isLocationPickerOpen"
-        :latitude="form.latitude"
-        :longitude="form.longitude"
-        @select="applyPickedLocation"
+        :show-location="shownFields.location"
+        :is-form-fields-disabled="isFormFieldsDisabled"
+        :is-locating="isLocating"
+        :is-location-filled="isLocationFilled"
+        :location-map-url="locationMapUrl"
+        :location-label="locationLabel"
+        :latitude-error-message="latitudeErrorMessage"
+        :longitude-error-message="longitudeErrorMessage"
+        :remove-label-key="optionalFieldNames.location"
+        @after-enter="revealOptionalField"
+        @touch-latitude="touchField('form.latitude')"
+        @touch-longitude="touchField('form.longitude')"
+        @remove-location="requestOptionalRemoval('location')"
+        @use-current-location="useCurrentLocation"
+        @clear-location="clearLocation"
+        @select-location="applyPickedLocation"
       />
       <Transition name="lajur-flow-row" @after-enter="revealOptionalField">
         <div v-if="!isTransferTx && shownFields.originalAmount" class="lajur-flow-row">
@@ -1390,43 +1198,14 @@ onUnmounted(() => {
           :is-over-assigned="isRefundSharesOverAssigned"
         />
       </div>
-      <Popover v-if="addFieldChips.length" v-model:open="isAddDetailOpen" modal>
-        <PopoverTrigger as-child>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            class="bg-muted/30 mt-1 min-h-11 w-full justify-start gap-2"
-          >
-            <PlusIcon class="text-muted-foreground size-4" aria-hidden="true" />
-            <span>{{ $t('dialogs.manageTransaction.form.addFieldsLabel') }}</span>
-            <span v-if="visibleExtraFields" class="text-muted-foreground ml-auto text-xs tabular-nums">
-              {{ $t('dialogs.manageTransaction.form.activeExtraFields', visibleExtraFields) }}
-            </span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          dim-backdrop
-          align="start"
-          class="max-h-[min(55dvh,24rem)] w-max max-w-[calc(100vw-2rem)] overflow-y-auto p-1"
-          :aria-label="$t('dialogs.manageTransaction.form.addFieldsLabel')"
-          @close-auto-focus="restoreDetailFocus"
-        >
-          <Button
-            v-for="chip in addFieldChips"
-            :key="chip.key"
-            type="button"
-            variant="ghost"
-            size="sm"
-            class="min-h-11 w-full justify-start gap-2 text-left whitespace-normal"
-            :disabled="isFormFieldsDisabled"
-            @click="selectDetail(chip.onClick)"
-          >
-            <component :is="chip.icon" class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 break-words">{{ $t(chip.labelKey) }}</span>
-          </Button>
-        </PopoverContent>
-      </Popover>
+      <TransactionOptionalFieldsMenu
+        v-model:open="isAddDetailOpen"
+        :chips="addFieldChips"
+        :visible-extra-fields="visibleExtraFields"
+        :is-form-fields-disabled="isFormFieldsDisabled"
+        @select="selectDetail"
+        @close-auto-focus="restoreDetailFocus"
+      />
     </div>
   </DefineMoreOptions>
 
