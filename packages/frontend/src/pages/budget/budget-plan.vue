@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { loadBudgetPlan, loadBudgetPlanPeriodView, loadBudgetPlanPeriods } from '@/api/budget-plans';
 import { config } from '@/common/config';
-import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,20 +13,16 @@ import {
 import PageWrapper from '@/components/common/page-wrapper.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/lib/ui/collapsible';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/lib/ui/drawer';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
-import { isResourceMissingError } from '@/js/errors';
 import { cn } from '@/lib/utils';
-import { ROUTES_NAMES } from '@/routes/constants';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import {
   BookOpenIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  InfoIcon,
   LayoutListIcon,
   ListChecksIcon,
   PanelRightIcon,
@@ -38,13 +32,11 @@ import {
   Settings2Icon,
   SlidersHorizontalIcon,
 } from '@lucide/vue';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { createReusableTemplate, onKeyStroke, useElementSize } from '@vueuse/core';
+import { createReusableTemplate, useElementSize } from '@vueuse/core';
 import { upperFirst } from 'lodash-es';
 import { storeToRefs } from 'pinia';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
 
 import BudgetLinesGrid from './components/budget-lines-grid.vue';
 import BudgetPlanSkeleton from './components/budget-plan-skeleton.vue';
@@ -59,20 +51,18 @@ import ManageLayoutDialog from './components/manage-layout-dialog.vue';
 import PeriodPicker from './components/period-picker.vue';
 import LineActionsMenu from './components/line-actions-menu.vue';
 import PlanSettingsSheet from './components/plan-settings-sheet.vue';
+import UnbudgetedActivityFooter from './components/unbudgeted-activity-footer.vue';
+import { useBudgetPlanData } from './composables/use-budget-plan-data';
 import { useBudgetLineDialog } from './composables/use-budget-line-dialog';
 import { ROW_BAR_MODES, type RowBarMode, useGridDisplayOptions } from './composables/use-grid-display-options';
+import { useBudgetSelectionKeyboard } from './composables/use-budget-selection-keyboard';
 import { useBudgetSelectionPanel } from './composables/use-budget-selection-panel';
 import { useFrameLayout } from './composables/use-panel-layout';
-import { amountToneClass, goalPeriodUnit, headerStats, lineIdsWithHistory, periodProgress } from './helpers';
+import { amountToneClass, headerStats } from './helpers';
 
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
-const queryClient = useQueryClient();
 const { formatBaseCurrency } = useFormatCurrency();
 const { categoriesMap } = storeToRefs(useCategoriesStore());
-
-const planId = computed(() => String(route.params.planId));
 
 const isSettingsOpen = ref(false);
 const isLayoutOpen = ref(false);
@@ -102,128 +92,23 @@ const ROW_BAR_OPTIONS = ROW_BAR_MODES.map((value) => ({
 }));
 
 const {
-  data: plan,
-  error: planError,
-  refetch: refetchPlan,
-} = useQuery({
-  queryKey: computed(() => [...VUE_QUERY_CACHE_KEYS.budgetPlan, planId.value]),
-  queryFn: () => loadBudgetPlan({ planId: planId.value }),
-});
-
-const {
-  data: periods,
-  error: periodsError,
-  refetch: refetchPeriods,
-} = useQuery({
-  queryKey: computed(() => [...VUE_QUERY_CACHE_KEYS.budgetPlanPeriods, planId.value]),
-  queryFn: () => loadBudgetPlanPeriods({ planId: planId.value }),
-});
-
-const selectedPeriodId = computed(() => {
-  const list = periods.value ?? [];
-  const requested = typeof route.query.period === 'string' ? route.query.period : undefined;
-  if (requested && list.some((period) => period.id === requested)) return requested;
-  return list.find((period) => period.isCurrent)?.id ?? list[0]?.id;
-});
-
-const selectedPeriod = computed(() => periods.value?.find((period) => period.id === selectedPeriodId.value));
-
-const previousPeriod = computed(() => {
-  const list = periods.value ?? [];
-  const index = list.findIndex((period) => period.id === selectedPeriodId.value);
-  const previous = index > 0 ? list[index - 1] : undefined;
-  const poolFrom = plan.value?.plan.poolFrom;
-  // Periods before the pool started have no pool balance to carry over.
-  if (previous && poolFrom && previous.startDate < poolFrom) return undefined;
-  return previous;
-});
-
-const {
-  data: view,
-  error: viewError,
-  isPlaceholderData: isViewPlaceholder,
-  refetch: refetchView,
-} = useQuery({
-  queryKey: computed(() => [...VUE_QUERY_CACHE_KEYS.budgetPlanPeriodView, planId.value, selectedPeriodId.value]),
-  queryFn: () =>
-    loadBudgetPlanPeriodView({
-      planId: planId.value,
-      periodId: selectedPeriodId.value!,
-    }),
-  enabled: computed(() => Boolean(selectedPeriodId.value)),
-  placeholderData: keepPreviousData,
-});
-
-const isPlanMissing = computed(
-  () => isResourceMissingError(planError.value) || isResourceMissingError(periodsError.value),
-);
-// A failed background refetch keeps the cached data, so only a query with nothing to show counts as a load error.
-const hasLoadError = computed(
-  () =>
-    !isPlanMissing.value &&
-    Boolean(
-      (planError.value && !plan.value) || (periodsError.value && !periods.value) || (viewError.value && !view.value),
-    ),
-);
-
-// Drop the cache first, otherwise the budget page reads the stale list and redirects straight back here.
-watch(
-  isPlanMissing,
-  (missing) => {
-    if (!missing) return;
-    queryClient.removeQueries({ queryKey: VUE_QUERY_CACHE_KEYS.budgetPlans });
-    router.replace({ name: ROUTES_NAMES.budget });
-  },
-  { immediate: true },
-);
-
-const retryLoad = () => {
-  if (planError.value) refetchPlan();
-  if (periodsError.value) refetchPeriods();
-  if (viewError.value) refetchView();
-};
-
-const selectPeriod = ({ periodId }: { periodId: string }) => {
-  router.replace({ query: { ...route.query, period: periodId } });
-};
-
-const progress = computed(() => (selectedPeriod.value?.isCurrent ? periodProgress(selectedPeriod.value) : undefined));
-
-const goalUnit = computed(() =>
-  plan.value
-    ? goalPeriodUnit({
-        cadence: plan.value.plan.cadence,
-        intervalN: plan.value.plan.intervalN,
-      })
-    : 'period',
-);
-
-const archivedLines = computed(() => (plan.value?.lines ?? []).filter((line) => line.activeUntil !== null));
-
-const liveGroupIds = computed(
-  () =>
-    new Set(
-      (plan.value?.lines ?? []).flatMap((line) => (line.activeUntil === null && line.groupId ? [line.groupId] : [])),
-    ),
-);
-
-const historyLineIds = computed(() =>
-  lineIdsWithHistory({
-    lines: plan.value?.lines ?? [],
-    periods: periods.value ?? [],
-  }),
-);
-
-// The backend rejects future starts, so current and future periods leave it unset and default to the current period.
-const pastActiveFrom = computed(() => {
-  const current = periods.value?.find((period) => period.isCurrent);
-  const selected = selectedPeriod.value;
-  return selected && current && selected.startDate < current.startDate ? selected.startDate : undefined;
-});
-
-const unbudgetedTotal = computed(() =>
-  (view.value?.unbudgeted ?? []).reduce((sum, entry) => sum + Math.abs(entry.activity), 0),
-);
+  planId,
+  plan,
+  periods,
+  selectedPeriodId,
+  previousPeriod,
+  view,
+  isViewPlaceholder,
+  hasLoadError,
+  retryLoad,
+  selectPeriod,
+  progress,
+  goalUnit,
+  archivedLines,
+  liveGroupIds,
+  historyLineIds,
+  pastActiveFrom,
+} = useBudgetPlanData();
 
 const {
   isPanelSheetOpen,
@@ -243,70 +128,26 @@ const {
 
 const gridRef = ref<InstanceType<typeof BudgetLinesGrid> | null>(null);
 
-// These drawers are controlled rather than opened by a DrawerTrigger. Remember the
-// actual keyboard opener, not an arbitrary active element from a touch interaction.
-let drawerKeyboardOpener: HTMLElement | null = null;
-const rememberDrawerKeyboardOpener = (event: MouseEvent) => {
-  drawerKeyboardOpener = event.detail === 0 && event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-};
-const selectGridLine = (lineId: string, event: MouseEvent) => {
-  const wasOpen = isPanelSheetOpen.value;
-  toggleLine({ lineId });
-  if (!wasOpen && isPanelSheetOpen.value) rememberDrawerKeyboardOpener(event);
-};
-const openSelectedBreakdown = (event: MouseEvent) => {
-  if (!isPanelSheetOpen.value) rememberDrawerKeyboardOpener(event);
-  isPanelSheetOpen.value = true;
-};
-const restoreDrawerKeyboardFocus = (event: Event) => {
-  if (isPanelSheetOpen.value) return;
-  const opener = drawerKeyboardOpener;
-  drawerKeyboardOpener = null;
-  if (!isNarrow.value || !opener?.isConnected || opener.closest('[inert]') || opener.matches(':disabled')) return;
-  event.preventDefault();
-  opener.focus({ preventScroll: true });
-};
-
-// The mode controls replace each other in the narrow layout. Wait for Vue to
-// render the destination before moving keyboard focus.
-const focusSelectionModeControl = async (mode: boolean) => {
-  await nextTick();
-  if (!isNarrow.value || selectMode.value !== mode || isPanelSheetOpen.value) return;
-  const selector = mode ? '[data-budget-select-mode-cancel]' : '[data-budget-select-mode-entry]';
-  frameRef.value?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
-};
-const enterSelectMode = (event: MouseEvent) => {
-  selectMode.value = true;
-  if (event.detail === 0) void focusSelectionModeControl(true);
-};
-const exitSelectModeWithFocus = (restoreFocus: boolean) => {
-  exitSelectMode();
-  if (restoreFocus) void focusSelectionModeControl(false);
-};
-const cancelSelectMode = (event: MouseEvent) => exitSelectModeWithFocus(event.detail === 0);
-
-// Archive and delete confirm in their own dialog, so the drawer steps aside for them.
-const pickDrawerLineAction = ({ action }: { action: 'edit' | 'archive' | 'delete' }) => {
-  const line = selectedLine.value;
-  if (!line) return;
-  if (action !== 'edit') {
-    // The confirmation dialog owns focus during this handoff.
-    drawerKeyboardOpener = null;
-    isPanelSheetOpen.value = false;
-  }
-  gridRef.value?.pickMenuAction({ line, action });
-};
+const {
+  selectGridLine,
+  openSelectedBreakdown,
+  restoreDrawerKeyboardFocus,
+  enterSelectMode,
+  cancelSelectMode,
+  pickDrawerLineAction,
+} = useBudgetSelectionKeyboard({
+  frameRef,
+  isNarrow,
+  isPanelSheetOpen,
+  selectMode,
+  selectedLine,
+  toggleLine,
+  exitSelectMode,
+  clearSelection: selection.clear,
+  onLineAction: (args) => gridRef.value?.pickMenuAction(args),
+});
 
 const overviewStats = computed(() => (view.value ? headerStats({ view: view.value }) : undefined));
-
-onKeyStroke('Escape', (event) => {
-  // Escape inside a popover, menu or field belongs to that control.
-  if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="menu"], input, textarea')) {
-    return;
-  }
-  if (selectMode.value) exitSelectModeWithFocus(true);
-  else selection.clear();
-});
 
 const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDialog } = useBudgetLineDialog({
   lines: () => plan.value?.lines,
@@ -630,56 +471,13 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               @open-panel="openSelectedBreakdown"
             />
 
-            <Collapsible v-slot="{ open }" class="border-border border-t">
-              <div class="flex min-w-0 flex-wrap items-center gap-1 px-2 py-1">
-                <Button v-if="!isNarrow" variant="secondary" size="sm" @click="openLineDialog({})">
-                  <PlusIcon class="size-4" />
-                  {{ $t('budgetPlans.grid.addLine') }}
-                </Button>
-                <CollapsibleTrigger v-if="view.unbudgeted.length" as-child>
-                  <Button variant="ghost" size="sm" class="min-w-0 font-normal">
-                    <InfoIcon class="text-muted-foreground size-4 shrink-0" />
-                    <span class="truncate">
-                      {{
-                        $t('budgetPlans.unbudgeted.summary', {
-                          amount: formatBaseCurrency(unbudgetedTotal),
-                          count: view.unbudgeted.length,
-                        })
-                      }}
-                    </span>
-                    <ChevronDownIcon
-                      :class="cn('text-muted-foreground size-4 shrink-0 transition-transform', open && 'rotate-180')"
-                    />
-                  </Button>
-                </CollapsibleTrigger>
-              </div>
-              <CollapsibleContent>
-                <div
-                  v-for="entry in view.unbudgeted"
-                  :key="entry.categoryId"
-                  class="border-border flex items-center gap-3 border-t py-1 pr-2 pl-6 text-sm"
-                >
-                  <span
-                    class="size-2 shrink-0 rounded-full"
-                    :style="{
-                      background: categoriesMap[entry.categoryId]?.color,
-                    }"
-                  />
-                  <span class="min-w-0 flex-1 truncate">{{ categoriesMap[entry.categoryId]?.name }}</span>
-                  <span class="text-muted-foreground tabular-nums">
-                    {{ formatBaseCurrency(Math.abs(entry.activity)) }}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    class="ml-4"
-                    @click="openLineDialog({ categoryIds: [entry.categoryId] })"
-                  >
-                    {{ $t('budgetPlans.grid.addLine') }}
-                  </Button>
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
+            <UnbudgetedActivityFooter
+              :entries="view.unbudgeted"
+              :categories-map="categoriesMap"
+              :format-base-currency="formatBaseCurrency"
+              :is-narrow="isNarrow"
+              @add-line="openLineDialog"
+            />
           </div>
         </div>
 
