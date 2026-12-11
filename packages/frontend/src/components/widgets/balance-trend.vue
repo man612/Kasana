@@ -42,45 +42,14 @@
         @touchend.passive="balanceSwipe.end"
         @touchcancel="balanceSwipe.cancel"
       >
-        <div class="min-w-0">
-          <FitAmount
-            :value="animatedBalance"
-            :target="displayBalance.current"
-            class="text-xl leading-tight font-bold tracking-tight tabular-nums sm:text-3xl"
-          />
-          <p class="text-muted-foreground mt-1 text-xs" data-testid="balance-trend-as-of">{{ periodLabel }}</p>
-        </div>
-
-        <!-- Right: Comparison -->
-        <div class="flex min-w-0 flex-col items-start gap-1 sm:items-end">
-          <div v-if="balancesDiffAbsolute !== null" class="flex max-w-full items-center gap-1.5">
-            <FitAmount
-              :value="balancesDiffAbsolute"
-              signed
-              class="max-w-full text-sm font-semibold tracking-tight sm:flex-1 sm:text-right"
-              :class="{
-                'text-app-expense-color': comparisonTone < 0,
-                'text-success-text': comparisonTone > 0,
-                'text-muted-foreground': comparisonTone === 0,
-              }"
-            />
-
-            <span
-              v-if="balancesDiff !== null"
-              class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold"
-              :class="{
-                'bg-app-expense-color/15 text-app-expense-color': comparisonTone < 0,
-                'bg-success-text/15 text-success-text': comparisonTone > 0,
-                'bg-muted text-muted-foreground': comparisonTone === 0,
-              }"
-            >
-              {{ balancesDiff === null ? '—' : `${balancesDiff > 0 ? '+' : ''}${balancesDiff}%` }}
-            </span>
-          </div>
-          <div v-if="balancesDiffAbsolute !== null" class="text-muted-foreground text-xs">
-            {{ $t('dashboard.widgets.balanceTrend.vsPreviousPeriod') }}
-          </div>
-        </div>
+        <BalanceTrendHeadline
+          :animated-balance="animatedBalance"
+          :balance-target="displayBalance.current"
+          :period-label="periodLabel"
+          :balances-diff-absolute="balancesDiffAbsolute"
+          :balances-diff="balancesDiff"
+          :comparison-tone="comparisonTone"
+        />
       </div>
 
       <div
@@ -406,6 +375,7 @@ import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
 import { compareBalancePeriods } from './compare-balance-periods';
+import BalanceTrendHeadline from './balance-trend-headline.vue';
 import { buildBalanceTrendHeadline } from './balance-trend-headline';
 import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
 import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
