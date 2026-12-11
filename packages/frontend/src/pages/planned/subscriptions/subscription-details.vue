@@ -37,6 +37,7 @@ import { useSubscriptionDetailActions } from './use-subscription-detail-actions'
 import { useSubscriptionDetailPresentation } from './use-subscription-detail-presentation';
 import { useSubscriptionPeriodActions } from './use-subscription-period-actions';
 import { useSubscriptionPeriodPresentation } from './use-subscription-period-presentation';
+import { useSubscriptionSummaryEditors } from './use-subscription-summary-editors';
 import { useSubscriptionSuggestions } from './use-subscription-suggestions';
 
 const ManageTransactionDialogContent = defineAsyncComponent(
@@ -85,43 +86,15 @@ watch(
 );
 
 const isActionsOpen = ref(false);
-const isBasicsEditorOpen = ref(false);
-const isScheduleEditorOpen = ref(false);
-const isAutomationEditorOpen = ref(false);
-const isOrganizeEditorOpen = ref(false);
-
-const editorOpenBySection = {
-  basics: isBasicsEditorOpen,
-  schedule: isScheduleEditorOpen,
-  automation: isAutomationEditorOpen,
-  organize: isOrganizeEditorOpen,
-};
-type SummaryEditor = keyof typeof editorOpenBySection;
-const summaryEditorOpeners = new Map<SummaryEditor, HTMLButtonElement>();
-
-const openSummaryEditor = (section: SummaryEditor, trigger: HTMLButtonElement) => {
-  summaryEditorOpeners.set(section, trigger);
-  editorOpenBySection[section].value = true;
-};
-
-// These controlled dialogs are opened outside their primitive trigger. Restore
-// focus at the primitive's close lifecycle, not while its focus trap is active.
-const restoreSummaryEditorFocus = (section: SummaryEditor, event: Event) => {
-  if (editorOpenBySection[section].value) return;
-  const trigger = summaryEditorOpeners.get(section);
-  summaryEditorOpeners.delete(section);
-  if (
-    !trigger?.isConnected ||
-    trigger.disabled ||
-    !trigger.getClientRects().length ||
-    trigger.closest('[inert]') ||
-    Object.values(editorOpenBySection).some((open) => open.value)
-  ) {
-    return;
-  }
-  event.preventDefault();
-  trigger.focus({ preventScroll: true });
-};
+const {
+  isBasicsEditorOpen,
+  isScheduleEditorOpen,
+  isAutomationEditorOpen,
+  isOrganizeEditorOpen,
+  openSummaryEditor,
+  restoreSummaryEditorFocus,
+  resetSummaryEditors,
+} = useSubscriptionSummaryEditors();
 
 const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
 
@@ -248,11 +221,7 @@ watch(
   subscriptionId,
   () => {
     isActionsOpen.value = false;
-    summaryEditorOpeners.clear();
-    isBasicsEditorOpen.value = false;
-    isScheduleEditorOpen.value = false;
-    isAutomationEditorOpen.value = false;
-    isOrganizeEditorOpen.value = false;
+    resetSummaryEditors();
     revertTarget.value = null;
     closeDialog();
   },

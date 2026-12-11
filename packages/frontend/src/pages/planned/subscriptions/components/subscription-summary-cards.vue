@@ -12,7 +12,7 @@ import { formatFrequency, getTransactionTypeStyles } from '../utils';
 import SubscriptionEditorTrigger from './subscription-editor-trigger.vue';
 
 // Each card is a read-only digest of the slice its editor owns.
-type SummaryEditor = 'basics' | 'schedule' | 'automation' | 'organize';
+import type { SubscriptionSummaryEditor } from '../use-subscription-summary-editors';
 
 defineProps<{
   subscription: Pick<
@@ -43,7 +43,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  edit: [section: SummaryEditor, trigger: HTMLButtonElement];
+  edit: [section: SubscriptionSummaryEditor, trigger: HTMLButtonElement];
   'currency-flag-error': [];
 }>();
 const { t } = useI18n();
