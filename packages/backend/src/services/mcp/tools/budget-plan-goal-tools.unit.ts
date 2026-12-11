@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { BUDGET_ASSIGNMENT_SCOPES, BUDGET_PLAN_CARRY_POLICIES, FEATURES, USER_ROLES } from '@bt/shared/types';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { NotFoundError, ValidationError } from '@js/errors';
@@ -23,9 +24,9 @@ import { setBudgetPlanAssignmentTool } from './set-budget-plan-assignment';
 import { setBudgetPlanLineGoalTool } from './set-budget-plan-line-goal';
 import { snoozeBudgetPlanLineGoalTool } from './snooze-budget-plan-line-goal';
 
-const PLAN_ID = '11111111-1111-4111-8111-111111111111';
-const PERIOD_ID = '22222222-2222-4222-8222-222222222222';
-const LINE_ID = '55555555-5555-4555-8555-555555555555';
+const PLAN_ID = '11111111-1111-4111-8111-111111111111' as RecordId;
+const PERIOD_ID = '22222222-2222-4222-8222-222222222222' as RecordId;
+const LINE_ID = '55555555-5555-4555-8555-555555555555' as RecordId;
 const PAST = '2020-01-15';
 const FUTURE = '2099-06-15';
 
@@ -190,7 +191,8 @@ describe('set_budget_plan_line_goal', () => {
   });
 
   describe('refinements, per frequency, enforced in the handler with the service not called', () => {
-    const allowed: [string, Record<string, unknown>][] = [
+    type GoalInput = Omit<Parameters<typeof setLineGoal>[0], 'userId' | 'planId' | 'lineId'>;
+    const allowed: [string, GoalInput][] = [
       ['every_period', { frequency: 'every_period', behavior: 'refill_up_to', amount: 10 }],
       ['weekly', { frequency: 'weekly', behavior: 'budget_another', amount: 10, weekday: 1 }],
       ['biweekly', { frequency: 'biweekly', behavior: 'budget_another', amount: 10, anchorDate: PAST }],

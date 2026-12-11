@@ -1,11 +1,28 @@
 <template>
   <div class="flex flex-col">
     <div ref="containerRef" class="relative h-64 w-full">
-      <svg ref="svgRef" class="h-full w-full" role="img" :aria-label="$t('goals.details.progress.chartAria')" />
+      <svg
+        ref="svgRef"
+        data-testid="planning-timeline-input"
+        class="focus-visible:outline-ring h-full w-full focus-visible:outline-2 focus-visible:-outline-offset-2"
+        role="img"
+        :aria-label="$t('goals.details.progress.chartAria')"
+        :aria-describedby="history.length ? keyboardHintId : undefined"
+        :tabindex="history.length ? 0 : undefined"
+        @focus="keyboard.onFocus"
+        @blur="keyboard.onBlur"
+        @keydown="keyboard.onKeydown"
+      />
+      <span :id="keyboardHintId" class="sr-only">{{ $t('common.financialChart.keyboardHint') }}</span>
+      <div role="status" aria-atomic="true" class="sr-only" data-testid="planning-timeline-status">
+        {{ keyboardActive ? keyboardReadout : '' }}
+      </div>
 
       <div
         v-show="tooltip.visible"
         ref="tooltipRef"
+        data-testid="planning-timeline-tooltip"
+        :aria-hidden="keyboardActive ? true : undefined"
         class="pointer-events-none fixed z-50"
         :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
       >
@@ -52,12 +69,14 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader, ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import { drawFinancialTargetLine } from '@/composable/charts/draw-financial-target-line';
+import { createFinancialChartInput } from '@/composable/charts/financial-chart-input';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { useResizeObserver } from '@vueuse/core';
 import * as d3 from 'd3';
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { GoalHistoryPoint } from './detail-helpers';
@@ -69,7 +88,7 @@ const props = defineProps<{
   currencyCode: string;
 }>();
 
-const { locale } = useI18n();
+const { t, locale } = useI18n();
 const { format } = useDateLocale();
 const { formatWholeOrCompactAmount, formatSignedWholeOrCompactAmount, getCurrencySymbol } = useFormatCurrency();
 
@@ -96,9 +115,29 @@ const tooltip = reactive({
 });
 
 const { updateTooltipPosition } = useChartTooltipPosition({ containerRef, tooltipRef, tooltip, strategy: 'fixed' });
+const keyboardHintId = useId();
+const keyboardActive = ref(false);
+const keyboard = createFinancialChartInput(
+  (active) => {
+    keyboardActive.value = active;
+  },
+  { allowSinglePoint: true },
+);
+const keyboardReadout = computed(() =>
+  [
+    tooltip.dateLabel,
+    t(tooltip.projected ? 'goals.details.progress.legend.projection' : 'goals.details.progress.legend.saved'),
+    formatAmount(tooltip.value),
+    ...(tooltip.change === null ? [] : [t('goals.details.progress.monthlyChange'), formatSigned(tooltip.change)]),
+  ].join('; '),
+);
 
 const renderChart = () => {
-  if (!svgRef.value || !containerRef.value || props.history.length === 0) return;
+  if (!svgRef.value || !containerRef.value || props.history.length === 0) {
+    keyboard.clear();
+    if (svgRef.value) d3.select(svgRef.value).selectAll('*').remove();
+    return;
+  }
 
   const colors = getChartColors();
   const svg = d3.select(svgRef.value);
@@ -109,6 +148,10 @@ const renderChart = () => {
   const margin = { top: 24, right: 16, bottom: 28, left: width < NARROW_WIDTH_PX ? 52 : 64 };
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
+  if (innerWidth <= 0 || innerHeight <= 0) {
+    keyboard.clear();
+    return;
+  }
   const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
   const start = props.history[0]!.date;
@@ -188,14 +231,7 @@ const renderChart = () => {
   }
 
   const targetY = yScale(props.target);
-  g.append('line')
-    .attr('x1', 0)
-    .attr('x2', innerWidth)
-    .attr('y1', targetY)
-    .attr('y2', targetY)
-    .attr('stroke', colors.successText)
-    .attr('stroke-width', 1.5)
-    .attr('stroke-dasharray', '5 4');
+  drawFinancialTargetLine({ g, innerWidth, targetY, strokeColor: colors.successText });
 
   const today = props.history.at(-1)!;
   g.append('circle')
@@ -219,26 +255,47 @@ const renderChart = () => {
     .attr('stroke-width', 2)
     .style('opacity', 0);
 
-  g.append('rect')
+  const showPoint = (index: number, anchor: { clientX: number; clientY: number }) => {
+    const point = points[index]!;
+    hoverDot.attr('cx', x(point)).attr('cy', yScale(point.value)).style('opacity', 1);
+    tooltip.dateLabel = format(point.date, 'MMMM yyyy');
+    tooltip.value = point.value;
+    tooltip.change = point.change;
+    tooltip.projected = point.projected;
+    tooltip.visible = true;
+    updateTooltipPosition(anchor);
+  };
+  const hide = () => {
+    tooltip.visible = false;
+    hoverDot.style('opacity', 0);
+  };
+  const overlay = g
+    .append('rect')
     .attr('width', innerWidth)
     .attr('height', innerHeight)
     .attr('fill', 'transparent')
     .on('pointermove', (event: PointerEvent) => {
       const [mouseX] = d3.pointer(event);
-      const point = points[bisect(points, xScale.invert(mouseX))];
-      if (!point) return;
-      hoverDot.attr('cx', x(point)).attr('cy', yScale(point.value)).style('opacity', 1);
-      tooltip.dateLabel = format(point.date, 'MMMM yyyy');
-      tooltip.value = point.value;
-      tooltip.change = point.change;
-      tooltip.projected = point.projected;
-      tooltip.visible = true;
-      updateTooltipPosition(event);
+      const index = bisect(points, xScale.invert(mouseX));
+      if (!points[index]) return;
+      keyboard.pointer(index);
+      showPoint(index, event);
     })
-    .on('pointerleave', () => {
-      tooltip.visible = false;
-      hoverDot.style('opacity', 0);
-    });
+    .on('pointerleave pointercancel', keyboard.pointerLeave);
+
+  keyboard.bind({
+    count: points.length,
+    focused: document.activeElement === svgRef.value,
+    show: (index) => {
+      const point = points[index]!;
+      const bounds = overlay.node()!.getBoundingClientRect();
+      showPoint(index, {
+        clientX: bounds.left + (x(point) / innerWidth) * bounds.width,
+        clientY: bounds.top + (yScale(point.value) / innerHeight) * bounds.height,
+      });
+    },
+    hide,
+  });
 };
 
 useResizeObserver(containerRef, renderChart);

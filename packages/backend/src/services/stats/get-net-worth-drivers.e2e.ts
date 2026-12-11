@@ -821,6 +821,43 @@ describe('GET /stats/net-worth-drivers', () => {
       return { securityId: security.id, portfolioA, portfolioB };
     };
 
+    it('excludes a funded second tenant from daily, snapshot and filtered portfolio reports', async () => {
+      const owned = await helpers.createPortfolio({ raw: true });
+      await fundPortfolio({ portfolioId: owned.id, amount: '123', date: '2026-01-10' });
+
+      const range = { from: JAN.start, to: JAN.end, granularity: 'monthly' as const, raw: true as const };
+      const loadLevels = async (portfolioIds?: string[]) => {
+        const [combined, history, drivers] = await Promise.all([
+          helpers.getCombinedBalanceHistory(range),
+          helpers.getNetWorthHistory(range),
+          helpers.getNetWorthDrivers({ ...range, portfolioIds }),
+        ]);
+        return {
+          combined: combined.at(-1)?.portfoliosBalance,
+          history: history.points.at(-1)?.assets.investments,
+          driversCash: drivers.buckets.at(-1)?.composition.cashValue,
+        };
+      };
+
+      const ownerLevels = await loadLevels();
+      expect(ownerLevels).toEqual({ combined: 123, history: 123, driversCash: 123 });
+
+      const foreign = await helpers.provisionSecondUserWithBaseCurrency();
+      const foreignPortfolioId = await helpers.asUser({
+        cookies: foreign.cookies,
+        fn: async () => {
+          const portfolio = await helpers.createPortfolio({ raw: true });
+          await fundPortfolio({ portfolioId: portfolio.id, amount: '987', date: '2026-01-10' });
+          expect(await loadLevels()).toEqual({ combined: 987, history: 987, driversCash: 987 });
+          return portfolio.id;
+        },
+      });
+
+      expect(await loadLevels()).toEqual(ownerLevels);
+      expect(await loadLevels([owned.id, foreignPortfolioId])).toEqual(ownerLevels);
+      expect(await loadLevels([foreignPortfolioId])).toEqual({ combined: 123, history: 123, driversCash: 0 });
+    }, 60_000);
+
     it('scopes holdings and growth to the named portfolios and leaves savings whole', async () => {
       const account = await helpers.createAccount({ raw: true });
       await helpers.createTransaction({

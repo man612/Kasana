@@ -77,6 +77,71 @@ export const markPeriodPaidBodySchema = z
 
 const remindBeforePresetValues = Object.values(REMIND_BEFORE_PRESETS) as [RemindBeforePreset, ...RemindBeforePreset[]];
 
+function refineInstallmentSchedule({
+  data,
+  ctx,
+}: {
+  data: { maxOccurrences?: number | null; dueDate?: string | null };
+  ctx: z.RefinementCtx;
+}): void {
+  if (data.maxOccurrences == null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Installments require maxOccurrences (the number of payments).',
+      path: ['maxOccurrences'],
+    });
+  }
+  if (data.dueDate == null) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Installments require a payment schedule date (dueDate).',
+      path: ['dueDate'],
+    });
+  }
+}
+
+function addAmountCurrencyPairIssue({ ctx, hasAmount }: { ctx: z.RefinementCtx; hasAmount: boolean }): void {
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    message: 'Both expectedAmount and expectedCurrencyCode must be provided together.',
+    path: [hasAmount ? 'expectedCurrencyCode' : 'expectedAmount'],
+  });
+}
+
+function addAutoRecordIssues({
+  ctx,
+  missingAccount,
+  missingAmount,
+  hasMatchingRules,
+}: {
+  ctx: z.RefinementCtx;
+  missingAccount: boolean;
+  missingAmount: boolean;
+  hasMatchingRules: boolean;
+}): void {
+  if (missingAccount) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: t({ key: 'subscriptions.validation.autoRecord.requiresAccountField' }),
+      path: ['accountId'],
+    });
+  }
+  if (missingAmount) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: t({ key: 'subscriptions.validation.autoRecord.requiresAmountField' }),
+      path: ['expectedAmount'],
+    });
+  }
+  if (hasMatchingRules) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: t({ key: 'subscriptions.validation.autoRecord.excludesMatchingField' }),
+      path: ['matchingRules'],
+    });
+  }
+}
+
 export const createSubscriptionBodyShape = {
   name: z.string().min(1).max(200).trim(),
   type: z
@@ -119,11 +184,7 @@ export const createSubscriptionBodySchema = withDateOrder(
     const hasCurrency = data.expectedCurrencyCode != null;
 
     if (hasAmount !== hasCurrency) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Both expectedAmount and expectedCurrencyCode must be provided together.',
-        path: [hasAmount ? 'expectedCurrencyCode' : 'expectedAmount'],
-      });
+      addAmountCurrencyPairIssue({ ctx, hasAmount });
     }
 
     if (data.type === SUBSCRIPTION_TYPES.subscription && !hasAmount) {
@@ -137,47 +198,19 @@ export const createSubscriptionBodySchema = withDateOrder(
     // An installment is a finite plan: it needs a payment count and a schedule
     // to track progress against. Amount stays optional (supports variable plans).
     if (data.type === SUBSCRIPTION_TYPES.installment) {
-      if (data.maxOccurrences == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require maxOccurrences (the number of payments).',
-          path: ['maxOccurrences'],
-        });
-      }
-      if (data.dueDate == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require a payment schedule date (dueDate).',
-          path: ['dueDate'],
-        });
-      }
+      refineInstallmentSchedule({ data, ctx });
     }
 
     // Auto-record books a transaction every cycle, so it needs the booking
     // inputs and conflicts with matching rules (both would settle the same
     // period — auto-record on dueDate, matching on the next bank import).
     if (data.autoRecord) {
-      if (data.accountId == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t({ key: 'subscriptions.validation.autoRecord.requiresAccountField' }),
-          path: ['accountId'],
-        });
-      }
-      if (data.expectedAmount == null || data.expectedCurrencyCode == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t({ key: 'subscriptions.validation.autoRecord.requiresAmountField' }),
-          path: ['expectedAmount'],
-        });
-      }
-      if (data.matchingRules && data.matchingRules.rules.length > 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t({ key: 'subscriptions.validation.autoRecord.excludesMatchingField' }),
-          path: ['matchingRules'],
-        });
-      }
+      addAutoRecordIssues({
+        ctx,
+        missingAccount: data.accountId == null,
+        missingAmount: data.expectedAmount == null || data.expectedCurrencyCode == null,
+        hasMatchingRules: (data.matchingRules?.rules.length ?? 0) > 0,
+      });
     }
   }),
   ['startDate', 'endDate'],
@@ -220,11 +253,7 @@ export const updateSubscriptionBodySchema = withDateOrder(
     const hasCurrency = data.expectedCurrencyCode !== undefined ? data.expectedCurrencyCode != null : undefined;
 
     if (hasAmount !== undefined && hasCurrency !== undefined && hasAmount !== hasCurrency) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Both expectedAmount and expectedCurrencyCode must be provided together.',
-        path: [hasAmount ? 'expectedCurrencyCode' : 'expectedAmount'],
-      });
+      addAmountCurrencyPairIssue({ ctx, hasAmount });
     }
 
     // When this update sets the type to installment, the count and schedule that
@@ -232,20 +261,7 @@ export const updateSubscriptionBodySchema = withDateOrder(
     // the full object). A partial payload that nulls either is caught by the DB
     // CHECK constraint instead.
     if (data.type === SUBSCRIPTION_TYPES.installment) {
-      if (data.maxOccurrences == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require maxOccurrences (the number of payments).',
-          path: ['maxOccurrences'],
-        });
-      }
-      if (data.dueDate == null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Installments require a payment schedule date (dueDate).',
-          path: ['dueDate'],
-        });
-      }
+      refineInstallmentSchedule({ data, ctx });
     }
 
     // When this update turns auto-record ON in the same payload, the booking
@@ -253,27 +269,12 @@ export const updateSubscriptionBodySchema = withDateOrder(
     // empty. A partial payload that flips only the toggle is caught by the
     // service-layer merge validation against the stored row.
     if (data.autoRecord === true) {
-      if (data.accountId === null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t({ key: 'subscriptions.validation.autoRecord.requiresAccountField' }),
-          path: ['accountId'],
-        });
-      }
-      if (data.expectedAmount === null || data.expectedCurrencyCode === null) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t({ key: 'subscriptions.validation.autoRecord.requiresAmountField' }),
-          path: ['expectedAmount'],
-        });
-      }
-      if (data.matchingRules && data.matchingRules.rules.length > 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t({ key: 'subscriptions.validation.autoRecord.excludesMatchingField' }),
-          path: ['matchingRules'],
-        });
-      }
+      addAutoRecordIssues({
+        ctx,
+        missingAccount: data.accountId === null,
+        missingAmount: data.expectedAmount === null || data.expectedCurrencyCode === null,
+        hasMatchingRules: (data.matchingRules?.rules.length ?? 0) > 0,
+      });
     }
   }),
   ['startDate', 'endDate'],

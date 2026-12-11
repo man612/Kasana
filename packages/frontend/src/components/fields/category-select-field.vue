@@ -1,5 +1,42 @@
 <!-- eslint-disable vuejs-accessibility/aria-role -->
 <template>
+  <DefineCategoryValue>
+    <Transition name="lajur-info-reveal" mode="out-in">
+      <span
+        :key="selectedValue?.id ?? 'empty-category'"
+        class="flex min-w-0 flex-1 items-center gap-2"
+        :class="clearable && selectedValue && !disabled && 'pe-5.5'"
+      >
+        <CategoryCircle
+          v-if="selectedValue"
+          :category="selectedValue"
+          :categories-map="categoriesMap"
+          class="shrink-0"
+        />
+        <span
+          class="text-muted-foreground min-w-0 flex-1 truncate text-left"
+          :class="{ 'text-foreground': selectedValue }"
+        >
+          {{ selectedValue?.name || placeholder }}
+        </span>
+      </span>
+    </Transition>
+  </DefineCategoryValue>
+
+  <DefineCategoryClear>
+    <Transition name="lajur-info-reveal">
+      <button
+        v-if="clearable && selectedValue && !disabled"
+        type="button"
+        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-8 flex w-8 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+        :aria-label="$t('fields.categorySelect.clearSelectionLabel')"
+        @click.stop="clearSelection"
+      >
+        <XIcon class="size-4 transition-transform duration-200 hover:rotate-90 motion-reduce:transition-none" />
+      </button>
+    </Transition>
+  </DefineCategoryClear>
+
   <!-- Reusable category list template -->
   <CategoryListTemplate>
     <div
@@ -113,42 +150,11 @@
                   :aria-label="$t('fields.categorySelect.selectCategoryLabel')"
                   :title="selectedValue?.name || $t('fields.categorySelect.selectCategoryLabel')"
                 >
-                  <Transition name="lajur-info-reveal" mode="out-in">
-                    <span
-                      :key="selectedValue?.id ?? 'empty-category'"
-                      class="flex min-w-0 flex-1 items-center gap-2"
-                      :class="clearable && selectedValue && !disabled && 'pe-5.5'"
-                    >
-                      <CategoryCircle
-                        v-if="selectedValue"
-                        :category="selectedValue"
-                        :categories-map="categoriesMap"
-                        class="shrink-0"
-                      />
-                      <span
-                        class="text-muted-foreground min-w-0 flex-1 truncate text-left"
-                        :class="{ 'text-foreground': selectedValue }"
-                      >
-                        {{ selectedValue?.name || placeholder }}
-                      </span>
-                    </span>
-                  </Transition>
+                  <CategoryValueContent />
                   <SearchIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
                 </button>
               </Dialog.DialogTrigger>
-              <Transition name="lajur-info-reveal">
-                <button
-                  v-if="clearable && selectedValue && !disabled"
-                  type="button"
-                  class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-8 flex w-8 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
-                  :aria-label="$t('fields.categorySelect.clearSelectionLabel')"
-                  @click.stop="clearSelection"
-                >
-                  <XIcon
-                    class="size-4 transition-transform duration-200 hover:rotate-90 motion-reduce:transition-none"
-                  />
-                </button>
-              </Transition>
+              <CategoryClearContent />
             </div>
             <Dialog.DialogContent
               blur-overlay
@@ -211,39 +217,10 @@
               :title="selectedValue?.name || $t('fields.categorySelect.selectCategoryLabel')"
               @click="openDropdown"
             >
-              <Transition name="lajur-info-reveal" mode="out-in">
-                <span
-                  :key="selectedValue?.id ?? 'empty-category'"
-                  class="flex min-w-0 flex-1 items-center gap-2"
-                  :class="clearable && selectedValue && !disabled && 'pe-5.5'"
-                >
-                  <CategoryCircle
-                    v-if="selectedValue"
-                    :category="selectedValue"
-                    :categories-map="categoriesMap"
-                    class="shrink-0"
-                  />
-                  <span
-                    class="text-muted-foreground min-w-0 flex-1 truncate text-left"
-                    :class="{ 'text-foreground': selectedValue }"
-                  >
-                    {{ selectedValue?.name || placeholder }}
-                  </span>
-                </span>
-              </Transition>
+              <CategoryValueContent />
               <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             </button>
-            <Transition name="lajur-info-reveal">
-              <button
-                v-if="clearable && selectedValue && !disabled"
-                type="button"
-                class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-8 flex w-8 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
-                :aria-label="$t('fields.categorySelect.clearSelectionLabel')"
-                @click.stop="clearSelection"
-              >
-                <XIcon class="size-4 transition-transform duration-200 hover:rotate-90 motion-reduce:transition-none" />
-              </button>
-            </Transition>
+            <CategoryClearContent />
           </div>
         </template>
 
@@ -298,12 +275,14 @@
             class="border-input bg-input-background mb-3 flex h-11 w-full shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-base md:h-9 md:text-sm"
           >
             <SearchIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-            <ListboxFilter
-              v-model="searchQuery"
-              class="min-w-0 flex-1 bg-transparent outline-none"
-              :placeholder="$t('fields.categorySelect.searchCategoryLabel')"
-              :aria-label="$t('fields.categorySelect.searchCategoryLabel')"
-            />
+            <ListboxFilter v-model="searchQuery" as-child>
+              <input
+                ref="mobileSearchInput"
+                class="min-w-0 flex-1 bg-transparent outline-none"
+                :placeholder="$t('fields.categorySelect.searchCategoryLabel')"
+                :aria-label="$t('fields.categorySelect.searchCategoryLabel')"
+              />
+            </ListboxFilter>
 
             <button
               v-if="searchQuery.length"
@@ -311,7 +290,7 @@
               class="text-muted-foreground hover:text-foreground shrink-0"
               :aria-label="$t('fields.categorySelect.clearSearchLabel')"
               @mousedown.prevent
-              @click="searchQuery = ''"
+              @click="clearMobileSearch"
             >
               <XIcon class="size-4" />
             </button>
@@ -333,6 +312,7 @@ import HintIcon from '@/components/common/hint-icon.vue';
 import { type FormattedCategory } from '@/common/types';
 import { truncateOwnerUsername } from '@/common/utils/account-display';
 import CategoryCircle from '@/components/common/category-circle.vue';
+import { filterCategoriesByName, sortInternalLast } from '@/components/common/combobox-categories.helpers';
 import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
 import * as Drawer from '@/components/lib/ui/drawer';
@@ -340,7 +320,7 @@ import * as Dialog from '@/components/lib/ui/dialog';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { cn } from '@/lib/utils';
 import { useKeyboardViewport } from '@/composable/use-keyboard-viewport';
-import { CATEGORY_TYPES, type CategoryModel } from '@bt/shared/types';
+import { type CategoryModel } from '@bt/shared/types';
 import { createReusableTemplate } from '@vueuse/core';
 import { ChevronDownIcon, ChevronRightIcon, SearchIcon, XIcon } from '@lucide/vue';
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui';
@@ -349,6 +329,8 @@ import { computed, ref, watch } from 'vue';
 defineOptions({ inheritAttrs: false });
 
 const [CategoryListTemplate, CategoryListContent] = createReusableTemplate();
+const [DefineCategoryValue, CategoryValueContent] = createReusableTemplate();
+const [DefineCategoryClear, CategoryClearContent] = createReusableTemplate();
 
 interface FlatCategory extends FormattedCategory {
   depth: number;
@@ -459,16 +441,7 @@ const flattenCategories = ({
   return result;
 };
 
-const allFlatCategories = computed(() => {
-  // Sort root categories so internal ones are at the bottom
-  const sortedValues = [...props.values].sort((a, b) => {
-    if (a.type === CATEGORY_TYPES.internal && b.type !== CATEGORY_TYPES.internal) return 1;
-    if (a.type !== CATEGORY_TYPES.internal && b.type === CATEGORY_TYPES.internal) return -1;
-    return 0;
-  });
-
-  return flattenCategories({ categories: sortedValues });
-});
+const allFlatCategories = computed(() => flattenCategories({ categories: sortInternalLast({ roots: props.values }) }));
 
 const isSearching = computed(() => searchQuery.value.length > 0);
 const collapsedCategoryIds = ref<Set<string>>(new Set());
@@ -496,8 +469,7 @@ const filteredItems = computed(() => {
     );
   }
 
-  const query = searchQuery.value.toLowerCase();
-  return allFlatCategories.value.filter((category) => category.name.toLowerCase().includes(query));
+  return filterCategoriesByName({ categories: allFlatCategories.value, query: searchQuery.value });
 });
 
 const shouldShowSeparator = ({ item, index }: { item: FlatCategory; index: number }): boolean => {
@@ -508,6 +480,14 @@ const shouldShowSeparator = ({ item, index }: { item: FlatCategory; index: numbe
 };
 
 const mobileHeading = ref<HTMLElement | null>(null);
+const mobileSearchInput = ref<HTMLInputElement | null>(null);
+const clearMobileSearch = (event: MouseEvent) => {
+  if (event.currentTarget === document.activeElement) {
+    mobileSearchInput.value?.focus({ preventScroll: true });
+  }
+  searchQuery.value = '';
+};
+
 const keyboard = useKeyboardViewport(computed(() => isMobile.value && isOpen.value));
 const closingKeyboardStyle = ref<{ bottom: string; maxHeight: string }>();
 const keyboardSheetStyle = computed(

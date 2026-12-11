@@ -58,6 +58,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 
+import { formatLoanRowSubtitle } from '../utils/loan-row-subtitle';
+
 import { useUnarchiveLoan } from '../composables/use-unarchive-loan';
 import { outstandingAmount } from '../utils/outstanding-amount';
 
@@ -71,9 +73,5 @@ const outstandingDisplay = computed(() =>
   formatAmountByCurrencyCode(outstandingAmount({ balance: props.loan.currentBalance }), props.loan.currencyCode),
 );
 
-const subLine = computed(() => {
-  const typeLabel = t(`loans.types.${props.loan.loanDetails.loanType}`);
-  const lender = props.loan.loanDetails.lenderName;
-  return lender ? `${typeLabel} · ${lender}` : `${typeLabel} · ${props.loan.currencyCode}`;
-});
+const subLine = computed(() => formatLoanRowSubtitle({ loan: props.loan, translate: t }));
 </script>

@@ -16,20 +16,29 @@ const limitAmountSchema = () =>
     .nullable()
     .optional();
 
-/** Fields of `POST /trackers`; the MCP `create_tracker` tool reads its shape. */
-export const createTrackerBodyShape = {
-  name: z.string().min(1, 'Name is required').max(200, 'The name must not exceed 200 characters').trim(),
+// Construct fresh field schemas for each body, keeping create/edit-specific checks separate.
+const trackerRulesAndDatesShape = () => ({
   categoryIds: recordArrayIds().optional(),
   tagIds: recordArrayIds().optional(),
   rulesEnabled: z.boolean().optional(),
   rulesCleanup: z.boolean().optional(),
   startDate: dateBound({ precision: 'datetime' }).nullable().optional(),
   endDate: dateBound({ precision: 'datetime' }).nullable().optional(),
+});
+
+const trackerLimitAndPresentationShape = () => ({
   limitAmount: limitAmountSchema(),
   limitKind: z.nativeEnum(TRACKER_LIMIT_KINDS).optional(),
   ...logoFieldsShape,
   logoImage: logoImageSchema,
   ...smartTrackingFieldsShape,
+});
+
+/** Fields of `POST /trackers`; the MCP `create_tracker` tool reads its shape. */
+export const createTrackerBodyShape = {
+  name: z.string().min(1, 'Name is required').max(200, 'The name must not exceed 200 characters').trim(),
+  ...trackerRulesAndDatesShape(),
+  ...trackerLimitAndPresentationShape(),
 };
 
 export const createTrackerBodySchema = withDateOrder(
@@ -40,18 +49,9 @@ export const createTrackerBodySchema = withDateOrder(
 /** Fields of `PATCH /trackers/:id`; the MCP `update_tracker` tool reads its shape. */
 export const editTrackerBodyShape = {
   name: z.string().min(1, 'Name is required').max(200, 'Name must not exceed 200 characters').trim().optional(),
-  categoryIds: recordArrayIds().optional(),
-  tagIds: recordArrayIds().optional(),
-  rulesEnabled: z.boolean().optional(),
-  rulesCleanup: z.boolean().optional(),
-  startDate: dateBound({ precision: 'datetime' }).nullable().optional(),
-  endDate: dateBound({ precision: 'datetime' }).nullable().optional(),
+  ...trackerRulesAndDatesShape(),
   archivePromptDismissed: z.boolean().optional(),
-  limitAmount: limitAmountSchema(),
-  limitKind: z.nativeEnum(TRACKER_LIMIT_KINDS).optional(),
-  ...logoFieldsShape,
-  logoImage: logoImageSchema,
-  ...smartTrackingFieldsShape,
+  ...trackerLimitAndPresentationShape(),
 };
 
 export const editTrackerBodySchema = withDateOrder(

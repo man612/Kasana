@@ -1,3 +1,4 @@
+import { sanitizeColumnOrder, toggleColumnVisibility } from '@/common/utils/table-column-preferences';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { useDebounceFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
@@ -34,11 +35,8 @@ export function useTableColumns() {
   // edit made before settings load can't overwrite the other stored fields.
   const dirtyFields = new Set<PersistedField>();
 
-  const sanitizeOrder = (storedOrder: string[]): TABLE_COLUMN[] => {
-    const known = storedOrder.filter(isKnownColumnId);
-    const missing = DEFAULT_COLUMN_ORDER.filter((id) => !known.includes(id));
-    return [...known, ...missing];
-  };
+  const sanitizeOrder = (storedOrder: string[]) =>
+    sanitizeColumnOrder({ storedOrder, defaults: DEFAULT_COLUMN_ORDER, isKnownColumnId });
 
   watch(
     () => userSettings.value?.ui?.transactionsTable,
@@ -98,14 +96,9 @@ export function useTableColumns() {
   );
 
   const toggleColumn = (id: string) => {
-    if (!isKnownColumnId(id)) return;
-    if (localVisible.value.includes(id)) {
-      // Keep at least one column visible — an empty table is a dead end.
-      if (localVisible.value.length === 1) return;
-      localVisible.value = localVisible.value.filter((columnId) => columnId !== id);
-    } else {
-      localVisible.value = [...localVisible.value, id];
-    }
+    const next = toggleColumnVisibility({ id, visible: localVisible.value, isKnownColumnId });
+    if (next === null) return;
+    localVisible.value = next;
     markEditedAndPersist({ fields: ['visibleColumns'] });
   };
 

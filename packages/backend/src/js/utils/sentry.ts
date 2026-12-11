@@ -20,7 +20,6 @@ const UNTRACED_POLLING_TRANSACTIONS = new Set(
     '/notifications/unread-count',
     '/bank-data-providers/sync/status',
     '/user/ai/categorization/status',
-    '/user/backup/restore/status',
     '/user/currencies/change-base/status',
     '/import/batch-delete/status',
   ].map((path) => `GET ${API_PREFIX}${path}`),

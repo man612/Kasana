@@ -1,3 +1,4 @@
+import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 // Mock BullMQ before importing anything that touches it
@@ -28,6 +29,13 @@ import { flushAllPendingCategorizationBuffers, registerAiCategorizationListeners
 
 const mockedQueueCategorizationJob = queueCategorizationJob as jest.MockedFunction<typeof queueCategorizationJob>;
 
+const tx100 = generateRandomRecordId();
+const tx101 = generateRandomRecordId();
+const tx200 = generateRandomRecordId();
+const tx201 = generateRandomRecordId();
+const tx202 = generateRandomRecordId();
+const tx300 = generateRandomRecordId();
+
 describe('event-listeners debounce', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -45,7 +53,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 10,
-      transactionIds: [100, 101],
+      transactionIds: [tx100, tx101],
     });
 
     expect(mockedQueueCategorizationJob).not.toHaveBeenCalled();
@@ -55,7 +63,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 10,
-      transactionIds: [100, 101],
+      transactionIds: [tx100, tx101],
     });
 
     jest.advanceTimersByTime(4000);
@@ -63,7 +71,7 @@ describe('event-listeners debounce', () => {
     expect(mockedQueueCategorizationJob).toHaveBeenCalledTimes(1);
     expect(mockedQueueCategorizationJob).toHaveBeenCalledWith({
       userId: 1,
-      transactionIds: [100, 101],
+      transactionIds: [tx100, tx101],
       scope: CATEGORIZATION_SCOPE.anyCategory,
       trigger: CATEGORIZATION_TRIGGER.sync,
     });
@@ -73,7 +81,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 10,
-      transactionIds: [100, 101],
+      transactionIds: [tx100, tx101],
     });
 
     jest.advanceTimersByTime(1000);
@@ -81,7 +89,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 20,
-      transactionIds: [200, 201, 202],
+      transactionIds: [tx200, tx201, tx202],
     });
 
     jest.advanceTimersByTime(1000);
@@ -89,7 +97,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 30,
-      transactionIds: [300],
+      transactionIds: [tx300],
     });
 
     // Not yet — timer resets on each event
@@ -102,7 +110,7 @@ describe('event-listeners debounce', () => {
     expect(mockedQueueCategorizationJob).toHaveBeenCalledTimes(1);
     expect(mockedQueueCategorizationJob).toHaveBeenCalledWith({
       userId: 1,
-      transactionIds: [100, 101, 200, 201, 202, 300],
+      transactionIds: [tx100, tx101, tx200, tx201, tx202, tx300],
       scope: CATEGORIZATION_SCOPE.anyCategory,
       trigger: CATEGORIZATION_TRIGGER.sync,
     });
@@ -112,13 +120,13 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 10,
-      transactionIds: [100],
+      transactionIds: [tx100],
     });
 
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 2,
       accountId: 20,
-      transactionIds: [200],
+      transactionIds: [tx200],
     });
 
     jest.advanceTimersByTime(4000);
@@ -126,13 +134,13 @@ describe('event-listeners debounce', () => {
     expect(mockedQueueCategorizationJob).toHaveBeenCalledTimes(2);
     expect(mockedQueueCategorizationJob).toHaveBeenCalledWith({
       userId: 1,
-      transactionIds: [100],
+      transactionIds: [tx100],
       scope: CATEGORIZATION_SCOPE.anyCategory,
       trigger: CATEGORIZATION_TRIGGER.sync,
     });
     expect(mockedQueueCategorizationJob).toHaveBeenCalledWith({
       userId: 2,
-      transactionIds: [200],
+      transactionIds: [tx200],
       scope: CATEGORIZATION_SCOPE.anyCategory,
       trigger: CATEGORIZATION_TRIGGER.sync,
     });
@@ -154,7 +162,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 10,
-      transactionIds: [100],
+      transactionIds: [tx100],
     });
 
     jest.advanceTimersByTime(4000);
@@ -162,7 +170,7 @@ describe('event-listeners debounce', () => {
     expect(mockedQueueCategorizationJob).toHaveBeenCalledTimes(1);
     expect(mockedQueueCategorizationJob).toHaveBeenCalledWith({
       userId: 1,
-      transactionIds: [100],
+      transactionIds: [tx100],
       scope: CATEGORIZATION_SCOPE.anyCategory,
       trigger: CATEGORIZATION_TRIGGER.sync,
     });
@@ -171,7 +179,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 20,
-      transactionIds: [200, 201],
+      transactionIds: [tx200, tx201],
     });
 
     jest.advanceTimersByTime(4000);
@@ -179,7 +187,7 @@ describe('event-listeners debounce', () => {
     expect(mockedQueueCategorizationJob).toHaveBeenCalledTimes(2);
     expect(mockedQueueCategorizationJob).toHaveBeenLastCalledWith({
       userId: 1,
-      transactionIds: [200, 201],
+      transactionIds: [tx200, tx201],
       scope: CATEGORIZATION_SCOPE.anyCategory,
       trigger: CATEGORIZATION_TRIGGER.sync,
     });
@@ -189,13 +197,13 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 10,
-      transactionIds: [100],
+      transactionIds: [tx100],
     });
 
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 2,
       accountId: 20,
-      transactionIds: [200],
+      transactionIds: [tx200],
     });
 
     // Flush without advancing timers
@@ -214,7 +222,7 @@ describe('event-listeners debounce', () => {
     eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_SYNCED, {
       userId: 1,
       accountId: 10,
-      transactionIds: [100],
+      transactionIds: [tx100],
     });
 
     // Should not throw — error is caught and logged

@@ -4,6 +4,8 @@ import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import { Button } from '@/components/lib/ui/button';
 import { type Component, computed } from 'vue';
 
+import RuleChipTooltipList from './rule-chip-tooltip-list.vue';
+
 const props = defineProps<{
   items: { id: string; name: string; color: string; icon?: string | null }[];
   countLabel: string;
@@ -30,13 +32,7 @@ const triggerClass = 'bg-muted hover:bg-muted/70 h-auto gap-1.5 rounded-full px-
       <ResponsiveTooltip v-if="hidden.length" content-class-name="max-w-64" :delay-duration="100">
         <Button variant="ghost" :class="triggerClass">+{{ hidden.length }}</Button>
         <template #content>
-          <ul class="flex flex-col gap-1.5">
-            <li v-for="item in hidden" :key="item.id" class="flex items-center gap-2 text-sm">
-              <TagIcon v-if="item.icon" :name="item.icon" class="size-3.5 shrink-0" :style="{ color: item.color }" />
-              <span v-else class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: item.color }" />
-              {{ item.name }}
-            </li>
-          </ul>
+          <RuleChipTooltipList :items="hidden" />
         </template>
       </ResponsiveTooltip>
     </span>
@@ -48,13 +44,7 @@ const triggerClass = 'bg-muted hover:bg-muted/70 h-auto gap-1.5 rounded-full px-
           {{ countLabel }}
         </Button>
         <template #content>
-          <ul class="flex flex-col gap-1.5">
-            <li v-for="item in items" :key="item.id" class="flex items-center gap-2 text-sm">
-              <TagIcon v-if="item.icon" :name="item.icon" class="size-3.5 shrink-0" :style="{ color: item.color }" />
-              <span v-else class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: item.color }" />
-              {{ item.name }}
-            </li>
-          </ul>
+          <RuleChipTooltipList :items="items" />
         </template>
       </ResponsiveTooltip>
     </span>

@@ -24,11 +24,16 @@ import { ApiErrorResponseError } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { cn } from '@/lib/utils';
 import { useAccountsStore } from '@/stores/accounts';
+import { useAuthStore } from '@/stores/auth';
+import { useUserStore } from '@/stores/user';
 import type { AccountModel } from '@bt/shared/types';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+
+import { useSubscriptionPaymentPreview } from './use-subscription-payment-preview';
 
 /**
  * Minimal subscription shape the pay flow needs. Accepts both list items and
@@ -87,7 +92,6 @@ const activeSubscription = ref<PayableSubscription | null>(null);
 const activePeriodId = ref<string | null>(null);
 const amount = ref<string>('');
 const paidDate = ref<Date>(new Date());
-const isPreviewLoading = ref(false);
 const isPreviewUnavailable = ref(false);
 const estimate = ref<SubscriptionPayPreview | null>(null);
 const linkedPayments = ref<LinkedPaymentCandidate[]>([]);
@@ -96,6 +100,24 @@ const today = new Date();
 
 const recordMode = ref<RecordMode>('mark');
 const selectedAccountId = ref<string | null>(null);
+
+const route = useRoute();
+const authStore = useAuthStore();
+const userStore = useUserStore();
+const { isPreviewLoading, load: loadPreview } = useSubscriptionPaymentPreview({
+  context: () => JSON.stringify([route.fullPath, authStore.isLoggedIn, userStore.user?.id]),
+  onContextChange: () => {
+    isDialogOpen.value = false;
+    activeSubscription.value = null;
+    activePeriodId.value = null;
+    estimate.value = null;
+    linkedPayments.value = [];
+    selectedLinkedPaymentId.value = null;
+    selectedAccountId.value = null;
+    amount.value = '';
+    isPreviewUnavailable.value = false;
+  },
+});
 
 const isPending = computed(() => isMarkPending.value || isPreviewLoading.value);
 
@@ -222,15 +244,13 @@ async function triggerPay({ subscription, periodId }: { subscription: PayableSub
     resolveDefaultAccount({ accounts: txTargetableSourceAccountsActiveFirst.value, fallbackToFirst: false })?.id ??
     null;
 
-  let preview: SubscriptionPayPreview | null = null;
-  isPreviewLoading.value = true;
-  try {
-    preview = await getSubscriptionPayPreview({ id: subscription.id, periodId });
-  } catch (error) {
-    captureException({ error, context: { source: 'subscriptionMarkPaid.preview', subscriptionId: subscription.id } });
-  } finally {
-    isPreviewLoading.value = false;
-  }
+  const result = await loadPreview({
+    request: () => getSubscriptionPayPreview({ id: subscription.id, periodId }),
+    onError: (error) =>
+      captureException({ error, context: { source: 'subscriptionMarkPaid.preview', subscriptionId: subscription.id } }),
+  });
+  if (!result?.isCurrent()) return;
+  const { preview } = result;
 
   estimate.value = preview;
   isPreviewUnavailable.value = preview === null;

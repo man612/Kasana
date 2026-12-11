@@ -4,7 +4,7 @@ import { UnexpectedError } from '@js/errors';
 import AccountGrouping from '@models/accounts-groups/account-grouping.model';
 import AccountGroups from '@models/accounts-groups/account-groups.model';
 import Accounts from '@models/accounts.model';
-import { extractRawFromTransaction } from '@services/payees/extraction.service';
+import { extractRawFromTransaction } from '@services/payees/extract-raw-merchant';
 
 export interface AutomationContext {
   userId: number;

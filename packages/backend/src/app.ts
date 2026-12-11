@@ -11,7 +11,6 @@ import path from 'path';
 import { initializeBackgroundJobs, shutdownBackgroundJobs } from './background-jobs';
 import { API_PREFIX } from './config';
 import { registerAiCategorizationListeners } from './services/ai-categorization';
-import { initializeBankProviders } from './services/bank-data-providers/initialize-providers';
 import { seedBrandLogos } from './services/brand-logos';
 import { initializeExchangeRateProviders } from './services/exchange-rates/providers';
 import { registerPayeeNoteBackfillListeners } from './services/payees';
@@ -30,7 +29,6 @@ export const app = express();
 setupMiddleware(app);
 
 // Initialize data providers and event listeners
-initializeBankProviders();
 initializeExchangeRateProviders();
 registerAiCategorizationListeners();
 registerTagReminderListeners();

@@ -1,15 +1,8 @@
 import { createController } from '@controllers/helpers/controller-factory';
-import { syncAllUserAccounts } from '@root/services/bank-data-providers/sync/sync-manager';
-import { updateLastAutoSync } from '@root/services/bank-data-providers/sync/sync-status-tracker';
+import { t } from '@i18n/index';
+import { NotAllowedError } from '@js/errors';
 import { z } from 'zod';
 
-export default createController(z.object({}), async ({ user }) => {
-  // Update last sync timestamp to prevent immediate auto-sync
-  await updateLastAutoSync(user.id);
-
-  const result = await syncAllUserAccounts(user.id);
-
-  return {
-    data: result,
-  };
+export default createController(z.object({}), async () => {
+  throw new NotAllowedError({ message: t({ key: 'bankDataProviders.providerNotAvailable' }) });
 });

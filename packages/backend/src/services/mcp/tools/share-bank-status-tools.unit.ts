@@ -3,10 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { NotFoundError } from '@js/errors';
 import { getConnectionDetails } from '@services/bank-data-providers/connection/get-connection-details';
 import { listUserConnections } from '@services/bank-data-providers/connection/list-user-connections';
-import {
-  getActiveJobsForUser,
-  getJobGroupProgress,
-} from '@services/bank-data-providers/monobank/transaction-sync-queue';
+
 import { getUserAccountsSyncStatus } from '@services/bank-data-providers/sync/get-user-sync-status';
 import { listReceivedInvitations, listSentInvitations } from '@services/sharing/invitations/list-invitations.service';
 import { listMembers } from '@services/sharing/members/list-members.service';
@@ -26,10 +23,7 @@ jest.mock('@services/bank-data-providers/connection/get-connection-details', () 
   getConnectionDetails: jest.fn(),
 }));
 jest.mock('@services/bank-data-providers/sync/get-user-sync-status', () => ({ getUserAccountsSyncStatus: jest.fn() }));
-jest.mock('@services/bank-data-providers/monobank/transaction-sync-queue', () => ({
-  getActiveJobsForUser: jest.fn(),
-  getJobGroupProgress: jest.fn(),
-}));
+
 
 import { getBankSyncStatusTool } from './get-bank-sync-status';
 import { listBankConnectionsTool } from './list-bank-connections';
@@ -48,8 +42,7 @@ const sharedWithMeService = jest.mocked(listSharedWithMe);
 const connectionsService = jest.mocked(listUserConnections);
 const connectionDetailsService = jest.mocked(getConnectionDetails);
 const syncStatusService = jest.mocked(getUserAccountsSyncStatus);
-const activeJobsService = jest.mocked(getActiveJobsForUser);
-const jobProgressService = jest.mocked(getJobGroupProgress);
+
 
 const ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
 const CONNECTION_ID = '22222222-2222-4222-8222-222222222222';
@@ -624,9 +617,9 @@ describe('get_bank_sync_status', () => {
     summary: { total: 1, syncing: 0, queued: 0, completed: 0, failed: 1, idle: 0 },
   };
 
-  const jobs = [{ jobGroupId: '42-abc-1', connectionId: CONNECTION_ID, accountId: ACCOUNT_ID, status: 'active' }];
 
-  it('registers under its name, takes an optional job group id and says syncing is done in the app', () => {
+
+  it('registers under its name, accepts a legacy job group id without exposing retired queue data', () => {
     expect(tool.name).toBe('get_bank_sync_status');
     expect(Object.keys(tool.config.inputSchema!.shape)).toEqual(['jobGroupId']);
     expect(schema.safeParse({}).success).toBe(true);
@@ -636,53 +629,28 @@ describe('get_bank_sync_status', () => {
     expect(tool.config.description).toMatch(/in the app/i);
   });
 
-  it('reads the per-account status and the active jobs of the caller, by whitelist', async () => {
+  it('reads the stored per-account status of the caller, by whitelist, with no active provider jobs', async () => {
     syncStatusService.mockResolvedValue(makeStatus() as never);
-    activeJobsService.mockResolvedValue(jobs as never);
 
     const result = await call({ tool, args: {} });
 
     expect(syncStatusService).toHaveBeenCalledWith(42);
-    expect(activeJobsService).toHaveBeenCalledWith(42);
-    expect(jobProgressService).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toMatch(/secret|internalDebug|reauthUrl/);
-    expect(result).toEqual({ status: slimStatus, activeJobs: jobs });
+    expect(result).toEqual({ status: slimStatus, activeJobs: [] });
   });
 
-  it('adds the progress of a job group, scoped to the caller', async () => {
+  it.each(['42-abc-1', '7-foreign-1'])('returns no retired queue data for legacy group %s', async (jobGroupId) => {
     syncStatusService.mockResolvedValue(makeStatus() as never);
-    activeJobsService.mockResolvedValue([] as never);
-    jobProgressService.mockResolvedValue({
-      totalBatches: 4,
-      completedBatches: 1,
-      failedBatches: 0,
-      activeBatches: 1,
-      waitingBatches: 2,
-      status: 'active',
-      progress: 25,
-    } as never);
 
-    const result = await call({ tool, args: { jobGroupId: '42-abc-1' } });
+    const result = await call({ tool, args: { jobGroupId } });
 
-    expect(jobProgressService).toHaveBeenCalledWith({ jobGroupId: '42-abc-1', userId: 42 });
-    expect(result).toEqual({
-      status: slimStatus,
-      activeJobs: [],
-      jobGroupProgress: {
-        totalBatches: 4,
-        completedBatches: 1,
-        failedBatches: 0,
-        activeBatches: 1,
-        waitingBatches: 2,
-        status: 'active',
-        progress: 25,
-      },
-    });
+    expect(syncStatusService).toHaveBeenCalledWith(42);
+    expect(result).toEqual({ status: slimStatus, activeJobs: [] });
   });
 
   it('refuses a demo user, as GET /bank-data-providers/sync/status does', async () => {
     await expect(tool.handler({}, DEMO_READER)).rejects.toThrow(/demo mode/);
     expect(syncStatusService).not.toHaveBeenCalled();
-    expect(activeJobsService).not.toHaveBeenCalled();
+
   });
 });

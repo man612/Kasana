@@ -1,4 +1,4 @@
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 export type LoginMethod = 'email' | 'google' | 'github' | 'apple' | 'oidc' | 'passkey';
 

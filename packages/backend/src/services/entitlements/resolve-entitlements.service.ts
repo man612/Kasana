@@ -8,7 +8,6 @@ import {
   PLANS,
   Plan,
   SEATS_BY_PLAN,
-  TRIAL_EXCLUDED_FEATURES,
   TRIALABLE_FEATURES,
   USER_ROLES,
   isEntitledSubscription,
@@ -26,13 +25,8 @@ type EntitlementUser = Pick<Users, 'id' | 'role' | 'plan' | 'trialEndsAt' | 'fir
 
 const ALL_FEATURES: readonly Feature[] = Object.values(FEATURES);
 const SELF_HOST_SEATS = 10;
-const TRIAL_FEATURES = PLAN_FEATURES.plus.filter((f) => !TRIAL_EXCLUDED_FEATURES.includes(f));
-const DEMO_EXCLUDED_FEATURES: readonly Feature[] = [
-  FEATURES.backup_export,
-  FEATURES.backup_restore,
-  FEATURES.data_export,
-  FEATURES.attachments,
-];
+const TRIAL_FEATURES = PLAN_FEATURES.plus;
+const DEMO_EXCLUDED_FEATURES: readonly Feature[] = [FEATURES.data_export, FEATURES.attachments];
 const DEMO_FEATURES = PLAN_FEATURES.plus.filter((f) => !DEMO_EXCLUDED_FEATURES.includes(f));
 const READ_ONLY_FEATURES: readonly Feature[] = [FEATURES.data_export];
 

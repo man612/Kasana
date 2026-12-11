@@ -113,6 +113,34 @@ describe('buildNotificationRoute', () => {
     });
   });
 
+  describe('share_invitation_send_failed', () => {
+    const payload = {
+      invitationId: NONEXISTENT_ID,
+      resourceType: RESOURCE_TYPES.account,
+      resourceId: NONEXISTENT_ID,
+      resourceName: 'Shared wallet',
+      inviteeEmail: 'synthetic@example.invalid',
+      inviteeSnapshot: null,
+    };
+
+    it('takes the owner to the account without adding an invitation/token to the route', () => {
+      expect(
+        buildNotificationRoute(baseNotification({ type: NOTIFICATION_TYPES.shareInvitationSendFailed, payload })),
+      ).toEqual({ kind: 'spa', to: { name: ROUTES_NAMES.account, params: { id: NONEXISTENT_ID } } });
+    });
+
+    it.each([{ ...payload, resourceId: '' }, { ...payload, resourceType: RESOURCE_TYPES.tracker }, undefined])(
+      'does not create an account route for unsupported or missing resources',
+      (entry) => {
+        expect(
+          buildNotificationRoute(
+            baseNotification({ type: NOTIFICATION_TYPES.shareInvitationSendFailed, payload: entry }),
+          ),
+        ).toBeNull();
+      },
+    );
+  });
+
   describe('tracker_alert', () => {
     it('returns SPA route to planned tracker details when trackerId present', () => {
       const route = buildNotificationRoute(

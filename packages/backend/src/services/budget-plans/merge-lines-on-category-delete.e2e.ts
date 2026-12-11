@@ -2,6 +2,7 @@ import { TRANSACTION_TYPES } from '@bt/shared/types';
 import type { RecordId } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
+import BudgetAssignments from '@models/budget-assignments.model';
 import BudgetPeriods from '@models/budget-periods.model';
 import * as helpers from '@tests/helpers';
 import { Op } from 'sequelize';
@@ -361,6 +362,91 @@ describe('Category delete: budget line merge', () => {
       { assigned: 300 },
       { assigned: 350 },
       { assigned: 350 },
+    ]);
+  });
+
+  it('rolls back earlier sparse writes after a late target insert fails, then merges the same cents on retry', async () => {
+    const { planId, groceries, transport, periods } = await setup();
+    const first = periods[0]!;
+    const second = periods[1]!;
+    const source = await addLine({
+      planId,
+      name: 'Groceries',
+      categoryIds: [groceries.id],
+      activeFrom: first.startDate,
+    });
+    const target = await addLine({
+      planId,
+      name: 'Transport',
+      categoryIds: [transport.id],
+      activeFrom: first.startDate,
+    });
+    await assign({ planId, periodId: first.id, lineId: source.id, amount: 12.34 });
+    await assign({ planId, periodId: first.id, lineId: target.id, amount: 0.01, carryPolicy: 'signed' });
+    await helpers.setBudgetAssignment({
+      planId,
+      periodId: second.id,
+      lineId: source.id,
+      payload: { scope: 'this_period', amount: 0 },
+      raw: true,
+    });
+
+    const assignments = async () =>
+      (
+        await BudgetAssignments.findAll({
+          where: { lineId: { [Op.in]: [source.id, target.id] } },
+          order: [['id', 'ASC']],
+        })
+      ).map((row) => ({
+        id: row.id,
+        lineId: row.lineId,
+        periodId: row.periodId,
+        baseline: row.baselineAmount?.toCents() ?? null,
+        override: row.overrideAmount?.toCents() ?? null,
+        carryPolicy: row.carryPolicy,
+      }));
+    const before = await assignments();
+    const targetId = before.find((row) => row.lineId === target.id)!.id;
+    const params = { categoryId: groceries.id, replaceWithCategoryId: transport.id };
+    let attemptedInsert = false;
+    BudgetAssignments.addHook('beforeCreate', 'fail-target-insert', (row) => {
+      if (row instanceof BudgetAssignments && row.lineId === target.id && row.periodId === second.id) {
+        attemptedInsert = true;
+        throw new Error('Test failure during target assignment insert');
+      }
+    });
+    try {
+      const response = await helpers.deleteCustomCategory({ ...params, raw: false });
+      expect(response.status).toBe(ERROR_CODES.UnexpectedError);
+      expect(attemptedInsert).toBe(true);
+    } finally {
+      BudgetAssignments.removeHook('beforeCreate', 'fail-target-insert');
+    }
+
+    expect(await assignments()).toEqual(before);
+    expect(await lineNamed({ planId, period: first, name: 'Groceries' })).toMatchObject({
+      categoryIds: [groceries.id],
+      assigned: 12.34,
+    });
+    await deleteCategory(params);
+
+    const after = await assignments();
+    expect(after).toHaveLength(2);
+    expect(after).toEqual(
+      expect.arrayContaining([
+        { id: targetId, lineId: target.id, periodId: first.id, baseline: 1235, override: null, carryPolicy: 'signed' },
+        {
+          id: expect.any(String),
+          lineId: target.id,
+          periodId: second.id,
+          baseline: null,
+          override: 1,
+          carryPolicy: null,
+        },
+      ]),
+    );
+    expect((await lineByPeriod({ planId, periods, name: 'Transport' })).map((line) => line?.assigned)).toEqual([
+      12.35, 0.01, 12.35,
     ]);
   });
 

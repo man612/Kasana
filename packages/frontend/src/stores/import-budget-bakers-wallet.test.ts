@@ -252,6 +252,33 @@ describe('useImportBudgetBakersWalletStore – skipped accounts', () => {
 
   const mockExecute = vi.mocked(walletApi.executeBudgetBakersWalletImport);
 
+  it('derives skipped names in mapping order across edits, replacement and reset', () => {
+    const store = useImportBudgetBakersWalletStore();
+    store.setAccountAction({ name: 'Zulu', action: 'create-new' });
+    store.setAccountTarget({ name: 'Linked', accountId: '1' });
+    store.setAccountAction({ name: 'Alpha', action: 'create-new' });
+    expect(store.skippedAccountNames).toEqual([]);
+
+    store.setAccountAction({ name: 'Alpha', action: 'skip' });
+    store.setAccountAction({ name: 'Zulu', action: 'skip' });
+    expect(store.skippedAccountNames).toEqual(['Zulu', 'Alpha']);
+
+    store.setAccountAction({ name: 'Zulu', action: 'create-new' });
+    store.setAccountTarget({ name: 'Alpha', accountId: '1' });
+    expect(store.skippedAccountNames).toEqual([]);
+
+    const oldMapping = store.accountMapping;
+    store.accountMapping = {
+      Replacement: { action: 'skip' },
+      Linked: { action: 'link-existing', accountId: '1' },
+    };
+    oldMapping.Zulu = { action: 'skip' };
+    expect(store.skippedAccountNames).toEqual(['Replacement']);
+
+    store.reset();
+    expect(store.skippedAccountNames).toEqual([]);
+  });
+
   it('counts a skipped account as resolved and lists it in skippedAccountNames', async () => {
     mockParse.mockResolvedValue({ result: TWO_ACCOUNT_PARSE_RESULT });
 
@@ -350,5 +377,85 @@ describe('useImportBudgetBakersWalletStore – remembered category mappings', ()
         },
       }),
     );
+  });
+});
+
+describe('useImportBudgetBakersWalletStore – row edits and account wire mapping', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mountWithPlugins();
+  });
+
+  it('uses live mappings for detection and execute without changing Wallet category or file policy', async () => {
+    const result = structuredClone(TWO_ACCOUNT_PARSE_RESULT);
+    const name = 'Savings: EUR (2)';
+    result.accounts[1]!.originalName = name;
+    result.accounts[1]!.currency = 'EUR';
+    for (const tx of result.transactions) {
+      if (tx.accountName === 'Savings') tx.accountName = name;
+    }
+    mockParse.mockResolvedValue({ result });
+    const mockDetect = vi.mocked(walletApi.detectBudgetBakersWalletDuplicates);
+    const mockExecute = vi.mocked(walletApi.executeBudgetBakersWalletImport);
+    mockDetect.mockResolvedValue({ duplicates: [] });
+    mockExecute.mockResolvedValue({ jobId: 'job-row-mapping' });
+    const store = useImportBudgetBakersWalletStore();
+    await store.parseFiles({ files: [aFile()] });
+
+    const accounts = store.accountMapping;
+    const categories = store.categoryMapping;
+    store.setAccountAction({ name, action: 'create-new' });
+    const created = accounts[name];
+    expect(created).toEqual({ action: 'create-new', currencyCode: 'EUR', currentBalance: null });
+    store.setAccountCurrentBalance({ name, currentBalance: 12.34 });
+    expect(accounts[name]).toBe(created);
+    expect(created).toEqual({ action: 'create-new', currencyCode: 'EUR', currentBalance: 12.34 });
+    store.setAccountCurrentBalance({ name, currentBalance: 0 });
+    store.setCategoryAction({ name: 'Brand New Category', action: 'link-existing' });
+    expect(store.isResolveStepValid).toBe(false);
+    store.setCategoryTarget({ name: 'Brand New Category', categoryId: 'cat-groceries' });
+    expect(store.isResolveStepValid).toBe(true);
+
+    store.setAccountTarget({ name: 'Cash', accountId: '' });
+    const error = 'Account "Cash" is set to link to an existing account but no target was selected.';
+    expect(store.isResolveStepValid).toBe(false);
+    await expect(store.detectDuplicates()).rejects.toThrow(error);
+    expect(store.detectError).toBe(error);
+    expect(mockDetect).not.toHaveBeenCalled();
+    await store.execute();
+    expect(mockExecute).not.toHaveBeenCalled();
+    const { useImportJobProgress } = await import('@/composable/use-import-job-progress');
+    expect(vi.mocked(useImportJobProgress).mock.results[0]!.value.setExecuteError).toHaveBeenCalledWith(error);
+
+    store.setAccountTarget({ name: 'Cash', accountId: '1' });
+    expect(store.isResolveStepValid).toBe(true);
+    await store.detectDuplicates();
+    expect(mockDetect).toHaveBeenCalledTimes(1);
+    expect(mockDetect).toHaveBeenCalledWith({
+      fileContent: 'csv',
+      accountMapping: {
+        Cash: { action: 'link-existing', accountId: '1' },
+        [name]: { action: 'create-new', currencyCode: 'EUR', currentBalance: 0 },
+      },
+    });
+    store.setAccountCurrentBalance({ name, currentBalance: null });
+    await store.execute();
+    expect(mockExecute).toHaveBeenCalledTimes(1);
+    expect(mockExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fileContent: 'csv',
+        accountMapping: {
+          Cash: { action: 'link-existing', accountId: '1' },
+          [name]: { action: 'create-new', currencyCode: 'EUR', currentBalance: null },
+        },
+        categoryMapping: {
+          Groceries: { action: 'link-existing', categoryId: 'cat-groceries' },
+          'Brand New Category': { action: 'link-existing', categoryId: 'cat-groceries' },
+        },
+      }),
+    );
+    expect(store.accountMapping).toBe(accounts);
+    expect(store.categoryMapping).toBe(categories);
+    expect(store.currentStepKey).toBe('results');
   });
 });

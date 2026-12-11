@@ -1,5 +1,5 @@
 import {
-  BANK_PROVIDER_TYPE,
+  TRANSACTION_TYPES,
   CATEGORIZATION_MODE,
   CATEGORIZATION_SOURCE,
   type ExtractedTransaction,
@@ -8,8 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
 import { VALID_GEMINI_API_KEY, createGeminiMock } from '@tests/mocks/gemini/mock-api';
-import { VALID_MONOBANK_TOKEN, getMonobankTransactionsMock } from '@tests/mocks/monobank/mock-api';
-import { Op } from 'sequelize';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 import { DOMAIN_EVENTS, eventBus } from '../common/event-bus';
 
@@ -36,7 +35,7 @@ describe('AI Categorization Service E2E', () => {
     }
   });
 
-  describe('Full categorization flow with Monobank', () => {
+  describe('Full categorization flow from normalized synced rows', () => {
     it('should NOT categorize transactions when GEMINI_API_KEY is not configured', async () => {
       const MOCK_TRANSACTION_COUNT = 3;
 
@@ -53,36 +52,13 @@ describe('AI Categorization Service E2E', () => {
       });
 
       // Step 2: Connect to Monobank (no GEMINI_API_KEY set)
-      const { connectionId } = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        providerName: 'Test Monobank No AI',
-        raw: true,
-      });
-
-      // Step 3: List external accounts
-      const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-        connectionId,
-        raw: true,
-      });
-
-      const accountIds = externalAccounts.slice(0, 1).map((acc: { externalId: string }) => acc.externalId);
-
-      // Step 4: Mock Monobank transactions
-      global.mswMockServer.use(
-        ...accountIds.map((id) =>
-          getMonobankTransactionsMock({
-            accountId: id,
-            response: helpers.monobank.mockedTransactionData(MOCK_TRANSACTION_COUNT),
-          }),
-        ),
-      );
-
-      // Step 5: Connect selected accounts (triggers transaction sync)
-      const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId,
-        accountExternalIds: accountIds,
-        raw: true,
+      const { account } = await seedSyntheticExternalLedger({
+        entries: Array.from({ length: MOCK_TRANSACTION_COUNT }, (_, index) => ({
+          amount: String(10 + index),
+          transactionType: TRANSACTION_TYPES.expense,
+          note: `Synthetic purchase ${index}`,
+        })),
+        emitSynced: true,
       });
 
       // Step 6: Wait for async processing
@@ -91,9 +67,7 @@ describe('AI Categorization Service E2E', () => {
       // Step 7: Verify transactions were synced but NOT AI-categorized
       const transactions = await Transactions.findAll({
         where: {
-          accountId: {
-            [Op.in]: syncedAccounts.map((i) => i.id),
-          },
+          accountId: account.id,
         },
         raw: true,
       });
@@ -131,39 +105,14 @@ describe('AI Categorization Service E2E', () => {
       process.env.GEMINI_API_KEY = VALID_GEMINI_API_KEY;
 
       // Step 3: Connect to Monobank
-      const { connectionId } = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        providerName: 'Test Monobank Error',
-        raw: true,
-      });
-
-      // Step 4: List external accounts
-      const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-        connectionId,
-        raw: true,
-      });
-
-      const accountIds = externalAccounts.slice(0, 1).map((acc: { externalId: string }) => acc.externalId);
-
-      // Step 5: Mock Monobank transactions
-      global.mswMockServer.use(
-        ...accountIds.map((id) =>
-          getMonobankTransactionsMock({
-            accountId: id,
-            response: helpers.monobank.mockedTransactionData(MOCK_TRANSACTION_COUNT),
-          }),
-        ),
-      );
-
-      // Step 6: Set up Gemini mock to FAIL
       global.mswMockServer.use(createGeminiMock({ shouldFail: true, errorStatus: 500 }));
-
-      // Step 7: Connect selected accounts
-      const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId,
-        accountExternalIds: accountIds,
-        raw: true,
+      const { account } = await seedSyntheticExternalLedger({
+        entries: Array.from({ length: MOCK_TRANSACTION_COUNT }, (_, index) => ({
+          amount: String(10 + index),
+          transactionType: TRANSACTION_TYPES.expense,
+          note: `Synthetic purchase ${index}`,
+        })),
+        emitSynced: true,
       });
 
       // Step 8: Wait for async processing
@@ -172,9 +121,7 @@ describe('AI Categorization Service E2E', () => {
       // Step 9: Transactions should still be synced even if AI categorization failed
       const transactions = await Transactions.findAll({
         where: {
-          accountId: {
-            [Op.in]: syncedAccounts.map((i) => i.id),
-          },
+          accountId: account.id,
         },
         raw: true,
       });

@@ -88,3 +88,75 @@ describe('updateLoanBodySchema', () => {
     }
   });
 });
+
+describe('shared optional loan fields', () => {
+  const createRaw = z.object(createLoanBodyFields);
+  const updateRaw = z.object(updateLoanBodyFields);
+  const nullableFields = {
+    termMonths: null,
+    minPayment: null,
+    plannedPayment: null,
+    paymentDayOfMonth: null,
+    lenderName: null,
+    accountNumber: null,
+  };
+
+  it('preserves absent, explicit null, raw decimal and normalized string values', () => {
+    for (const key of Object.keys(nullableFields)) {
+      expect(createRaw.parse(VALID_CREATE)).not.toHaveProperty(key);
+      expect(updateRaw.parse({})).not.toHaveProperty(key);
+    }
+    expect(createRaw.parse({ ...VALID_CREATE, ...nullableFields })).toMatchObject(nullableFields);
+    expect(updateRaw.parse(nullableFields)).toEqual(nullableFields);
+    expect(createLoanBodySchema.parse({ ...VALID_CREATE, ...nullableFields })).toMatchObject(nullableFields);
+    expect(updateLoanBodySchema.parse(nullableFields)).toEqual(nullableFields);
+
+    const values = {
+      termMonths: 1200,
+      minPayment: 0,
+      plannedPayment: 12.34,
+      paymentDayOfMonth: 31,
+      lenderName: ' Bank ',
+      accountNumber: ' 001 ',
+    };
+    const expected = { ...values, lenderName: 'Bank', accountNumber: '001' };
+    expect(createRaw.parse({ ...VALID_CREATE, ...values })).toMatchObject(expected);
+    expect(updateRaw.parse(values)).toEqual(expected);
+    const create = createLoanBodySchema.parse({ ...VALID_CREATE, ...values });
+    const update = updateLoanBodySchema.parse(values);
+    expect(create.minPayment?.toNumber()).toBe(0);
+    expect(create.plannedPayment?.toNumber()).toBe(12.34);
+    expect(update.minPayment?.toNumber()).toBe(0);
+    expect(update.plannedPayment?.toNumber()).toBe(12.34);
+  });
+
+  it('preserves ordered validation issues for invalid shared values', () => {
+    const invalid = {
+      termMonths: 1201,
+      minPayment: -1,
+      plannedPayment: -1,
+      paymentDayOfMonth: 32,
+      lenderName: '',
+      accountNumber: 'a'.repeat(101),
+    };
+    const create = createRaw.safeParse({ ...VALID_CREATE, ...invalid });
+    const update = updateRaw.safeParse(invalid);
+    expect(create.success).toBe(false);
+    expect(update.success).toBe(false);
+    if (!create.success && !update.success) {
+      expect(create.error.issues).toEqual(update.error.issues);
+      expect(create.error.issues.map((issue) => issue.path)).toEqual(Object.keys(invalid).map((key) => [key]));
+    }
+  });
+
+  it('keeps the distinct create and update date contracts', () => {
+    const { startDate: _startDate, ...missingStartDate } = VALID_CREATE;
+    expect(createRaw.safeParse(missingStartDate).success).toBe(false);
+    expect(updateRaw.safeParse({ termMonths: 1 }).success).toBe(true);
+    for (const startDate of ['2024-02-30', '2999-01-01']) {
+      expect(createLoanBodySchema.safeParse({ ...VALID_CREATE, startDate }).success).toBe(false);
+      expect(updateLoanBodySchema.safeParse({ startDate }).success).toBe(false);
+    }
+    expect(updateLoanBodySchema.safeParse({ currentBalanceAsOf: '2024-01-01' }).success).toBe(false);
+  });
+});

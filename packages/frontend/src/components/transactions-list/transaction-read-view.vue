@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { loadTransactionAttachments } from '@/api/attachments';
 import { VERBOSE_PAYMENT_TYPES, VUE_QUERY_CACHE_KEYS } from '@/common/const';
+import { createAttachmentPreviewFocus } from '@/components/dialogs/manage-transaction/components/attachment-preview-lifecycle';
 import AttachmentViewerDialog from '@/components/dialogs/manage-transaction/components/attachment-viewer-dialog.vue';
 import TransactionTimeLabel from '@/components/dialogs/manage-transaction/components/transaction-time-label.vue';
 import { Button } from '@/components/lib/ui/button';
@@ -98,9 +99,14 @@ const {
 });
 const activeAttachment = ref<TransactionAttachmentModel | null>(null);
 const attachmentOpen = ref(false);
-const showAttachment = (attachment: TransactionAttachmentModel) => {
+const previewFocus = createAttachmentPreviewFocus();
+const showAttachment = (attachment: TransactionAttachmentModel, event: MouseEvent) => {
+  if (!attachmentOpen.value) previewFocus.remember(event);
   activeAttachment.value = attachment;
   attachmentOpen.value = true;
+};
+const restoreViewerFocus = (event: Event) => {
+  if (!attachmentOpen.value) previewFocus.restore(event);
 };
 </script>
 
@@ -266,7 +272,7 @@ const showAttachment = (attachment: TransactionAttachmentModel) => {
           type="button"
           variant="outline"
           class="h-auto min-h-9 max-w-full items-start whitespace-normal"
-          @click="showAttachment(file)"
+          @click="showAttachment(file, $event)"
         >
           <PaperclipIcon class="size-4 shrink-0" aria-hidden="true" /><span class="min-w-0 text-left">{{
             file.filename
@@ -288,6 +294,11 @@ const showAttachment = (attachment: TransactionAttachmentModel) => {
         <PencilIcon class="size-4" aria-hidden="true" />{{ $t('common.actions.edit') }}
       </Button>
     </div>
-    <AttachmentViewerDialog v-if="activeAttachment" v-model:open="attachmentOpen" :attachment="activeAttachment" />
+    <AttachmentViewerDialog
+      v-if="activeAttachment"
+      v-model:open="attachmentOpen"
+      :attachment="activeAttachment"
+      @close-auto-focus="restoreViewerFocus"
+    />
   </div>
 </template>

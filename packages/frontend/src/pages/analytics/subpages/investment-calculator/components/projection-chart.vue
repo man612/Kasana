@@ -61,6 +61,11 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader, ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import {
+  drawAnalyticsHorizontalGrid,
+  drawAnalyticsNumericYAxis,
+  styleAnalyticsGrid,
+} from '@/composable/charts/draw-analytics-axes';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import * as d3 from 'd3';
@@ -172,18 +177,7 @@ const renderChart = () => {
   const fontSize = isMobile ? '10px' : '12px';
 
   // Horizontal grid lines
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-    });
+  drawAnalyticsHorizontalGrid({ g, yScale, innerWidth, gridColor: colors.grid });
 
   // Vertical grid lines (at each year tick)
   g.append('g')
@@ -196,10 +190,7 @@ const renderChart = () => {
         .tickSize(-innerHeight)
         .tickFormat(() => ''),
     )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-    });
+    .call((grid) => styleAnalyticsGrid(grid, colors.grid));
 
   // X axis
 
@@ -219,19 +210,15 @@ const renderChart = () => {
     });
 
   // Y axis
-  g.append('g')
-    .attr('class', 'y-axis')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 5 : 6)
-        .tickFormat((d) => formatAxisValue(d as number)),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
+  drawAnalyticsNumericYAxis({
+    g,
+    yScale,
+    isMobile,
+    formatAxisValue,
+    colors,
+    fontSize,
+    className: 'y-axis',
+  });
 
   // Line generators
   const lineGenerator = (accessor: (d: ProjectionDataPoint) => number) =>

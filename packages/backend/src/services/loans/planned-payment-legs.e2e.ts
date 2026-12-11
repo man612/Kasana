@@ -1,8 +1,7 @@
 import { type RecordId, TRANSACTION_TRANSFER_NATURE } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
+import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
-
-type Row = Record<string, unknown>;
 
 const TIMEOUT = 60_000;
 
@@ -11,9 +10,9 @@ const TIMEOUT = 60_000;
  * appear in `paymentsCount`, must not block deletion, and must not shrink the outstanding
  * balance the recompute derives from the anchor snapshot.
  *
- * The seed goes through a backup round-trip because no write path produces a planned
- * transfer leg — the create/flip/link guards all reject one. Restore bulk-inserts rows
- * verbatim, which is exactly the shape the read paths have to defend against.
+ * Seed the inconsistent stored flag directly in the isolated test database because no
+ * supported write path produces a planned transfer leg. This preserves the read-path
+ * contract without requiring the retired product backup/restore transport.
  */
 const seedLoanWithPlannedLeg = async ({ paymentAmount }: { paymentAmount: number }) => {
   const loan = await helpers.createLoan({
@@ -32,21 +31,16 @@ const seedLoanWithPlannedLeg = async ({ paymentAmount }: { paymentAmount: number
     raw: true,
   });
 
-  const exported = await helpers.exportBackup();
-  expect(exported.statusCode).toBe(200);
+  const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
+  const loanLeg = await Transactions.findOne({ where: { accountId: loan.id, userId: user.id } });
+  expect(loanLeg).not.toBeNull();
 
-  const { files } = helpers.parseBackupArchive({ buffer: exported.body });
-  const transactions = JSON.parse(files.get('data/transactions.json')!.toString('utf8')) as Row[];
-  const loanLeg = transactions.find((row) => row.accountId === loan.id);
-  expect(loanLeg).toBeDefined();
-  loanLeg!.isPlanned = true;
-  files.set('data/transactions.json', Buffer.from(JSON.stringify(transactions)));
+  // Deliberately bypass write-path validation only for this persisted-state fixture.
+  await loanLeg!.update({ isPlanned: true }, { hooks: false });
+  await loanLeg!.reload();
+  expect(loanLeg!.isPlanned).toBe(true);
 
-  const restore = await helpers.restoreBackup({ fileContent: await helpers.repackBackup({ files }) });
-  expect(restore.statusCode).toBe(200);
-  expect((await helpers.waitForRestore({ jobId: restore.jobId! })).status).toBe('completed');
-
-  return { loan, sourceAccount, plannedLegId: loanLeg!.id as string };
+  return { loan, sourceAccount, plannedLegId: loanLeg!.id };
 };
 
 describe('Loans and planned payment legs', () => {

@@ -16,24 +16,22 @@ runs:
       with:
         node-version: '${{ steps.nvm.outputs.NVMRC }}'
         package-manager-cache: false
-    - name: Get npm cache directory
-      shell: bash
-      id: npm-cache-dir
-      run: |
-        echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       id: npm-cache
       with:
-        path: |
-          **/node_modules
-          ${{ steps.npm-cache-dir.outputs.dir }}
+        # Do not put reconstructed tarballs from npm's download cache into
+        # the remote cache. Only the installed node_modules tree is reusable.
+        path: '**/node_modules'
         # Installed native modules are only reusable for this OS, architecture,
         # Node version and exact dependency/install inputs. No partial restores.
-        key: ${{ runner.os }}-${{ runner.arch }}-node-modules-v2-${{ hashFiles('.nvmrc', 'package.json', 'packages/*/package.json', 'package-lock.json', 'patches/**', 'post-install.sh', 'scripts/check-provider-runtime.cjs') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-node-modules-v3-${{ hashFiles('.nvmrc', 'package.json', 'packages/*/package.json', 'package-lock.json', 'patches/**', 'post-install.sh', 'scripts/check-provider-runtime.cjs') }}
+    - name: Verify and stage public npm inputs (also needed by Docker consumers on cache hits)
+      shell: bash
+      run: bash patches/runtime-dependencies/stage-ci.sh
     - name: Install dependencies on cache miss
       if: steps.npm-cache.outputs.cache-hit != 'true'
       shell: bash
-      run: npm ci
+      run: npm ci --cache "$RUNNER_TEMP/lajur-npm-cache"
     - name: Reapply dependency patches on exact cache hits
       if: steps.npm-cache.outputs.cache-hit == 'true'
       shell: bash

@@ -5,6 +5,7 @@ import { ERROR_CODES } from '@js/errors';
 import Accounts from '@models/accounts.model';
 import Portfolios from '@models/investments/portfolios.model';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 describe('Portfolio to Account Transfer (POST /investments/portfolios/:id/transfer/to-account)', () => {
   let portfolio: Portfolios;
@@ -147,6 +148,93 @@ describe('Portfolio to Account Transfer (POST /investments/portfolios/:id/transf
     expect(relinkResponse.statusCode).toBe(ERROR_CODES.ValidationError);
   }, 30000);
 
+  it('moves portfolio cash exactly once when linking existing income and preserves account history', async () => {
+    const owner = await helpers.getUserInfo({ raw: true });
+    const destination = await helpers.createAccount({
+      payload: helpers.buildAccountPayload({ initialBalance: 500 }),
+      raw: true,
+    });
+    const [income] = await helpers.createTransaction({
+      payload: helpers.buildTransactionPayload({
+        accountId: destination.id,
+        amount: 120.25,
+        transactionType: TRANSACTION_TYPES.income,
+      }),
+      raw: true,
+    });
+    const [nextIncome] = await helpers.createTransaction({
+      payload: helpers.buildTransactionPayload({
+        accountId: destination.id,
+        amount: 40.15,
+        transactionType: TRANSACTION_TYPES.income,
+      }),
+      raw: true,
+    });
+    const snapshot = async () => ({
+      balance: (await Accounts.findByPk(destination.id))!.currentBalance.toCents(),
+      history: await helpers.getBalanceHistory({ accountId: destination.id, raw: true }),
+      rows: await helpers.getTransactions({ accountIds: [destination.id], raw: true }),
+      cash: await helpers.getPortfolioBalance({ portfolioId: portfolio.id, currencyCode, raw: true }),
+      transfers: (await helpers.listPortfolioTransfers({ portfolioId: portfolio.id, raw: true })).data,
+    });
+    const before = await snapshot();
+    expect(before.balance).toBe(66040);
+    expect(before.rows).toHaveLength(2);
+    expect(before.cash[0]!.availableCash).toBeNumericEqual(1000);
+    expect(before.cash[0]!.totalCash).toBeNumericEqual(1000);
+    expect(before.transfers).toEqual([]);
+
+    const payload = {
+      accountId: destination.id,
+      amount: '120.25',
+      currencyCode,
+      date: '2025-06-15',
+      existingTransactionId: income.id,
+    };
+    const stranger = await helpers.provisionSecondUserWithBaseCurrency();
+    const denied = await helpers.asUser({
+      cookies: stranger.cookies,
+      fn: () => helpers.portfolioToAccountTransfer({ portfolioId: portfolio.id, payload }),
+    });
+    expect(denied.statusCode).toBe(ERROR_CODES.NotFoundError);
+    expect((await helpers.getUserInfo({ raw: true })).id).toBe(owner.id);
+    expect(await snapshot()).toEqual(before);
+
+    const linked = await helpers.portfolioToAccountTransfer({ portfolioId: portfolio.id, payload, raw: true });
+    expect(linked.transactionId).toBe(income.id);
+    const after = await snapshot();
+    expect(after.balance).toBe(66040);
+    expect(after.history).toEqual(before.history);
+    expect(after.rows.map((row) => row.id).toSorted()).toEqual([income.id, nextIncome.id].toSorted());
+    expect(after.rows.find((row) => row.id === income.id)).toMatchObject({
+      amount: 120.25,
+      transferNature: TRANSACTION_TRANSFER_NATURE.transfer_to_portfolio,
+    });
+    expect(after.cash[0]!.availableCash).toBeNumericEqual(879.75);
+    expect(after.cash[0]!.totalCash).toBeNumericEqual(879.75);
+    expect(after.transfers).toHaveLength(1);
+    expect(after.transfers[0]!.id).toBe(linked.id);
+
+    const duplicate = await helpers.portfolioToAccountTransfer({ portfolioId: portfolio.id, payload });
+    expect(duplicate.statusCode).toBe(ERROR_CODES.ValidationError);
+    expect(await snapshot()).toEqual(after);
+
+    const second = await helpers.portfolioToAccountTransfer({
+      portfolioId: portfolio.id,
+      payload: { ...payload, amount: '40.15', existingTransactionId: nextIncome.id },
+      raw: true,
+    });
+    expect(second.transactionId).toBe(nextIncome.id);
+    expect(second.id).not.toBe(linked.id);
+    const final = await snapshot();
+    expect(final.balance).toBe(66040);
+    expect(final.history).toEqual(before.history);
+    expect(final.rows.map((row) => row.id).toSorted()).toEqual([income.id, nextIncome.id].toSorted());
+    expect(final.cash[0]!.availableCash).toBeNumericEqual(839.6);
+    expect(final.cash[0]!.totalCash).toBeNumericEqual(839.6);
+    expect(final.transfers.map((row) => row.id).toSorted()).toEqual([linked.id, second.id].toSorted());
+  });
+
   it('should reject linking an income transaction that belongs to a different account', async () => {
     const otherAccount = await helpers.createAccount({
       payload: helpers.buildAccountPayload({ name: 'Other Account' }),
@@ -187,7 +275,7 @@ describe('Portfolio to Account Transfer (POST /investments/portfolios/:id/transf
   }, 30000);
 
   it('should reject a bank-linked destination account when no existing transaction is linked', async () => {
-    const { account: bankAccount } = await helpers.lunchflow.mockTransactions();
+    const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
     const rowsBefore = (await helpers.getTransactions({ accountIds: [bankAccount.id], raw: true })).length;
 
     const response = await helpers.portfolioToAccountTransfer({

@@ -17,11 +17,9 @@ import { logger } from '@js/utils/logger';
 import * as Accounts from '@models/accounts.model';
 import Categories from '@models/categories.model';
 import Payees from '@models/payees.model';
-import Tags from '@models/tags.model';
 import * as Transactions from '@models/transactions.model';
 import * as UsersCurrencies from '@models/users-currencies.model';
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
-import { DOMAIN_EVENTS, eventBus } from '@services/common/event-bus';
 import { assertLoanPaymentAllowed } from '@services/loans/assert-loan-payment-allowed';
 import { applyPayeeCategorization } from '@services/payees/apply-categorization';
 import { applyPayeeDefaultLocation } from '@services/payees/apply-default-location';
@@ -45,6 +43,7 @@ import { createSingleRefund } from '../tx-refunds/create-single-refund.service';
 import { syncPaymentLegs } from './payment-legs';
 import { tryMergeIntoPlanned } from './planned-matching';
 import { assertPlannedCreateAllowed } from './planned-matching/assert-planned-invariants';
+import { replaceExplicitTransactionTags } from './replace-explicit-transaction-tags';
 import { manageSplits } from './splits';
 import { linkTransactions } from './transactions-linking';
 import type { CreateTransactionParams, UpdateTransactionParams } from './types';
@@ -635,24 +634,9 @@ export const createTransaction = withTransaction(
         });
       }
 
-      // Handle tags for the transaction
+      // Creation treats omitted and empty tags as no explicit join-table write.
       if (tagIds && tagIds.length > 0) {
-        // Validate that all tagIds belong to the current user
-        const userTags = await Tags.findAll({
-          where: { userId, id: tagIds },
-          attributes: ['id'],
-        });
-
-        if (userTags.length !== tagIds.length) {
-          throw new ValidationError({
-            message: t({ key: 'transactions.invalidTagIds' }),
-          });
-        }
-
-        await baseTransaction!.$set('tags', tagIds);
-
-        // Emit event for real-time reminders check (handled by event listener)
-        eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_TAGGED, { tagIds, userId });
+        await replaceExplicitTransactionTags({ transaction: baseTransaction!, userId, tagIds });
       }
 
       if (!isTwoLegTransfer(transferNature)) {

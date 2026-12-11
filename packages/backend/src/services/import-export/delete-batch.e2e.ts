@@ -1,49 +1,27 @@
 import {
-  BANK_PROVIDER_TYPE,
+  API_ERROR_CODES,
   TRANSACTION_TRANSFER_NATURE,
   TRANSACTION_TYPES,
-  asDecimal,
   type RecordId,
 } from '@bt/shared/types';
-import { describe, expect, it } from '@jest/globals';
+import { authPool } from '@config/auth';
+import { describe, expect, it, jest } from '@jest/globals';
+import ImportBatches from '@models/import-batches.model';
+import { redisClient } from '@root/redis-client';
+import {
+  acquireBaseCurrencyLock,
+  buildLockKey,
+  releaseBaseCurrencyLockIfOwned,
+} from '@services/currencies/base-currency-lock';
 import * as helpers from '@tests/helpers';
+import type { ErrorResponse } from '@tests/helpers/common';
 import { waitForImportBatchDelete } from '@tests/helpers/import-export';
 import { asUser, signUpSecondUser, withoutSession } from '@tests/helpers/share';
-import { getMockedLunchFlowTransactions } from '@tests/mocks/lunchflow/data';
-import {
-  VALID_LUNCHFLOW_API_KEY,
-  getLunchFlowBalanceMock,
-  getLunchFlowTransactionsMock,
-} from '@tests/mocks/lunchflow/mock-api';
+import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
+import { randomUUID } from 'node:crypto';
 
-/** LunchFlow's mock account id used across the bank-data-provider test fixtures. */
-const LUNCHFLOW_EXTERNAL_ACCOUNT_ID = '1001';
-
-/** Connects a USD account to LunchFlow, turning it bank-linked after its import. */
-async function linkAccountToLunchFlow({ accountId }: { accountId: string }) {
-  const { connectionId } = await helpers.bankDataProviders.connectProvider({
-    providerType: BANK_PROVIDER_TYPE.LUNCHFLOW,
-    credentials: { apiKey: VALID_LUNCHFLOW_API_KEY },
-    raw: true,
-  });
-  global.mswMockServer.use(
-    getLunchFlowTransactionsMock({
-      response: getMockedLunchFlowTransactions(0),
-      accountId: LUNCHFLOW_EXTERNAL_ACCOUNT_ID,
-    }),
-    getLunchFlowBalanceMock({
-      accountId: LUNCHFLOW_EXTERNAL_ACCOUNT_ID,
-      response: { balance: { amount: asDecimal(0), currency: 'USD' } },
-    }),
-  );
-  const linkResponse = await helpers.linkAccountToBankConnection({
-    id: accountId,
-    connectionId,
-    externalAccountId: LUNCHFLOW_EXTERNAL_ACCOUNT_ID,
-    raw: false,
-  });
-  expect(linkResponse.statusCode).toBe(200);
-}
+import { csvImportQueue, csvImportWorker } from './csv-import/csv-import-queue';
+import { importBatchDeleteQueue, importBatchDeleteWorker, queueImportBatchDelete } from './delete-batch-queue';
 
 describe('DELETE /import/batch/:batchId', () => {
   it('deletes every transaction of the batch and restores the account balance', async () => {
@@ -325,7 +303,7 @@ describe('DELETE /import/batch/:batchId', () => {
     });
     const summary = await helpers.runCsvImport({ accountId: account.id, currencyCode: 'USD' });
 
-    await linkAccountToLunchFlow({ accountId: account.id });
+    await attachSyntheticBankAccount({ accountId: account.id });
 
     const response = await helpers.deleteImportBatch({ batchId: summary.batchId });
     expect(response.statusCode).toBe(422);
@@ -345,7 +323,7 @@ describe('DELETE /import/batch/:batchId', () => {
       payload: { transactionIds: summary.newTransactionIds },
     });
     expect(manualDelete.statusCode).toBe(200);
-    await linkAccountToLunchFlow({ accountId: created.id });
+    await attachSyntheticBankAccount({ accountId: created.id });
 
     const historyBeforeUndo = await helpers.getBatchesHistory({ raw: true });
     expect(historyBeforeUndo.items.map((item) => item.batchId)).toEqual([summary.batchId]);
@@ -488,6 +466,225 @@ describe('DELETE /import/batch/:batchId', () => {
   });
 });
 
+describe('stalled non-import jobs and unfinished import journals', () => {
+  it('keeps an unfinished import protected after a batch-delete failure event', async () => {
+    const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
+    const account = await helpers.createAccount({ raw: true });
+    const summary = await helpers.runCsvImport({
+      accountId: account.id,
+      currencyCode: account.currencyCode,
+      recalculateBalance: false,
+    });
+    const batch = await ImportBatches.findOne({ where: { userId: user.id, batchId: summary.batchId } });
+    expect(batch).not.toBeNull();
+    // Synthetic unfinished journal, backed by real imported rows and balance effects.
+    await batch!.update({ finishedAt: null, importedAt: new Date() });
+    const before = await helpers.getAccount({ id: account.id, raw: true });
+    expect((await helpers.deleteImportBatch({ batchId: summary.batchId })).statusCode).toBe(423);
+
+    // Inject the retained batch-delete worker's failure event against an isolated job.
+    // Never let its destructive processor run: remove the job before resuming.
+    const stalled = new Error('job stalled more than allowable limit');
+    await importBatchDeleteWorker.pause();
+    try {
+      const deleteId = `fixture-delete-${randomUUID()}`;
+      const deleteJob = await importBatchDeleteQueue.add(
+        deleteId,
+        { userId: user.id, batchId: randomUUID(), deleteLinkedTransfers: false },
+        { jobId: deleteId },
+      );
+      try {
+        const updateSpy = jest.spyOn(ImportBatches, 'update');
+        try {
+          importBatchDeleteWorker.emit('failed', deleteJob, stalled, 'active');
+          await Promise.all(updateSpy.mock.results.map((result) => result.value));
+          expect(updateSpy).not.toHaveBeenCalled();
+        } finally {
+          updateSpy.mockRestore();
+        }
+      } finally {
+        await deleteJob.remove();
+      }
+    } finally {
+      importBatchDeleteWorker.resume();
+    }
+
+    await batch!.reload();
+    expect(batch!.finishedAt).toBeNull();
+    expect((await helpers.deleteImportBatch({ batchId: summary.batchId })).statusCode).toBe(423);
+    const remaining = await helpers.getTransactions({ batchId: summary.batchId, raw: true });
+    expect(remaining.map((row) => row.id).toSorted()).toEqual(summary.newTransactionIds.toSorted());
+    expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+      currentBalance: before.currentBalance,
+      initialBalance: before.initialBalance,
+    });
+
+    // Only legitimate completion reopens undo; existing reversal behavior is unchanged.
+    await batch!.update({ finishedAt: new Date() });
+    const result = await helpers.deleteImportBatch({ batchId: summary.batchId, raw: true });
+    expect(result.deletedIds.toSorted()).toEqual(summary.newTransactionIds.toSorted());
+    expect(await helpers.getTransactions({ batchId: summary.batchId, raw: true })).toHaveLength(0);
+    expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+      currentBalance: account.currentBalance,
+      initialBalance: account.initialBalance,
+    });
+  }, 60000);
+});
+
+describe('stalled importer reports and unfinished import journals', () => {
+  it('keeps a different same-user import protected after a late failure event', async () => {
+    const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
+    const previousAccount = await helpers.createAccount({ raw: true });
+    const previous = await helpers.runCsvImport({
+      accountId: previousAccount.id,
+      currencyCode: previousAccount.currencyCode,
+    });
+    const account = await helpers.createAccount({ raw: true });
+    const active = await helpers.runCsvImport({ accountId: account.id, currencyCode: account.currencyCode });
+    // Use a real earlier job object to deliver a synthetic late notice; no worker crash or lock loss is simulated.
+    const completed = await csvImportQueue.getJobs(['completed'], 0, 99);
+    const earlierJob = completed.find(
+      (job) => job.data.userId === user.id && job.returnvalue?.summary?.batchId === previous.batchId,
+    );
+    expect(earlierJob).toBeDefined();
+    const batch = await ImportBatches.findOne({ where: { userId: user.id, batchId: active.batchId } });
+    expect(batch).not.toBeNull();
+    await batch!.update({ finishedAt: null, importedAt: new Date() });
+    const before = await helpers.getAccount({ id: account.id, raw: true });
+    try {
+      const updateSpy = jest.spyOn(ImportBatches, 'update');
+      try {
+        csvImportWorker.emit('failed', earlierJob!, new Error('job stalled more than allowable limit'), 'active');
+        await Promise.all(updateSpy.mock.results.map((result) => result.value));
+        expect(updateSpy).not.toHaveBeenCalled();
+      } finally {
+        updateSpy.mockRestore();
+      }
+      await batch!.reload();
+      expect(batch!.finishedAt).toBeNull();
+      expect((await helpers.deleteImportBatch({ batchId: active.batchId })).statusCode).toBe(423);
+      const rows = await helpers.getTransactions({ batchId: active.batchId, raw: true });
+      expect(rows.map((row) => row.id).toSorted()).toEqual(active.newTransactionIds.toSorted());
+      expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+        currentBalance: before.currentBalance,
+        initialBalance: before.initialBalance,
+      });
+    } finally {
+      await batch!.update({ finishedAt: new Date() });
+    }
+    const reversed = await helpers.deleteImportBatch({ batchId: active.batchId, raw: true });
+    expect(reversed.deletedIds.toSorted()).toEqual(active.newTransactionIds.toSorted());
+  }, 60000);
+});
+
+describe('background delete lock ownership', () => {
+  it('keeps the real write lock through failed and missing queue snapshots while its processor is live', async () => {
+    const user = (await helpers.makeRequest({ method: 'get', url: '/user', raw: true })) as { id: number };
+    const userId = user.id;
+    const account = await helpers.createAccount({ raw: true });
+    const summary = await helpers.runCsvImport({
+      accountId: account.id,
+      currencyCode: account.currencyCode,
+      recalculateBalance: false,
+    });
+    const before = await helpers.getAccount({ id: account.id, raw: true });
+    const lockKey = buildLockKey(userId);
+    let jobId: string | undefined;
+
+    // Pin the real import journal so the delete worker cannot finish its DB
+    // transaction. Queue directly to test the worker without another 1001-row
+    // fixture; the HTTP threshold and ordinary worker flow have their own tests.
+    const blocker = await authPool.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query("SET LOCAL lock_timeout = '5s'");
+      await blocker.query("SET LOCAL idle_in_transaction_session_timeout = '45s'");
+      const pinned = await blocker.query(
+        'SELECT id FROM "ImportBatches" WHERE "userId" = $1 AND "batchId" = $2 FOR UPDATE',
+        [userId, summary.batchId],
+      );
+      expect(pinned.rowCount).toBe(1);
+      jobId = await queueImportBatchDelete({ userId, batchId: summary.batchId, deleteLinkedTransfers: false });
+      const deadline = Date.now() + 15_000;
+      while ((await redisClient.get(lockKey)) !== jobId) {
+        if (Date.now() >= deadline) throw new Error('Delete worker did not acquire its write lock');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      const job = await importBatchDeleteQueue.getJob(jobId);
+      expect(job).toBeDefined();
+      expect(await job!.getState()).toBe('active');
+
+      // Inject only the poll snapshots, not a crash or a state mutation in Redis.
+      // The actual worker is live and cannot finish while the journal is pinned.
+      const stateSpy = jest.spyOn(job!, 'getState').mockResolvedValue('failed');
+      job!.failedReason = 'job stalled more than allowable limit';
+      const lookupSpy = jest
+        .spyOn(importBatchDeleteQueue, 'getJob')
+        .mockResolvedValueOnce(job)
+        .mockResolvedValueOnce(job)
+        .mockResolvedValueOnce(undefined);
+      try {
+        expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toMatchObject({ state: 'failed', jobId });
+        expect(await redisClient.get(lockKey)).toBe(jobId);
+        expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toEqual({ state: 'idle' });
+        expect(await redisClient.get(lockKey)).toBe(jobId);
+        const guarded = await helpers.makeRequest<ErrorResponse>({
+          method: 'post',
+          url: '/accounts',
+          payload: helpers.buildAccountPayload(),
+        });
+        expect(guarded.statusCode).toBe(423);
+        expect(guarded.body.response.code).toBe(API_ERROR_CODES.baseCurrencyChangeInProgress);
+        expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+          currentBalance: before.currentBalance,
+          initialBalance: before.initialBalance,
+        });
+      } finally {
+        lookupSpy.mockRestore();
+        stateSpy.mockRestore();
+      }
+    } finally {
+      try {
+        await blocker.query('ROLLBACK');
+      } finally {
+        blocker.release();
+      }
+      if (jobId) {
+        expect(await waitForImportBatchDelete()).toEqual({
+          state: 'completed',
+          jobId,
+          deletedCount: summary.newTransactionIds.length,
+        });
+      }
+    }
+
+    expect(jobId).toBeDefined();
+    expect(await redisClient.get(lockKey)).toBeNull();
+    expect(await helpers.getTransactions({ batchId: summary.batchId, raw: true })).toHaveLength(0);
+    expect(await helpers.getAccount({ id: account.id, raw: true })).toMatchObject({
+      currentBalance: account.currentBalance,
+      initialBalance: account.initialBalance,
+    });
+
+    // The terminal poll still reconciles an orphan with the exact job id,
+    // but must never clear a different owner's lock.
+    const newerJobId = randomUUID();
+    try {
+      expect(await acquireBaseCurrencyLock({ userId, jobId: jobId! })).toBe(true);
+      expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toMatchObject({ state: 'completed', jobId });
+      expect(await redisClient.get(lockKey)).toBeNull();
+      expect(await acquireBaseCurrencyLock({ userId, jobId: newerJobId })).toBe(true);
+      expect(await helpers.getImportBatchDeleteStatus({ raw: true })).toMatchObject({ state: 'completed', jobId });
+      expect(await redisClient.get(lockKey)).toBe(newerJobId);
+    } finally {
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: jobId! });
+      await releaseBaseCurrencyLockIfOwned({ userId, jobId: newerJobId });
+    }
+    expect((await helpers.createAccount()).statusCode).toBe(200);
+  }, 60000);
+});
+
 describe('background delete for batches above the sync cap', () => {
   const OVERSIZED_BATCH_ROWS = 1001;
   const IMPORT_TIMEOUT_MS = 120_000;
@@ -574,7 +771,7 @@ describe('background delete for batches above the sync cap', () => {
       });
       expect(summary.newTransactionIds).toHaveLength(OVERSIZED_BATCH_ROWS);
 
-      await linkAccountToLunchFlow({ accountId: account.id });
+      await attachSyntheticBankAccount({ accountId: account.id });
 
       const response = await helpers.deleteImportBatch({ batchId: summary.batchId });
       expect(response.statusCode).toBe(422);

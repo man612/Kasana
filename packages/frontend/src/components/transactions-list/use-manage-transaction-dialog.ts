@@ -14,7 +14,7 @@ import {
   TransactionModel,
 } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
-import { computed, ref, shallowRef } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 
 interface DialogProps {
   loanAccount?: AccountModel;
@@ -76,21 +76,36 @@ export function useManageTransactionDialog() {
     return true;
   };
 
-  let isOpeningPaymentMain = false;
+  let paymentMainRequest: symbol | undefined;
+  const invalidatePaymentMain = () => {
+    paymentMainRequest = undefined;
+  };
+  // Closing through v-model also invalidates a pending lookup.
+  watch(
+    isDialogVisible,
+    (visible) => {
+      if (!visible) invalidatePaymentMain();
+    },
+    { flush: 'sync' },
+  );
+  onScopeDispose(invalidatePaymentMain);
+
   // A multi-account payment is only editable through its main row.
   const openPaymentMain = async ({ mainId }: { mainId: string }) => {
-    if (isOpeningPaymentMain) return;
-    isOpeningPaymentMain = true;
+    if (paymentMainRequest) return;
+    const request = Symbol('payment-main');
+    paymentMainRequest = request;
     const notifyLoadError = () => addErrorNotification(i18n.global.t('common.transactions.record.payment.loadError'));
     try {
       const main = await loadTransactionById({ id: mainId });
+      if (paymentMainRequest !== request) return;
       if (main) handleRecordClick([main, undefined]);
       else notifyLoadError();
     } catch (error) {
-      notifyLoadError();
+      if (paymentMainRequest === request) notifyLoadError();
       captureException({ error, context: { source: 'openPaymentMain', transactionId: mainId } });
     } finally {
-      isOpeningPaymentMain = false;
+      if (paymentMainRequest === request) invalidatePaymentMain();
     }
   };
 
@@ -102,6 +117,8 @@ export function useManageTransactionDialog() {
       void openPaymentMain({ mainId: baseTx.paymentParentId });
       return;
     }
+    // A synchronous selection must not be replaced by an older main lookup.
+    invalidatePaymentMain();
     if (tryRouteToLoanDialog(baseTx, oppositeTx)) return;
 
     const isBaseExternal = isAccountExternal(baseTx);
@@ -134,6 +151,7 @@ export function useManageTransactionDialog() {
   };
 
   const closeDialog = () => {
+    invalidatePaymentMain();
     isDialogVisible.value = false;
   };
 

@@ -1,11 +1,30 @@
 <template>
   <div class="flex flex-col">
-    <div ref="containerRef" class="relative h-72 w-full @md/chart-card:h-80">
+    <div
+      ref="containerRef"
+      data-testid="financial-chart-input"
+      :role="timeline.length > 1 ? 'group' : undefined"
+      :aria-label="timeline.length > 1 ? $t('pages.vehicleDetails.chart.title') : undefined"
+      :aria-describedby="timeline.length > 1 ? keyboardHintId : undefined"
+      :tabindex="timeline.length > 1 ? 0 : undefined"
+      class="focus-visible:outline-ring relative h-72 w-full focus-visible:outline-2 focus-visible:-outline-offset-2 @md/chart-card:h-80"
+      @focus="keyboard.onFocus"
+      @blur="keyboard.onBlur"
+      @keydown="keyboard.onKeydown"
+    >
       <svg ref="svgRef" class="h-full w-full"></svg>
+      <span v-if="timeline.length > 1" :id="keyboardHintId" class="sr-only">
+        {{ $t('common.financialChart.keyboardHint') }}
+      </span>
+      <div role="status" aria-atomic="true" class="sr-only" data-testid="financial-chart-status">
+        {{ keyboardActive ? keyboardReadout : '' }}
+      </div>
 
       <div
         v-show="tooltip.visible"
         ref="tooltipRef"
+        data-testid="financial-chart-tooltip"
+        aria-hidden="true"
         class="pointer-events-none absolute z-10"
         :style="{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }"
       >
@@ -52,12 +71,16 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import { drawFinancialChartOverlay } from '@/composable/charts/draw-financial-chart-overlay';
+import { drawFinancialTimeAxes } from '@/composable/charts/draw-financial-time-axes';
+import { createFinancialChartInput } from '@/composable/charts/financial-chart-input';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
+import { useDateLocale } from '@/composable/use-date-locale';
 import { useResizeObserver } from '@vueuse/core';
-import { differenceInCalendarDays, format } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import * as d3 from 'd3';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { DepreciationPoint } from '../../utils/depreciation-math';
@@ -72,7 +95,8 @@ const props = defineProps<{
   currencyCode: string;
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { format } = useDateLocale();
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 
 const propCurrencySymbol = computed(() => {
@@ -102,6 +126,14 @@ const tooltip = reactive({
 });
 
 const { updateTooltipPosition } = useChartTooltipPosition({ containerRef, tooltipRef, tooltip });
+const keyboardHintId = useId();
+const keyboardActive = ref(false);
+const keyboard = createFinancialChartInput((active) => {
+  keyboardActive.value = active;
+});
+const keyboardReadout = computed(() =>
+  [tooltip.dateLabel, formatAmountByCurrencyCode(tooltip.value, props.currencyCode), tooltip.relativeLabel].join('; '),
+);
 
 const MOBILE_BREAKPOINT_PX = 420;
 
@@ -127,7 +159,11 @@ const formatRelative = (months: number): string => {
 };
 
 const render = () => {
-  if (!svgRef.value || !containerRef.value || props.timeline.length < 2) return;
+  if (!svgRef.value || !containerRef.value || props.timeline.length < 2) {
+    keyboard.clear();
+    if (svgRef.value) d3.select(svgRef.value).selectAll('*').remove();
+    return;
+  }
 
   const data = props.timeline;
   const colors = getChartColors();
@@ -140,6 +176,10 @@ const render = () => {
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
   const isMobile = width < MOBILE_BREAKPOINT_PX;
+  if (innerWidth <= 0 || innerHeight <= 0) {
+    keyboard.clear();
+    return;
+  }
 
   const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
@@ -157,50 +197,18 @@ const render = () => {
 
   const fontSize = isMobile ? '10px' : '11px';
 
-  // Horizontal grid
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 4 : 5)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.45);
-    });
-
-  // Y axis
-  g.append('g')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 4 : 5)
-        .tickFormat((d) => formatAxisValue(d as number)),
-    )
-    .call((axis) => {
-      axis.select('.domain').remove();
-      axis.selectAll('.tick line').remove();
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-    });
-
-  // X axis
-  const yearTicks = xScale.ticks(d3.timeYear.every(isMobile ? 2 : 1) ?? d3.timeYear);
-  g.append('g')
-    .attr('transform', `translate(0,${innerHeight})`)
-    .call(
-      d3
-        .axisBottom(xScale)
-        .tickValues(yearTicks)
-        .tickFormat((d) => d3.timeFormat('%Y')(d as Date)),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-      axis.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-    });
+  drawFinancialTimeAxes({
+    g,
+    xScale,
+    yScale,
+    innerWidth,
+    innerHeight,
+    isMobile,
+    formatAxisValue,
+    colors,
+    fontSize,
+    legacyVehicleGridClass: true,
+  });
 
   // Salvage floor reference line
   if (props.salvageFloor > 0 && props.salvageFloor < valueMax) {
@@ -326,16 +334,8 @@ const render = () => {
     .style('display', 'none')
     .style('pointer-events', 'none');
 
-  const showAt = (clientX: number, clientY: number, mouseX: number) => {
-    const dateAtMouse = xScale.invert(mouseX);
-    const closest = data.reduce(
-      (prev, curr) =>
-        Math.abs(curr.date.getTime() - dateAtMouse.getTime()) < Math.abs(prev.date.getTime() - dateAtMouse.getTime())
-          ? curr
-          : prev,
-      data[0]!,
-    );
-
+  const showPoint = (index: number, clientX: number, clientY: number) => {
+    const closest = data[index]!;
     tooltip.value = closest.value;
     tooltip.dateLabel = format(closest.date, 'MMM yyyy');
     const daysFromPurchase = differenceInCalendarDays(closest.date, props.purchaseDate);
@@ -348,31 +348,50 @@ const render = () => {
     updateTooltipPosition({ clientX, clientY });
   };
 
+  const showAt = (clientX: number, clientY: number, mouseX: number) => {
+    const dateAtMouse = xScale.invert(mouseX);
+    const closest = data.reduce(
+      (prev, curr) =>
+        Math.abs(curr.date.getTime() - dateAtMouse.getTime()) < Math.abs(prev.date.getTime() - dateAtMouse.getTime())
+          ? curr
+          : prev,
+      data[0]!,
+    );
+    const index = data.indexOf(closest);
+    keyboard.pointer(index);
+    showPoint(index, clientX, clientY);
+  };
+
   const hide = () => {
     tooltip.visible = false;
     hoverDot.style('display', 'none');
   };
 
-  g.append('rect')
-    .attr('width', innerWidth)
-    .attr('height', innerHeight)
-    .attr('fill', 'transparent')
-    .style('cursor', 'crosshair')
-    .on('mousemove', (event: MouseEvent) => {
-      const [mx] = d3.pointer(event);
-      showAt(event.clientX, event.clientY, mx);
-    })
-    .on('mouseleave', hide)
-    .on('touchstart touchmove', (event: TouchEvent) => {
-      const touch = event.touches[0];
-      if (!touch) return;
-      event.preventDefault();
-      const [tx] = d3.pointer(touch, svgRef.value!);
-      showAt(touch.clientX, touch.clientY, tx - margin.left);
-    })
-    .on('touchend', hide);
+  const overlay = drawFinancialChartOverlay({
+    g,
+    innerWidth,
+    innerHeight,
+    marginLeft: margin.left,
+    svgRef,
+    showAt: ({ clientX, clientY, mouseX }) => showAt(clientX, clientY, mouseX),
+    pointerLeave: keyboard.pointerLeave,
+  });
 
   hoverDot.raise();
+  keyboard.bind({
+    count: data.length,
+    focused: document.activeElement === containerRef.value,
+    show: (index) => {
+      const point = data[index]!;
+      const bounds = overlay.node()!.getBoundingClientRect();
+      showPoint(
+        index,
+        bounds.left + (xScale(point.date) / innerWidth) * bounds.width,
+        bounds.top + (yScale(point.value) / innerHeight) * bounds.height,
+      );
+    },
+    hide,
+  });
 };
 
 useResizeObserver(containerRef, render);
@@ -385,6 +404,7 @@ watch(
     () => props.salvageFloor,
     () => props.currencyCode,
     currentTheme,
+    locale,
   ],
   render,
   { deep: true },

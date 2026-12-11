@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addSuggestedBudgetLines, archiveBudgetPlanLine, deleteBudgetLineGroup } from '@/api/budget-plans';
+import { addSuggestedBudgetLines } from '@/api/budget-plans';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import AiUsageBadge from '@/components/common/ai-usage/ai-usage-badge.vue';
 import DocsLink from '@/components/common/docs-link.vue';
@@ -13,7 +13,6 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useFormatCurrency } from '@/composable';
 import { useInvalidatingMutation } from '@/composable/data-queries/use-invalidating-mutation';
 import { useAiAllowance } from '@/composable/use-ai-allowance';
-import { useQueryClient } from '@tanstack/vue-query';
 import { cn } from '@/lib/utils';
 import type {
   BudgetPlanCarryPolicy,
@@ -41,7 +40,8 @@ import { createReusableTemplate } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { useCollapsedGroups } from '../composables/use-collapsed-groups';
+import { useBudgetGridActions } from '../composables/use-budget-grid-actions';
+import { useBudgetGridSections } from '../composables/use-budget-grid-sections';
 import type { RowBarMode } from '../composables/use-grid-display-options';
 import { useGoalText } from '../composables/use-goal-text';
 import {
@@ -51,11 +51,10 @@ import {
   availablePillClass,
   goalCaption,
   goalStatusDisplay,
-  groupLines,
-  sumLineTotals,
 } from '../helpers';
 import ArchivedLinesDialog from './archived-lines-dialog.vue';
 import AssignPopover from './assign-popover.vue';
+import BudgetGridAmountHeaders from './budget-grid-amount-headers.vue';
 import BudgetLineBars from './budget-line-bars.vue';
 import BudgetLineSpentText from './budget-line-spent-text.vue';
 import DeleteLineDialog from './delete-line-dialog.vue';
@@ -91,14 +90,20 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   edit: [line: BudgetPlanPeriodViewLine];
-  select: [lineId: string];
+  select: [lineId: string, event: MouseEvent];
   toggle: [{ lineId: string; range: boolean }];
   toggleMany: [lineIds: string[]];
   clearSelection: [];
   /** Narrow layout: open the selection's details in the drawer. */
-  openPanel: [];
+  openPanel: [event: MouseEvent];
   addLine: [groupId: string | null];
 }>();
+
+const activateLine = (lineId: string, toggle: boolean | undefined, event: MouseEvent) => {
+  if (toggle) emit('toggle', { lineId, range: false });
+  else emit('select', lineId, event);
+};
+const openSelectedPanel = (event: MouseEvent) => emit('openPanel', event);
 
 const [DefineAssignTrigger, AssignTrigger] = createReusableTemplate<{
   line: BudgetPlanPeriodViewLine;
@@ -106,6 +111,10 @@ const [DefineAssignTrigger, AssignTrigger] = createReusableTemplate<{
 }>({ inheritAttrs: false });
 const [DefineArchivedTrigger, ArchivedTrigger] = createReusableTemplate();
 const [DefineGroupsHeader, GroupsHeader] = createReusableTemplate();
+const [DefineGroupCheckbox, GroupCheckbox] = createReusableTemplate<{
+  group: BudgetPlanLineGroup;
+  lines: BudgetPlanPeriodViewLine[];
+}>({ inheritAttrs: false });
 const [DefineGroupControls, GroupControls] = createReusableTemplate<{
   group: BudgetPlanLineGroup;
 }>({ inheritAttrs: false });
@@ -142,12 +151,9 @@ const [DefineGoalStatus, GoalStatus] = createReusableTemplate<{
 }>({ inheritAttrs: false });
 
 const { t } = useI18n();
-const queryClient = useQueryClient();
 const { addSuccessNotification, addInfoNotification } = useNotificationCenter();
 const { formatBaseCurrency, formatShortBaseCurrency } = useFormatCurrency();
 const { goalText } = useGoalText();
-
-const archivedLineIds = computed(() => new Set(props.archivedLines.map((line) => line.id)));
 
 const selectedSet = computed(() => new Set(props.selectedIds));
 const allLineIds = computed(() => props.view.lines.map((line) => line.lineId));
@@ -186,97 +192,42 @@ const openGoalEditor = ({ line }: { line: BudgetPlanPeriodViewLine }) => {
   isGoalEditorOpen.value = true;
 };
 
-const isArchiveOpen = ref(false);
-const isDeleteOpen = ref(false);
-const isArchivedListOpen = ref(false);
-// Kept after close so the title does not flash empty while the dialog animates out.
-const targetLine = ref<BudgetPlanPeriodViewLine | null>(null);
-const targetHasHistory = ref(false);
-// Keyed per layout: the table row and the mobile card both render a menu for the same group.
-const openMenuKey = ref<string | null>(null);
-
-const sections = computed(() => {
-  const { ungrouped, groups } = groupLines({
-    lines: props.view.lines,
-    groups: props.view.groups,
-  });
-  return {
-    ungrouped,
-    groups: groups.map((section) => ({
-      ...section,
-      totals: sumLineTotals({ lines: section.lines }),
-    })),
-  };
-});
-
-const { collapsedIds, setCollapsed, toggleGroup } = useCollapsedGroups({
+const { sections, collapsedIds, toggleGroup, areAllCollapsed, toggleAllGroups } = useBudgetGridSections({
+  view: () => props.view,
   planId: () => props.planId,
 });
-const areAllCollapsed = computed(
-  () => props.view.groups.length > 0 && props.view.groups.every((group) => collapsedIds.value.has(group.id)),
-);
-const toggleAllGroups = () =>
-  setCollapsed({
-    groupIds: props.view.groups.map((group) => group.id),
-    collapsed: !areAllCollapsed.value,
-  });
 
-const isGroupDialogOpen = ref(false);
-const isGroupDeleteOpen = ref(false);
-const targetGroup = ref<BudgetPlanLineGroup | null>(null);
-
-const openGroupDialog = ({ group }: { group: BudgetPlanLineGroup | null }) => {
-  targetGroup.value = group;
-  isGroupDialogOpen.value = true;
-};
-
-const pickGroupAction = ({ group, action }: { group: BudgetPlanLineGroup; action: 'addLine' | 'edit' | 'delete' }) => {
-  openMenuKey.value = null;
-  if (action === 'addLine') return emit('addLine', group.id);
-  if (action === 'edit') return openGroupDialog({ group });
-  targetGroup.value = group;
-  isGroupDeleteOpen.value = true;
-};
-
-const { isPending: isDeletingGroup, mutate: deleteGroup } = useInvalidatingMutation({
-  mutationFn: deleteBudgetLineGroup,
-  invalidateKeys: [VUE_QUERY_CACHE_KEYS.budgetPlans],
-  successKey: 'budgetPlans.groups.deleted',
-  errorKey: 'budgetPlans.groups.deleteError',
-  onSuccess: () => {
-    isGroupDeleteOpen.value = false;
-  },
+const {
+  archivedLineIds,
+  isArchiveOpen,
+  isDeleteOpen,
+  isArchivedListOpen,
+  targetLine,
+  targetHasHistory,
+  openMenuKey,
+  isGroupDialogOpen,
+  isGroupDeleteOpen,
+  targetGroup,
+  openGroupDialog,
+  pickGroupAction,
+  isDeletingGroup,
+  deleteTargetGroup,
+  isArchiving,
+  pickMenuAction,
+  archiveTargetLine,
+  isArchiveManyOpen,
+  archivableSelectedIds,
+  isArchivingMany,
+  archiveSelected,
+} = useBudgetGridActions({
+  props,
+  onAddLine: (groupId) => emit('addLine', groupId),
+  onEdit: (line) => emit('edit', line),
+  onToggleMany: (lineIds) => emit('toggleMany', lineIds),
+  onClearSelection: () => emit('clearSelection'),
+  addSuccessNotification,
+  t,
 });
-
-const deleteTargetGroup = () => {
-  if (!targetGroup.value || isDeletingGroup.value) return;
-  deleteGroup({ planId: props.planId, groupId: targetGroup.value.id });
-};
-
-const { isPending: isArchiving, mutate: archive } = useInvalidatingMutation({
-  mutationFn: archiveBudgetPlanLine,
-  invalidateKeys: [VUE_QUERY_CACHE_KEYS.budgetPlans],
-  successKey: 'budgetPlans.line.archived',
-  errorKey: 'budgetPlans.line.archiveError',
-  onSuccess: () => {
-    isArchiveOpen.value = false;
-    isDeleteOpen.value = false;
-  },
-});
-
-const pickMenuAction = ({
-  line,
-  action,
-}: {
-  line: BudgetPlanPeriodViewLine;
-  action: 'edit' | 'archive' | 'delete';
-}) => {
-  if (action === 'edit') return emit('edit', line);
-  targetLine.value = line;
-  targetHasHistory.value = props.historyLineIds.has(line.lineId);
-  if (action === 'archive') isArchiveOpen.value = true;
-  else isDeleteOpen.value = true;
-};
 
 defineExpose({ pickMenuAction });
 
@@ -302,48 +253,6 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
         if (created) addSuccessNotification(t('budgetPlans.grid.suggestedAdded', created));
         else addInfoNotification(t('budgetPlans.grid.noSuggestions'));
       },
-    },
-  );
-};
-
-const archiveTargetLine = () => {
-  if (!targetLine.value || isArchiving.value) return;
-  archive({ planId: props.planId, lineId: targetLine.value.lineId });
-};
-
-const isArchiveManyOpen = ref(false);
-const archivableSelectedIds = computed(() => props.selectedIds.filter((id) => !archivedLineIds.value.has(id)));
-const { isPending: isArchivingMany, mutate: archiveMany } = useInvalidatingMutation({
-  mutationFn: async ({ lineIds }: { lineIds: string[] }) => {
-    const results = await Promise.allSettled(
-      lineIds.map((lineId) => archiveBudgetPlanLine({ planId: props.planId, lineId })),
-    );
-    const failed = results.find((result) => result.status === 'rejected');
-    if (!failed) return;
-    const archivedIds = lineIds.filter((_, index) => results[index]?.status === 'fulfilled');
-    if (archivedIds.length) emit('toggleMany', archivedIds);
-    throw failed.reason;
-  },
-  invalidateKeys: [VUE_QUERY_CACHE_KEYS.budgetPlans],
-  errorKey: 'budgetPlans.line.archiveError',
-});
-
-const archiveSelected = () => {
-  if (isArchivingMany.value) return;
-  const lineIds = archivableSelectedIds.value;
-  archiveMany(
-    { lineIds },
-    {
-      onSuccess: () => {
-        isArchiveManyOpen.value = false;
-        addSuccessNotification(t('budgetPlans.line.archivedMany', lineIds.length));
-        emit('clearSelection');
-      },
-      // A partial failure still archived some lines, so the list must refetch either way.
-      onError: () =>
-        queryClient.invalidateQueries({
-          queryKey: VUE_QUERY_CACHE_KEYS.budgetPlans,
-        }),
     },
   );
 };
@@ -380,7 +289,7 @@ const archiveSelected = () => {
         variant="ghost"
         :aria-pressed="selectedSet.has(line.lineId)"
         class="-mx-2 h-auto min-w-0 flex-1 flex-col items-stretch gap-0 px-2 py-0 text-left font-normal"
-        @click="toggle ? emit('toggle', { lineId: line.lineId, range: false }) : emit('select', line.lineId)"
+        @click="activateLine(line.lineId, toggle, $event)"
       >
         <component :is="$slots.default" />
       </Button>
@@ -489,6 +398,21 @@ const archiveSelected = () => {
         </DesktopOnlyTooltip>
       </div>
     </DefineGroupsHeader>
+
+    <DefineGroupCheckbox v-slot="{ group, lines }">
+      <Checkbox
+        :model-value="stateOf({ lineIds: lines.map((line) => line.lineId) })"
+        :class="CHECKBOX_CLASS"
+        :disabled="!lines.length"
+        :aria-label="$t('budgetPlans.groups.selectLines', { name: group.name })"
+        @click="
+          emit(
+            'toggleMany',
+            lines.map((line) => line.lineId),
+          )
+        "
+      />
+    </DefineGroupCheckbox>
 
     <DefineGroupControls v-slot="{ group }">
       <div class="flex min-w-0 items-center gap-1">
@@ -727,10 +651,7 @@ const archiveSelected = () => {
             @click="emit('toggleMany', allLineIds)"
           />
           <GroupsHeader />
-          <span class="text-right">{{ $t('budgetPlans.grid.assigned') }}</span>
-          <span class="text-right">{{ $t('budgetPlans.grid.activity') }}</span>
-          <span class="text-right">{{ $t('budgetPlans.grid.available') }}</span>
-          <span />
+          <BudgetGridAmountHeaders />
         </div>
 
         <div
@@ -772,26 +693,7 @@ const archiveSelected = () => {
             :class="cn(GRID_ROW_CLASS, 'border-border bg-muted border-t py-1.5 text-sm font-medium')"
             @contextmenu.prevent="openMenuKey = `group-row-${section.group.id}`"
           >
-            <Checkbox
-              :model-value="
-                stateOf({
-                  lineIds: section.lines.map((line) => line.lineId),
-                })
-              "
-              :class="CHECKBOX_CLASS"
-              :disabled="!section.lines.length"
-              :aria-label="
-                $t('budgetPlans.groups.selectLines', {
-                  name: section.group.name,
-                })
-              "
-              @click="
-                emit(
-                  'toggleMany',
-                  section.lines.map((line) => line.lineId),
-                )
-              "
-            />
+            <GroupCheckbox :group="section.group" :lines="section.lines" />
             <GroupControls :group="section.group" />
             <span class="text-right tabular-nums">{{
               formatShortBaseCurrency({ amount: section.totals.assigned })
@@ -847,27 +749,7 @@ const archiveSelected = () => {
             class="border-border bg-muted flex items-center gap-3 border-t px-4 py-1.5 text-sm font-medium"
             @contextmenu.prevent="openMenuKey = `group-card-${section.group.id}`"
           >
-            <Checkbox
-              v-if="selectMode"
-              :model-value="
-                stateOf({
-                  lineIds: section.lines.map((line) => line.lineId),
-                })
-              "
-              :class="CHECKBOX_CLASS"
-              :disabled="!section.lines.length"
-              :aria-label="
-                $t('budgetPlans.groups.selectLines', {
-                  name: section.group.name,
-                })
-              "
-              @click="
-                emit(
-                  'toggleMany',
-                  section.lines.map((line) => line.lineId),
-                )
-              "
-            />
+            <GroupCheckbox v-if="selectMode" :group="section.group" :lines="section.lines" />
             <span class="min-w-0 flex-1"><GroupControls :group="section.group" /></span>
             <span :class="cn(MOBILE_ASSIGNED_CLASS, 'flex flex-col')">
               <span class="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
@@ -915,7 +797,7 @@ const archiveSelected = () => {
             <ArchiveIcon class="size-4" />
             {{ $t('budgetPlans.grid.archiveSelected') }}
           </Button>
-          <Button size="sm" :disabled="!selectedIds.length" @click="emit('openPanel')">
+          <Button size="sm" :disabled="!selectedIds.length" @click="openSelectedPanel">
             {{ $t('budgetPlans.panel.breakdown') }}
           </Button>
         </div>

@@ -16,19 +16,11 @@
       <AccountLogo :account="account" :category="category" :fallback-icon="fallbackIcon" class="size-9" />
       <div class="min-w-0">
         <div class="flex min-w-0 items-center gap-1.5">
-          <DesktopOnlyTooltip
-            v-if="isSharedWithCaller"
-            :content="
-              isHouseholdGranted
-                ? $t('sidebar.accountsView.viaHousehold', { handle: `@${ownerHandle}` })
-                : $t('sidebar.accountsView.sharedBy', { handle: `@${ownerHandle}` })
-            "
-          >
-            <component
-              :is="isHouseholdGranted ? HomeIcon : UsersIcon"
-              class="text-muted-foreground size-3.5 shrink-0"
-            />
-          </DesktopOnlyTooltip>
+          <AccountSharingIndicator
+            :is-shared-with-caller="isSharedWithCaller"
+            :is-household-granted="isHouseholdGranted"
+            :owner-handle="ownerHandle"
+          />
           <span class="min-w-0 text-sm leading-tight font-semibold wrap-anywhere">{{ account.name }}</span>
           <DesktopOnlyTooltip v-if="needsReauth" :content="$t('sidebar.accountsView.needsReauthTooltip')">
             <TriangleAlertIcon class="text-destructive-text size-3.5 shrink-0" />
@@ -73,6 +65,7 @@
 <script setup lang="ts">
 import { ACCOUNT_CATEGORIES_TRANSLATION_KEYS } from '@/common/const/account-categories-verbose';
 import AccountLogo from '@/components/common/account-logo.vue';
+import AccountSharingIndicator from '@/components/common/account-sharing-indicator.vue';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
 import { useAccountAccess } from '@/composable/use-account-access';
@@ -83,7 +76,7 @@ import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { ACCOUNT_CATEGORIES, AccountModel } from '@bt/shared/types';
-import { ChevronRightIcon, HomeIcon, TriangleAlertIcon, UsersIcon } from '@lucide/vue';
+import { ChevronRightIcon, TriangleAlertIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { type Component, computed, ref, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';

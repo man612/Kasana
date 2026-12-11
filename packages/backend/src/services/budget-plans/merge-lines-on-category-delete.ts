@@ -13,10 +13,11 @@ import { archiveLineFrom } from './archive-line';
 import { DateRange, clipRange, covers, rangesIntersect, subtractRanges, toRange } from './date-ranges';
 import { lockPlansByIds } from './find-plan';
 import { MergeWrite, mergeLineAmounts } from './fold/merge-line-amounts';
-import { AssignmentAmounts, assignmentCents, isEmptyAssignment } from './fold/resolve-assigned';
+import { AssignmentAmounts, assignmentCents } from './fold/resolve-assigned';
 import { ensurePeriods, loadPeriods } from './periods/ensure-periods';
 import { boundaryAtOrBefore } from './periods/period-enumerator';
 import { ownerCategories } from './validate-line-categories';
+import { writeAssignment } from './write-assignment';
 
 interface Entry {
   row: BudgetLineCategories;
@@ -162,27 +163,28 @@ const mergePlanLines = async ({
       .filter((period) => covers({ range: lifetimes.get(lineId)!, start: startById.get(period.id)! }))
       .map((period) => period.id);
 
-  const applyWrites = async ({ lineId, writes }: { lineId: string; writes: MergeWrite[] }): Promise<void> => {
+  const applyWrites = async ({ lineId, writes }: { lineId: RecordId; writes: MergeWrite[] }): Promise<void> => {
     const rows = rowsOf({ lineId });
 
     for (const { periodId, row } of writes) {
       const key = `${lineId}:${periodId}`;
-      const existing = instances.get(key);
-      if (row === null || isEmptyAssignment(row)) {
-        if (existing) await existing.destroy();
+      const saved = await writeAssignment({
+        lineId,
+        periodId,
+        existing: instances.get(key),
+        values: row && {
+          baselineAmount: row.baselineAmount === null ? null : Money.fromCents(row.baselineAmount),
+          overrideAmount: row.overrideAmount === null ? null : Money.fromCents(row.overrideAmount),
+          carryPolicy: row.carryPolicy,
+        },
+      });
+      if (saved && row) {
+        instances.set(key, saved);
+        rows.set(periodId, row);
+      } else {
         instances.delete(key);
         rows.delete(periodId);
-        continue;
       }
-
-      const values = {
-        baselineAmount: row.baselineAmount === null ? null : Money.fromCents(row.baselineAmount),
-        overrideAmount: row.overrideAmount === null ? null : Money.fromCents(row.overrideAmount),
-        carryPolicy: row.carryPolicy,
-      };
-      if (existing) await existing.update(values);
-      else instances.set(key, await BudgetAssignments.create({ periodId, lineId, ...values }));
-      rows.set(periodId, row);
     }
   };
 

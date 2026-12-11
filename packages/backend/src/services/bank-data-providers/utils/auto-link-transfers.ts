@@ -10,10 +10,10 @@ import { getUserSettings } from '@services/user-settings/get-user-settings';
 import { addDays, subDays } from 'date-fns';
 import { DatabaseError, Op, QueryTypes } from 'sequelize';
 
-import { getCounterpartyIban, hasSettledStatus } from '../enablebanking/utils/transaction-metadata';
+import { getCounterpartyIban, hasSettledStatus } from './stored-transaction-metadata';
 import { TRANSFER_DATE_WINDOW_DAYS, normalizeIban } from './transfer-matching';
 
-/** Walutomat rows must not auto-link here: that provider's own FX/IBAN matchers own them. */
+/** Preserve the historical exclusion of stored Walutomat rows. */
 const NEVER_MATCHABLE_ACCOUNT_TYPES: ACCOUNT_TYPES[] = [ACCOUNT_TYPES.walutomat];
 
 /** Seeds are the rows a provider sync just produced, so a manual account can never hold one. */
@@ -28,7 +28,7 @@ function oppositeType({ type }: { type: TRANSACTION_TYPES }): TRANSACTION_TYPES 
  * upgrade and the booked copy lands as a duplicate. Monobank authorization holds are excluded
  * too, their amount still changes on settlement.
  */
-export function isLinkableRow({ tx }: { tx: Transactions }): boolean {
+function isLinkableRow({ tx }: { tx: Transactions }): boolean {
   return hasSettledStatus({ tx }) && tx.externalData?.hold !== true;
 }
 

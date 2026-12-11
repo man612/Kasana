@@ -3,9 +3,11 @@ import { recordId } from '@common/lib/zod/custom-types';
 import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { createController } from '@controllers/helpers/controller-factory';
 import { t } from '@i18n/index';
+import { NotAllowedError } from '@js/errors';
 import BankDataProviderConnections from '@models/bank-data-provider-connections.model';
 import { bankProviderRegistry } from '@services/bank-data-providers';
 import { updateConnectionName } from '@services/bank-data-providers/connection/update-connection-name';
+import { isProviderRetired } from '@services/bank-data-providers/retired-providers';
 import { z } from 'zod';
 
 export default createController(
@@ -32,6 +34,12 @@ export default createController(
       }),
       message: t({ key: 'errors.connectionNotFound' }),
     });
+
+    // Reject credentials for retired integrations before even a local name edit.
+    // A name-only edit remains a user-owned metadata operation.
+    if (body.credentials !== undefined && isProviderRetired(connection.providerType)) {
+      throw new NotAllowedError({ message: t({ key: 'bankDataProviders.providerNotAvailable' }) });
+    }
 
     if (body.providerName !== undefined) {
       await updateConnectionName({

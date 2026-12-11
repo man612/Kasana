@@ -4,6 +4,7 @@ import { ValidationError } from '@js/errors';
 import { logger } from '@js/utils';
 import Securities from '@models/investments/securities.model';
 import { withTransaction } from '@services/common/with-transaction';
+import { QueryTypes } from 'sequelize';
 
 import { SecurityIdentity, securityIdentityBatchWhere, securityIdentityKey } from './securities/identity';
 import { getVerifiedSearchResults } from './securities/verified-search-cache';
@@ -39,7 +40,33 @@ const upsertSecuritiesFromSearchImpl = async ({
   const verifiedCopies = await getVerifiedSearchResults({ securities: incoming });
   const identities: SecurityIdentity[] = incoming.map((sec, index) => verifiedCopies[index] ?? sec);
 
-  const existingByKey = await findByIdentity({ identities });
+  let existingByKey = await findByIdentity({ identities });
+
+  // A missing row cannot be row-locked. Serialize first creation by the
+  // canonical identity (not just the provider's unique index), inside the
+  // existing withTransaction scope. Only verified, supported candidates may
+  // acquire creation locks. Existing-row reads/refreshes need no new lock.
+  const missingKeys = [...new Set(
+    identities.flatMap((identity, index) => {
+      const key = securityIdentityKey(identity);
+      const verified = verifiedCopies[index];
+      return !existingByKey.has(key) && verified && SUPPORTED_ASSET_CLASSES.includes(verified.assetClass)
+        ? [key]
+        : [];
+    }),
+  )].sort();
+  for (const key of missingKeys) {
+    await Securities.sequelize!.query('SELECT pg_advisory_xact_lock(hashtextextended($key, 0))', {
+      bind: { key: `security-create:${key}` },
+      type: QueryTypes.SELECT,
+    });
+  }
+  // At the configured PostgreSQL default READ COMMITTED, a fresh statement
+  // sees a competing creator's committed row after the lock is acquired.
+  // On rollback there is no row and this request can create it instead.
+  if (missingKeys.length) {
+    existingByKey = await findByIdentity({ identities });
+  }
   const securitiesToCreate: SecuritySearchResult[] = [];
 
   for (const [index, identity] of identities.entries()) {

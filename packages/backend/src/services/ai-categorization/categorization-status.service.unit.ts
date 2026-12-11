@@ -17,11 +17,17 @@ import { getCategorizationStatus } from './categorization-status.service';
 import { buildTerminalOutcomeKey } from './categorization-terminal-outcome';
 /* eslint-enable import/first */
 
-type AsyncMock = jest.Mock<(...args: never[]) => Promise<unknown>>;
-
-const redisGetMock = jest.mocked(redisClient.get) as unknown as AsyncMock;
-const redisDelMock = jest.mocked(redisClient.del) as unknown as AsyncMock;
-const getJobMock = jest.mocked(categorizationQueue.getJob) as unknown as AsyncMock;
+const redisGetMock = jest.mocked(redisClient.get);
+const redisDelMock = jest.mocked(redisClient.del);
+type JobFixture = {
+  data: { userId: number; transactionIds: string[] };
+  progress: unknown;
+  failedReason?: string;
+  getState: () => Promise<string>;
+};
+const getJobMock = jest.mocked(categorizationQueue.getJob) as unknown as jest.Mock<
+  (jobId: string) => Promise<JobFixture | null>
+>;
 
 const USER_ID = 42;
 const JOB_ID = 'categorization-42-1234';
@@ -31,11 +37,11 @@ const IDLE = { status: 'idle' };
 
 /** Per-key redis stub: the pointer and the terminal-outcome record share `redisClient.get`. */
 function mockRedisKeys({ pointer, outcome }: { pointer: string | null; outcome: object | null }) {
-  redisGetMock.mockImplementation((async (key: string) => {
+  redisGetMock.mockImplementation(async (key) => {
     if (key === POINTER_KEY) return pointer;
     if (key === OUTCOME_KEY) return outcome ? JSON.stringify(outcome) : null;
     return null;
-  }) as never);
+  });
 }
 
 function mockJob({

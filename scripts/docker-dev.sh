@@ -10,7 +10,7 @@
 #   - A linked worktree gets a unique compose project name derived from its
 #     directory name, and a set of free host ports. The ports plus all
 #     port-derived env vars (VITE_APP_API_HTTP, ALLOWED_ORIGINS, BETTER_AUTH_URL,
-#     AUTH_ORIGIN, ENABLE_BANKING_REDIRECT_URL) are written once to
+#     AUTH_ORIGIN) are written once to
 #     .env.development.local (gitignored) so they stay stable across runs.
 #   - A linked worktree also gets a unique BETTER_AUTH_COOKIE_PREFIX. Auth cookies
 #     are keyed by host, not port, and every worktree shares `localhost`, so
@@ -115,7 +115,6 @@ if [[ "$NEEDS_LOCAL_ENV" == 1 ]]; then
   VITE_APP_API_HTTP="$(rewrite_ports "$(read_var "$BASE_ENV" VITE_APP_API_HTTP)")"
   BETTER_AUTH_URL="$(rewrite_ports "$(read_var "$BASE_ENV" BETTER_AUTH_URL)")"
   AUTH_ORIGIN="$(rewrite_ports "$(read_var "$BASE_ENV" AUTH_ORIGIN)")"
-  ENABLE_BANKING_REDIRECT_URL="$(rewrite_ports "$(read_var "$BASE_ENV" ENABLE_BANKING_REDIRECT_URL)")"
   ALLOWED_ORIGINS="$(read_var "$BASE_ENV" ALLOWED_ORIGINS),https://localhost:${FE},https://127.0.0.1:${FE}"
 
   cat > "$LOCAL_ENV" <<EOF
@@ -132,7 +131,6 @@ VITE_APP_API_HTTP=${VITE_APP_API_HTTP}
 BETTER_AUTH_URL=${BETTER_AUTH_URL}
 AUTH_ORIGIN=${AUTH_ORIGIN}
 BETTER_AUTH_COOKIE_PREFIX=bt_auth_${BE}
-ENABLE_BANKING_REDIRECT_URL=${ENABLE_BANKING_REDIRECT_URL}
 ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
 EOF
 

@@ -5,7 +5,7 @@ import * as helpers from '@tests/helpers';
 import alpha from 'alphavantage';
 import YahooFinance from 'yahoo-finance2';
 
-import { FmpClient, type FmpSearchResult } from './clients/fmp-client';
+import { FmpClient } from './clients/fmp-client';
 import { dataProviderFactory } from './provider-factory';
 
 // Get mock instances (these are set up globally in setupIntegrationTests.ts)
@@ -19,7 +19,7 @@ const mockedAlphaSearch = jest.mocked(mockAlphaVantage.data.search);
 
 const mockedFmpClient = jest.mocked(FmpClient);
 // Create properly typed mock functions
-const mockedFmpSearch = jest.fn<() => Promise<FmpSearchResult[]>>();
+const mockedFmpSearch = jest.fn<FmpClient['search']>();
 
 // Configure the constructor to return our mock instance
 mockedFmpClient.mockImplementation(
@@ -36,9 +36,43 @@ mockedFmpClient.mockImplementation(
 // Yahoo is the primary search provider. Override constructor to use shared mocks
 // so individual tests can control Yahoo behaviour.
 const mockedYahooFinance = jest.mocked(YahooFinance);
-const mockedYahooSearch = jest.fn<any>();
-const mockedYahooQuote = jest.fn<any>();
-const mockedYahooChart = jest.fn<any>();
+// Type the synthetic provider responses at the consumer boundary. These
+// intentionally partial API fixtures are not full SDK response objects.
+type SearchQuoteFixture = {
+  symbol: string;
+  shortname?: string;
+  longname?: string;
+  typeDisp?: string;
+  exchDisp?: string;
+  exchange?: string;
+  isYahooFinance?: boolean;
+};
+type QuoteFixture = {
+  symbol: string;
+  currency?: string;
+  shortName?: string;
+  longName?: string;
+  exchange?: string;
+  fullExchangeName?: string;
+  quoteType?: string;
+};
+type ChartPointFixture = { date: Date; close: number | null; adjclose: number | null };
+const mockedYahooSearch =
+  jest.fn<
+    (
+      query: string,
+      options: { newsCount: number },
+      flags: { validateResult: boolean },
+    ) => Promise<{ quotes: SearchQuoteFixture[] }>
+  >();
+const mockedYahooQuote = jest.fn<(symbol: string) => Promise<QuoteFixture>>();
+const mockedYahooChart =
+  jest.fn<
+    (
+      symbol: string,
+      options: Parameters<InstanceType<typeof YahooFinance>['chart']>[1],
+    ) => Promise<{ quotes: ChartPointFixture[] }>
+  >();
 
 mockedYahooFinance.mockImplementation(
   () =>

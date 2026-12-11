@@ -7,10 +7,16 @@ import {
   TRANSACTION_TRANSFER_NATURE,
   TRANSACTION_TYPES,
 } from '@bt/shared/types';
+import { Money } from '@common/types/money';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
-import type Accounts from '@models/accounts.model';
+import Accounts from '@models/accounts.model';
+import Balances from '@models/balances.model';
+import TransactionTags from '@models/transaction-tags.model';
+import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
+import { makeRequest } from '@tests/helpers/common';
 import { randomUUID } from 'crypto';
 
 const balanceOf = async ({ id }: { id: string }) =>
@@ -297,8 +303,7 @@ describe('Multi-account payments', () => {
   });
 
   it('adds a manual account to a bank-synced row, but never a bank account as a linked row', async () => {
-    await helpers.monobank.pair();
-    const { account: bankAccount } = await helpers.monobank.mockTransactions();
+    const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
     const [synced] = (await helpers.getTransactions({ accountIds: [bankAccount.id], raw: true }))!;
     const voucher = await helpers.createAccount({
       payload: helpers.buildAccountPayload({ currencyCode: bankAccount.currencyCode, initialBalance: 1000 }),
@@ -375,6 +380,160 @@ const setupLinkedPayment = async () => {
 
   return { card: card!, cash: cash!, voucher: voucher!, standalone, main, ownCategory, ownPayee, ownTag, sharedTag };
 };
+
+describe('Payment association write boundary', () => {
+  const snapshot = async ({ accountIds }: { accountIds: RecordId[] }) => {
+    const rows = await Transactions.findAll({
+      where: { accountId: accountIds },
+      paranoid: false,
+      order: [['id', 'ASC']],
+    });
+    const accounts = await Accounts.findAll({ where: { id: accountIds }, order: [['id', 'ASC']] });
+    const history = await Balances.findAll({ where: { accountId: accountIds }, order: [['id', 'ASC']] });
+    const tags = await TransactionTags.findAll({
+      where: { transactionId: rows.map((row) => row.id) },
+      order: [
+        ['transactionId', 'ASC'],
+        ['tagId', 'ASC'],
+      ],
+      raw: true,
+    });
+    return {
+      rows: rows.map((row) => row.get({ plain: true })),
+      accounts: accounts.map((account) => ({
+        id: account.id,
+        cents: account.currentBalance.toCents(),
+        refCents: account.refCurrentBalance.toCents(),
+      })),
+      history: history.map((row) => ({
+        id: row.id,
+        accountId: row.accountId,
+        date: row.date,
+        cents: row.amount.toCents(),
+      })),
+      tags,
+    };
+  };
+
+  it('rolls back a late foreign-account leg after removals, linking, copying and an earlier create, then retries', async () => {
+    const { card, cash, voucher, standalone, main, ownCategory, ownPayee, ownTag } = await setupLinkedPayment();
+    const [newCash, newVoucher] = await createManualAccounts({ count: 2 });
+    const nextLinked = await createRow({ accountId: newCash!.id, amount: 15.25, note: 'Keep my own note' });
+    const [oldCreated] = await legsOf({ accountId: voucher.id });
+    const tag = await helpers.createTag({ payload: { name: 'Replacement', color: '#000000' }, raw: true });
+    const other = await helpers.provisionSecondUserWithBaseCurrency();
+    const foreign = await helpers.asUser({
+      cookies: other.cookies,
+      fn: () => helpers.createAccount({ payload: helpers.buildAccountPayload({ initialBalance: 1000 }), raw: true }),
+    });
+    const accountIds = [card.id, cash.id, voucher.id, newCash!.id, newVoucher!.id, foreign.id];
+    const before = await snapshot({ accountIds });
+    const desired = [{ transactionId: nextLinked.id }, { accountId: newVoucher!.id, amount: 8.75 }];
+    const invalid = await helpers.updateTransaction({
+      id: main.id,
+      payload: {
+        amount: 80.25,
+        note: 'Replacement',
+        tagIds: [tag.id],
+        paymentLegs: [...desired, { accountId: foreign.id, amount: 1 }],
+      },
+    });
+    expect(invalid.statusCode).toBe(ERROR_CODES.ValidationError);
+    expect(await snapshot({ accountIds })).toEqual(before);
+
+    const accepted = await helpers.updateTransaction({
+      id: main.id,
+      payload: { amount: 80.25, note: 'Replacement', tagIds: [tag.id], paymentLegs: desired },
+    });
+    expect(accepted.statusCode).toBe(200);
+    expect(await Transactions.findByPk(oldCreated!.id, { paranoid: false })).toBeNull();
+    const restored = await Transactions.findByPk(standalone.id);
+    expect(restored).toMatchObject({
+      id: standalone.id,
+      paymentParentId: null,
+      paymentAmount: null,
+      paymentLinkSnapshot: null,
+      categoryId: ownCategory.id,
+      payeeId: ownPayee.id,
+      note: 'Coffee',
+    });
+    expect(restored!.amount.toCents()).toBe(3000);
+    expect(restored!.time.toISOString()).toBe(standalone.time);
+    const linked = await Transactions.findByPk(nextLinked.id);
+    expect(linked).toMatchObject({ paymentParentId: main.id, note: 'Replacement', paymentAmount: null });
+    expect(linked!.amount.toCents()).toBe(1525);
+    expect(linked!.paymentLinkSnapshot).toMatchObject({ note: 'Keep my own note' });
+    const legs = await Transactions.findAll({ where: { paymentParentId: main.id } });
+    expect(legs).toHaveLength(2);
+    const created = legs.find((leg) => leg.accountId === newVoucher!.id)!;
+    expect(created.amount.toCents()).toBe(875);
+    expect(created.paymentLinkSnapshot).toBeNull();
+    expect(created.paymentAmount).toBeNull();
+
+    const after = await snapshot({ accountIds });
+    expect(after.accounts).toEqual(
+      before.accounts.map((account) => {
+        let cents = account.cents;
+        if (account.id === card.id) cents = Money.fromCents(91975).toCents();
+        if (account.id === voucher.id) cents = Money.fromCents(100000).toCents();
+        if (account.id === newVoucher!.id) cents = Money.fromCents(99125).toCents();
+        return { ...account, cents, refCents: cents };
+      }),
+    );
+    for (const id of [main.id, nextLinked.id, created.id]) {
+      expect(after.tags.filter((link) => link.transactionId === id).map((link) => link.tagId)).toEqual([tag.id]);
+    }
+    expect(after.tags.filter((link) => link.transactionId === standalone.id).map((link) => link.tagId)).toEqual([
+      ownTag.id,
+    ]);
+    expect(after.tags.some((link) => link.transactionId === oldCreated!.id)).toBe(false);
+    expect((await helpers.getTransactionById({ id: main.id, raw: true }))!.paymentParts).toHaveLength(3);
+  });
+
+  it.each([{ clear: null }, { clear: [] }])(
+    'keeps omitted tags, rejects duplicates and foreign tags, and explicitly clears tags ($clear)',
+    async ({ clear }) => {
+      const { card, cash, voucher, standalone, main, sharedTag } = await setupLinkedPayment();
+      const accountIds = [card.id, cash.id, voucher.id];
+      const [created] = await legsOf({ accountId: voucher.id });
+      const other = await helpers.provisionSecondUserWithBaseCurrency();
+      const foreignTag = await helpers.asUser({
+        cookies: other.cookies,
+        fn: () => helpers.createTag({ payload: { name: 'Other user', color: '#000000' }, raw: true }),
+      });
+      const before = await snapshot({ accountIds });
+      for (const tagIds of [
+        [sharedTag.id, sharedTag.id],
+        [sharedTag.id, foreignTag.id],
+      ]) {
+        const rejected = await helpers.updateTransaction({
+          id: main.id,
+          payload: { note: 'Must roll back', amount: 99, tagIds },
+        });
+        expect(rejected.statusCode).toBe(ERROR_CODES.ValidationError);
+        expect(await snapshot({ accountIds })).toEqual(before);
+        const rejectedCreate = await helpers.createTransaction({
+          payload: helpers.buildTransactionPayload({ accountId: card.id, amount: 12.34, tagIds }),
+        });
+        expect(rejectedCreate.statusCode).toBe(ERROR_CODES.ValidationError);
+        expect(await snapshot({ accountIds })).toEqual(before);
+      }
+      expect((await helpers.updateTransaction({ id: main.id, payload: { note: 'Omitted tags' } })).statusCode).toBe(
+        200,
+      );
+      expect((await snapshot({ accountIds })).tags).toEqual(before.tags);
+      // PUT accepts null as well as an empty array; test both wire values directly.
+      const cleared = await makeRequest({ method: 'put', url: `/transactions/${main.id}`, payload: { tagIds: clear } });
+      expect(cleared.statusCode).toBe(200);
+      const after = await snapshot({ accountIds });
+      expect(after.tags).toEqual([]);
+      expect(after.accounts).toEqual(before.accounts);
+      expect(after.history).toEqual(before.history);
+      expect(after.rows.map((row) => row.id).sort()).toEqual([main.id, standalone.id, created!.id].sort());
+      expect((await Transactions.findByPk(standalone.id))!.paymentLinkSnapshot).not.toBeNull();
+    },
+  );
+});
 
 describe('Multi-account payments v2', () => {
   it('creates a leg in another currency, moving each account in its own currency', async () => {
@@ -594,8 +753,7 @@ describe('Multi-account payments v2', () => {
   });
 
   it('keeps re-copying to a linked bank row without re-checking its account', async () => {
-    await helpers.monobank.pair();
-    const { account: bankAccount } = await helpers.monobank.mockTransactions();
+    const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
     const [synced] = (await helpers.getTransactions({ accountIds: [bankAccount.id], raw: true }))!;
     const card = await helpers.createAccount({
       payload: helpers.buildAccountPayload({ currencyCode: bankAccount.currencyCode, initialBalance: 1000 }),

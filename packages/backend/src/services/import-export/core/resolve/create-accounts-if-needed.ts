@@ -1,4 +1,10 @@
-import { ACCOUNT_CATEGORIES, ACCOUNT_TYPES, type AccountMappingValue } from '@bt/shared/types';
+import {
+  ACCOUNT_CATEGORIES,
+  ACCOUNT_TYPES,
+  type AccountMappingValue,
+  type RecordId,
+  type TransactionImportDetails,
+} from '@bt/shared/types';
 import { Money } from '@common/types/money';
 import { t } from '@i18n/index';
 import { ValidationError } from '@js/errors';
@@ -7,9 +13,12 @@ import { assertNotDerivedBalanceAccount } from '@services/accounts/derived-balan
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
 import { withTransaction } from '@services/common/with-transaction';
 import { assertImportTargetNotBankLinked } from '@services/import-export/core/assert-import-target-not-bank-linked';
+import type { OpenImportBatch } from '@services/import-export/core/import-batch-record';
 
 interface CreateAccountsIfNeededParams {
   userId: number;
+  importDetails: TransactionImportDetails;
+  openImportBatch: OpenImportBatch;
   /** Distinct source account names to ensure an account exists for. */
   accountNames: string[];
   accountMapping: Record<string, Exclude<AccountMappingValue, { action: 'skip' }>>;
@@ -46,6 +55,7 @@ interface CreateAccountsIfNeededResult {
   accountNameToId: Map<string, string>;
   /** Number of accounts actually inserted. Linked/fallback accounts don't count. */
   accountsCreated: number;
+  importBatchId: RecordId;
 }
 
 /**
@@ -63,8 +73,10 @@ interface CreateAccountsIfNeededResult {
  * always-create flag, the default fallback) are injected so other importers can
  * reuse this without copying the resolution logic.
  */
-export async function createAccountsIfNeeded({
+export async function createAccountsAndOpenImportBatch({
   userId,
+  importDetails,
+  openImportBatch,
   accountNames,
   accountMapping,
   resolveCurrencyCode,
@@ -173,14 +185,19 @@ export async function createAccountsIfNeeded({
     }
   }
 
-  // One transaction for all inserts, so a failed creation rolls back the earlier ones.
-  if (namesToCreate.length > 0) {
-    await withTransaction(async () => {
-      for (const accountName of namesToCreate) {
-        await createNewAccount(accountName);
-      }
-    })();
-  }
+  // Account creation and the undo record must commit together. Nested
+  // withTransaction calls (including openImportBatch) join this transaction.
+  // Even an import linking only existing accounts needs its own batch row.
+  const importBatchId = await withTransaction(async () => {
+    for (const accountName of namesToCreate) {
+      await createNewAccount(accountName);
+    }
+    return openImportBatch({
+      userId,
+      importDetails,
+      createdAccountIds: namesToCreate.map((accountName) => accountNameToId.get(accountName)!),
+    });
+  })();
 
-  return { accountNameToId, accountsCreated: namesToCreate.length };
+  return { accountNameToId, accountsCreated: namesToCreate.length, importBatchId };
 }

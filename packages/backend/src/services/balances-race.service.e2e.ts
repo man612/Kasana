@@ -1,9 +1,10 @@
-import { BANK_PROVIDER_TYPE, TRANSACTION_TYPES, asCents } from '@bt/shared/types';
-import { faker } from '@faker-js/faker';
+import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 import { connection } from '@models/index';
 import * as helpers from '@tests/helpers';
-import { VALID_MONOBANK_TOKEN, getMonobankTransactionsMock } from '@tests/mocks/monobank/mock-api';
+import { Money } from '@common/types/money';
+import { writeBankBalanceWithHistory } from '@services/bank-data-providers/utils/write-bank-balance-with-history';
+import { attachSyntheticBankAccount } from '@tests/helpers/synthetic-bank';
 import { startOfDay, subDays } from 'date-fns';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -186,52 +187,14 @@ describe('Balances (accountId, date) race regression', () => {
   // ON CONFLICT DO UPDATE must collapse each pass to one row, and re-syncing
   // with a different last-tx balance must update the row in place while
   // preserving `id` and `createdAt` (the JSDoc contract).
-  it('updateAccountBalance via Monobank: same-date txs collapse to one row, id+createdAt stable across re-sync, last-writer-wins on amount', async () => {
+  it('updateAccountBalance: same-date snapshots collapse to one row, id+createdAt stable, last-writer-wins on amount', async () => {
     const today = startOfDay(new Date());
-    const txTimeSeconds = today.getTime() / 1000;
-    const buildMockTxs = (balances: number[]) =>
-      balances.map((bal, i) => ({
-        id: faker.string.uuid(),
-        time: txTimeSeconds + i * 3600,
-        description: '',
-        mcc: 0,
-        originalMcc: 0,
-        hold: false,
-        amount: asCents(-1_000),
-        operationAmount: asCents(-1_000),
-        currencyCode: 980,
-        commissionRate: asCents(0),
-        cashbackAmount: asCents(0),
-        balance: asCents(bal),
-        comment: '',
-        receiptId: '',
-        invoiceId: '',
-        counterEdrpou: '',
-        counterIban: '',
-        counterName: '',
-        __mocked: true,
-      }));
-
-    const { connectionId } = await helpers.bankDataProviders.connectProvider({
-      providerType: BANK_PROVIDER_TYPE.MONOBANK,
-      credentials: { apiToken: VALID_MONOBANK_TOKEN },
-      raw: true,
-    });
-
-    global.mswMockServer.use(getMonobankTransactionsMock({ response: buildMockTxs([95_000, 90_000, 80_000]) }));
-
-    const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-      connectionId,
-      raw: true,
-    });
-    const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-      connectionId,
-      accountExternalIds: externalAccounts.map((a) => a.externalId),
-      raw: true,
-    });
-    await helpers.sleep(2000);
-
-    const accountId = syncedAccounts[0]!.id;
+    const manual = await helpers.createAccount({ raw: true });
+    const { account } = await attachSyntheticBankAccount({ accountId: manual.id });
+    for (const cents of [95_000, 90_000, 80_000]) {
+      await writeBankBalanceWithHistory({ account, balance: Money.fromCents(cents) });
+    }
+    const accountId = account.id;
     const todayKey = today.toISOString().slice(0, 10);
 
     const [firstRows] = (await connection.sequelize.query(
@@ -242,16 +205,12 @@ describe('Balances (accountId, date) race regression', () => {
     expect(firstRows.length).toBe(1);
     const firstRow = firstRows[0]!;
     const firstAmount = Number(firstRow.amount);
-    expect(firstAmount).toBeGreaterThan(0);
+    expect(firstAmount).toBe(80_000);
 
     // Second pass: different last-tx balance — must update in place.
-    global.mswMockServer.use(getMonobankTransactionsMock({ response: buildMockTxs([45_000, 40_000, 30_000]) }));
-    await helpers.bankDataProviders.syncTransactionsForAccount({
-      connectionId,
-      accountId,
-      raw: true,
-    });
-    await helpers.sleep(2000);
+    for (const cents of [45_000, 40_000, 30_000]) {
+      await writeBankBalanceWithHistory({ account, balance: Money.fromCents(cents) });
+    }
 
     const [secondRows] = (await connection.sequelize.query(
       `SELECT id, "createdAt", amount FROM "Balances"
@@ -263,7 +222,7 @@ describe('Balances (accountId, date) race regression', () => {
     expect(secondRow.id).toBe(firstRow.id);
     expect(new Date(secondRow.createdAt).getTime()).toBe(new Date(firstRow.createdAt).getTime());
     // Last-writer-wins: second pass's last-tx balance is lower → row amount drops.
-    expect(Number(secondRow.amount)).toBeLessThan(firstAmount);
+    expect(Number(secondRow.amount)).toBe(30_000);
   });
 
   // Replays the migration's dedup step against three controlled duplicates so

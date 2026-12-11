@@ -1,8 +1,5 @@
-import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
-import { t } from '@i18n/index';
-import TransactionGroups from '@models/transaction-groups.model';
-
 import { INCLUDE_GROUP_TRANSACTIONS } from './constants';
+import { findOwnedTransactionGroup } from './find-owned-transaction-group';
 
 interface GetTransactionGroupByIdPayload {
   id: string;
@@ -10,13 +7,7 @@ interface GetTransactionGroupByIdPayload {
 }
 
 export const getTransactionGroupById = async ({ id, userId }: GetTransactionGroupByIdPayload) => {
-  const group = await findOrThrowNotFound({
-    query: TransactionGroups.findOne({
-      where: { id, userId },
-      include: [INCLUDE_GROUP_TRANSACTIONS],
-    }),
-    message: t({ key: 'transactionGroups.notFound' }),
-  });
+  const group = await findOwnedTransactionGroup({ id, userId, include: [INCLUDE_GROUP_TRANSACTIONS] });
 
   // Sort transactions by time DESC in JS to avoid Sequelize ordering issues with BelongsToMany
   if (group.transactions) {

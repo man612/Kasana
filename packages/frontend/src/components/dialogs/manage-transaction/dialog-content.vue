@@ -3,7 +3,6 @@ import CurrencyChip from '@/components/common/currency-chip.vue';
 import { loadTransactionById } from '@/api/transactions';
 import { OUT_OF_WALLET_ACCOUNT_MOCK } from '@/common/const';
 import type { FormattedCategory } from '@/common/types';
-import { getMaxLoanPayment, isLoanPaymentPreAnchor } from '@/common/utils/loan-payment';
 import { isMacPlatform } from '@/common/utils/platform';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import { captureException } from '@/lib/sentry';
@@ -29,7 +28,6 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { useCurrencyName, useFormatCurrency } from '@/composable/formatters';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { formatUIAmount } from '@/js/helpers';
@@ -52,7 +50,7 @@ import {
   type TransactionLocation,
   type TransactionModel,
 } from '@bt/shared/types';
-import { createReusableTemplate, useEventListener, watchOnce } from '@vueuse/core';
+import { createReusableTemplate, useEventListener } from '@vueuse/core';
 import {
   CommandIcon,
   CopyIcon,
@@ -100,7 +98,6 @@ import { openCreateTransactionDialog } from '@/composable/global-state/create-tr
 import { useAccountAccess } from '@/composable/use-account-access';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
 import { useAccountCategories } from '@/composable/data-queries/categories';
-import { useLoans } from '@/composable/data-queries/loans';
 import { usePortfolios } from '@/composable/data-queries/portfolios';
 
 import {
@@ -111,11 +108,13 @@ import {
   useUnlinkTransactions,
 } from './composables';
 import type { TransferDestinationType } from './composables/transfer-form';
+import { useCreateCategoryReconciliation } from './composables/use-create-category-reconciliation';
 import { useDefaultPaymentType } from './composables/use-default-payment-type';
 import { useTransactionValidation } from './composables/use-transaction-validation';
+import { useTransferLoanPayment } from './composables/use-transfer-loan-payment';
 import { useTransactionDetails } from './composables/use-transaction-details';
-import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
-import { useFieldReveal, type MountableField } from './composables/use-field-reveal';
+import { useFieldReveal } from './composables/use-field-reveal';
+import { useDetailReveal } from './composables/use-detail-reveal';
 import { useOptionalFields } from './composables/use-optional-fields';
 import { useMultiAccountEditor } from './composables/use-multi-account-editor';
 import { useOriginalAmountSuggestion } from './composables/use-original-amount-suggestion';
@@ -123,8 +122,9 @@ import { useOptionalFieldRemoval } from './composables/use-optional-field-remova
 import { formToCreateMorePrefill } from './utils/form-to-create-more-prefill';
 import { formToDuplicatePrefill } from './utils/form-to-duplicate-prefill';
 import { canDuplicateTransaction } from './utils/can-duplicate-transaction';
-import { buildFormFingerprint } from './utils/build-form-fingerprint';
+import { useTransactionDraftState } from './composables/use-transaction-draft-state';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
+import { captureHydratedTransferPair, type HydratedTransferPair } from './utils/prepare-transfer-metadata-update';
 import { useTransactionTemplating } from './composables/use-transaction-templating';
 import { useAutoTagApply } from '@/composable/use-auto-tag-apply';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
@@ -352,14 +352,6 @@ const {
   },
 });
 
-watchOnce(
-  initialRefundsFormSlice,
-  (value) => {
-    form.value = Object.assign(form.value, value);
-  },
-  { deep: true },
-);
-
 const linkedTransaction = ref<TransactionModel | null>(null);
 
 // Split dialog state
@@ -367,7 +359,18 @@ const isSplitDialogOpen = ref(false);
 
 const hasSplits = computed(() => form.value.splits && form.value.splits.length > 0);
 
-const { isMultiAccount, lastPaymentLegs, hasUsedMultiAccount, isSavedMultiAccount, hasLinkedPaymentLegs, showLegErrors, confirmDisableMultiAccountOpen, setPaymentLegs, disableMultiAccount, toggleMultiAccount } = useMultiAccountEditor({ form, transaction, isEditableAsManual: () => isEditableAsManual.value });
+const {
+  isMultiAccount,
+  lastPaymentLegs,
+  hasUsedMultiAccount,
+  isSavedMultiAccount,
+  hasLinkedPaymentLegs,
+  showLegErrors,
+  confirmDisableMultiAccountOpen,
+  setPaymentLegs,
+  disableMultiAccount,
+  toggleMultiAccount,
+} = useMultiAccountEditor({ form, transaction, isEditableAsManual: () => isEditableAsManual.value });
 
 const splitsTotal = computed(() => {
   if (!form.value.splits) return 0;
@@ -544,7 +547,9 @@ const isReadOnly = computed(() => {
 });
 const isMutable = computed(() => canMutateCurrentTx.value && !isReadOnly.value);
 
-const isFormFieldsDisabled = computed(() => isLoading.value || !isInitialRefundsDataLoaded.value || !isMutable.value);
+const hasPrepopulated = ref(false);
+let hydratedTransferPair: HydratedTransferPair | undefined;
+const isFormFieldsDisabled = computed(() => isLoading.value || !hasPrepopulated.value || !isMutable.value);
 
 const currentTxType = computed(() => form.value.type);
 
@@ -740,86 +745,21 @@ const isCurrenciesDifferent = computed(() => {
 const currencyCode = computed(() => form.value.account?.currencyCode ?? baseCurrency.value?.currencyCode);
 
 const { formatAmountByCurrencyCode } = useFormatCurrency();
-const { convert: convertCurrency, data: exchangeRates } = useExchangeRates();
-
-// --- Transfer → Loan payment guards ---
-
-// Credit already reflected in the loan's balance for THIS specific payment –
-// mirrors the backend's `currentLegAmount`/`isSameDestination` pair in
-// `updateTransaction`: a leg only counts when it already landed as an income
-// row on the currently-selected loan account. Re-pointing to a different loan,
-// or promoting a plain (never-transferred) transaction into a loan payment,
-// starts from zero credit, since no prior write touched that account's
-// balance. Naturally 0 in creation mode too (`transaction`/`oppositeTransaction`
-// are both undefined there).
-const existingLoanLegAmount = computed(() => {
-  const loanAccountId = form.value.toAccount?.id;
-  if (!loanAccountId) return 0;
-  const existingLeg = [transaction.value, oppositeTransaction.value].find(
-    (tx) => tx?.transactionType === TRANSACTION_TYPES.income && tx.accountId === loanAccountId,
-  );
-  return existingLeg?.amount ?? 0;
+const {
+  loanOverpayMax,
+  isLoanOverpayCheckActive,
+  wouldOverdrawLoanSource,
+  isPreAnchorLoanPayment,
+  prefillLoanTargetAmount,
+  exchangeRates,
+} = useTransferLoanPayment({
+  form,
+  accountsRecord,
+  transaction,
+  oppositeTransaction,
+  isLoanDestination,
+  isCurrenciesDifferent,
 });
-
-// Form accounts are snapshots; balances must come from the store so they follow refetches after a save.
-const liveAccount = ({ account }: { account: AccountModel | null | undefined }) =>
-  account ? (accountsRecord.value[account.id] ?? account) : account;
-
-// Largest payment that keeps the destination loan at or above zero.
-const loanOverpayMax = computed(() =>
-  getMaxLoanPayment({
-    loanCurrentBalance: liveAccount({ account: form.value.toAccount })?.currentBalance ?? 0,
-    existingLegAmount: existingLoanLegAmount.value,
-  }),
-);
-
-// Inline overpay guard, mirroring the dedicated payment dialog so the user
-// sees the exact remaining balance inline instead of a figureless toast after
-// submit. Active for both creation and edits (e.g. promoting an existing
-// transaction into a loan payment via the type/destination pickers) –
-// `existingLoanLegAmount` above keeps the threshold aligned with the
-// backend's row-locked guard in either case.
-const isLoanOverpayCheckActive = computed(() => isLoanDestination.value && !!form.value.toAccount);
-
-// Soft warning when a loan payment would overdraw the source. Only flags a positive
-// balance going negative – credit lines already in the red overdraw by design. Non-blocking.
-const wouldOverdrawLoanSource = computed(() => {
-  if (!isLoanDestination.value) return false;
-  const account = liveAccount({ account: form.value.account });
-  if (!account) return false;
-  const amount = Number(form.value.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return false;
-  return account.currentBalance >= 0 && amount > account.currentBalance;
-});
-
-// Reuses the Loans page's TanStack Query cache – no extra request fires when the dialog opens.
-const { data: loansData } = useLoans();
-
-// Hint: tx date is before the loan's balance anchor date, so this payment is already
-// baked into the opening snapshot and won't adjust the outstanding balance.
-const isPreAnchorLoanPayment = computed(() => {
-  if (!isLoanDestination.value) return false;
-  const toAccountId = form.value.toAccount?.id;
-  if (!toAccountId) return false;
-  const loan = loansData.value?.find((l) => l.id === toAccountId);
-  return isLoanPaymentPreAnchor({
-    paymentDate: form.value.time,
-    balanceAnchorDate: loan?.loanDetails.balanceAnchorDate,
-  });
-});
-
-// Pre-fills the loan-currency target from the live rate so cross-currency payments
-// default to the converted amount. Reruns on each Amount blur; a hand-typed value survives.
-const prefillLoanTargetAmount = () => {
-  if (!isLoanDestination.value || !isCurrenciesDifferent.value) return;
-  if (form.value.amount == null) return;
-  const sourceCode = form.value.account?.currencyCode;
-  const loanCode = form.value.toAccount?.currencyCode;
-  if (!sourceCode || !loanCode) return;
-  const converted = convertCurrency({ amount: Number(form.value.amount), from: sourceCode, to: loanCode });
-  if (converted == null) return;
-  form.value.targetAmount = converted;
-};
 
 watch(transferDestinationType, (type, prev) => {
   if (type === 'portfolio') {
@@ -945,7 +885,8 @@ const { formatCurrencyLabel } = useCurrencyName();
 const currencyOptionLabel = (item: CurrencyModel) =>
   formatCurrencyLabel({ code: item.code, fallbackName: item.currency });
 
-const { isOriginalAmountSuggestVisible, suggestedOriginalAmount, applySuggestedOriginalAmount } = useOriginalAmountSuggestion({ form, isFormFieldsDisabled });
+const { isOriginalAmountSuggestVisible, suggestedOriginalAmount, applySuggestedOriginalAmount } =
+  useOriginalAmountSuggestion({ form, isFormFieldsDisabled });
 
 const onDateUpdate = (value: Date) => {
   isDateUserTouched.value = true;
@@ -994,6 +935,9 @@ const submit = ({ keepOpen = false }: { keepOpen?: boolean } = {}) => {
     isOriginalRefundsOverriden: isOriginalRefundsOverriden.value,
     isRecordExternal: isRecordExternal.value,
     transaction: transaction.value,
+    oppositeTransaction: oppositeTransaction.value,
+    hydratedTransferPair:
+      transferDestinationType.value === 'account' && !isRefundsLoadFailed.value ? hydratedTransferPair : undefined,
     linkedTransaction: linkedTransaction.value,
     pendingAttachments: pendingAttachments.value,
   });
@@ -1098,20 +1042,8 @@ watch(isRefundAvailable, (isAvailable) => {
 const refundFieldRef = ref<InstanceType<typeof MarkAsRefundField> | null>(null);
 
 const moreOptionsRef = ref<HTMLElement | null>(null);
-const isAddDetailOpen = ref(false);
-let afterDetailClose: (() => void) | undefined;
-let optionalFieldToReveal: MountableField | undefined;
-const selectDetail = (onSelect: () => void) => {
-  afterDetailClose = onSelect;
-  isAddDetailOpen.value = false;
-};
-const restoreDetailFocus = (event: Event) => {
-  const reveal = afterDetailClose;
-  afterDetailClose = undefined;
-  if (!reveal) return;
-  if (!isMobileView.value) event.preventDefault();
-  void nextTick(reveal);
-};
+const { isAddDetailOpen, selectDetail, restoreDetailFocus, onReveal, revealOptionalField, cancelPendingReveal } =
+  useDetailReveal({ isMobileView });
 
 const {
   shown: shownFields,
@@ -1129,28 +1061,18 @@ const {
   isRefundLinked,
   isOptionalFieldEnabled,
   onLinkRefund: () => refundFieldRef.value!.open(),
-  onReveal: ({ field }) => {
-    optionalFieldToReveal = field;
-  },
+  onReveal,
 });
 
-const revealOptionalField = (element: Element) => {
-  if (!optionalFieldToReveal) return;
-  const selector = `[data-optional-field="${optionalFieldToReveal}"]`;
-  const field = element.matches(selector) ? element : element.querySelector(selector);
-  if (!field) return;
-  optionalFieldToReveal = undefined;
-  const viewport = element.closest<HTMLElement>('.lajur-transaction-scroll');
-  if (!viewport) return;
-  const header = viewport.querySelector('[data-transaction-sticky-header]');
-  requestAnimationFrame(() => {
-    if (!field.isConnected) return;
-    const topInset = Math.max(0, (header?.getBoundingClientRect().bottom ?? 0) - viewport.getBoundingClientRect().top);
-    revealInScrollViewport({ target: field, viewport, topInset });
-  });
-};
-
-const { optionalFieldNames, pendingOptionalRemoval, isOptionalRemovalConfirmOpen, visibleExtraFields, requestedOptionalName, requestOptionalRemoval, confirmOptionalRemoval } = useOptionalFieldRemoval({ form, pendingAttachments, shownFields, hideOptionalField, isFormFieldsDisabled, t });
+const {
+  optionalFieldNames,
+  pendingOptionalRemoval,
+  isOptionalRemovalConfirmOpen,
+  visibleExtraFields,
+  requestedOptionalName,
+  requestOptionalRemoval,
+  confirmOptionalRemoval,
+} = useOptionalFieldRemoval({ form, pendingAttachments, shownFields, hideOptionalField, isFormFieldsDisabled, t });
 
 const {
   canUseClipboard,
@@ -1174,16 +1096,14 @@ const {
   addSuccessNotification,
 });
 
-// Tx prepopulation has to wait for the right category map. For owner-side / unshared txs
-// the global Pinia map is loaded synchronously on app boot; for shared-with-caller txs
-// we route through `useAccountCategories`, which fires after mount – populate then.
-const hasPrepopulated = ref(false);
+// Hydrate the transaction and its saved refund links together. The draft takes its
+// baseline when prepopulation completes, so neither request may finish the draft alone.
 const { resolveDefaultAccount } = useAccountDropdownPrefs();
 const prepopulateIfReady = () => {
   if (hasPrepopulated.value) return;
   // Wait for the first accounts fetch: the query serves `placeholderData: []` until then, and
   // latching on that empty list leaves the account permanently unresolved.
-  if (!isAccountsFetched.value) return;
+  if (!isAccountsFetched.value || !isInitialRefundsDataLoaded.value) return;
   if (!transaction.value) {
     const accounts = txTargetableSourceAccountsActiveFirst.value;
     // On an account page the open account wins over the favorite one.
@@ -1209,7 +1129,14 @@ const prepopulateIfReady = () => {
       formattedCategories: effectiveFormattedCategories.value,
       systemCurrencies: systemCurrencies.value,
     });
-    if (data) form.value = data;
+    if (data) {
+      form.value = { ...data, ...initialRefundsFormSlice.value };
+      hydratedTransferPair = captureHydratedTransferPair({
+        transaction: transaction.value,
+        oppositeTransaction: oppositeTransaction.value,
+        form: form.value,
+      });
+    }
   }
   // A loan destination switches the picker to the Loan pill so it matches the account.
   if (form.value.toAccount?.accountCategory === ACCOUNT_CATEGORIES.loan) {
@@ -1219,26 +1146,7 @@ const prepopulateIfReady = () => {
 };
 
 onMounted(prepopulateIfReady);
-watch([isCategoriesReady, isAccountsFetched], prepopulateIfReady);
-
-// The category set swaps whenever the picked account moves between own and shared. Drop a
-// selection the new set no longer contains, so the required rule blocks Create with a visible
-// message instead of posting a categoryId belonging to another owner. A shared set is empty
-// while loading, so the check waits for the load to end, failed loads included.
-watch([effectiveFormattedCategories, isCategoriesReady], ([categories, isReady]) => {
-  if (!isFormCreation.value || !isReady) return;
-  const selected = form.value.category;
-  if (!selected) {
-    if (form.value.categoryUserTouched) return;
-    // An applied template that resolved no category must stay empty, not fall back to the first.
-    if (templating.applied.value) return;
-    form.value.category = categories[0] ?? null;
-    applyCategoryTags({ category: form.value.category });
-    return;
-  }
-  if (effectiveCategoriesMap.value[selected.id]) return;
-  form.value.category = null;
-});
+watch([isCategoriesReady, isAccountsFetched, isInitialRefundsDataLoaded], prepopulateIfReady);
 
 const amountFieldRef = ref<InstanceType<typeof FormattedAmountField> | null>(null);
 const paymentLegsFieldRef = ref<InstanceType<typeof PaymentLegsField> | null>(null);
@@ -1275,6 +1183,27 @@ const templating = useTransactionTemplating({
   },
   focusCategoryField: () => categoryFieldRef.value?.focus(),
   submit: () => submit(),
+});
+
+// Never submit a category from another owner. Restore the automatic default
+// only when the writable account-detail route provided this shared account
+// and its scoped categories succeeded; other invalid choices still clear.
+useCreateCategoryReconciliation({
+  categories: () => effectiveFormattedCategories.value,
+  isReady: () => isCategoriesReady.value,
+  isCreating: () => isFormCreation.value,
+  currentCategory: () => form.value.category,
+  containsCategory: (id) => Boolean(effectiveCategoriesMap.value[id]),
+  canDefault: () => !isAccountSharedWithCaller.value || (isMutable.value && sharedAccountCategories.isSuccess.value),
+  replaceInvalidDefault: () =>
+    isAccountSharedWithCaller.value &&
+    route.name === ROUTES_NAMES.account &&
+    route.params.id === resolvedAccountId.value,
+  isCategoryExplicit: () => Boolean(form.value.categoryUserTouched || templating.applied.value),
+  setCategory: (category) => {
+    form.value.category = category;
+    applyCategoryTags({ category });
+  },
 });
 
 // A default category the current type doesn't list would sit selected yet missing from the picker.
@@ -1338,38 +1267,18 @@ const onKeydown = (event: KeyboardEvent) => {
   templating.onKeydown(event);
 };
 
-const trackedFormFingerprint = () =>
-  buildFormFingerprint({
-    form: form.value,
-    destinationType: transferDestinationType.value,
-    linkedTransaction: linkedTransaction.value,
-    pendingAttachments: pendingAttachments.value,
+const { trackedFormFingerprint, initialFormFingerprint, isEditUnchanged, hasUnsavedChanges, isSaving } =
+  useTransactionDraftState({
+    form,
+    transferDestinationType,
+    linkedTransaction,
+    pendingAttachments,
+    hasPrepopulated,
+    isFormCreation,
+    isReadOnly,
+    hasPersisted,
+    isLoading,
   });
-const initialFormFingerprint = ref('');
-// The account/category prefill can finish after mount (especially for shared accounts).
-// Take the baseline only once the initial data has arrived; otherwise merely opening
-// an untouched form can incorrectly show a discard-changes warning.
-watch(
-  hasPrepopulated,
-  async (ready) => {
-    if (!ready) return;
-    await nextTick();
-    initialFormFingerprint.value = trackedFormFingerprint();
-  },
-  { immediate: true },
-);
-const isEditUnchanged = computed(
-  () =>
-    !isFormCreation.value &&
-    Boolean(initialFormFingerprint.value) &&
-    trackedFormFingerprint() === initialFormFingerprint.value,
-);
-const hasUnsavedChanges = () =>
-  !isReadOnly.value &&
-  !hasPersisted.value &&
-  Boolean(initialFormFingerprint.value) &&
-  trackedFormFingerprint() !== initialFormFingerprint.value;
-const isSaving = () => isLoading.value && !hasPersisted.value;
 defineExpose({
   focusAmount: () => (isAmountFieldDisabled.value ? targetAmountFieldRef.value : editableAmountFieldRef.value)?.focus(),
   hasUnsavedChanges,
@@ -1891,8 +1800,8 @@ onUnmounted(() => {
     <div
       data-vaul-no-drag
       class="lajur-transaction-scroll min-h-0 flex-1 overflow-y-auto md:overflow-hidden"
-      @pointerdown="optionalFieldToReveal = undefined"
-      @wheel.passive="optionalFieldToReveal = undefined"
+      @pointerdown="cancelPendingReveal"
+      @wheel.passive="cancelPendingReveal"
     >
       <div class="relative grid grid-cols-1 md:h-full md:min-h-0 md:grid-cols-[450px_minmax(0,1fr)]">
         <div class="min-h-0 px-6 pb-6 md:overflow-y-auto md:overscroll-contain">

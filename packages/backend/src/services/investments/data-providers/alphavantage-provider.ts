@@ -1,5 +1,4 @@
 import { ASSET_CLASS, SECURITY_PROVIDER, SecuritySearchResult } from '@bt/shared/types/investments';
-import { sleep } from '@common/helpers';
 import { logger } from '@js/utils';
 import alpha from 'alphavantage';
 import { differenceInCalendarDays, endOfDay, isWithinInterval, startOfDay } from 'date-fns';
@@ -14,6 +13,7 @@ import {
   SecurityPriceFetchInput,
   toProviderSymbol,
 } from './base-provider';
+import { createBulkHistoryPacer } from './bulk-history-pacing';
 
 /**
  * `outputsize=compact` returns the latest 100 trading days, which span ~140
@@ -197,38 +197,21 @@ export class AlphaVantageDataProvider extends BaseSecurityDataProvider {
       );
     }
 
-    let requestsThisMinute = 0;
-    let lastRequestTime = 0;
+    const paceRequest = createBulkHistoryPacer({
+      requestsPerBatch: ALPHA_VANTAGE_MINUTE_LIMIT,
+      batchPauseMs: MINUTE_DELAY,
+      requestGapMs: REQUEST_DELAY,
+      onBatchWait: (waitTime) => logger.info(`Alpha Vantage rate limit: waiting ${waitTime}ms before next batch`),
+    });
 
     for (const { providerSymbol, securityId } of toProcess) {
       try {
-        // Rate limiting: respect 5 requests per minute
-        if (requestsThisMinute >= ALPHA_VANTAGE_MINUTE_LIMIT) {
-          const timeSinceLastRequest = Date.now() - lastRequestTime;
-          if (timeSinceLastRequest < MINUTE_DELAY) {
-            const waitTime = MINUTE_DELAY - timeSinceLastRequest;
-            logger.info(`Alpha Vantage rate limit: waiting ${waitTime}ms before next batch`);
-            await sleep({ ms: waitTime });
-          }
-          requestsThisMinute = 0;
-        }
-
-        // Add delay between requests to stay under 5/minute
-        if (lastRequestTime > 0) {
-          const timeSinceLastRequest = Date.now() - lastRequestTime;
-          if (timeSinceLastRequest < REQUEST_DELAY) {
-            await sleep({ ms: REQUEST_DELAY - timeSinceLastRequest });
-          }
-        }
-
-        lastRequestTime = Date.now();
-        requestsThisMinute++;
-
-        const historicalPrices = await this.getHistoricalPrices(providerSymbol, {
-          startDate: startOfDay(options?.startDate ?? forDate),
-          endDate: endOfDay(forDate),
-        });
-
+        const historicalPrices = await paceRequest(() =>
+          this.getHistoricalPrices(providerSymbol, {
+            startDate: startOfDay(options?.startDate ?? forDate),
+            endDate: endOfDay(forDate),
+          }),
+        );
         if (historicalPrices.length > 0) {
           result.set(
             securityId,

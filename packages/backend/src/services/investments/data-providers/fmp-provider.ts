@@ -1,5 +1,4 @@
 import { ASSET_CLASS, SECURITY_PROVIDER, SecuritySearchResult } from '@bt/shared/types/investments';
-import { sleep } from '@common/helpers';
 import { logger } from '@js/utils';
 
 import {
@@ -12,6 +11,7 @@ import {
   SecurityPriceFetchInput,
   toProviderSymbol,
 } from './base-provider';
+import { createBulkHistoryPacer } from './bulk-history-pacing';
 import { FmpClient, FmpSearchResult } from './clients';
 
 export class FmpDataProvider extends BaseSecurityDataProvider {
@@ -181,38 +181,21 @@ export class FmpDataProvider extends BaseSecurityDataProvider {
       logger.warn(`FMP daily limit reached: processing ${toProcess.length} of ${securities.length} securities`);
     }
 
-    let requestsThisMinute = 0;
-    let lastRequestTime = 0;
+    const paceRequest = createBulkHistoryPacer({
+      requestsPerBatch: FMP_MINUTE_LIMIT,
+      batchPauseMs: MINUTE_DELAY,
+      requestGapMs: REQUEST_DELAY,
+      onBatchWait: (waitTime) => logger.info(`FMP rate limit: waiting ${waitTime}ms before next batch`),
+    });
 
     for (const { providerSymbol, securityId } of toProcess) {
       try {
-        // Rate limiting: respect free tier limits
-        if (requestsThisMinute >= FMP_MINUTE_LIMIT) {
-          const timeSinceLastRequest = Date.now() - lastRequestTime;
-          if (timeSinceLastRequest < MINUTE_DELAY) {
-            const waitTime = MINUTE_DELAY - timeSinceLastRequest;
-            logger.info(`FMP rate limit: waiting ${waitTime}ms before next batch`);
-            await sleep({ ms: waitTime });
-          }
-          requestsThisMinute = 0;
-        }
-
-        // Add delay between requests
-        if (lastRequestTime > 0) {
-          const timeSinceLastRequest = Date.now() - lastRequestTime;
-          if (timeSinceLastRequest < REQUEST_DELAY) {
-            await sleep({ ms: REQUEST_DELAY - timeSinceLastRequest });
-          }
-        }
-
-        // Fetch price for specific date using historical data
-        lastRequestTime = Date.now();
-        requestsThisMinute++;
-
-        const historicalPrices = await this.getHistoricalPrices(providerSymbol, {
-          startDate: options?.startDate ?? forDate,
-          endDate: forDate,
-        });
+        const historicalPrices = await paceRequest(() =>
+          this.getHistoricalPrices(providerSymbol, {
+            startDate: options?.startDate ?? forDate,
+            endDate: forDate,
+          }),
+        );
         if (historicalPrices.length > 0) {
           result.set(
             securityId,

@@ -1,5 +1,7 @@
 import type { GetInvestmentContributionsResponse } from '@bt/shared/types';
 
+import { buildPortfolioSeriesLegend } from '../../../utils/portfolio-series-legend';
+
 /** Minimum bar count before an average is meaningful rather than noise. */
 const MIN_BARS_FOR_AVERAGE = 3;
 
@@ -67,11 +69,7 @@ export const buildContributionsChartModel = ({
   response: GetInvestmentContributionsResponse;
   palette: string[];
 }): ContributionsChartModel => {
-  const legend = response.portfolios.map((portfolio, index) => ({
-    portfolioId: portfolio.portfolioId,
-    name: portfolio.name,
-    color: palette[index % palette.length]!,
-  }));
+  const legend = buildPortfolioSeriesLegend({ portfolios: response.portfolios, palette });
 
   const bars = response.buckets.map((bucket, index) => {
     const amountByPortfolioId = new Map(bucket.byPortfolio.map((slice) => [slice.portfolioId, slice.amount]));

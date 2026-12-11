@@ -176,8 +176,10 @@ export default class Balances extends Model {
             +date !== +originalDate ||
             // the transaction type changed,
             data.transactionType !== prevData.transactionType ||
-            // or the amount changed
-            !amount.isZero()
+            // or either contribution is nonzero. In particular, an explicit
+            // edit to zero must still remove the previous nonzero contribution.
+            !amount.isZero() ||
+            !originalAmount.isZero()
             // THEN remove the original transaction
           ) {
             if (!affectedAccounts.get(prevData.accountId)?.isRevalued) {

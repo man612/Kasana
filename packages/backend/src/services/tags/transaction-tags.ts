@@ -10,15 +10,17 @@ import { withTransaction } from '@services/common/with-transaction';
 import { syncLegsOfMains } from '@services/transactions/payment-legs';
 import { Op } from 'sequelize';
 
-interface AddTransactionsToTagPayload {
-  tagId: RecordId;
+// Called inside each command's existing transaction. Validate the requested rows
+// before collapsing payment legs to their mains; repeated IDs must still fail.
+const resolveTagPaymentMainIds = async ({
+  tagId,
+  userId,
+  transactionIds,
+}: {
+  tagId: string;
   userId: number;
-  transactionIds: RecordId[];
-}
-
-export const addTransactionsToTag = withTransaction(async (payload: AddTransactionsToTagPayload) => {
-  const { tagId, userId, transactionIds } = payload;
-
+  transactionIds: string[];
+}) => {
   await findOrThrowNotFound({
     query: Tags.findOne({ where: { id: tagId, userId } }),
     message: t({ key: 'tags.tagNotFound' }),
@@ -39,7 +41,19 @@ export const addTransactionsToTag = withTransaction(async (payload: AddTransacti
     throw new ValidationError({ message: t({ key: 'tags.someTransactionIdsInvalid' }) });
   }
   // A leg's tags mirror its main row, so the write lands on the main and syncs down.
-  const mainIds = [...new Set(transactions.map((tx) => tx.paymentParentId ?? tx.id))];
+  return [...new Set(transactions.map((tx) => tx.paymentParentId ?? tx.id))];
+};
+
+interface AddTransactionsToTagPayload {
+  tagId: RecordId;
+  userId: number;
+  transactionIds: RecordId[];
+}
+
+export const addTransactionsToTag = withTransaction(async (payload: AddTransactionsToTagPayload) => {
+  const { tagId, userId, transactionIds } = payload;
+
+  const mainIds = await resolveTagPaymentMainIds({ tagId, userId, transactionIds });
 
   // Filter out transactions that are already tagged
   const existingLinks = await TransactionTags.findAll({
@@ -81,27 +95,7 @@ interface RemoveTransactionsFromTagPayload {
 export const removeTransactionsFromTag = withTransaction(async (payload: RemoveTransactionsFromTagPayload) => {
   const { tagId, userId, transactionIds } = payload;
 
-  await findOrThrowNotFound({
-    query: Tags.findOne({ where: { id: tagId, userId } }),
-    message: t({ key: 'tags.tagNotFound' }),
-  });
-
-  // Verify transactions belong to user
-  const transactions = await findTransactions({
-    // Tags attach to planned rows too, so the ownership check spans both kinds.
-    planned: 'include',
-    access: { creator: userId },
-    balanceAdjustments: 'include',
-    completeness: 'all',
-    where: {
-      id: { [Op.in]: transactionIds },
-    },
-  });
-
-  if (transactions.length !== transactionIds.length) {
-    throw new ValidationError({ message: t({ key: 'tags.someTransactionIdsInvalid' }) });
-  }
-  const mainIds = [...new Set(transactions.map((tx) => tx.paymentParentId ?? tx.id))];
+  const mainIds = await resolveTagPaymentMainIds({ tagId, userId, transactionIds });
 
   const deletedCount = await TransactionTags.destroy({
     where: {

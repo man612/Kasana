@@ -1,6 +1,6 @@
 import type { AutomationAction, AutomationActionType, AutomationConditions } from '@bt/shared/types';
 
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 /**
  * Called from the API/MCP entry points rather than from `createAutomation`: the demo

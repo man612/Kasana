@@ -3,7 +3,6 @@ import { ApiBaseError } from '@/common/types';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import { useBaseCurrencyChangeStatus } from '@/composable/use-base-currency-change-status';
 import { useImportBatchDeleteJobStatus } from '@/composable/use-import-batch-delete-job-status';
-import { useRestoreJobStatus } from '@/composable/use-restore-job-status';
 import { getCurrentLocale, i18n } from '@/i18n';
 import * as errors from '@/js/errors';
 import { reportApiAvailability } from '@/lib/api-availability';
@@ -383,10 +382,9 @@ class ApiCaller {
       if (response.code === API_ERROR_CODES.unauthorized) {
         // Tear down every blocking-job watchdog first: without a session their 2s status
         // polls would 401 on every tick. Each poll swallows the AuthError (assuming the
-        // API handler already stopped it), so a still-running restore watchdog would
+        // API handler already stopped it), so a still-running watchdog would
         // otherwise loop logout()/router.push forever and keep #app inert.
         useBaseCurrencyChangeStatus().stop();
-        useRestoreJobStatus().stop();
         useImportBatchDeleteJobStatus().stop();
 
         useAuthStore().logout();
@@ -408,7 +406,7 @@ class ApiCaller {
 
       if (response.code === API_ERROR_CODES.baseCurrencyChangeInProgress) {
         // The base-currency write-lock is held server-side and rejected this mutation —
-        // by a real base-currency change, a data restore, or a large import-batch delete,
+        // by a real base-currency change or a large import-batch delete,
         // which all grab the same lock. Engage every watchdog; each polls its own status
         // endpoint and self-dismisses if idle, so whichever job is actually running sticks.
         // Then still reject so callers unwind.
@@ -422,13 +420,6 @@ class ApiCaller {
           } else {
             currencyWatch.start();
           }
-        }
-        const restoreWatch = useRestoreJobStatus();
-        if (!restoreWatch.isBlocking.value) {
-          // No restore-specific status in the 423 payload, so use the boot check path: it
-          // fetches the restore status first and only blocks if a restore is truly running
-          // (idle → no-op, no fabricated "queued" flash).
-          void restoreWatch.checkOnBoot();
         }
         const batchDeleteWatch = useImportBatchDeleteJobStatus();
         if (!batchDeleteWatch.isBlocking.value) {

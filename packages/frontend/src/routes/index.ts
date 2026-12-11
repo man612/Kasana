@@ -68,12 +68,6 @@ const routes: RouteRecordRaw[] = [
         meta: { navSection: 'accounts', i18nChunks: ['pages/account-integrations'] },
       },
       {
-        path: '/bank-callback',
-        name: ROUTES_NAMES.bankCallback,
-        component: () => import('@/pages/bank-callback.vue'),
-        meta: { i18nChunks: ['pages/account-integrations'] },
-      },
-      {
         path: '/loans',
         name: ROUTES_NAMES.loans,
         component: () => import('@/pages/loans/index.vue'),
@@ -551,11 +545,6 @@ const routes: RouteRecordRaw[] = [
                 path: 'password',
                 name: ROUTES_NAMES.settingsSecurityPassword,
                 component: () => import('@/pages/settings/subpages/security/pages/password.vue'),
-              },
-              {
-                path: 'backup',
-                name: ROUTES_NAMES.settingsSecurityBackup,
-                component: () => import('@/pages/settings/subpages/security/pages/backup.vue'),
               },
               {
                 path: 'danger',

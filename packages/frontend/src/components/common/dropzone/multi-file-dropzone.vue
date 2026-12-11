@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import DropzoneFileItem from './dropzone-file-item.vue';
 import DropzoneSurface from './dropzone-surface.vue';
+import { validateDropzoneFile } from './validate-dropzone-file';
 import { Button } from '@/components/lib/ui/button';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { formatBytes } from '@/common/utils/format-bytes';
@@ -55,12 +56,13 @@ function fileKey(file: File): string {
 }
 
 function validate(file: File): string | null {
-  if (props.maxSize !== undefined && file.size > props.maxSize) {
-    return t('fileDropzone.fileTooLargeNamed', { name: file.name, max: formatBytes({ bytes: props.maxSize }) });
-  }
-  if (!props.validator) return null;
-  const result = props.validator(file);
-  return typeof result === 'string' && result.length > 0 ? result : null;
+  return validateDropzoneFile({
+    file,
+    maxSize: props.maxSize,
+    runValidator: () => props.validator?.(file),
+    oversizedMessage: (maxSize) =>
+      t('fileDropzone.fileTooLargeNamed', { name: file.name, max: formatBytes({ bytes: maxSize }) }),
+  });
 }
 
 /**

@@ -63,6 +63,8 @@
               variant="ghost-destructive"
               size="sm"
               :disabled="isRevokingSession === session.token"
+              :aria-label="t('settings.security.activeSessions.revokeButton', { device: parseUserAgent(session.userAgent) })"
+              :aria-busy="isRevokingSession === session.token"
               @click="handleRevokeSession(session.token)"
             >
               <Loader2Icon v-if="isRevokingSession === session.token" class="size-4 animate-spin" />

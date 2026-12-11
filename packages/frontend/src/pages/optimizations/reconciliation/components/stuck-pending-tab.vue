@@ -17,7 +17,6 @@ import {
   LockIcon,
   RefreshCwIcon,
   Trash2Icon,
-  TriangleAlertIcon,
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
@@ -25,12 +24,12 @@ import { useI18n } from 'vue-i18n';
 
 import { useReconciliationActions, useStuckPending } from '../use-reconciliation';
 import MergeDialog from './merge-dialog.vue';
+import ReconciliationLoadState from './reconciliation-load-state.vue';
 import RemoveDialog from './remove-dialog.vue';
 import StuckPendingStatus from './stuck-pending-status.vue';
 
 defineProps<{ isMobileMode: boolean }>();
 
-const SKELETON_ROW_COUNT = 4;
 const SHORT_DATE_FORMAT = 'd MMM';
 const I18N = 'optimizations.reconciliation.stuckPending';
 
@@ -109,15 +108,13 @@ const openMerge = ({ item }: { item: StuckPendingItem }) => {
 
 <template>
   <div class="flex min-h-0 w-full max-w-5xl flex-1 flex-col">
-    <Card v-if="isError" class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      <TriangleAlertIcon class="text-destructive-text size-8" />
-      <p class="text-destructive-text text-sm">{{ $t(`${I18N}.loadError`) }}</p>
-      <Button variant="outline" size="sm" @click="refetch()">{{ $t('common.actions.retry') }}</Button>
-    </Card>
-
-    <Card v-else-if="!isFetched" class="flex flex-col gap-2 p-3">
-      <div v-for="index in SKELETON_ROW_COUNT" :key="index" class="bg-muted h-12 animate-pulse rounded-md" />
-    </Card>
+    <ReconciliationLoadState
+      v-if="isError || !isFetched"
+      :is-error="isError"
+      :error-message="$t(`${I18N}.loadError`)"
+      skeleton-height="h-12"
+      @retry="refetch()"
+    />
 
     <Card v-else-if="items.length === 0" class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <div class="bg-muted flex size-12 items-center justify-center rounded-full">

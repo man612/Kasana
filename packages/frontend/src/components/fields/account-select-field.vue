@@ -31,10 +31,10 @@
           <Dialog.DialogContent
             data-test="account-select-dialog"
             blur-overlay
-            @open-auto-focus.prevent
+            @open-auto-focus.prevent="focusMobileHeading"
             class="grid max-h-[min(86dvh,720px)] w-[calc(100vw-2rem)] max-w-md grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0"
           >
-            <div class="border-border border-b px-4 py-4 pr-14">
+            <div ref="mobileHeading" tabindex="-1" class="border-border border-b px-4 py-4 pr-14">
               <Dialog.DialogTitle class="text-base font-semibold">{{ label || placeholder }}</Dialog.DialogTitle>
               <Dialog.DialogDescription class="sr-only">{{ placeholder || label }}</Dialog.DialogDescription>
               <input
@@ -238,6 +238,9 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const isMobile = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 const mobileOpen = ref(false);
+const mobileHeading = ref<HTMLElement | null>(null);
+// Give keyboard and assistive technology a focus owner without opening the phone keyboard.
+const focusMobileHeading = () => mobileHeading.value?.focus({ preventScroll: true });
 const mobileSearch = ref('');
 const isCreateOpen = ref(false);
 let createdAccount: AccountModel | undefined;

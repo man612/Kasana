@@ -1,7 +1,6 @@
 import {
   ACCOUNT_CATEGORIES,
   type Cents,
-  type NetWorthDriversDegraded,
   type NetWorthDriversGranularity,
   type NetWorthDriversPortfolioMeta,
   type NetWorthDriversUnpricedSecurity,
@@ -11,25 +10,20 @@ import {
 import { Money } from '@common/types/money';
 import { UnexpectedError } from '@js/errors';
 import { logger } from '@js/utils';
-import ExchangeRates from '@models/exchange-rates.model';
-import InvestmentTransaction from '@models/investments/investment-transaction.model';
-import PortfolioBalances from '@models/investments/portfolio-balances.model';
-import PortfolioTransfers from '@models/investments/portfolio-transfers.model';
 import Securities from '@models/investments/securities.model';
-import UserExchangeRates from '@models/user-exchange-rates.model';
 import UsersCurrencies from '@models/users-currencies.model';
 import { withTransaction } from '@services/common/with-transaction';
-import { API_LAYER_BASE_CURRENCY_CODE } from '@services/exchange-rates/constants';
 import { buildUsdRateLookup } from '@services/stats/build-usd-rate-lookup';
 import { getAggregatedBalanceHistory, toBalanceDateKey } from '@services/stats/get-balance-history';
 import { fetchSavingsTransactions, generatePeriodBuckets, getScopedEnabledPortfolios } from '@services/stats/utils';
-import { endOfDay, format, parseISO, startOfDay, subDays } from 'date-fns';
+import { format, parseISO, subDays } from 'date-fns';
 import { Op } from 'sequelize';
 
 // The holdings/cash replays and their price + FX lookups are shared with
 // `get-combined-balance-history`, deliberately: this report's investment values
 // must agree with the net-worth chart the user reads them next to, and forking
 // the replay would let the two drift apart on every future fix.
+import { buildUnpricedSecurityLabels, buildValuationDegraded } from '../build-valuation-degraded';
 import {
   buildUserRatesMap,
   createFindLatestUsdRate,
@@ -40,12 +34,11 @@ import {
   accumulateCashDeltas,
   computePortfolioCashByDate,
 } from '../get-combined-balance-history/portfolio-cash-replay';
-import {
-  buildPriceLookupWithPreWindowAnchors,
-  loadDailySecurityPrices,
-} from '../get-combined-balance-history/security-price-anchors';
+import { collectPortfolioValuationCurrencyCodes } from '../get-combined-balance-history/portfolio-valuation-currencies';
+import { buildPriceLookupWithPreWindowAnchors } from '../get-combined-balance-history/security-price-anchors';
 import { createFindPriceForDate } from '../get-combined-balance-history/security-price-lookup';
-import type { CurrentBalanceRow, SecurityRow, TransferRow } from '../get-combined-balance-history/types';
+import type { SecurityRow } from '../get-combined-balance-history/types';
+import { loadPortfolioReplayInputs, loadPortfolioValuationMarketInputs } from '../portfolio-valuation-inputs';
 import { buildBoundaryDates, buildDenseDateRange } from './date-range';
 import {
   type InvestmentGrowthCents,
@@ -55,7 +48,7 @@ import {
   foldPortfolioGrowth,
 } from './investment-growth';
 import { accumulateSavings } from './savings';
-import type { NetWorthDriversPortfolioSliceCents, NetWorthDriversResultCents, ReportTransactionRow } from './types';
+import type { NetWorthDriversPortfolioSliceCents, NetWorthDriversResultCents } from './types';
 
 export type { NetWorthDriversResultCents } from './types';
 
@@ -120,27 +113,6 @@ const buildEmptySlice = ({ boundaryDates }: { boundaryDates: string[] }): Invest
     unpricedSecurities: [],
     fxFallbackCurrencies: [],
   };
-};
-
-/**
- * Assemble the `degraded` payload from the two independent data-quality failures,
- * or `undefined` when neither fired. The wire contract forbids an empty object:
- * a truthiness check on `degraded` alone decides whether the client renders a
- * warning, so each inner field is set only when non-empty and the whole object is
- * dropped when both are.
- */
-const buildDegraded = ({
-  unpricedSecurities,
-  fxFallbackCurrencies,
-}: {
-  unpricedSecurities: NetWorthDriversUnpricedSecurity[];
-  fxFallbackCurrencies: string[];
-}): NetWorthDriversDegraded | undefined => {
-  const degraded: NetWorthDriversDegraded = {};
-  if (unpricedSecurities.length > 0) degraded.unpricedSecurities = unpricedSecurities;
-  if (fxFallbackCurrencies.length > 0) degraded.fxFallbackCurrencies = fxFallbackCurrencies;
-
-  return degraded.unpricedSecurities || degraded.fxFallbackCurrencies ? degraded : undefined;
 };
 
 /**
@@ -209,57 +181,12 @@ const calculateInvestmentSlice = async ({
   const todayKey = format(new Date(), 'yyyy-MM-dd');
   const cashFetchMaxDate = maxDate > todayKey ? maxDate : todayKey;
 
-  const [transactions, portfolioTransfers, currentBalances]: [
-    ReportTransactionRow[],
-    TransferRow[],
-    CurrentBalanceRow[],
-  ] = await Promise.all([
-    // `raw: true` + narrow attributes on purpose: the full trade history loads
-    // here (pre-window rows seed opening holdings and cash), and hydrating a
-    // Money object per money column per row is enough to OOM under concurrent
-    // dashboard requests. DECIMALs arrive as strings (see `ReportTransactionRow`).
-    InvestmentTransaction.findAll({
-      where: {
-        portfolioId: { [Op.in]: portfolioIds },
-        // `date` is TIMESTAMPTZ; end-of-day bound keeps the final day's intraday trades.
-        date: { [Op.lte]: `${cashFetchMaxDate}T23:59:59.999Z` },
-      },
-      // The holdings replay folds a forward-only cursor per portfolio and
-      // breaks at the first transaction past the snapshot day — it reads wrong
-      // unless each portfolio's rows arrive ascending by date.
-      order: [
-        ['portfolioId', 'ASC'],
-        ['date', 'ASC'],
-        ['createdAt', 'ASC'],
-      ],
-      attributes: [
-        'portfolioId',
-        'securityId',
-        'category',
-        'date',
-        'quantity',
-        'refAmount',
-        'refFees',
-        'currencyCode',
-        'settlementAmount',
-        'settlementCurrencyCode',
-      ],
-      raw: true,
-    }) as unknown as Promise<ReportTransactionRow[]>,
-    PortfolioTransfers.findAll({
-      where: {
-        userId,
-        affectsCash: true,
-        date: { [Op.lte]: cashFetchMaxDate },
-        [Op.or]: [{ fromPortfolioId: { [Op.in]: portfolioIds } }, { toPortfolioId: { [Op.in]: portfolioIds } }],
-      },
-      attributes: ['fromPortfolioId', 'toPortfolioId', 'amount', 'currencyCode', 'toCurrencyCode', 'toAmount', 'date'],
-    }),
-    PortfolioBalances.findAll({
-      where: { portfolioId: { [Op.in]: portfolioIds } },
-      attributes: ['portfolioId', 'currencyCode', 'totalCash', 'refTotalCash'],
-    }),
-  ]);
+  const [transactions, portfolioTransfers, currentBalances] = await loadPortfolioReplayInputs({
+    userId,
+    portfolioIds,
+    cashFetchMaxDate,
+    includeFees: true,
+  });
 
   if (transactions.length === 0 && portfolioTransfers.length === 0 && currentBalances.length === 0) {
     return buildEmptySlice({ boundaryDates });
@@ -282,51 +209,26 @@ const calculateInvestmentSlice = async ({
     securities.map((security) => [security.id, { symbol: security.symbol, name: security.name }]),
   );
 
-  // Any currency missing from this list silently converts 1:1, so it collects
-  // security currencies plus every cash-leg currency, including balances that a
-  // direct write seeded with no transaction or transfer behind them.
-  const cashCurrencyCodes: string[] = [];
-  for (const tx of transactions) cashCurrencyCodes.push(tx.settlementCurrencyCode);
-  for (const transfer of portfolioTransfers) {
-    cashCurrencyCodes.push(transfer.currencyCode);
-    if (transfer.toCurrencyCode) cashCurrencyCodes.push(transfer.toCurrencyCode);
-  }
-  for (const balance of currentBalances) cashCurrencyCodes.push(balance.currencyCode);
-  const currencyCodes = [...new Set([...securities.map((security) => security.currencyCode), ...cashCurrencyCodes])];
+  const currencyCodes = collectPortfolioValuationCurrencyCodes({
+    securities,
+    transactions,
+    portfolioTransfers,
+    currentBalances,
+  });
 
   // Reach back a week so a snapshot landing on a weekend or holiday still finds
   // the prior trading day's price and rate.
   const dataFetchMinDate = format(subDays(parseISO(minDate), 7), 'yyyy-MM-dd');
 
-  const usdRateQuoteCodes = [...new Set([userBaseCurrency.currencyCode, ...currencyCodes])].filter(
-    (code) => code !== API_LAYER_BASE_CURRENCY_CODE,
-  );
-
-  const [securityPrices, userCustomExchangeRates, systemExchangeRates] = await Promise.all([
-    loadDailySecurityPrices({ securityIds, fromDate: dataFetchMinDate, toDate: maxDate }),
-    UserExchangeRates.findAll({
-      where: {
-        userId,
-        baseCode: { [Op.in]: currencyCodes },
-        quoteCode: userBaseCurrency.currencyCode,
-        date: { [Op.between]: [dataFetchMinDate, maxDate] },
-      },
-      attributes: ['baseCode', 'quoteCode', 'date', 'rate'],
-      raw: true,
-    }),
-    ExchangeRates.findAll({
-      where: {
-        baseCode: API_LAYER_BASE_CURRENCY_CODE,
-        quoteCode: { [Op.in]: usdRateQuoteCodes },
-        date: { [Op.between]: [startOfDay(parseISO(dataFetchMinDate)), endOfDay(parseISO(maxDate))] },
-      },
-      order: [
-        ['quoteCode', 'ASC'],
-        ['date', 'ASC'],
-      ],
-      raw: true,
-    }),
-  ]);
+  const [securityPrices, userCustomExchangeRates, systemExchangeRates, usdRateQuoteCodes] =
+    await loadPortfolioValuationMarketInputs({
+      securityIds,
+      userId,
+      currencyCodes,
+      userBaseCurrencyCode: userBaseCurrency.currencyCode,
+      dataFetchMinDate,
+      maxDate,
+    });
 
   // Seed the lookup with one pre-window anchor per security so a holding whose
   // last stored price predates the fetched window still values at that price
@@ -421,9 +323,9 @@ const calculateInvestmentSlice = async ({
     });
   }
 
-  const unpricedSecurities: NetWorthDriversUnpricedSecurity[] = Array.from(unpricedSecurityIds, (securityId) => {
-    const label = securityLabelById.get(securityId);
-    return { securityId: securityId as RecordId, symbol: label?.symbol ?? null, name: label?.name ?? null };
+  const unpricedSecurities = buildUnpricedSecurityLabels({
+    securityIds: unpricedSecurityIds,
+    labelsById: securityLabelById,
   });
 
   // The replays traffic in decimals; everything this service returns is cents. The
@@ -598,7 +500,7 @@ export const getNetWorthDrivers = async ({
     };
   });
 
-  const degraded = buildDegraded({
+  const degraded = buildValuationDegraded({
     unpricedSecurities: investmentSlice.unpricedSecurities,
     fxFallbackCurrencies: investmentSlice.fxFallbackCurrencies,
   });

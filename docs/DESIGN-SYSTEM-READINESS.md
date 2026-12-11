@@ -10,6 +10,17 @@ and earlier minimum-gate discussion below are evidence only, not a parallel
 roadmap or permission to skip unresolved module-boundary or other gates.
 See the [maintenance exit register](MAINTENANCE-EXIT-REGISTER.md) for evidence.
 
+## Current scope override — 7 December 2026
+
+Apply the [pre-release data policy](PRE-RELEASE-DATA-POLICY.md). Provider
+retirement is approved, not yet verified complete. Product backup/restore
+and legacy data-only recovery are OWNER_SCOPE_REMOVED, not accessibility or
+runtime PASS. Retain import/export, normal financial workflows, auth,
+current schema/security and required CI. Historical inventory below is
+unchanged as evidence; refresh the active route/state matrix after source
+retirement. G5.2 keyboard/focus is separately owned; this policy is not
+visual direction approval.
+
 ## Baseline and maintenance exit
 
 Source inspected at [ba6828c](https://github.com/man612/Kasana/tree/ba6828c7415dae3711ba21541516bd1d8c1bf574).

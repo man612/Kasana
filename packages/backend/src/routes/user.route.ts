@@ -4,10 +4,6 @@ import { categorizationStatusController } from '@controllers/ai-categorization/c
 import { categorizationHistoryController } from '@controllers/ai-categorization/history.controller';
 import { triggerCategorizationController } from '@controllers/ai-categorization/trigger-categorization.controller';
 import { listAuthSessionsController } from '@controllers/auth-sessions.controller';
-import { activeRestoreStatusController } from '@controllers/backup/active-restore-status.controller';
-import { exportBackupController } from '@controllers/backup/export-backup.controller';
-import { restoreBackupController } from '@controllers/backup/restore-backup.controller';
-import { restoreStatusController } from '@controllers/backup/restore-status.controller';
 import addUserCurrencies from '@controllers/currencies/add-user-currencies';
 import changeBaseCurrencyStatus from '@controllers/currencies/change-base-currency-status.controller';
 import changeBaseCurrency from '@controllers/currencies/change-base-currency.controller';
@@ -59,8 +55,6 @@ import { requireFeature, requireFireSettingsAccess } from '@middlewares/entitlem
 import {
   aiConnectionModelsRateLimit,
   aiConnectionProbeRateLimit,
-  backupRateLimit,
-  backupRestoreRateLimit,
   dataExportRateLimit,
 } from '@middlewares/rate-limit';
 import { Router } from 'express';
@@ -77,18 +71,6 @@ router.put('/update', updateUser);
 router.delete('/delete', checkBaseCurrencyLock, deleteUser);
 router.post('/wipe-data', checkBaseCurrencyLock, wipeUserData);
 router.post('/data-export', requireFeature(FEATURES.data_export), dataExportRateLimit, exportDataController);
-router.post('/backup', requireFeature(FEATURES.backup_export), backupRateLimit, exportBackupController);
-router.post(
-  '/backup/restore',
-  requireFeature(FEATURES.backup_restore),
-  // Guard the most destructive write like every other mutating route: 423 while a
-  // base-currency migration (or an in-flight restore, which takes the same lock) runs.
-  checkBaseCurrencyLock,
-  backupRestoreRateLimit,
-  restoreBackupController,
-);
-router.get('/backup/restore/status', activeRestoreStatusController);
-router.get('/backup/restore/status/:jobId', restoreStatusController);
 
 router.get('/currencies', getUserCurrencies);
 router.get('/currencies/base', getUserBaseCurrency);

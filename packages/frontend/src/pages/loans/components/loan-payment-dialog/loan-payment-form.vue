@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import HintIcon from '@/components/common/hint-icon.vue';
 import { VERBOSE_PAYMENT_TYPES } from '@/common/const';
-import { getMaxLoanPayment, isLoanOverpayment, isLoanPaymentPreAnchor } from '@/common/utils/loan-payment';
+import {
+  getMaxLoanPayment,
+  isLoanOverpayment,
+  isLoanPaymentPreAnchor,
+  wouldOverdrawLoanPaymentSource,
+} from '@/common/utils/loan-payment';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
@@ -137,9 +142,7 @@ const anchorDateDisplay = computed(() =>
 const wouldOverdrawSource = computed(() => {
   const account = form.value.account;
   if (!account) return false;
-  const amount = Number(form.value.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return false;
-  return account.currentBalance >= 0 && amount > account.currentBalance;
+  return wouldOverdrawLoanPaymentSource({ account, amount: form.value.amount });
 });
 
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();

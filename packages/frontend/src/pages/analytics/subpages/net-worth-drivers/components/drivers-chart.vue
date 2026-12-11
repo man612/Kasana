@@ -89,6 +89,11 @@ import {
   ChartTooltipRow,
 } from '@/components/common/charts/chart-tooltip';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import {
+  drawAnalyticsHorizontalGrid,
+  drawAnalyticsNumericYAxis,
+  drawAnalyticsZeroLine,
+} from '@/composable/charts/draw-analytics-axes';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import { useFormatCurrency } from '@/composable/formatters';
@@ -226,29 +231,17 @@ const renderChart = () => {
     .nice()
     .range([innerHeight, 0]);
 
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-    });
+  drawAnalyticsHorizontalGrid({ g, yScale, innerWidth, gridColor: colors.grid });
 
   // Always drawn: it is the baseline both areas are anchored to, and the line a
   // drawdown crosses.
-  g.append('line')
-    .attr('class', 'zero-line')
-    .attr('x1', 0)
-    .attr('x2', innerWidth)
-    .attr('y1', yScale(0))
-    .attr('y2', yScale(0))
-    .attr('stroke', colors.grid)
-    .attr('stroke-width', 1);
+  drawAnalyticsZeroLine({
+    g,
+    innerWidth,
+    zeroY: yScale(0),
+    gridColor: colors.grid,
+    className: 'zero-line',
+  });
 
   const seriesList = [
     { key: 'saved' as const, color: colors.saved, accessor: (point: CumulativePoint) => point.savedCumulative },
@@ -306,18 +299,14 @@ const renderChart = () => {
       axis.selectAll('.tick line').attr('stroke', colors.grid);
     });
 
-  g.append('g')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 5 : 6)
-        .tickFormat((value) => formatAxisValue(value as number)),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
+  drawAnalyticsNumericYAxis({
+    g,
+    yScale,
+    isMobile,
+    formatAxisValue,
+    colors,
+    fontSize,
+  });
 
   const hoverLine = g
     .append('line')

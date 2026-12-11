@@ -1,3 +1,5 @@
+import '@tests/mocks/mcp-import-only-queues';
+
 import {
   MCP_CORE_TOOLSET,
   MCP_OPTIONAL_TOOLSETS,

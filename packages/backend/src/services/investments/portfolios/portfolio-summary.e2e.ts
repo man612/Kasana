@@ -107,6 +107,7 @@ describe('Portfolio Summary (GET /investments/portfolios/:id/summary)', () => {
         raw: true,
       });
 
+      expect(emptySummary.unpricedHoldingsCount).toBe(0);
       expect(emptySummary.totalCashInBaseCurrency).toBe('0.00');
       expect(emptySummary.availableCashInBaseCurrency).toBe('0.00');
       expect(emptySummary.totalPortfolioValue).toBe('0.00');
@@ -297,6 +298,7 @@ describe('Portfolio Summary (GET /investments/portfolios/:id/summary)', () => {
 
       const rate = EUR_PER_USD / AED_PER_USD;
 
+      expect(summary.unpricedHoldingsCount).toBe(0);
       expect(summary.currencyCode).toBe('EUR');
       expect(parseFloat(summary.totalCurrentValue)).toBeCloseTo(1100 * rate, 1);
       expect(parseFloat(summary.totalCostBasis)).toBeCloseTo(1000 * rate, 1);

@@ -421,19 +421,26 @@ describe('Vehicles', () => {
       });
 
       const stale = subDays(new Date(), 10);
-      await Vehicles.update({ valueLastComputedAt: stale }, { where: { id: vehicle.id } });
+      const syntheticPlate = 'TEST PLATE 01';
+      await Vehicles.update(
+        { valueLastComputedAt: stale, licensePlate: syntheticPlate },
+        { where: { id: vehicle.id } },
+      );
 
       await helpers.asUser({
         cookies: recipient.cookies,
         fn: async () => {
           const list = await helpers.getVehicles({ raw: true });
           expect(list.map((v) => v.id)).toEqual([vehicle.id]);
+          expect(list[0]).not.toHaveProperty('licensePlate');
           const refreshedAt = await Vehicles.findByPk(vehicle.id).then((v) => v!.valueLastComputedAt!.getTime());
           expect(refreshedAt).toBeGreaterThan(stale.getTime());
 
           const detail = await helpers.getVehicleById({ id: vehicle.id, raw: false });
           expect(detail.statusCode).toBe(200);
-          expect(helpers.extractResponse(detail).accountId).toBe(vehicle.accountId);
+          const recipientView = helpers.extractResponse(detail);
+          expect(recipientView.accountId).toBe(vehicle.accountId);
+          expect(recipientView).not.toHaveProperty('licensePlate');
 
           const patch = await helpers.updateVehicle({ id: vehicle.id, currentMileage: 1, raw: false });
           expect(patch.statusCode).toBe(404);
@@ -455,6 +462,11 @@ describe('Vehicles', () => {
 
       const ownerView = await helpers.getVehicleById({ id: vehicle.id, raw: true });
       expect(ownerView.currentMileage).toBeNull();
+      expect(ownerView.licensePlate).toBe(syntheticPlate);
+      const ownerList = await helpers.getVehicles({ raw: true });
+      const ownedVehicleListRow = ownerList.find((v) => v.id === vehicle.id);
+      expect(ownedVehicleListRow).toBeDefined();
+      expect(ownedVehicleListRow).not.toHaveProperty('licensePlate');
     });
   });
 

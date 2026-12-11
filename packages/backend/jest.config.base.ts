@@ -18,9 +18,8 @@ export default {
       'ts-jest',
       {
         tsconfig: '<rootDir>/tsconfig.json',
-        // Transpile-only, matching the vite/esbuild prod build. Type errors are
-        // caught by `npm run typecheck`, which CI runs in the backend matrix.
-        isolatedModules: true,
+        // The backend tsconfig supplies isolatedModules. The standalone
+        // backend typecheck still checks declarations and Jest assertions.
       },
     ],
     // mdb-reader (the Microsoft Money parser's Access reader) ships as pure ESM,
@@ -36,10 +35,15 @@ export default {
     // Jest's VM lacks Node 24's require(ESM); transform the real patched
     // decoder rather than mocking its security-sensitive parsing behavior.
     '[/\\\\]node_modules[/\\\\]decode-uri-component[/\\\\].+\\.js$': '<rootDir>/src/tests/transformers/esm-to-cjs.js',
+    // The reconstructed ExcelJS uses Archiver 8 and its real ESM ZIP dependencies.
+    '[/\\\\]node_modules[/\\\\](archiver|zip-stream|compress-commons|crc32-stream|is-stream)[/\\\\].+\\.js$':
+      '<rootDir>/src/tests/transformers/esm-to-cjs.js',
   },
   // Everything in node_modules stays untransformed except the ESM-only packages
   // listed here, which would otherwise fail to parse.
-  transformIgnorePatterns: ['/node_modules/(?!(mdb-reader|ofx-js|unpdf|@faker-js/faker|decode-uri-component)/)'],
+  transformIgnorePatterns: [
+    '/node_modules/(?!(mdb-reader|ofx-js|unpdf|@faker-js/faker|decode-uri-component|archiver|zip-stream|compress-commons|crc32-stream|is-stream)/)',
+  ],
   moduleNameMapper: {
     '^unpdf/pdfjs$': UNPDF_PDFJS_BUNDLE,
     // Mock better-auth ESM modules with our CommonJS compatible versions

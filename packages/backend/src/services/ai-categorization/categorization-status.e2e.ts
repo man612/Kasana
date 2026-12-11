@@ -1,4 +1,4 @@
-import { BANK_PROVIDER_TYPE, SSE_EVENT_TYPES } from '@bt/shared/types';
+import { SSE_EVENT_TYPES, TRANSACTION_TYPES } from '@bt/shared/types';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { sseManager } from '@services/common/sse';
 import * as helpers from '@tests/helpers';
@@ -8,7 +8,7 @@ import {
   VALID_GEMINI_API_KEY,
   createGeminiMock,
 } from '@tests/mocks/gemini/mock-api';
-import { VALID_MONOBANK_TOKEN, getMonobankTransactionsMock } from '@tests/mocks/monobank/mock-api';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 import { HttpResponse, delay, http } from 'msw';
 
 /**
@@ -63,33 +63,14 @@ describe('AI Categorization Status', () => {
 
       const sseSpy = jest.spyOn(sseManager, 'sendToUser');
 
-      const { connectionId } = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        providerName: 'Test Monobank',
-        raw: true,
-      });
-
-      const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-        connectionId,
-        raw: true,
-      });
-      const accountIds = externalAccounts.slice(0, 1).map((acc: { externalId: string }) => acc.externalId);
-
-      global.mswMockServer.use(
-        ...accountIds.map((id) =>
-          getMonobankTransactionsMock({
-            accountId: id,
-            response: helpers.monobank.mockedTransactionData(MOCK_TRANSACTION_COUNT),
-          }),
-        ),
-        delayedGeminiMock({ delayMs: 5000 }),
-      );
-
-      await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId,
-        accountExternalIds: accountIds,
-        raw: true,
+      global.mswMockServer.use(delayedGeminiMock({ delayMs: 5000 }));
+      await seedSyntheticExternalLedger({
+        entries: Array.from({ length: MOCK_TRANSACTION_COUNT }, (_, index) => ({
+          amount: String(10 + index),
+          transactionType: TRANSACTION_TYPES.expense,
+          note: `Synthetic purchase ${index}`,
+        })),
+        emitSynced: true,
       });
 
       // Explicit timeouts so both waits fit the 30s budget and a slow run fails with
@@ -140,32 +121,13 @@ describe('AI Categorization Status', () => {
       process.env.GEMINI_API_KEY = INVALID_GEMINI_API_KEY;
       global.mswMockServer.use(createGeminiMock({}));
 
-      const { connectionId } = await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        providerName: 'Test Monobank Terminal Outcome',
-        raw: true,
-      });
-
-      const { accounts: externalAccounts } = await helpers.bankDataProviders.listExternalAccounts({
-        connectionId,
-        raw: true,
-      });
-      const accountIds = externalAccounts.slice(0, 1).map((acc: { externalId: string }) => acc.externalId);
-
-      global.mswMockServer.use(
-        ...accountIds.map((id) =>
-          getMonobankTransactionsMock({
-            accountId: id,
-            response: helpers.monobank.mockedTransactionData(MOCK_TRANSACTION_COUNT),
-          }),
-        ),
-      );
-
-      await helpers.bankDataProviders.connectSelectedAccounts({
-        connectionId,
-        accountExternalIds: accountIds,
-        raw: true,
+      await seedSyntheticExternalLedger({
+        entries: Array.from({ length: MOCK_TRANSACTION_COUNT }, (_, index) => ({
+          amount: String(10 + index),
+          transactionType: TRANSACTION_TYPES.expense,
+          note: `Synthetic purchase ${index}`,
+        })),
+        emitSynced: true,
       });
 
       const terminal = await helpers.waitForCategorizationStatus({

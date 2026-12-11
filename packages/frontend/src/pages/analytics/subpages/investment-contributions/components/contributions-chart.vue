@@ -62,6 +62,12 @@ import {
 } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import {
+  drawAnalyticsHorizontalGrid,
+  drawAnalyticsNumericYAxis,
+  drawAnalyticsZeroLine,
+  styleAnalyticsBandAxis,
+} from '@/composable/charts/draw-analytics-axes';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { renderAverageLine } from '@/composable/charts/render-average-line';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
@@ -218,65 +224,37 @@ const renderChart = () => {
   const yScale = d3.scaleLinear().domain([domainMin, domainMax]).nice().range([innerHeight, 0]);
 
   // Grid lines
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((gridAxis) => {
-      gridAxis.select('.domain').remove();
-      gridAxis.selectAll('.tick line').attr('stroke', grid).attr('stroke-opacity', 0.5);
-    });
+  drawAnalyticsHorizontalGrid({ g, yScale, innerWidth, gridColor: grid });
 
   // X axis
-  const labelRotation = shouldRotateLabels ? -45 : 0;
   const fontSize = isMobile ? '10px' : '12px';
 
   g.append('g')
     .attr('class', 'x-axis')
     .attr('transform', `translate(0,${innerHeight})`)
     .call(d3.axisBottom(xScale).tickFormat((d) => formatAxisLabel(d as string)))
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', grid);
-      axis
-        .selectAll('.tick text')
-        .attr('fill', text)
-        .attr('font-size', fontSize)
-        .attr('transform', `rotate(${labelRotation})`)
-        .attr('text-anchor', shouldRotateLabels ? 'end' : 'middle')
-        .attr('dx', shouldRotateLabels ? '-0.5em' : '0')
-        .attr('dy', shouldRotateLabels ? '0.5em' : '0.7em');
-      axis.selectAll('.tick line').attr('stroke', grid);
-    });
+    .call((axis) => styleAnalyticsBandAxis(axis, { colors: { grid, text }, fontSize, shouldRotateLabels }));
 
   // Y axis
-  g.append('g')
-    .attr('class', 'y-axis')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 5 : 6)
-        .tickFormat((d) => formatAxisValue(d as number)),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', grid);
-      axis.selectAll('.tick text').attr('fill', text).attr('font-size', fontSize);
-      axis.selectAll('.tick line').attr('stroke', grid);
-    });
+  drawAnalyticsNumericYAxis({
+    g,
+    yScale,
+    isMobile,
+    formatAxisValue,
+    colors: { grid, text },
+    fontSize,
+    className: 'y-axis',
+  });
 
   // Zero baseline
-  g.append('line')
-    .attr('class', 'zero-line')
-    .attr('x1', 0)
-    .attr('x2', innerWidth)
-    .attr('y1', yScale(0))
-    .attr('y2', yScale(0))
-    .attr('stroke', grid)
-    .attr('stroke-width', 1)
-    .style('pointer-events', 'none');
+  drawAnalyticsZeroLine({
+    g,
+    innerWidth,
+    zeroY: yScale(0),
+    gridColor: grid,
+    className: 'zero-line',
+    pointerEvents: 'none',
+  });
 
   // Diverging stacked bars
   const bandwidth = xScale.bandwidth();

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.10
 FROM node:24.22.1
 
 # Build arg to control offline mode
@@ -10,7 +11,7 @@ COPY package*.json ./
 COPY tsconfig.json ./
 COPY post-install.sh ./
 COPY scripts/check-provider-runtime.cjs ./scripts/
-COPY patches ./patches
+COPY patches/*.patch ./patches/
 
 # Install shared and frontend package.json files separately to leverage Docker cache
 COPY packages/shared/package*.json ./packages/shared/
@@ -21,8 +22,10 @@ RUN chmod +x ./post-install.sh
 # Install dependencies
 # Use the committed dependency tree; installation/patch failures must be fatal.
 # In offline mode, skip installation (use cached layer from previous build)
-RUN if [ "$OFFLINE_MODE" = "false" ]; then \
-      npm ci; \
+RUN --mount=type=bind,source=patches/dev-jest-packages,target=/app/patches/dev-jest-packages,readonly \
+    --mount=type=bind,source=packages/backend/vendor-public,target=/app/packages/backend/vendor-public,readonly \
+    if [ "$OFFLINE_MODE" = "false" ]; then \
+      npm ci --cache /tmp/lajur-npm-cache && rm -rf /tmp/lajur-npm-cache; \
     else \
       echo "Offline mode: skipping npm install, using cached dependencies"; \
     fi

@@ -46,6 +46,7 @@ vi.mock('@/api', () => ({
   createTransaction: mocks.create,
   editTransaction: mocks.edit,
   linkTransactions: mocks.link,
+  loadTransactionsByTransferId: vi.fn(),
   unlinkTransactions: mocks.unlink,
 }));
 vi.mock('@/api/attachments', () => ({ uploadTransactionAttachment: mocks.upload }));

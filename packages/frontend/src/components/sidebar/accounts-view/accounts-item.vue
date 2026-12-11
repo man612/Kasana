@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AccountLogo from '@/components/common/account-logo.vue';
+import AccountSharingIndicator from '@/components/common/account-sharing-indicator.vue';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
@@ -9,7 +10,7 @@ import { useAccountDisplayBalance } from '@/composable/use-account-display-balan
 import { useSyncStatus } from '@/composable/use-sync-status';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { AccountModel } from '@bt/shared/types';
-import { AlertTriangleIcon, HomeIcon, UsersIcon } from '@lucide/vue';
+import { AlertTriangleIcon } from '@lucide/vue';
 import { computed, toRef } from 'vue';
 
 const props = defineProps<{
@@ -35,19 +36,11 @@ const needsReauth = computed(() => isAccountNeedingReauth(props.account));
     <Button :variant="isActive ? 'secondary' : 'ghost'" as="div" size="default" class="h-auto w-full px-2">
       <div class="flex w-full items-center justify-between gap-x-2">
         <div class="flex min-w-0 items-center gap-1.5">
-          <DesktopOnlyTooltip
-            v-if="isSharedWithCaller"
-            :content="
-              isHouseholdGranted
-                ? $t('sidebar.accountsView.viaHousehold', { handle: `@${ownerHandle}` })
-                : $t('sidebar.accountsView.sharedBy', { handle: `@${ownerHandle}` })
-            "
-          >
-            <component
-              :is="isHouseholdGranted ? HomeIcon : UsersIcon"
-              class="text-muted-foreground size-3.5 shrink-0"
-            />
-          </DesktopOnlyTooltip>
+          <AccountSharingIndicator
+            :is-shared-with-caller="isSharedWithCaller"
+            :is-household-granted="isHouseholdGranted"
+            :owner-handle="ownerHandle"
+          />
           <AccountLogo :account="account" class="size-5 shrink-0 rounded-md" />
           <span class="truncate text-sm">{{ account.name }}</span>
           <ResponsiveTooltip

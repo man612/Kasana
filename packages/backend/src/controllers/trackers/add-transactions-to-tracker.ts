@@ -1,4 +1,5 @@
 import { recordId } from '@common/lib/zod/custom-types';
+import { nonEmptyUniqueTransactionIds } from '@controllers/common/transaction-ids.schema';
 import { createController } from '@controllers/helpers/controller-factory';
 import { addTransactionsToTracker as addTransactionsToTrackerService } from '@services/trackers/add-transactions-to-tracker';
 import { z } from 'zod';
@@ -8,12 +9,7 @@ const schema = z.object({
     id: recordId(),
   }),
   body: z.object({
-    transactionIds: z
-      .array(recordId())
-      .min(1, { message: 'At least one transaction ID is required' })
-      .refine((ids) => new Set(ids).size === ids.length, {
-        message: 'Transaction IDs must be unique',
-      }),
+    transactionIds: nonEmptyUniqueTransactionIds(),
   }),
 });
 

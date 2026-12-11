@@ -22,7 +22,7 @@ node /app/scripts/check-provider-runtime.cjs
 
 # Run migrations
 echo "Running migrations..."
-if npm run migrate; then
+if (cd /app/packages/backend && NODE_ENV=production node /app/node_modules/sequelize-cli/lib/sequelize db:migrate); then
     echo "Migrations completed successfully"
 else
     echo "Migration failed. Exiting..."

@@ -12,14 +12,22 @@ import {
 } from '@bt/shared/types';
 import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { describe, expect, it } from '@jest/globals';
-import type { LunchFlowApiTransaction } from '@services/bank-data-providers/lunchflow/types';
 import * as helpers from '@tests/helpers';
 import { expectCsvImportCompleted, waitForCsvImportCompletion } from '@tests/helpers/import-export';
-import { getLunchFlowBalanceMock, getLunchFlowTransactionsMock } from '@tests/mocks/lunchflow/mock-api';
+import { attachSyntheticBankAccount, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 import { subDays } from 'date-fns';
 
 const now = new Date();
 const daysAgo = (offset: number) => subDays(now, offset);
+
+type SyntheticFeedRow = { id: string; accountId: number; amount: number; currency: string; date: string; merchant: string; description: string; isPending: boolean };
+
+const normalizedEntries = (rows: SyntheticFeedRow[]) => rows.map((row) => ({
+  originalId: row.id, amount: String(Math.abs(row.amount)),
+  transactionType: row.amount < 0 ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+  note: row.description, rawMerchantName: row.merchant, time: new Date(row.date),
+  externalData: { merchant: row.merchant, description: row.description },
+}));
 
 const bankRow = ({
   amount,
@@ -29,7 +37,7 @@ const bankRow = ({
   amount: number;
   date: Date;
   description: string;
-}): LunchFlowApiTransaction => ({
+}): SyntheticFeedRow => ({
   id: `lf-${description}-${date.getTime()}`,
   accountId: 1001,
   amount: asDecimal(amount),
@@ -41,23 +49,8 @@ const bankRow = ({
 });
 
 /** Synced rows: a non-system account, which is the `sync` half of the eligibility predicate. */
-const syncBankRows = async ({ transactions }: { transactions: LunchFlowApiTransaction[] }) => {
-  const { connectionId } = await helpers.lunchflow.pair();
-
-  global.mswMockServer.use(
-    getLunchFlowTransactionsMock({ response: { transactions, total: transactions.length } }),
-    getLunchFlowBalanceMock(),
-  );
-
-  const { accounts } = await helpers.bankDataProviders.listExternalAccounts({ connectionId, raw: true });
-  const { syncedAccounts } = await helpers.bankDataProviders.connectSelectedAccounts({
-    connectionId,
-    accountExternalIds: [accounts[0]!.externalId],
-    raw: true,
-  });
-
-  return { account: syncedAccounts[0]!, connectionId, externalAccountId: accounts[0]!.externalId };
-};
+const syncBankRows = ({ transactions }: { transactions: SyntheticFeedRow[] }) =>
+  seedSyntheticExternalLedger({ currencyCode: 'USD', entries: normalizedEntries(transactions) });
 
 /** Imported rows: a system account carrying `externalData.importDetails`, the `import` half. */
 const importCsvRows = async ({
@@ -252,12 +245,12 @@ describe('POST /automations/preview', () => {
   }, 20000);
 
   it('still scans synced rows after the account was unlinked and relinked', async () => {
-    const { account, connectionId, externalAccountId } = await syncBankRows({
+    const { account } = await syncBankRows({
       transactions: [bankRow({ amount: -10, date: daysAgo(1), description: 'Survivor' })],
     });
 
     await helpers.unlinkAccountFromBankConnection({ id: account.id, raw: true });
-    await helpers.linkAccountToBankConnection({ id: account.id, connectionId, externalAccountId, raw: true });
+    await attachSyntheticBankAccount({ accountId: account.id });
 
     const result = await preview({
       match: 'all',

@@ -144,8 +144,11 @@ export const loadPlannedSummary = async (): Promise<GetPlannedSummaryResponse> =
   return api.get('/transactions/planned-summary');
 };
 
-export const loadTransactionsByTransferId = async (transferId: string): Promise<TransactionModel[]> => {
-  return api.get(`/transactions/transfer/${transferId}`);
+export const loadTransactionsByTransferId = async (
+  transferId: string,
+  options: { silent?: boolean } = {},
+): Promise<TransactionModel[]> => {
+  return api.get(`/transactions/transfer/${transferId}`, {}, options);
 };
 
 /** Single-tx fetch used by the edit dialog when the parent account isn't in the

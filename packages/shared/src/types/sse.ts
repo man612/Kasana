@@ -3,7 +3,6 @@
  *
  * These types are used by both backend and frontend for real-time event communication.
  */
-import type { BackupRestoreSseProgress } from './backup';
 import type { BaseCurrencyChangeStatus } from './currencies';
 import type { EntityLogoFields } from './entity-logo';
 import type {
@@ -29,7 +28,6 @@ export const SSE_EVENT_TYPES = {
   OFX_IMPORT_PROGRESS: 'ofx_import_progress',
   CSV_IMPORT_PROGRESS: 'csv_import_progress',
   BASE_CURRENCY_CHANGE_STATUS: 'base_currency_change_status',
-  BACKUP_RESTORE_PROGRESS: 'backup_restore_progress',
   IMPORT_BATCH_DELETE_PROGRESS: 'import_batch_delete_progress',
   STATEMENT_IMPORT_PROGRESS: 'statement_import_progress',
   TRACKER_SCAN_STATUS: 'tracker_scan_status',
@@ -139,7 +137,6 @@ export type SSEEventPayload =
   | OfxImportProgress
   | CsvImportProgress
   | BaseCurrencyChangeStatus
-  | BackupRestoreSseProgress
   | ImportBatchDeleteProgress
   | StatementImportProgress
   | TrackerScanStatusPayload;
@@ -160,7 +157,6 @@ export interface SSEEventPayloadMap {
   [SSE_EVENT_TYPES.OFX_IMPORT_PROGRESS]: OfxImportProgress;
   [SSE_EVENT_TYPES.CSV_IMPORT_PROGRESS]: CsvImportProgress;
   [SSE_EVENT_TYPES.BASE_CURRENCY_CHANGE_STATUS]: BaseCurrencyChangeStatus;
-  [SSE_EVENT_TYPES.BACKUP_RESTORE_PROGRESS]: BackupRestoreSseProgress;
   [SSE_EVENT_TYPES.IMPORT_BATCH_DELETE_PROGRESS]: ImportBatchDeleteProgress;
   [SSE_EVENT_TYPES.STATEMENT_IMPORT_PROGRESS]: StatementImportProgress;
   [SSE_EVENT_TYPES.TRACKER_SCAN_STATUS]: TrackerScanStatusPayload;

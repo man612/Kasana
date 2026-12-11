@@ -1,8 +1,8 @@
-import type { DashboardWidgetConfig } from '@/api/user-settings';
+import { useDashboardWidgetContext } from '@/components/common/use-dashboard-widget-context';
 import { useNotificationCenter } from '@/components/notification-center';
 import { i18n } from '@/i18n';
 import { ApiErrorResponseError } from '@/js/errors';
-import { type Ref, computed, inject, ref } from 'vue';
+import { computed, ref } from 'vue';
 
 /**
  * For widgets that count pending planned transactions unless their config opts out: a missing
@@ -61,11 +61,7 @@ export const useWidgetConfigFlag = ({
   defaultValue?: boolean;
   optimistic?: boolean;
 }) => {
-  const widgetConfigRef = inject<Ref<DashboardWidgetConfig> | null>('dashboard-widget-config', null);
-  const saveWidgetConfig =
-    inject<(params: { widgetId: string; config: Record<string, unknown> }) => Promise<void>>(
-      'dashboard-save-widget-config',
-    );
+  const { widgetConfigRef, saveWidgetConfig } = useDashboardWidgetContext();
 
   const notifySaveError = useConfigSaveError({ fallbackKey: saveErrorKey });
 

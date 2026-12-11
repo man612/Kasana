@@ -21,7 +21,7 @@ const WRITE = makeExtra({ scopes: ['finance:read', 'finance:write'] });
 const DELETE = makeExtra({ scopes: ['finance:read', 'finance:delete'] });
 
 const lockCheck = jest.mocked(isBaseCurrencyChangeLocked);
-const run = jest.fn(() => ({ ok: true }));
+const run = jest.fn<(context: { userId: number; args: unknown }) => { ok: boolean }>(() => ({ ok: true }));
 
 const toolOf = ({
   access,

@@ -69,24 +69,6 @@ describe('Early adopter budget trial', () => {
     expect((await getEntitlements()).budgetPlanTrialEndsAt).toBe(budgetPlanTrialEndsAt);
   });
 
-  it('starts the countdown when a restored backup brings plans back', async () => {
-    await helpers.setUserBilling({ plan: PLANS.early_adopter });
-    await helpers.createBudgetPlan({ raw: true });
-    const backup = await helpers.exportBackup();
-    expect(backup.statusCode).toBe(200);
-
-    await helpers.setUserBilling({ firstBudgetPlanAt: null });
-    expect((await getEntitlements()).budgetPlanTrialEndsAt).toBeNull();
-
-    const restore = await helpers.restoreBackup({ fileContent: backup.body.toString('base64') });
-    expect(restore.statusCode).toBe(200);
-    expect((await helpers.waitForRestore({ jobId: restore.jobId! })).status).toBe('completed');
-
-    const { budgetPlanTrialEndsAt } = await getEntitlements();
-    const expectedEnd = Date.now() + EARLY_ADOPTER_BUDGET_TRIAL_DAYS * DAY;
-    expect(Math.abs(new Date(budgetPlanTrialEndsAt!).getTime() - expectedEnd)).toBeLessThan(MINUTE);
-  });
-
   it.each([
     ['inside', EARLY_ADOPTER_BUDGET_TRIAL_DAYS - 1],
     ['after', EARLY_ADOPTER_BUDGET_TRIAL_DAYS + 1],

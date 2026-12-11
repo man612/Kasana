@@ -14,7 +14,7 @@ import { updateTransactions } from '@models/transactions-query';
 import * as Users from '@models/users.model';
 import { Op, type Transaction } from 'sequelize';
 
-import { removePendingJobsForUser } from '../bank-data-providers/monobank/transaction-sync-queue';
+
 import { REDIS_KEYS as SYNC_REDIS_KEYS, clearAccountSyncStatus } from '../bank-data-providers/sync/sync-status-tracker';
 import { withTransaction } from '../common/with-transaction';
 import { fanOutNotifications } from '../sharing/fan-out-notifications';
@@ -128,12 +128,7 @@ export const runUserDestroyLifecycle = async ({
   failureLogMessage,
 }: RunUserDestroyLifecycleArgs): Promise<boolean> => {
   try {
-    // 1. BullMQ pending sync jobs — waiting/delayed only. Active jobs hold their lock and
-    //    finish on their own; they reference accountIds that may be gone by then, but the
-    //    workers handle the missing-row case gracefully.
-    await removePendingJobsForUser({ userId });
-
-    // 2. Redis caches keyed by userId / accountId. Pre-tx so a Redis brownout doesn't roll
+    // Redis caches keyed by userId / accountId. Pre-tx so a Redis brownout doesn't roll
     //    back the destroy; cache rebuilds on next read regardless.
     const cache = new CacheClient({ logPrefix: cacheLogPrefix });
     await cache.delete(`ref_amount:${userId}:*`, true);

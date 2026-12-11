@@ -59,6 +59,29 @@ const isPaidOff = computed(() => props.loan.projection.isPaidOff);
 const isEditDialogOpen = ref(false);
 const isRecordPaymentOpen = ref(false);
 const isLinkPaymentsOpen = ref(false);
+const linkPaymentsVisit = ref(0);
+const openLinkPayments = () => {
+  if (isLinkPaymentsOpen.value) return;
+  linkPaymentsVisit.value++;
+  isLinkPaymentsOpen.value = true;
+};
+watch(
+  () => props.loan.id,
+  () => {
+    isLinkPaymentsOpen.value = false;
+  },
+  { flush: 'sync' },
+);
+// A delayed child event belongs to the loan and visit that rendered its listener.
+const setLinkPaymentsOpen = computed(() => {
+  const loanId = props.loan.id;
+  const visit = linkPaymentsVisit.value;
+  return (open: boolean) => {
+    if (!open && props.loan.id === loanId && linkPaymentsVisit.value === visit) {
+      isLinkPaymentsOpen.value = false;
+    }
+  };
+});
 const isArchiveDialogOpen = ref(false);
 const isDeleteDialogOpen = ref(false);
 const archiveAlsoExclude = ref(true);
@@ -168,7 +191,7 @@ const handleDelete = async () => {
           <DropdownMenuSeparator />
         </template>
 
-        <DropdownMenuItem @select="isLinkPaymentsOpen = true">
+        <DropdownMenuItem @select="openLinkPayments">
           <Link2Icon class="size-4" />
           {{ $t('loans.actions.linkPayments') }}
         </DropdownMenuItem>
@@ -214,7 +237,13 @@ const handleDelete = async () => {
 
   <LoanPaymentDialog v-if="loanAccount" v-model:open="isRecordPaymentOpen" :loan-account="loanAccount" />
 
-  <LinkPaymentsDialog v-model:open="isLinkPaymentsOpen" :loan="loan" />
+  <LinkPaymentsDialog
+    :key="loan.id"
+    :open="isLinkPaymentsOpen"
+    :loan="loan"
+    :visit="linkPaymentsVisit"
+    v-on="{ 'update:open': setLinkPaymentsOpen }"
+  />
 
   <ResponsiveAlertDialog
     v-model:open="isArchiveDialogOpen"

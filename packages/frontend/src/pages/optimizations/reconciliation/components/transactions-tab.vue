@@ -11,6 +11,7 @@ import { FILTER_OPERATION } from '@bt/shared/types';
 import { useDebounceFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 
+import { createOptimizationSortHandler } from '../../optimization-table-sorting';
 import ReconciliationToolbar from './reconciliation-toolbar.vue';
 
 defineProps<{ isMobileMode: boolean }>();
@@ -44,10 +45,10 @@ const selectionScopeKey = computed(() => JSON.stringify({ filters: appliedFilter
 const isFiltersDialogOpen = ref(false);
 const tableRef = ref<InstanceType<typeof TransactionsTable> | null>(null);
 
-const onSortingChange = (value: TableSorting) => {
-  sorting.value = value;
-  tableRef.value?.scrollToTop();
-};
+const onSortingChange = createOptimizationSortHandler({
+  setSorting: (value: TableSorting) => (sorting.value = value),
+  tableRef,
+});
 </script>
 
 <template>

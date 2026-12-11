@@ -75,13 +75,16 @@ export async function exportUserData({
   groups,
   dateRange,
   accountIds,
+  xlsxSignal,
 }: {
   userId: number;
   format: ExportFormat;
   groups: ExportGroup[];
   dateRange?: ExportDateRange;
   accountIds?: RecordId[];
+  xlsxSignal?: AbortSignal;
 }): Promise<ExportDataResult> {
+  xlsxSignal?.throwIfAborted();
   const exportedAt = new Date();
   const enabledFiles = resolveEnabledFiles({ groups });
 
@@ -98,6 +101,7 @@ export async function exportUserData({
     wantsUserHeader ? fetchUserHeader({ userId }) : Promise.resolve(null),
   ]);
 
+  xlsxSignal?.throwIfAborted();
   const rowCount = totalRowCount({ tables });
   // Read MAX_EXPORT_ROWS through the namespace so tests can swap it at
   // runtime via jest.replaceProperty without rebuilding the module graph.
@@ -106,7 +110,8 @@ export async function exportUserData({
     throw new ExportTooLargeError({ rowCount, limit: maxRows });
   }
 
-  const dataFiles = await WRITERS[format].write({ tables, exportedAt, user: userHeader ?? undefined });
+  const dataFiles = await WRITERS[format].write({ tables, exportedAt, user: userHeader ?? undefined, xlsxSignal });
+  xlsxSignal?.throwIfAborted();
 
   const manifest = buildManifest({
     files: dataFiles,
@@ -128,6 +133,7 @@ export async function exportUserData({
   zip.file('manifest.json', manifestBuffer, { compression: 'STORE' });
   const zipBuffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' });
 
+  xlsxSignal?.throwIfAborted();
   return {
     buffer: zipBuffer,
     filename: buildFilename({ exportedAt }),

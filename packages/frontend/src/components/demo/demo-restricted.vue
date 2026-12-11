@@ -15,7 +15,7 @@ const props = withDefaults(
     message?: string;
     /** Whether to show tooltip even if not in demo mode (for other restricted states) */
     forceShow?: boolean;
-    /** Stable name of what the demo user is being refused, e.g. `bank_connect_monobank`. */
+    /** Stable name of what the demo user is being refused, e.g. `add_passkey`. */
     feature?: DemoBlockedFeature;
     /** Classes for the wrapping span, e.g. `block w-full` around a full-width control. */
     contentClass?: string;

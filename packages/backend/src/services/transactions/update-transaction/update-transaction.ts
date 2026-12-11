@@ -1,36 +1,21 @@
 import { ACCOUNT_TYPES, TRANSACTION_TRANSFER_NATURE, isTwoLegTransfer } from '@bt/shared/types';
-import { Money } from '@common/types/money';
 import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { t } from '@i18n/index';
-import { NotFoundError, ValidationError } from '@js/errors';
-import { removeUndefinedKeys } from '@js/helpers';
+import { ValidationError } from '@js/errors';
 import { logger } from '@js/utils/logger';
 import * as Accounts from '@models/accounts.model';
 import Categories from '@models/categories.model';
-import Payees from '@models/payees.model';
-import RefundTransactions from '@models/refund-transactions.model';
-import Tags from '@models/tags.model';
 import { deleteSplitsForTransaction } from '@models/transaction-splits.model';
 import * as Transactions from '@models/transactions.model';
 import * as UsersCurrencies from '@models/users-currencies.model';
-import { getUserDefaultCategory } from '@models/users.model';
-import { calculateRefAmount } from '@services/calculate-ref-amount.service';
-import { DOMAIN_EVENTS, eventBus } from '@services/common/event-bus';
 import { assertLoanEditAllowed } from '@services/loans/assert-loan-edit-allowed';
-import { deriveImpliedDestinationAmount } from '@services/loans/implied-destination-amount';
-import {
-  assertSharedWritePhase1Guards,
-  assertTxWriteAccess,
-} from '@services/sharing/auth/authorize-account-write.service';
+import { assertSharedWritePhase1Guards } from '@services/sharing/auth/authorize-account-write.service';
 import { ensureUserCurrencyConnected } from '@services/sharing/auth/ensure-currency-connected.service';
 import { settlePeriodOnConfirm } from '@services/subscriptions/settle-period-on-match';
-import * as refundsService from '@services/tx-refunds';
 import { validateRefundLinks } from '@services/tx-refunds/validate-refund-links';
 
 import { withTransaction } from '../../common/with-transaction';
-import { calcTransferTransactionRefAmount, createOppositeTransaction } from '../create-transaction';
 import { getWritableTransactionById } from '../get-by-id';
-import { buildManualCategorizationMeta } from '../manual-categorization-meta';
 import { syncPaymentLegs } from '../payment-legs';
 import {
   assertAccountCanHoldPlans,
@@ -38,10 +23,14 @@ import {
   assertPlannedStandalone,
   assertPlannedWriteAllowed,
 } from '../planned-matching/assert-planned-invariants';
+import { replaceExplicitTransactionTags } from '../replace-explicit-transaction-tags';
 import { manageSplits } from '../splits';
-import { linkTransactions } from '../transactions-linking';
 import { type UpdateTransactionParams } from '../types';
 import { matchEditedTransactionToSubscriptions } from './match-edited-transaction-to-subscriptions';
+import { prepareBaseTransactionUpdate } from './prepare-base-transaction-update';
+import { prepareRefundReconciliation, relinkRefunds } from './refund-reconciliation';
+import { touchesRefundState } from './refund-state-change';
+import { isCreatingTransfer, isDiscardingTransfer, mutateTransferPair } from './transfer-pair-mutation';
 
 /**
  * Resolved auth context computed once at the top of `updateTransaction`. Threaded into
@@ -55,45 +44,6 @@ interface UpdateAuthContext {
   txCreatorUserId: number;
   isOwner: boolean;
 }
-
-// Clears `importedFrom` on a row that changes account: a relink of the new account
-// must not type it as a bank row. `originalId` stays, provider sync dedups on it.
-const clearOriginalSourceProvider = ({ externalData }: { externalData: Transactions.default['externalData'] }) =>
-  externalData?.originalSource
-    ? { ...externalData, originalSource: { ...externalData.originalSource, importedFrom: null } }
-    : undefined;
-
-// Links saved under looser rules may fail `validateRefundLinks` now, so an edit that leaves
-// refund-relevant state untouched must not be blocked by them.
-const touchesRefundState = ({
-  payload,
-  prevData,
-  baseTransaction,
-}: {
-  payload: UpdateTransactionParams;
-  prevData: Transactions.default;
-  baseTransaction: Transactions.default;
-}) => {
-  const prevSplits = prevData.splits ?? [];
-  const nextSplits = payload.splits ?? [];
-  const splitsChanged =
-    payload.splits !== undefined &&
-    (nextSplits.length !== prevSplits.length ||
-      nextSplits.some(
-        (split) => !prevSplits.some((prev) => prev.categoryId === split.categoryId && prev.amount.equals(split.amount)),
-      ));
-
-  return (
-    payload.refundedByTxIds !== undefined ||
-    payload.refundsTargets !== undefined ||
-    splitsChanged ||
-    (payload.amount !== undefined && !payload.amount.equals(prevData.amount)) ||
-    baseTransaction.currencyCode !== prevData.currencyCode ||
-    (payload.transactionType !== undefined && payload.transactionType !== prevData.transactionType) ||
-    (payload.transferNature !== undefined && payload.transferNature !== prevData.transferNature) ||
-    (payload.isPlanned !== undefined && payload.isPlanned !== prevData.isPlanned)
-  );
-};
 
 export const EXTERNAL_ACCOUNT_RESTRICTED_UPDATION_FIELDS = ['amount', 'time', 'transactionType', 'accountId'];
 
@@ -200,426 +150,25 @@ const makeBasicBaseTxUpdation = async (
   prevData: Transactions.default,
   ctx: UpdateAuthContext,
 ) => {
-  const { currency: defaultUserCurrency } = await UsersCurrencies.getCurrency({
-    userId: ctx.callerUserId,
-    isDefaultCurrency: true,
+  const baseTransactionUpdateParams = await prepareBaseTransactionUpdate(newData, prevData, ctx);
+
+  const reconciliation = await prepareRefundReconciliation({
+    payload: newData,
+    previouslyLinked: prevData.refundLinked,
   });
 
-  // Check the account type, not the transaction type
-  const account = await Accounts.getAccountById({
-    userId: ctx.accountOwnerUserId,
-    id: prevData.accountId,
-  });
-
-  // Planned rows stay editable like manual ones until they merge — see `validateTransaction`.
-  const isSystemAccount = account?.type === ACCOUNT_TYPES.system || prevData.isPlanned;
-
-  // Never update "transactionType" of non-system transactions. Just an additional guard
-  const transactionType = isSystemAccount ? newData.transactionType : prevData.transactionType;
-
-  const baseTransactionUpdateParams: Transactions.UpdateTransactionByIdParams & {
-    amount: Money;
-    refAmount: Money;
-    currencyCode: string;
-    time: Date;
-  } = {
-    id: newData.id,
-    amount: newData.amount !== undefined ? newData.amount : prevData.amount,
-    refAmount: newData.amount !== undefined ? newData.amount : prevData.refAmount,
-    note: newData.note,
-    externalUrl: newData.externalUrl,
-    externalReference: newData.externalReference,
-    location: newData.location,
-    time: newData.time ?? prevData.time,
-    // The where-clause filter on Transactions.update needs the *creator's* userId
-    // (the row's actual `userId`), not the caller. They differ when a recipient
-    // edits an owner-created transaction with `transactionsWriteScope: 'all'`.
-    userId: ctx.txCreatorUserId,
-    transactionType,
-    paymentType: newData.paymentType,
-    accountId: newData.accountId,
-    categoryId: newData.categoryId,
-    transferNature: newData.transferNature,
-    currencyCode: prevData.currencyCode,
-    refundLinked: prevData.refundLinked,
-    isPlanned: newData.isPlanned,
-    originalAmount: newData.originalAmount,
-    originalCurrencyCode: newData.originalCurrencyCode,
-  };
-
-  // Only a real category change restamps the row — re-sending the same category, or
-  // editing anything else, must keep whatever source already categorized it.
-  if (newData.categoryId !== undefined && newData.categoryId !== prevData.categoryId) {
-    baseTransactionUpdateParams.categorizationMeta = buildManualCategorizationMeta({
-      categoryId: newData.categoryId,
-      defaultCategoryId: await getUserDefaultCategory({ id: ctx.accountOwnerUserId }),
-    });
+  if (reconciliation.kind !== 'unchanged') {
+    baseTransactionUpdateParams.refundLinked = reconciliation.kind === 'replace';
   }
 
-  // Manual Payee assign/clear from the UI also implicitly locks the row so
-  // future provider syncs won't revert it. The controller can still pass
-  // `payeeLocked` explicitly for transfer-conversion flows.
-  //
-  // Validate non-null payeeId against the *account owner*, mirroring the
-  // category-scoping pattern (see `categoryId` lookup above). Payees are
-  // owned by the account holder, so on a shared-account write the recipient
-  // must pick from the owner's payee list. The DB FK only references
-  // `Payees(id)` — without this scope check a caller could stamp a foreign
-  // Payee onto an owner's row.
-  if (newData.payeeId !== undefined) {
-    if (newData.payeeId !== null) {
-      const ownedPayee = await Payees.findOne({
-        where: { id: newData.payeeId, userId: ctx.accountOwnerUserId },
-        attributes: ['id'],
-      });
-      if (!ownedPayee) {
-        throw new NotFoundError({ message: t({ key: 'payees.notFound' }) });
-      }
-    }
-    baseTransactionUpdateParams.payeeId = newData.payeeId;
-    baseTransactionUpdateParams.payeeLocked = true;
-  }
-  if (newData.payeeLocked !== undefined) {
-    baseTransactionUpdateParams.payeeLocked = newData.payeeLocked;
-  }
-
-  const isBaseTxAccountChanged = newData.accountId && newData.accountId !== prevData.accountId;
-
-  if (isBaseTxAccountChanged) {
-    // Since accountId is changed, we need to change currency too. The destination
-    // account's owner equals the caller in the owner case (the only case where
-    // changing accountId is allowed in Phase 1; recipients are blocked at the entry).
-    const destinationAccount = await findOrThrowNotFound({
-      query: Accounts.getAccountCurrency({
-        userId: ctx.callerUserId,
-        id: newData.accountId!,
-      }),
-      message: t({ key: 'accounts.accountNotFoundForTransaction' }),
-    });
-
-    baseTransactionUpdateParams.currencyCode = destinationAccount.currency.code;
-
-    const staysPlanned = newData.isPlanned ?? prevData.isPlanned;
-
-    if (destinationAccount.type !== ACCOUNT_TYPES.system && !staysPlanned) {
-      throw new ValidationError({ message: t({ key: 'transactions.manualOnConnectedAccount' }) });
-    }
-
-    baseTransactionUpdateParams.accountType = destinationAccount.type;
-
-    baseTransactionUpdateParams.externalData = clearOriginalSourceProvider({ externalData: prevData.externalData });
-  }
-
-  if (defaultUserCurrency.code !== baseTransactionUpdateParams.currencyCode) {
-    baseTransactionUpdateParams.refAmount = await calculateRefAmount({
-      userId: newData.userId,
-      amount: baseTransactionUpdateParams.amount,
-      baseCode: baseTransactionUpdateParams.currencyCode,
-      quoteCode: defaultUserCurrency.code,
-      date: baseTransactionUpdateParams.time,
-    });
-  }
-
-  const removeRefunds = (refunds: RefundTransactions[]) =>
-    Promise.all(
-      refunds.map((refund) =>
-        refundsService.removeRefundLink({
-          originalTxId: refund.originalTxId,
-          refundTxId: refund.refundTxId,
-          userId: newData.userId,
-        }),
-      ),
-    );
-
-  // Track pending refund operations to execute AFTER transaction update
-  // This ensures createSingleRefund validates against the NEW amount and currency
-  let pendingRefundOperation: (() => Promise<void>) | null = null;
-
-  if (newData.refundedByTxIds !== undefined) {
-    const refundsShouldBeRemoved = prevData.refundLinked && newData.refundedByTxIds === null;
-    const refundedByTxIds = newData.refundedByTxIds ?? [];
-
-    if (refundsShouldBeRemoved || refundedByTxIds.length) {
-      const previousRefunds = await refundsService.getRefundsForTransactionById({
-        userId: newData.userId,
-        transactionId: newData.id,
-      });
-      const previousAsOriginal = previousRefunds.filter((refund) => refund.originalTxId === newData.id);
-      await removeRefunds(previousRefunds);
-
-      baseTransactionUpdateParams.refundLinked = refundedByTxIds.length > 0;
-
-      if (refundedByTxIds.length) {
-        // Recreated rather than kept so the structural checks run against the updated row;
-        // a re-listed refund keeps its share and split.
-        pendingRefundOperation = async () => {
-          // Sequential: each link's running-sum check must see the ones created before it.
-          for (const { txId, amount } of refundedByTxIds) {
-            const previousLink = previousAsOriginal.find((refund) => refund.refundTxId === txId);
-            await refundsService.createSingleRefund({
-              originalTxId: newData.id,
-              refundTxId: txId,
-              userId: newData.userId,
-              splitId: previousLink?.splitId ?? undefined,
-              amount: amount === undefined ? (previousLink?.amount ?? null) : amount,
-            });
-          }
-        };
-      }
-    }
-  } else if (newData.refundsTargets !== undefined) {
-    const refundsTargets = newData.refundsTargets ?? [];
-    const targetsShouldBeRemoved = prevData.refundLinked && newData.refundsTargets === null;
-
-    if (targetsShouldBeRemoved || refundsTargets.length) {
-      const previousRefunds = await refundsService.getRefundsForTransactionById({
-        userId: newData.userId,
-        transactionId: newData.id,
-      });
-      await removeRefunds(previousRefunds);
-
-      if (targetsShouldBeRemoved) baseTransactionUpdateParams.refundLinked = false;
-      if (refundsTargets.length) {
-        baseTransactionUpdateParams.refundLinked = true;
-        pendingRefundOperation = async () => {
-          // Sequential: each link's amount check must see the ones created before it.
-          for (const target of refundsTargets) {
-            await refundsService.createSingleRefund({
-              originalTxId: target.txId,
-              refundTxId: newData.id,
-              userId: newData.userId,
-              splitId: target.splitId ?? undefined,
-              amount: target.amount,
-            });
-          }
-        };
-      }
-    }
-  }
-
-  // Update the transaction first
+  // Links must be recreated against the updated amount and currency, inside
+  // the same outer transaction as unlinking and the remaining write steps.
   const baseTransaction = await Transactions.updateTransactionById(baseTransactionUpdateParams);
-
-  // Now create refund links (validates against the UPDATED refAmount)
-  if (pendingRefundOperation) {
-    await pendingRefundOperation();
+  if (reconciliation.kind === 'replace') {
+    await relinkRefunds(reconciliation.links);
   }
 
   return baseTransaction;
-};
-
-type HelperFunctionsArgs = [UpdateTransactionParams, Transactions.default, Transactions.default];
-
-/**
- * If previously the base tx was transfer, we need to:
- *
- * 1. Find opposite tx to get access to old tx data
- * 2. Update opposite tx data
- */
-const updateTransferTransaction = async (params: HelperFunctionsArgs) => {
-  const [newData, prevData] = params;
-  let [, , baseTransaction] = params;
-
-  const {
-    userId,
-    amount,
-    destinationAmount,
-    note,
-    externalUrl,
-    externalReference,
-    location,
-    time,
-    paymentType,
-    destinationAccountId,
-    categoryId,
-  } = newData;
-
-  // Orphaned transfer leg: flagged as a transfer but `transferId` was cleared, so it has
-  // no pair to update. Querying `findAll({ transferId: null })` would match every other
-  // null-transferId row in the DB and pick a bogus "opposite" (which then trips the auth
-  // gate below and surfaces as a misleading "opposite not found"). Skip opposite handling
-  // and keep just the base update that already ran upstream.
-  if (!prevData.transferId) {
-    return { baseTx: baseTransaction, oppositeTx: undefined };
-  }
-
-  // Fetch the opposite without a userId filter — on a shared-account transfer, the two
-  // sides can belong to different users (recipient links owner-authored tx with their own).
-  // The auth gate immediately below verifies the caller has `write` on the opposite's
-  // parent account before any mutation runs.
-  const oppositeTx = (
-    await Transactions.default.findAll({
-      where: { transferId: prevData.transferId },
-    })
-  ).find((item) => item.id !== newData.id);
-
-  if (!oppositeTx) {
-    throw new NotFoundError({
-      message: t({ key: 'transactions.oppositeTransactionNotFound' }),
-    });
-  }
-
-  await assertTxWriteAccess({
-    userId,
-    tx: oppositeTx,
-    notFoundKey: 'transactions.oppositeTransactionNotFound',
-  });
-
-  const isDestinationAccountChanged = Boolean(destinationAccountId) && destinationAccountId !== oppositeTx.accountId;
-
-  let updateOppositeTxParams = removeUndefinedKeys({
-    id: oppositeTx.id,
-    // Use the opposite tx's actual creator userId — the underlying model layer scopes its
-    // UPDATE by `(id, userId)`, and for cross-user transfers the caller doesn't own the
-    // opposite row. Auth on this account has already been verified above.
-    userId: oppositeTx.userId,
-    amount: destinationAmount !== undefined ? destinationAmount : undefined,
-    refAmount: baseTransaction.refAmount,
-    accountId: destinationAccountId,
-    note,
-    externalUrl,
-    externalReference,
-    location,
-    time,
-    paymentType,
-    categoryId,
-    currencyCode: oppositeTx.currencyCode,
-    externalData: isDestinationAccountChanged
-      ? clearOriginalSourceProvider({ externalData: oppositeTx.externalData })
-      : undefined,
-  });
-
-  if (destinationAccountId && isDestinationAccountChanged) {
-    // Since destinationAccountId is changed, we need to change currency too
-    const { currency: oppositeTxCurrency, type: destinationAccountType } = await Accounts.getAccountCurrency({
-      userId,
-      id: destinationAccountId,
-    });
-
-    // Both ends are judged by the account's current type: the opposite leg may neither
-    // leave a bank-linked account nor land on one.
-    if (await Accounts.isBankLinkedAccount({ id: oppositeTx.accountId })) {
-      throw new ValidationError({ message: t({ key: 'transactions.editReadonlyFields' }) });
-    }
-    if (destinationAccountType !== ACCOUNT_TYPES.system) {
-      throw new ValidationError({ message: t({ key: 'transactions.manualOnConnectedAccount' }) });
-    }
-
-    updateOppositeTxParams = {
-      ...updateOppositeTxParams,
-      currencyCode: oppositeTxCurrency.code,
-    };
-  }
-
-  // A base-amount edit must keep the pair in sync. Same-currency legs of a
-  // transfer are always equal, so the destination leg mirrors the base amount
-  // 1:1; with different currencies there is no exchange rate to assume, so
-  // the caller must provide destinationAmount explicitly.
-  if (amount !== undefined && destinationAmount === undefined) {
-    const impliedDestinationAmount = deriveImpliedDestinationAmount({
-      baseAmount: amount,
-      destinationAmount,
-      baseLegCurrencyCode: baseTransaction.currencyCode,
-      destinationLegCurrencyCode: updateOppositeTxParams.currencyCode,
-    });
-    if (impliedDestinationAmount === undefined) {
-      throw new ValidationError({
-        message: t({ key: 'transactions.destinationAmountRequiredCrossCurrency' }),
-      });
-    }
-    updateOppositeTxParams.amount = impliedDestinationAmount;
-  }
-
-  // Effective post-update amount of the destination leg. Falls back to the
-  // stored opposite amount so the refAmount recompute always receives a real
-  // value even when the edit doesn't touch amounts (e.g. a note-only edit).
-  const effectiveDestinationAmount = updateOppositeTxParams.amount ?? oppositeTx.amount;
-
-  const { oppositeRefAmount, baseTransaction: updatedBaseTransaction } = await calcTransferTransactionRefAmount({
-    userId,
-    baseTransaction,
-    destinationAmount: effectiveDestinationAmount,
-    oppositeTxCurrencyCode: updateOppositeTxParams.currencyCode,
-    date: baseTransaction.time,
-  });
-
-  updateOppositeTxParams.refAmount = oppositeRefAmount;
-  baseTransaction = updatedBaseTransaction;
-
-  const destinationTransaction = await Transactions.updateTransactionById(updateOppositeTxParams);
-
-  return { baseTx: baseTransaction, oppositeTx: destinationTransaction };
-};
-
-/**
- * If right now base tx is not transfer, but previously it was one, we need to:
- *
- * 1. unlink old opposite tx (remove transferId and set transferNature to not_transfer)
- * 2. remove "transferId" from base tx
- */
-const unlinkOppositeTransaction = async (params: HelperFunctionsArgs) => {
-  const [newData, prevData, baseTransaction] = params;
-
-  // Orphaned transfer leg: `transferId` was cleared, so there's no pair to unlink. Querying
-  // `findAll({ transferId: null })` would match unrelated rows (including other users') and
-  // pick a bogus "opposite" — failing the auth gate (spurious 404) or, if writable, mutating
-  // an unrelated row. Only the base tx needs clearing. See `updateTransferTransaction`.
-  if (prevData.transferId) {
-    // Cross-user safe fetch — see `updateTransferTransaction` for the rationale.
-    const notBaseTransaction = (
-      await Transactions.default.findAll({
-        where: { transferId: prevData.transferId },
-      })
-    ).find((item) => item.id !== newData.id);
-
-    if (notBaseTransaction) {
-      await assertTxWriteAccess({
-        userId: newData.userId,
-        tx: notBaseTransaction,
-        notFoundKey: 'transactions.oppositeTransactionNotFound',
-      });
-
-      await Transactions.updateTransactionById({
-        id: notBaseTransaction.id,
-        userId: notBaseTransaction.userId,
-        transferId: null,
-        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
-      });
-    }
-  }
-
-  // Return the refreshed row — callers hold a stale `baseTransaction` snapshot
-  // and need the cleared transferId/transferNature for the API response.
-  return Transactions.updateTransactionById({
-    id: baseTransaction.id,
-    userId: baseTransaction.userId,
-    transferId: null,
-    transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
-  });
-};
-
-const isUpdatingTransferTx = (payload: UpdateTransactionParams, prevData: Transactions.default) => {
-  // nature label only affects reporting; the bookkeeping path is identical for both transfer kinds.
-  const stillTransfer = payload.transferNature === undefined && isTwoLegTransfer(prevData.transferNature);
-
-  // Previously was transfer, now also transfer
-  const updatingTransfer = isTwoLegTransfer(payload.transferNature) && isTwoLegTransfer(prevData.transferNature);
-
-  return stillTransfer || updatingTransfer;
-};
-
-const isCreatingTransfer = (payload: UpdateTransactionParams, prevData: Transactions.default) => {
-  return (
-    isTwoLegTransfer(payload.transferNature) && prevData.transferNature === TRANSACTION_TRANSFER_NATURE.not_transfer
-  );
-};
-
-const isDiscardingTransfer = (payload: UpdateTransactionParams, prevData: Transactions.default) => {
-  return (
-    payload.transferNature !== undefined &&
-    !isTwoLegTransfer(payload.transferNature) &&
-    isTwoLegTransfer(prevData.transferNature)
-  );
 };
 
 /**
@@ -717,47 +266,7 @@ export const updateTransaction = withTransaction(
       // handled down in the code
       const baseTransaction = await makeBasicBaseTxUpdation(payload, prevData, ctx);
 
-      let updatedTransactions: [Transactions.default, Transactions.default?] = [baseTransaction];
-
-      const helperFunctionsArgs: HelperFunctionsArgs = [payload, prevData, baseTransaction];
-
-      if (isUpdatingTransferTx(payload, prevData)) {
-        // Handle the case when initially tx was "expense", became "transfer",
-        // but now user wants to unmark it from transfer and make "income"
-        if (payload.transactionType !== undefined && payload.transactionType !== prevData.transactionType) {
-          await unlinkOppositeTransaction(helperFunctionsArgs);
-        }
-
-        const { baseTx, oppositeTx } = await updateTransferTransaction(helperFunctionsArgs);
-
-        updatedTransactions = [baseTx, oppositeTx];
-      } else if (isCreatingTransfer(payload, prevData)) {
-        if (payload.destinationTransactionId) {
-          const result = await linkTransactions({
-            userId: payload.userId,
-            ids: [[updatedTransactions[0].id, payload.destinationTransactionId]],
-            ignoreBaseTxTypeValidation: true,
-          });
-          const [baseTx, oppositeTx] = result[0]!;
-
-          updatedTransactions = [baseTx, oppositeTx];
-        } else {
-          const { baseTx, oppositeTx } = await createOppositeTransaction([
-            // When updating existing tx we usually don't pass transactionType, so
-            // it will be `undefined`, that's why we derive it from prevData
-            {
-              ...payload,
-              time: payload.time ?? new Date(),
-              transactionType: payload.transactionType ?? prevData.transactionType,
-            },
-            baseTransaction,
-          ]);
-          updatedTransactions = [baseTx, oppositeTx];
-        }
-      } else if (isDiscardingTransfer(payload, prevData)) {
-        const unlinkedBaseTx = await unlinkOppositeTransaction(helperFunctionsArgs);
-        if (unlinkedBaseTx) updatedTransactions = [unlinkedBaseTx];
-      }
+      const updatedTransactions = await mutateTransferPair({ payload, prevData, baseTransaction });
 
       // Handle splits
       const isTransfer = isTwoLegTransfer(baseTransaction.transferNature) || isTwoLegTransfer(payload.transferNature);
@@ -793,32 +302,13 @@ export const updateTransaction = withTransaction(
         await deleteSplitsForTransaction({ transactionId: baseTransaction.id });
       }
 
-      // Handle tags
+      // Omitted keeps the associations; null and [] explicitly clear them.
       if (payload.tagIds !== undefined) {
-        if (payload.tagIds === null || payload.tagIds.length === 0) {
-          // Clear all tags
-          await baseTransaction.$set('tags', []);
-        } else {
-          // Validate that all tagIds belong to the current user
-          const userTags = await Tags.findAll({
-            where: { userId: payload.userId, id: payload.tagIds },
-            attributes: ['id'],
-          });
-
-          if (userTags.length !== payload.tagIds.length) {
-            throw new ValidationError({
-              message: t({ key: 'transactions.invalidTagIds' }),
-            });
-          }
-
-          // Set new tags
-          await baseTransaction.$set('tags', payload.tagIds);
-
-          if (payload.tagIds?.length) {
-            // Emit event for real-time reminders check (handled by event listener)
-            eventBus.emit(DOMAIN_EVENTS.TRANSACTIONS_TAGGED, { tagIds: payload.tagIds, userId: payload.userId });
-          }
-        }
+        await replaceExplicitTransactionTags({
+          transaction: baseTransaction,
+          userId: payload.userId,
+          tagIds: payload.tagIds ?? [],
+        });
       }
 
       await matchEditedTransactionToSubscriptions({

@@ -12,6 +12,8 @@ import type { TransactionAutomationModel } from '@bt/shared/types';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { type MaybeRefOrGetter, computed, toValue } from 'vue';
 
+import { invalidatePayeesScope } from './invalidate-payee-state';
+
 const listKey = VUE_QUERY_CACHE_KEYS.transactionAutomationsList;
 
 const invalidateAutomationsScope = ({ queryClient }: { queryClient: QueryClient }) =>
@@ -131,10 +133,7 @@ export const useApplyAutomationToHistory = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
       // set_payee/set_category writes move every payee stat the dropdowns order by.
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesList });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesLookup });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeesByAccount });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.payeeById });
+      invalidatePayeesScope(queryClient);
     },
   });
 };

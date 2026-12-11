@@ -6,8 +6,8 @@
         "titleConnect": "Hubungkan {provider}",
         "selectProviderHint": "Pilih penyedia data bank untuk terhubung",
         "betaBadge": "Beta",
-        "indonesiaNoticeTitle": "Integrasi untuk wilayah tertentu",
-        "indonesiaNotice": "Penyedia di bawah ini terutama mendukung bank luar negeri. Untuk BCA, BRI, Mandiri, BNI, Jago, DANA, dan GoPay, gunakan rekening manual serta impor transaksi jika formatnya didukung. Jangan masukkan kredensial internet banking ke layanan yang belum terverifikasi."
+        "indonesiaNoticeTitle": "Integrasi bank tidak tersedia",
+        "indonesiaNotice": "Tidak ada penyedia bank yang aktif. Gunakan rekening manual dan impor mutasi dalam format yang didukung. Jangan masukkan kredensial bank ke layanan pihak ketiga."
       },
       "providers": {
         "monobank": {

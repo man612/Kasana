@@ -10,7 +10,7 @@ export function parseOfxAmount({ value }: { value: string }): Money {
     throw new OfxParseError({ code: 'invalid-amount', key: 'ofxImport.errors.invalidAmount', params: { value } });
   }
   try {
-    return Money.fromDecimal(normalized);
+    return Money.fromDecimal(normalized.replace(/^\+/, ''));
   } catch {
     throw new OfxParseError({ code: 'invalid-amount', key: 'ofxImport.errors.invalidAmount', params: { value } });
   }

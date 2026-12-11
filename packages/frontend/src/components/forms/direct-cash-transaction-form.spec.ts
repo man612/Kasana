@@ -1,0 +1,326 @@
+import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
+import AccountSelectField from '@/components/fields/account-select-field.vue';
+import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
+import { PillTabs } from '@/components/lib/ui/pill-tabs';
+import {
+  ACCOUNT_CATEGORIES,
+  ACCOUNT_STATUSES,
+  ACCOUNT_TYPES,
+  NONEXISTENT_ID,
+  PAYMENT_TYPES,
+  PORTFOLIO_TYPE,
+  TRANSACTION_TRANSFER_NATURE,
+  TRANSACTION_TYPES,
+  type AccountModel,
+  type PortfolioModel,
+  type RecordId,
+  type TransactionModel,
+} from '@bt/shared/types';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { createI18n } from 'vue-i18n';
+
+import DirectCashTransactionForm from './direct-cash-transaction-form.vue';
+
+const mocks = vi.hoisted(() => ({
+  direct: vi.fn(),
+  deposit: vi.fn(),
+  withdrawal: vi.fn(),
+  link: vi.fn(),
+  format: vi.fn(),
+  notify: vi.fn(),
+  refetch: vi.fn(),
+}));
+const at = new Date('2026-01-01T12:00:00.000Z');
+const noLogo = { logoDomain: null, logoInitials: null, logoColor: null, logoIcon: null, logoImageId: null };
+const bank: AccountModel = {
+  ...noLogo,
+  id: '00000000-0000-4000-8000-000000000011' as RecordId,
+  name: 'Synthetic bank',
+  currencyCode: 'EUR',
+  userId: 1,
+  type: ACCOUNT_TYPES.system,
+  initialBalance: 0,
+  refInitialBalance: 0,
+  currentBalance: 0,
+  refCurrentBalance: 0,
+  creditLimit: 0,
+  refCreditLimit: 0,
+  accountCategory: ACCOUNT_CATEGORIES.general,
+  defaultPaymentType: null,
+  status: ACCOUNT_STATUSES.active,
+  excludeFromStats: false,
+};
+const txId = '00000000-0000-4000-8000-000000000091' as RecordId;
+const idr = { currencyCode: 'IDR', currency: { code: 'IDR' } };
+const usd = { currencyCode: 'USD', currency: { code: 'USD' } };
+const portfolio: PortfolioModel = {
+  ...noLogo,
+  id: '00000000-0000-4000-8000-000000000021',
+  name: 'Synthetic portfolio',
+  userId: 1,
+  portfolioType: PORTFOLIO_TYPE.investment,
+  description: null,
+  displayCurrencyCode: 'IDR',
+  isEnabled: true,
+  createdAt: at,
+  updatedAt: at,
+  deletedAt: null,
+};
+const amount = 1234.56;
+
+vi.mock('pinia', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('pinia')>()),
+  storeToRefs: (store: Record<string, unknown>) => store,
+}));
+vi.mock('@/stores/accounts', async () => {
+  const { ref } = await import('vue');
+  return {
+    useAccountsStore: () => ({
+      txTargetableSourceAccountsActiveFirst: ref([bank]),
+      accountsRecord: ref({ [bank.id]: bank }),
+      refetchAccounts: mocks.refetch,
+    }),
+  };
+});
+vi.mock('@/stores/currencies', async () => {
+  const { ref } = await import('vue');
+  return { useCurrenciesStore: () => ({ baseCurrency: ref(idr), currencies: ref([idr, usd]) }) };
+});
+vi.mock('@/composable', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composable')>()),
+  useFormatCurrency: () => ({ formatAmountByCurrencyCode: mocks.format }),
+}));
+vi.mock('@/composable/use-account-dropdown-prefs', () => ({
+  useAccountDropdownPrefs: () => ({ resolveDefaultAccount: () => null }),
+}));
+vi.mock('@/composable/data-queries/use-portfolio-currency-sorting', async () => {
+  const { ref } = await import('vue');
+  return {
+    usePortfolioCurrencySorting: () => ({
+      balancesByCurrency: ref(new Map([['USD', 100]])),
+      sortedCurrencies: ref([idr, usd]),
+      currencyLabel: (currency: typeof idr) => currency.currencyCode,
+    }),
+  };
+});
+vi.mock('@/composable/data-queries/portfolio-transfers', async () => {
+  const { ref } = await import('vue');
+  const mutation = (mutateAsync: typeof mocks.direct) => () => ({ mutateAsync, isPending: ref(false) });
+  return {
+    useCreateDirectCashTransaction: mutation(mocks.direct),
+    useAccountToPortfolioTransfer: mutation(mocks.deposit),
+    usePortfolioToAccountTransfer: mutation(mocks.withdrawal),
+    useLinkTransactionToPortfolio: mutation(mocks.link),
+  };
+});
+vi.mock('@/components/notification-center', () => ({
+  NotificationType: { success: 'success', error: 'error' },
+  useNotificationCenter: () => ({ addNotification: mocks.notify }),
+}));
+
+const cleanup: Array<() => void> = [];
+afterEach(() => cleanup.splice(0).forEach((dispose) => dispose()));
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const mutation of [mocks.direct, mocks.deposit, mocks.withdrawal, mocks.link]) {
+    mutation.mockResolvedValue(undefined);
+  }
+  mocks.format.mockImplementation((value: number, currency: string) => `${currency}:${value}`);
+});
+
+const mountForm = () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const wrapper = mount(DirectCashTransactionForm, {
+    attachTo: host,
+    props: { portfolioId: portfolio.id, portfolio },
+    global: {
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'en',
+          missingWarn: false,
+          fallbackWarn: false,
+          messages: {
+            en: {
+              forms: {
+                directCashTransaction: {
+                  linkedTransactionLabel: 'Linked account',
+                  confirmDialog: {
+                    title: 'Transfer preview',
+                    description: '{action}: {amount} from {from} to {to}',
+                    actionDeposit: 'Deposit',
+                    actionWithdrawal: 'Withdraw',
+                    cancelButton: 'Cancel preview',
+                    confirmButton: 'Confirm preview',
+                  },
+                },
+              },
+            },
+          },
+        }),
+      ],
+      // Stub input widgets, not the form, validation, i18n or alert dialog.
+      stubs: {
+        PillTabs: true,
+        AccountSelectField: true,
+        SelectField: true,
+        FormattedAmountField: true,
+        DateField: true,
+        TextareaField: true,
+        PickTransactionDialog: true,
+        TransactionRecord: true,
+        HintIcon: true,
+        Checkbox: true,
+        Separator: true,
+      },
+    },
+  });
+  cleanup.push(() => {
+    wrapper.unmount();
+    host.remove();
+  });
+  return wrapper;
+};
+
+type Wrapper = ReturnType<typeof mountForm>;
+const dialog = () => document.querySelector('[role="alertdialog"][data-state="open"]');
+const clickDialog = (label: string) => {
+  const button = Array.from(dialog()?.querySelectorAll('button') ?? []).find((b) => b.textContent?.trim() === label);
+  expect(button).toBeDefined();
+  button!.click();
+};
+const noMutations = () => {
+  for (const mutation of [mocks.direct, mocks.deposit, mocks.withdrawal, mocks.link])
+    expect(mutation).not.toHaveBeenCalled();
+};
+const setOperation = async (wrapper: Wrapper, operation: 'deposit' | 'withdrawal') => {
+  wrapper.findAllComponents(PillTabs)[0]!.vm.$emit('update:modelValue', operation);
+  await nextTick();
+};
+const setTransfer = async (wrapper: Wrapper) => {
+  wrapper.findAllComponents(PillTabs)[1]!.vm.$emit('update:modelValue', 'transfer');
+  await nextTick();
+};
+const submit = async (wrapper: Wrapper) => {
+  await wrapper.get('form').trigger('submit');
+  await flushPromises();
+};
+
+describe('direct cash transaction confirmation ownership', () => {
+  it.each([
+    { operation: 'deposit', linked: true, account: 'Synthetic bank', currency: 'USD' },
+    { operation: 'withdrawal', linked: true, account: 'Linked account', currency: 'USD' },
+    { operation: 'deposit', linked: false, account: 'Synthetic bank', currency: 'EUR' },
+    { operation: 'withdrawal', linked: false, account: 'Synthetic bank', currency: 'USD' },
+  ] as const)('$operation linked=$linked previews, cancels and confirms only the intended mutation', async (row) => {
+    const wrapper = mountForm();
+    await setOperation(wrapper, row.operation);
+    await setTransfer(wrapper);
+    if (row.linked) {
+      const picker = wrapper.getComponent(PickTransactionDialog);
+      const tx: TransactionModel = {
+        id: txId,
+        accountId: row.operation === 'deposit' ? bank.id : NONEXISTENT_ID,
+        amount,
+        currencyCode: 'USD',
+        refAmount: amount,
+        note: '',
+        externalUrl: null,
+        externalReference: null,
+        location: null,
+        time: at,
+        userId: 1,
+        creatorSnapshot: null,
+        transactionType: row.operation === 'deposit' ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+        paymentType: PAYMENT_TYPES.bankTransfer,
+        categoryId: NONEXISTENT_ID,
+        accountType: bank.type,
+        refCurrencyCode: 'USD',
+        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+        transferId: NONEXISTENT_ID,
+        originalId: '',
+        externalData: {},
+        commissionRate: 0,
+        refCommissionRate: 0,
+        cashbackAmount: 0,
+        originalAmount: null,
+        originalCurrencyCode: null,
+        refundLinked: false,
+        isPlanned: false,
+        createdAt: at,
+        updatedAt: at,
+      };
+      picker.vm.$emit('select', tx);
+      picker.vm.$emit('update:open', false);
+      picker.vm.$emit('closed');
+      await nextTick();
+    } else {
+      wrapper.getComponent(AccountSelectField).vm.$emit('update:modelValue', bank);
+      await nextTick();
+      if (row.operation === 'withdrawal') {
+        wrapper.getComponent({ name: 'SelectField' }).vm.$emit('update:modelValue', usd);
+        await nextTick();
+      }
+      wrapper.getComponent(FormattedAmountField).vm.$emit('update:modelValue', amount);
+      await nextTick();
+    }
+    await submit(wrapper);
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    noMutations();
+    expect(mocks.format).toHaveBeenLastCalledWith(amount, row.currency);
+    const from = row.operation === 'deposit' ? row.account : portfolio.name;
+    const to = row.operation === 'deposit' ? portfolio.name : row.account;
+    const action = row.operation === 'deposit' ? 'Deposit' : 'Withdraw';
+    expect(dialog()?.textContent).toContain(`${action}: ${row.currency}:${amount} from ${from} to ${to}`);
+    clickDialog('Cancel preview');
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    noMutations();
+    expect(wrapper.emitted('success')).toBeUndefined();
+    await submit(wrapper);
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    clickDialog('Confirm preview');
+    await flushPromises();
+    const expected = row.linked ? mocks.link : row.operation === 'deposit' ? mocks.deposit : mocks.withdrawal;
+    expect(expected).toHaveBeenCalledTimes(1);
+    if (row.linked) {
+      expect(expected).toHaveBeenCalledWith({ transactionId: txId, portfolioId: portfolio.id, affectsCash: true });
+    } else {
+      expect(expected).toHaveBeenCalledWith({
+        portfolioId: portfolio.id,
+        accountId: bank.id,
+        amount: String(amount),
+        date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        description: undefined,
+        ...(row.operation === 'withdrawal' ? { currencyCode: 'USD' } : {}),
+      });
+    }
+    for (const mutation of [mocks.direct, mocks.deposit, mocks.withdrawal, mocks.link]) {
+      if (mutation !== expected) expect(mutation).not.toHaveBeenCalled();
+    }
+    expect(wrapper.emitted('success')).toHaveLength(1);
+  });
+
+  it.each(['deposit', 'withdrawal'] as const)('direct %s bypasses transfer confirmation', async (operation) => {
+    const wrapper = mountForm();
+    await setOperation(wrapper, operation);
+    wrapper.getComponent(FormattedAmountField).vm.$emit('update:modelValue', amount);
+    await nextTick();
+    await submit(wrapper);
+    expect(dialog()).toBeNull();
+    expect(mocks.format).not.toHaveBeenCalled();
+    expect(mocks.direct).toHaveBeenCalledExactlyOnceWith({
+      portfolioId: portfolio.id,
+      type: operation,
+      amount: String(amount),
+      currencyCode: 'IDR',
+      date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      description: undefined,
+      isAdjustment: false,
+    });
+    for (const mutation of [mocks.deposit, mocks.withdrawal, mocks.link]) expect(mutation).not.toHaveBeenCalled();
+    expect(wrapper.emitted('success')).toHaveLength(1);
+  });
+});

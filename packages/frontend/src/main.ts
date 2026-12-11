@@ -64,7 +64,7 @@ const start = async () => {
     console.warn('Could not initialize error tracking:', error);
   });
 
-  void initPostHog();
+  void initPostHog({ router });
   trackPageviews({ router });
 
   app.use(store);

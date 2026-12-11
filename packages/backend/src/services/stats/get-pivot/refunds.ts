@@ -1,7 +1,7 @@
 import { TRANSACTION_TYPES } from '@bt/shared/types';
-import RefundTransactions from '@models/refund-transactions.model';
 import Tags from '@models/tags.model';
 import { findTransactions } from '@models/transactions-query';
+import { findRefundLinksForCountedTransactions } from '@services/tx-refunds/find-refund-links-for-counted-transactions';
 import { refundShareRefAmount } from '@services/tx-refunds/refund-share';
 import { Op } from 'sequelize';
 
@@ -39,16 +39,9 @@ export const resolveWholeTxRefunds = async ({
   needTags: boolean;
   side: TRANSACTION_TYPES;
 }): Promise<WholeTxRefund[]> => {
-  const txIdsWithRefunds = transactions.filter((tx) => tx.refundLinked).map((tx) => tx.id);
-  if (txIdsWithRefunds.length === 0) return [];
-  const inScopeTxIds = new Set(transactions.map((tx) => tx.id));
-
-  const refunds = await RefundTransactions.findAll({
-    where: {
-      [Op.or]: [{ refundTxId: { [Op.in]: txIdsWithRefunds } }, { originalTxId: { [Op.in]: txIdsWithRefunds } }],
-    },
-  });
+  const refunds = await findRefundLinksForCountedTransactions(transactions);
   if (refunds.length === 0) return [];
+  const inScopeTxIds = new Set(transactions.map((tx) => tx.id));
 
   const neededTxIds = new Set<string>();
   for (const refund of refunds) {

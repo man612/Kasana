@@ -5,7 +5,7 @@
  * New code should use `parseDecimalAmount`, which rejects ambiguous tokens. This one always
  * guesses: a lone comma is read as the decimal point, so `1,234` returns 123 cents.
  */
-export function parseAmount(amountStr: string): number | null {
+export function parseAmount(amountStr: string, { repeatedGrouping = false } = {}): number | null {
   if (!amountStr) return null;
 
   // Banks export U+2212 minus, en/em dashes, and other hyphen look-alikes as the sign
@@ -36,7 +36,15 @@ export function parseAmount(amountStr: string): number | null {
   const lastComma = cleanStr.lastIndexOf(',');
   const lastPeriod = cleanStr.lastIndexOf('.');
 
-  if (lastComma > lastPeriod) {
+  const commaCount = cleanStr.split(',').length - 1;
+  const periodCount = cleanStr.split('.').length - 1;
+  if (repeatedGrouping && ((commaCount > 1 && periodCount === 0) || (periodCount > 1 && commaCount === 0))) {
+    // Repeated identical marks can only group thousands; never parse a malformed prefix.
+    const separator = commaCount > 1 ? ',' : '.';
+    const [first, ...groups] = cleanStr.split(separator);
+    if (!first || !/^\d{1,3}$/.test(first) || !groups.every((group) => /^\d{3}$/.test(group))) return null;
+    cleanStr = first + groups.join('');
+  } else if (lastComma > lastPeriod) {
     // European format: 1.234,56 -> 1234.56
     cleanStr = cleanStr.replace(/\./g, '').replace(',', '.');
   } else {

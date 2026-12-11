@@ -1,7 +1,23 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { id } from 'date-fns/locale';
 
 import { apiPatch, completeOnboarding, createAccount, createAuthenticatedApiContext } from '../../helpers/api-client';
 import { buildTestCredentials } from '../../helpers/test-setup';
+
+// Browser timezone is Asia/Jakarta; use UTC getters on a +07:00 shifted
+// instant so the independent expected label does not depend on runner TZ.
+const wib = (timestamp: number) => new Date(timestamp + 7 * 60 * 60 * 1000);
+const twoDigits = (value: number) => String(value).padStart(2, '0');
+const wibTime = (timestamp: number) => {
+  const date = wib(timestamp);
+  return [date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()].map(twoDigits).join(':');
+};
+const monthName = (date: Date, width: 'wide' | 'abbreviated') =>
+  id.localize.month(date.getUTCMonth() as Parameters<typeof id.localize.month>[0], { width });
+const wibLabel = (timestamp: number) => {
+  const date = wib(timestamp);
+  return `${date.getUTCDate()} ${monthName(date, 'abbreviated')} ${date.getUTCFullYear()} · ${wibTime(timestamp)} WIB`;
+};
 
 test.describe('Lajur. transaction sheet and calendar on mobile', () => {
   test.use({ viewport: { width: 320, height: 568 }, timezoneId: 'Asia/Jakarta', isMobile: true, hasTouch: true });
@@ -138,4 +154,229 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
     await date.getByTestId('date-dialog-save').tap();
     await expect(dateTrigger).toContainText('17:45:00');
   });
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`returns keyboard focus after cancelling and confirming discard at 320px (${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/dashboard');
+
+      const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
+      await add.focus();
+      await page.keyboard.press('Enter');
+
+      const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
+      const note = sheet.getByRole('textbox', { name: 'Catatan', exact: true });
+      const close = sheet.getByRole('button', { name: 'Batal', exact: true });
+      const discard = page.getByRole('alertdialog', { name: 'Tutup tanpa menyimpan?' });
+      const keepEditing = discard.getByRole('button', { name: 'Batal', exact: true });
+      const confirm = discard.getByRole('button', { name: 'Buang', exact: true });
+
+      await note.fill('Draft transaksi P003F');
+      await close.focus();
+      await page.keyboard.press('Enter');
+      await expect(keepEditing).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(keepEditing).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(discard).toBeHidden();
+      await expect(close).toBeFocused();
+      await expect(note).toHaveValue('Draft transaksi P003F');
+      await page.keyboard.press('Tab');
+      await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      await expect(close).not.toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(close).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(keepEditing).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(confirm).toBeFocused();
+      await page.keyboard.press('Enter');
+
+      await expect(discard).toBeHidden();
+      await expect(sheet).toBeHidden();
+      await expect(add).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(note).toHaveValue('');
+    });
+
+    test(`keeps nested calendar focus, Escape and draft state at 320px (${reducedMotion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      // Keep the real browser clock: Vue's event invokers compare Date.now()
+      // against attachment timestamps, so a global fixed Date can drop a tap.
+      await page.goto('/dashboard');
+      const add = page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first();
+      await add.tap();
+      const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
+      const dateTrigger = sheet.getByTestId('date-field-calendar-trigger');
+      await expect(dateTrigger).toBeVisible();
+
+      // Independently match the complete WIB label against the actual browser
+      // instant (the visible clock ticks every second). Require forward progress,
+      // not just a matching day or a string that changed for an unknown reason.
+      const readLiveSecond = async () => {
+        const sample = await dateTrigger.evaluate((el) => ({
+          text: el.textContent?.trim(),
+          now: Math.floor(Date.now() / 1000),
+        }));
+        return [sample.now, sample.now - 1, sample.now - 2].find(
+          (second) => wibLabel(second * 1000) === sample.text,
+        ) ?? -1;
+      };
+      let firstLiveSecond = -1;
+      await expect.poll(async () => {
+        firstLiveSecond = await readLiveSecond();
+        return firstLiveSecond;
+      }).toBeGreaterThan(0);
+      await expect.poll(readLiveSecond).toBeGreaterThan(firstLiveSecond);
+
+      // Commit a real past date through the calendar, not by overriding Date
+      // or poking Vue state. The day changes; the dialog preserves its opening
+      // HH:mm:ss. Bound the independent expected timestamp by the actual tap.
+      const beforeOpen = await page.evaluate(() => Date.now());
+      await dateTrigger.tap();
+      const date = page.getByTestId('transaction-date-dialog');
+      const monthTrigger = date.getByTestId('calendar-month-trigger');
+      const dateSave = date.getByTestId('date-dialog-save');
+      await expect(date).toBeVisible();
+      const afterOpen = await page.evaluate(() => Date.now());
+      await expect(dateSave).toBeDisabled();
+      const openingSeconds = Array.from(
+        { length: Math.floor(afterOpen / 1000) - Math.floor(beforeOpen / 1000) + 1 },
+        (_, index) => (Math.floor(beforeOpen / 1000) + index) * 1000,
+      );
+      const openingMinute = await date.getByTestId('date-dialog-time-input').innerText();
+      const openingInstants = openingSeconds.filter((instant) => wibTime(instant).slice(0, 5) === openingMinute);
+      expect(openingInstants.length).toBeGreaterThan(0);
+      const openingDay = wib(openingInstants[0]!);
+      const pastDay = new Date(Date.UTC(openingDay.getUTCFullYear(), openingDay.getUTCMonth() - 1, 15));
+      await expect(monthTrigger).toContainText(`${monthName(openingDay, 'wide')} ${openingDay.getUTCFullYear()}`);
+      await date.getByTestId('calendar-month-header').getByRole('button').first().tap();
+      const pastMonth = `${monthName(pastDay, 'wide')} ${pastDay.getUTCFullYear()}`;
+      await expect(monthTrigger).toContainText(pastMonth);
+      // v-calendar 3.1.2 renders a full date id and in-month marker per day.
+      const dayId = pastDay.toISOString().slice(0, 10);
+      await date.locator(`.vc-day.id-${dayId}.in-month .vc-day-content`).tap();
+      await expect(dateSave).toBeEnabled();
+      await expect(date.getByTestId('date-dialog-time-input')).toHaveText(openingMinute);
+      await dateSave.tap();
+      await expect(date).toBeHidden();
+
+      const expectedExplicitLabels = openingInstants.map((instant) => {
+        const opening = wib(instant);
+        return wibLabel(
+          pastDay.getTime() + opening.getUTCHours() * 3600000 +
+          opening.getUTCMinutes() * 60000 + opening.getUTCSeconds() * 1000 - 7 * 3600000,
+        );
+      });
+      // All allowed labels represent the same selected historical date and
+      // minute; seconds are bounded by the opening tap, never ignored.
+      await expect.poll(async () => expectedExplicitLabels.includes(await dateTrigger.innerText())).toBe(true);
+      const originalDate = await dateTrigger.innerText();
+      const note = sheet.getByRole('textbox', { name: 'Catatan', exact: true });
+      await note.fill('Draft kalender B011');
+
+      // Exercise the nested overlay on the explicit, dirty draft. The date
+      // must not return to the live default or commit the abandoned month.
+      await dateTrigger.tap();
+      await expect(date).toBeVisible();
+      await expect(monthTrigger).toContainText(pastMonth);
+      await expect(dateSave).toBeDisabled();
+      const originalMonth = await monthTrigger.getAttribute('aria-label');
+      expect(originalMonth).toBeTruthy();
+      await monthTrigger.tap();
+      const picker = page.getByTestId('calendar-month-picker');
+      const cancel = picker.getByRole('button', { name: 'Batal', exact: true });
+      const save = picker.getByRole('button', { name: 'Simpan', exact: true });
+      await expect(picker).toBeVisible();
+      await expect(picker.locator('[data-calendar-picker-title]')).toBeFocused();
+      await expect(save).toBeDisabled();
+
+      // The last enabled action is Cancel; the disabled Save cannot capture Tab.
+      // Check actual wrap in both directions, not just the focus of the first input.
+      await cancel.focus();
+      await page.keyboard.press('Tab');
+      await expect
+        .poll(() => picker.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      await expect(cancel).not.toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(cancel).toBeFocused();
+
+      await expect
+        .poll(() =>
+          picker.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            const footer = [...el.querySelectorAll('button')].at(-1)!.getBoundingClientRect();
+            return (
+              rect.left >= -1 && rect.right <= window.innerWidth + 1 &&
+              rect.top >= -1 && rect.bottom <= window.innerHeight + 1 &&
+              footer.right <= window.innerWidth + 1 && footer.bottom <= window.innerHeight + 1 &&
+              el.scrollWidth <= el.clientWidth + 1
+            );
+          }),
+        )
+        .toBe(true);
+
+      if (reducedMotion === 'reduce') {
+        // Check the effective CSS on the real mounted overlays and selection indicator.
+        // Global motion-core allows 0.01ms for transition/animation completion events.
+        const motion = await picker.evaluate((el) => {
+          const elements = [
+            el,
+            document.querySelector('[data-testid="transaction-date-dialog"]')!,
+            el.querySelector('.calendar-picker-indicator')!,
+          ];
+          const milliseconds = (value: string) =>
+            value.split(',').map((duration) => {
+              const time = duration.trim();
+              return parseFloat(time) * (time.endsWith('ms') ? 1 : 1000);
+            });
+          return {
+            reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            bounded: elements.every((element) => {
+              const style = getComputedStyle(element);
+              return [...milliseconds(style.animationDuration), ...milliseconds(style.transitionDuration)].every(
+                (duration) => duration <= 0.02,
+              );
+            }),
+          };
+        });
+        expect(motion).toEqual({ reduced: true, bounded: true });
+      }
+
+      // An unsaved month choice must not change the date dialog or the draft.
+      const alternative = picker
+        .getByTestId('calendar-month-grid')
+        .locator('button[aria-pressed="false"]:not([disabled])')
+        .first();
+      await alternative.tap();
+      await expect(save).toBeEnabled();
+      await page.keyboard.press('Escape');
+      await expect(picker).toBeHidden();
+      await expect(date).toBeVisible();
+      await expect(monthTrigger).toBeFocused();
+      await expect(monthTrigger).toHaveAttribute('aria-label', originalMonth!);
+      await expect(date.getByTestId('date-dialog-save')).toBeDisabled();
+
+      // Reopening the child resets its abandoned month choice.
+      await monthTrigger.tap();
+      await expect(save).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(picker).toBeHidden();
+      await expect(monthTrigger).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(date).toBeHidden();
+      await expect(sheet).toBeVisible();
+      await expect(dateTrigger).toBeFocused();
+      await expect(dateTrigger).toHaveText(originalDate);
+      await expect(note).toHaveValue('Draft kalender B011');
+      await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    });
+  }
 });

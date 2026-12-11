@@ -4,9 +4,10 @@ import { t } from '@i18n/index';
 import { ValidationError } from '@js/errors';
 import PortfolioTransfers from '@models/investments/portfolio-transfers.model';
 import Transactions from '@models/transactions.model';
-import * as UsersCurrencies from '@models/users-currencies.model';
 import VentureEventLinks from '@models/venture/venture-event-links.model';
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
+
+import { getUserBaseCurrencyCode } from './get-user-base-currency-code';
 
 /**
  * Shared helpers for linking an existing Transaction to a tracked entity
@@ -117,17 +118,7 @@ export async function assertNotAlreadyLinked({
   }
 }
 
-/**
- * Resolves the user's current base currency code. Throws when the user
- * hasn't completed onboarding (no default UsersCurrencies row).
- */
-export async function getUserBaseCurrencyCode({ userId }: { userId: number }): Promise<string> {
-  const result = await UsersCurrencies.getCurrency({ userId, isDefaultCurrency: true });
-  if (!result) {
-    throw new ValidationError({ message: t({ key: 'currencies.cannotFindForRefAmount' }) });
-  }
-  return result.currency.code;
-}
+export { getUserBaseCurrencyCode };
 
 /**
  * Recomputes ref-currency stamps for an existing transaction at the tx's

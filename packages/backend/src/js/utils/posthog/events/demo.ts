@@ -1,4 +1,4 @@
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 /**
  * Tracks demo provisioning duration. `durationMs` spans user creation through

@@ -5,6 +5,7 @@ import { ERROR_CODES } from '@js/errors';
 import Transactions from '@models/transactions.model';
 import { EXTERNAL_ACCOUNT_RESTRICTED_UPDATION_FIELDS } from '@services/transactions/update-transaction';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 describe('Update transaction controller', () => {
   it('should reject negative amount', async () => {
@@ -86,6 +87,64 @@ describe('Update transaction controller', () => {
     expect(baseTx.amount).toStrictEqual(createdTransaction.amount);
     expect(baseTx.refAmount).toEqualRefValue(Number(createdTransaction.amount) * currencyRate!.rate);
   });
+  it.each([TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income])(
+    'moves a standalone %s into the reference currency without restating amount',
+    async (transactionType) => {
+      const destination = await helpers.createAccount({ raw: true });
+      const { account: source } = await helpers.createAccountWithNewCurrency({ currency: 'UAH' });
+      const [created] = await helpers.createTransaction({
+        payload: helpers.buildTransactionPayload({
+          accountId: source.id,
+          amount: 100,
+          transactionType,
+        }),
+        raw: true,
+      });
+      expect(created.currencyCode).toBe('UAH');
+      expect(created.refAmount).not.toBe(100);
+      const snapshot = async () => ({
+        row: await helpers.getTransactionById({ id: created.id, raw: true }),
+        sourceBalance: Number((await helpers.getAccount({ id: source.id, raw: true })).currentBalance),
+        destinationBalance: Number((await helpers.getAccount({ id: destination.id, raw: true })).currentBalance),
+      });
+      const before = await snapshot();
+
+      // Split validation runs after the base write: failure must roll back
+      // the currency, reference amount, note and both account balances.
+      const denied = await helpers.updateTransaction({
+        id: created.id,
+        payload: {
+          accountId: destination.id,
+          note: 'Invalid combined move',
+          splits: [{ categoryId: global.DEFAULT_CATEGORY_ID, amount: 101 }],
+        },
+      });
+      expect(denied.statusCode).toBe(ERROR_CODES.ValidationError);
+      expect(await snapshot()).toEqual(before);
+
+      const [updated] = await helpers.updateTransaction({
+        id: created.id,
+        payload: { accountId: destination.id, note: 'Valid combined move' },
+        raw: true,
+      });
+      const after = await snapshot();
+      const expected = {
+        id: created.id,
+        accountId: destination.id,
+        currencyCode: global.BASE_CURRENCY.code,
+        amount: 100,
+        refAmount: 100,
+        transactionType,
+        note: 'Valid combined move',
+      };
+      expect(updated).toMatchObject(expected);
+      expect(after.row).toMatchObject(expected);
+      const delta = transactionType === TRANSACTION_TYPES.expense ? -100 : 100;
+      expect(after.sourceBalance).toBe(before.sourceBalance - delta);
+      expect(after.destinationBalance).toBe(before.destinationBalance + delta);
+    },
+  );
+
   it('should create transfer tx for ref + non-ref tx, and change destination non-ref account to another non-ref account', async () => {
     const baseAccount = await helpers.createAccount({ raw: true });
     const { account: accountUAH } = await helpers.createAccountWithNewCurrency({
@@ -366,8 +425,7 @@ describe('Update transaction controller', () => {
 
   describe('updates external transactions to transfer and vice versa', () => {
     it('updates external expense and income transactions to transfer and back', async () => {
-      await helpers.monobank.pair();
-      const { transactions } = await helpers.monobank.mockTransactions();
+      const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
 
       for (const transactionType of [TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income]) {
         const externalTransaction = transactions.find((item) => item.transactionType === transactionType);
@@ -460,8 +518,7 @@ describe('Update transaction controller', () => {
     }, 30000);
 
     it('updates external expense and income to transfer_out_wallet without transactionType', async () => {
-      await helpers.monobank.pair();
-      const { transactions } = await helpers.monobank.mockTransactions();
+      const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
 
       for (const transactionType of [TRANSACTION_TYPES.expense, TRANSACTION_TYPES.income]) {
         const externalTransaction = transactions.find((item) => item.transactionType === transactionType);
@@ -494,8 +551,7 @@ describe('Update transaction controller', () => {
     });
 
     it('throws error when trying to make invalid actions', async () => {
-      await helpers.monobank.pair();
-      const { transactions } = await helpers.monobank.mockTransactions();
+      const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
 
       const incomeTransaction = transactions.find((item) => item.transactionType === TRANSACTION_TYPES.income);
       const expenseTransaction = transactions.find((item) => item.transactionType === TRANSACTION_TYPES.expense);
@@ -536,7 +592,7 @@ describe('Update transaction controller', () => {
       (await helpers.getTransactionById({ id, raw: true }))?.accountId;
 
     it('rejects converting a transaction into a transfer whose destination is a bank-linked account', async () => {
-      const { account: bankAccount } = await helpers.lunchflow.mockTransactions();
+      const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
       const manualAccount = await helpers.createAccount({ raw: true });
       const [tx] = await helpers.createTransaction({
         payload: helpers.buildTransactionPayload({ accountId: manualAccount.id, amount: 10 }),
@@ -561,7 +617,7 @@ describe('Update transaction controller', () => {
     });
 
     it('rejects changing a transfer destination to a bank-linked account', async () => {
-      const { account: bankAccount } = await helpers.lunchflow.mockTransactions();
+      const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
       const [accountA, accountB] = await Promise.all([
         helpers.createAccount({ raw: true }),
         helpers.createAccount({ raw: true }),
@@ -586,7 +642,7 @@ describe('Update transaction controller', () => {
     });
 
     it('rejects moving a linked bank transaction off its account through the manual leg', async () => {
-      const { account: bankAccount, transactions } = await helpers.lunchflow.mockTransactions();
+      const { account: bankAccount, transactions } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
       const bankTx = transactions.find((tx) => tx.accountId === bankAccount.id)!;
       expect(bankTx).toBeDefined();
       const [accountA, accountC] = await Promise.all([
@@ -1250,6 +1306,76 @@ describe('Update transaction controller', () => {
 
       expect(result.statusCode).toBe(ERROR_CODES.NotFoundError);
     });
+
+    it('preserves a locked payee and both account balances when a combined edit names a foreign payee', async () => {
+      const ownerPayee = await helpers.createPayee({
+        payload: helpers.buildPayeePayload({ name: 'Owned payee before edit' }),
+        raw: true,
+      });
+      const nextPayee = await helpers.createPayee({
+        payload: helpers.buildPayeePayload({ name: 'Owned payee after edit' }),
+        raw: true,
+      });
+      const source = await helpers.createAccount({ raw: true });
+      const destination = await helpers.createAccount({ raw: true });
+      const [tx] = await helpers.createTransaction({
+        payload: helpers.buildTransactionPayload({
+          accountId: source.id,
+          amount: 100,
+          transactionType: TRANSACTION_TYPES.expense,
+        }),
+        raw: true,
+      });
+      const assigned = await helpers.updateTransaction({ id: tx.id, payload: { payeeId: ownerPayee.id } });
+      expect(assigned.statusCode).toBe(200);
+
+      const snapshot = async () => ({
+        row: await helpers.getTransactionById({ id: tx.id, raw: true }),
+        sourceBalance: (await helpers.getAccount({ id: source.id, raw: true })).currentBalance,
+        destinationBalance: (await helpers.getAccount({ id: destination.id, raw: true })).currentBalance,
+      });
+      const before = await snapshot();
+      expect(before.row).toMatchObject({
+        payeeId: ownerPayee.id,
+        payeeLocked: true,
+        amount: 100,
+        accountId: source.id,
+      });
+
+      const foreign = await helpers.provisionSecondUserWithBaseCurrency();
+      const foreignPayee = await helpers.asUser({
+        cookies: foreign.cookies,
+        fn: () =>
+          helpers.createPayee({
+            payload: helpers.buildPayeePayload({ name: 'Unrelated payee' }),
+            raw: true,
+          }),
+      });
+      expect(foreignPayee.id).not.toBe(ownerPayee.id);
+
+      const edit = { accountId: destination.id, amount: 125, note: 'Move and edit transaction' };
+      const denied = await helpers.updateTransaction({
+        id: tx.id,
+        payload: { ...edit, payeeId: foreignPayee.id, payeeLocked: false },
+      });
+      expect(denied.statusCode).toBe(ERROR_CODES.NotFoundError);
+      expect(await snapshot()).toEqual(before);
+
+      const accepted = await helpers.updateTransaction({
+        id: tx.id,
+        payload: { ...edit, payeeId: nextPayee.id },
+      });
+      expect(accepted.statusCode).toBe(200);
+      const after = await snapshot();
+      expect(after.row).toMatchObject({
+        id: tx.id,
+        ...edit,
+        payeeId: nextPayee.id,
+        payeeLocked: true,
+      });
+      expect(Number(after.sourceBalance)).toBe(Number(before.sourceBalance) + 100);
+      expect(Number(after.destinationBalance)).toBe(Number(before.destinationBalance) - 125);
+    });
   });
 
   describe('editing a two-leg transfer keeps one expense and one income leg', () => {
@@ -1316,9 +1442,9 @@ describe('Update transaction controller', () => {
     });
 
     it('bank-connected income leg: a no-op save from the edit dialog does not flip the expense leg to income', async () => {
-      await helpers.monobank.pair();
-      const { account: monobankAccount, transactions } = await helpers.monobank.mockTransactions({
-        transactions: [{ amount: 1840000 }],
+      const { account: monobankAccount, transactions } = await seedSyntheticExternalLedger({
+        currencyCode: 'UAH',
+        entries: [{ amount: '18400', transactionType: TRANSACTION_TYPES.income }],
       });
       const externalIncome = transactions.find(
         (tx) => tx.accountId === monobankAccount.id && tx.transactionType === TRANSACTION_TYPES.income,

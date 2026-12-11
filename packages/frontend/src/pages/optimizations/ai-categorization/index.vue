@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import OptimizationHelp from '../components/optimization-help.vue';
-import { Button } from '@/components/lib/ui/button';
+import OptimizationPageHeader from '../components/optimization-page-header.vue';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/lib/ui/tabs';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { ROUTES_NAMES } from '@/routes';
-import { ArrowLeftIcon } from '@lucide/vue';
-import { useElementSize } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import { useOptimizationTabLayout } from '../use-optimization-tab-layout';
 import CategorizeTab from './components/categorize-tab.vue';
 import HistoryTab from './components/history-tab.vue';
 
@@ -39,18 +35,7 @@ const closeRun = () => {
   router.replace({ query: { ...route.query, run: undefined } });
 };
 
-// An inactive TabsContent stays in the DOM carrying only the `hidden` attribute,
-// and `display: flex` would beat it — an empty pane would then steal half the
-// column's height from the active one.
-const tabContentClass = ({ tab }: { tab: string }) =>
-  activeTab.value === tab ? 'mt-3 flex min-h-0 flex-1 flex-col' : undefined;
-
-// Narrow-layout flag comes from the page container: the sidebar eats ~300px, so
-// viewport width flips this at the wrong moment.
-const MOBILE_MODE_MAX_WIDTH_PX = 672;
-const pageRef = ref<HTMLElement | null>(null);
-const { width: pageWidth } = useElementSize(pageRef);
-const isMobileMode = computed(() => pageWidth.value > 0 && pageWidth.value < MOBILE_MODE_MAX_WIDTH_PX);
+const { pageRef, isMobileMode, tabContentClass } = useOptimizationTabLayout({ activeTab });
 </script>
 
 <template>
@@ -61,20 +46,7 @@ const isMobileMode = computed(() => pageWidth.value > 0 && pageWidth.value < MOB
     ref="pageRef"
     class="flex h-[calc(100dvh-var(--header-height))] min-h-0 flex-col gap-3 overflow-hidden p-4 max-md:h-[calc(100dvh-var(--header-height)-var(--bottom-navbar-height))] md:p-6"
   >
-    <div class="flex min-h-9 shrink-0 items-center gap-2">
-      <DesktopOnlyTooltip :content="$t('optimizations.backToOptimizations')">
-        <Button variant="ghost" size="icon-sm" class="text-muted-foreground -ml-1 shrink-0" as-child>
-          <RouterLink :to="{ name: ROUTES_NAMES.optimizations }" :aria-label="$t('optimizations.backToOptimizations')">
-            <ArrowLeftIcon class="size-4" />
-          </RouterLink>
-        </Button>
-      </DesktopOnlyTooltip>
-
-      <h1 class="min-w-0 flex-1 text-lg leading-tight font-semibold tracking-tight">
-        {{ $t('optimizations.aiCategorization.title') }}
-      </h1>
-      <OptimizationHelp feature="aiCategorization" />
-    </div>
+    <OptimizationPageHeader :title="$t('optimizations.aiCategorization.title')" feature="aiCategorization" />
 
     <Tabs :model-value="activeTab" class="flex min-h-0 flex-1 flex-col" @update:model-value="onTabChange">
       <TabsList variant="underline" class="shrink-0">

@@ -16,7 +16,7 @@ This index separates maintained instructions from historical evidence. The produ
 | Identity and artwork | [Branding](BRANDING.md), [repository presentation](GITHUB-PRESENTATION.md) |
 | Maintenance and retired tooling | [Repository hygiene](REPOSITORY-HYGIENE.md) |
 | Current maintenance execution (start here before maintenance work) | [Canonical operational roadmap](MAINTENANCE-PRIORITIES.md), [exit register and evidence](MAINTENANCE-EXIT-REGISTER.md) |
-| UI maintenance and design-system preparation | [Frontend reachability audit](FRONTEND-MAINTENANCE-AUDIT.md), [design-system readiness inventory](DESIGN-SYSTEM-READINESS.md) |
+| UI maintenance and design-system preparation | [Frontend reachability audit](FRONTEND-MAINTENANCE-AUDIT.md), [large UI module dispositions](LARGE-UI-MODULE-DISPOSITIONS.md), [design-system readiness inventory](DESIGN-SYSTEM-READINESS.md) |
 | Final cleanup | [Supported locales and development hygiene](FINAL-REPOSITORY-CLEANUP.md) |
 | Financial test maintenance | [Vehicle depreciation reference tests](VEHICLE-DEPRECIATION-REFERENCE-TESTS.md) |
 | CI performance | [CI latency optimization](CI-LATENCY-OPTIMIZATION.md) |

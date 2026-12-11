@@ -7,6 +7,8 @@ import { countTransactions } from '@models/transactions-query';
 import { deleteAccountById } from '@services/accounts.service';
 import { withTransaction } from '@services/common/with-transaction';
 
+import { lockLoanAccountRow } from './project-loan-overpay';
+
 interface DeleteLoanParams {
   userId: number;
   accountId: string;
@@ -16,6 +18,14 @@ const deleteLoanImpl = async ({ userId, accountId }: DeleteLoanParams) => {
   // Existence + ownership guard; 404 if the loan isn't this user's.
   await findOrThrowNotFound({
     query: LoanDetails.findOne({ where: { accountId, userId }, attributes: ['id'] }),
+    message: t({ key: 'loans.loanNotFound' }),
+  });
+
+  // Serialize the payment blocker and account deletion against writes that add or move
+  // a payment leg. Waiting on DELETE alone is too late: its count may have missed a
+  // payment that was still uncommitted when this request started.
+  await findOrThrowNotFound({
+    query: lockLoanAccountRow({ loanAccountId: accountId, userId }),
     message: t({ key: 'loans.loanNotFound' }),
   });
 

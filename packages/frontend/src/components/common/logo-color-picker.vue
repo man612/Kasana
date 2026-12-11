@@ -63,7 +63,7 @@ function handleCustomColor(event: Event) {
       <label
         :class="
           cn(
-            'border-border relative flex size-7 cursor-pointer items-center justify-center rounded-full border',
+            'border-border relative flex size-7 cursor-pointer items-center justify-center rounded-full border focus-within:outline-ring focus-within:outline-2 focus-within:outline-offset-2',
             isCustomColor && 'ring-primary ring-offset-background ring-2 ring-offset-2',
           )
         "

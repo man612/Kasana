@@ -4,9 +4,8 @@ import {
   ShareInvitationEmailOutcome,
   ShareInvitationModel,
 } from '@bt/shared/types';
-import { ConflictError, NotFoundError } from '@js/errors';
+import { ConflictError } from '@js/errors';
 import { logger } from '@js/utils/logger';
-import ShareInvitations from '@models/share-invitations.model';
 import Users from '@models/users.model';
 import { withTransaction } from '@services/common/with-transaction';
 import { resolveResourceName } from '@services/sharing/auth/can-user-access-resource.service';
@@ -14,6 +13,7 @@ import { resolveResourceName } from '@services/sharing/auth/can-user-access-reso
 import { notifyInvitationReceived, notifyInvitationSendFailed } from '../share-notifications';
 import { FALLBACK_OWNER_DISPLAY_NAME } from '../share-user-snapshot';
 import { generateInvitationToken } from './generate-invitation-token';
+import { requireOwnedInvitation } from './require-owned-invitation';
 import { sendInvitationEmail } from './share-invitation-email';
 
 /**
@@ -77,16 +77,7 @@ const pruneToWindow = (timestamps: string[], windowMs: number, now: number): str
 const resendInvitationImpl = async (params: ResendInvitationParams): Promise<ResendInvitationImplResult> => {
   const { invitationId, ownerUserId } = params;
 
-  const invitation = await ShareInvitations.findByPk(invitationId);
-  if (!invitation) {
-    throw new NotFoundError({ message: 'Invitation not found' });
-  }
-
-  // Owner-mismatch returns 404 (not 403) — never confirm existence to a non-owner. This
-  // matches the recipient-side identity-binding pattern on the accept/decline endpoints.
-  if (invitation.ownerUserId !== ownerUserId) {
-    throw new NotFoundError({ message: 'Invitation not found' });
-  }
+  const invitation = await requireOwnedInvitation({ invitationId, ownerUserId });
 
   if (!RESEND_ELIGIBLE_STATUSES.includes(invitation.status as (typeof RESEND_ELIGIBLE_STATUSES)[number])) {
     throw new ConflictError({

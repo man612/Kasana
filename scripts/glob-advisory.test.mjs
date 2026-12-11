@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
+const requireBackend = createRequire(new URL('../packages/backend/package.json', import.meta.url));
 const root = fileURLToPath(new URL('../', import.meta.url));
 const lock = JSON.parse(readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
 const globEntries = Object.entries(lock.packages).filter(
@@ -87,7 +88,7 @@ test('explicit model registration and in-memory XLSX roundtrip do not invoke ins
     }
     calls.length = 0;
 
-    const { Model, Sequelize, Table } = require('sequelize-typescript');
+    const { Model, Sequelize, Table } = requireBackend('sequelize-typescript');
     class Fixture extends Model {}
     Table({ tableName: 'glob_advisory_fixture' })(Fixture);
     const sequelize = new Sequelize({
@@ -105,7 +106,7 @@ test('explicit model registration and in-memory XLSX roundtrip do not invoke ins
       await sequelize.close();
     }
 
-    const ExcelJS = require('exceljs');
+    const ExcelJS = requireBackend('exceljs');
     const chunks = [];
     const stream = new PassThrough();
     stream.on('data', (chunk) => chunks.push(chunk));

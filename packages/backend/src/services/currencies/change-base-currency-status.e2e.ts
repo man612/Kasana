@@ -2,23 +2,68 @@ import { API_ERROR_CODES, TRANSACTION_TYPES } from '@bt/shared/types';
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import Transactions from '@models/transactions.model';
-import { redisClient } from '@root/redis-client';
-import { REDIS_KEYS, SyncStatus } from '@services/bank-data-providers/sync/sync-status-tracker';
+import { csvImportQueue, csvImportWorker } from '@services/import-export/csv-import/csv-import-queue';
 import * as helpers from '@tests/helpers';
+import { Job, Queue, Worker } from 'bullmq';
+import { randomUUID } from 'node:crypto';
 
-// Mark one of the user's accounts as actively syncing so the worker's drain never
-// clears — used to deterministically fail the job on drain timeout.
-const holdAccountSyncing = async ({ accountId }: { accountId: string }) => {
-  await redisClient.set(
-    REDIS_KEYS.accountSyncStatus(accountId),
-    JSON.stringify({
-      accountId,
-      status: SyncStatus.SYNCING,
-      startedAt: new Date().toISOString(),
-      completedAt: null,
-      error: null,
-    }),
-  );
+// Hold a real active BullMQ job in the retained, Jest-namespaced CSV queue.
+// A controlled test worker owns the fixture, not the production import processor:
+// it performs no financial writes and resolves only when the test releases it.
+const withActiveImportWriter = async ({
+  userId,
+  fn,
+}: {
+  userId: number;
+  fn: (releaseWriter: () => Promise<void>) => Promise<void>;
+}) => {
+  await csvImportWorker.pause();
+  const redisConnection = { host: process.env.APPLICATION_REDIS_HOST, maxRetriesPerRequest: null };
+  const queue = new Queue<{ userId: number }>(csvImportQueue.name, { connection: redisConnection });
+  const jobId = `drain-fixture-${randomUUID()}`;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let job: Job<{ userId: number }> | undefined;
+  let worker: Worker<{ userId: number }> | undefined;
+  try {
+    // Never let this controlled worker consume any unrelated fixture.
+    expect(await queue.getJobs(['active', 'waiting', 'delayed', 'paused', 'prioritized'])).toHaveLength(0);
+    job = await queue.add('drain-fixture', { userId }, { jobId, attempts: 1 });
+    worker = new Worker<{ userId: number }>(
+      queue.name,
+      async (activeJob) => {
+        if (activeJob.id !== jobId) throw new Error('Unexpected job in isolated drain fixture');
+        await held;
+      },
+      { connection: redisConnection },
+    );
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline && (await job.getState()) !== 'active') {
+      await helpers.sleep(25);
+    }
+    expect(await job.getState()).toBe('active');
+    expect((await csvImportQueue.getJobs(['active'])).map((activeJob) => activeJob.id)).toContain(jobId);
+
+    await fn(async () => {
+      release();
+      await worker!.close();
+      expect(await job!.getState()).toBe('completed');
+    });
+  } finally {
+    release();
+    try {
+      await worker?.close();
+      await job?.remove();
+    } finally {
+      try {
+        await queue.close();
+      } finally {
+        csvImportWorker.resume();
+      }
+    }
+  }
 };
 
 /**
@@ -28,14 +73,18 @@ const holdAccountSyncing = async ({ accountId }: { accountId: string }) => {
  * double-enqueue 423 and a deterministic failure.
  */
 describe('Base-currency change status endpoint', () => {
+  let seededBaseCode: string;
+  const readBaseCode = async () =>
+    (await helpers.getUserCurrencies()).find((currency) => currency.isDefaultCurrency)?.currency.code;
+
   beforeEach(async () => {
-    // Pin base to GBP (matching the sibling suites — the seed carries GBP/EUR→USD
-    // historical rates), then connect EUR (the account currency) and USD (the target).
-    await helpers.makeRequest({
-      method: 'post',
-      url: '/user/currencies/base',
-      payload: { currencyCode: 'GBP' },
-    });
+    // Onboarding already assigned the test owner's base. The initial-base route
+    // rejects reassignment (and non-IDR beta selection); do not ignore that error.
+    // Snapshot the real seeded base, require that it matches the test harness,
+    // and make sure the requested USD conversion is a genuine change.
+    seededBaseCode = global.BASE_CURRENCY.code;
+    expect(await readBaseCode()).toBe(seededBaseCode);
+    expect(seededBaseCode).not.toBe('USD');
     await helpers.addUserCurrencies({
       currencyCodes: ['EUR', 'USD'],
       raw: true,
@@ -89,7 +138,7 @@ describe('Base-currency change status endpoint', () => {
     expect(updatedTx!.refAmount.toNumber()).not.toEqual(originalRefAmount);
   });
 
-  it('holds the job non-terminal while an account syncs, then completes once the sync clears', async () => {
+  it('holds the job non-terminal while an import writer is active, then completes when it clears', async () => {
     const account = await helpers.createAccount({
       payload: helpers.buildAccountPayload({
         currencyCode: 'EUR',
@@ -107,30 +156,28 @@ describe('Base-currency change status endpoint', () => {
       raw: true,
     });
 
-    // A syncing account keeps the worker's drain looping — the job cannot reach
-    // its recalc while this holds.
-    await holdAccountSyncing({ accountId: account.id });
+    const owner = await helpers.getUserInfo({ raw: true });
+    await withActiveImportWriter({
+      userId: owner.id,
+      fn: async (releaseWriter) => {
+        const enqueue = await helpers.changeBaseCurrency({ newCurrencyCode: 'USD' });
+        expect(enqueue.statusCode).toEqual(202);
 
-    const enqueue = await helpers.changeBaseCurrency({
-      newCurrencyCode: 'USD',
+        for (let i = 0; i < 3; i++) {
+          await helpers.sleep(150);
+          const status = await helpers.getBaseCurrencyChangeStatus({ raw: true });
+          expect(['queued', 'running']).toContain(status.state);
+        }
+        expect(await readBaseCode()).toBe(seededBaseCode);
+
+        await releaseWriter();
+        const settled = await helpers.waitForBaseCurrencyChangeSettled();
+        helpers.expectBaseCurrencyChangeCompleted(settled);
+        expect(settled.result.transactionsUpdated).toBeGreaterThan(0);
+        expect(settled.jobId).toEqual(enqueue.body.response.jobId);
+        expect(await readBaseCode()).toBe('USD');
+      },
     });
-    expect(enqueue.statusCode).toEqual(202);
-
-    // While the sync is held, the job stays non-terminal. Poll a short window
-    // (well inside the 3s test drain timeout) to prove it never completes early.
-    for (let i = 0; i < 3; i++) {
-      await helpers.sleep(150);
-      const status = await helpers.getBaseCurrencyChangeStatus({ raw: true });
-      expect(['queued', 'running']).toContain(status.state);
-    }
-
-    // Clearing the sync lets the next drain poll pass; the job then completes.
-    await redisClient.del(REDIS_KEYS.accountSyncStatus(account.id));
-
-    const settled = await helpers.waitForBaseCurrencyChangeSettled();
-    helpers.expectBaseCurrencyChangeCompleted(settled);
-    expect(settled.result.transactionsUpdated).toBeGreaterThan(0);
-    expect(settled.jobId).toEqual(enqueue.body.response.jobId);
   });
 
   it('rejects a second enqueue while a change is already in progress', async () => {
@@ -151,25 +198,55 @@ describe('Base-currency change status endpoint', () => {
     helpers.expectBaseCurrencyChangeCompleted(settled);
   });
 
-  it('reports failed with an error message when a sync blocks the drain past its timeout', async () => {
-    // A bank account left SYNCING blocks the worker's drain; the job fails on
-    // timeout without mutating anything, and the lock is released in `finally`.
-    const account = await helpers.createAccount({ raw: true });
-    await holdAccountSyncing({ accountId: account.id });
+  it('reports failed without mutating ledger values when an import writer blocks the drain past its timeout', async () => {
+    const owner = await helpers.getUserInfo({ raw: true });
+    const account = await helpers.createAccount({
+      payload: helpers.buildAccountPayload({ currencyCode: 'EUR', initialBalance: 10000 }),
+      raw: true,
+    });
+    const [tx] = await helpers.createTransaction({
+      payload: helpers.buildTransactionPayload({
+        accountId: account.id,
+        amount: 5000,
+        transactionType: TRANSACTION_TYPES.expense,
+        time: new Date('2024-01-15').toISOString(),
+      }),
+      raw: true,
+    });
+    const before = await helpers.getAccount({ id: account.id, raw: true });
+    const beforeRow = (await Transactions.findByPk(tx.id))!;
+    expect(beforeRow.refCurrencyCode).toBe(seededBaseCode);
+    await withActiveImportWriter({
+      userId: owner.id,
+      fn: async () => {
+        const status = await helpers.changeBaseCurrencyAndWait({ newCurrencyCode: 'USD' });
+        helpers.expectBaseCurrencyChangeFailed(status);
+        expect(status.error).toBeTruthy();
+        const after = await helpers.getAccount({ id: account.id, raw: true });
+        const afterRow = (await Transactions.findByPk(tx.id))!;
+        expect(after.currentBalance).toBe(before.currentBalance);
+        expect(after.refCurrentBalance).toBe(before.refCurrentBalance);
+        expect(afterRow.amount.toCents()).toBe(beforeRow.amount.toCents());
+        expect(afterRow.refAmount.toCents()).toBe(beforeRow.refAmount.toCents());
+        expect(afterRow.refCurrencyCode).toBe(beforeRow.refCurrencyCode);
+        expect(await readBaseCode()).toBe(seededBaseCode);
+      },
+    });
 
-    try {
-      const status = await helpers.changeBaseCurrencyAndWait({
-        newCurrencyCode: 'USD',
-      });
-      helpers.expectBaseCurrencyChangeFailed(status);
-      expect(status.error).toBeTruthy();
-    } finally {
-      await redisClient.del(REDIS_KEYS.accountSyncStatus(account.id));
-    }
-
-    // The lock was released on failure, so a subsequent enqueue isn't rejected.
     const retry = await helpers.changeBaseCurrency({ newCurrencyCode: 'USD' });
     expect(retry.statusCode).toEqual(202);
-    await helpers.waitForBaseCurrencyChangeSettled();
-  });
+    helpers.expectBaseCurrencyChangeCompleted(await helpers.waitForBaseCurrencyChangeSettled());
+  }, 30000);
+
+  it('does not wait for a different owner’s active import writer', async () => {
+    const foreign = await helpers.provisionSecondUserWithBaseCurrency();
+    const foreignApp = await helpers.findAppUserByEmail({ email: foreign.email });
+    await withActiveImportWriter({
+      userId: foreignApp.id,
+      fn: async () => {
+        const status = await helpers.changeBaseCurrencyAndWait({ newCurrencyCode: 'USD' });
+        helpers.expectBaseCurrencyChangeCompleted(status);
+      },
+    });
+  }, 30000);
 });

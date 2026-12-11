@@ -1,5 +1,4 @@
 import { VENTURE_EVENT_TYPE } from '@bt/shared/types/venture';
-import { Money } from '@common/types/money';
 import { ValidationError } from '@js/errors';
 import VentureEventLinks from '@models/venture/venture-event-links.model';
 import VentureEvents from '@models/venture/venture-events.model';
@@ -8,6 +7,7 @@ import { withTransaction } from '@services/common/with-transaction';
 import { syncDealFromEvents } from '../deals/sync-deal-from-events.service';
 import { findVentureDealOrThrow, findVentureEventOrThrow } from '../helpers';
 import { findInitialInvestment } from './event-helpers';
+import { toEventWriteValues } from './event-write-values';
 import { prepareEventValues } from './prepare-event-values';
 
 interface UpdateVentureEventParams {
@@ -106,15 +106,7 @@ const updateVentureEventImpl = async (params: UpdateVentureEventParams) => {
 
   await event.update({
     eventDate: nextEventDate,
-    grossAmount: prepared.grossAmount !== null ? Money.fromDecimal(prepared.grossAmount) : null,
-    gpCarryAmount: prepared.gpCarryAmount !== null ? Money.fromDecimal(prepared.gpCarryAmount) : null,
-    lpNetAmount: prepared.lpNetAmount !== null ? Money.fromDecimal(prepared.lpNetAmount) : null,
-    refAmount: prepared.refAmount !== null ? Money.fromDecimal(prepared.refAmount) : null,
-    navAfter: prepared.navAfter !== null ? Money.fromDecimal(prepared.navAfter) : null,
-    quantityPct: prepared.quantityPct,
-    lpNetAmountOverridden: prepared.lpNetAmountOverridden,
-    gpCarryOverridden: prepared.gpCarryOverridden,
-    principalReturnedThisEvent: prepared.principalReturnedThisEvent,
+    ...toEventWriteValues(prepared),
     notes: nextNotes,
     metaData: { ...event.metaData, ...prepared.metaDataExtras },
   });

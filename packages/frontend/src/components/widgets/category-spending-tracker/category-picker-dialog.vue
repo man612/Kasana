@@ -1,9 +1,13 @@
 <script lang="ts" setup>
-import type { FormattedCategory } from '@/common/types';
 import CategoryCircle from '@/components/common/category-circle.vue';
+import {
+  type FlatCategoryRow,
+  filterCategoriesByName,
+  flattenCategoryTree,
+  sortInternalLast,
+} from '@/components/common/combobox-categories.helpers';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { useCategoriesStore } from '@/stores/categories/categories';
-import { CATEGORY_TYPES } from '@bt/shared/types';
 import { SearchIcon, XIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, nextTick, ref, watch } from 'vue';
@@ -32,56 +36,9 @@ watch(open, (isOpen) => {
   }
 });
 
-interface FlatCategory extends FormattedCategory {
-  depth: number;
-  rootParentId: string;
-  rootParentName: string;
-}
-
-const flattenCategories = ({
-  categories,
-  depth = 0,
-  rootParent,
-}: {
-  categories: FormattedCategory[];
-  depth?: number;
-  rootParent?: { id: string; name: string };
-}): FlatCategory[] => {
-  const result: FlatCategory[] = [];
-
-  for (const category of categories) {
-    const currentRoot = rootParent ?? { id: category.id, name: category.name };
-
-    result.push({
-      ...category,
-      depth,
-      rootParentId: currentRoot.id,
-      rootParentName: currentRoot.name,
-    });
-
-    if (category.subCategories?.length > 0) {
-      result.push(
-        ...flattenCategories({
-          categories: category.subCategories,
-          depth: depth + 1,
-          rootParent: currentRoot,
-        }),
-      );
-    }
-  }
-
-  return result;
-};
-
-const allFlatCategories = computed(() => {
-  const sorted = [...formattedCategories.value].sort((a, b) => {
-    if (a.type === CATEGORY_TYPES.internal && b.type !== CATEGORY_TYPES.internal) return 1;
-    if (a.type !== CATEGORY_TYPES.internal && b.type === CATEGORY_TYPES.internal) return -1;
-    return 0;
-  });
-
-  return flattenCategories({ categories: sorted });
-});
+const allFlatCategories = computed(() =>
+  flattenCategoryTree({ categories: sortInternalLast({ roots: formattedCategories.value }) }),
+);
 
 const isSearching = computed(() => searchQuery.value.length > 0);
 
@@ -90,11 +47,10 @@ const disabledSet = computed(() => new Set(props.disabledCategoryIds));
 const filteredItems = computed(() => {
   if (!searchQuery.value) return allFlatCategories.value;
 
-  const query = searchQuery.value.toLowerCase();
-  return allFlatCategories.value.filter((category) => category.name.toLowerCase().includes(query));
+  return filterCategoriesByName({ categories: allFlatCategories.value, query: searchQuery.value });
 });
 
-const shouldShowSeparator = ({ item, index }: { item: FlatCategory; index: number }): boolean => {
+const shouldShowSeparator = ({ item, index }: { item: FlatCategoryRow; index: number }): boolean => {
   if (!isSearching.value) return false;
   if (index === 0) return true;
   return filteredItems.value[index - 1]!.rootParentId !== item.rootParentId;

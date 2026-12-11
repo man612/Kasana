@@ -24,14 +24,16 @@ ARG SENTRY_PROJECT=
 COPY package*.json ./
 COPY post-install.sh ./
 COPY scripts/check-provider-runtime.cjs ./scripts/
-COPY patches ./patches
+COPY patches/*.patch ./patches/
 RUN chmod +x ./post-install.sh
 
 # Copy package files for workspaces
 COPY packages/frontend/package*.json ./packages/frontend/
 
 # Install dependencies
-RUN npm ci
+RUN --mount=type=bind,source=patches/dev-jest-packages,target=/app/patches/dev-jest-packages,readonly \
+    --mount=type=bind,source=packages/backend/vendor-public,target=/app/packages/backend/vendor-public,readonly \
+    npm ci --cache /tmp/lajur-npm-cache && rm -rf /tmp/lajur-npm-cache
 
 # Materialize a minimal .env.production from build args. vite.config.js does
 # loadEnv from /app, so it picks these up at build time. Only VITE_* values

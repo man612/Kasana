@@ -2,9 +2,7 @@ import {
   ACCOUNT_CATEGORIES,
   type Cents,
   MAX_NET_WORTH_HISTORY_BUCKETS,
-  type NetWorthHistoryDegraded,
   type NetWorthHistoryGranularity,
-  type NetWorthHistoryUnpricedSecurity,
   asCents,
 } from '@bt/shared/types';
 import { t } from '@i18n/index';
@@ -21,6 +19,7 @@ import { generatePeriodBuckets } from '@services/stats/utils';
 import { format } from 'date-fns';
 import { Op } from 'sequelize';
 
+import { buildValuationDegraded } from '../build-valuation-degraded';
 import { buildDenseDateRange } from '../get-net-worth-drivers/date-range';
 import { assembleNetWorthPoint } from './assemble-point';
 import { calculatePortfolioValueByDate } from './portfolio-value';
@@ -139,27 +138,6 @@ const readAssetValue = <T extends number>({
   throw new UnexpectedError({
     message: `Net-worth history: ${label} value map is missing a snapshot day.`,
   });
-};
-
-/**
- * Assemble the `degraded` payload from the portfolio valuation's two independent
- * data-quality failures, or `undefined` when neither fired. The wire contract
- * forbids an empty object: a truthiness check on `degraded` alone decides whether
- * the client renders a warning, so each inner field is set only when non-empty and
- * the whole object is dropped when both are.
- */
-const buildDegraded = ({
-  unpricedSecurities,
-  fxFallbackCurrencies,
-}: {
-  unpricedSecurities: NetWorthHistoryUnpricedSecurity[];
-  fxFallbackCurrencies: string[];
-}): NetWorthHistoryDegraded | undefined => {
-  const degraded: NetWorthHistoryDegraded = {};
-  if (unpricedSecurities.length > 0) degraded.unpricedSecurities = unpricedSecurities;
-  if (fxFallbackCurrencies.length > 0) degraded.fxFallbackCurrencies = fxFallbackCurrencies;
-
-  return degraded.unpricedSecurities || degraded.fxFallbackCurrencies ? degraded : undefined;
 };
 
 /**
@@ -347,7 +325,7 @@ export const getNetWorthHistory = async ({
 
   return {
     points,
-    degraded: buildDegraded({
+    degraded: buildValuationDegraded({
       unpricedSecurities: portfolioValuation.unpricedSecurities,
       fxFallbackCurrencies: portfolioValuation.fxFallbackCurrencies,
     }),

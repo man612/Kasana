@@ -92,16 +92,24 @@
         <svg
           v-if="miniTrend"
           viewBox="0 0 300 48"
-          class="text-primary-text h-16 w-full touch-pan-y"
+          class="text-primary-text focus-visible:ring-ring h-16 w-full touch-pan-y focus-visible:ring-2 focus-visible:outline-none"
           preserveAspectRatio="none"
-          role="img"
-          :aria-label="$t('dashboard.widgets.balanceTrend.title')"
+          role="slider"
+          :aria-label="`${$t('dashboard.widgets.balanceTrend.title')}, ${metricLabel}`"
+          :aria-valuemin="1"
+          :aria-valuemax="chartData.length"
+          :aria-valuenow="miniPointIndex + 1"
+          :aria-valuetext="miniPointReadout"
+          tabindex="0"
+          @focus="focusMini"
+          @blur="hidePoint()"
+          @keydown="handleMiniKey"
           @pointerenter="inspectMini"
           @pointerdown="inspectMini"
           @pointermove="inspectMini"
-          @pointerup="finishTooltipPointer"
-          @pointercancel="hidePoint()"
-          @pointerleave="leaveChart"
+          @pointerup="finishMiniPointer"
+          @pointercancel="cancelMiniPointer"
+          @pointerleave="leaveMini"
         >
           <!-- The unpainted parts of the SVG must accept pointer input too. -->
           <rect width="300" height="48" fill="transparent" pointer-events="all" aria-hidden="true" />
@@ -146,7 +154,9 @@
             :class="showDetails ? 'z-(--z-chart-in-dialog)' : 'z-(--z-chart-floating)'"
             :style="{ translate: `${tooltip.x}px ${tooltip.y}px` }"
           >
-            <ChartTooltip>
+            <!-- Own the compact readout's ARIA inside the portal. Modal focus isolation may
+                 independently set and remove aria-hidden on the body-level portal root. -->
+            <ChartTooltip data-testid="balance-trend-tooltip-content" :aria-hidden="showDetails ? undefined : 'true'">
               <ChartTooltipHeader>{{ tooltip.date }}</ChartTooltipHeader>
 
               <ChartTooltipRow v-for="row in tooltipComponentRows" :key="row.key" :label="row.label">
@@ -396,9 +406,11 @@ import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
 import { compareBalancePeriods } from './compare-balance-periods';
+import { buildBalanceTrendHeadline } from './balance-trend-headline';
 import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
 import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
-import { loadCombinedBalanceTrendData } from '@/services/stats';
+import { useBalanceTrendHistory } from './use-balance-trend-history';
+import { getMiniKeyboardIndex, useBalanceTrendInteraction } from './use-balance-trend-interaction';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { useUserStore } from '@/stores/user';
@@ -406,26 +418,17 @@ import { SORT_DIRECTIONS } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
 import * as d3 from 'd3';
-import { differenceInDays, endOfDay, format, min, startOfDay, subDays } from 'date-fns';
+import { endOfDay, format, min, startOfDay } from 'date-fns';
 import { ChartLineIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
-import {
-  computed,
-  inject,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  reactive,
-  ref,
-  useId,
-  watch,
-} from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
 
-import { generateDateSteps, getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
+import { getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
+import { layoutBalanceTrendAxes } from './balance-trend-axis-layout';
 import {
   buildBalanceTrendSeries,
   buildMiniTrend,
@@ -456,8 +459,6 @@ const props = defineProps<{
 const { t, locale } = useI18n();
 const { format: formatDate } = useDateLocale();
 const CHART_WINDOW_POINTS = 31;
-const SPIKE_TAP_MOVE_LIMIT = 10;
-const TOUCH_TOOLTIP_LINGER_MS = 320;
 
 type BalanceTypeOption = { value: BalanceTypeValue; label: string };
 
@@ -553,81 +554,17 @@ const { updateTooltipPosition } = useChartTooltipPosition({
   strategy: 'fixed',
 });
 
-// We store actual and prev period separately, so when new data is loading, we
-// can still show the old period, to avoid UI flickering
-const actualDataPeriod = ref(props.selectedPeriod);
-const prevDataPeriod = ref(props.selectedPeriod);
-// Include both from and to in query key to ensure cache invalidation when period changes
-const periodQueryKey = computed(() => `${props.selectedPeriod.from.getTime()}-${props.selectedPeriod.to.getTime()}`);
-
-// For data fetching, cap the 'to' date at today - we can't have balance history
-// for future dates. The chart x-axis end is controlled separately by `chartXAxisEnd`.
-const fetchPeriod = computed(() => ({
-  from: props.selectedPeriod.from,
-  to: min([props.selectedPeriod.to, new Date()]),
-}));
-
 const {
-  data: balanceHistory,
-  isFetching: isBalanceHistoryFetching,
-  isError: balanceHistoryError,
-  refetch: refetchBalanceHistory,
-} = useQuery({
-  queryKey: [...VUE_QUERY_CACHE_KEYS.widgetBalanceTrend, periodQueryKey],
-  queryFn: () => loadCombinedBalanceTrendData(fetchPeriod.value),
-  staleTime: Infinity,
-  placeholderData: (prevData) => prevData,
-});
-
-// Fetch the previous period's balance to compare against
-// The previous period has the same duration and ends right before the current period starts
-const prevPeriod = computed(() => {
-  const durationInDays = differenceInDays(props.selectedPeriod.to, props.selectedPeriod.from) + 1;
-  const prevTo = subDays(props.selectedPeriod.from, 1); // Day before current period starts
-  const prevFrom = subDays(props.selectedPeriod.from, durationInDays);
-
-  return {
-    from: prevFrom,
-    to: min([prevTo, new Date()]),
-  };
-});
-
-const { data: prevPeriodBalance, isFetching: isPrevPeriodBalanceFetching } = useQuery({
-  queryKey: [...VUE_QUERY_CACHE_KEYS.widgetBalanceTrendPrev, periodQueryKey],
-  queryFn: () => loadCombinedBalanceTrendData(prevPeriod.value),
-  staleTime: Infinity,
-  placeholderData: (prevData) => prevData,
-});
-
-const isWidgetDataFetching = computed(() => isBalanceHistoryFetching.value || isPrevPeriodBalanceFetching.value);
-// Only show full loading state on initial load (when we have no data to display)
-const isInitialLoading = computed(() => isWidgetDataFetching.value && !balanceHistory.value);
-
-// On each "selectedPeriod" change we immediately set it as "actualDataPeriod"
-// but if "isWidgetDataFetching" is also triggered, means we started loading new
-// data, then we need to actually reassing "actualDataPeriod" to be as "prevDataPeriod",
-// so there won't be any data flickering. Once data is fully loaded, we assign
-// actual values to both of them
-watch(
-  () => props.selectedPeriod,
-  (value) => {
-    actualDataPeriod.value = value;
-  },
-);
-watch(
+  actualDataPeriod,
+  periodQueryKey,
+  balanceHistory,
+  balanceHistoryError,
+  refetchBalanceHistory,
+  prevPeriodBalance,
   isWidgetDataFetching,
-  (value) => {
-    if (value) {
-      actualDataPeriod.value = prevDataPeriod.value;
-    } else {
-      actualDataPeriod.value = props.selectedPeriod;
-      prevDataPeriod.value = props.selectedPeriod;
-    }
-  },
-  { immediate: true },
-);
-
-const isDataEmpty = computed(() => !balanceHistory.value?.length);
+  isInitialLoading,
+  isDataEmpty,
+} = useBalanceTrendHistory(() => props.selectedPeriod);
 
 // True when the user has any venture activity reflected in the loaded series.
 // Gates the venture tooltip row and the venture option in the balance-type
@@ -801,11 +738,22 @@ const periodLabel = computed(() => {
 });
 
 const chartData = computed(() =>
-  buildBalanceTrendSeries({ history: balanceHistory.value, balanceType: selectedBalanceType.value.value, getEffectiveTotal }),
+  buildBalanceTrendSeries({
+    history: balanceHistory.value,
+    balanceType: selectedBalanceType.value.value,
+    getEffectiveTotal,
+  }),
 );
 const pointIndices = computed(() => new Map(chartData.value.map(({ date }, index) => [date, index])));
 const nearestPointIndex = d3.bisector<ChartPoint, number>(({ date }) => date).center;
 const miniTrend = computed(() => buildMiniTrend(chartData.value));
+const miniPointIndex = computed(
+  () => pointIndices.value.get(inspectedDate.value ?? NaN) ?? Math.max(0, chartData.value.length - 1),
+);
+const miniPointReadout = computed(() => {
+  const point = chartData.value[miniPointIndex.value];
+  return point ? `${formatDate(point.date, 'PP')}, ${formatBaseCurrency(point.value)}` : undefined;
+});
 const summaryStats = computed(() => summarizeBalanceTrend(chartData.value));
 const chartWindowStart = ref<number | null>(null);
 const lastChartWindowStart = computed(() => Math.max(0, chartData.value.length - CHART_WINDOW_POINTS));
@@ -840,57 +788,33 @@ const resetChartWindow = () => {
   chartWindowStart.value = null;
 };
 
-let chartPointer: { id: number; x: number; y: number } | null = null;
-let ignoreChartClick = false;
-let chartTooltipTimer: ReturnType<typeof setTimeout> | undefined;
+let miniKeyboardInspection = false;
 let pointSelectedFromTable = false;
 let clearChartHover = () => {};
 let showChartHover: ((point: ChartPoint) => DOMPoint | null) | undefined;
 
-const stopTooltipTimer = () => {
-  clearTimeout(chartTooltipTimer);
-  chartTooltipTimer = undefined;
-};
+const {
+  stopTooltipTimer,
+  cancelHover,
+  finishTooltipPointer,
+  leaveChart,
+  rememberChartPointer,
+  finishChartPointer,
+  cancelChartPointer,
+  queuePointInspection,
+  protectChartPan,
+  scheduleChartRender,
+} = useBalanceTrendInteraction({ hidePoint, render: () => renderChart() });
 
 function hidePoint({ preserveSelection = false }: { preserveSelection?: boolean } = {}) {
   stopTooltipTimer();
-  cancelAnimationFrame(chartHoverFrame);
+  cancelHover();
+  miniKeyboardInspection = false;
   tooltip.visible = false;
   if (preserveSelection && pointSelectedFromTable) return;
   pointSelectedFromTable = false;
   clearChartHover();
 }
-
-const finishTooltipPointer = (event: PointerEvent) => {
-  if (!event.isPrimary || event.pointerType === 'mouse') return;
-  stopTooltipTimer();
-  chartTooltipTimer = setTimeout(() => hidePoint(), TOUCH_TOOLTIP_LINGER_MS);
-};
-
-const leaveChart = (event: PointerEvent) => {
-  if (event.pointerType === 'mouse') {
-    hidePoint({ preserveSelection: true });
-  } else if (chartTooltipTimer === undefined) {
-    finishTooltipPointer(event);
-  }
-};
-
-const rememberChartPointer = (event: PointerEvent) => {
-  if (!event.isPrimary || event.button !== 0) return;
-  chartPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
-  ignoreChartClick = false;
-};
-const finishChartPointer = (event: PointerEvent) => {
-  if (chartPointer?.id !== event.pointerId) return;
-  finishTooltipPointer(event);
-  // A drag may start on an enlarged spike hit target. Only taps and clicks open it.
-  ignoreChartClick = Math.hypot(event.clientX - chartPointer.x, event.clientY - chartPointer.y) >= SPIKE_TAP_MOVE_LIMIT;
-  chartPointer = null;
-};
-const cancelChartPointer = () => {
-  chartPointer = null;
-  hidePoint();
-};
 
 const inspectPoint = ({ point, anchor }: { point: ChartPoint; anchor: { clientX: number; clientY: number } }) => {
   if (tooltip.visible && inspectedDate.value === point.date) return;
@@ -920,17 +844,61 @@ const inspectPoint = ({ point, anchor }: { point: ChartPoint; anchor: { clientX:
   });
 };
 
-const queuePointInspection = ({ event, inspect }: { event: PointerEvent; inspect: () => void }) => {
-  if (!event.isPrimary || (event.pointerType !== 'mouse' && !(event.buttons & 1))) return;
+const inspectMiniWithKeyboard = ({ host, index }: { host: SVGSVGElement; index: number }) => {
+  const point = chartData.value[index];
+  const trend = miniTrend.value;
+  const matrix = host.getScreenCTM();
+  if (!point || !trend || !matrix || showDetails.value) return;
+  // Keyboard input supersedes any queued pointer frame or touch linger.
   stopTooltipTimer();
-  cancelAnimationFrame(chartHoverFrame);
-  chartHoverFrame = requestAnimationFrame(inspect);
+  cancelHover();
+  miniKeyboardInspection = true;
+  const anchor = new DOMPoint(trend.x(point.date), trend.y(point.value)).matrixTransform(matrix);
+  inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
+};
+
+const focusMini = (event: FocusEvent) => {
+  const host = event.currentTarget;
+  if (host instanceof SVGSVGElement && host.matches(':focus-visible')) {
+    inspectMiniWithKeyboard({ host, index: miniPointIndex.value });
+  }
+};
+
+const handleMiniKey = (event: KeyboardEvent) => {
+  const host = event.currentTarget;
+  if (!(host instanceof SVGSVGElement) || showDetails.value) return;
+  if (event.key === 'Escape') {
+    if (!tooltip.visible) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hidePoint();
+    return;
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const index = getMiniKeyboardIndex({
+    key: event.key,
+    index: miniPointIndex.value,
+    pointCount: chartData.value.length,
+  });
+  if (index === undefined) return;
+  event.preventDefault();
+  inspectMiniWithKeyboard({ host, index });
+};
+
+const finishMiniPointer = (event: PointerEvent) => {
+  if (!miniKeyboardInspection) finishTooltipPointer(event);
+};
+const cancelMiniPointer = () => {
+  if (!miniKeyboardInspection) hidePoint();
+};
+const leaveMini = (event: PointerEvent) => {
+  if (!miniKeyboardInspection) leaveChart(event);
 };
 
 const inspectMini = (event: PointerEvent) => {
   const host = event.currentTarget;
   if (!(host instanceof SVGSVGElement)) return;
-  queuePointInspection({
+  const queued = queuePointInspection({
     event,
     inspect: () => {
       const trend = miniTrend.value;
@@ -944,6 +912,7 @@ const inspectMini = (event: PointerEvent) => {
       inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
     },
   });
+  if (queued) miniKeyboardInspection = false;
 };
 
 const selectTablePoint = ({ point }: { point: ChartPoint }) => {
@@ -960,11 +929,6 @@ const selectTablePoint = ({ point }: { point: ChartPoint }) => {
     return;
   }
   showChartHover?.(point);
-};
-const protectChartPan = (event: MouseEvent) => {
-  if (!ignoreChartClick) return;
-  ignoreChartClick = false;
-  event.stopPropagation();
 };
 
 // Keep the alternative data view compact even for multi-year daily series.
@@ -1049,7 +1013,17 @@ const gradientId = `balance-trend-${useId()}`;
 
 const isPortfolioMode = computed(() => selectedBalanceType.value.value === 'portfolios');
 
-const { spikeAnchor, spikePanel, spikeDateLabel, spikeTransactions, isSpikeTransactionsLoading, openSpikePanel, closeSpikePanel, navigateToSpikeTransactions } = useBalanceTrendSpikePanel({ chartData, pointIndices, formatDate, hidePoint, showDetails });
+const {
+  spikeAnchor,
+  spikePanel,
+  spikeDateLabel,
+  spikeTransactions,
+  isSpikeTransactionsLoading,
+  openSpikePanel,
+  rebindSpikeAnchor,
+  closeSpikePanel,
+  navigateToSpikeTransactions,
+} = useBalanceTrendSpikePanel({ chartData, pointIndices, formatDate, hidePoint, showDetails });
 
 function handleDocumentClick(event: MouseEvent) {
   const target = event.target as Element;
@@ -1069,9 +1043,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  clearTimeout(chartTooltipTimer);
-  cancelAnimationFrame(chartRenderFrame);
-  cancelAnimationFrame(chartHoverFrame);
+  hidePoint();
   document.removeEventListener('click', handleDocumentClick);
   document.removeEventListener('keydown', handleEscapeKey);
 });
@@ -1084,13 +1056,14 @@ const getColors = () => {
 const formatAxisValue = (value: number, step?: number) =>
   formatAxisCurrency({ value, symbol: getCurrencySymbol(), currencyCode: baseCurrency.value?.currency?.code, step });
 
-let chartRenderFrame = 0;
-let chartHoverFrame = 0;
 const renderChart = () => {
   showChartHover = undefined;
   clearChartHover = () => {};
-  if (!showDetails.value || !svgRef.value || !containerRef.value || chartData.value.length === 0) return;
-  cancelAnimationFrame(chartHoverFrame);
+  if (!showDetails.value || !svgRef.value || !containerRef.value || chartData.value.length === 0) {
+    rebindSpikeAnchor();
+    return;
+  }
+  cancelHover();
 
   const points = chartWindow.value ?? chartData.value;
   const visibleProjection = chartWindow.value ? null : projection.value;
@@ -1098,61 +1071,20 @@ const renderChart = () => {
   const svg = d3.select(svgRef.value);
   svg.selectAll('*').remove();
 
-  const width = containerRef.value.clientWidth;
-  const height = containerRef.value.clientHeight;
-  const isMobile = width < 500;
-
-  // Use the same value universe for Y-axis label width and Y-axis domain.
-  // Projection can exceed historical values; otherwise its larger labels clip
-  // against the left side on narrow Android viewports.
-  const yValues = [...points.map((d) => d.value), ...(visibleProjection?.points.map((p) => p.value) ?? [])];
-  const [dataMin = 0, dataMax = 0] = d3.extent(yValues);
-  const approxTickStep = Math.max(1, (dataMax - dataMin) / 4 || 500);
-  const longestLabel = Math.max(
-    6,
-    ...[dataMin, dataMin + approxTickStep, dataMax].map((value) => formatAxisValue(value, approxTickStep).length),
-  );
-  const margin = {
-    top: 10,
-    right: isMobile ? 46 : 40,
-    bottom: 35,
-    left: Math.min(Math.max(isMobile ? 56 : 64, Math.ceil(longestLabel * 6.5 + 16)), width * 0.4),
-  };
-  const innerWidth = width - margin.left - margin.right;
-  const innerHeight = height - margin.top - margin.bottom;
-
-  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-  // Calculate x-axis ticks - limit to 6-7 max
-  const pixelsPerTick = isMobile ? 80 : 120;
-  const ticksAmount = Math.min(7, Math.max(2, Math.round(innerWidth / pixelsPerTick)));
   const fromDate = chartWindow.value ? new Date(points[0]!.date) : actualDataPeriod.value.from;
   const toDate = chartWindow.value ? new Date(points.at(-1)!.date) : chartXAxisEnd.value;
+  const { isMobile, margin, innerWidth, innerHeight, xAxisTicks, xScale, yScale, yTickStep, yTickValues } =
+    layoutBalanceTrendAxes({
+      width: containerRef.value.clientWidth,
+      height: containerRef.value.clientHeight,
+      points,
+      projectedPoints: visibleProjection?.points ?? [],
+      fromDate,
+      toDate,
+      formatAxisValue,
+    });
+  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
   const visibleSpikes = spikePoints.value.filter((point) => point.date >= +fromDate && point.date <= +toDate);
-  const xAxisTicks = generateDateSteps({ datesToShow: ticksAmount, fromDate, toDate });
-
-  // X scale
-  const xScale = d3
-    .scaleLinear()
-    .domain([xAxisTicks[0]!, xAxisTicks[xAxisTicks.length - 1]!])
-    .range([0, innerWidth]);
-
-  // Y scale - limit to 5 ticks. Projected points count as data: a projection landing
-  // above the real maximum must not exit the plot.
-  const yMin = dataMin;
-  const yMax = dataMax;
-  const yPadding = (yMax - yMin) * 0.1 || 1000;
-  const yScale = d3
-    .scaleLinear()
-    .domain([yMin - yPadding, yMax + yPadding])
-    .nice(5)
-    .range([innerHeight, 0]);
-
-  // Calculate exactly 5 tick values
-  const yDomain = yScale.domain();
-  const yTickCount = 5;
-  const yTickStep = (yDomain[1]! - yDomain[0]!) / (yTickCount - 1);
-  const yTickValues = Array.from({ length: yTickCount }, (_, i) => yDomain[0]! + i * yTickStep);
 
   // Grid lines - exactly 5 ticks
   g.append('g')
@@ -1327,7 +1259,7 @@ const renderChart = () => {
   const markers = g.append('g').attr('class', 'spike-markers');
 
   // Invisible hit areas (larger click target)
-  markers
+  const hitAreas = markers
     .selectAll<SVGCircleElement, SpikePoint>('.spike-hit-area')
     .data(visibleSpikes)
     .join('circle')
@@ -1340,15 +1272,12 @@ const renderChart = () => {
     .attr('tabindex', 0)
     .attr('role', 'button')
     .attr('aria-haspopup', 'dialog')
-    .attr('aria-expanded', (d) => String(spikePanel.visible && spikePanel.spikePoint?.date === d.date))
+    .attr('aria-expanded', 'false')
     .attr(
       'aria-label',
       (d) =>
         `${t('dashboard.widgets.balanceTrend.title')}, ${formatDate(d.date, 'PP')}, ${formatBaseCurrency(d.deltaAbsolute)}`,
     )
-    .each(function (spike) {
-      if (spikePanel.visible && spikePanel.spikePoint?.date === spike.date) spikeAnchor.value = this;
-    })
     .on('click', function (event: MouseEvent, spike) {
       event.stopPropagation();
       openSpikePanel({ marker: this, spike });
@@ -1358,6 +1287,9 @@ const renderChart = () => {
       event.preventDefault();
       openSpikePanel({ marker: this, spike });
     });
+  rebindSpikeAnchor(
+    hitAreas.filter((spike) => spikePanel.visible && spikePanel.spikePoint?.date === spike.date).node() ?? undefined,
+  );
 
   // Visible markers
   markers
@@ -1437,52 +1369,14 @@ const renderChart = () => {
   hoverGuide.raise();
 };
 
-const displayBalance = computed(() => {
-  if (!balanceHistory.value || balanceHistory.value.length === 0) return { current: 0, previous: 0 };
-
-  // Get the latest balance entry from current period
-  const latestEntry = balanceHistory.value[balanceHistory.value.length - 1]!;
-
-  // Get the latest (ending) balance from previous period for comparison
-  const prevPeriodLastEntry =
-    prevPeriodBalance.value && prevPeriodBalance.value.length > 0
-      ? prevPeriodBalance.value[prevPeriodBalance.value.length - 1]
-      : null;
-
-  switch (selectedBalanceType.value!.value) {
-    case 'accounts':
-      return {
-        current: latestEntry.accountsBalance || 0,
-        previous: prevPeriodLastEntry?.accountsBalance || 0,
-      };
-    case 'portfolios':
-      return {
-        current: latestEntry.portfoliosBalance || 0,
-        previous: prevPeriodLastEntry?.portfoliosBalance || 0,
-      };
-    case 'ventures':
-      return {
-        current: latestEntry.venturesBalance || 0,
-        previous: prevPeriodLastEntry?.venturesBalance || 0,
-      };
-    case 'vehicles':
-      return {
-        current: latestEntry.vehiclesBalance || 0,
-        previous: prevPeriodLastEntry?.vehiclesBalance || 0,
-      };
-    case 'loans':
-      return {
-        current: -(latestEntry.loansBalance || 0),
-        previous: -(prevPeriodLastEntry?.loansBalance || 0),
-      };
-    case 'total':
-    default:
-      return {
-        current: getEffectiveTotal(latestEntry),
-        previous: prevPeriodLastEntry ? getEffectiveTotal(prevPeriodLastEntry) : 0,
-      };
-  }
-});
+const displayBalance = computed(() =>
+  buildBalanceTrendHeadline({
+    history: balanceHistory.value,
+    previousHistory: prevPeriodBalance.value,
+    balanceType: selectedBalanceType.value.value,
+    getEffectiveTotal,
+  }),
+);
 
 const { displayValue: animatedBalance } = useAnimatedNumber({
   value: computed(() => displayBalance.value.current),
@@ -1502,13 +1396,6 @@ const comparisonTone = computed(() => Math.sign(balancesDiffAbsolute.value ?? 0)
 
 const motion = usePreferredReducedMotion();
 
-const scheduleChartRender = () => {
-  if (chartRenderFrame) return;
-  chartRenderFrame = requestAnimationFrame(() => {
-    chartRenderFrame = 0;
-    renderChart();
-  });
-};
 useResizeObserver(containerRef, scheduleChartRender);
 watch(
   [svgRef, chartData, actualDataPeriod, currentTheme, spikePoints, chartXAxisEnd, projection, showDetails],
@@ -1524,7 +1411,6 @@ watch(
 watch(chartWindow, scheduleChartRender, { flush: 'post' });
 
 const { miniAnimation } = useBalanceTrendMiniAnimation({ miniTrend, motion });
-
 </script>
 
 <style scoped>

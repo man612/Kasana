@@ -1,6 +1,6 @@
 import type { BillingCycle, BillingProvider, BillingTier } from '@bt/shared/types';
 
-import { trackEvent } from '../index';
+import { trackEvent } from '../client';
 
 /**
  * Track the first paid period of a subscription.

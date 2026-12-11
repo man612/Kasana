@@ -61,6 +61,12 @@ import {
 } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
+import {
+  drawAnalyticsHorizontalGrid,
+  drawAnalyticsNumericYAxis,
+  drawAnalyticsZeroLine,
+  styleAnalyticsBandAxis,
+} from '@/composable/charts/draw-analytics-axes';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import { useDateLocale } from '@/composable/use-date-locale';
@@ -248,67 +254,39 @@ const renderChart = () => {
   }
 
   // Grid lines
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.5);
-    });
+  drawAnalyticsHorizontalGrid({ g, yScale, innerWidth, gridColor: colors.grid });
 
   // X axis - always at the bottom for readability
   // Rotate labels based on available space (calculated above)
-  const labelRotation = shouldRotateLabels ? -45 : 0;
   const fontSize = isMobile ? '10px' : '12px';
 
   g.append('g')
     .attr('class', 'x-axis')
     .attr('transform', `translate(0,${innerHeight})`)
     .call(d3.axisBottom(xScale).tickFormat((d) => formatPeriodLabel(d as string)))
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis
-        .selectAll('.tick text')
-        .attr('fill', colors.text)
-        .attr('font-size', fontSize)
-        .attr('transform', `rotate(${labelRotation})`)
-        .attr('text-anchor', shouldRotateLabels ? 'end' : 'middle')
-        .attr('dx', shouldRotateLabels ? '-0.5em' : '0')
-        .attr('dy', shouldRotateLabels ? '0.5em' : '0.7em');
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
+    .call((axis) => styleAnalyticsBandAxis(axis, { colors, fontSize, shouldRotateLabels }));
 
   // Center line for mirrored chart (the zero axis)
   if (props.chartType === 'mirrored') {
-    g.append('line')
-      .attr('class', 'zero-line')
-      .attr('x1', 0)
-      .attr('x2', innerWidth)
-      .attr('y1', yScale(0))
-      .attr('y2', yScale(0))
-      .attr('stroke', colors.grid)
-      .attr('stroke-width', 1);
+    drawAnalyticsZeroLine({
+      g,
+      innerWidth,
+      zeroY: yScale(0),
+      gridColor: colors.grid,
+      className: 'zero-line',
+    });
   }
 
   // Y axis
-  g.append('g')
-    .attr('class', 'y-axis')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .ticks(isMobile ? 5 : 6)
-        .tickFormat((d) => formatAxisValue(d as number)),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
+  drawAnalyticsNumericYAxis({
+    g,
+    yScale,
+    isMobile,
+    formatAxisValue,
+    colors,
+    fontSize,
+    className: 'y-axis',
+  });
 
   // Render bars based on chart type
   const MAX_BAR_WIDTH = 60;

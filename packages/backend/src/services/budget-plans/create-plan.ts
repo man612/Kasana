@@ -45,7 +45,7 @@ export const asOnlyActivePlan = <T>({ write }: { write: Promise<T> }): Promise<T
   });
 
 /** Starts the early adopter budget trial. Later plans and restores keep the first anchor. */
-export const recordFirstBudgetPlan = async ({ userId }: { userId: number }): Promise<void> => {
+const recordFirstBudgetPlan = async ({ userId }: { userId: number }): Promise<void> => {
   const [count, rows] = await Users.update(
     { firstBudgetPlanAt: new Date() },
     { where: { id: userId, firstBudgetPlanAt: null }, returning: true },

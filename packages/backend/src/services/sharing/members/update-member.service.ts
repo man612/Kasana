@@ -7,16 +7,15 @@ import {
   SharePolicy,
   TRANSACTIONS_WRITE_SCOPES,
 } from '@bt/shared/types';
-import { NotFoundError, ValidationError } from '@js/errors';
+import { ValidationError } from '@js/errors';
 import { logger } from '@js/utils/logger';
-import ResourceShares from '@models/resource-shares.model';
 import Users from '@models/users.model';
 import { withTransaction } from '@services/common/with-transaction';
-import { Op } from 'sequelize';
 
-import { canUserAccessResource, resolveResourceName } from '../auth/can-user-access-resource.service';
+import { resolveResourceName } from '../auth/can-user-access-resource.service';
 import { notifyHouseholdPermissionChanged } from '../share-notifications';
 import { formatHouseholdLabel } from '../sharing-utils';
+import { requireAcceptedMemberShare, requireManagedResourceAccess } from './managed-member-access';
 
 interface UpdateMemberParams {
   callerUserId: number;
@@ -63,15 +62,7 @@ const updateMemberImpl = async (params: UpdateMemberParams): Promise<{ share: Re
   }
 
   // Manage gate: owner always passes, manage recipients pass, anyone else gets 404.
-  const access = await canUserAccessResource({
-    userId: callerUserId,
-    resourceType,
-    resourceId,
-    requiredPermission: SHARE_PERMISSIONS.manage,
-  });
-  if (!access.granted) {
-    throw new NotFoundError({ message: 'Shared resource not found' });
-  }
+  const access = await requireManagedResourceAccess({ callerUserId, resourceType, resourceId });
 
   // Owners can't be edited via this endpoint — their permission is implicit `manage` and
   // there's no `ResourceShares` row to mutate. Surface a clean validation error rather
@@ -87,18 +78,12 @@ const updateMemberImpl = async (params: UpdateMemberParams): Promise<{ share: Re
   }
 
   const resourceIdStr = String(resourceId);
-  const share = await ResourceShares.findOne({
-    where: {
-      ownerUserId: access.ownerUserId,
-      sharedWithUserId: memberUserId,
-      resourceType,
-      resourceId: resourceIdStr,
-      acceptedAt: { [Op.not]: null },
-    },
+  const share = await requireAcceptedMemberShare({
+    ownerUserId: access.ownerUserId,
+    memberUserId,
+    resourceType,
+    resourceId: resourceIdStr,
   });
-  if (!share) {
-    throw new NotFoundError({ message: 'Member not found on this shared resource.' });
-  }
 
   const nextPermission = permission ?? share.permission;
   const nextPolicy = normalizePolicyForPermission({

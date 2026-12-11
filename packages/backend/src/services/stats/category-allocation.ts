@@ -1,8 +1,8 @@
 import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
-import RefundTransactions from '@models/refund-transactions.model';
 import TransactionSplits from '@models/transaction-splits.model';
 import { findTransactions } from '@models/transactions-query';
+import { findRefundLinksForCountedTransactions } from '@services/tx-refunds/find-refund-links-for-counted-transactions';
 import { refundShareRefAmount } from '@services/tx-refunds/refund-share';
 import { Op } from 'sequelize';
 
@@ -123,14 +123,7 @@ export const resolveRefundPairs = async ({
 }: {
   transactions: AllocatableTransaction[];
 }): Promise<CategoryRefundPair[]> => {
-  const txIdsWithRefunds = transactions.filter((tx) => tx.refundLinked).map((tx) => tx.id);
-  if (txIdsWithRefunds.length === 0) return [];
-
-  const refunds = await RefundTransactions.findAll({
-    where: {
-      [Op.or]: [{ refundTxId: { [Op.in]: txIdsWithRefunds } }, { originalTxId: { [Op.in]: txIdsWithRefunds } }],
-    },
-  });
+  const refunds = await findRefundLinksForCountedTransactions(transactions);
   if (refunds.length === 0) return [];
 
   const txMap = new Map<string, TxEntry>();

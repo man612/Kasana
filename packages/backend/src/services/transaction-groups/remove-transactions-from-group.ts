@@ -1,5 +1,4 @@
 import type { RecordId } from '@bt/shared/types';
-import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { t } from '@i18n/index';
 import { ConflictError, ValidationError } from '@js/errors';
 import TransactionGroupItems from '@models/transaction-group-items.model';
@@ -9,6 +8,7 @@ import { withTransaction } from '@services/common/with-transaction';
 import { Op, literal } from 'sequelize';
 
 import { MIN_GROUP_SIZE, INCLUDE_GROUP_TRANSACTIONS } from './constants';
+import { findOwnedTransactionGroup } from './find-owned-transaction-group';
 import { resolveTransferPairs } from './resolve-transfer-pairs';
 
 interface RemoveTransactionsFromGroupPayload {
@@ -21,12 +21,7 @@ interface RemoveTransactionsFromGroupPayload {
 export const removeTransactionsFromGroup = withTransaction(async (payload: RemoveTransactionsFromGroupPayload) => {
   const { groupId, userId, transactionIds, force = false } = payload;
 
-  const group = await findOrThrowNotFound({
-    query: TransactionGroups.findOne({
-      where: { id: groupId, userId },
-    }),
-    message: t({ key: 'transactionGroups.notFound' }),
-  });
+  const group = await findOwnedTransactionGroup({ id: groupId, userId });
 
   // Verify the requested transactions belong to this group
   const requestedItems = await TransactionGroupItems.findAll({

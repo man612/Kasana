@@ -8,47 +8,35 @@ import InvestmentTransactionForm from '@/components/forms/investment-transaction
 import { Button } from '@/components/lib/ui/button';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { useNotificationCenter } from '@/components/notification-center';
-import { useDeleteHolding } from '@/composable/data-queries/holdings';
 import { useFormatCurrency } from '@/composable/formatters';
 import { toLocalNumber } from '@/js/helpers/formatters';
 import { getGainColorClass } from '@/composable/gain-color';
 import { useDateLocale } from '@/composable/use-date-locale';
-import { getApiErrorMessage } from '@/js/errors';
-import { captureException } from '@/lib/sentry';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { ASSET_CLASS, type HoldingModel } from '@bt/shared/types/investments';
 import {
   AlertCircleIcon,
   ArchiveIcon,
-  ArrowDownIcon,
-  ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ClockAlertIcon,
   PackageOpenIcon,
   PlusIcon,
   SearchXIcon,
-  Trash2Icon,
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, ref, useId, useTemplateRef } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { ref, useId, useTemplateRef } from 'vue';
 
 import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import SecurityLogo from '@/components/common/security-logo.vue';
 
+import HoldingDeleteButton from './holding-delete-button.vue';
+import HoldingSortHeader from './holding-sort-header.vue';
 import HoldingTransactionsSection from './holding-transactions-section.vue';
 import { useHoldingRowExpansion } from './composables/use-holding-row-expansion';
-import {
-  type HoldingSortKey,
-  getAverageCost,
-  getPrice,
-  getTotalCost,
-  groupHoldings,
-  isPriceStale,
-  sortHoldings,
-} from './utils/holding-display';
+import { useHoldingTableActions } from './composables/use-holding-table-actions';
+import { useHoldingTableRows } from './composables/use-holding-table-rows';
+import { type HoldingSortKey, getAverageCost, getPrice, getTotalCost, isPriceStale } from './utils/holding-display';
 
 // Crypto trades in much smaller units than typical stock fractional shares, so
 // it needs more visible precision before falling back to a hover-reveal.
@@ -71,20 +59,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ (e: 'addSymbol'): void; (e: 'importTransactions'): void; (e: 'clearFilter'): void }>();
 
-const { t } = useI18n();
-const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
-
-const isTransactionModalOpen = ref(false);
-const selectedHolding = ref<HoldingModel | null>(null);
-
-const openTransactionModal = (holding: HoldingModel | null = null) => {
-  selectedHolding.value = holding;
-  isTransactionModalOpen.value = true;
-};
-
-const sortKey = ref<HoldingSortKey>('totalCost');
-const sortDir = ref<'asc' | 'desc'>('desc');
-
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 const { format: formatDate } = useDateLocale();
 const { currencies } = storeToRefs(useCurrenciesStore());
@@ -96,56 +70,9 @@ const formatCurrency = (amount: number, currencyCode: string) => {
   return formatAmountByCurrencyCode(amount, userCurrency.currencyCode);
 };
 
-const toggleSort = (key: HoldingSortKey) => {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortKey.value = key;
-    sortDir.value = 'asc';
-  }
-};
-
-// Collapsible "Closed positions" section, collapsed by default.
-const closedExpanded = ref(false);
-
-const groupedHoldings = computed(() =>
-  groupHoldings({
-    holdings: props.holdings ?? [],
-    sortKey: sortKey.value,
-    sortDir: sortDir.value,
-    justAddedIds: props.justAddedIds,
-  }),
-);
-
-type DisplayRow = { kind: 'holding'; holding: HoldingModel } | { kind: 'closedToggle'; count: number };
-
-/**
- * Flat list of rows to render. While filtering we show every match in one
- * combined sorted list; otherwise just-added rows lead, then active, then a
- * collapsible "Closed positions" toggle and (when expanded) the closed ones.
- */
-const displayRows = computed<DisplayRow[]>(() => {
-  if (props.isFiltering) {
-    return sortHoldings({ holdings: props.holdings ?? [], sortKey: sortKey.value, sortDir: sortDir.value }).map(
-      (holding) => ({ kind: 'holding', holding }),
-    );
-  }
-
-  const { justAdded, active, closed } = groupedHoldings.value;
-  const rows: DisplayRow[] = [
-    ...justAdded.map((holding) => ({ kind: 'holding', holding }) as const),
-    ...active.map((holding) => ({ kind: 'holding', holding }) as const),
-  ];
-
-  if (closed.length > 0) {
-    rows.push({ kind: 'closedToggle', count: closed.length });
-    if (closedExpanded.value) {
-      rows.push(...closed.map((holding) => ({ kind: 'holding', holding }) as const));
-    }
-  }
-
-  return rows;
-});
+const { sortKey, sortDir, toggleSort, closedExpanded, displayRows } = useHoldingTableRows({ props });
+// The selected direction describes the existing sort within each group (or the filtered list).
+const sortDirectionFor = (key: HoldingSortKey) => (sortKey.value === key ? sortDir.value : undefined);
 
 const getUnrealizedGain = (holding: HoldingModel) => {
   return {
@@ -177,44 +104,18 @@ const formatMoneyCell = ({
 
 const { isExpanded, toggleExpand, collapseIfMatches } = useHoldingRowExpansion();
 
-// Delete holding flow
-const deleteHoldingMutation = useDeleteHolding();
-const deleteConfirmOpen = ref(false);
-const holdingPendingDelete = ref<HoldingModel | null>(null);
-
-const openDeleteConfirm = (holding: HoldingModel) => {
-  holdingPendingDelete.value = holding;
-  deleteConfirmOpen.value = true;
-};
-
-const confirmDeleteHolding = async () => {
-  const target = holdingPendingDelete.value;
-  if (!target) return;
-  try {
-    await deleteHoldingMutation.mutateAsync({
-      portfolioId: props.portfolioId,
-      securityId: target.securityId,
-      force: true,
-    });
-    addSuccessNotification(t('portfolioDetail.holdingsTable.deleteHolding.success'));
-    collapseIfMatches(target.securityId);
-  } catch (err) {
-    const message = getApiErrorMessage({
-      e: err,
-      t,
-      conflictKey: 'portfolioDetail.holdingsTable.deleteHolding.error',
-      fallbackKey: 'portfolioDetail.holdingsTable.deleteHolding.error',
-    });
-    addErrorNotification(message);
-    captureException({
-      error: err,
-      context: { source: 'confirmDeleteHolding', portfolioId: props.portfolioId, securityId: target.securityId },
-    });
-  } finally {
-    deleteConfirmOpen.value = false;
-    holdingPendingDelete.value = null;
-  }
-};
+const {
+  isTransactionModalOpen,
+  transactionIntent,
+  transactionDialogKey,
+  openTransactionModal,
+  deleteHoldingMutation,
+  deleteConfirmOpen,
+  holdingPendingDelete,
+  openDeleteConfirm,
+  deleteIntent,
+  deleteDialogKey,
+} = useHoldingTableActions({ props, collapseIfMatches });
 
 const cellStyles = 'py-0.5';
 const theadCellStyles = 'py-2';
@@ -335,87 +236,56 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
             <tr class="text-xs font-medium tracking-wider uppercase">
               <!-- Chevron + symbol share one sticky cell: separate cells leave a
                    seam where scrolled columns peek through between them. -->
-              <th :class="[theadCellStyles, theadBgStyles, 'sticky left-0 z-1 pr-3 pl-13 text-left']">
-                <button
-                  class="hover:text-foreground flex items-center gap-1 transition-colors"
-                  @click="toggleSort('symbol')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.symbol') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'symbol' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'symbol' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'px-3 text-left']">
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'sticky left-0 z-1 pr-3 pl-13 text-left']"
+                :label="$t('portfolioDetail.holdingsTable.headers.symbol')"
+                :direction="sortDirectionFor('symbol')"
+                align="left"
+                @sort="toggleSort('symbol')"
+              />
+              <th scope="col" :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-left @3xl:table-cell']">
                 <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.name') }}</span>
               </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('quantity')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.shares') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'quantity' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'quantity' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.shares')"
+                :direction="sortDirectionFor('quantity')"
+                @sort="toggleSort('quantity')"
+              />
+              <th scope="col" :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
                 <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.price') }}</span>
               </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('avgCost')"
-                >
-                  <span :class="theadLabelStyles">{{
-                    $t('portfolioDetail.holdingsTable.headers.avgCostPerShare')
-                  }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'avgCost' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'avgCost' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('totalCost')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.totalCost') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'totalCost' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'totalCost' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('value')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.marketValue') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'value' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'value' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('unrealizedGain')"
-                >
-                  <span :class="theadLabelStyles">{{
-                    $t('portfolioDetail.holdingsTable.headers.unrealizedGain')
-                  }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'unrealizedGain' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'unrealizedGain' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                <button
-                  class="hover:text-foreground flex w-full items-center justify-end gap-1 transition-colors"
-                  @click="toggleSort('realizedGain')"
-                >
-                  <span :class="theadLabelStyles">{{ $t('portfolioDetail.holdingsTable.headers.realizedGain') }}</span>
-                  <ArrowUpIcon v-if="sortKey === 'realizedGain' && sortDir === 'asc'" class="size-3" />
-                  <ArrowDownIcon v-if="sortKey === 'realizedGain' && sortDir === 'desc'" class="size-3" />
-                </button>
-              </th>
-              <th :class="[theadCellStyles, theadBgStyles, 'w-10 text-right']"></th>
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.avgCostPerShare')"
+                :direction="sortDirectionFor('avgCost')"
+                @sort="toggleSort('avgCost')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.totalCost')"
+                :direction="sortDirectionFor('totalCost')"
+                @sort="toggleSort('totalCost')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'px-3 text-right']"
+                :label="$t('portfolioDetail.holdingsTable.headers.marketValue')"
+                :direction="sortDirectionFor('value')"
+                @sort="toggleSort('value')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.unrealizedGain')"
+                :direction="sortDirectionFor('unrealizedGain')"
+                @sort="toggleSort('unrealizedGain')"
+              />
+              <HoldingSortHeader
+                :class="[theadCellStyles, theadBgStyles, 'hidden px-3 text-right @3xl:table-cell']"
+                :label="$t('portfolioDetail.holdingsTable.headers.realizedGain')"
+                :direction="sortDirectionFor('realizedGain')"
+                @sort="toggleSort('realizedGain')"
+              />
+              <th scope="col" :class="[theadCellStyles, theadBgStyles, 'w-10 text-right']"></th>
             </tr>
           </thead>
           <tbody class="divide-border divide-y">
@@ -564,17 +434,11 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
                     </div>
                   </td>
                   <td :class="[cellStyles, 'py-1 pr-2 text-right']">
-                    <DesktopOnlyTooltip :content="$t('portfolioDetail.holdingsTable.deleteHolding.ariaLabel')">
-                      <Button
-                        variant="ghost-destructive"
-                        size="icon"
-                        class="size-8"
-                        :aria-label="$t('portfolioDetail.holdingsTable.deleteHolding.ariaLabel')"
-                        @click="openDeleteConfirm(row.holding)"
-                      >
-                        <Trash2Icon class="size-4" />
-                      </Button>
-                    </DesktopOnlyTooltip>
+                    <HoldingDeleteButton
+                      :label="$t('portfolioDetail.holdingsTable.deleteHolding.ariaLabel')"
+                      :dialog-open="deleteConfirmOpen"
+                      @activate="openDeleteConfirm(row.holding)"
+                    />
                   </td>
                 </tr>
                 <!-- Expanded transactions section -->
@@ -660,7 +524,9 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
     </ScrollArea>
 
     <ResponsiveDialog
-      v-model:open="isTransactionModalOpen"
+      :key="transactionDialogKey"
+      :open="isTransactionModalOpen"
+      v-on="{ 'update:open': transactionIntent?.setOpen }"
       custom-close
       centered-title
       fit-keyboard
@@ -668,33 +534,39 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
     >
       <template #title>{{ $t('portfolioDetail.holdingsTable.addTransactionDialog.title') }}</template>
       <InvestmentTransactionForm
+        v-if="transactionIntent"
         ref="action-form"
-        :form-id="formId"
-        :portfolio-id="portfolioId"
+        :form-id="`${formId}-${transactionDialogKey}`"
+        :portfolio-id="transactionIntent.portfolioId"
         :securities="
-          holdings.map((hh) => ({
-            value: String(hh.securityId),
-            label: hh.security?.name
-              ? `${hh.security.name} (${hh.security.symbol})`
-              : (hh.security?.symbol ?? 'Unknown'),
-            currencyCode: hh.currencyCode,
-            isBeiStock: isBeiStock(hh.security ?? undefined),
-          }))
+          holdings
+            .filter((hh) => hh.portfolioId === transactionIntent?.portfolioId)
+            .map((hh) => ({
+              value: String(hh.securityId),
+              label: hh.security?.name
+                ? `${hh.security.name} (${hh.security.symbol})`
+                : (hh.security?.symbol ?? 'Unknown'),
+              currencyCode: hh.currencyCode,
+              isBeiStock: isBeiStock(hh.security ?? undefined),
+            }))
         "
-        :security-id="selectedHolding?.securityId ? String(selectedHolding.securityId) : undefined"
-        @success="isTransactionModalOpen = false"
-        @cancel="isTransactionModalOpen = false"
+        :security-id="transactionIntent.securityId"
+        v-on="{ success: transactionIntent.close, cancel: transactionIntent.close }"
       />
       <template #footer>
         <UiButton
           type="button"
           variant="secondary"
           :disabled="actionForm?.isSubmitting"
-          @click="isTransactionModalOpen = false"
+          v-on="{ click: transactionIntent?.close }"
         >
           {{ $t('forms.investmentTransaction.cancelButton') }}
         </UiButton>
-        <UiButton type="submit" :form="formId" :disabled="actionForm?.isSubmitDisabled ?? true">
+        <UiButton
+          type="submit"
+          :form="`${formId}-${transactionDialogKey}`"
+          :disabled="actionForm?.isSubmitDisabled ?? true"
+        >
           {{
             actionForm?.isSubmitting
               ? $t('forms.investmentTransaction.submitButtonLoading')
@@ -705,11 +577,12 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
     </ResponsiveDialog>
 
     <ResponsiveAlertDialog
-      v-model:open="deleteConfirmOpen"
+      :key="deleteDialogKey"
+      :open="deleteConfirmOpen"
+      v-on="{ 'update:open': deleteIntent?.setOpen, confirm: deleteIntent?.confirm }"
       :confirm-label="$t('portfolioDetail.holdingsTable.deleteHolding.confirmLabel')"
       confirm-variant="destructive"
-      :confirm-disabled="deleteHoldingMutation.isPending.value"
-      @confirm="confirmDeleteHolding"
+      :confirm-loading="deleteHoldingMutation.isPending.value"
     >
       <template #title>{{ $t('portfolioDetail.holdingsTable.deleteHolding.title') }}</template>
       <template #description>

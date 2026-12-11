@@ -2,10 +2,11 @@ import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const/
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Ref, defineComponent, ref } from 'vue';
 
 import { useImportExportStore } from './import-export';
+import { useUserStore } from './user';
 
 // ----- module mocks -----
 
@@ -102,6 +103,7 @@ vi.mock('@/composable/data-queries/user-settings', () => ({
 import * as apiModule from '@/api/import-export';
 import {
   AccountOptionValue,
+  asCents,
   type CategoryMappingPreset,
   CategoryOptionValue,
   type CsvImportSummary,
@@ -303,6 +305,284 @@ describe('useImportExportStore – detectDuplicates', () => {
     expect(store.detectError).toBeNull();
     expect(store.currentStepKey).toBe('review');
     expect(store.validRows).toHaveLength(1);
+  });
+});
+
+describe('useImportExportStore – duplicate review ownership', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mountWithPlugins();
+  });
+
+  // A failing race assertion can leave a one-shot response queued. Do not let
+  // that response affect the next case or the remaining baseline tests.
+  afterEach(() => {
+    mockDetectDuplicatesApi.mockReset();
+    vi.mocked(apiModule.parseCsv).mockReset();
+  });
+
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  const responseFor = (index: number): DetectDuplicatesResponse => {
+    const row: ParsedTransactionRow = {
+      rowIndex: index,
+      accountName: 'Checking',
+      date: '2026-01-01T00:00:00.000Z',
+      amount: asCents(12345),
+      description: 'fixture',
+      currencyCode: 'IDR',
+      transactionType: 'expense',
+    };
+    return {
+      validRows: [row],
+      invalidRows: [{ rowIndex: index + 1, errors: ['invalid'], rawData: {} }],
+      duplicates: [
+        {
+          rowIndex: index,
+          importedTransaction: row,
+          existingTransaction: {
+            id: 'existing-' + index,
+            date: row.date,
+            amount: row.amount,
+            note: row.description,
+            accountId: 'acc-1',
+          },
+          matchType: 'exact',
+          confidence: 100,
+        },
+      ],
+      unpriceableRows: [{ rowIndex: index + 2, currencyCode: 'CZK' }],
+    };
+  };
+
+  const setup = () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    store.goToStep('map');
+    return store;
+  };
+
+  const waitForCall = (count: number) => vi.waitFor(() => expect(mockDetectDuplicatesApi).toHaveBeenCalledTimes(count));
+
+  const expectEmptyReview = (store: ReturnType<typeof useImportExportStore>) => {
+    expect(store.hasCurrentReview).toBe(false);
+    expect(store.validRows).toEqual([]);
+    expect(store.invalidRows).toEqual([]);
+    expect(store.duplicates).toEqual([]);
+    expect(store.unpriceableRows).toEqual([]);
+    expect(store.unmarkedDuplicateIndices.size).toBe(0);
+  };
+
+  it('ignores an older success while the latest request is still loading, then publishes the latest rows', async () => {
+    const older = deferred<DetectDuplicatesResponse>();
+    const latest = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(older.promise).mockReturnValueOnce(latest.promise);
+    const store = setup();
+    const first = store.detectDuplicates();
+    await waitForCall(1);
+    const second = store.detectDuplicates();
+    await waitForCall(2);
+
+    older.resolve(responseFor(2));
+    await first;
+    expect(store.currentStepKey).toBe('map');
+    expect(store.isDetectingDuplicates).toBe(true);
+    expectEmptyReview(store);
+    const response = responseFor(8);
+    latest.resolve(response);
+    await second;
+    expect(store.currentStepKey).toBe('review');
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.isDetectingDuplicates).toBe(false);
+    expect(store.validRows).toEqual(response.validRows);
+    expect(store.invalidRows).toEqual(response.invalidRows);
+    expect(store.duplicates).toEqual(response.duplicates);
+    expect(store.unpriceableRows).toEqual(response.unpriceableRows);
+  });
+
+  it('ignores an older failure after latest success without resetting row decisions', async () => {
+    const older = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(older.promise).mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    const first = store.detectDuplicates();
+    await waitForCall(1);
+    await store.detectDuplicates();
+    store.toggleDuplicateUnmark(8);
+    older.reject(new Error('stale failure'));
+    await expect(first).resolves.toBeUndefined();
+    expect(store.detectError).toBeNull();
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.unmarkedDuplicateIndices.has(8)).toBe(true);
+    expect(store.currentStepKey).toBe('review');
+  });
+
+  it('preserves a genuine latest rejection even if an older success arrives afterward', async () => {
+    const older = deferred<DetectDuplicatesResponse>();
+    const error = new Error('latest failure');
+    mockDetectDuplicatesApi.mockReturnValueOnce(older.promise).mockRejectedValueOnce(error);
+    const store = setup();
+    const first = store.detectDuplicates();
+    await waitForCall(1);
+    await expect(store.detectDuplicates()).rejects.toBe(error);
+    const message = store.detectError;
+    expect(message).not.toBeNull();
+    older.resolve(responseFor(2));
+    await first;
+    expect(store.detectError).toBe(message);
+    expect(store.isDetectingDuplicates).toBe(false);
+    expect(store.currentStepKey).toBe('map');
+    expectEmptyReview(store);
+  });
+
+  it.each(['success', 'failure'] as const)('revokes pending %s on reset', async (outcome) => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise);
+    const store = setup();
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    store.reset();
+    if (outcome === 'success') pending.resolve(responseFor(2));
+    else pending.reject(new Error('stale failure'));
+    await expect(operation).resolves.toBeUndefined();
+    expect(store.currentStepKey).toBe('upload');
+    expect(store.completedStepKeys.size).toBe(0);
+    expect(store.detectError).toBeNull();
+    expect(store.isDetectingDuplicates).toBe(false);
+    expectEmptyReview(store);
+  });
+
+  it('revokes a pending response after backward wizard navigation', async () => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise);
+    const store = setup();
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    store.goBack();
+    expect(store.isDetectingDuplicates).toBe(false);
+    pending.resolve(responseFor(2));
+    await operation;
+    expect(store.currentStepKey).toBe('upload');
+    expectEmptyReview(store);
+  });
+
+  it('revokes on a nested mapping edit even when reverted, and replays the latest exact payload', async () => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    store.accountMapping = { Checking: { action: 'create-new', currentBalance: null } };
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    store.accountMapping.Checking = { action: 'skip' };
+    store.accountMapping.Checking = { action: 'create-new', currentBalance: null };
+    expect(store.isDetectingDuplicates).toBe(false);
+    pending.resolve(responseFor(2));
+    await operation;
+    expectEmptyReview(store);
+    expect(store.currentStepKey).toBe('map');
+
+    store.columnMapping.dateFieldOrder = 'day-first';
+    store.categoryMapping = { Food: { action: 'create-new' } };
+    store.tagMapping = { travel: { action: 'skip' } };
+    await store.detectDuplicates();
+    expect(mockDetectDuplicatesApi).toHaveBeenNthCalledWith(2, {
+      fileContent: store.fileContent,
+      delimiter: store.detectedDelimiter,
+      columnMapping: {
+        date: 'date',
+        dateFieldOrder: 'day-first',
+        amount: 'amount',
+        category: store.columnMapping.category,
+        account: store.columnMapping.account,
+        currency: store.columnMapping.currency,
+        transactionType: store.columnMapping.transactionType,
+      },
+      accountMapping: store.accountMapping,
+      categoryMapping: store.categoryMapping,
+      tagMapping: store.tagMapping,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.validRows.map((row) => row.rowIndex)).toEqual([8]);
+    expect(store.duplicates.map((row) => row.rowIndex)).toEqual([8]);
+    expect(store.unpriceableRows.map((row) => row.rowIndex)).toEqual([10]);
+    expect(store.currentStepKey).toBe('review');
+  });
+
+  it('invalidates completed review on payload change but not a duplicate toggle or balance choice', async () => {
+    mockDetectDuplicatesApi.mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    await store.detectDuplicates();
+    store.toggleDuplicateUnmark(8);
+    store.recalculateBalance = !store.recalculateBalance;
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.unmarkedDuplicateIndices.has(8)).toBe(true);
+    store.columnMapping.dateFieldOrder = 'day-first';
+    expectEmptyReview(store);
+    expect(store.currentStepKey).toBe('map');
+  });
+
+  it('retains current review on failed replacement but revokes it on a successful replacement', async () => {
+    mockDetectDuplicatesApi.mockResolvedValueOnce(responseFor(8));
+    const store = setup();
+    await store.detectDuplicates();
+    const originalContent = store.fileContent;
+    const originalFile = { name: 'old.csv', text: () => Promise.resolve(originalContent!) } as unknown as File;
+    store.uploadedFiles = [originalFile];
+    const file = { name: 'new.csv', text: () => Promise.resolve('date,amount\n2026-02-01,200') } as unknown as File;
+    const parse = vi.mocked(apiModule.parseCsv);
+    parse.mockRejectedValueOnce(new Error('parse failure')).mockResolvedValueOnce({
+      headers: ['date', 'amount'],
+      preview: [{ date: '2026-02-01', amount: '200' }],
+      detectedDelimiter: ',',
+      totalRows: 1,
+    });
+    await expect(store.parseFiles({ files: [file] })).rejects.toThrow('parse failure');
+    expect(store.fileContent).toBe(originalContent);
+    expect(store.uploadedFiles).toEqual([originalFile]);
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.validRows.map((row) => row.rowIndex)).toEqual([8]);
+    await store.parseFiles({ files: [file] });
+    expect(store.uploadedFiles).toEqual([file]);
+    expect(store.currentStepKey).toBe('map');
+    expectEmptyReview(store);
+  });
+
+  it('revokes pending detection when a successful CSV replacement is published', async () => {
+    const pending = deferred<DetectDuplicatesResponse>();
+    mockDetectDuplicatesApi.mockReturnValueOnce(pending.promise);
+    const store = setup();
+    const operation = store.detectDuplicates();
+    await waitForCall(1);
+    const file = { name: 'new.csv', text: () => Promise.resolve('date,amount\n2026-02-01,200') } as unknown as File;
+    vi.mocked(apiModule.parseCsv).mockResolvedValueOnce({
+      headers: ['date', 'amount'],
+      preview: [{ date: '2026-02-01', amount: '200' }],
+      detectedDelimiter: ',',
+      totalRows: 1,
+    });
+    await store.parseFiles({ files: [file] });
+    expect(store.isDetectingDuplicates).toBe(false);
+    pending.resolve(responseFor(2));
+    await operation;
+    expect(store.currentStepKey).toBe('map');
+    expectEmptyReview(store);
+  });
+
+  it('marks an empty successful response as a current review', async () => {
+    mockDetectDuplicatesApi.mockResolvedValueOnce(BASE_RESPONSE);
+    const store = setup();
+    await store.detectDuplicates();
+    expect(store.hasCurrentReview).toBe(true);
+    expect(store.validRows).toEqual([]);
+    expect(store.currentStepKey).toBe('review');
   });
 });
 
@@ -1033,6 +1313,94 @@ describe('useImportExportStore – skipped accounts', () => {
     expect(store.importSummary.validRows).toBe(3);
   });
 
+  it('keeps review counts and execute skip indices aligned across duplicate toggles and account skips', async () => {
+    mockExecuteImportApi.mockResolvedValue(EXECUTE_RESPONSE);
+    const store = useImportExportStore();
+    seedAccountAndCategoryColumns(store);
+    store.totalRows = 5;
+    const makeRow = (rowIndex: number, accountName: string): ParsedTransactionRow => ({
+      rowIndex,
+      accountName,
+      date: '2026-01-01T00:00:00.000Z',
+      amount: asCents(12345),
+      description: 'fixture',
+      currencyCode: 'IDR',
+      transactionType: 'expense',
+    });
+    store.validRows = [makeRow(2, 'Checking'), makeRow(5, 'Checking'), makeRow(8, 'Savings'), makeRow(11, 'Savings')];
+    store.invalidRows = [{ rowIndex: 14, errors: ['invalid'], rawData: {} }];
+    store.duplicates = [store.validRows[1]!, store.validRows[2]!].map((row) => ({
+      rowIndex: row.rowIndex,
+      importedTransaction: row,
+      existingTransaction: {
+        id: 'existing-' + row.rowIndex,
+        date: row.date,
+        amount: row.amount,
+        note: row.description,
+        accountId: 'acc-1',
+      },
+      matchType: 'exact',
+      confidence: 100,
+    }));
+    store.accountMapping = { Savings: { action: 'skip' } };
+    expect(store.importSummary).toEqual({ totalRows: 5, validRows: 4, invalidRows: 1, duplicates: 2, willImport: 1 });
+
+    store.toggleDuplicateUnmark(5);
+    expect(store.importSummary).toEqual({ totalRows: 5, validRows: 4, invalidRows: 1, duplicates: 1, willImport: 2 });
+    await store.executeImport({ skipUnpriceableIndices: [14] });
+    expect(mockExecuteImportApi).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        skipDuplicateIndices: [8],
+        skipUnpriceableIndices: [14],
+        accountMapping: { Savings: { action: 'skip' } },
+        fileContent: store.fileContent,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    );
+    expect(mockExecuteImportApi.mock.calls[0]![0]).not.toHaveProperty('validRows');
+    expect(store.validRows.map((row) => row.rowIndex)).toEqual([2, 5, 8, 11]);
+    expect(store.duplicates.map((row) => row.rowIndex)).toEqual([5, 8]);
+  });
+
+  it('projects only visible category and tag decisions without deleting stored choices', async () => {
+    mockExecuteImportApi.mockResolvedValue(EXECUTE_RESPONSE);
+    const store = useImportExportStore();
+    seedAccountAndCategoryColumns(store);
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    store.csvDataRowHeaders = ['date', 'amount', 'account', 'category', 'labels'];
+    store.csvDataRows = [
+      ['2026-01-01', '10', 'Checking', 'Food', 'food; shared'],
+      ['2026-01-02', '20', 'Savings', 'Travel', 'travel; shared'],
+    ];
+    store.uniqueTagsInCSV = ['food', 'shared', 'travel'];
+    store.accountMapping = { Savings: { action: 'skip' } };
+    store.categoryMapping = { Food: { action: 'create-new' }, Travel: { action: 'create-new' } };
+    store.tagMapping = { food: { action: 'create-new' }, shared: { action: 'skip' }, travel: { action: 'create-new' } };
+
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        categoryMapping: { Food: { action: 'create-new' } },
+        tagMapping: { food: { action: 'create-new' }, shared: { action: 'skip' } },
+      }),
+    );
+    expect(store.categoryMapping.Travel).toEqual({ action: 'create-new' });
+    expect(store.tagMapping.travel).toEqual({ action: 'create-new' });
+
+    store.accountMapping = {};
+    store.columnMapping.tags = null;
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        categoryMapping: { Food: { action: 'create-new' }, Travel: { action: 'create-new' } },
+        tagMapping: undefined,
+      }),
+    );
+    expect(store.tagMapping.travel).toEqual({ action: 'create-new' });
+  });
+
   it('hides categories used only by skipped accounts and restores them on unskip', () => {
     const store = useImportExportStore();
     seedAccountAndCategoryColumns(store);
@@ -1182,6 +1550,205 @@ describe('useImportExportStore – parseFiles', () => {
   /** Minimal File stand-in: parseFiles reads `.name` and calls `.text()` (via the merge util). */
   const fakeFile = (content: string, name = 'test.csv') =>
     ({ name, text: () => Promise.resolve(content) }) as unknown as File;
+
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  type ParseResponse = Awaited<ReturnType<typeof apiModule.parseCsv>>;
+  const responseFor = (amount: string, headers = ['date', 'amount']): ParseResponse => ({
+    headers,
+    preview: [{ date: '2026-01-01', amount }],
+    detectedDelimiter: ',',
+    totalRows: 1,
+  });
+
+  // Snapshot plain data, not live Vue proxies. Include the positional headers,
+  // full rows, mapping, fingerprint and wizard transition in every comparison.
+  const uploadSnapshot = (store: ReturnType<typeof useImportExportStore>) =>
+    JSON.stringify({
+      files: store.uploadedFiles.map((file) => file.name),
+      content: store.fileContent,
+      rows: store.csvDataRows,
+      rowHeaders: store.csvDataRowHeaders,
+      headers: store.csvHeaders,
+      preview: store.csvPreview,
+      fingerprint: store.headersFingerprint,
+      delimiter: store.detectedDelimiter,
+      totalRows: store.totalRows,
+      match: store.columnMatch,
+      mapping: store.columnMapping,
+      step: store.currentStepKey,
+      completed: [...store.completedStepKeys],
+    });
+
+  it('does not publish or parse an older file whose read finishes after a newer upload', async () => {
+    const store = useImportExportStore();
+    const read = deferred<string>();
+    const text = vi.fn(() => read.promise);
+    const olderFile = { name: 'older.csv', text } as unknown as File;
+    const newerFile = fakeFile('date,amount\n2026-01-01,200', 'newer.csv');
+    mockParseCsvApi.mockResolvedValue(responseFor('200'));
+
+    const older = store.parseFiles({ files: [olderFile] });
+    await vi.waitFor(() => expect(text).toHaveBeenCalledTimes(1));
+    await store.parseFiles({ files: [newerFile] });
+    const published = uploadSnapshot(store);
+
+    read.resolve('date,amount\n2026-01-01,100');
+    await older;
+
+    expect(mockParseCsvApi).toHaveBeenCalledTimes(1);
+    expect(store.uploadedFiles.map((file) => file.name)).toEqual(['newer.csv']);
+    expect(store.fileContent).toContain('200');
+    expect(store.csvDataRows).toEqual([['2026-01-01', '200']]);
+    expect(uploadSnapshot(store)).toBe(published);
+  });
+
+  it('ignores an older backend parse that resolves after the newer upload', async () => {
+    const store = useImportExportStore();
+    const pending = deferred<ParseResponse>();
+    mockParseCsvApi.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(responseFor('200'));
+    const older = store.parseFiles({ files: [fakeFile('date,amount,type\n2026-01-01,100,Income', 'older.csv')] });
+    await vi.waitFor(() => expect(mockParseCsvApi).toHaveBeenCalledTimes(1));
+    const beforeNewer = uploadSnapshot(store);
+    await store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,200', 'newer.csv')] });
+    const published = uploadSnapshot(store);
+
+    pending.resolve(responseFor('100', ['date', 'amount', 'type']));
+    await older;
+
+    expect(JSON.parse(beforeNewer).content).toBeNull();
+    expect(store.csvHeaders).toEqual(['date', 'amount']);
+    expect(store.csvPreview).toEqual([{ date: '2026-01-01', amount: '200' }]);
+    expect(store.currentStepKey).toBe('map');
+    expect(uploadSnapshot(store)).toBe(published);
+  });
+
+  it('suppresses a stale parse rejection but propagates the newest rejection', async () => {
+    const store = useImportExportStore();
+    const initial = uploadSnapshot(store);
+    const olderResponse = deferred<ParseResponse>();
+    const newerResponse = deferred<ParseResponse>();
+    mockParseCsvApi.mockReturnValueOnce(olderResponse.promise).mockReturnValueOnce(newerResponse.promise);
+    const older = store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,100', 'older.csv')] });
+    await vi.waitFor(() => expect(mockParseCsvApi).toHaveBeenCalledTimes(1));
+    const newer = store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,200', 'newer.csv')] });
+    await vi.waitFor(() => expect(mockParseCsvApi).toHaveBeenCalledTimes(2));
+
+    const staleResult = expect(older).resolves.toBeUndefined();
+    olderResponse.reject(new Error('obsolete parse error'));
+    const currentError = new Error('current parse error');
+    const currentResult = expect(newer).rejects.toBe(currentError);
+    newerResponse.reject(currentError);
+    await Promise.all([staleResult, currentResult]);
+
+    expect(uploadSnapshot(store)).toBe(initial);
+  });
+
+  it('preserves the previous selection and edited mapping on fingerprint failure, then retries', async () => {
+    const store = useImportExportStore();
+    mockParseCsvApi.mockResolvedValueOnce(responseFor('100'));
+    await store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,100', 'original.csv')] });
+    store.columnMapping.dateFieldOrder = 'month-first';
+    store.goToStep('upload');
+    const previous = uploadSnapshot(store);
+    const pending = deferred<string>();
+    const fingerprint = vi.spyOn(await import('@/common/utils/layout-fingerprint'), 'layoutFingerprint');
+    fingerprint.mockImplementationOnce(() => pending.promise);
+    const replacement = fakeFile('date,amount,type\n2026-01-01,200,Income', 'replacement.csv');
+    mockParseCsvApi.mockResolvedValue(responseFor('200', ['date', 'amount', 'type']));
+
+    try {
+      const attempt = store.parseFiles({ files: [replacement] });
+      await vi.waitFor(() => expect(fingerprint).toHaveBeenCalledTimes(1));
+      const whilePending = uploadSnapshot(store);
+      const error = new Error('fingerprint failed');
+      const failed = expect(attempt).rejects.toBe(error);
+      pending.reject(error);
+      await failed;
+      expect(whilePending).toBe(previous);
+      expect(uploadSnapshot(store)).toBe(previous);
+
+      await store.parseFiles({ files: [replacement] });
+      expect(store.uploadedFiles.map((file) => file.name)).toEqual(['replacement.csv']);
+      expect(store.csvHeaders).toEqual(['date', 'amount', 'type']);
+      expect(store.csvDataRows).toEqual([['2026-01-01', '200', 'Income']]);
+      expect(store.currentStepKey).toBe('map');
+      expect(store.completedStepKeys.has('upload')).toBe(true);
+    } finally {
+      fingerprint.mockRestore();
+    }
+  });
+
+  it.each([false, true])('reset revokes a pending fingerprint (reject: %s)', async (reject) => {
+    const store = useImportExportStore();
+    const initial = uploadSnapshot(store);
+    const pending = deferred<string>();
+    const fingerprint = vi.spyOn(await import('@/common/utils/layout-fingerprint'), 'layoutFingerprint');
+    fingerprint.mockImplementationOnce(() => pending.promise);
+    mockParseCsvApi.mockResolvedValue(responseFor('100'));
+
+    try {
+      const attempt = store.parseFiles({ files: [fakeFile('date,amount\n2026-01-01,100')] });
+      await vi.waitFor(() => expect(fingerprint).toHaveBeenCalledTimes(1));
+      store.reset();
+      const afterReset = uploadSnapshot(store);
+      const settled = expect(attempt).resolves.toBeUndefined();
+      if (reject) pending.reject(new Error('obsolete fingerprint error'));
+      else pending.resolve('obsolete-fingerprint');
+      await settled;
+
+      expect(afterReset).toBe(initial);
+      expect(uploadSnapshot(store)).toBe(initial);
+      expect(store.currentStepKey).toBe('upload');
+      expect(store.completedStepKeys.size).toBe(0);
+    } finally {
+      fingerprint.mockRestore();
+    }
+  });
+
+  it('classifies rows after the 50-row preview using positional headers across input delimiters', async () => {
+    const store = useImportExportStore();
+    const preview = Array.from({ length: 50 }, () => ({ '': '0', date: '2026-01-01', amount: '100', type: 'Gasto' }));
+    mockParseCsvApi.mockResolvedValue({
+      headers: ['', 'date', 'amount', 'type'],
+      preview,
+      detectedDelimiter: ',',
+      totalRows: 52,
+    });
+    const first = fakeFile(
+      [',date,amount,type', ...preview.map(() => '0,2026-01-01,100,Gasto')].join('\n'),
+      'first.csv',
+    );
+    const second = fakeFile(';date;amount;type\n1;2026-01-02;200;Ingreso\n2;2026-01-03;300;Income', 'second.csv');
+
+    await store.parseFiles({ files: [first, second] });
+
+    expect(store.csvPreview).toHaveLength(50);
+    expect(store.csvDataRows).toHaveLength(52);
+    expect(store.csvDataRows.slice(50)).toEqual([
+      ['1', '2026-01-02', '200', 'Ingreso'],
+      ['2', '2026-01-03', '300', 'Income'],
+    ]);
+    expect(store.csvDataRowHeaders).toEqual(['', 'date', 'amount', 'type']);
+    expect(store.csvHeaders).toEqual(['date', 'amount', 'type']);
+    expect(store.detectedDelimiter).toBe(',');
+    expect(store.totalRows).toBe(52);
+    expect(store.columnMapping.transactionType).toMatchObject({
+      option: TransactionTypeOptionValue.dataSourceColumn,
+      columnName: 'type',
+      incomeValues: ['Ingreso', 'Income'],
+      expenseValues: ['Gasto'],
+    });
+    expect(store.uncoveredTransactionTypeValues).toEqual([]);
+  });
 
   it('strips empty-string headers and seeds columnMapping/columnMatch from the parse response', async () => {
     mockParseCsvApi.mockResolvedValue({
@@ -1369,6 +1936,7 @@ describe('useImportExportStore – resolve-step extraction cache', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockExtractUniqueValuesApi.mockReset();
     mountWithPlugins();
     mockExtractUniqueValuesApi.mockResolvedValue({
       sourceAccounts: [{ name: 'Checking', currency: 'USD' }],
@@ -1392,6 +1960,91 @@ describe('useImportExportStore – resolve-step extraction cache', () => {
     expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1);
   });
 
+  it('refreshes source lists and prunes only stale mappings while preserving live decisions', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.columnMapping.category = { option: CategoryOptionValue.mapDataSourceColumn, columnName: 'category' };
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    store.accountMapping = { Checking: { action: 'skip' }, Old: { action: 'create-new', currentBalance: null } };
+    store.categoryMapping = { Food: { action: 'link-existing', categoryId: 'cat-1' }, Old: { action: 'create-new' } };
+    store.tagMapping = { food: { action: 'skip' }, old: { action: 'create-new' } };
+
+    mockExtractUniqueValuesApi.mockResolvedValueOnce({
+      sourceAccounts: [{ name: 'Checking', currency: 'IDR' }],
+      sourceCategories: ['Food', 'Travel'],
+      sourceTags: ['food', 'work'],
+      currencyMismatchWarning: 'fixture warning',
+    });
+
+    await store.extractUniqueValues();
+
+    expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Checking', currency: 'IDR' }]);
+    expect(store.uniqueCategoriesInCSV).toEqual(['Food', 'Travel']);
+    expect(store.uniqueTagsInCSV).toEqual(['food', 'work']);
+    expect(store.accountMapping).toEqual({ Checking: { action: 'skip' } });
+    expect(store.categoryMapping).toEqual({ Food: { action: 'link-existing', categoryId: 'cat-1' } });
+    expect(store.tagMapping).toEqual({ food: { action: 'skip' } });
+    expect(store.currencyMismatchWarning).toBe('fixture warning');
+    expect(store.extractError).toBeNull();
+    expect(store.isExtracting).toBe(false);
+  });
+
+  it('retains inactive category choices but prunes stale accounts and tags on extraction', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.categoryMapping = { Old: { action: 'create-new' } };
+    store.accountMapping = { Old: { action: 'skip' } };
+    store.tagMapping = { old: { action: 'skip' } };
+    store.currencyMismatchWarning = 'old warning';
+
+    await store.extractUniqueValues();
+
+    expect(store.categoryMapping).toEqual({ Old: { action: 'create-new' } });
+    expect(store.accountMapping).toEqual({});
+    expect(store.tagMapping).toEqual({});
+    expect(store.currencyMismatchWarning).toBeNull();
+  });
+
+  it('keeps a failed extraction retryable and blocks account resolution until a successful retry', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    mockExtractUniqueValuesApi.mockRejectedValueOnce(new Error('temporary failure'));
+
+    await store.prepareResolveStep();
+
+    expect(store.extractError).not.toBeNull();
+    expect(store.isExtracting).toBe(false);
+    expect(store.isResolveAccountsStepValid).toBe(false);
+    expect(store.currentStepKey).toBe('upload');
+    expect(mockExecuteImportApi).not.toHaveBeenCalled();
+
+    await store.prepareResolveStep();
+
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+    expect(store.extractError).toBeNull();
+    expect(store.isResolveAccountsStepValid).toBe(true);
+    expect(store.accountMapping.Checking).toEqual({ action: 'create-new', currentBalance: null });
+  });
+
+  it('resets extraction state and cached column identity before reusing the same mapping', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    await store.prepareResolveStep();
+    store.extractError = 'fixture error';
+    store.tagsLoadFailed = true;
+    store.currencyMismatchWarning = 'fixture warning';
+
+    store.reset();
+
+    expect(store.extractError).toBeNull();
+    expect(store.tagsLoadFailed).toBe(false);
+    expect(store.currencyMismatchWarning).toBeNull();
+    expect(store.isExtracting).toBe(false);
+    seedAccountColumn(store);
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+  });
+
   it('re-extracts once a mapped column changes', async () => {
     const store = useImportExportStore();
     seedAccountColumn(store);
@@ -1401,6 +2054,304 @@ describe('useImportExportStore – resolve-step extraction cache', () => {
     await store.prepareResolveStep();
 
     expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+  });
+
+  type ExtractionResponse = Awaited<ReturnType<typeof apiModule.extractUniqueValues>>;
+  const deferred = <T>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+  const responseFor = (name: string): ExtractionResponse => ({
+    sourceAccounts: [{ name, currency: 'USD' }],
+    sourceCategories: [name],
+    sourceTags: [name],
+    currencyMismatchWarning: `${name} warning`,
+  });
+
+  it('shares an in-flight extraction and keeps user decisions on the next Resolve step', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const pending = deferred<ExtractionResponse>();
+    mockExtractUniqueValuesApi.mockReturnValueOnce(pending.promise);
+
+    const first = store.prepareResolveStep();
+    const second = store.prepareResolveStep();
+    await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+    pending.resolve(responseFor('Checking'));
+    await Promise.all([first, second]);
+    store.accountMapping.Checking = { action: 'skip' };
+    await store.prepareResolveStep();
+
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1);
+    expect(store.accountMapping.Checking).toEqual({ action: 'skip' });
+  });
+
+  it('re-extracts for new content with identical columns, a delimiter change and a wire validation change', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.fileContent = 'date,amount,account\n2026-01-01,100,Checking';
+    await store.prepareResolveStep();
+    mockExtractUniqueValuesApi.mockResolvedValue(responseFor('Savings'));
+    store.fileContent = 'date,amount,account\n2026-01-01,100,Savings';
+    await store.prepareResolveStep();
+    expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Savings', currency: 'USD' }]);
+    expect(store.accountMapping.Checking).toBeUndefined();
+    expect(store.accountMapping.Savings).toEqual({ action: 'create-new', currentBalance: null });
+    expect(mockExtractUniqueValuesApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fileContent: store.fileContent, delimiter: ',' }),
+    );
+
+    store.detectedDelimiter = ';';
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenLastCalledWith(expect.objectContaining({ delimiter: ';' }));
+    store.columnMapping.date = 'posted_at';
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ columnMapping: expect.objectContaining({ date: 'posted_at' }) }),
+    );
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(4);
+  });
+
+  it('snapshots the wire payload and does not send an invalidated pre-import request', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const stale = store.extractUniqueValues();
+    store.columnMapping.account = { option: AccountOptionValue.dataSourceColumn, columnName: 'wallet' };
+    const pending = deferred<ExtractionResponse>();
+    mockExtractUniqueValuesApi.mockReturnValueOnce(pending.promise);
+    const current = store.extractUniqueValues();
+    await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+    await stale;
+
+    const payload = mockExtractUniqueValuesApi.mock.calls[0]![0];
+    expect(payload.columnMapping.account).toEqual({
+      option: AccountOptionValue.dataSourceColumn,
+      columnName: 'wallet',
+    });
+    const account = store.columnMapping.account;
+    if (account?.option !== AccountOptionValue.dataSourceColumn) throw new Error('fixture account mapping');
+    account.columnName = 'different_wallet';
+    expect(payload.columnMapping.account).toEqual({
+      option: AccountOptionValue.dataSourceColumn,
+      columnName: 'wallet',
+    });
+    pending.resolve(responseFor('Obsolete'));
+    await current;
+    expect(store.uniqueAccountsInCSV).toEqual([]);
+    expect(store.isExtracting).toBe(false);
+  });
+
+  it.each(['success', 'failure'] as const)(
+    'ignores stale %s/finally while the newer extraction is pending',
+    async (outcome) => {
+      const store = useImportExportStore();
+      seedAccountColumn(store);
+      store.columnMapping.category = { option: CategoryOptionValue.mapDataSourceColumn, columnName: 'category' };
+      store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+      const old = deferred<ExtractionResponse>();
+      const latest = deferred<ExtractionResponse>();
+      mockExtractUniqueValuesApi.mockReturnValueOnce(old.promise).mockReturnValueOnce(latest.promise);
+      const older = store.extractUniqueValues();
+      await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+      store.fileContent = 'date,amount\n2026-01-02,200';
+      const newer = store.extractUniqueValues();
+      await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2));
+      store.accountMapping = { Current: { action: 'skip' } };
+      store.categoryMapping = { Current: { action: 'link-existing', categoryId: 'cat-1' } };
+      store.tagMapping = { Current: { action: 'skip' } };
+
+      if (outcome === 'success') old.resolve(responseFor('Obsolete'));
+      else old.reject(new Error('obsolete extraction failure'));
+      await older;
+      expect(store.isExtracting).toBe(true);
+      expect(store.extractError).toBeNull();
+      expect(store.uniqueAccountsInCSV).toEqual([]);
+      expect(store.uniqueCategoriesInCSV).toEqual([]);
+      expect(store.uniqueTagsInCSV).toEqual([]);
+      expect(store.currencyMismatchWarning).toBeNull();
+      expect(store.accountMapping).toEqual({ Current: { action: 'skip' } });
+      expect(store.categoryMapping).toEqual({ Current: { action: 'link-existing', categoryId: 'cat-1' } });
+      expect(store.tagMapping).toEqual({ Current: { action: 'skip' } });
+
+      latest.resolve(responseFor('Current'));
+      await newer;
+      expect(store.isExtracting).toBe(false);
+      expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Current', currency: 'USD' }]);
+      expect(store.uniqueCategoriesInCSV).toEqual(['Current']);
+      expect(store.uniqueTagsInCSV).toEqual(['Current']);
+      expect(store.currencyMismatchWarning).toBe('Current warning');
+      expect(store.accountMapping).toEqual({ Current: { action: 'skip' } });
+      expect(store.categoryMapping).toEqual({ Current: { action: 'link-existing', categoryId: 'cat-1' } });
+      expect(store.tagMapping).toEqual({ Current: { action: 'skip' } });
+    },
+  );
+
+  it.each(['reset', 'revert'] as const)(
+    'revokes an old extraction on %s even when the effective input is restored',
+    async (transition) => {
+      const store = useImportExportStore();
+      seedAccountColumn(store);
+      const old = deferred<ExtractionResponse>();
+      mockExtractUniqueValuesApi.mockReturnValueOnce(old.promise).mockResolvedValueOnce(responseFor('Current'));
+      const older = store.prepareResolveStep();
+      await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+      if (transition === 'reset') {
+        store.reset();
+        seedAccountColumn(store);
+      } else {
+        store.detectedDelimiter = ';';
+        store.detectedDelimiter = ',';
+      }
+      await store.prepareResolveStep();
+      store.accountMapping.Current = { action: 'skip' };
+      old.resolve(responseFor('Obsolete'));
+      await older;
+      await store.prepareResolveStep();
+
+      expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+      expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Current', currency: 'USD' }]);
+      expect(store.uniqueCategoriesInCSV).toEqual(['Current']);
+      expect(store.uniqueTagsInCSV).toEqual(['Current']);
+      expect(store.currencyMismatchWarning).toBe('Current warning');
+      expect(store.accountMapping).toEqual({ Current: { action: 'skip' } });
+      expect(store.extractError).toBeNull();
+      expect(store.isExtracting).toBe(false);
+    },
+  );
+
+  it('does not repopulate state when reset happens without a new extraction', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const old = deferred<ExtractionResponse>();
+    mockExtractUniqueValuesApi.mockReturnValueOnce(old.promise);
+    const older = store.prepareResolveStep();
+    await vi.waitFor(() => expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1));
+    store.reset();
+    old.resolve(responseFor('Obsolete'));
+    await older;
+    expect(store.uniqueAccountsInCSV).toEqual([]);
+    expect(store.uniqueCategoriesInCSV).toEqual([]);
+    expect(store.uniqueTagsInCSV).toEqual([]);
+    expect(store.accountMapping).toEqual({});
+    expect(store.currencyMismatchWarning).toBeNull();
+    expect(store.extractError).toBeNull();
+    expect(store.isExtracting).toBe(false);
+  });
+
+  it('stops stale category readiness before tag loading or auto-match', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.columnMapping.category = { option: CategoryOptionValue.mapDataSourceColumn, columnName: 'category' };
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    const { useTagsStore } = await import('./tags');
+    const categoryMock = vi.mocked(useCategoriesStore);
+    const tagMock = vi.mocked(useTagsStore);
+    const previousCategories = categoryMock.getMockImplementation()!;
+    const previousTags = tagMock.getMockImplementation()!;
+    const old = deferred<void>();
+    const loadCategories = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(undefined);
+    const loadTags = vi.fn().mockResolvedValue(undefined);
+    categoryMock.mockReturnValue({ categories: [], formattedCategories: [], loadCategories } as never);
+    tagMock.mockReturnValue({ tags: [], loadTags } as never);
+    try {
+      mockExtractUniqueValuesApi
+        .mockResolvedValueOnce(responseFor('Obsolete'))
+        .mockResolvedValueOnce(responseFor('Current'));
+      const older = store.prepareResolveStep();
+      await vi.waitFor(() => expect(loadCategories).toHaveBeenCalledTimes(1));
+      store.fileContent = 'date,amount\n2026-01-02,200';
+      await store.prepareResolveStep();
+      // Leave current decisions absent to detect any stale non-destructive auto-match.
+      store.accountMapping = {};
+      store.categoryMapping = {};
+      store.tagMapping = {};
+      old.resolve(undefined);
+      await older;
+      expect(loadTags).toHaveBeenCalledTimes(1);
+      expect(store.accountMapping).toEqual({});
+      expect(store.categoryMapping).toEqual({});
+      expect(store.tagMapping).toEqual({});
+      expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Current', currency: 'USD' }]);
+    } finally {
+      categoryMock.mockImplementation(previousCategories);
+      tagMock.mockImplementation(previousTags);
+    }
+  });
+
+  it.each(['success', 'failure'] as const)('ignores late tag readiness %s after new input', async (outcome) => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'labels' };
+    const { useTagsStore } = await import('./tags');
+    const tagMock = vi.mocked(useTagsStore);
+    const previousTags = tagMock.getMockImplementation()!;
+    const old = deferred<void>();
+    const loadTags = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(undefined);
+    tagMock.mockReturnValue({ tags: [], loadTags } as never);
+    try {
+      mockExtractUniqueValuesApi
+        .mockResolvedValueOnce(responseFor('Obsolete'))
+        .mockResolvedValueOnce(responseFor('Current'));
+      const older = store.prepareResolveStep();
+      await vi.waitFor(() => expect(loadTags).toHaveBeenCalledTimes(1));
+      store.fileContent = 'date,amount\n2026-01-02,200';
+      await store.prepareResolveStep();
+      delete store.tagMapping.Current;
+      if (outcome === 'success') old.resolve(undefined);
+      else old.reject(new Error('obsolete tag failure'));
+      await older;
+      expect(store.tagsLoadFailed).toBe(false);
+      expect(store.tagMapping).toEqual({});
+      expect(store.uniqueTagsInCSV).toEqual(['Current']);
+    } finally {
+      tagMock.mockImplementation(previousTags);
+    }
+  });
+
+  it('retains accepted Resolve state on failed replacement and revokes it on successful replacement', async () => {
+    const store = useImportExportStore();
+    seedAccountColumn(store);
+    const mapping = JSON.parse(JSON.stringify(store.columnMapping)) as typeof store.columnMapping;
+    const file = {
+      name: 'fixture.csv',
+      text: () => Promise.resolve('date,amount,account\n2026-01-01,100,Checking'),
+    } as File;
+    const parse = vi.mocked(apiModule.parseCsv);
+    const response = {
+      headers: ['date', 'amount', 'account'],
+      preview: [{ date: '2026-01-01', amount: '100', account: 'Checking' }],
+      detectedDelimiter: ',',
+      totalRows: 1,
+    };
+    parse.mockResolvedValueOnce(response);
+    await store.parseFiles({ files: [file] });
+    store.columnMapping = mapping;
+    await store.prepareResolveStep();
+    store.accountMapping.Checking = { action: 'skip' };
+    const content = store.fileContent;
+    const replacement = { name: 'replacement.csv', text: file.text } as File;
+    parse.mockRejectedValueOnce(new Error('replacement failed'));
+    await expect(store.parseFiles({ files: [replacement] })).rejects.toThrow('replacement failed');
+    await store.prepareResolveStep();
+    expect(store.fileContent).toBe(content);
+    expect(store.uploadedFiles[0]?.name).toBe('fixture.csv');
+    expect(store.accountMapping.Checking).toEqual({ action: 'skip' });
+    expect(store.uniqueAccountsInCSV).toEqual([{ name: 'Checking', currency: 'USD' }]);
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(1);
+
+    parse.mockResolvedValueOnce(response);
+    await store.parseFiles({ files: [replacement] });
+    store.columnMapping = mapping;
+    expect(store.fileContent).toBe(content);
+    expect(store.uniqueAccountsInCSV).toEqual([]);
+    await store.prepareResolveStep();
+    expect(mockExtractUniqueValuesApi).toHaveBeenCalledTimes(2);
+    expect(store.accountMapping.Checking).toEqual({ action: 'skip' });
   });
 });
 
@@ -1591,5 +2542,149 @@ describe('useImportExportStore – remembered category mappings', () => {
 
     expect(firstFingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(store.headersFingerprint).not.toBe(firstFingerprint);
+  });
+});
+
+describe('CSV accepted import ownership', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mountWithPlugins();
+  });
+
+  it('enqueues one job for overlapping confirms and preserves its result handoff', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    let accept!: (value: ExecuteImportResponse) => void;
+    mockExecuteImportApi.mockImplementation(
+      () =>
+        new Promise<ExecuteImportResponse>((resolve) => {
+          accept = resolve;
+        }),
+    );
+
+    const pending = store.executeImport();
+    expect(store.isExecuting).toBe(true);
+    const repeated = store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
+    accept({ jobId: 'original-csv-job' });
+    await Promise.all([pending, repeated]);
+    expect(mockJobProgressStart).toHaveBeenCalledExactlyOnceWith({
+      initialProgress: { jobId: 'original-csv-job', status: 'queued', processedCount: 0, totalCount: 0 },
+    });
+    expect(store.currentStepKey).toBe('results');
+  });
+
+  it.each(['reset', 'account change'] as const)(
+    'ignores an accepted enqueue from before %s without changing the new review or busy state',
+    async (switchKind) => {
+      const userStore = useUserStore();
+      const user = (id: number) => ({ id }) as NonNullable<typeof userStore.user>;
+      userStore.user = user(101);
+      const store = useImportExportStore();
+      seedStore(store);
+      let acceptOld!: (value: ExecuteImportResponse) => void;
+      let acceptNew!: (value: ExecuteImportResponse) => void;
+      mockExecuteImportApi
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              acceptOld = resolve;
+            }),
+        )
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              acceptNew = resolve;
+            }),
+        );
+      const old = store.executeImport();
+      if (switchKind === 'reset') store.reset();
+      else userStore.user = user(202);
+      expect(store.fileContent).toBeNull();
+      expect(store.isExecuting).toBe(false);
+      seedStore(store);
+      store.fileContent = 'date,amount\n2026-01-02,75';
+      const pending = store.executeImport();
+      acceptOld({ jobId: 'old-job' });
+      await old;
+      expect(store.isExecuting).toBe(true);
+      expect(store.currentStepKey).not.toBe('results');
+      expect(mockJobProgressStart).not.toHaveBeenCalled();
+      expect(mockPatchUserSettingsAsync).not.toHaveBeenCalled();
+      acceptNew({ jobId: 'new-job' });
+      await pending;
+      expect(mockJobProgressStart).toHaveBeenCalledExactlyOnceWith({
+        initialProgress: { jobId: 'new-job', status: 'queued', processedCount: 0, totalCount: 0 },
+      });
+      expect(store.fileContent).toContain('2026-01-02,75');
+    },
+  );
+
+  it('does not publish an enqueue error after a wizard reset, but keeps a current retry possible', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    let rejectOld!: (reason: unknown) => void;
+    mockExecuteImportApi
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectOld = reject;
+          }),
+      )
+      .mockRejectedValueOnce(new Error('current synthetic enqueue error'))
+      .mockResolvedValueOnce({ jobId: 'retry-job' });
+    const old = store.executeImport();
+    store.reset();
+    rejectOld(new Error('obsolete synthetic enqueue error'));
+    await old;
+    expect(store.executeError).toBeNull();
+    expect(mockJobProgressStart).not.toHaveBeenCalled();
+    seedStore(store);
+    await store.executeImport();
+    expect(store.executeError).not.toBeNull();
+    expect(store.isExecuting).toBe(false);
+    await store.executeImport();
+    expect(store.executeError).toBeNull();
+    expect(mockJobProgressStart).toHaveBeenCalledExactlyOnceWith({
+      initialProgress: { jobId: 'retry-job', status: 'queued', processedCount: 0, totalCount: 0 },
+    });
+  });
+
+  it('resumes the same accepted job after lost contact without sending another import', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    mockExecuteImportApi.mockResolvedValueOnce({ jobId: 'accepted-csv-job' });
+    await store.executeImport();
+
+    const last = { jobId: 'accepted-csv-job', status: 'running', processedCount: 4, totalCount: 9 };
+    mockJobProgress.value = last;
+    mockJobExecuteError.value = 'Lost contact';
+    capturedJobProgressConfig!.onLostContact();
+    expect(store.currentStepKey).toBe('results');
+    expect(store.canResumeProgress).toBe(true);
+    expect(store.executeError).toBe('Lost contact');
+
+    await store.executeImport();
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
+    store.resumeProgress();
+    store.resumeProgress();
+    expect(mockJobProgressStart).toHaveBeenCalledTimes(2);
+    expect(mockJobProgressStart).toHaveBeenLastCalledWith({ initialProgress: last });
+    expect(store.canResumeProgress).toBe(false);
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot resume a prior accepted job after the wizard is reset', async () => {
+    const store = useImportExportStore();
+    seedStore(store);
+    mockExecuteImportApi.mockResolvedValueOnce({ jobId: 'previous-csv-job' });
+    await store.executeImport();
+    mockJobProgress.value = { jobId: 'previous-csv-job', status: 'queued', processedCount: 0, totalCount: 0 };
+    capturedJobProgressConfig!.onLostContact();
+    store.reset();
+    store.resumeProgress();
+    expect(store.canResumeProgress).toBe(false);
+    expect(mockJobProgressStart).toHaveBeenCalledTimes(1);
+    expect(mockExecuteImportApi).toHaveBeenCalledTimes(1);
   });
 });

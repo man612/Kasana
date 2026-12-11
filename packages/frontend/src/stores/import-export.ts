@@ -1,5 +1,4 @@
 import {
-  API_ERROR_CODES,
   type AccountMappingValue,
   AccountOptionValue,
   type CategoryMappingConfig,
@@ -30,8 +29,11 @@ import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balanc
 import { useResolveMapping } from '@/composable/use-resolve-mapping';
 import { useWizardSteps } from '@/composable/use-wizard-steps';
 import { i18n } from '@/i18n';
-import { ApiErrorResponseError, NetworkError, extractApiErrorMessage } from '@/js/errors';
+import { NetworkError, extractApiErrorMessage } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
+import { useCsvImportReview } from '@/pages/import-export/composables/use-csv-import-review';
+import { useCsvMappingDecisions } from '@/pages/import-export/composables/use-csv-mapping-decisions';
+import { useCsvResolvePreparation } from '@/pages/import-export/composables/use-csv-resolve-preparation';
 import {
   type ColumnMatchResult,
   classifyTransactionTypeValues,
@@ -40,15 +42,16 @@ import {
 import { type ColumnMapping, buildInitialColumnMapping } from '@/pages/import-export/utils/build-initial-mapping';
 import { toColumnMappingConfig } from '@/pages/import-export/utils/column-mapping-config';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
-import { useCsvMappingDecisions } from '@/pages/import-export/composables/use-csv-mapping-decisions';
+import { distinctColumnValues } from '@/pages/import-export/utils/transaction-type-coverage';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { useAccountsStore } from './accounts';
 import { useCategoriesStore } from './categories/categories';
 import { useOnboardingStore } from './onboarding';
 import { useTagsStore } from './tags';
+import { useUserStore } from './user';
 
 /**
  * Wizard step identifiers, in canonical order. Both resolve steps are
@@ -81,6 +84,10 @@ const emptyColumnMapping = (): ColumnMapping => ({
 
 export const useImportExportStore = defineStore('importExport', () => {
   const queryClient = useQueryClient();
+  const userStore = useUserStore();
+
+  // Only the latest parse may publish; reset also revokes pending ownership.
+  let parseRequestId = 0;
 
   // Step 1: File upload. Several CSVs are merged into one logical file before
   // parsing, so the rest of the pipeline still works on a single `fileContent`.
@@ -119,27 +126,6 @@ export const useImportExportStore = defineStore('importExport', () => {
   const uniqueTagsInCSV = ref<string[]>([]);
   const tagMapping = ref<TagMappingConfig>({});
 
-  // Currency mismatch warning from backend
-  const currencyMismatchWarning = ref<string | null>(null);
-
-  // Resolve step: extraction + entity-list loading state.
-  const isExtracting = ref<boolean>(false);
-  const extractError = ref<string | null>(null);
-  // Column choices the unique account/category/tag lists were extracted from.
-  // Re-extraction runs only when they change, so both Resolve steps share one fetch.
-  const resolveExtractionKey = computed(() =>
-    JSON.stringify([
-      columnMapping.value.account,
-      columnMapping.value.category,
-      columnMapping.value.tags,
-      columnMapping.value.currency,
-    ]),
-  );
-  const extractedForColumns = ref<string | null>(null);
-  // Set when loading the existing tags list fails, so the Resolve step can warn
-  // that link-to-existing targets may be missing while still letting create/skip through.
-  const tagsLoadFailed = ref<boolean>(false);
-
   // Step 5: Duplicate detection results
   const validRows = ref<ParsedTransactionRow[]>([]);
   const invalidRows = ref<InvalidRow[]>([]);
@@ -153,6 +139,8 @@ export const useImportExportStore = defineStore('importExport', () => {
   // a data problem (invalid rows, unpriceable rows).
   const isDetectingDuplicates = ref<boolean>(false);
   const detectError = ref<string | null>(null);
+  const hasCurrentReview = ref(false);
+  let detectRequestId = 0;
 
   // Step 6: Import execution (asynchronous).
   //
@@ -161,10 +149,12 @@ export const useImportExportStore = defineStore('importExport', () => {
   // `summary` lives on `progress` (the `completed` branch of CsvImportProgress)
   // rather than a separate result ref.
   //
+  const canResumeProgress = ref(false);
+
   // SSE + status-poll watchdog for the running import. Owns the live `progress`
   // and the terminal `executeError`. On success the wizard is already on the
-  // `results` step, so completion only refreshes caches; lost contact bounces
-  // back to `review` so the user can retry.
+  // `results` step, so completion only refreshes caches. If we lose contact,
+  // monitor the same accepted job again rather than enqueueing a second import.
   const jobProgress = useImportJobProgress<CsvImportProgress>({
     sseEventType: SSE_EVENT_TYPES.CSV_IMPORT_PROGRESS,
     fetchStatus: getCsvImportStatus,
@@ -223,16 +213,27 @@ export const useImportExportStore = defineStore('importExport', () => {
     },
     // On failure the wizard stays on the results step, where the failed status callout is rendered.
     onFailure: () => {},
-    onLostContact: () => goToStep('review'),
+    onLostContact: () => {
+      canResumeProgress.value = true;
+      goToStep('results');
+    },
   });
   const progress = jobProgress.progress;
   /** Terminal watchdog error (lost contact / expired job) for the results step. */
   const executeError = jobProgress.executeError;
 
+  const resumeProgress = () => {
+    const last = progress.value;
+    if (!canResumeProgress.value || !last || (last.status !== 'queued' && last.status !== 'running')) return;
+    canResumeProgress.value = false;
+    jobProgress.start({ initialProgress: last });
+  };
+
   // Covers the gap between the execute POST being sent and the watchdog being
   // armed (progress is still null at that point), so the review-step button can
   // show a busy state immediately on click.
   const isEnqueuing = ref<boolean>(false);
+  let enqueueRequestId = 0;
 
   // ---- Balance recalculation toggle ----
 
@@ -293,7 +294,6 @@ export const useImportExportStore = defineStore('importExport', () => {
   });
 
   const {
-    transactionTypeColumnValues,
     uncoveredTransactionTypeValues,
     isMapStepValid,
     isAccountResolved,
@@ -378,6 +378,29 @@ export const useImportExportStore = defineStore('importExport', () => {
     resetResolveEntity,
   } = resolveEngine;
 
+  const {
+    currencyMismatchWarning,
+    isExtracting,
+    extractError,
+    tagsLoadFailed,
+    extractUniqueValues,
+    prepareResolveStep,
+    resetResolvePreparation,
+  } = useCsvResolvePreparation({
+    columnMapping,
+    fileContent,
+    detectedDelimiter,
+    uniqueAccountsInCSV,
+    uniqueCategoriesInCSV,
+    uniqueTagsInCSV,
+    accountMapping,
+    categoryMapping,
+    tagMapping,
+    needsCategoryResolution,
+    needsTagResolution,
+    autoMatchResolveValues,
+  });
+
   // A failed extraction leaves the unique lists empty, and `.every()` over an
   // empty list reads as "all resolved" — so both resolve steps must hard-block
   // on the error itself, or Next would walk past the failure to Review.
@@ -421,126 +444,185 @@ export const useImportExportStore = defineStore('importExport', () => {
 
   // ---- Other getters ----
 
-  const rowsToImport = computed(() => {
-    // Get indices of duplicates that user hasn't unmarked (will be skipped)
-    const duplicateIndicesToSkip = new Set(
-      duplicates.value.filter((d) => !unmarkedDuplicateIndices.value.has(d.rowIndex)).map((d) => d.rowIndex),
-    );
-    const skippedAccounts = new Set(skippedAccountNames.value);
-
-    return validRows.value.filter(
-      (row) => !duplicateIndicesToSkip.has(row.rowIndex) && !skippedAccounts.has(row.accountName),
-    );
+  const { importSummary, buildExecutionSelection } = useCsvImportReview({
+    totalRows,
+    validRows,
+    invalidRows,
+    duplicates,
+    unmarkedDuplicateIndices,
+    skippedAccountNames,
+    columnMapping,
+    categoryMapping,
+    tagMapping,
+    visibleCategoriesToResolve,
+    visibleTagsToResolve,
   });
 
-  const importSummary = computed(() => ({
-    totalRows: totalRows.value,
-    validRows: validRows.value.length,
-    invalidRows: invalidRows.value.length,
-    duplicates: duplicates.value.length - unmarkedDuplicateIndices.value.size,
-    willImport: rowsToImport.value.length,
-  }));
+  // The review belongs to the actual detection payload, not display-only state.
+  // Serialize only the mapping portion (not the potentially large CSV), so
+  // nested edits are tracked and request snapshots cannot share mutable refs.
+  const getDetectMapping = () => ({
+    columnMapping: toColumnMappingConfig({ mapping: columnMapping.value }),
+    accountMapping: accountMapping.value,
+    categoryMapping: categoryMapping.value,
+    tagMapping: tagMapping.value,
+  });
+  const detectMappingKey = computed(() => JSON.stringify(getDetectMapping()));
+
+  const invalidateReview = () => {
+    ++detectRequestId;
+    hasCurrentReview.value = false;
+    isDetectingDuplicates.value = false;
+    detectError.value = null;
+    validRows.value = [];
+    invalidRows.value = [];
+    duplicates.value = [];
+    unmarkedDuplicateIndices.value = new Set();
+    unpriceableRows.value = [];
+    completedStepKeys.value.delete('review');
+  };
+
+  // Synchronous invalidation also catches edits reverted before an old request
+  // returns. Watch the wire projection, not unrelated UI fields or row choices.
+  watch(
+    [fileContent, detectedDelimiter, detectMappingKey],
+    () => {
+      if (!isDetectingDuplicates.value && !hasCurrentReview.value && !detectError.value) return;
+      invalidateReview();
+      // An input change on Review requires passing through Map/Resolve again.
+      if (currentStepKey.value === 'review') goToStep('map');
+    },
+    { flush: 'sync' },
+  );
+
+  // Back/stepper navigation can happen during a request. Only the still-active
+  // step may advance on success; the owned success clears loading first.
+  watch(
+    currentStepKey,
+    () => {
+      if (isDetectingDuplicates.value) invalidateReview();
+    },
+    { flush: 'sync' },
+  );
 
   // ---- Async actions ----
 
   const parseFiles = async ({ files }: { files: File[] }) => {
-    // Combine the selected CSVs into one canonical CSV string client-side. Throws
-    // a MergeCsvError (header mismatch, unreadable/empty file, row-limit) that the
-    // upload step maps to a localized message; the rest of the flow is unchanged.
-    const { mergeCsvFiles } = await import('@/pages/import-export/utils/merge-csv-files');
-    const merged = await mergeCsvFiles({ files });
-    fileContent.value = merged.combinedContent;
-    csvDataRows.value = merged.dataRows;
+    const requestId = ++parseRequestId;
+    const selection = [...files];
 
-    // Call backend API to parse the combined CSV
-    const { parseCsv } = await import('@/api/import-export');
-    const response = await parseCsv({
-      fileContent: fileContent.value,
-    });
+    try {
+      // Stage every result locally. Merge errors retain their localized caller
+      // contract, and the previously published selection survives a failed retry.
+      const { mergeCsvFiles } = await import('@/pages/import-export/utils/merge-csv-files');
+      if (requestId !== parseRequestId) return;
+      const merged = await mergeCsvFiles({ files: selection });
+      if (requestId !== parseRequestId) return;
 
-    csvDataRowHeaders.value = response.headers;
-    headersFingerprint.value = await layoutFingerprint({ value: JSON.stringify(response.headers) });
-    csvHeaders.value = response.headers.filter((h) => h !== '');
-    csvPreview.value = response.preview;
-    detectedDelimiter.value = response.detectedDelimiter;
-    totalRows.value = response.totalRows;
+      const { parseCsv } = await import('@/api/import-export');
+      if (requestId !== parseRequestId) return;
+      const response = await parseCsv({ fileContent: merged.combinedContent });
+      if (requestId !== parseRequestId) return;
 
-    // Run the pure column matcher over the parsed headers and seed the initial
-    // mapping. The raw match result is retained for per-field status rendering.
-    columnMatch.value = matchColumns({ headers: csvHeaders.value });
-    columnMapping.value = buildInitialColumnMapping({
-      matchResult: columnMatch.value,
-      preview: csvPreview.value,
-    });
+      const fingerprint = await layoutFingerprint({ value: JSON.stringify(response.headers) });
+      if (requestId !== parseRequestId) return;
 
-    // buildInitialColumnMapping classifies transaction-type values from the 50-row
-    // preview; re-classify over the full data so values that first appear in later
-    // rows (common when several files are merged) are pre-assigned too. Anything
-    // the classifier can't place is surfaced on the Map step via uncoveredTransactionTypeValues.
-    const transactionType = columnMapping.value.transactionType;
-    if (transactionType.option === TransactionTypeOptionValue.dataSourceColumn && transactionType.columnName) {
-      const { income, expense } = classifyTransactionTypeValues({ distinctValues: transactionTypeColumnValues.value });
-      columnMapping.value.transactionType = { ...transactionType, incomeValues: income, expenseValues: expense };
+      const headers = response.headers.filter((h) => h !== '');
+      const match = matchColumns({ headers });
+      const mapping = buildInitialColumnMapping({ matchResult: match, preview: response.preview });
+
+      // Classify beyond the capped preview, using the staged rows and positional
+      // headers (including empty names), never the previous selection's store refs.
+      const transactionType = mapping.transactionType;
+      if (transactionType.option === TransactionTypeOptionValue.dataSourceColumn && transactionType.columnName) {
+        const distinctValues = distinctColumnValues({
+          headers: response.headers,
+          dataRows: merged.dataRows,
+          columnName: transactionType.columnName,
+        });
+        const { income, expense } = classifyTransactionTypeValues({ distinctValues });
+        mapping.transactionType = { ...transactionType, incomeValues: income, expenseValues: expense };
+      }
+
+      // Publish in one synchronous turn only after all preparation succeeds.
+      // There is no await between the ownership check and the wizard transition.
+      if (requestId !== parseRequestId) return;
+      // Even an identical successful replacement starts a new review lifecycle.
+      invalidateReview();
+      // Only an accepted replacement revokes Resolve, including identical CSVs.
+      resetResolvePreparation();
+      uniqueAccountsInCSV.value = [];
+      uniqueCategoriesInCSV.value = [];
+      uniqueTagsInCSV.value = [];
+      fileContent.value = merged.combinedContent;
+      csvDataRows.value = merged.dataRows;
+      csvDataRowHeaders.value = response.headers;
+      headersFingerprint.value = fingerprint;
+      csvHeaders.value = headers;
+      csvPreview.value = response.preview;
+      detectedDelimiter.value = response.detectedDelimiter;
+      totalRows.value = response.totalRows;
+      columnMatch.value = match;
+      columnMapping.value = mapping;
+      uploadedFiles.value = selection;
+      goToStep('map');
+      markStepCompleted('upload');
+    } catch (error) {
+      // A superseded or reset request must not surface an obsolete upload error.
+      // The current request still rejects so the caller can show its normal error.
+      if (requestId === parseRequestId) throw error;
     }
-
-    // Record the selection only once merge + parse have succeeded, so a failure
-    // leaves the store untouched (no half-set uploadedFiles over stale fileContent)
-    // and the upload step retries from a clean slate.
-    uploadedFiles.value = files;
-
-    goToStep('map');
-    markStepCompleted('upload');
   };
 
   const detectDuplicates = async () => {
-    const { detectDuplicates: detectDuplicatesApi } = await import('@/api/import-export');
+    invalidateReview();
+    const requestId = detectRequestId;
+    const ownsRequest = () => requestId === detectRequestId;
 
-    // Clear prior errors and unpriceable state before a fresh run — data-level
-    // (unpriceableRows) and transport-level (detectError) are reset so stale
-    // messages don't linger.
-    unpriceableRows.value = [];
-    detectError.value = null;
-    isDetectingDuplicates.value = true;
-
-    // This path runs only after isMapStepValid is true, so the mapping is
-    // complete; a null projection here is defensive, not an expected state.
-    const config = toColumnMappingConfig({ mapping: columnMapping.value });
-    if (!config) {
+    // Capture the exact wire values before any await, including the browser
+    // timezone. JSON cloning the mapping matches the API's JSON representation.
+    const mapping = JSON.parse(detectMappingKey.value) as ReturnType<typeof getDetectMapping>;
+    if (!mapping.columnMapping) {
       detectError.value = i18n.global.t('pages.importExport.resolveValues.extractFailed');
-      isDetectingDuplicates.value = false;
       return;
     }
+    const payload = {
+      ...mapping,
+      fileContent: fileContent.value!,
+      delimiter: detectedDelimiter.value,
+      columnMapping: mapping.columnMapping,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    };
+    isDetectingDuplicates.value = true;
 
     try {
-      const response: DetectDuplicatesResponse = await detectDuplicatesApi({
-        fileContent: fileContent.value!,
-        delimiter: detectedDelimiter.value,
-        columnMapping: config,
-        accountMapping: accountMapping.value,
-        categoryMapping: categoryMapping.value,
-        tagMapping: tagMapping.value,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
+      const { detectDuplicates: detectDuplicatesApi } = await import('@/api/import-export');
+      if (!ownsRequest()) return;
+      const response: DetectDuplicatesResponse = await detectDuplicatesApi(payload);
+      if (!ownsRequest()) return;
 
       validRows.value = response.validRows;
       invalidRows.value = response.invalidRows;
       duplicates.value = response.duplicates;
       unmarkedDuplicateIndices.value = new Set();
       unpriceableRows.value = response.unpriceableRows ?? [];
+      hasCurrentReview.value = true;
+      isDetectingDuplicates.value = false;
 
       markStepCompleted('map');
       if (needsAccountResolution.value) markStepCompleted('resolve-accounts');
       if (needsCategoriesResolveStep.value) markStepCompleted('resolve-categories');
       goToStep('review');
     } catch (error) {
-      // Re-throw so callers (e.g. handleContinue) can decide whether to show a global error boundary.
+      if (!ownsRequest()) return;
+      // Only the current request may expose its original failure to callers.
       detectError.value =
         extractApiErrorMessage(error) ??
         (error instanceof NetworkError ? error.message : i18n.global.t('pages.importExport.resolveValues.detectError'));
       captureException({ error, context: { scope: 'import-csv:detect-duplicates' } });
       throw error;
     } finally {
-      isDetectingDuplicates.value = false;
+      if (ownsRequest()) isDetectingDuplicates.value = false;
     }
   };
 
@@ -560,6 +642,8 @@ export const useImportExportStore = defineStore('importExport', () => {
    * terminal summary.
    */
   const executeImport = async ({ skipUnpriceableIndices }: { skipUnpriceableIndices?: number[] } = {}) => {
+    // A disabled button alone does not serialize two confirmations before render.
+    if (isExecuting.value) return;
     jobProgress.setExecuteError(null);
 
     // This path runs only after isMapStepValid is true, so the mapping is
@@ -570,27 +654,11 @@ export const useImportExportStore = defineStore('importExport', () => {
       return;
     }
 
-    // Calculate which duplicates should be skipped
-    const skipDuplicateIndices = duplicates.value
-      .filter((d) => !unmarkedDuplicateIndices.value.has(d.rowIndex))
-      .map((d) => d.rowIndex);
+    const { skipDuplicateIndices, categoryMappingPayload, tagMappingPayload } = buildExecutionSelection();
 
-    // Stored decisions for categories and tags hidden by an account skip must not
-    // reach the backend: it would create entities no imported row references.
-    const visibleCategories = new Set(visibleCategoriesToResolve.value);
-    const categoryMappingPayload = Object.fromEntries(
-      Object.entries(categoryMapping.value).filter(([name]) => visibleCategories.has(name)),
-    );
-
-    // Only send tagMapping when a tags column is actually mapped. When the user
-    // deselects the tags column, tagMapping may still hold stale entries; sending
-    // them would make the backend create tags the user opted out of. The backend
-    // treats an omitted tagMapping as "no tags" (see execute-import service).
-    const visibleTags = new Set(visibleTagsToResolve.value);
-    const tagMappingPayload = columnMapping.value.tags
-      ? Object.fromEntries(Object.entries(tagMapping.value).filter(([name]) => visibleTags.has(name)))
-      : undefined;
-
+    const requestId = ++enqueueRequestId;
+    const userId = userStore.user?.id;
+    const ownsEnqueue = () => requestId === enqueueRequestId && userStore.user?.id === userId;
     isEnqueuing.value = true;
     let response: Awaited<ReturnType<typeof executeImportApi>>;
     try {
@@ -610,14 +678,17 @@ export const useImportExportStore = defineStore('importExport', () => {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
     } catch (error) {
-      // The call never started the job — keep the user on `review` (not marked
-      // complete) so they can correct the input and retry.
+      if (!ownsEnqueue()) return;
+      // Keep the current review so its user can correct the input and retry.
       jobProgress.setExecuteError(i18n.global.t('pages.importExport.csvImport.results.importFailed'));
       captureException({ error, context: { scope: 'import-csv:execute' } });
       return;
     } finally {
-      isEnqueuing.value = false;
+      if (ownsEnqueue()) isEnqueuing.value = false;
     }
+
+    // A reset or account change revokes UI ownership, not the accepted server job.
+    if (!ownsEnqueue()) return;
 
     // Job accepted: remember the balance-recalculation choice for the next
     // import (fire-and-forget), then advance the wizard and arm the watchdog.
@@ -635,110 +706,11 @@ export const useImportExportStore = defineStore('importExport', () => {
     });
   };
 
-  // ---- Resolve step engine ----
-
-  /**
-   * Pulls the distinct source/account/tag values out of the CSV via the backend
-   * and seeds the unique* lists the Resolve step renders. Prunes any stored
-   * per-value mapping whose source value no longer appears, so a re-extraction
-   * after the user edits column choices never leaves orphaned entries behind.
-   *
-   * Resolves on success or handled error; never rejects.
-   */
-  const extractUniqueValues = async (): Promise<void> => {
-    const config = toColumnMappingConfig({ mapping: columnMapping.value });
-    if (!config) {
-      extractError.value = i18n.global.t('pages.importExport.resolveValues.extractFailed');
-      return;
-    }
-
-    isExtracting.value = true;
-    extractError.value = null;
-
-    try {
-      const { extractUniqueValues: extractUniqueValuesApi } = await import('@/api/import-export');
-
-      const result = await extractUniqueValuesApi({
-        fileContent: fileContent.value!,
-        delimiter: detectedDelimiter.value,
-        columnMapping: config,
-      });
-
-      uniqueAccountsInCSV.value = result.sourceAccounts;
-      uniqueCategoriesInCSV.value = result.sourceCategories;
-      currencyMismatchWarning.value = result.currencyMismatchWarning || null;
-
-      // Prune stale category mappings for source values that no longer exist.
-      if (needsCategoryResolution.value) {
-        const sourceCategorySet = new Set(result.sourceCategories);
-        Object.keys(categoryMapping.value).forEach((category) => {
-          if (!sourceCategorySet.has(category)) delete categoryMapping.value[category];
-        });
-      }
-
-      // Prune stale tag mappings.
-      uniqueTagsInCSV.value = result.sourceTags;
-      const sourceTagSet = new Set(result.sourceTags);
-      Object.keys(tagMapping.value).forEach((tag) => {
-        if (!sourceTagSet.has(tag)) delete tagMapping.value[tag];
-      });
-
-      // Prune stale account mappings.
-      const sourceAccountNames = new Set(result.sourceAccounts.map((account) => account.name));
-      Object.keys(accountMapping.value).forEach((name) => {
-        if (!sourceAccountNames.has(name)) delete accountMapping.value[name];
-      });
-
-      extractedForColumns.value = resolveExtractionKey.value;
-    } catch (error) {
-      if (
-        error instanceof ApiErrorResponseError &&
-        (error.data.code === API_ERROR_CODES.validationError || error.data.code === API_ERROR_CODES.notFound)
-      ) {
-        // A validation/not-found response describes a fixable data problem — show
-        // its message and don't report it to Sentry (not an unexpected bug).
-        extractError.value = error.data.message ?? null;
-      } else {
-        extractError.value = i18n.global.t('pages.importExport.resolveValues.extractFailed');
-        captureException({ error, context: { scope: 'import-csv:extract-unique-values' } });
-      }
-    } finally {
-      isExtracting.value = false;
-    }
-  };
-
-  /**
-   * Readies either Resolve step: re-extracts unique source values when the column
-   * choices changed, loads the category/tag lists that link targets need, then
-   * auto-matches non-destructively. Each fetch is guarded, so one failure neither
-   * aborts the rest nor rejects the caller.
-   */
-  const prepareResolveStep = async (): Promise<void> => {
-    if (extractedForColumns.value !== resolveExtractionKey.value) {
-      await extractUniqueValues();
-    }
-
-    if (needsCategoryResolution.value && useCategoriesStore().categories.length === 0) {
-      try {
-        await useCategoriesStore().loadCategories();
-      } catch (error) {
-        captureException({ error, context: { scope: 'import-csv:load-categories' } });
-      }
-    }
-
-    if (needsTagResolution.value && useTagsStore().tags.length === 0) {
-      try {
-        await useTagsStore().loadTags();
-      } catch (error) {
-        tagsLoadFailed.value = true;
-        captureException({ error, context: { scope: 'import-csv:load-tags' } });
-      }
-    }
-
-    autoMatchResolveValues({ overwrite: false });
-  };
-
   const reset = () => {
+    ++enqueueRequestId;
+    ++parseRequestId;
+    canResumeProgress.value = false;
+    invalidateReview();
     uploadedFiles.value = [];
     fileContent.value = null;
     csvHeaders.value = [];
@@ -756,18 +728,7 @@ export const useImportExportStore = defineStore('importExport', () => {
     categoryMapping.value = {};
     uniqueTagsInCSV.value = [];
     tagMapping.value = {};
-    currencyMismatchWarning.value = null;
-    isExtracting.value = false;
-    extractError.value = null;
-    extractedForColumns.value = null;
-    tagsLoadFailed.value = false;
-    validRows.value = [];
-    invalidRows.value = [];
-    duplicates.value = [];
-    unmarkedDuplicateIndices.value = new Set();
-    unpriceableRows.value = [];
-    isDetectingDuplicates.value = false;
-    detectError.value = null;
+    resetResolvePreparation();
     isEnqueuing.value = false;
     resetAiMapping();
     resetRecalculateBalanceOverride();
@@ -776,6 +737,8 @@ export const useImportExportStore = defineStore('importExport', () => {
     progress.value = null;
     resetSteps();
   };
+
+  watch(() => userStore.user?.id, reset, { flush: 'sync' });
 
   return {
     // State
@@ -807,8 +770,10 @@ export const useImportExportStore = defineStore('importExport', () => {
     unpriceableRows,
     isDetectingDuplicates,
     detectError,
+    hasCurrentReview,
     progress,
     executeError,
+    canResumeProgress,
     isExecuting,
     recalculateBalance,
     recalculateBalanceSettingLoading,
@@ -841,6 +806,7 @@ export const useImportExportStore = defineStore('importExport', () => {
     detectDuplicates,
     toggleDuplicateUnmark,
     executeImport,
+    resumeProgress,
     extractUniqueValues,
     autoMatchResolveValues,
     quickMapExactMatches,

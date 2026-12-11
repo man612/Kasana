@@ -12,6 +12,12 @@ const dropSeededSettingsRow = async () => {
 };
 
 describe('Patch user settings', () => {
+  it.each([[[1, 2, 3]], [[9]], [[]]])('rejects sync hours %j', async (bankSyncHoursUtc) => {
+    const response = await helpers.patchUserSettings({ patch: { bankSyncHoursUtc } });
+
+    expect(response.statusCode).toBe(422);
+  });
+
   it('seeds the default income category into incomeCategoryIds and lets it be cleared', async () => {
     const categories = await helpers.getCategoriesList();
     const income = categories.find((category) => category.key === 'income');

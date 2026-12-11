@@ -6,6 +6,18 @@ inventory for a future Lajur. design system, but do not implement a visual
 redesign, install a component framework or add financial features without a
 separate decision.
 
+## Current owner override — 7 December 2026
+
+The [pre-release data policy](PRE-RELEASE-DATA-POLICY.md) supersedes only the
+old-data preservation and provider-hold scope of the historical checkpoint
+below. OWNER_SCOPE_REMOVED is not PASS. Active work: G4.3 provider retirement,
+then package/lockfile advisory reconciliation (G4.1); G3.2/G4.2 retain current
+financial/auth/isolation/undo contracts, not product backup/restore or legacy
+queue recovery. G2.2c is a retirement task, not a provider refactor. G0/G6
+still require exact cumulative CI, fresh empty schema and owner acceptance.
+No new features, merge, deploy, P002 or required-check changes. G5.2
+keyboard/focus is a disjoint writer scope.
+
 ## Operational roadmap — canonical work queue
 
 The owner subsequently requested a complete maintenance exit before choosing
@@ -18,10 +30,11 @@ If an earlier report conflicts with this queue, reconcile the evidence and
 record the discrepancy rather than silently dropping work.
 
 Checkpoint: 5 December 2026, main
-[67a62e5](https://github.com/man612/Kasana/tree/67a62e5f70dfd7c95596ee8d7c256f66fc2eb36c).
-PR #115 is merged. PRs #116 and #117 are open and require verification on
-their final integrated candidates; #81 is held. The checkpoint is historical
-until refreshed against GitHub, not a live CI assertion.
+[06725ea](https://github.com/man612/Kasana/tree/06725ea9133180610cc54ee7b85719c202b4f99a).
+PRs #115, #116, #117, #118 and #120 are merged. PR #119 passed all
+required checks on 8a99c24, was aligned with main, and now includes the
+next G2.1c extraction; fresh CI required. #81 remains held. This
+checkpoint is historical until refreshed against GitHub.
 
 Status vocabulary: OPEN (work remains), ACTIVE (candidate in progress),
 VERIFY (implementation exists but evidence must be refreshed), BLOCKED
@@ -40,18 +53,18 @@ gets an ID under the relevant gate, not an unbounded new roadmap.
 
 | ID | Workstream | Status at checkpoint | Prerequisite / acceptance evidence |
 | --- | --- | --- | --- |
-| G0.1 | Integrate and reconcile open PRs | ACTIVE | #116 and #117: check exact head, all required checks, reviews and base; merge only verified candidates; record post-merge main CI. #81 remains held under G4.3. |
-| G1.1 | Upload financial contracts | ACTIVE | #116 counters merged; #117 candidate includes storage bound and no-override same-payload/concurrent price conflict repair. Verify CI, then investigate UTC anchors, tiny-price rounding, concurrent new-security creation and partial writes. Test actual database persistence, counts, boundaries and failure behavior; record any product-policy decision rather than silently changing it. |
+| G0.1 | Integrate and reconcile open PRs | ACTIVE | #119: check exact head, all required checks, reviews and base; merge only verified candidates; record post-merge main CI. #81 remains held under G4.3. |
+| G1.1 | Upload financial contracts | ACTIVE | #116/#117/#120 merged; storage bounds, counters, existing-security concurrent inserts and UTC write anchor tests passed. Review historical FX date semantics, tiny-price rounding, concurrent new-security creation and partial writes. Test actual database persistence, counts, boundaries and failure behavior; record any product-policy decision rather than silently changing it. |
 | G1.2 | Other financial integrity | OPEN | Reconcile prior refund, transfer, FX/history, payment, loan, budget, import, investment and ownership tests with the exit register. Prioritize confirmed correctness gaps, verify independent expected values and rollback/concurrency where applicable; no new features. |
 | G2.1 | Large UI modules | ACTIVE | Complete the module-boundary review below. Extract cohesive responsibilities where evidence supports it; preserve rendered markup/style and interaction unless a separately approved defect fix requires a change. Test affected component contracts and browser flows. |
 | G2.2 | Large backend/shared modules | ACTIVE | Inspect highest-priority business modules, model hooks and transactions; extract pure or independently testable responsibilities without changing financial semantics, API or persisted data. Held provider work follows G4.3. |
 | G2.3 | Duplicate code and boundaries | OPEN | Review the existing 745-pair clone map by semantics; distinguish accidental duplication from deliberate isolation, wrappers and schemas. Consolidate only matching contracts with regression coverage. Recheck cycles/import ownership. |
 | G2.4 | Dead code, repository hygiene and legal identity | VERIFY | Re-run source inventory, Knip, locale, docs, attribution and asset checks. Disposition remaining warnings by reachability and operator use; no zero-warning target via suppressions or blind deletion. |
 | G3.1 | Runtime and CI performance | OPEN | Re-measure build/startup, bundle static entry closure, CI critical path and representative data queries with comparable baselines. Preserve required tests and cache/install correctness. Record measured improvement or reason to retain. |
-| G3.2 | Test inventory and skipped contracts | OPEN | Refresh exact frontend/backend/unit/E2E/browser counts; map every active skip/TODO to behavior, evidence, repair or explicit deferral. Prioritize backup restore concurrency, demo lifecycle and core financial cases. Provider-only cases follow G4.3. Never count a skip as a pass. |
-| G4.1 | Security dependencies | BLOCKED | #65 legacy glob remains unresolved despite #115 runtime evidence. Recheck current advisory graph; distinguish patched, unreachable-in-reviewed-paths and unresolved. No force upgrades/dismissals; compatible migration or explicit owner-reviewed deferral required. |
-| G4.2 | Auth, isolation, privacy and recovery | OPEN | Review permissions, tenant boundaries, sessions, outbound data, backups and restore evidence, current CodeQL/security alerts. Resolve actionable critical/high and financial-data risks; document remaining limitations. |
-| G4.3 | Inherited bank providers | BLOCKED | #81/#83 need owner-approved retirement/data disposition. Do not add foreign or Indonesian bank integrations. Do not remove historical account/transaction data, migrations, callbacks or restore compatibility for cosmetic cleanup. |
+| G3.2 | Test inventory and skipped contracts | OPEN | Refresh exact frontend/backend/unit/E2E/browser counts; map every active skip/TODO to behavior, evidence, repair or explicit deferral. Prioritize demo lifecycle and core financial cases. Product restore-only cases are OWNER_SCOPE_REMOVED; mixed coverage must retain current contracts. Provider-only cases follow G4.3. Never count a skip as a pass. |
+| G4.1 | Security dependencies | BLOCKED | Legacy glob advisory GHSA-c6wh-w8c3-cv3g remains unresolved despite #115 runtime evidence; #65 was an inaccurate label. Recheck current advisory graph; distinguish patched, unreachable-in-reviewed-paths and unresolved. No force upgrades/dismissals; compatible migration or explicit owner-reviewed deferral required. |
+| G4.2 | Auth, isolation, privacy and recovery | OPEN | Review permissions, tenant boundaries, sessions, outbound data, current-operation atomicity and CodeQL/security alerts. Product backup/restore and old-data-only recovery are OWNER_SCOPE_REMOVED, not verified. Resolve actionable critical/high and financial-data risks; document remaining limitations. |
+| G4.3 | Inherited bank providers | ACTIVE | #83 retirement approved 7 December; remove active Monobank, Enable Banking, SimpleFIN, Akahu and Walutomat graph; Lunch Flow inactive. #81 transition-only scope obsolete, pending source/test reconciliation. Prove empty-install schema, normal operations and no active provider paths; do not activate new providers. |
 | G5.1 | UI foundation inventory | ACTIVE | Reconcile existing semantic tokens, CSS ownership/cascade, primitives, density/breakpoints, navigation, overlays, motion, page patterns, states and actual consumers. Document remaining inconsistencies and migration seams, without choosing new visual values. |
 | G5.2 | Accessibility and interaction baseline | OPEN | Record keyboard/focus/escape, nested overlay, reduced-motion, touch, responsive/reflow and supported theme behavior. Use existing synthetic tests and identify physical-device/screen-reader work that cannot be verified in repository-only mode; do not claim compliance. |
 | G6.1 | Final maintenance exit | OPEN | Refresh every gate against main; verify current required CI, docs, inventory, unresolved alerts, retained/held work and independent evidence. All remaining blockers must be repaired or explicitly dispositioned by the owner before design authorization. |
@@ -74,12 +87,12 @@ register. Refresh the inventory at G2 completion.
 | --- | --- | --- |
 | G2.1a | Transaction dialog / 2470 | Review remaining form sections, state orchestration, DOM/transition ownership. Preserve add/edit, split, transfer, refund, attachments, dirty dismissal, nested overlays and mobile behavior. |
 | G2.1b | Balance trend / 1550 | Review D3 rendering, data preparation, tooltip/gesture ownership and animation cleanup. Preserve date/FX/loan semantics, chart geometry, resize and reduced motion. |
-| G2.1c | Subscription detail / 1015 | Review period presentation, editing/payment controls and independent sections; preserve schedule and financial state. |
-| G2.1d | Budget grid / 992; budget plan / 878 | Review repeated row/control presentation and state ownership; preserve assignments, goals, totals and navigation. |
+| G2.1c | Subscription detail / 1015 | ACTIVE: suggestion and period-action lifecycle extracted (1015 → 919 parent lines); verify latest CI. Remaining editing/presentation sections require review; preserve schedule and financial state. |
+| G2.1d | Budget grid / 889; budget plan / 814 | ACTIVE: sections/collapse and line-editor input seams verified on c252d78; group/line actions and selection-panel state extracted in next candidate. Retain coupled row/card templates pending browser/focus evidence. Verify new head before integration. |
 | G2.1e | Holdings table / 724 | Review row presentation, sorting, action and value boundaries; preserve decimals, holdings and currency semantics. |
 | G2.2a | Transactions model / 1504 | Inspect hooks, associations and SQL/amount helpers; retain transactional ordering and data invariants. Extract only tested seams. |
 | G2.2b | Import/export store / 859; transaction update service / 854 | Review import mapping/orchestration and mutation boundaries; preserve import rollback, permissions, protected fields and paired transfers. |
-| G2.2c | Enable Banking / 2260; SimpleFIN / 1045; Monobank sync queue / 987 | Review as inherited provider paths; held behavior/data retirement under G4.3. Do not refactor for aesthetics alone. |
+| G2.2c | Enable Banking / 2260; SimpleFIN / 1045; Monobank sync queue / 987 | Retire active inherited provider graph under G4.3; preserve shared financial contracts with neutral fixtures. Do not refactor for aesthetics alone. |
 | G2.1f / G2.2d | Remaining source candidates | Re-run largest-source inventory; review other files (including CSS, charts, currency migration and create-transaction) by responsibilities and coupling, not only length. Record extract, retain with reason, or approved deferral. |
 
 There is no universal maximum line count. A short file with hidden coupling
@@ -180,8 +193,7 @@ has been approved by this document.
 
 ## Boundaries
 
-Preserve legal attribution, historical links, migrations, operational
-identifiers, backup and rollback files. Keep the repository English and
+Preserve legal attribution, historical links, current empty-install schema and operational identifiers. Old-data-only compatibility and product backup/restore retirement follow the 7 December policy; no hosted/shared resets. Keep the repository English and
 the app Indonesia-first. Use synthetic data only. No deployment or public
 registration changes. See [repository hygiene](REPOSITORY-HYGIENE.md),
 [engineering conventions](ENGINEERING.md), [branding](BRANDING.md) and

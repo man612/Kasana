@@ -3,6 +3,7 @@ import { faker } from '@faker-js/faker';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 describe('link transactions between each other', () => {
   it('link two valid transactions', async () => {
@@ -449,8 +450,7 @@ describe('unlink transfer transactions', () => {
 
   it('unlink external transactions', async () => {
     // Firstly create external expense + income
-    await helpers.monobank.pair();
-    const { transactions } = await helpers.monobank.mockTransactions();
+    const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
     const expenseExternalTx = transactions.find((item) => item.transactionType === TRANSACTION_TYPES.expense);
     const incomeExternalTx = transactions.find((item) => item.transactionType === TRANSACTION_TYPES.income);
 

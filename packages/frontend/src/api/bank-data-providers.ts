@@ -145,11 +145,6 @@ export const disconnectProvider = async ({
   return response;
 };
 
-export const reauthorizeConnection = async (connectionId: string): Promise<{ authUrl: string; message: string }> => {
-  const response = await api.post(`/bank-data-providers/connections/${connectionId}/reauthorize`);
-  return response;
-};
-
 export const updateConnectionDetails = async (
   connectionId: string,
   details: { providerName?: string; credentials?: Record<string, unknown> },
@@ -205,26 +200,6 @@ export const syncConnection = async ({ connectionId }: { connectionId: string })
   return response;
 };
 
-interface ReconcileDuplicatesResult {
-  mergedCount: number;
-  skippedCount: number;
-  consideredPairs: number;
-  unresolvedCount: number;
-}
-
-export const reconcileDuplicates = async ({
-  connectionId,
-  accountId,
-}: {
-  connectionId: string;
-  accountId: string;
-}): Promise<ReconcileDuplicatesResult> => {
-  const response = await api.post(`/bank-data-providers/connections/${connectionId}/reconcile-duplicates`, {
-    accountId,
-  });
-  return response;
-};
-
 export const loadTransactionsForPeriod = async (
   connectionId: string,
   accountId: string,
@@ -235,77 +210,6 @@ export const loadTransactionsForPeriod = async (
     accountId,
     from,
     to,
-  });
-  return response;
-};
-
-// Enable Banking specific APIs
-export interface ASPSP {
-  /** Available authentication methods */
-  auth_methods: Array<{
-    approach: string;
-    credentials: Array<{
-      description?: string;
-      name: string;
-      required: boolean;
-      template?: string;
-      title?: string;
-    }>;
-    hidden_method: boolean;
-    name: string;
-    psu_type: 'personal' | 'business';
-  }>;
-  /** Whether bank is in beta */
-  beta: boolean;
-  /** BIC code */
-  bic: string;
-  /** Country code */
-  country: string;
-  /** Logo URL */
-  logo: string;
-  /** Maximum consent validity in seconds */
-  maximum_consent_validity?: number;
-  /** Bank name */
-  name: string;
-  /** Payment capabilities */
-  payments?: Array<{
-    allowed_auth_methods: string[];
-    currencies: string[];
-    payment_type: string;
-    psu_type: 'personal' | 'business';
-    [key: string]: unknown;
-  }>;
-  /** Supported PSU types */
-  psu_types: Array<'personal' | 'business'>;
-  /** Required PSU headers */
-  required_psu_headers: string[];
-}
-
-export const getEnableBankingCountries = async (appId: string, privateKey: string): Promise<string[]> => {
-  const response: { countries: string[] } = await api.post('/bank-data-providers/enablebanking/countries', {
-    appId,
-    privateKey,
-  });
-  return response.countries;
-};
-
-export const getEnableBankingBanks = async (appId: string, privateKey: string, country: string): Promise<ASPSP[]> => {
-  const response: { banks: ASPSP[] } = await api.post(`/bank-data-providers/enablebanking/banks?country=${country}`, {
-    appId,
-    privateKey,
-  });
-  return response.banks;
-};
-
-export const completeEnableBankingOAuth = async (
-  connectionId: string,
-  code: string,
-  state: string,
-): Promise<{ success: boolean; message: string }> => {
-  const response = await api.post('/bank-data-providers/enablebanking/oauth-callback', {
-    connectionId,
-    code,
-    state,
   });
   return response;
 };

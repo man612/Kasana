@@ -2,6 +2,7 @@
 import type { RecordId } from '@bt/shared/types';
 import { until } from '@common/helpers';
 import { roundHalfToEven } from '@common/utils/round-half-to-even';
+import { authPool } from '@config/auth';
 import { i18nextReady } from '@i18n/index';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, jest } from '@jest/globals';
 import Categories from '@models/categories.model';
@@ -12,9 +13,6 @@ import { loadCurrencyRatesJob } from '@root/crons/exchange-rates';
 import { REDIS_KEY_PREFIX, redisClient, redisReady } from '@root/redis-client';
 import { categorizationQueue, categorizationWorker } from '@services/ai-categorization/categorization-queue';
 import { flushAllPendingCategorizationBuffers } from '@services/ai-categorization/event-listeners';
-import { backupRestoreQueue, backupRestoreWorker } from '@services/backup/restore/restore-queue';
-import { closeAllMonobankQueueBundles } from '@services/bank-data-providers/monobank/transaction-sync-queue';
-import { accountSyncQueue, accountSyncWorker } from '@services/bank-data-providers/sync/account-sync-queue';
 import { logoResolutionQueue, logoResolutionWorker } from '@services/brand-logos';
 import { baseCurrencyChangeQueue, baseCurrencyChangeWorker } from '@services/currencies/base-currency-change-queue';
 import {
@@ -39,9 +37,10 @@ import { createAppUserWithUniqueUsername, seedUserDefaults } from '@services/use
 import { STRIPE_TEST_WEBHOOK_SECRET, extractCookies, makeAuthRequest, makeRequest } from '@tests/helpers';
 import { startOfDay } from 'date-fns';
 
-import { resetSessionCounter } from './mocks/enablebanking/mock-api';
 import { setupMswServer } from './mocks/setup-mock-server';
+import { closeE2eServer } from './utils/close-e2e-server';
 import { retryWithBackoff } from './utils/retry-db-operation-with-backoff';
+import { runCleanupSteps } from './utils/run-cleanup-steps';
 
 const mswMockServer = setupMswServer();
 
@@ -85,9 +84,9 @@ jest.mock('../services/investments/data-providers/clients/fmp-client', () => ({
 // exercise Yahoo behaviour must override these mocks per-test.
 jest.mock('yahoo-finance2', () => {
   const MockYahooFinance = jest.fn().mockImplementation(() => ({
-    search: jest.fn<any>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
-    quote: jest.fn<any>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
-    chart: jest.fn<any>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
+    search: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
+    quote: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
+    chart: jest.fn<() => Promise<never>>().mockRejectedValue(new Error('Yahoo mock: not configured for test')),
   }));
   return { __esModule: true, default: MockYahooFinance };
 });
@@ -99,17 +98,17 @@ jest.mock('yahoo-finance2', () => {
 jest.mock('@coingecko/coingecko-typescript', () => {
   const MockCoingecko = jest.fn().mockImplementation(() => ({
     search: {
-      get: jest.fn<any>().mockResolvedValue({ coins: [] }),
+      get: jest.fn<() => Promise<{ coins: never[] }>>().mockResolvedValue({ coins: [] }),
     },
     simple: {
       price: {
-        get: jest.fn<any>().mockResolvedValue({}),
+        get: jest.fn<() => Promise<Record<string, never>>>().mockResolvedValue({}),
       },
     },
     coins: {
       marketChart: {
-        get: jest.fn<any>().mockResolvedValue({ prices: [] }),
-        getRange: jest.fn<any>().mockResolvedValue({ prices: [] }),
+        get: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
+        getRange: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
       },
     },
   }));
@@ -179,9 +178,6 @@ beforeAll(async () => {
 }, 30_000);
 afterEach(() => {
   mswMockServer.resetHandlers();
-  // Reset Enable Banking session counter to ensure test isolation
-  // The counter persists across tests and affects mock responses for reconnection testing
-  resetSessionCounter();
 });
 afterAll(() => mswMockServer.close());
 
@@ -364,7 +360,9 @@ beforeEach(async () => {
     // We just need to truncate data between tests.
     await truncateAllTables();
     // PostgreSQL signup trigger reads this singleton even for fixture users.
-    await connection.sequelize.query(`UPDATE "SignupCapacity" SET "maxSignups" = NULL, "scope" = 'self-host' WHERE id = 1`);
+    await connection.sequelize.query(
+      `UPDATE "SignupCapacity" SET "maxSignups" = NULL, "scope" = 'self-host' WHERE id = 1`,
+    );
 
     // ExchangeRates is preserved across tests (it's in SEED_DATA_TABLES) so the
     // historical seed survives, but that also means today-dated rows written by
@@ -476,50 +474,95 @@ beforeEach(async () => {
   }
 }, 20_000); // Timeout for test setup (truncate + create user + sign-in)
 
+// A file with no runnable tests can reach run_finish while BullMQ is still starting.
+// Closing during the first stalled-job check can leave a timer armed after close().
+const workerStartup = [
+  categorizationWorker,
+  ynabImportWorker,
+  budgetBakersWalletImportWorker,
+  msMoneyImportWorker,
+  ofxImportWorker,
+  csvImportWorker,
+  statementImportWorker,
+  importBatchDeleteWorker,
+  logoResolutionWorker,
+  subscriptionReminderEmailWorker,
+  baseCurrencyChangeWorker,
+  trackerScanWorker,
+].map((worker) => {
+  const startup = Promise.withResolvers<void>();
+  const detach = () => {
+    worker.off('active', onFirstPoll);
+    worker.off('drained', onFirstPoll);
+  };
+  const onFirstPoll = () => {
+    detach();
+    startup.resolve();
+  };
+  worker.once('active', onFirstPoll);
+  worker.once('drained', onFirstPoll);
+  return { name: worker.name, ready: startup.promise, detach };
+});
+
+async function waitForWorkerStartup() {
+  const pending = new Set(workerStartup.map(({ name }) => name));
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all(
+        workerStartup.map(async ({ name, ready }) => {
+          await ready;
+          pending.delete(name);
+        }),
+      ),
+      new Promise<never>((_, reject) => {
+        deadline = setTimeout(
+          () => reject(new Error(`E2E workers did not start polling within 5000 ms: ${[...pending].join(', ')}`)),
+          5000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadline);
+    workerStartup.forEach(({ detach }) => detach());
+  }
+}
+
 global.closeE2eResources = closeAllE2eResources;
 
 async function closeAllE2eResources() {
-  try {
-    // Flush debounced categorization buffers before closing queues
-    await flushAllPendingCategorizationBuffers();
-
-    // Close ALL BullMQ workers and queues first to ensure no pending operations
-    // This prevents "The client is closed" errors when workers try to access Redis
-    await closeAllMonobankQueueBundles();
-    await accountSyncWorker.close();
-    await accountSyncQueue.close();
-    await categorizationWorker.close();
-    await categorizationQueue.close();
-    await ynabImportWorker.close();
-    await ynabImportQueue.close();
-    await budgetBakersWalletImportWorker.close();
-    await budgetBakersWalletImportQueue.close();
-    await msMoneyImportWorker.close();
-    await msMoneyImportQueue.close();
-    await ofxImportWorker.close();
-    await ofxImportQueue.close();
-    await csvImportWorker.close();
-    await csvImportQueue.close();
-    await statementImportWorker.close();
-    await statementImportQueue.close();
-    await backupRestoreWorker.close();
-    await backupRestoreQueue.close();
-    await importBatchDeleteWorker.close();
-    await importBatchDeleteQueue.close();
-    await logoResolutionWorker.close();
-    await logoResolutionQueue.close();
-    await subscriptionReminderEmailWorker.close();
-    await subscriptionReminderEmailQueue.close();
-    await baseCurrencyChangeWorker.close();
-    await baseCurrencyChangeQueue.close();
-    await trackerScanWorker.close();
-    await trackerScanQueue.close();
-
-    // Now safe to close Redis client
-    await redisClient.quit();
-    serverInstance.close();
-    loadCurrencyRatesJob.stop();
-  } catch (err) {
-    console.log('afterAll', err);
-  }
+  await runCleanupSteps([
+    { name: 'flushAllPendingCategorizationBuffers', run: () => flushAllPendingCategorizationBuffers() },
+    { name: 'waitForWorkerStartup', run: waitForWorkerStartup },
+    // Preserve worker-before-queue ordering and attempt each step independently.
+    { name: 'categorizationWorker.close', run: () => categorizationWorker.close() },
+    { name: 'categorizationQueue.close', run: () => categorizationQueue.close() },
+    { name: 'ynabImportWorker.close', run: () => ynabImportWorker.close() },
+    { name: 'ynabImportQueue.close', run: () => ynabImportQueue.close() },
+    { name: 'budgetBakersWalletImportWorker.close', run: () => budgetBakersWalletImportWorker.close() },
+    { name: 'budgetBakersWalletImportQueue.close', run: () => budgetBakersWalletImportQueue.close() },
+    { name: 'msMoneyImportWorker.close', run: () => msMoneyImportWorker.close() },
+    { name: 'msMoneyImportQueue.close', run: () => msMoneyImportQueue.close() },
+    { name: 'ofxImportWorker.close', run: () => ofxImportWorker.close() },
+    { name: 'ofxImportQueue.close', run: () => ofxImportQueue.close() },
+    { name: 'csvImportWorker.close', run: () => csvImportWorker.close() },
+    { name: 'csvImportQueue.close', run: () => csvImportQueue.close() },
+    { name: 'statementImportWorker.close', run: () => statementImportWorker.close() },
+    { name: 'statementImportQueue.close', run: () => statementImportQueue.close() },
+    { name: 'importBatchDeleteWorker.close', run: () => importBatchDeleteWorker.close() },
+    { name: 'importBatchDeleteQueue.close', run: () => importBatchDeleteQueue.close() },
+    { name: 'logoResolutionWorker.close', run: () => logoResolutionWorker.close() },
+    { name: 'logoResolutionQueue.close', run: () => logoResolutionQueue.close() },
+    { name: 'subscriptionReminderEmailWorker.close', run: () => subscriptionReminderEmailWorker.close() },
+    { name: 'subscriptionReminderEmailQueue.close', run: () => subscriptionReminderEmailQueue.close() },
+    { name: 'baseCurrencyChangeWorker.close', run: () => baseCurrencyChangeWorker.close() },
+    { name: 'baseCurrencyChangeQueue.close', run: () => baseCurrencyChangeQueue.close() },
+    { name: 'trackerScanWorker.close', run: () => trackerScanWorker.close() },
+    { name: 'trackerScanQueue.close', run: () => trackerScanQueue.close() },
+    { name: 'redisClient.quit', run: () => redisClient.quit() },
+    { name: 'serverInstance.close', run: () => closeE2eServer(serverInstance) },
+    { name: 'loadCurrencyRatesJob.stop', run: () => loadCurrencyRatesJob.stop() },
+    { name: 'sequelize.close', run: () => connection.sequelize.close() },
+    { name: 'authPool.end', run: () => authPool.end() },
+  ]);
 }

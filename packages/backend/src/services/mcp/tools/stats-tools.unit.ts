@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import {
   CUMULATIVE_METRICS,
   INVESTMENT_CONTRIBUTIONS_GRANULARITIES,
@@ -85,9 +86,9 @@ const spendings = jest.mocked(getSpendingsByCategories);
 const totalBalance = jest.mocked(getTotalBalance);
 const ventures = jest.mocked(getVentureContributions);
 
-const ID_1 = '11111111-1111-4111-8111-111111111111';
-const ID_2 = '22222222-2222-4222-8222-222222222222';
-const ID_3 = '33333333-3333-4333-8333-333333333333';
+const ID_1 = '11111111-1111-4111-8111-111111111111' as RecordId;
+const ID_2 = '22222222-2222-4222-8222-222222222222' as RecordId;
+const ID_3 = '33333333-3333-4333-8333-333333333333' as RecordId;
 const RANGE = { from: '2026-01-01', to: '2026-03-31' };
 
 const tools = captureTools({

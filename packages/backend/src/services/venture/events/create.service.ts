@@ -1,5 +1,4 @@
 import { VENTURE_CASH_FLOW_MODE, VENTURE_EVENT_TYPE } from '@bt/shared/types/venture';
-import { Money } from '@common/types/money';
 import { ValidationError } from '@js/errors';
 import VentureEventLinks from '@models/venture/venture-event-links.model';
 import VentureEvents from '@models/venture/venture-events.model';
@@ -11,6 +10,7 @@ import { syncDealFromEvents } from '../deals/sync-deal-from-events.service';
 import { findVentureDealOrThrow } from '../helpers';
 import { linkTxsToEvent } from '../linking/link-txs-to-event.service';
 import { findInitialInvestment, isCashFlowModeAllowed } from './event-helpers';
+import { toEventWriteValues } from './event-write-values';
 import { prepareEventValues } from './prepare-event-values';
 
 interface CreateVentureEventParams {
@@ -100,15 +100,7 @@ const createVentureEventImpl = async (params: CreateVentureEventParams) => {
     dealId,
     type,
     eventDate,
-    grossAmount: prepared.grossAmount !== null ? Money.fromDecimal(prepared.grossAmount) : null,
-    gpCarryAmount: prepared.gpCarryAmount !== null ? Money.fromDecimal(prepared.gpCarryAmount) : null,
-    lpNetAmount: prepared.lpNetAmount !== null ? Money.fromDecimal(prepared.lpNetAmount) : null,
-    refAmount: prepared.refAmount !== null ? Money.fromDecimal(prepared.refAmount) : null,
-    navAfter: prepared.navAfter !== null ? Money.fromDecimal(prepared.navAfter) : null,
-    quantityPct: prepared.quantityPct,
-    lpNetAmountOverridden: prepared.lpNetAmountOverridden,
-    gpCarryOverridden: prepared.gpCarryOverridden,
-    principalReturnedThisEvent: prepared.principalReturnedThisEvent,
+    ...toEventWriteValues(prepared),
     currencyCode: deal.currencyCode,
     cashFlowMode,
     notes: params.notes ?? null,

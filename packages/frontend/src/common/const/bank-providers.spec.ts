@@ -1,4 +1,10 @@
-import { type ProviderRegion, REGION_FILTER_GROUPS, providerMatchesRegionFilter } from '@/common/const/bank-providers';
+import {
+  type ProviderRegion,
+  REGION_FILTER_GROUPS,
+  isSelectableBankProvider,
+  providerMatchesRegionFilter,
+} from '@/common/const/bank-providers';
+import { BANK_PROVIDER_TYPE } from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 
 const region = (code: ProviderRegion['code']): ProviderRegion => ({ code, labelKey: `region.${code}` });
@@ -29,5 +35,19 @@ describe('providerMatchesRegionFilter', () => {
   it('returns false on empty inputs', () => {
     expect(providerMatchesRegionFilter({ regions: [], codes: codesOf('euUk') })).toBe(false);
     expect(providerMatchesRegionFilter({ regions: walutomatRegions, codes: [] })).toBe(false);
+  });
+});
+
+describe('isSelectableBankProvider', () => {
+  it('rejects all retired and inactive providers', () => {
+    for (const type of Object.values(BANK_PROVIDER_TYPE)) {
+      expect(isSelectableBankProvider(type)).toBe(false);
+    }
+  });
+
+  it('rejects retired and unknown discovery results', () => {
+    for (const type of [BANK_PROVIDER_TYPE.AKAHU, BANK_PROVIDER_TYPE.ENABLE_BANKING, 'unknown', '']) {
+      expect(isSelectableBankProvider(type)).toBe(false);
+    }
   });
 });

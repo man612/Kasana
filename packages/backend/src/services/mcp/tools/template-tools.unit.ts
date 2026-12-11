@@ -1,3 +1,4 @@
+import type { RecordId } from '@bt/shared/types';
 import { PAYMENT_TYPES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { templateBodySchema, updateTemplateBodySchema } from '@controllers/transaction-templates/schema';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
@@ -70,17 +71,17 @@ const listGroups = jest.mocked(getTransactionGroups);
 const groupById = jest.mocked(getTransactionGroupById);
 const payeeNames = jest.mocked(getPayeeNames);
 
-const TEMPLATE_ID = '11111111-1111-4111-8111-111111111111';
-const ACCOUNT_ID = '22222222-2222-4222-8222-222222222222';
-const CATEGORY_ID = '33333333-3333-4333-8333-333333333333';
-const PAYEE_ID = '44444444-4444-4444-8444-444444444444';
-const TAG_ID = '55555555-5555-4555-8555-555555555555';
-const AUTOMATION_ID = '66666666-6666-4666-8666-666666666666';
-const GROUP_ID = '77777777-7777-4777-8777-777777777777';
-const TX_ID = '88888888-8888-4888-8888-888888888888';
+const TEMPLATE_ID = '11111111-1111-4111-8111-111111111111' as RecordId;
+const ACCOUNT_ID = '22222222-2222-4222-8222-222222222222' as RecordId;
+const CATEGORY_ID = '33333333-3333-4333-8333-333333333333' as RecordId;
+const PAYEE_ID = '44444444-4444-4444-8444-444444444444' as RecordId;
+const TAG_ID = '55555555-5555-4555-8555-555555555555' as RecordId;
+const AUTOMATION_ID = '66666666-6666-4666-8666-666666666666' as RecordId;
+const GROUP_ID = '77777777-7777-4777-8777-777777777777' as RecordId;
+const TX_ID = '88888888-8888-4888-8888-888888888888' as RecordId;
 
 const ids = (count: number) =>
-  Array.from({ length: count }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  Array.from({ length: count }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}` as RecordId);
 
 const call = async ({
   tool,

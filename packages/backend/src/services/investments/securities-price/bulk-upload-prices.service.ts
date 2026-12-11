@@ -3,7 +3,6 @@ import { ValidationError } from '@js/errors';
 import ExchangeRates from '@models/exchange-rates.model';
 import SecurityPricing from '@models/investments/security-pricing.model';
 import { exchangeRateProviderRegistry } from '@services/exchange-rates/providers';
-import { startOfDay } from 'date-fns';
 import { Op, QueryTypes } from 'sequelize';
 
 import { addSecurityFromSearch } from '../securities/add-from-search.service';
@@ -22,6 +21,9 @@ interface bulkUploadSecurityPrices {
 
 // Fallback date if no providers are registered (should not happen in practice)
 const FALLBACK_MIN_DATE = new Date('1999-01-04');
+// PostgreSQL DECIMAL(20, 10) rounds positive ties away from zero. A half
+// storage unit rounds up to 0.0000000001; smaller positives become zero.
+const MIN_NONZERO_UPLOAD_PRICE = 5e-11;
 
 function getMinAllowedDate(): Date {
   return exchangeRateProviderRegistry.getEarliestHistoricalDate() ?? FALLBACK_MIN_DATE;
@@ -29,6 +31,15 @@ function getMinAllowedDate(): Date {
 
 export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices) => {
   const { searchResult, prices, autoFilter = false, override = false } = params;
+
+  // Check the whole submitted batch before filtering dates, creating a
+  // security, or writing any price (including sequential override writes).
+  const tinyPriceIndex = prices.findIndex(({ price }) => price > 0 && price < MIN_NONZERO_UPLOAD_PRICE);
+  if (tinyPriceIndex !== -1) {
+    throw new ValidationError({
+      message: `Price on row ${tinyPriceIndex + 1} (${prices[tinyPriceIndex]!.date}) would round to zero. Enter a price of at least 0.00000000005.`,
+    });
+  }
 
   // Get or create the security from search result (skip price fetch - we're uploading them manually)
   const { security } = await addSecurityFromSearch({ searchResult, skipPriceFetch: true });
@@ -71,8 +82,9 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
     });
   }
 
-  const oldestAllowedDate = startOfDay(Math.max(minAllowedDate.getTime(), oldestRate.date.getTime()));
-  const newestAllowedDate = startOfDay(newestRate.date);
+  // Compare the uploaded day using the same UTC anchor as the persisted row.
+  const oldestAllowedDate = startOfDayUtc(new Date(Math.max(minAllowedDate.getTime(), oldestRate.date.getTime())));
+  const newestAllowedDate = startOfDayUtc(newestRate.date);
 
   // Filter or validate dates
   let filteredPrices = prices;
@@ -81,7 +93,7 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
   if (autoFilter) {
     // Auto-filter dates outside range
     filteredPrices = prices.filter((p) => {
-      const priceDate = startOfDay(new Date(p.date));
+      const priceDate = startOfDayUtc(new Date(p.date));
       const isValid = priceDate >= oldestAllowedDate && priceDate <= newestAllowedDate;
       if (!isValid) filteredCount++;
       return isValid;
@@ -89,7 +101,7 @@ export const bulkUploadSecurityPrices = async (params: bulkUploadSecurityPrices)
   } else {
     // Validate all dates are within range
     const invalidDate = prices.find((p) => {
-      const priceDate = startOfDay(new Date(p.date));
+      const priceDate = startOfDayUtc(new Date(p.date));
       return priceDate < oldestAllowedDate || priceDate > newestAllowedDate;
     });
 

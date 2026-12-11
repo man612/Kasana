@@ -5,6 +5,7 @@ import DialogHeaderActions from '@/components/common/dialog-header-actions.vue';
 import ContextualHelp from '@/components/common/contextual-help.vue';
 import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
+import PickerDialogTrigger from '@/components/fields/components/picker-dialog-trigger.vue';
 import { Button } from '@/components/lib/ui/button';
 import * as Dialog from '@/components/lib/ui/dialog';
 import { PAYMENT_TYPES } from '@bt/shared/types';
@@ -13,14 +14,12 @@ import {
   BanknoteIcon,
   Building2Icon,
   CheckIcon,
-  ChevronRightIcon,
   CircleHelpIcon,
   CreditCardIcon,
   GiftIcon,
   GlobeIcon,
   LandmarkIcon,
   NfcIcon,
-  PencilIcon,
   QrCodeIcon,
   ReceiptIcon,
   RepeatIcon,
@@ -104,35 +103,20 @@ const pick = (value: VerbosePaymentType | null) => {
     <template #label-after><span v-if="required" class="text-destructive" aria-hidden="true">*</span></template>
     <div class="flex items-stretch gap-1.5">
       <Dialog.Dialog v-model:open="isOpen">
-        <Dialog.DialogTrigger as-child>
-          <button
-            v-if="iconOnly"
-            type="button"
-            :disabled="disabled"
-            :aria-label="label"
-            :title="label"
-            class="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring flex size-8 items-center justify-center rounded-md transition-colors focus-visible:ring-2 disabled:opacity-50"
-          >
-            <PencilIcon class="size-3.5" />
-          </button>
-          <button
-            v-else
-            type="button"
-            :disabled="disabled"
-            :aria-label="label"
-            :aria-required="required"
-            :aria-invalid="Boolean(errorMessage)"
-            :class="errorMessage && 'border-destructive'"
-            class="border-input bg-input-background hover:bg-muted/60 focus-visible:ring-ring flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border px-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:h-9"
-            data-testid="payment-method-dialog-trigger"
-          >
-            <component :is="selectedIcon" v-if="selectedIcon" class="text-muted-foreground size-4 shrink-0" />
-            <span class="min-w-0 flex-1 truncate">
-              {{ modelValue ? t(modelValue.label) : t('dialogs.manageTransaction.paymentMethodHelp.placeholder') }}
-            </span>
-            <ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
-          </button>
-        </Dialog.DialogTrigger>
+        <PickerDialogTrigger
+          :icon-only="iconOnly"
+          :label="label"
+          :disabled="disabled"
+          :required="required"
+          :error-message="errorMessage"
+          field-class="border-input bg-input-background hover:bg-muted/60 focus-visible:ring-ring flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border px-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:h-9"
+          field-test-id="payment-method-dialog-trigger"
+        >
+          <component :is="selectedIcon" v-if="selectedIcon" class="text-muted-foreground size-4 shrink-0" />
+          <span class="min-w-0 flex-1 truncate">
+            {{ modelValue ? t(modelValue.label) : t('dialogs.manageTransaction.paymentMethodHelp.placeholder') }}
+          </span>
+        </PickerDialogTrigger>
         <Dialog.DialogContent
           blur-overlay
           custom-close

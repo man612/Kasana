@@ -65,7 +65,7 @@ export function createController<T extends z.ZodType<RequestShape>>(
           // Handler may have written a non-JSON response directly (e.g. binary
           // file download). In that case the response is already committed and we
           // must not attempt to send the standard JSON envelope on top of it.
-          if (target.headersSent) {
+          if (target.headersSent || target.destroyed || target.writableEnded) {
             return target;
           }
 
@@ -80,6 +80,7 @@ export function createController<T extends z.ZodType<RequestShape>>(
             response: result.data,
           });
         } catch (err) {
+          if (target.destroyed || target.writableEnded) return target;
           return errorHandler(target, err as Error);
         }
       };
@@ -93,6 +94,7 @@ export function createController<T extends z.ZodType<RequestShape>>(
       const backgroundJobId = await startBackgroundJob({ userId: user.id, fingerprint, run: respond });
       return res.status(202).json({ status: API_RESPONSE_STATUS.success, response: { backgroundJobId } });
     } catch (err) {
+      if (res.destroyed || res.writableEnded) return res;
       return errorHandler(res, err as Error);
     }
   };

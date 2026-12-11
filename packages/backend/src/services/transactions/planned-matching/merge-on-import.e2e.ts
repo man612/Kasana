@@ -512,38 +512,19 @@ describe('Planned transactions – merge on import', () => {
     });
   });
 
-  describe('backup restore', () => {
-    it('restores an archive written before the planned column existed', async () => {
-      const account = await createOwnedAccount({ initialBalance: 1000 });
-      await helpers.createTransaction({
-        payload: helpers.buildTransactionPayload({
-          accountId: account.id,
-          amount: 120,
-          note: 'Pre-feature row',
-        }),
-        raw: true,
-      });
-
-      const exported = await helpers.exportBackup();
-      expect(exported.statusCode).toBe(200);
-
-      const { files } = helpers.parseBackupArchive({ buffer: exported.body });
-      const rows = JSON.parse(files.get('data/transactions.json')!.toString('utf8')) as Record<string, unknown>[];
-      expect(rows.length).toBeGreaterThan(0);
-      for (const row of rows) delete row.isPlanned;
-      files.set('data/transactions.json', Buffer.from(JSON.stringify(rows)));
-
-      const restore = await helpers.restoreBackup({
-        fileContent: await helpers.repackBackup({ files }),
-      });
-      expect(restore.statusCode).toBe(200);
-
-      const status = await helpers.waitForRestore({ jobId: restore.jobId! });
-      expect(status.status).toBe('completed');
-
-      const restored = await helpers.getTransactions({ raw: true });
-      expect(restored.length).toBe(rows.length);
-      expect(restored.every((row) => row.isPlanned === false)).toBe(true);
+  it('keeps the database default for a pre-feature row that omits isPlanned', async () => {
+    const account = await createOwnedAccount({ initialBalance: 1000 });
+    const [created] = await helpers.createTransaction({
+      payload: helpers.buildTransactionPayload({ accountId: account.id, amount: 120, note: 'Pre-feature row' }),
+      raw: true,
     });
+    const { connection } = await import('@models/index');
+    await connection.sequelize.query('UPDATE "Transactions" SET "isPlanned" = DEFAULT WHERE id = :id', {
+      replacements: { id: created.id },
+    });
+    const stored = (await Transactions.findByPk(created.id))!;
+    expect(stored.isPlanned).toBe(false);
+    expect(stored.amount.toCents()).toBe(12000);
+    expect(await getBalance({ accountId: account.id })).toBe(880);
   });
 });

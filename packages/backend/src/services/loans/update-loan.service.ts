@@ -9,7 +9,7 @@ import { updateAccount } from '@services/accounts.service';
 import { calculateRefAmount } from '@services/calculate-ref-amount.service';
 import { withTransaction } from '@services/common/with-transaction';
 import { utcDayKey } from '@services/loans/anchor-day';
-import { projectLoanOverpay, sumPostAnchorPaymentLegs } from '@services/loans/project-loan-overpay';
+import { lockLoanAccountRow, projectLoanOverpay, sumPostAnchorPaymentLegs } from '@services/loans/project-loan-overpay';
 import { recomputeLoanBalance } from '@services/loans/recompute-loan-balance.service';
 
 import type { UpdateLoanBody } from './zod-schemas';
@@ -26,6 +26,19 @@ interface UpdateLoanParams extends UpdateLoanBody {
 
 const updateLoanImpl = async (params: UpdateLoanParams) => {
   const { userId, accountId, name, currentBalance, currentBalanceAsOf, appendNote, ...detailFields } = params;
+
+  if (currentBalance !== undefined) {
+    // A re-anchor must see the payment set protected by the same account lock as
+    // payment writes. Check ownership first and read fresh detail/balance after waiting.
+    await findOrThrowNotFound({
+      query: LoanDetails.findOne({ where: { accountId, userId }, attributes: ['id'] }),
+      message: t({ key: 'loans.loanNotFound' }),
+    });
+    await findOrThrowNotFound({
+      query: lockLoanAccountRow({ loanAccountId: accountId, userId }),
+      message: t({ key: 'loans.loanNotFound' }),
+    });
+  }
 
   const loan = await findOrThrowNotFound({
     query: LoanDetails.findOne({

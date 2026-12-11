@@ -1,6 +1,5 @@
 import {
   API_ERROR_CODES,
-  BANK_PROVIDER_TYPE,
   PAYMENT_TYPES,
   RecordId,
   RESOURCE_TYPES,
@@ -14,7 +13,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { RateLimitService } from '@services/common/rate-limit.service';
 import { EXPORT_SCHEMA_VERSION } from '@services/data-export/types';
 import * as helpers from '@tests/helpers';
-import { VALID_MONOBANK_TOKEN } from '@tests/mocks/monobank/mock-api';
+import { seedSyntheticBankConnection } from '@tests/helpers/synthetic-bank';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
 
@@ -138,14 +137,9 @@ describe('Data export (POST /user/data-export)', () => {
     });
 
     it('does NOT leak bank-provider credentials when a real provider connection exists', async () => {
-      // Seed a bank-provider connection through the public API so the real
-      // encryption/storage path runs. The export must not round-trip the
-      // credentials column anywhere in the output.
-      await helpers.bankDataProviders.connectProvider({
-        providerType: BANK_PROVIDER_TYPE.MONOBANK,
-        credentials: { apiToken: VALID_MONOBANK_TOKEN },
-        raw: true,
-      });
+      const owner = await helpers.getUserInfo({ raw: true });
+      const token = 'synthetic-export-privacy-token';
+      const stored = await seedSyntheticBankConnection({ userId: owner.id, credentials: { apiToken: token } });
 
       const response = await helpers.exportData({ format: 'json' });
       expect(response.statusCode).toBe(200);
@@ -155,7 +149,8 @@ describe('Data export (POST /user/data-export)', () => {
       // Neither the raw token nor the sensitive column names should appear
       // anywhere in the export. The connection's API token (or any encrypted
       // form of it) must stay out.
-      expect(stringified).not.toContain(VALID_MONOBANK_TOKEN);
+      expect(stringified).not.toContain(token);
+      expect(stringified).not.toContain(stored.credentials);
       expect(stringified).not.toMatch(/"credentials"/);
       expect(stringified).not.toMatch(/"keyEncrypted"/);
       expect(stringified).not.toMatch(/"secretKey"/);
@@ -166,6 +161,10 @@ describe('Data export (POST /user/data-export)', () => {
     it('rejects an unauthenticated request with 401', async () => {
       const response = await helpers.exportData({ withoutAuth: true });
       expect(response.statusCode).toBe(401);
+      expect(response.contentType).toContain('application/json');
+      expect(response.filename).toBeNull();
+      expect(response.totalRows).toBeNull();
+      expect(response.errorBody).not.toBeNull();
     });
   });
 
@@ -1844,6 +1843,9 @@ describe('Data export (POST /user/data-export)', () => {
 
         const response = await helpers.exportData({ format: 'json' });
         expect(response.statusCode).toBe(409);
+        expect(response.contentType).toContain('application/json');
+        expect(response.filename).toBeNull();
+        expect(response.totalRows).toBeNull();
         const body = response.errorBody as { response?: { code?: string } } | null;
         expect(body?.response?.code).toBe(API_ERROR_CODES.payloadTooLarge);
       } finally {

@@ -1,5 +1,8 @@
 {
   "common": {
+    "financialChart": {
+      "keyboardHint": "Gunakan panah kiri dan kanan untuk melihat nilai, Home dan End untuk titik pertama dan terakhir, serta Escape untuk menutup rincian."
+    },
     "status": {
       "financialRefreshing": "Memperbarui saldo…",
       "financialStale": "Saldo tersimpan ditampilkan. Pembaruan gagal."
@@ -185,7 +188,8 @@
         "error": "Gagal menghapus transaksi!"
       },
       "submit": {
-        "unexpectedError": "Kesalahan tak terduga!"
+        "unexpectedError": "Kesalahan tak terduga!",
+        "transferPairNotVerified": "Transfer tidak dapat diverifikasi. Perubahan belum disimpan. Buka kembali transfer lalu coba lagi."
       },
       "unlink": {
         "error": "Gagal melepas tautan transaksi!"

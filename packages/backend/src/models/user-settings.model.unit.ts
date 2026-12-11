@@ -1,4 +1,5 @@
 import { SUPPORTED_LOCALES } from '@bt/shared/i18n/locales';
+import { PAYMENT_TYPES } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 
 import { ZodSettingsPatchSchema, ZodSettingsSchema } from './user-settings.model';
@@ -60,5 +61,35 @@ describe('ZodSettingsPatchSchema – locale field', () => {
     // Patch schema intentionally has no default – absent locale stays undefined
     // so the deep-merge preserves the stored value instead of clobbering it
     if (result.success) expect(result.data.locale).toBeUndefined();
+  });
+});
+
+describe.each([
+  { name: 'stored settings', schema: ZodSettingsSchema },
+  { name: 'settings patch', schema: ZodSettingsPatchSchema },
+])('$name – transaction form preferences', ({ schema }) => {
+  it('preserves explicit values, including an empty list and false flags', () => {
+    const transactionForm = {
+      optionalFields: [],
+      mapPicker: false,
+      filterCategoriesByType: false,
+      defaultPaymentType: PAYMENT_TYPES.cash,
+    };
+    const result = schema.parse({ ui: { transactionForm } });
+    expect(result.ui?.transactionForm).toStrictEqual(transactionForm);
+  });
+
+  it('preserves omission at the object and field levels', () => {
+    expect(schema.parse({ ui: {} }).ui).not.toHaveProperty('transactionForm');
+    expect(schema.parse({ ui: { transactionForm: {} } }).ui?.transactionForm).toStrictEqual({});
+  });
+
+  it.each([
+    { optionalFields: ['unknown'] },
+    { mapPicker: 'false' },
+    { filterCategoriesByType: 0 },
+    { defaultPaymentType: 'barter' },
+  ])('rejects invalid preferences %j', (transactionForm) => {
+    expect(schema.safeParse({ ui: { transactionForm } }).success).toBe(false);
   });
 });

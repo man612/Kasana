@@ -1,5 +1,5 @@
-import type { DashboardWidgetConfig } from '@/api/user-settings';
-import { type Ref, computed, inject } from 'vue';
+import { useDashboardWidgetContext } from '@/components/common/use-dashboard-widget-context';
+import { computed } from 'vue';
 
 /**
  * Reads and persists a dashboard widget's excluded-category list through the
@@ -8,11 +8,7 @@ import { type Ref, computed, inject } from 'vue';
  * wiring lives here once instead of being copied into each widget.
  */
 export const useCategoryExclusionsConfig = () => {
-  const widgetConfigRef = inject<Ref<DashboardWidgetConfig> | null>('dashboard-widget-config', null);
-  const saveWidgetConfig =
-    inject<(params: { widgetId: string; config: Record<string, unknown> }) => Promise<void>>(
-      'dashboard-save-widget-config',
-    );
+  const { widgetConfigRef, saveWidgetConfig } = useDashboardWidgetContext();
 
   const excludedCategoryIds = computed<string[]>(() => {
     const ids = widgetConfigRef?.value?.config?.excludedCategoryIds;

@@ -103,13 +103,14 @@ import {
 } from '@bt/shared/types';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, useSessionStorage } from '@vueuse/core';
-import { differenceInDays, endOfMonth, startOfMonth, subDays, subMonths } from 'date-fns';
 import { ChartColumnIcon, PiggyBankIcon, TriangleAlertIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormatCurrency } from '@/composable';
 
 import { createPeriodSerializer } from '../../utils';
+import { getPreviousEqualDayPeriod, getTrailingCalendarYearPeriod } from '../../utils/report-periods';
+import { buildPortfolioReportParams } from '../../utils/portfolio-report-params';
 import ReportControls from '../../components/report-controls.vue';
 import SummaryCard from '../cash-flow/components/summary-card.vue';
 import SummaryRows, { type SummaryRowItem } from '../../components/summary-rows.vue';
@@ -127,16 +128,9 @@ import {
 const { t } = useI18n();
 const { formatBaseCurrency } = useFormatCurrency();
 
-const DEFAULT_PERIOD_MONTHS = 12;
+const periodSerializer = createPeriodSerializer({ getDefaultPeriod: getTrailingCalendarYearPeriod });
 
-const getDefaultPeriod = (): Period => ({
-  from: startOfMonth(subMonths(new Date(), DEFAULT_PERIOD_MONTHS - 1)),
-  to: endOfMonth(new Date()),
-});
-
-const periodSerializer = createPeriodSerializer({ getDefaultPeriod });
-
-const selectedPeriod = useSessionStorage<Period>('investment-contributions-period', getDefaultPeriod(), {
+const selectedPeriod = useSessionStorage<Period>('investment-contributions-period', getTrailingCalendarYearPeriod(), {
   serializer: periodSerializer,
 });
 const selectedGranularity = useLocalStorage<InvestmentContributionsGranularity>(
@@ -148,29 +142,23 @@ const selectedGranularity = useLocalStorage<InvestmentContributionsGranularity>(
 const selectedPortfolioIds = useLocalStorage<string[]>('investment-contributions-portfolio-ids', []);
 
 // The immediately-preceding span of equal length, for the "vs previous period" card.
-const previousPeriod = computed(() => {
-  const periodDays = differenceInDays(selectedPeriod.value.to, selectedPeriod.value.from) + 1;
-  return {
-    from: subDays(selectedPeriod.value.from, periodDays),
-    to: subDays(selectedPeriod.value.from, 1),
-  };
-});
+const previousPeriod = computed(() => getPreviousEqualDayPeriod(selectedPeriod.value));
 
-const queryParams = computed(() => ({
-  from: selectedPeriod.value.from,
-  to: selectedPeriod.value.to,
-  granularity: selectedGranularity.value,
-  // Omit the filter entirely when all portfolios are included so the cache key and
-  // request match the wide-open "all" case.
-  portfolioIds: selectedPortfolioIds.value.length > 0 ? selectedPortfolioIds.value : undefined,
-}));
+const queryParams = computed(() =>
+  buildPortfolioReportParams({
+    period: selectedPeriod.value,
+    granularity: selectedGranularity.value,
+    portfolioIds: selectedPortfolioIds.value,
+  }),
+);
 
-const previousQueryParams = computed(() => ({
-  from: previousPeriod.value.from,
-  to: previousPeriod.value.to,
-  granularity: selectedGranularity.value,
-  portfolioIds: selectedPortfolioIds.value.length > 0 ? selectedPortfolioIds.value : undefined,
-}));
+const previousQueryParams = computed(() =>
+  buildPortfolioReportParams({
+    period: previousPeriod.value,
+    granularity: selectedGranularity.value,
+    portfolioIds: selectedPortfolioIds.value,
+  }),
+);
 
 const query = useQuery({
   queryKey: [...VUE_QUERY_CACHE_KEYS.analyticsInvestmentContributions, queryParams],

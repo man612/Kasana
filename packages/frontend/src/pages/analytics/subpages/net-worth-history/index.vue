@@ -44,18 +44,20 @@
     <template v-else>
       <Callout v-if="degraded" variant="warning" :title="$t('netWorthHistory.degraded.title')">
         <ul class="space-y-1">
-          <li v-if="unpricedSecuritiesLabel">
+          <li v-if="warningLabels.unpricedSecuritiesLabel">
             {{
-              unpricedSecurities.length > MAX_LISTED_SECURITIES
+              warningLabels.isUnpricedListTruncated
                 ? $t('netWorthHistory.degraded.unpricedSecuritiesTruncated', {
-                    count: unpricedSecurities.length,
-                    securities: unpricedSecuritiesLabel,
+                    count: warningLabels.unpricedCount,
+                    securities: warningLabels.unpricedSecuritiesLabel,
                   })
-                : $t('netWorthHistory.degraded.unpricedSecurities', { securities: unpricedSecuritiesLabel })
+                : $t('netWorthHistory.degraded.unpricedSecurities', {
+                    securities: warningLabels.unpricedSecuritiesLabel,
+                  })
             }}
           </li>
-          <li v-if="fxFallbackCurrenciesLabel">
-            {{ $t('netWorthHistory.degraded.fxFallback', { currencies: fxFallbackCurrenciesLabel }) }}
+          <li v-if="warningLabels.fxFallbackCurrenciesLabel">
+            {{ $t('netWorthHistory.degraded.fxFallback', { currencies: warningLabels.fxFallbackCurrenciesLabel }) }}
           </li>
         </ul>
       </Callout>
@@ -137,12 +139,13 @@ import {
 } from '@bt/shared/types';
 import { keepPreviousData, useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, useSessionStorage } from '@vueuse/core';
-import { endOfMonth, startOfMonth, subMonths } from 'date-fns';
 import { ChartLineIcon, CircleCheckIcon, TriangleAlertIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { createPeriodSerializer } from '../../utils';
+import { getTrailingCalendarYearPeriod } from '../../utils/report-periods';
+import { formatNetWorthWarningLabels } from '../../utils/net-worth-warning-labels';
 import GranularitySelector from '../../components/granularity-selector.vue';
 import ReportControls from '../../components/report-controls.vue';
 import SummaryCard from '../cash-flow/components/summary-card.vue';
@@ -164,16 +167,9 @@ import {
   resolveSelectedKinds,
 } from './composables/net-worth-history-derivations';
 
-const DEFAULT_PERIOD_MONTHS = 12;
+const periodSerializer = createPeriodSerializer({ getDefaultPeriod: getTrailingCalendarYearPeriod });
 
-const getDefaultPeriod = (): Period => ({
-  from: startOfMonth(subMonths(new Date(), DEFAULT_PERIOD_MONTHS - 1)),
-  to: endOfMonth(new Date()),
-});
-
-const periodSerializer = createPeriodSerializer({ getDefaultPeriod });
-
-const selectedPeriod = useSessionStorage<Period>('net-worth-history-period', getDefaultPeriod(), {
+const selectedPeriod = useSessionStorage<Period>('net-worth-history-period', getTrailingCalendarYearPeriod(), {
   serializer: periodSerializer,
 });
 
@@ -301,21 +297,5 @@ const averageOwed = computed(() => averageOwedLiabilities({ points: displayPoint
 /** Present only when the range could not be valued truthfully; never an empty object. */
 const degraded = computed(() => query.data.value?.degraded);
 
-/** Beyond this the list stops being a hint and becomes a wall of tickers. */
-const MAX_LISTED_SECURITIES = 5;
-
-const unpricedSecurities = computed(() => degraded.value?.unpricedSecurities ?? []);
-
-/**
- * Both label columns are nullable, so the id is the last resort — it identifies
- * nothing to the user, but it beats rendering an empty entry.
- */
-const unpricedSecuritiesLabel = computed(() =>
-  unpricedSecurities.value
-    .slice(0, MAX_LISTED_SECURITIES)
-    .map((security) => security.symbol ?? security.name ?? String(security.securityId))
-    .join(', '),
-);
-
-const fxFallbackCurrenciesLabel = computed(() => (degraded.value?.fxFallbackCurrencies ?? []).join(', '));
+const warningLabels = computed(() => formatNetWorthWarningLabels(degraded.value));
 </script>

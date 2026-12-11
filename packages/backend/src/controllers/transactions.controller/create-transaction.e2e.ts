@@ -9,6 +9,7 @@ import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 describe('Create transaction controller', () => {
   it('rejects invalid payloads (no data, negative amount, time before year 2000)', async () => {
@@ -260,7 +261,7 @@ describe('Create transaction controller', () => {
     expect(transactions).toContainEqual(expect.objectContaining({ ...oppositeTx }));
   });
   it('rejects a transfer whose destination is a bank-linked account and creates neither leg', async () => {
-    const { account: bankAccount } = await helpers.lunchflow.mockTransactions();
+    const { account: bankAccount } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
     const manualAccount = await helpers.createAccount({ raw: true });
     const listIds = async ({ accountId }: { accountId: RecordId }) =>
       (await helpers.getTransactions({ accountIds: [accountId], raw: true })).map((tx) => tx.id).toSorted();
@@ -456,8 +457,7 @@ describe('Create transaction controller', () => {
     it.each([[TRANSACTION_TYPES.expense], [TRANSACTION_TYPES.income]])(
       'link with external %s transaction',
       async (txType) => {
-        await helpers.monobank.pair();
-        const { transactions } = await helpers.monobank.mockTransactions();
+        const { transactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
         const externalTransaction = transactions.find((item) => item.transactionType === txType);
         const accountA = await helpers.createAccount({ raw: true });
         const expectedValues = {

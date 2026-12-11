@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FileDropzone } from '@/components/common/dropzone';
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const emit = defineEmits<{
@@ -60,7 +60,7 @@ function parseCSV(text: string): Record<string, string>[] {
   return result;
 }
 
-async function handleFile(file: File) {
+async function handleFile(file: File, isCurrent: () => boolean) {
   const fileType = file.name.endsWith('.json') ? 'json' : file.name.endsWith('.csv') ? 'csv' : null;
 
   if (!fileType) {
@@ -70,6 +70,7 @@ async function handleFile(file: File) {
 
   try {
     const text = await file.text();
+    if (!isCurrent()) return;
 
     if (fileType === 'json') {
       const parsed = JSON.parse(text);
@@ -80,6 +81,7 @@ async function handleFile(file: File) {
       emit('fileLoaded', { content, fileName: file.name, fileType: 'csv' });
     }
   } catch (error) {
+    if (!isCurrent()) return;
     emit(
       'error',
       t('settings.admin.priceUpload.fileUpload.errors.parseFailed', {
@@ -90,13 +92,24 @@ async function handleFile(file: File) {
   }
 }
 
-watch(selectedFile, async (file) => {
-  if (!file) return;
-  await handleFile(file);
-  // Reset the dropzone so the user can re-pick (especially after parse errors),
-  // and so the visual stays consistent with the original fire-and-forget behavior.
-  selectedFile.value = null;
+let selection = 0;
+onBeforeUnmount(() => {
+  selection++;
 });
+
+watch(
+  selectedFile,
+  async (file) => {
+    const latestSelection = ++selection;
+    if (!file) return;
+
+    const isCurrent = () => selection === latestSelection;
+    await handleFile(file, isCurrent);
+    // A slow read must never clear a newer selection.
+    if (isCurrent()) selectedFile.value = null;
+  },
+  { flush: 'sync' },
+);
 </script>
 
 <template>

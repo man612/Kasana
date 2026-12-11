@@ -44,3 +44,16 @@ export const isLoanPaymentPreAnchor = ({
   // timestamps near midnight in non-UTC browser timezones.
   return utcDayKey({ date: paymentDate }) < balanceAnchorDate;
 };
+
+/** Non-blocking warning for a source account that would move from non-negative to negative. */
+export const wouldOverdrawLoanPaymentSource = ({
+  account,
+  amount,
+}: {
+  account: { currentBalance: number };
+  amount: number | null;
+}): boolean => {
+  const parsedAmount = Number(amount);
+  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) return false;
+  return account.currentBalance >= 0 && parsedAmount > account.currentBalance;
+};

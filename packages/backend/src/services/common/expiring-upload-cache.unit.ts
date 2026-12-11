@@ -147,6 +147,57 @@ describe('createExpiringUploadCache', () => {
     expect(await cache.read({ userId: 1, id })).toEqual({ label: 'queued' });
   });
 
+  it.each(['claim', 'refresh'])('does not sweep a live lease after a concurrent %s', async (action) => {
+    // Suppress only the automatic initial sweep. Drive a real sweep with an explicit barrier.
+    jest.mocked(Date.now).mockImplementation(() => elapsedMs);
+    const idleTtlMs = 30 * 60 * 1000;
+    const { cache } = makeCache({ idleTtlMs, maxLifetimeMs: 4 * 60 * 60 * 1000 });
+    const { id, lease } = await cache.store({ userId: 1, payload: { label: 'owned' } });
+
+    advanceClock({ ms: idleTtlMs - 1 });
+    const captured = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const fsPromises = jest.requireActual<typeof fs>('node:fs/promises');
+    const readFile = fsPromises.readFile;
+    jest.spyOn(fsPromises, 'readFile').mockImplementationOnce(async (path, options) => {
+      const raw = await readFile(path, options);
+      captured.resolve();
+      await release.promise;
+      return raw;
+    });
+
+    const sweep = cache.sweepExpired();
+    try {
+      await Promise.race([
+        captured.promise,
+        sweep.then(() => {
+          throw new Error('Sweep finished without reading the metadata');
+        }),
+      ]);
+
+      const updated =
+        action === 'claim'
+          ? await cache.claim({ userId: 1, id, jobId: 'job-1' })
+          : await cache.refresh({ userId: 1, id });
+      expect(updated.expiresAt).not.toBe(lease.expiresAt);
+      expect(updated.maxExpiresAt).toBe(lease.maxExpiresAt);
+      if (action === 'claim') expect(updated.expiresAt).toBe(lease.maxExpiresAt);
+
+      // The snapshot the sweep read is no longer live, but the replacement is.
+      advanceClock({ ms: 1 });
+      release.resolve();
+      await sweep;
+      expect(await cache.read({ userId: 1, id })).toEqual({ label: 'owned' });
+
+      // The real recorded expiry is still enforced, exactly at its deadline.
+      advanceClock({ ms: msUntil({ iso: updated.expiresAt }) });
+      await expect(cache.read({ userId: 1, id })).rejects.toThrow(NotFoundError);
+    } finally {
+      release.resolve();
+      await sweep;
+    }
+  });
+
   it('never lets claiming push the entry past the absolute deadline', async () => {
     const { cache } = makeCache({ idleTtlMs: 1_000, maxLifetimeMs: 500 });
 
@@ -201,6 +252,55 @@ describe('createExpiringUploadCache', () => {
     await expect(cache.claim({ userId: 1, id, jobId: 'job-1', isClaimStale: async () => false })).rejects.toThrow(
       ConflictError,
     );
+  });
+
+  it('releases a rejected claim without blocking a different entry', async () => {
+    const { cache } = makeCache({ idleTtlMs: 60_000, maxLifetimeMs: 240_000 });
+    const { id, lease } = await cache.store({ userId: 1, payload: { label: 'first' } });
+    const other = await cache.store({ userId: 2, payload: { label: 'second' } });
+    await cache.claim({ userId: 1, id, jobId: 'initial' });
+
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const rejected = expect(
+      cache.claim({
+        userId: 1,
+        id,
+        jobId: 'rejected',
+        isClaimStale: async () => {
+          started.resolve();
+          await release.promise;
+          throw new Error('Status lookup failed');
+        },
+      }),
+    ).rejects.toThrow('Status lookup failed');
+
+    const inspected: string[] = [];
+
+    try {
+      await started.promise;
+      const next = cache.claim({
+        userId: 1,
+        id,
+        jobId: 'next',
+        isClaimStale: async ({ jobId }) => {
+          inspected.push(jobId);
+          return true;
+        },
+      });
+
+      await expect(cache.read({ userId: 2, id: other.id })).resolves.toEqual({ label: 'second' });
+      expect(inspected).toEqual([]);
+
+      release.resolve();
+      await rejected;
+      await expect(next).resolves.toMatchObject({ expiresAt: lease.maxExpiresAt });
+      expect(inspected).toEqual(['initial']);
+      await expect(cache.read({ userId: 1, id })).resolves.toEqual({ label: 'first' });
+    } finally {
+      release.resolve();
+      await rejected;
+    }
   });
 
   it('lets the job already holding the entry claim it again', async () => {

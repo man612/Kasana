@@ -3,6 +3,7 @@ import { generateRandomRecordId } from '@common/lib/record-id-helpers';
 import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import * as helpers from '@tests/helpers';
+import { attachSyntheticBankAccount, seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 import { addDays } from 'date-fns';
 
 describe('POST /transactions/bulk-delete', () => {
@@ -95,7 +96,7 @@ describe('POST /transactions/bulk-delete', () => {
   });
 
   it('refuses to delete bank-connected transactions and lists the disallowed ids', async () => {
-    const { transactions: externalTransactions } = await helpers.monobank.mockTransactions({ amount: 2 });
+    const { transactions: externalTransactions } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
     expect(externalTransactions.length).toBeGreaterThan(0);
 
     const account = await helpers.createAccount({ raw: true });
@@ -124,7 +125,7 @@ describe('POST /transactions/bulk-delete', () => {
       payload: helpers.buildTransactionPayload({ accountId: account.id }),
       raw: true,
     });
-    await helpers.lunchflow.linkManualAccount({ accountId: account.id });
+    await attachSyntheticBankAccount({ accountId: account.id });
 
     const response = await helpers.bulkDeleteTransactions({ payload: { transactionIds: [tx.id] } });
 
@@ -133,7 +134,7 @@ describe('POST /transactions/bulk-delete', () => {
   });
 
   it('deletes a planned transaction on a bank-connected account without moving the balance', async () => {
-    const { account } = await helpers.monobank.mockTransactions({ amount: 2 });
+    const { account } = await seedSyntheticExternalLedger({ currencyCode: 'UAH' });
     const balanceBefore = Number((await helpers.getAccount({ id: account.id, raw: true })).currentBalance);
 
     const [planned] = await helpers.createPlannedTransaction({

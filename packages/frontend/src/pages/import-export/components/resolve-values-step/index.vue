@@ -26,7 +26,7 @@ import {
   SparklesIcon,
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
@@ -287,9 +287,6 @@ onMounted(() => {
 
 // ---- Footer nav ----
 
-const isNavigating = ref(false);
-const navError = ref<string | null>(null);
-
 /** Only the last resolve step runs duplicate detection; earlier ones just advance. */
 const isLastResolveStep = computed(() => props.section === 'categories' || !importStore.needsCategoriesResolveStep);
 
@@ -298,18 +295,15 @@ const isStepValid = computed(() =>
 );
 
 async function handleNext() {
+  if (importStore.isDetectingDuplicates) return;
   if (!isLastResolveStep.value) {
     importStore.goNext();
     return;
   }
-  isNavigating.value = true;
-  navError.value = null;
   try {
     await importStore.detectDuplicates();
   } catch {
-    navError.value = t('pages.importExport.resolveValues.detectError');
-  } finally {
-    isNavigating.value = false;
+    // The current request's error is rendered from the store below.
   }
 }
 </script>
@@ -511,11 +505,6 @@ async function handleNext() {
         </MappingTable>
       </section>
 
-      <!-- Nav error -->
-      <Callout v-if="navError" variant="destructive" role="alert">
-        <p>{{ navError }}</p>
-      </Callout>
-
       <!-- Detect error from store (e.g. network failure during detectDuplicates) -->
       <Callout v-if="importStore.detectError" variant="destructive" role="alert">
         <p>{{ importStore.detectError }}</p>
@@ -534,7 +523,12 @@ async function handleNext() {
       </UiButton>
 
       <UiButton
-        :disabled="!isStepValid || isNavigating || importStore.isExtracting || importStore.isAiMappingCategories"
+        :disabled="
+          !isStepValid ||
+          importStore.isDetectingDuplicates ||
+          importStore.isExtracting ||
+          importStore.isAiMappingCategories
+        "
         @click="handleNext"
       >
         {{ t('pages.importExport.resolveValues.footer.next') }}

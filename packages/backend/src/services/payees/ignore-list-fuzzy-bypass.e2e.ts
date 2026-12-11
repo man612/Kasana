@@ -1,5 +1,7 @@
+import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 
 const enableNoteExtraction = () =>
   helpers.updateUserSettings({
@@ -123,8 +125,7 @@ describe('Payee ignore list — linking bypasses', () => {
   });
 
   it('does not link, alias or tag a synced row from the post-sync note backfill when the note is on the ignored list', async () => {
-    // The Monobank mock connects both external accounts, so the row is synced once per
-    // account; threshold 3 keeps the counterparty name below occurrence promotion, leaving
+    // Threshold 3 keeps the synthetic merchant below occurrence promotion, leaving
     // the ignored note as the only resolver under test.
     await helpers.updateUserSettings({
       settings: {
@@ -152,15 +153,10 @@ describe('Payee ignore list — linking bypasses', () => {
     });
     expect(ignored.normalizedName).toBe('payout');
 
-    const { account } = await helpers.monobank.mockTransactions({
-      transactions: [
-        {
-          counterName: 'CARD OP 7788',
-          description: 'payout',
-          amount: -15000,
-          time: new Date(),
-        },
-      ],
+    const { account } = await seedSyntheticExternalLedger({
+      currencyCode: 'UAH',
+      entries: [{ rawMerchantName: 'CARD OP 7788', note: 'payout', amount: '150', transactionType: TRANSACTION_TYPES.expense }],
+      emitSynced: true,
     });
     const synced = await helpers.getTransactions({
       accountIds: [account.id],
@@ -169,7 +165,7 @@ describe('Payee ignore list — linking bypasses', () => {
     expect(synced).toHaveLength(1);
     expect(synced[0]!.payeeId).toBeNull();
 
-    // The mock helper only waits 2s; the note backfill is debounced by 4s.
+    // The note backfill is debounced by 4s.
     await helpers.sleep(6000);
 
     const [row] = await helpers.getTransactions({

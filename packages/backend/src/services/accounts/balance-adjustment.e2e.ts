@@ -4,6 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 import { ERROR_CODES } from '@js/errors';
 import Transactions from '@models/transactions.model';
 import * as helpers from '@tests/helpers';
+import { seedSyntheticExternalLedger } from '@tests/helpers/synthetic-bank';
 import { format } from 'date-fns';
 
 /** Runs `fn` with a different user's session cookies, restoring the original afterwards. */
@@ -138,7 +139,7 @@ describe('Balance Adjustment', () => {
   });
 
   it('rejects an adjustment on a bank-linked account and creates no transaction', async () => {
-    const { account } = await helpers.lunchflow.mockTransactions();
+    const { account } = await seedSyntheticExternalLedger({ currencyCode: 'USD' });
     const before = await helpers.getAccount({ id: account.id, raw: true });
     const rowsBefore = (await helpers.getTransactions({ accountIds: [account.id], raw: true })).length;
 

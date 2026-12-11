@@ -11,14 +11,14 @@ import { useRouter } from 'vue-router';
 
 const { t } = useI18n();
 
-import QuickStartCategory from './quick-start-category.vue';
+import QuickStartCategoryList from './quick-start-category-list.vue';
 import QuickStartFooter from './quick-start-footer.vue';
 import QuickStartHeader from './quick-start-header.vue';
 
 const router = useRouter();
 const onboardingStore = useOnboardingStore();
 
-const { isPanelOpen, categories, progressPercentage, completedCount, totalTasks, remainingCount, shouldShowTrigger } =
+const { isPanelOpen, progressPercentage, completedCount, totalTasks, remainingCount, shouldShowTrigger } =
   storeToRefs(onboardingStore);
 
 const handleToggle = () => {
@@ -31,10 +31,6 @@ const handleToggle = () => {
 
 const handleDismiss = () => {
   onboardingStore.dismissPermanently();
-};
-
-const handleToggleCategory = (categoryId: string) => {
-  onboardingStore.toggleCategory(categoryId);
 };
 
 const handleTaskClick = (task: OnboardingTask) => {
@@ -110,18 +106,7 @@ const strokeDasharray = (progress: number) => {
       />
 
       <ScrollArea class="flex-1" :scroll-area-id="SCROLL_AREA_IDS.quickStart">
-        <div class="space-y-0.5 px-3 py-2">
-          <QuickStartCategory
-            v-for="category in categories"
-            :key="category.id"
-            :category="category"
-            :is-expanded="onboardingStore.isCategoryExpanded(category.id)"
-            :completed-count="onboardingStore.getCategoryProgress(category.id).completed"
-            :is-task-completed="onboardingStore.isTaskCompleted"
-            @toggle="handleToggleCategory(category.id)"
-            @task-click="handleTaskClick"
-          />
-        </div>
+        <QuickStartCategoryList @task-click="handleTaskClick" />
         <ScrollBar />
       </ScrollArea>
 

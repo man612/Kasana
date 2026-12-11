@@ -18,7 +18,7 @@ import { addUserCurrencies } from '@services/currencies/add-user-currency';
 import { type OpenImportBatch, withImportBatchRecord } from '@services/import-export/core/import-batch-record';
 import { partitionReconcileAccounts } from '@services/import-export/core/partition-reconcile-accounts';
 import { startBalanceReconciliation } from '@services/import-export/core/reconcile-account-balances';
-import { createAccountsIfNeeded } from '@services/import-export/core/resolve/create-accounts-if-needed';
+import { createAccountsAndOpenImportBatch } from '@services/import-export/core/resolve/create-accounts-if-needed';
 import { createPayeesIfNeeded } from '@services/import-export/core/resolve/create-payees-if-needed';
 import { createNamedTagsIfNeeded } from '@services/import-export/core/resolve/create-tags-if-needed';
 import { excludeSkippedAccounts } from '@services/import-export/core/resolve/exclude-skipped-accounts';
@@ -194,7 +194,7 @@ async function executeMsMoneyImportImpl({
   // file carries no currency for skips both checks: the user picks its currency.
   // This loop also checks link-existing ownership and tallies `accountsLinked`;
   // the actual id resolution and new-account creation is then delegated to
-  // `createAccountsIfNeeded`.
+  // `createAccountsAndOpenImportBatch`.
   for (const account of importableAccounts) {
     const mapping = accountMapping[account.originalName]!;
 
@@ -227,8 +227,14 @@ async function executeMsMoneyImportImpl({
   // user-entered target is restored in Phase 7). New-account currency comes from
   // the user-confirmed mapping; the fx reference date is the earliest parsed date.
   // `accountsCreated` counts only genuine inserts.
-  const { accountNameToId: accountIdByName, accountsCreated } = await createAccountsIfNeeded({
+  const {
+    accountNameToId: accountIdByName,
+    accountsCreated,
+    importBatchId,
+  } = await createAccountsAndOpenImportBatch({
     userId,
+    importDetails,
+    openImportBatch,
     accountNames: importableAccounts.map((account) => account.originalName),
     accountMapping: importableMapping,
     resolveCurrencyCode: (accountName) => {
@@ -246,11 +252,6 @@ async function executeMsMoneyImportImpl({
   const { capturedAccountIds, createdAccounts } = partitionReconcileAccounts({
     accountNameToId: accountIdByName,
     accountMapping: importableMapping,
-  });
-  const importBatchId = await openImportBatch({
-    userId,
-    importDetails,
-    createdAccountIds: createdAccounts.map((account) => account.accountId),
   });
   const reconciler = await startBalanceReconciliation({ userId, accountIds: capturedAccountIds });
 

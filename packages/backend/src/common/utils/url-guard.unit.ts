@@ -293,7 +293,7 @@ describe('createGuardedFetch', () => {
 
   it('forwards an allowed request with redirects disabled', async () => {
     const response = new Response('{}', { status: 200 });
-    const fetchMock = jest.fn(async () => response);
+    const fetchMock = jest.fn<typeof fetch>(async () => response);
     globalThis.fetch = fetchMock as never;
 
     await expect(createGuardedFetch()('https://api.example.com/v1/chat/completions')).resolves.toBe(response);

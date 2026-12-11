@@ -20,6 +20,7 @@ import {
   resolveOriginalCurrencyPair,
 } from '../helpers';
 import { type FormSplit, type RefundWithSplit, UI_FORM_STRUCT } from '../types';
+import { normalizeFormSplits } from './normalize-form-splits';
 import { resolvePaymentLegsUpdate } from './payment-legs';
 import { resolveFormLocation } from './resolve-form-location';
 
@@ -41,13 +42,7 @@ const formSplitsToApiSplits = ({
   }
 
   // Filter and convert valid splits
-  const validSplits = formSplits
-    .filter((split) => split.category && split.amount !== null && split.amount > 0)
-    .map((split) => ({
-      categoryId: split.category!.id,
-      amount: split.amount as number,
-      note: split.note || undefined,
-    }));
+  const validSplits = normalizeFormSplits({ splits: formSplits });
 
   // If we had splits but all were invalid, clear them
   if (validSplits.length === 0) {

@@ -20,7 +20,7 @@ import { type OpenImportBatch, withImportBatchRecord } from '@services/import-ex
 import { partitionReconcileAccounts } from '@services/import-export/core/partition-reconcile-accounts';
 import { ImportJobError } from '@services/import-export/core/queue/import-job-error';
 import { startBalanceReconciliation } from '@services/import-export/core/reconcile-account-balances';
-import { createAccountsIfNeeded } from '@services/import-export/core/resolve/create-accounts-if-needed';
+import { createAccountsAndOpenImportBatch } from '@services/import-export/core/resolve/create-accounts-if-needed';
 import { createCategoriesIfNeeded } from '@services/import-export/core/resolve/create-categories-if-needed';
 import { createPayeesIfNeeded } from '@services/import-export/core/resolve/create-payees-if-needed';
 import { createNamedTagsIfNeeded } from '@services/import-export/core/resolve/create-tags-if-needed';
@@ -180,7 +180,7 @@ async function executeBudgetBakersWalletImportImpl({
   // loop validates every link-existing mapping (ownership + currency) with
   // Wallet-specific messages and tallies `accountsLinked`; the actual id
   // resolution and new-account creation is then delegated to
-  // `createAccountsIfNeeded`.
+  // `createAccountsAndOpenImportBatch`.
   for (const account of importableAccounts) {
     const mapping = accountMapping[account.originalName]!;
     if (mapping.action !== 'link-existing') continue;
@@ -210,8 +210,14 @@ async function executeBudgetBakersWalletImportImpl({
   // the user-confirmed mapping; the fx reference date is the earliest CSV date.
   // `alwaysCreate` stays false because Wallet supports both link-existing and
   // create-new. `accountsCreated` counts only genuine inserts.
-  const { accountNameToId: accountIdByName, accountsCreated } = await createAccountsIfNeeded({
+  const {
+    accountNameToId: accountIdByName,
+    accountsCreated,
+    importBatchId,
+  } = await createAccountsAndOpenImportBatch({
     userId,
+    importDetails,
+    openImportBatch,
     accountNames: importableAccounts.map((account) => account.originalName),
     accountMapping: importableMapping,
     resolveCurrencyCode: (accountName) => {
@@ -229,11 +235,6 @@ async function executeBudgetBakersWalletImportImpl({
   const { capturedAccountIds, createdAccounts } = partitionReconcileAccounts({
     accountNameToId: accountIdByName,
     accountMapping: importableMapping,
-  });
-  const importBatchId = await openImportBatch({
-    userId,
-    importDetails,
-    createdAccountIds: createdAccounts.map((account) => account.accountId),
   });
   const reconciler = await startBalanceReconciliation({ userId, accountIds: capturedAccountIds });
 

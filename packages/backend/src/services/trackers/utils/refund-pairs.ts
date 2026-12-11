@@ -1,8 +1,8 @@
 import type { RecordId } from '@bt/shared/types';
 import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { Money } from '@common/types/money';
-import RefundTransactions from '@models/refund-transactions.model';
 import { findTransactions } from '@models/transactions-query';
+import { findRefundLinksForCountedTransactions } from '@services/tx-refunds/find-refund-links-for-counted-transactions';
 import { refundShareRefAmount } from '@services/tx-refunds/refund-share';
 import { Op } from 'sequelize';
 
@@ -47,16 +47,7 @@ export const fetchTrackerRefundPairs = async ({
   countedTransactions: { id: string; refundLinked: boolean }[];
 }): Promise<TrackerRefundPair[]> => {
   const trackerTxIds = new Set(countedTransactions.map((t) => t.id));
-  const txIdsWithRefunds = countedTransactions.filter((t) => t.refundLinked).map((t) => t.id);
-
-  if (txIdsWithRefunds.length === 0) return [];
-
-  const refunds = await RefundTransactions.findAll({
-    where: {
-      [Op.or]: [{ refundTxId: { [Op.in]: txIdsWithRefunds } }, { originalTxId: { [Op.in]: txIdsWithRefunds } }],
-    },
-  });
-
+  const refunds = await findRefundLinksForCountedTransactions(countedTransactions);
   if (refunds.length === 0) return [];
 
   const allRefundTxIds = new Set<string>();

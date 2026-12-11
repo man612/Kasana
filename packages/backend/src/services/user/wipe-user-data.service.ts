@@ -4,7 +4,7 @@ import BudgetPlans from '@models/budget-plans.model';
 import ResourceShares from '@models/resource-shares.model';
 import ShareInvitations from '@models/share-invitations.model';
 import * as Users from '@models/users.model';
-import { BACKUP_TABLES, type BackupFileName } from '@services/backup/registry';
+import { OWNED_DATA_TABLES, type OwnedDataName } from '@services/user/owned-data-registry';
 import { Op } from 'sequelize';
 
 import { seedUserDefaults } from './create-user-with-defaults.service';
@@ -68,25 +68,23 @@ export const getOwnedSharedResourceSummary = async ({ userId }: { userId: number
 // Transactions, splits and refunds carry the CREATOR's userId, so on a shared
 // account they are the owner's data, not the wiper's. The Accounts cascade
 // removes the ones on owned accounts; rows on other users' accounts stay.
-const CREATOR_SCOPED_TABLES = new Set<BackupFileName>(['transactions', 'transaction-splits', 'refund-transactions']);
+const CREATOR_SCOPED_TABLES = new Set<OwnedDataName>(['transactions', 'transaction-splits', 'refund-transactions']);
 
-// Reverse of the restore insert order, so FK parents (Accounts, Categories, …) go after their dependants.
-const WIPE_ORDER = BACKUP_TABLES.toReversed();
+// Reverse of the retained dependency order, so FK parents (Accounts, Categories, …) go after their dependants.
+const WIPE_ORDER = OWNED_DATA_TABLES.toReversed();
 
 /**
- * Destroy of everything a user OWNS, minus the reseed. Two callers: wipe-data
- * (reseeds defaults afterwards) and backup-restore (inserts the backup's own
- * tables afterwards, no reseed). Must run inside a transaction — both callers
- * invoke it from `runUserDestroyLifecycle`'s `destroyInTx` hook so the
+ * Destroy everything a user OWNS, before the retained wipe flow reseeds defaults.
+ * Must run inside the transaction supplied by the user-destroy lifecycle, so the
  * surrounding spine handles share-target snapshots and notification fan-out.
  *
- * Walks the backup registry's `userColumn` tables; `viaParent` children go
+ * Walks the ownership registry's `userColumn` tables; `viaParent` children go
  * with their parents via FK cascade. Leaves the Users + `ba_user` rows intact
  * (identity is preserved); only the domain data + per-user settings go.
  */
-export const destroyUserOwnedData = async ({ user }: { user: Users.default }) => {
+const destroyUserOwnedData = async ({ user }: { user: Users.default }) => {
   // Break Users → Categories FK before the Categories rows go. The caller repoints
-  // `defaultCategoryId` afterwards (reseed for wipe, restored value for backup).
+  // `defaultCategoryId` afterwards during reseed.
   // totalBalance gets recomputed from accounts on demand; zero it as the baseline.
   await Users.default.update({ defaultCategoryId: null, totalBalance: 0 }, { where: { id: user.id } });
 
@@ -101,7 +99,7 @@ export const destroyUserOwnedData = async ({ user }: { user: Users.default }) =>
 
   await BudgetPlans.destroy({ where: { userId: user.id }, force: true });
   for (const def of WIPE_ORDER) {
-    if (def.scope.strategy !== 'userColumn' || CREATOR_SCOPED_TABLES.has(def.fileName)) continue;
+    if (def.scope.strategy !== 'userColumn' || CREATOR_SCOPED_TABLES.has(def.name)) continue;
     // force:true so paranoid models hard-delete instead of leaving soft-deleted rows behind their default scope.
     await def.model.destroy({ where: { [def.scope.column]: user.id }, force: true });
   }

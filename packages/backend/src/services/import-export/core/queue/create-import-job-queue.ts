@@ -2,7 +2,6 @@ import { ImportJobFailure, SSEEventPayload, SSEEventType } from '@bt/shared/type
 import { t } from '@i18n/index';
 import { logger } from '@js/utils/logger';
 import { SentryTraceData, withQueueProcessSpan, withQueuePublishSpan } from '@js/utils/sentry';
-import ImportBatches from '@models/import-batches.model';
 import { runWithBalanceRevalueBatch } from '@services/balances/revalue-balance-history.service';
 import { sseManager } from '@services/common/sse';
 import { isBaseCurrencyChangeLocked } from '@services/currencies/base-currency-lock';
@@ -333,16 +332,9 @@ export function createImportJobQueue<
         jobId: job?.id,
         userId: job?.data.userId,
       });
-      // The killed importer never set finishedAt, and undo refuses unfinished batches.
-      // ponytail: assumes one worker process; with several, scope this to the job's own batch.
-      if (job) {
-        ImportBatches.update(
-          { finishedAt: new Date() },
-          { where: { userId: job.data.userId, finishedAt: null } },
-        ).catch((error) =>
-          logger.error({ message: `[${logLabel} Worker] Failed to finish interrupted import batches`, error }),
-        );
-      }
+      // A failed queue event cannot establish that the processor stopped, and a queue job ID
+      // is not the journal batch ID. Leave journal completion to the importer that owns the
+      // batch; an abrupt termination keeps the existing unfinished-batch undo protection.
     } else {
       logger.error({ message: `[${logLabel} Worker] Job ${job?.id} failed`, error: err });
     }

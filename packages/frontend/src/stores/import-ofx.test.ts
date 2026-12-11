@@ -133,6 +133,51 @@ describe('useImportOfxStore', () => {
     expect(store.currentStepKey).toBe('resolve');
   });
 
+  it('keeps auto and exact matching distinct for duplicate names and existing decisions', async () => {
+    const duplicate = { ...PARSE_RESULT.accounts[0]!, sourceAccountKey: 'opaque-copy' };
+    mockUpload.mockResolvedValue({
+      ...UPLOAD_RESPONSE,
+      result: { ...PARSE_RESULT, accounts: [...PARSE_RESULT.accounts, duplicate] },
+    });
+    const store = useImportOfxStore();
+    await store.uploadFile({ file: new File(['ofx'], 'statement.ofx') });
+
+    expect(store.accountMapping['opaque-checking']).toEqual({ action: 'link-existing', accountId: '42' });
+    expect(store.accountMapping['opaque-copy']).toEqual({
+      action: 'create-new',
+      name: 'Checking',
+      currencyCode: 'USD',
+      currentBalance: null,
+    });
+    store.setAccountAction({ name: 'opaque-checking', action: 'skip' });
+    store.setAccountAction({ name: 'opaque-copy', action: 'skip' });
+    store.setAccountCurrentBalance({ name: 'opaque-card', currentBalance: 25 });
+    const card = { action: 'create-new', name: 'Card', currencyCode: 'USD', currentBalance: 25 };
+    const before = { 'opaque-checking': { action: 'skip' }, 'opaque-copy': { action: 'skip' }, 'opaque-card': card };
+
+    store.autoMatchResolveValues({ overwrite: false });
+    expect(store.accountMapping).toEqual(before);
+
+    store.quickMapExactMatches();
+    expect(store.accountMapping['opaque-checking']).toEqual({ action: 'link-existing', accountId: '42' });
+    expect(store.accountMapping['opaque-copy']).toEqual({ action: 'skip' });
+    expect(store.accountMapping['opaque-card']).toEqual(before['opaque-card']);
+
+    store.autoMatchResolveValues({ overwrite: true });
+    expect(store.accountMapping['opaque-copy']).toEqual({
+      action: 'create-new',
+      name: 'Checking',
+      currencyCode: 'USD',
+      currentBalance: null,
+    });
+    expect(store.accountMapping['opaque-card']).toEqual({
+      action: 'create-new',
+      name: 'Card',
+      currencyCode: 'USD',
+      currentBalance: null,
+    });
+  });
+
   it('does not apply the OFX ledger balance without an explicit user decision', async () => {
     const store = await uploadedStore();
     store.setAccountAction({ name: 'opaque-checking', action: 'create-new' });

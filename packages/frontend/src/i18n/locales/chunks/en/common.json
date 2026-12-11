@@ -1,5 +1,8 @@
 {
   "common": {
+    "financialChart": {
+      "keyboardHint": "Use Left and Right Arrow to inspect values, Home and End for the first and last points, and Escape to hide the readout."
+    },
     "status": {
       "financialRefreshing": "Refreshing balances…",
       "financialStale": "Showing saved balances. Refresh failed."
@@ -185,7 +188,8 @@
         "error": "Failed to delete transaction!"
       },
       "submit": {
-        "unexpectedError": "Unexpected error!"
+        "unexpectedError": "Unexpected error!",
+        "transferPairNotVerified": "The transfer could not be verified. Nothing was saved. Reopen the transfer and try again."
       },
       "unlink": {
         "error": "Failed to unlink transactions!"

@@ -90,6 +90,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 
+import { formatLoanRowSubtitle } from '../utils/loan-row-subtitle';
+
 const props = defineProps<{ loan: LoanApi }>();
 
 const { formatAmountByCurrencyCode } = useFormatCurrency();
@@ -123,9 +125,5 @@ const closedDisplay = computed(() => {
   return formatDate(parseISO(date), DATE_FORMAT);
 });
 
-const subLine = computed(() => {
-  const typeLabel = t(`loans.types.${props.loan.loanDetails.loanType}`);
-  const lender = props.loan.loanDetails.lenderName;
-  return lender ? `${typeLabel} · ${lender}` : `${typeLabel} · ${props.loan.currencyCode}`;
-});
+const subLine = computed(() => formatLoanRowSubtitle({ loan: props.loan, translate: t }));
 </script>

@@ -6,7 +6,6 @@ import {
   TRACKER_AI_AUTO_LINK_SCORE,
   TRACKER_AI_SUGGEST_SCORE,
   TRACKER_SUGGESTION_STATUS,
-  TRANSACTION_TYPES,
   type TrackerScanPausedReason,
 } from '@bt/shared/types';
 import { logger } from '@js/utils/logger';
@@ -24,6 +23,7 @@ import { isWithinAiAllowance } from '@services/ai/ai-allowance';
 import { cell, stripControlChars } from '@services/ai/prompt-cells';
 import { createShortIds } from '@services/ai/short-ids';
 import { trackAiUsage } from '@services/ai/track-ai-usage';
+import { formatTransactionPromptRow } from '@services/ai/transaction-prompt-row';
 import { withTransaction } from '@services/common/with-transaction';
 import { resolveAiExtractionFailure } from '@services/import-export/core/ai-extraction-failure';
 import * as notificationsService from '@services/notifications';
@@ -86,20 +86,6 @@ const PROMPT_ATTRIBUTES: (keyof Transactions)[] = [
   'categoryId',
 ];
 
-const formatRow = ({ tx, alias }: { tx: PromptTransaction; alias?: string }) => {
-  const amount = tx.transactionType === TRANSACTION_TYPES.expense ? tx.amount.negate() : tx.amount;
-  return [
-    ...(alias ? [alias] : []),
-    amount.toNumber(),
-    tx.currencyCode,
-    cell({ value: tx.account?.name, max: 100 }),
-    tx.time.toISOString(),
-    cell({ value: tx.payee?.name, max: 100 }),
-    cell({ value: tx.note, max: 200 }),
-    cell({ value: tx.category?.name, max: 100 }),
-  ].join('|');
-};
-
 const EXAMPLE_HEADER = 'amount|currency|account|datetime|payee|note|category';
 
 const buildSystemPrompt = ({
@@ -140,11 +126,13 @@ const buildUserMessage = ({
     `DATE RANGE: ${range}. Transactions up to ${tracker.aiPreWindowDays} days before the start can also belong (deposits, bookings paid ahead).`,
   ];
   if (linked.length) {
-    sections.push(`ALREADY IN THIS TRACKER:\n${[EXAMPLE_HEADER, ...linked.map((tx) => formatRow({ tx }))].join('\n')}`);
+    sections.push(
+      `ALREADY IN THIS TRACKER:\n${[EXAMPLE_HEADER, ...linked.map((tx) => formatTransactionPromptRow({ tx }))].join('\n')}`,
+    );
   }
   if (rejected.length) {
     sections.push(
-      `REJECTED BY THE USER, NOT IN THIS TRACKER:\n${[EXAMPLE_HEADER, ...rejected.map((tx) => formatRow({ tx }))].join('\n')}`,
+      `REJECTED BY THE USER, NOT IN THIS TRACKER:\n${[EXAMPLE_HEADER, ...rejected.map((tx) => formatTransactionPromptRow({ tx }))].join('\n')}`,
     );
   }
   sections.push(`CANDIDATES:\n${candidates}`);
@@ -244,7 +232,7 @@ const scoreBatch = async ({
   const shortIds = createShortIds({ ids: batch.map((tx) => tx.id), prefix: 't' });
   const candidates = [
     `id|${EXAMPLE_HEADER}`,
-    ...batch.map((tx) => formatRow({ tx, alias: shortIds.aliasOf({ id: tx.id }) })),
+    ...batch.map((tx) => formatTransactionPromptRow({ tx, alias: shortIds.aliasOf({ id: tx.id }) })),
   ].join('\n');
 
   let output: z.infer<typeof matchesSchema>;

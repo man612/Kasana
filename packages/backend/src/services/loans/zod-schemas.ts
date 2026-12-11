@@ -23,6 +23,17 @@ const optionalNullableInt = ({ min, max }: { min: number; max?: number }) => {
 // the body schemas below turn them into `Money`.
 const nonNegativeAmount = ({ field }: { field: string }) => z.number().min(0, { message: `${field} must be >= 0` });
 
+const loanTermMonthsField = () => optionalNullableInt({ min: 1, max: 1200 });
+
+// Keep raw decimal schemas for both the HTTP body and MCP field shapes.
+const optionalLoanPaymentFields = () => ({
+  minPayment: nonNegativeAmount({ field: 'minPayment' }).nullable().optional(),
+  plannedPayment: nonNegativeAmount({ field: 'plannedPayment' }).nullable().optional(),
+  paymentDayOfMonth: optionalNullableInt({ min: 1, max: 31 }),
+  lenderName: z.string().min(1).max(200).trim().nullable().optional(),
+  accountNumber: z.string().min(1).max(100).trim().nullable().optional(),
+});
+
 type WithMoneyFields<T, K extends keyof T> = Omit<T, K> & { [P in keyof Pick<T, K>]: Exclude<T[P], number> | Money };
 
 // Turns the named amount fields into `Money`. An omitted field stays omitted and `null` stays
@@ -84,14 +95,10 @@ export const createLoanBodyFields = {
   loanType: z.enum(SUPPORTED_LOAN_TYPES),
   originalPrincipal: z.number().positive({ message: 'originalPrincipal must be > 0' }),
   interestRate: z.number().min(0).max(99.9999),
-  termMonths: optionalNullableInt({ min: 1, max: 1200 }),
+  termMonths: loanTermMonthsField(),
   // Contractual origination date — a loan can't originate in the future.
   startDate: notFutureCalendarDate({ message: 'startDate must not be in the future' }),
-  minPayment: nonNegativeAmount({ field: 'minPayment' }).nullable().optional(),
-  plannedPayment: nonNegativeAmount({ field: 'plannedPayment' }).nullable().optional(),
-  paymentDayOfMonth: optionalNullableInt({ min: 1, max: 31 }),
-  lenderName: z.string().min(1).max(200).trim().nullable().optional(),
-  accountNumber: z.string().min(1).max(100).trim().nullable().optional(),
+  ...optionalLoanPaymentFields(),
 };
 
 export const createLoanBodySchema = z
@@ -120,14 +127,10 @@ export const updateLoanBodyFields = {
   currentBalanceAsOf: notFutureCalendarDate({ message: 'currentBalanceAsOf must not be in the future' }).optional(),
 
   interestRate: z.number().min(0).max(99.9999).optional(),
-  termMonths: optionalNullableInt({ min: 1, max: 1200 }),
+  termMonths: loanTermMonthsField(),
   // Contractual origination date — a loan can't originate in the future.
   startDate: notFutureCalendarDate({ message: 'startDate must not be in the future' }).optional(),
-  minPayment: nonNegativeAmount({ field: 'minPayment' }).nullable().optional(),
-  plannedPayment: nonNegativeAmount({ field: 'plannedPayment' }).nullable().optional(),
-  paymentDayOfMonth: optionalNullableInt({ min: 1, max: 31 }),
-  lenderName: z.string().min(1).max(200).trim().nullable().optional(),
-  accountNumber: z.string().min(1).max(100).trim().nullable().optional(),
+  ...optionalLoanPaymentFields(),
 };
 
 export const updateLoanBodySchema = z

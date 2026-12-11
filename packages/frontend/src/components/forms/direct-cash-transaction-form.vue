@@ -295,37 +295,27 @@ const prepareConfirmationData = () => {
   let toName: string;
   let amount: string;
   let action: string;
+  let accountName: string;
 
   if (isLinkMode.value && linkedTransaction.value) {
     const tx = linkedTransaction.value;
     amount = formatAmountByCurrencyCode(tx.amount, tx.currencyCode);
-    const accountName =
-      accountsRecord.value[tx.accountId]?.name || t('forms.directCashTransaction.linkedTransactionLabel');
-
-    if (operationType.value === 'deposit') {
-      action = t('forms.directCashTransaction.confirmDialog.actionDeposit');
-      fromName = accountName;
-      toName = props.portfolio.name;
-    } else {
-      action = t('forms.directCashTransaction.confirmDialog.actionWithdrawal');
-      fromName = props.portfolio.name;
-      toName = accountName;
-    }
+    accountName = accountsRecord.value[tx.accountId]?.name || t('forms.directCashTransaction.linkedTransactionLabel');
   } else {
     const currencyCode =
       transferForm.selectedCurrency?.currency?.code || transferForm.selectedAccount?.currencyCode || '';
     amount = formatAmountByCurrencyCode(Number(transferForm.amount), currencyCode);
-    const accountName = transferForm.selectedAccount?.name || '';
+    accountName = transferForm.selectedAccount?.name || '';
+  }
 
-    if (operationType.value === 'deposit') {
-      action = t('forms.directCashTransaction.confirmDialog.actionDeposit');
-      fromName = accountName;
-      toName = props.portfolio.name;
-    } else {
-      action = t('forms.directCashTransaction.confirmDialog.actionWithdrawal');
-      fromName = props.portfolio.name;
-      toName = accountName;
-    }
+  if (operationType.value === 'deposit') {
+    action = t('forms.directCashTransaction.confirmDialog.actionDeposit');
+    fromName = accountName;
+    toName = props.portfolio.name;
+  } else {
+    action = t('forms.directCashTransaction.confirmDialog.actionWithdrawal');
+    fromName = props.portfolio.name;
+    toName = accountName;
   }
 
   confirmDialogData.value = { from: fromName, to: toName, amount, action };

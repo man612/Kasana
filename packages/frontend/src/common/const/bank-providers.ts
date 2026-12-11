@@ -121,11 +121,8 @@ export const providerMatchesRegionFilter = ({
   codes: readonly ProviderRegion['code'][];
 }): boolean => regions.some((region) => codes.includes(region.code));
 
-export const PROVIDER_DISPLAY_ORDER: readonly string[] = [
-  BANK_PROVIDER_TYPE.LUNCHFLOW,
-  BANK_PROVIDER_TYPE.SIMPLEFIN,
-  BANK_PROVIDER_TYPE.AKAHU,
-  BANK_PROVIDER_TYPE.MONOBANK,
-  BANK_PROVIDER_TYPE.ENABLE_BANKING,
-  BANK_PROVIDER_TYPE.WALUTOMAT,
-];
+export const PROVIDER_DISPLAY_ORDER: readonly string[] = [];
+
+// Only providers with a current setup entrypoint may be selected. Unknown or
+// retired API results must fail closed rather than indexing missing metadata.
+export const isSelectableBankProvider = (providerType: string): boolean => PROVIDER_DISPLAY_ORDER.includes(providerType);

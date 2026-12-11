@@ -6,12 +6,12 @@ import { ERROR_CODES } from '@js/errors';
 import Securities from '@models/investments/securities.model';
 import * as helpers from '@tests/helpers';
 
-import { FmpClient, type FmpSearchResult } from '../data-providers/clients/fmp-client';
+import { FmpClient } from '../data-providers/clients/fmp-client';
 import { dataProviderFactory } from '../data-providers/provider-factory';
 
 // Get the globally mocked FMP client (set up in setupIntegrationTests.ts)
 const mockedFmpClient = jest.mocked(FmpClient);
-const mockedFmpSearch = jest.fn<() => Promise<FmpSearchResult[]>>();
+const mockedFmpSearch = jest.fn<FmpClient['search']>();
 
 // Configure the FMP client mock to return our controlled search function
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -30,11 +30,11 @@ const installEmptyCoingeckoMock = () => {
     () =>
       ({
         search: { get: mockedCoingeckoSearch },
-        simple: { price: { get: jest.fn<any>().mockResolvedValue({}) } },
+        simple: { price: { get: jest.fn<() => Promise<Record<string, never>>>().mockResolvedValue({}) } },
         coins: {
           marketChart: {
-            get: jest.fn<any>().mockResolvedValue({ prices: [] }),
-            getRange: jest.fn<any>().mockResolvedValue({ prices: [] }),
+            get: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
+            getRange: jest.fn<() => Promise<{ prices: never[] }>>().mockResolvedValue({ prices: [] }),
           },
         },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -458,10 +458,24 @@ describe('GET /investments/securities/search', () => {
     mockedFmpSearch.mockResolvedValue([]);
     const YahooFinance = (await import('yahoo-finance2')).default;
     const mockedYahoo = jest.mocked(YahooFinance);
-    const mockedYahooSearch = jest.fn<any>().mockResolvedValue({
-      quotes: [{ symbol: 'MSFT', longname: 'Microsoft', typeDisp: 'Equity', isYahooFinance: true }],
-    });
-    const mockedYahooQuote = jest.fn<any>().mockResolvedValue({ symbol: 'MSFT', currency: 'USD' });
+    const mockedYahooSearch = jest
+      .fn<
+        () => Promise<{
+          quotes: {
+            symbol: string;
+            longname?: string;
+            exchange?: string;
+            typeDisp?: string;
+            isYahooFinance?: boolean;
+          }[];
+        }>
+      >()
+      .mockResolvedValue({
+        quotes: [{ symbol: 'MSFT', longname: 'Microsoft', typeDisp: 'Equity', isYahooFinance: true }],
+      });
+    const mockedYahooQuote = jest
+      .fn<() => Promise<{ symbol: string; currency: string }>>()
+      .mockResolvedValue({ symbol: 'MSFT', currency: 'USD' });
     mockedYahoo.mockImplementation(
       () =>
         ({
@@ -490,10 +504,24 @@ describe('GET /investments/securities/search', () => {
     jest.mocked(YahooFinance).mockImplementation(
       () =>
         ({
-          search: jest.fn<any>().mockResolvedValue({
-            quotes: [{ symbol: 'NPN.JO', longname: 'Naspers', typeDisp: 'Equity', isYahooFinance: true }],
-          }),
-          quote: jest.fn<any>().mockResolvedValue({ symbol: 'NPN.JO', currency: 'ZAc' }),
+          search: jest
+            .fn<
+              () => Promise<{
+                quotes: {
+                  symbol: string;
+                  longname?: string;
+                  exchange?: string;
+                  typeDisp?: string;
+                  isYahooFinance?: boolean;
+                }[];
+              }>
+            >()
+            .mockResolvedValue({
+              quotes: [{ symbol: 'NPN.JO', longname: 'Naspers', typeDisp: 'Equity', isYahooFinance: true }],
+            }),
+          quote: jest
+            .fn<() => Promise<{ symbol: string; currency: string }>>()
+            .mockResolvedValue({ symbol: 'NPN.JO', currency: 'ZAc' }),
           chart: jest.fn<any>(),
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
         }) as any,

@@ -60,7 +60,7 @@ const makePeriod = ({ transactionAutoCreated = true, transactionId = TX_ID as st
     status: SUBSCRIPTION_PERIOD_STATUSES.paid,
     transactionId,
     transactionAutoCreated,
-    update: jest.fn(async () => period),
+    update: jest.fn(async (_fields: Partial<{ transactionId: string | null }>) => period),
     reload: jest.fn(async () => period),
   };
   return period;

@@ -4,11 +4,12 @@ import {
   SHARE_INVITATION_STATUSES,
   ShareInvitationModel,
 } from '@bt/shared/types';
-import { ConflictError, NotFoundError } from '@js/errors';
+import { ConflictError } from '@js/errors';
 import Notifications from '@models/notifications.model';
-import ShareInvitations from '@models/share-invitations.model';
 import { withTransaction } from '@services/common/with-transaction';
 import { Sequelize } from 'sequelize';
+
+import { requireOwnedInvitation } from './require-owned-invitation';
 
 interface CancelInvitationParams {
   invitationId: string;
@@ -18,14 +19,7 @@ interface CancelInvitationParams {
 const cancelInvitationImpl = async (params: CancelInvitationParams): Promise<{ invitation: ShareInvitationModel }> => {
   const { invitationId, ownerUserId } = params;
 
-  const invitation = await ShareInvitations.findByPk(invitationId);
-  if (!invitation) {
-    throw new NotFoundError({ message: 'Invitation not found' });
-  }
-  if (invitation.ownerUserId !== ownerUserId) {
-    // Owner-mismatch returns 404 — non-owners must not be able to confirm/deny existence.
-    throw new NotFoundError({ message: 'Invitation not found' });
-  }
+  const invitation = await requireOwnedInvitation({ invitationId, ownerUserId });
 
   if (invitation.status !== SHARE_INVITATION_STATUSES.pending) {
     // Cancel only makes sense from `pending` — accepted/declined/expired/revoked are all

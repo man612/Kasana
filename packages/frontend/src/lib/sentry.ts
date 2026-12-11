@@ -2,6 +2,8 @@ import { config } from '@/common/config';
 import type { App } from 'vue';
 import type { Router } from 'vue-router';
 
+import { createSentryUrlBoundary } from './sentry-url-boundary';
+
 type SentryModule = typeof import('@sentry/vue');
 let sentry: SentryModule | undefined;
 
@@ -39,6 +41,10 @@ export async function initSentry({ app, router }: { app: App; router: Router }):
   const dsn = config.sentryDsn;
   if (!import.meta.env.PROD || !dsn) return;
   const Sentry = await import('@sentry/vue');
+  const urlBoundary = createSentryUrlBoundary({
+    router,
+    origin: window.location.origin,
+  });
 
   Sentry.init({
     app,
@@ -52,21 +58,13 @@ export async function initSentry({ app, router }: { app: App; router: Router }):
         router,
         ignoreResourceSpans: ['resource.script', 'resource.link', 'resource.css', 'resource.other'],
       }),
-      // Replay for session recordings on errors
-      Sentry.replayIntegration({
-        // Mask all text for privacy
-        maskAllText: true,
-        // Block all media
-        blockAllMedia: true,
-      }),
     ],
     // Each sampled transaction fans out into a span per resource, fetch and web
     // vital, so the span bill scales far faster than this rate suggests.
     tracesSampleRate: 0.01,
-    // Replays are capped at 50/month, so only sessions with errors are recorded.
+    // Session recording is disabled, including on errors.
     replaysSessionSampleRate: 0,
-    // Capture 100% of sessions with errors
-    replaysOnErrorSampleRate: 1.0,
+    replaysOnErrorSampleRate: 0,
     // Environment
     environment: import.meta.env.MODE,
     // Only accept errors whose stack frames come from the app's own bundle.
@@ -131,14 +129,23 @@ export async function initSentry({ app, router }: { app: App; router: Router }):
       // Fixes MONEY-MATTER-CLIENT-1P + MONEY-MATTER-CLIENT-1Q + MONEY-MATTER-CLIENT-1F
       /resolved without message content/,
     ],
-    // Before sending error, add extra context
+    beforeBreadcrumb(breadcrumb) {
+      return urlBoundary.normalizeBreadcrumb(breadcrumb);
+    },
+    beforeSendSpan(span) {
+      return urlBoundary.normalizeSpan(span);
+    },
+    beforeSendTransaction(event) {
+      return urlBoundary.normalizeTransaction(event);
+    },
     beforeSend(event, hint) {
       // Don't send errors in development
       if (import.meta.env.DEV) {
         console.error('[Sentry Debug]', hint.originalException || hint.syntheticException);
         return null;
       }
-      return event;
+
+      return urlBoundary.normalizeError(event);
     },
   });
   sentry = Sentry;
