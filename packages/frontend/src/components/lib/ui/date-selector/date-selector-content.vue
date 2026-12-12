@@ -15,7 +15,7 @@ import DateSelectorFilterMode from './date-selector-filter-mode.vue';
 import DateSelectorFooter from './date-selector-footer.vue';
 import DateSelectorPeriodGrid from './date-selector-period-grid.vue';
 import DateSelectorPresets from './date-selector-presets.vue';
-import { parseDateInput } from './date-selector-utils';
+import { parseDateInput } from './date-selector-text-input';
 import {
   type DateSelectorFilterMode as DateSelectorFilterModeType,
   type DateSelectorPeriodType,
