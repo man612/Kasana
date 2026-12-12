@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import HintIcon from '@/components/common/hint-icon.vue';
 import { VERBOSE_PAYMENT_TYPES } from '@/common/const';
-import {
-  getMaxLoanPayment,
-  isLoanOverpayment,
-  isLoanPaymentPreAnchor,
-  wouldOverdrawLoanPaymentSource,
-} from '@/common/utils/loan-payment';
+import { isLoanOverpayment } from '@/common/utils/loan-payment';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
@@ -23,8 +18,6 @@ import { FORM_TYPES, type UI_FORM_STRUCT } from '@/components/dialogs/manage-tra
 import type { FormattedCategory } from '@/common/types';
 import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
-import SourceAccountInfoPopover from './source-account-info-popover.vue';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
 import { useFormValidation } from '@/composable/form-validator';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
@@ -35,11 +28,13 @@ import { useCurrenciesStore } from '@/stores/currencies';
 import { AccountModel, type TransactionModel } from '@bt/shared/types';
 import { helpers, minValue, required } from '@vuelidate/validators';
 import { HandCoinsIcon } from '@lucide/vue';
-import { parseISO } from 'date-fns';
 import { DialogClose, DialogTitle } from 'reka-ui';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import SourceAccountInfoPopover from './source-account-info-popover.vue';
+import { useLoanPaymentAdvisories } from './use-loan-payment-advisories';
 
 const props = defineProps<{
   backToDetail?: boolean;
@@ -87,63 +82,12 @@ const sourceCurrency = computed(() => {
 });
 const loanCurrency = computed(() => currenciesMap.value[props.loanAccount.currencyCode]?.currency?.code);
 
-const isCurrenciesDifferent = computed(
-  () => !!form.value.account && form.value.account.currencyCode !== props.loanAccount.currencyCode,
-);
-
 const { convert: convertCurrency, data: exchangeRates } = useExchangeRates();
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 const { format: formatDate } = useDateLocale();
 
-// Largest payment that keeps the loan at or above zero. In edit mode the
-// existing leg is credited back so re-saving the same value isn't an overpay.
-const maxLoanPaymentAllowed = computed(() =>
-  getMaxLoanPayment({
-    loanCurrentBalance: props.loanAccount.currentBalance,
-    existingLegAmount: props.oppositeTransaction?.amount ?? 0,
-  }),
-);
-
 // Reuses the Loans page's TanStack Query cache to reach the loan's balance anchor date.
 const { data: loansData } = useLoans();
-
-const loanAnchorDate = computed(
-  () => loansData.value?.find((l) => l.id === props.loanAccount.id)?.loanDetails.balanceAnchorDate,
-);
-
-// A payment dated before the anchor is already baked into the opening snapshot and
-// exempt from the overpay guard on the backend, so the client-side rule skips it too.
-const isPreAnchorPayment = computed(() =>
-  isLoanPaymentPreAnchor({ paymentDate: form.value.time, balanceAnchorDate: loanAnchorDate.value }),
-);
-const canFillRecordedOutstanding = computed(
-  () =>
-    !isLoading.value &&
-    !!form.value.account &&
-    !isCurrenciesDifferent.value &&
-    !isPreAnchorPayment.value &&
-    maxLoanPaymentAllowed.value > 0,
-);
-const showOutstandingNote = ref(false);
-const fillRecordedOutstanding = () => {
-  if (!canFillRecordedOutstanding.value) return;
-  // This is the recorded outstanding principal, not a lender-issued payoff quote.
-  // Interest accrued after the balance snapshot and early-settlement fees are unknown.
-  form.value.amount = Math.round(maxLoanPaymentAllowed.value * 100) / 100;
-  showOutstandingNote.value = true;
-};
-
-const anchorDateDisplay = computed(() =>
-  loanAnchorDate.value ? formatDate(parseISO(loanAnchorDate.value), 'MMM d, yyyy') : '',
-);
-
-// Soft heads-up only: flags a positive-balance account being driven negative. Accounts already in the
-// red (credit lines) overdraw by design, so they're excluded; the app allows negative balances anyway.
-const wouldOverdrawSource = computed(() => {
-  const account = form.value.account;
-  if (!account) return false;
-  return wouldOverdrawLoanPaymentSource({ account, amount: form.value.amount });
-});
 
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
 
@@ -166,6 +110,32 @@ const unlinkMutation = useUnlinkLoanPayment();
 const isLoading = computed(
   () => submitMutation.isPending.value || deleteMutation.isPending.value || unlinkMutation.isPending.value,
 );
+
+const {
+  isCurrenciesDifferent,
+  maxLoanPaymentAllowed,
+  isPreAnchorPayment,
+  canFillRecordedOutstanding,
+  anchorDateDisplay,
+  wouldOverdrawSource,
+} = useLoanPaymentAdvisories({
+  draft: form,
+  loanAccount: () => props.loanAccount,
+  existingLegAmount: () => props.oppositeTransaction?.amount,
+  balanceAnchorDate: () =>
+    loansData.value?.find((loan) => loan.id === props.loanAccount.id)?.loanDetails.balanceAnchorDate,
+  pending: isLoading,
+  formatDate,
+});
+
+const showOutstandingNote = ref(false);
+const fillRecordedOutstanding = () => {
+  if (!canFillRecordedOutstanding.value) return;
+  // This is the recorded outstanding principal, not a lender-issued payoff quote.
+  // Interest accrued after the balance snapshot and early-settlement fees are unknown.
+  form.value.amount = Math.round(maxLoanPaymentAllowed.value * 100) / 100;
+  showOutstandingNote.value = true;
+};
 
 // `submit` needs a fallback category from the store; keep the button disabled until it hydrates so a
 // fast click after page load doesn't turn into a silent no-op.
