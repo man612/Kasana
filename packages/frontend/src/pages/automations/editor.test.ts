@@ -5,7 +5,7 @@ import * as automationsApi from '@/api/transaction-automations';
 import CategorySelectField from '@/components/fields/category-select-field.vue';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useTagsStore } from '@/stores/tags';
-import { TRANSACTION_TYPES, type TransactionAutomationModel } from '@bt/shared/types';
+import { TRANSACTION_TYPES, type AutomationPreviewResult, type TransactionAutomationModel } from '@bt/shared/types';
 import { createTestingPinia } from '@pinia/testing';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import * as dataMocks from '@tests/mocks';
@@ -15,7 +15,10 @@ import { defineComponent, h } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 
+import ActionsBuilder from './components/actions-builder.vue';
 import ConditionRow from './components/condition-row.vue';
+import ConditionsBuilder from './components/conditions-builder.vue';
+import PreviewPanel from './components/preview-panel.vue';
 import Editor from './editor.vue';
 
 vi.mock('@/api/transaction-automations', async (importOriginal) => ({
@@ -23,6 +26,8 @@ vi.mock('@/api/transaction-automations', async (importOriginal) => ({
   loadTransactionAutomations: vi.fn(),
   createTransactionAutomation: vi.fn(),
   updateTransactionAutomation: vi.fn(),
+  previewTransactionAutomation: vi.fn(),
+  applyAutomationToHistory: vi.fn(),
 }));
 vi.mock('@/api/account-groups', async (importOriginal) => ({
   ...(await importOriginal<typeof accountGroupsApi>()),
@@ -63,6 +68,8 @@ vi.stubGlobal(
 const loadMock = vi.mocked(automationsApi.loadTransactionAutomations);
 const createMock = vi.mocked(automationsApi.createTransactionAutomation);
 const updateMock = vi.mocked(automationsApi.updateTransactionAutomation);
+const previewMock = vi.mocked(automationsApi.previewTransactionAutomation);
+const applyMock = vi.mocked(automationsApi.applyAutomationToHistory);
 
 const CATEGORY = dataMocks.USER_CATEGORIES[0]!;
 
@@ -167,6 +174,7 @@ describe('automation editor', () => {
     loadMock.mockResolvedValue([]);
     createMock.mockResolvedValue(RULE);
     updateMock.mockResolvedValue(RULE);
+    previewMock.mockResolvedValue({ matchedCount: 0, scannedCount: 0, settledCount: 0, matches: [] });
   });
 
   it('create: sends the assembled payload and returns to the list', async () => {
@@ -265,5 +273,104 @@ describe('automation editor', () => {
     await wrapper.get('form').trigger('submit');
     expect(createMock).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('automations.editor.errors.nameRequired');
+  });
+
+  it('inspects only valid draft chips and gates conditions-only preview without saving', async () => {
+    const { wrapper, router } = await mountEditor({ path: '/transactions/automations/new' });
+    try {
+      const button = (label: string) => wrapper.findAll('button').find((candidate) => candidate.text() === label)!;
+      const toggle = button('automations.editor.steps.preview');
+      const run = button('automations.editor.preview.run');
+      const id = toggle.attributes('aria-controls');
+      const panel = () => wrapper.get(`[id="${id}"]`);
+      const summary = () =>
+        wrapper.findAll('h2').find((heading) => heading.text() === 'automations.guide.summaryTitle')!.element
+          .parentElement!;
+      expect(id).toBeTruthy();
+      expect(toggle.attributes('aria-expanded')).toBe('false');
+      expect(panel().classes()).toContain('grid-rows-[0fr]');
+      expect(run.attributes('disabled')).toBeDefined();
+      expect(summary().parentElement?.parentElement?.classList.contains('grid-rows-[0fr]')).toBe(true);
+      await clickButton({ wrapper, text: 'automations.editor.steps.preview' });
+      expect(toggle.attributes('aria-expanded')).toBe('true');
+      expect(panel().classes()).toContain('grid-rows-[1fr]');
+      expect(previewMock).not.toHaveBeenCalled();
+
+      wrapper.findComponent(ConditionsBuilder).vm.$emit('update:modelValue', {
+        match: 'any',
+        items: [{ field: 'note', operator: 'contains_any', value: ['  coffee  ', '  ', 'market'] }],
+      });
+      await flushPromises();
+      expect(run.attributes('disabled')).toBeUndefined();
+      // Preview requires valid conditions, not valid actions; recap needs both sides.
+      expect(summary().parentElement?.parentElement?.classList.contains('grid-rows-[0fr]')).toBe(true);
+      wrapper.findComponent(ActionsBuilder).vm.$emit('update:modelValue', [
+        { type: 'set_category', categoryId: null },
+        { type: 'set_note', mode: 'append', value: 'Visible action' },
+      ]);
+      await flushPromises();
+      expect(summary().parentElement?.parentElement?.classList.contains('grid-rows-[1fr]')).toBe(true);
+      expect(summary().textContent).toContain('coffee');
+      expect(summary().textContent).toContain('Visible action');
+      expect(summary().textContent).not.toContain('automations.editor.errors.categoryRequired');
+      expect(previewMock).not.toHaveBeenCalled();
+
+      await clickButton({ wrapper, text: 'automations.editor.preview.run' });
+      expect(previewMock).toHaveBeenCalledTimes(1);
+      expect(previewMock.mock.calls[0]![0]).toEqual({
+        conditions: {
+          match: 'all',
+          items: [{ field: 'note', operator: 'contains_any', value: ['coffee', 'market'] }],
+        },
+      });
+      expect(createMock).not.toHaveBeenCalled();
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(applyMock).not.toHaveBeenCalled();
+      expect(router.currentRoute.value.name).toBe(ROUTES_NAMES.automationCreate);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('retains current preview across collapse and flags stale results with no automatic request', async () => {
+    loadMock.mockResolvedValue([RULE]);
+    const pending = Promise.withResolvers<AutomationPreviewResult>();
+    previewMock.mockReturnValueOnce(pending.promise);
+    const { wrapper } = await mountEditor({ path: `/transactions/automations/${RULE.id}` });
+    try {
+      await clickButton({ wrapper, text: 'automations.editor.steps.preview' });
+      const panel = wrapper.getComponent(PreviewPanel).vm.$.uid;
+      await clickButton({ wrapper, text: 'automations.editor.preview.run' });
+      const run = wrapper.findAll('button').find((candidate) => candidate.text() === 'automations.editor.preview.run')!;
+      await vi.waitFor(() => expect(run.attributes('disabled')).toBeDefined());
+      expect(previewMock).toHaveBeenCalledTimes(1);
+
+      await clickButton({ wrapper, text: 'automations.editor.steps.preview' });
+      expect(wrapper.getComponent(PreviewPanel).vm.$.uid).toBe(panel);
+      pending.resolve({
+        matchedCount: 1,
+        scannedCount: 4,
+        settledCount: 0,
+        matches: [dataMocks.buildSystemExpenseTransaction({ note: 'Synthetic preview result' })],
+      });
+      await vi.waitFor(() => expect(wrapper.text()).toContain('automations.editor.preview.notApplied'));
+      await clickButton({ wrapper, text: 'automations.editor.steps.preview' });
+      expect(wrapper.getComponent(PreviewPanel).vm.$.uid).toBe(panel);
+      expect(wrapper.text()).toContain('Payroll');
+      expect(wrapper.text()).not.toContain('automations.editor.preview.stale');
+
+      wrapper
+        .findComponent(ActionsBuilder)
+        .vm.$emit('update:modelValue', [{ type: 'set_note', mode: 'append', value: 'Updated local action' }]);
+      await vi.waitFor(() => expect(wrapper.text()).toContain('automations.editor.preview.stale'));
+      expect(wrapper.getComponent(PreviewPanel).text()).toContain('Payroll');
+      expect(wrapper.getComponent(PreviewPanel).text()).not.toContain('Updated local action');
+      expect(previewMock).toHaveBeenCalledTimes(1);
+      expect(createMock).not.toHaveBeenCalled();
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(applyMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
   });
 });

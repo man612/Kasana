@@ -27,21 +27,13 @@ import {
   type AutomationRefType,
   type RecordId,
 } from '@bt/shared/types';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  HistoryIcon,
-  ChevronDownIcon,
-  ListFilterIcon,
-  ListChecksIcon,
-} from '@lucide/vue';
+import { ArrowLeftIcon, HistoryIcon, ListFilterIcon, ListChecksIcon } from '@lucide/vue';
 import { computed, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { type RouteLocationNormalized, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 
 import ActionsBuilder from './components/actions-builder.vue';
 import ApplyToHistoryDialog from './components/apply-to-history-dialog.vue';
-import AutomationChipTrack from './components/automation-chip-track.vue';
 import { buildAutomationChips } from './components/automation-chips';
 import AutomationGuide from './components/automation-guide.vue';
 import { provideAutomationRefs } from './components/automation-refs';
@@ -54,7 +46,7 @@ import {
 } from './components/automation-validation';
 import { ACTION_DEFAULTS, type AutomationActionDraft, CONDITION_REGISTRY } from './components/condition-registry';
 import ConditionsBuilder from './components/conditions-builder.vue';
-import PreviewPanel from './components/preview-panel.vue';
+import EditorRuleInspection from './components/editor-rule-inspection.vue';
 import RailSection from './components/rail-section.vue';
 
 const SKELETON_ROW_COUNT = 4;
@@ -177,7 +169,6 @@ const sentenceChips = computed(() =>
     },
   }),
 );
-const hasSentence = computed(() => sentenceChips.value.when.length > 0 && sentenceChips.value.then.length > 0);
 const previewOpen = ref(false);
 const previewId = useId();
 
@@ -385,57 +376,15 @@ const confirmLeave = () => {
           </RailSection>
         </div>
 
-        <LayoutCollapse :open="hasSentence">
-          <div
-            class="border-border bg-card flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg border px-3 py-2.5"
-          >
-            <h2 class="w-full text-sm font-semibold">{{ $t('automations.guide.summaryTitle') }}</h2>
-            <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-              {{ $t('automations.chips.when') }}
-            </span>
-            <AutomationChipTrack
-              :chips="sentenceChips.when"
-              variant="when"
-              density="comfortable"
-              :match="form.conditions.match"
-            />
-            <template v-if="sentenceChips.then.length">
-              <ArrowRightIcon class="text-muted-foreground size-3.5 shrink-0" />
-              <span class="text-primary-text text-xs font-semibold tracking-wider uppercase">
-                {{ $t('automations.chips.then') }}
-              </span>
-              <AutomationChipTrack :chips="sentenceChips.then" variant="then" density="comfortable" />
-            </template>
-          </div>
-        </LayoutCollapse>
-
-        <Card class="p-2">
-          <Button
-            type="button"
-            variant="ghost"
-            class="min-h-11 w-full justify-between text-left whitespace-normal"
-            :aria-expanded="previewOpen"
-            :aria-controls="previewId"
-            @click="previewOpen = !previewOpen"
-          >
-            {{ $t('automations.editor.steps.preview') }}
-            <ChevronDownIcon
-              class="size-4 shrink-0 motion-safe:transition-transform"
-              :class="previewOpen && 'rotate-180'"
-              aria-hidden="true"
-            />
-          </Button>
-          <LayoutCollapse :id="previewId" :open="previewOpen">
-            <div class="p-2">
-              <PreviewPanel
-                :conditions="normalizedConditions"
-                :actions="form.actions"
-                :action-chips="sentenceChips.then"
-                :disabled="!areConditionsValid"
-              />
-            </div>
-          </LayoutCollapse>
-        </Card>
+        <EditorRuleInspection
+          :chips="sentenceChips"
+          :conditions="normalizedConditions"
+          :actions="form.actions"
+          :conditions-valid="areConditionsValid"
+          :preview-open="previewOpen"
+          :preview-id="previewId"
+          @toggle-preview="previewOpen = !previewOpen"
+        />
 
         <LayoutCollapse :open="Boolean(showErrors && formError)">
           <p class="text-destructive-text text-sm" role="alert">{{ formError }}</p>
