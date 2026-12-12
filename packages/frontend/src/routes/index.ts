@@ -5,6 +5,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { analyticsRoute } from './analytics-route';
 import { ROUTES_NAMES } from './constants';
 import { authPageGuard, baseCurrencyExists, billingPageGuard, redirectRouteGuard } from './guards';
+import { transactionsRoutes } from './transactions-routes';
 
 export { ROUTES_NAMES } from './constants';
 
@@ -199,60 +200,7 @@ const routes: RouteRecordRaw[] = [
           params: { id: to.params.id },
         }),
       },
-      {
-        path: '/transactions',
-        name: ROUTES_NAMES.transactions,
-        component: () => import('@/pages/records/root.vue'),
-        meta: { navSection: 'transactions', i18nChunks: ['pages/transactions'] },
-      },
-      {
-        path: '/transactions/trash',
-        name: ROUTES_NAMES.transactionsTrash,
-        component: () => import('@/pages/transactions-trash/index.vue'),
-        meta: { navSection: 'transactions', i18nChunks: ['pages/transactions'] },
-      },
-      {
-        path: '/transaction-groups',
-        name: ROUTES_NAMES.transactionGroups,
-        component: () => import('@/pages/transaction-groups/index.vue'),
-        meta: { navSection: 'transactions', i18nChunks: ['pages/transactions'] },
-      },
-      {
-        path: '/transactions/optimizations',
-        name: ROUTES_NAMES.optimizations,
-        component: () => import('@/pages/optimizations/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/automations', 'pages/transactions'],
-        },
-      },
-      {
-        path: '/transactions/optimizations/transfers',
-        name: ROUTES_NAMES.optimizationsTransfers,
-        component: () => import('@/pages/optimizations/transfers/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/transactions'],
-        },
-      },
-      {
-        path: '/transactions/optimizations/ai-categorization',
-        name: ROUTES_NAMES.optimizationsAiCategorization,
-        component: () => import('@/pages/optimizations/ai-categorization/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/transactions'],
-        },
-      },
-      {
-        path: '/transactions/optimizations/reconciliation',
-        name: ROUTES_NAMES.optimizationsReconciliation,
-        component: () => import('@/pages/optimizations/reconciliation/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/transactions'],
-        },
-      },
+      ...transactionsRoutes,
       {
         path: '/transactions/automations',
         name: ROUTES_NAMES.automations,
