@@ -202,6 +202,27 @@ describe('CSV column mapping step boundaries', () => {
     wrapper.unmount();
   });
 
+  it('demotes a CSV column only while a column-based assignment actually selects it', async () => {
+    const { wrapper } = fixture();
+    const offeredWallet = () =>
+      pick(wrapper, 'payee', 'column').props('values').find(({ column }: { column: string }) => column === 'wallet');
+    try {
+      expect(offeredWallet()).toEqual({ column: 'wallet', alreadyMatched: false });
+      for (const option of [CategoryOptionValue.mapDataSourceColumn, CategoryOptionValue.createNewCategories]) {
+        await change(pick(wrapper, 'category', 'method'), { value: option });
+        const column = pick(wrapper, 'category', 'decision');
+        expect(column.props('modelValue')).toBeNull();
+        expect(offeredWallet()).toEqual({ column: 'wallet', alreadyMatched: false });
+        await change(column, { column: 'wallet' });
+        expect(offeredWallet()).toEqual({ column: 'wallet', alreadyMatched: true });
+      }
+      await change(pick(wrapper, 'category', 'method'), { value: CategoryOptionValue.existingCategory });
+      expect(offeredWallet()).toEqual({ column: 'wallet', alreadyMatched: false });
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('keeps confirmed date for the same column, and flags and expands a newly selected date pending confirmation', async () => {
     const { wrapper, store } = fixture();
     const date = pick(wrapper, 'date', 'column');
