@@ -163,16 +163,7 @@
                   {{ $t('fields.categorySelect.selectCategoryLabel') }}
                 </Dialog.DialogTitle>
               </div>
-              <div
-                v-if="sharedOwnerHandle"
-                class="bg-muted/40 text-foreground flex items-center gap-2 border-b px-3 py-2 text-xs"
-                role="note"
-              >
-                <span>{{ $t('fields.categorySelect.sharedOwnerNotice', { owner: sharedOwnerHandle }) }}</span>
-                <HintIcon
-                  :content="$t('fields.categorySelect.sharedOwnerNoticeTooltip', { owner: sharedOwnerHandle })"
-                />
-              </div>
+              <CategoryScopeNotice v-if="sharedOwnerUsername" :owner-username="sharedOwnerUsername" />
               <ListboxRoot :model-value="selectedValue" by="id" highlight-on-hover>
                 <ListboxFilter
                   v-model="searchQuery"
@@ -257,14 +248,7 @@
           </DesktopOnlyTooltip>
         </Drawer.DrawerHeader>
 
-        <div
-          v-if="sharedOwnerHandle"
-          class="bg-muted/40 text-foreground mb-3 flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs"
-          role="note"
-        >
-          <span>{{ $t('fields.categorySelect.sharedOwnerNotice', { owner: sharedOwnerHandle }) }}</span>
-          <HintIcon :content="$t('fields.categorySelect.sharedOwnerNoticeTooltip', { owner: sharedOwnerHandle })" />
-        </div>
+        <CategoryScopeNotice v-if="sharedOwnerUsername" :owner-username="sharedOwnerUsername" drawer />
 
         <ListboxRoot :model-value="selectedValue" by="id" highlight-on-hover class="flex min-h-0 flex-1 flex-col">
           <div
@@ -304,9 +288,7 @@
 <script setup lang="ts">
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import HintIcon from '@/components/common/hint-icon.vue';
 import { type FormattedCategory } from '@/common/types';
-import { truncateOwnerUsername } from '@/common/utils/account-display';
 import CategoryCircle from '@/components/common/category-circle.vue';
 import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
@@ -321,6 +303,7 @@ import { ChevronDownIcon, ChevronRightIcon, SearchIcon, XIcon } from '@lucide/vu
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui';
 import { computed, ref, watch } from 'vue';
 
+import CategoryScopeNotice from './category-scope-notice.vue';
 import { useCategoryOptionTree, type FlatCategory } from './use-category-option-tree';
 
 defineOptions({ inheritAttrs: false });
@@ -363,10 +346,6 @@ const props = withDefaults(
     popoverClassName: undefined,
     unlistedIds: undefined,
   },
-);
-
-const sharedOwnerHandle = computed(() =>
-  props.sharedOwnerUsername ? `@${truncateOwnerUsername(props.sharedOwnerUsername)}` : null,
 );
 
 const emit = defineEmits<{

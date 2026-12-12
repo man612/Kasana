@@ -1,4 +1,5 @@
 import type { FormattedCategory } from '@/common/types';
+import HintIcon from '@/components/common/hint-icon.vue';
 import { CATEGORY_TYPES, type RecordId } from '@bt/shared/types';
 import { USER_CATEGORIES } from '@tests/mocks';
 import { mount } from '@vue/test-utils';
@@ -104,6 +105,7 @@ describe('category select option tree, without changing caller ownership', () =>
                 collapseGroup: 'Collapse {name}',
                 expandGroup: 'Expand {name}',
                 sharedOwnerNotice: 'Showing {owner}',
+                sharedOwnerNoticeTooltip: 'Categories supplied by {owner}',
                 noCategoriesFound: 'No options',
               },
             },
@@ -139,7 +141,21 @@ describe('category select option tree, without changing caller ownership', () =>
       await vi.waitFor(() =>
         expect(labels()).toEqual(['Top Root', 'Visible Branch', 'Legacy Old Choice', 'Internal Accounting']),
       );
-      expect(getDialog()!.querySelector('[role="note"]')?.textContent).toContain('@fixture-owne…');
+      const note = getDialog()!.querySelector<HTMLElement>('[role="note"]')!;
+      expect(note.textContent).toContain('Showing @fixture-owne…');
+      expect(note.classList.contains(mobile ? 'rounded-md' : 'border-b')).toBe(true);
+      expect(wrapper.getComponent(HintIcon).props('content')).toBe('Categories supplied by @fixture-owne…');
+      const originalSearch = getDialog()!.querySelector<HTMLInputElement>('input[aria-label="Search category"]')!;
+      originalSearch.focus();
+      await wrapper.setProps({ sharedOwnerUsername: 'new-scope' });
+      expect(getDialog()!.querySelector('[role="note"]')).toBe(note);
+      expect(note.textContent).toContain('Showing @new-scope');
+      expect(wrapper.getComponent(HintIcon).props('content')).toBe('Categories supplied by @new-scope');
+      await wrapper.setProps({ sharedOwnerUsername: undefined });
+      expect(getDialog()!.querySelector('[role="note"]')).toBeNull();
+      expect(getDialog()!.querySelector('input[aria-label="Search category"]')).toBe(originalSearch);
+      expect(document.activeElement).toBe(originalSearch);
+      expect(wrapper.emitted('update:model-value')).toBeUndefined();
       click('Collapse Top Root');
       await vi.waitFor(() => expect(labels()).toEqual(['Top Root', 'Legacy Old Choice', 'Internal Accounting']));
       click('Expand all');
