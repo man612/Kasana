@@ -3,6 +3,7 @@ import AccountSelectField from '@/components/fields/account-select-field.vue';
 import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
+import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
 import {
   ACCOUNT_CATEGORIES,
   ACCOUNT_STATUSES,
@@ -324,6 +325,7 @@ describe('portfolio transfer endpoint and confirmation contracts', () => {
       `${row.action}: ${row.currency}:${amount} from ${row.from.name} to ${row.to.name}`,
     );
     for (const mutation of mutations) expect(mutation).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Cancel preview'));
 
     dialogClick('Cancel preview');
     await vi.waitFor(() => expect(dialog()).toBeNull());
@@ -375,11 +377,36 @@ describe('portfolio transfer endpoint and confirmation contracts', () => {
     await nextTick();
 
     const picker = wrapper.getComponent(PickTransactionDialog);
-    expect(picker.props('transactionType')).toBe(row.direction);
+    const openLink = async () => {
+      const launch = wrapper
+        .findAll('button')
+        .find((button) => button.text() === 'forms.portfolioTransfer.linkExistingTransaction');
+      expect(launch).toBeDefined();
+      await launch!.trigger('click');
+      expect(picker.props('open')).toBe(true);
+      expect(picker.props('transactionType')).toBe(row.direction);
+    };
+    await openLink();
     picker.vm.$emit('select', transaction(row.direction, row.account));
+    picker.vm.$emit('update:open', false);
     await nextTick();
     // This form intentionally accepts on select, unlike the separate Direct Cash nested-close flow.
     expect(wrapper.findComponent(FormattedAmountField).exists()).toBe(false);
+    expect(picker.props('open')).toBe(false);
+    expect(wrapper.getComponent(TransactionRecord).props()).toMatchObject({
+      tx: { id: txId, accountId: row.account, amount, currencyCode: 'USD' },
+      asButton: false,
+    });
+    const clearButton = wrapper.findAll('button').find((button) => button.find('svg.lucide-x').exists());
+    expect(clearButton).toBeDefined();
+    await clearButton!.trigger('click');
+    expect(wrapper.findComponent(TransactionRecord).exists()).toBe(false);
+    expect(wrapper.findComponent(FormattedAmountField).exists()).toBe(true);
+    for (const mutation of mutations) expect(mutation).not.toHaveBeenCalled();
+    await openLink();
+    picker.vm.$emit('select', transaction(row.direction, row.account));
+    picker.vm.$emit('update:open', false);
+    await nextTick();
     await submit();
     await vi.waitFor(() => expect(dialog()).not.toBeNull());
     const preview =

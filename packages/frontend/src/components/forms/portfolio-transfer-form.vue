@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
 import AccountSelectField from '@/components/fields/account-select-field.vue';
 import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
-import * as AlertDialog from '@/components/lib/ui/alert-dialog';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
-import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
 import {
   type TransferContext,
   type TransferType,
@@ -23,12 +20,13 @@ import { useFormValidation } from '@/composable/form-validator';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { AccountModel, PortfolioModel, TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
-import { X } from '@lucide/vue';
 import { minValue, required } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import PortfolioTransferConfirmation from './portfolio-transfer-confirmation.vue';
+import PortfolioTransferLinkSelection from './portfolio-transfer-link-selection.vue';
 import { type PortfolioTransferDraft, usePortfolioTransferDestinations } from './portfolio-transfer-destinations';
 import {
   type PortfolioTransferConfirmationDetails,
@@ -94,10 +92,6 @@ const transferType = computed(() => form.transferTypeOption?.value || 'portfolio
 const linkedTransaction = ref<TransactionModel | null>(null);
 const isPickerOpen = ref(false);
 const isLinkExistingTx = computed(() => !!linkedTransaction.value);
-
-const supportsLinking = computed(
-  () => transferType.value === 'portfolio-to-account' || transferType.value === 'account-to-portfolio',
-);
 
 const pickerTransactionType = computed(() => {
   if (transferType.value === 'portfolio-to-account') return TRANSACTION_TYPES.income;
@@ -447,33 +441,15 @@ defineExpose({ isSubmitting: isAnyMutationPending, isSubmitDisabled });
       :disabled="isAnyMutationPending || disabled"
     />
 
-    <!-- Link existing transaction -->
-    <template v-if="supportsLinking">
-      <div v-if="!linkedTransaction">
-        <UiButton
-          type="button"
-          variant="outline"
-          class="w-full"
-          :disabled="isAnyMutationPending || disabled"
-          @click="isPickerOpen = true"
-        >
-          {{ $t('forms.portfolioTransfer.linkExistingTransaction') }}
-        </UiButton>
-      </div>
-      <div v-else class="flex items-center gap-2">
-        <div class="min-w-0 flex-1">
-          <TransactionRecord :tx="linkedTransaction" :as-button="false" />
-        </div>
-        <UiButton type="button" variant="ghost" size="icon" class="size-8 shrink-0" @click="linkedTransaction = null">
-          <X :size="16" />
-        </UiButton>
-      </div>
-      <PickTransactionDialog
-        v-model:open="isPickerOpen"
-        :transaction-type="pickerTransactionType"
-        @select="(tx: TransactionModel) => (linkedTransaction = tx)"
-      />
-    </template>
+    <PortfolioTransferLinkSelection
+      v-if="pickerTransactionType"
+      v-model:picker-open="isPickerOpen"
+      :transaction-type="pickerTransactionType"
+      :linked-transaction="linkedTransaction"
+      :disabled="isAnyMutationPending || disabled"
+      @select="linkedTransaction = $event"
+      @clear="linkedTransaction = null"
+    />
 
     <!-- Regular transfer fields (hidden when linking) -->
     <template v-if="!isLinkExistingTx">
@@ -530,38 +506,10 @@ defineExpose({ isSubmitting: isAnyMutationPending, isSubmitDisabled });
       </UiButton>
     </div>
 
-    <AlertDialog.AlertDialog v-model:open="showConfirmDialog">
-      <AlertDialog.AlertDialogContent>
-        <AlertDialog.AlertDialogHeader>
-          <AlertDialog.AlertDialogTitle>{{
-            $t('forms.portfolioTransfer.confirmDialog.title')
-          }}</AlertDialog.AlertDialogTitle>
-          <AlertDialog.AlertDialogDescription>
-            <i18n-t keypath="forms.portfolioTransfer.confirmDialog.description" tag="span">
-              <template #amount>
-                <strong>{{ confirmDialogData?.amount }}</strong>
-              </template>
-              <template #action>
-                <span>{{ confirmDialogData?.action }}</span>
-              </template>
-              <template #from>
-                <strong>{{ confirmDialogData?.from }}</strong>
-              </template>
-              <template #to>
-                <strong>{{ confirmDialogData?.to }}</strong>
-              </template>
-            </i18n-t>
-          </AlertDialog.AlertDialogDescription>
-        </AlertDialog.AlertDialogHeader>
-        <AlertDialog.AlertDialogFooter>
-          <AlertDialog.AlertDialogCancel>{{
-            $t('forms.portfolioTransfer.confirmDialog.cancelButton')
-          }}</AlertDialog.AlertDialogCancel>
-          <AlertDialog.AlertDialogAction variant="default" @click="confirmTransfer">
-            {{ $t('forms.portfolioTransfer.confirmDialog.confirmButton') }}
-          </AlertDialog.AlertDialogAction>
-        </AlertDialog.AlertDialogFooter>
-      </AlertDialog.AlertDialogContent>
-    </AlertDialog.AlertDialog>
+    <PortfolioTransferConfirmation
+      v-model:open="showConfirmDialog"
+      :preview="confirmDialogData"
+      @confirm="confirmTransfer"
+    />
   </form>
 </template>
