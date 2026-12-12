@@ -2,7 +2,8 @@ import { buildFirePlan } from '@/composable/fire/build-fire-plan';
 import { resolveFireSettings } from '@/composable/fire/resolve-fire-settings';
 import analyticsMessages from '@/i18n/locales/chunks/en/pages/analytics.json';
 import { CUSTOM_INDICATOR_ID } from '@/pages/analytics/utils/market-indicators';
-import { FIRE_DEFAULTS, FIRE_LIMITS, type FireSettings } from '@bt/shared/types';
+import { ROUTES_NAMES } from '@/routes/constants';
+import { ACCOUNT_STATUSES, FIRE_DEFAULTS, FIRE_LIMITS, type FireSettings } from '@bt/shared/types';
 import { mount } from '@vue/test-utils';
 import { defineComponent } from 'vue';
 import { createI18n } from 'vue-i18n';
@@ -15,9 +16,17 @@ vi.mock('@/composable', () => ({
     getCurrencySymbol: () => 'Rp',
   }),
 }));
+const { accountsFixture } = vi.hoisted(() => ({
+  accountsFixture: [] as {
+    status: ACCOUNT_STATUSES;
+    excludeFromStats: boolean;
+    refCurrentBalance: number;
+  }[],
+}));
+
 vi.mock('@/stores/accounts', async () => {
   const { reactive, ref } = await import('vue');
-  return { useAccountsStore: () => reactive({ accounts: ref([]) }) };
+  return { useAccountsStore: () => reactive({ accounts: ref(accountsFixture.slice()) }) };
 });
 vi.mock('@/stores/categories/categories', async () => {
   const { reactive, ref } = await import('vue');
@@ -68,9 +77,12 @@ const ReturnControls = defineComponent({
 
 const panelKey = 'fire:assumptions-open-sections';
 
-function render(initial: FireSettings = {}) {
+function render(
+  initial: FireSettings = {},
+  { collapsedCounts = false, attach = false }: { collapsedCounts?: boolean; attach?: boolean } = {},
+) {
   const localSections = localStorage.getItem(panelKey);
-  localStorage.setItem(panelKey, JSON.stringify({ more: true }));
+  localStorage.setItem(panelKey, JSON.stringify({ more: true, counts: !collapsedCounts }));
   const settings = createSettings(initial);
   const i18n = createI18n({
     legacy: false,
@@ -80,12 +92,16 @@ function render(initial: FireSettings = {}) {
     fallbackWarn: false,
   });
   const wrapper = mount(FireAssumptions, {
+    attachTo: attach ? document.body : undefined,
     props: { modelValue: initial, settings, plan: createPlan(settings) },
     global: {
       plugins: [i18n],
       stubs: {
         AnnualReturnField: ReturnControls,
-        RouterLink: { template: '<a><slot /></a>' },
+        RouterLink: {
+          props: ['to'],
+          template: '<a :data-route="to.name"><slot /></a>',
+        },
         CategoryMultiSelectField: true,
         HintIcon: true,
         ResponsiveTooltip: { template: '<span><slot /></span>' },
@@ -196,6 +212,101 @@ describe('FIRE assumptions authored numeric edits', () => {
       });
     } finally {
       f.cleanup();
+    }
+  });
+});
+
+describe('FIRE assumptions counts presentation', () => {
+  it('renders the original ordered asset amounts and archive notice, emitting only permitted source intents', async () => {
+    accountsFixture.push(
+      { status: ACCOUNT_STATUSES.archived, excludeFromStats: true, refCurrentBalance: 120.25 },
+      { status: ACCOUNT_STATUSES.archived, excludeFromStats: true, refCurrentBalance: 30.5 },
+      { status: ACCOUNT_STATUSES.archived, excludeFromStats: true, refCurrentBalance: 0 },
+      { status: ACCOUNT_STATUSES.archived, excludeFromStats: true, refCurrentBalance: -5 },
+      { status: ACCOUNT_STATUSES.archived, excludeFromStats: false, refCurrentBalance: 999 },
+      { status: ACCOUNT_STATUSES.active, excludeFromStats: true, refCurrentBalance: 250 },
+    );
+    const f = render({ includeLoans: false, includeVehicles: true, includeVentures: false });
+    try {
+      const plan = f.wrapper.props('plan');
+      await f.wrapper.setProps({
+        plan: {
+          ...plan,
+          inputs: {
+            ...plan.inputs,
+            buckets: { accounts: 625.5, portfolios: 75.25, ventures: 45, vehicles: 20, loans: -5.75 },
+          },
+        },
+      });
+      const switches = f.wrapper.findAll<HTMLButtonElement>('button[role="switch"]');
+      expect(
+        switches.map(({ element }) => [
+          element.closest('label')?.textContent?.trim(),
+          element.closest('label')?.nextElementSibling?.textContent,
+          element.getAttribute('aria-checked'),
+          element.disabled,
+        ]),
+      ).toEqual([
+        ['Cash & bank accounts', 'IDR 625.5', 'true', true],
+        ['Investment portfolios', 'IDR 75.25', 'true', true],
+        ['Ventures', 'IDR 45', 'false', false],
+        ['Vehicles', 'IDR 20', 'true', false],
+        ['Loans', 'IDR -5.75', 'false', false],
+      ]);
+      const review = f.wrapper.get(`a[data-route="${ROUTES_NAMES.accounts}"]`);
+      expect(review.text()).toBe('Review');
+      expect(review.element.parentElement?.textContent).toBe(
+        '2 archived accounts excluded from stats still hold IDR 150.75. Review',
+      );
+
+      switches[0]!.element.click();
+      switches[1]!.element.click();
+      expect(f.commits()).toEqual([]);
+      await switches[2]!.trigger('click');
+      expect(f.commits()).toEqual([[{ includeLoans: false, includeVehicles: true, includeVentures: true }]]);
+      await f.readBack({ includeLoans: false, includeVehicles: true, includeVentures: true });
+      expect(switches[2]!.attributes('aria-checked')).toBe('true');
+    } finally {
+      f.cleanup();
+      accountsFixture.length = 0;
+    }
+  });
+
+  it('waits for the counts disclosure to open, scrolls its original body, and keeps focus on the prior input', async () => {
+    const previousScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    const scrolled: [HTMLElement, ScrollIntoViewOptions][] = [];
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: HTMLElement, options: ScrollIntoViewOptions) {
+        scrolled.push([this, options]);
+      },
+    });
+    const f = render({}, { collapsedCounts: true, attach: true });
+    try {
+      expect(f.wrapper.find('button[role="switch"]').exists()).toBe(false);
+      const spending = f.number('Yearly spending in retirement');
+      spending.element.focus();
+      expect(document.activeElement).toBe(spending.element);
+      const exposed = f.wrapper.vm as unknown as { focusField: (args: { field: 'counts' }) => Promise<void> };
+      const focus = exposed.focusField({ field: 'counts' });
+      await f.wrapper.vm.$nextTick();
+      expect(scrolled).toEqual([]);
+
+      await vi.waitFor(() => expect(f.wrapper.find('button[role="switch"]').exists()).toBe(true), { timeout: 250 });
+      expect(scrolled).toEqual([]);
+      f.wrapper.element.dispatchEvent(
+        Object.assign(new Event('animationend', { bubbles: true }), { animationName: 'collapsible-down' }),
+      );
+      await focus;
+      expect(scrolled).toHaveLength(1);
+      expect(scrolled[0]?.[1]).toEqual({ block: 'center', behavior: 'smooth' });
+      const first = f.wrapper.get('button[role="switch"]');
+      expect(scrolled[0]?.[0]).toBe(first.element.closest('label')?.parentElement?.parentElement);
+      expect(document.activeElement).toBe(spending.element);
+    } finally {
+      f.cleanup();
+      if (previousScroll) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previousScroll);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
     }
   });
 });
