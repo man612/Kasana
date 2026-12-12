@@ -156,4 +156,57 @@ describe('monthly comparison plot', () => {
     renderMonthlyComparisonPlot(input);
     expect(document.activeElement).toBe(outside);
   });
+
+  it('keeps MoM signed anchors, metric palette, measured SVG backing and the exact density cutoff', () => {
+    const input = frame();
+    input.series.points = [{ ...first, momChange: 0 }, second, third];
+    renderMonthlyComparisonPlot(input);
+    const groups = () => [...input.host.querySelectorAll('.mom-badge-group')];
+    const badges = () => [...input.host.querySelectorAll('.mom-badge')];
+    expect(badges().map((badge) => [badge.textContent, badge.getAttribute('fill')])).toEqual([
+      ['0%', 'black'],
+      ['-176%', 'green'],
+      ['+100%', 'red'],
+    ]);
+    const firstGroup = groups()[0]!;
+    expect([...firstGroup.children].map((node) => node.localName)).toEqual(['rect', 'text']);
+    const back = firstGroup.firstElementChild!;
+    expect(['x', 'y', 'width', 'height', 'fill'].map((key) => back.getAttribute(key))).toEqual([
+      '-4',
+      '-2',
+      '78',
+      '16',
+      'white',
+    ]);
+    const refund = input.host.querySelector('rect[data-category-id="refunds"]')!;
+    expect(Number(badges()[0]?.getAttribute('x'))).toBeCloseTo(
+      Number(refund.getAttribute('x')) + Number(refund.getAttribute('width')) / 2,
+    );
+    expect(Number(badges()[0]?.getAttribute('y'))).toBeCloseTo(48.6666666667);
+    expect(Number(badges()[1]?.getAttribute('y'))).toBeCloseTo(148.1875);
+    expect(badges()[0]?.getAttribute('font-size')).toBe('11px');
+    expect(refund.compareDocumentPosition(firstGroup)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    input.width = 320;
+    input.series.categories = [food];
+    renderMonthlyComparisonPlot(input);
+    expect(badges()[0]?.getAttribute('font-size')).toBe('9px');
+    const negativeBar = input.host.querySelectorAll('.bar')[1]!;
+    expect(Number(badges()[1]?.getAttribute('y'))).toBeCloseTo(Number(negativeBar.getAttribute('y')) - 8);
+
+    renderMonthlyComparisonPlot({ ...input, series: { ...input.series, metric: 'income' } });
+    expect(badges().map((badge) => badge.getAttribute('fill'))).toEqual(['black', 'red', 'green']);
+
+    const dense = Array.from({ length: 25 }, (_, index) => {
+      const date = `2026-09-${String(index + 1).padStart(2, '0')}`;
+      return { ...first, periodStart: date, periodEnd: date, momChange: index };
+    });
+    input.series.points = dense.slice(0, 24);
+    renderMonthlyComparisonPlot(input);
+    expect(badges()).toHaveLength(24);
+    input.series.points = dense;
+    renderMonthlyComparisonPlot(input);
+    expect(badges()).toHaveLength(0);
+    expect(input.host.querySelectorAll('.bar')).toHaveLength(25);
+  });
 });
