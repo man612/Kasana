@@ -1,14 +1,17 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref as vueRef } from 'vue';
 import { createI18n } from 'vue-i18n';
 
 import { DEFICIT_NODE_ID, type MoneyFlow } from '../utils/build-money-flow';
 import MoneyFlowChart from './money-flow-chart.vue';
 
+const chartCurrency = vueRef('IDR');
+
 vi.mock('@/composable', () => ({
   useFormatCurrency: () => ({
-    formatBaseCurrency: (value: number) => `IDR ${value}`,
-    formatCompactAmount: (value: number) => String(value),
+    formatBaseCurrency: (value: number) => `${chartCurrency.value} ${value}`,
+    formatCompactAmount: (value: number, code: string) => (code === 'IDR' ? String(value) : `${code} ${value}`),
   }),
 }));
 vi.mock('@/composable/use-date-locale', async () => {
@@ -16,8 +19,10 @@ vi.mock('@/composable/use-date-locale', async () => {
   return { useDateLocale: () => ({ locale: ref('en-US') }) };
 });
 vi.mock('@/stores/currencies', async () => {
-  const { reactive, ref } = await import('vue');
-  return { useCurrenciesStore: () => reactive({ baseCurrency: ref({ currency: { code: 'IDR' } }) }) };
+  const { reactive, computed } = await import('vue');
+  return {
+    useCurrenciesStore: () => reactive({ baseCurrency: computed(() => ({ currency: { code: chartCurrency.value } })) }),
+  };
 });
 
 const food = {
@@ -57,10 +62,14 @@ const flow: MoneyFlow = {
   savingsNodes: [{ id: 'fund', name: 'Fund', value: 20, share: 1 }],
 };
 
-beforeEach(() => vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null));
+beforeEach(() => {
+  chartCurrency.value = 'IDR';
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
 afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const mountChart = () =>
@@ -151,6 +160,114 @@ describe('money-flow chart actual Sankey rendering', () => {
       await foodLink.trigger('mouseleave');
       expect(tooltip.isVisible()).toBe(false);
       expect(JSON.stringify(flow)).toBe(original);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it('retains exact Sankey positions and link order on observer resize and the currency watcher', async () => {
+    class ChartObserver {
+      static instances: ChartObserver[] = [];
+      readonly observe = vi.fn<ResizeObserver['observe']>();
+      readonly unobserve = vi.fn<ResizeObserver['unobserve']>();
+      readonly disconnect = vi.fn<ResizeObserver['disconnect']>();
+      constructor(private readonly callback: ResizeObserverCallback) {
+        ChartObserver.instances.push(this);
+      }
+      redraw() {
+        this.callback([], this);
+      }
+    }
+    vi.stubGlobal('ResizeObserver', ChartObserver);
+    const view = mountChart();
+    let observer: ChartObserver | undefined;
+    try {
+      const svg = view.get('svg');
+      const container = svg.element.parentElement;
+      if (!container) throw new Error('Missing actual chart container');
+      const size = { width: 1074 };
+      Object.defineProperty(container, 'clientWidth', { get: () => size.width });
+      await vi.waitFor(() => {
+        observer = ChartObserver.instances.find((candidate) =>
+          candidate.observe.mock.calls.some(([target]) => target === container),
+        );
+        expect(observer).toBeDefined();
+      });
+      if (!observer) throw new Error('No chart observer');
+      observer.redraw();
+
+      const link = () => svg.get('[data-ends="source:salary hub"]');
+      const nodeRects = () => [...svg.element.children[1]!.children];
+      const linkOrder = () => svg.findAll('path[data-ends]').map((item) => item.attributes('data-ends'));
+      expect(svg.attributes('viewBox')).toBe('0 0 1074 400');
+      expect(nodeRects().map((node) => Number(node.getAttribute('x')))).toEqual([
+        0, 0, 240, 384, 384, 384, 614, 812, 614, 812, 812,
+      ]);
+      // Four ordered slots leave 364 plot pixels. Salary is 100/150 of the hub.
+      const salaryHeight = 100 * (364 / 150);
+      expect(link().attributes('d')).toBe(
+        `M12 0 C 126 0, 126 0, 240 0 L 240 ${salaryHeight} C 126 ${salaryHeight}, 126 ${salaryHeight}, 12 ${salaryHeight} Z`,
+      );
+      expect(Number(nodeRects()[6]?.getAttribute('y'))).toBeCloseTo(Number(nodeRects()[7]?.getAttribute('y')));
+      const originalLink = link().element;
+      const order = linkOrder();
+
+      size.width = 390;
+      observer.redraw();
+      expect(originalLink.isConnected).toBe(false);
+      expect(svg.attributes('viewBox')).toBe('0 0 390 400');
+      expect(linkOrder()).toEqual(order);
+      expect(Number(nodeRects()[2]?.getAttribute('x'))).toBeCloseTo(73.8);
+      expect(Number(nodeRects()[7]?.getAttribute('x'))).toBe(258);
+      expect(Number(nodeRects()[6]?.getAttribute('y'))).toBeCloseTo(Number(nodeRects()[7]?.getAttribute('y')));
+      const narrowLink = link().element;
+      const narrowPath = link().attributes('d');
+
+      chartCurrency.value = 'USD';
+      await view.vm.$nextTick();
+      expect(narrowLink.isConnected).toBe(false);
+      expect(link().attributes('d')).toBe(narrowPath);
+      expect(linkOrder()).toEqual(order);
+      expect(svg.text()).toContain('USD 10');
+      await link().trigger('mouseenter');
+      expect(view.get('.pointer-events-none.absolute').text()).toContain('USD 100');
+      await link().trigger('mouseleave');
+      expect(view.get('.pointer-events-none.absolute').isVisible()).toBe(false);
+      expect(observer.disconnect).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      if (observer) expect(observer.disconnect).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('centers a root over its two distinct leaf slots without absorbing their gap or changing layer order', async () => {
+    const view = mountChart();
+    try {
+      const svg = view.get('svg');
+      Object.defineProperty(svg.element.parentElement, 'clientWidth', { value: 1074 });
+      const bread = { id: 'bread', name: 'Bread', parentName: 'Food', value: 30, share: 1 / 4 };
+      const pastry = { id: 'pastry', name: 'Pastry', parentName: 'Food', value: 20, share: 1 / 6 };
+      await view.setProps({
+        flow: {
+          ...flow,
+          expenseNodes: [bread, pastry, bills],
+          expenseGroups: [{ ...flow.expenseGroups[0]!, leaves: [bread, pastry] }, flow.expenseGroups[1]!],
+        },
+      });
+      const nodeLayer = svg.element.children[1]!;
+      const group = nodeLayer.children[6]!;
+      const first = nodeLayer.children[7]!;
+      const last = nodeLayer.children[8]!;
+      const attr = (element: Element, name: string) => Number(element.getAttribute(name));
+      expect(attr(last, 'y') - attr(first, 'y') - attr(first, 'height')).toBeCloseTo(12);
+      expect(attr(group, 'height')).toBeCloseTo(attr(first, 'height') + attr(last, 'height'));
+      expect(attr(group, 'y') + attr(group, 'height') / 2).toBeCloseTo(
+        (attr(first, 'y') + attr(last, 'y') + attr(last, 'height')) / 2,
+      );
+      expect(svg.findAll('path[data-ends^="group:food"]').map((link) => link.attributes('data-ends'))).toEqual([
+        'group:food group:food>bread',
+        'group:food group:food>pastry',
+      ]);
     } finally {
       view.unmount();
     }
