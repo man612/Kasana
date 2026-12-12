@@ -132,25 +132,19 @@ import InputField from '@/components/fields/input-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
 import { useNotificationCenter } from '@/components/notification-center';
-import { DEFAULT_FILTERS, type FiltersStruct } from '@/components/records-filters/const';
-import {
-  buildViewConfig,
-  holdsPresetRange,
-  resolveView,
-  useActiveView,
-} from '@/components/records-filters/saved-views';
+import type { FiltersStruct } from '@/components/records-filters/const';
 import { buildFilterParams } from '@/components/records-filters/transactions-with-filters';
-import { DEFAULT_SORTING, type TableSorting } from '@/components/transactions-table/columns';
+import type { TableSorting } from '@/components/transactions-table/columns';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { cn } from '@/lib/utils';
-import { MAX_SAVED_TRANSACTION_VIEWS, type SavedTransactionView } from '@bt/shared/types';
+import type { SavedTransactionView } from '@bt/shared/types';
 import { BookmarkIcon, ChevronDownIcon, PlusIcon, RotateCcwIcon } from '@lucide/vue';
 import { useQueries } from '@tanstack/vue-query';
-import { isEqual } from 'lodash-es';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import SavedViewsList from './saved-views-list.vue';
+import { useRecordsSavedViewState } from './use-records-saved-view-state';
 
 const COUNT_STALE_TIME_MS = 24 * 60 * 60 * 1_000;
 // Tighter than the server's limit: the name has to fit the toolbar button and the popover row.
@@ -177,28 +171,26 @@ const close = () => {
   isOpen.value = false;
 };
 const views = computed<SavedTransactionView[]>(() => settings.value?.savedTransactionViews ?? []);
-const resolvedViews = computed(() => views.value.map((view) => resolveView({ view })));
-
-const active = useActiveView();
-const activeView = computed(() => views.value.find((view) => view.id === active.value?.id));
-const appliedOn = computed(() => (active.value ? new Date(active.value.appliedOn) : undefined));
-const setActive = ({ id }: { id: string }) => {
-  active.value = { id, appliedOn: new Date().toISOString() };
-};
-// `batchId` is never saved, so it must not make the page state differ from a view either.
-const current = computed(() => ({ filters: { ...filters.value, batchId: null }, sorting: sorting.value }));
-const isModified = computed(
-  () => !!activeView.value && !isEqual(resolveView({ view: activeView.value, now: appliedOn.value }), current.value),
-);
-
-// Nothing to save without filters, and a second view with the same filters is only a duplicate.
-const canSaveNew = computed(
-  () =>
-    views.value.length < MAX_SAVED_TRANSACTION_VIEWS &&
-    !isEqual(current.value.filters, DEFAULT_FILTERS) &&
-    !(activeView.value && !isModified.value) &&
-    !resolvedViews.value.some((resolved) => isEqual(resolved, current.value)),
-);
+const {
+  resolvedViews,
+  activeView,
+  setActive,
+  isModified,
+  canSaveNew,
+  applyView,
+  resetView,
+  revert,
+  buildCurrentView,
+  prepareActiveViewUpdate,
+} = useRecordsSavedViewState({
+  views,
+  filters,
+  sorting,
+  onApplied: () => {
+    isOpen.value = false;
+    emit('applied');
+  },
+});
 
 const counts = useQueries({
   queries: computed(() =>
@@ -215,28 +207,6 @@ const counts = useQueries({
   ),
 });
 
-const applyView = ({ view }: { view: SavedTransactionView }) => {
-  const resolved = resolveView({ view });
-
-  filters.value = resolved.filters;
-  sorting.value = resolved.sorting;
-  setActive({ id: view.id });
-  isOpen.value = false;
-  emit('applied');
-};
-
-const resetView = () => {
-  filters.value = { ...DEFAULT_FILTERS };
-  sorting.value = { ...DEFAULT_SORTING };
-  active.value = null;
-  isOpen.value = false;
-  emit('applied');
-};
-
-const revert = () => {
-  if (activeView.value) applyView({ view: activeView.value });
-};
-
 const saveViews = async ({ next, toast }: { next: SavedTransactionView[]; toast: string }) => {
   try {
     await patchAsync({ savedTransactionViews: next });
@@ -249,19 +219,10 @@ const saveViews = async ({ next, toast }: { next: SavedTransactionView[]; toast:
 };
 
 const updateActiveView = async () => {
-  const view = activeView.value;
-  if (!view || !appliedOn.value) return;
-
-  const config = buildViewConfig(current.value);
-  const keepsRolling = holdsPresetRange({ view, filters: filters.value, appliedOn: appliedOn.value });
-  const datePreset = config.datePreset ?? (keepsRolling ? view.datePreset : undefined);
-
-  const saved = await saveViews({
-    next: views.value.map((item) => (item.id === view.id ? { ...item, ...config, datePreset } : item)),
-    toast: t('transactions.savedViews.updatedToast'),
-  });
-  // A range detected as a preset today is today's range, so the view now counts as applied today.
-  if (saved && config.datePreset) setActive({ id: view.id });
+  const update = prepareActiveViewUpdate();
+  if (!update) return;
+  const saved = await saveViews({ next: update.next, toast: t('transactions.savedViews.updatedToast') });
+  if (saved) update.markSaved();
 };
 
 const moveView = ({ index, offset }: { index: number; offset: number }) => {
@@ -294,7 +255,7 @@ const submitName = async () => {
     });
     if (!saved) return;
   } else {
-    const created: SavedTransactionView = { id: randomId(), name, ...buildViewConfig(current.value) };
+    const created: SavedTransactionView = { id: randomId(), name, ...buildCurrentView() };
     const saved = await saveViews({ next: [...views.value, created], toast: t('transactions.savedViews.savedToast') });
     if (!saved) return;
     setActive({ id: created.id });
