@@ -6,7 +6,7 @@ import { ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, SORT_DIRECTIONS, TRANSACTION_TYPE
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { mount } from '@vue/test-utils';
 import { format } from 'date-fns';
-import { defineComponent, ref as vueRef } from 'vue';
+import { defineComponent, nextTick, ref as vueRef } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
@@ -299,6 +299,103 @@ describe('balance trend alternate table and shared inspection', () => {
       else Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
     }
   });
+});
+
+it('lets keyboard inspection supersede queued mini pointer work and preserves native selection and teardown', async () => {
+  const oldMatrix = Object.getOwnPropertyDescriptor(SVGElement.prototype, 'getScreenCTM');
+  const matrix = {
+    inverse() {
+      return this;
+    },
+  };
+  Object.defineProperty(SVGElement.prototype, 'getScreenCTM', { configurable: true, value: () => matrix });
+  vi.stubGlobal(
+    'DOMPoint',
+    class {
+      constructor(
+        public readonly x: number,
+        public readonly y: number,
+      ) {}
+      matrixTransform() {
+        return this;
+      }
+    },
+  );
+  const f = await render();
+  let needsDispose = true;
+  try {
+    const mini = () => f.wrapper.get<SVGSVGElement>('[data-testid="balance-trend-sparkline"] svg[role="slider"]');
+    const tooltipVisible = () => {
+      const tooltip = document.querySelector<HTMLElement>('[data-testid="balance-trend-tooltip"]');
+      if (!tooltip) throw new Error('Expected the actual tooltip in the body portal');
+      return tooltip.style.display !== 'none';
+    };
+    await vi.waitFor(() => expect(mini().attributes('aria-valuenow')).toBe('40'));
+
+    const frames = new Map<number, FrameRequestCallback>();
+    let frameId = 1000;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.set(++frameId, callback);
+      return frameId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const runFrames = () => {
+      const scheduled = [...frames.values()];
+      frames.clear();
+      scheduled.forEach((callback) => callback(performance.now()));
+    };
+    const pointer = (type: string, { isPrimary = true, pointerType = 'touch', buttons = 1, clientX = 300 } = {}) =>
+      mini().element.dispatchEvent(
+        Object.assign(new MouseEvent(type, { bubbles: true, buttons, clientX }), { isPrimary, pointerType }),
+      );
+    const original = mini().element;
+    const historyCalls = api.history.mock.calls.length;
+    const planCalls = api.plans.mock.calls.length;
+
+    pointer('pointermove');
+    const queuedPointer = frameId;
+    expect(frames.has(queuedPointer)).toBe(true);
+    await mini().trigger('keydown', { key: 'Home' });
+    expect(frames.has(queuedPointer)).toBe(false);
+    runFrames();
+    await nextTick();
+    expect(mini().attributes('aria-valuenow')).toBe('1');
+    expect(mini().attributes('aria-valuetext')).toBe('May 7, 2026, IDR 1200.00');
+    expect(tooltipVisible()).toBe(true);
+
+    pointer('pointercancel', { buttons: 0 });
+    pointer('pointerleave', { buttons: 0 });
+    pointer('pointermove', { isPrimary: false });
+    runFrames();
+    await nextTick();
+    expect(tooltipVisible()).toBe(true);
+    expect(mini().attributes('aria-valuenow')).toBe('1');
+
+    pointer('pointermove', { pointerType: 'mouse', buttons: 0 });
+    runFrames();
+    await nextTick();
+    expect(mini().attributes('aria-valuenow')).toBe('40');
+    expect(tooltipVisible()).toBe(true);
+    pointer('pointerleave', { pointerType: 'mouse', buttons: 0 });
+    await nextTick();
+    expect(tooltipVisible()).toBe(false);
+
+    pointer('pointermove', { pointerType: 'mouse', buttons: 0 });
+    const queuedAtUnmount = frameId;
+    expect(frames.has(queuedAtUnmount)).toBe(true);
+    expect(mini().element).toBe(original);
+    expect(api.history).toHaveBeenCalledTimes(historyCalls);
+    expect(api.plans).toHaveBeenCalledTimes(planCalls);
+    expect(api.save).not.toHaveBeenCalled();
+    f.dispose();
+    needsDispose = false;
+    expect(frames.has(queuedAtUnmount)).toBe(false);
+  } finally {
+    if (needsDispose) f.dispose();
+    if (oldMatrix) Object.defineProperty(SVGElement.prototype, 'getScreenCTM', oldMatrix);
+    else Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
+    vi.unstubAllGlobals();
+  }
 });
 
 describe('balance trend details period summary', () => {
