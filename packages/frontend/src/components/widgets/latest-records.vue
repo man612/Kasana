@@ -1,17 +1,14 @@
 <script lang="ts" setup>
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
-import { createReusableTemplate, useResizeObserver } from '@vueuse/core';
+import { useResizeObserver } from '@vueuse/core';
 import { type SubscriptionListItem } from '@/api/subscriptions';
 import { loadTransactions as apiLoadTransactions } from '@/api/transactions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import { useDateLocale } from '@/composable/use-date-locale';
 import { useSubscriptionsList } from '@/composable/data-queries/subscriptions';
 import { useFormatCurrency } from '@/composable/formatters';
 import { buttonVariants } from '@/components/lib/ui/button';
 import UiButton from '@/components/lib/ui/button/Button.vue';
-import BrandLogo from '@/components/common/brand-logo.vue';
-import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { SCROLL_AREA_IDS } from '@/components/lib/ui/scroll-area/types';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
@@ -22,13 +19,13 @@ import { useCurrenciesStore } from '@/stores/currencies';
 import { useRootStore } from '@/stores/root';
 import { useQuery } from '@tanstack/vue-query';
 import { ArrowUpRightIcon, ChevronDownIcon, ListIcon } from '@lucide/vue';
-import { parseISO } from 'date-fns';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, inject, nextTick, ref, useId, watch } from 'vue';
 
 import EmptyState from './components/empty-state.vue';
 import WidgetUnavailable from './components/widget-unavailable.vue';
+import LatestRecordsScheduledRow from './components/latest-records-scheduled-row.vue';
 import LatestRecordsSettingsPopover from './components/latest-records-settings-popover.vue';
 import LoadingState from './components/loading-state.vue';
 import WidgetWrapper from './components/widget-wrapper.vue';
@@ -43,7 +40,7 @@ import { getLatestRecordsState } from './latest-records-state';
 import { useLatestRecordsProjection } from './use-latest-records-projection';
 
 const { isAppInitialized } = storeToRefs(useRootStore());
-const { formatAmountByCurrencyCode, formatBaseCurrency } = useFormatCurrency();
+const { formatBaseCurrency } = useFormatCurrency();
 const widgetConfigRef = inject<Ref<DashboardWidgetConfig> | null>('dashboard-widget-config', null);
 
 const includeScheduled = computed(() => readLatestRecordsIncludeScheduled({ widgetConfig: widgetConfigRef?.value }));
@@ -106,9 +103,7 @@ const { baseCurrency } = storeToRefs(useCurrenciesStore());
 const { scheduledItems, scheduledRows, pastTransactions, txMaxDisplay, compactCashFlow, visibleTransactionRows } =
   useLatestRecordsProjection({ transactions, subscriptions, includeScheduled, baseCurrency });
 const listId = useId();
-const [DefineScheduledRow, UseScheduledRow] = createReusableTemplate<{ sub: SubscriptionListItem }>();
 
-const { format: formatDate } = useDateLocale();
 const hasQueryError = computed(() => txError.value || (includeScheduled.value && scheduledError.value));
 function retryQueries() {
   if (txError.value) void refetchTx();
@@ -161,10 +156,6 @@ function handleMarkPaid({ subscription }: { subscription: SubscriptionListItem }
   });
 }
 
-function formatDueDate({ dueDate }: { dueDate: string }): string {
-  return formatDate(parseISO(dueDate), 'd MMM');
-}
-
 const isFetching = computed(() => isTxFetching.value || (includeScheduled.value && isScheduledFetching.value));
 // Upcoming/overdue scheduled payments count as content even if there are no
 // recorded transactions. Wait until both requests settle before showing empty.
@@ -183,45 +174,6 @@ watch(isDataEmpty, (isEmpty) => reportDashboardEmpty?.(isEmpty), { immediate: tr
 </script>
 
 <template>
-  <DefineScheduledRow v-slot="{ sub }">
-    <div class="bg-muted/40 mb-1.5 flex items-center gap-2.5 rounded-md px-3 py-2">
-      <BrandLogo v-bind="toEntityLogoDisplayProps(sub)" :name="sub.name" class="size-5 shrink-0" />
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm leading-tight font-medium">
-          {{ sub.name }}
-        </p>
-        <p class="text-muted-foreground overflow-hidden text-xs text-ellipsis whitespace-nowrap">
-          <span v-if="sub.currentPeriod?.status === 'overdue'" class="text-app-expense-color font-medium">
-            {{ $t('widgets.latestRecords.overdueBadge') }}
-          </span>
-          <span v-else class="text-warning-text font-medium">
-            {{ $t('widgets.latestRecords.scheduledBadge') }}
-          </span>
-          <span v-if="sub.currentPeriod">
-            &nbsp;&middot;&nbsp;{{ formatDueDate({ dueDate: sub.currentPeriod.dueDate }) }}
-          </span>
-        </p>
-      </div>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <span class="text-sm font-medium">
-          <template v-if="sub.expectedCurrencyCode && sub.expectedAmount != null">
-            {{ formatAmountByCurrencyCode(sub.expectedAmount, sub.expectedCurrencyCode) }}
-          </template>
-          <template v-else-if="sub.expectedAmount != null">
-            {{ formatBaseCurrency(sub.expectedAmount) }}
-          </template>
-        </span>
-        <UiButton
-          size="sm"
-          variant="outline"
-          class="h-7 shrink-0 px-2 text-xs"
-          @click="handleMarkPaid({ subscription: sub })"
-        >
-          {{ $t('widgets.latestRecords.payAction') }}
-        </UiButton>
-      </div>
-    </div>
-  </DefineScheduledRow>
   <WidgetWrapper class="max-h-[min(65dvh,26rem)]" :is-fetching="isFetching" fit-content>
     <template #title>
       {{ $t('dashboard.widgets.latestTransactions.title') }}
@@ -340,7 +292,12 @@ watch(isDataEmpty, (isEmpty) => reportDashboardEmpty?.(isEmpty), { immediate: tr
             <div ref="listContent">
               <!-- Scheduled payment rows: one row per item, overdue first, sorted by dueDate -->
               <template v-if="includeScheduled && scheduledRows.length > 0">
-                <UseScheduledRow v-for="sub in scheduledRows" :key="sub.id" :sub="sub" />
+                <LatestRecordsScheduledRow
+                  v-for="sub in scheduledRows"
+                  :key="sub.id"
+                  :sub="sub"
+                  @pay="handleMarkPaid({ subscription: sub })"
+                />
               </template>
 
               <TransactionsList
