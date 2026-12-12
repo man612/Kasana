@@ -1,7 +1,7 @@
 import type { BankConnection } from '@/api/bank-data-providers';
 import type { VehicleModel } from '@/api/vehicles';
 import type { AccountGroups } from '@/common/types/models';
-import { ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, type AccountModel } from '@bt/shared/types';
+import { ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, type AccountModel, type RecordId } from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
 
@@ -12,7 +12,7 @@ const account = (id: string, overrides: Partial<AccountModel> = {}): AccountMode
 const shared = { isOwner: false } as AccountModel['share'];
 const group = (id: string, overrides: Partial<AccountGroups> = {}): AccountGroups =>
   ({ id, name: id, accounts: [], childGroups: [], ...overrides }) as AccountGroups;
-const makeConnection = (id: string): BankConnection => ({ id }) as BankConnection;
+const makeConnection = (id: RecordId): BankConnection => ({ id }) as BankConnection;
 const vehicle = (id: string, accountId: string, value: AccountModel | null): VehicleModel =>
   ({ id, accountId, account: value }) as VehicleModel;
 const accountIds = (list: readonly { id: string }[]) => list.map(({ id }) => id);
@@ -47,10 +47,12 @@ describe('useAccountInventorySections', () => {
 
   it('keeps independent display sections and preserves the overview selection and row order', () => {
     const input = createSources();
-    const bankFolder = account('bank-in-folder', { bankDataProviderConnectionId: 'connection' });
-    const bankManaged = account('bank-in-managed-group', { bankDataProviderConnectionId: 'connection' });
-    const bankLoose = account('bank-loose', { bankDataProviderConnectionId: 'connection' });
-    const sharedBank = account('shared-bank', { bankDataProviderConnectionId: 'connection', share: shared });
+    const connectionId = '11111111-1111-4111-8111-111111111111' as RecordId;
+    const emptyConnectionId = '22222222-2222-4222-8222-222222222222' as RecordId;
+    const bankFolder = account('bank-in-folder', { bankDataProviderConnectionId: connectionId });
+    const bankManaged = account('bank-in-managed-group', { bankDataProviderConnectionId: connectionId });
+    const bankLoose = account('bank-loose', { bankDataProviderConnectionId: connectionId });
+    const sharedBank = account('shared-bank', { bankDataProviderConnectionId: connectionId, share: shared });
     const manualLoose = account('manual-loose');
     const manualNested = account('manual-nested');
     const rescued = account('manual-rescued');
@@ -80,9 +82,9 @@ describe('useAccountInventorySections', () => {
         accounts: [archived, bankFolder],
         childGroups: [group('child', { accounts: [manualNested] })],
       }),
-      group('managed', { bankDataProviderConnectionId: 'connection', accounts: [bankManaged, rescued] }),
+      group('managed', { bankDataProviderConnectionId: connectionId, accounts: [bankManaged, rescued] }),
     ];
-    input.bankConnections.value = [makeConnection('empty'), makeConnection('connection')];
+    input.bankConnections.value = [makeConnection(emptyConnectionId), makeConnection(connectionId)];
     input.vehicles.value = [
       vehicle('missing-vehicle', 'missing-account', null),
       vehicle('owned', ownedVehicle.id, ownedVehicle),
@@ -94,8 +96,8 @@ describe('useAccountInventorySections', () => {
     expect(
       sections.connectionRows.value.map(({ connection, accounts }) => [connection.id, accountIds(accounts)]),
     ).toEqual([
-      ['empty', []],
-      ['connection', [bankLoose.id, bankFolder.id, bankManaged.id]],
+      [emptyConnectionId, []],
+      [connectionId, [bankLoose.id, bankFolder.id, bankManaged.id]],
     ]);
     expect(accountIds(sections.manualFolderGroups.value)).toEqual(['manual']);
     expect(accountIds(sections.manualFolderGroups.value[0]!.accounts)).toEqual([archived.id]);
