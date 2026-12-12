@@ -212,7 +212,10 @@ function fixture() {
     locale: 'en-US',
     missingWarn: false,
     fallbackWarn: false,
-    messages: { 'en-US': { payees: { detail: { aliasUsedByOtherPayee: 'Already used by {name}' } } } },
+    messages: {
+      'en-US': { payees: { detail: { aliasUsedByOtherPayee: 'Already used by {name}' } } },
+      'de-DE': {},
+    },
   });
   const host = document.createElement('div');
   document.body.append(host);
