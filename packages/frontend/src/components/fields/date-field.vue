@@ -280,9 +280,9 @@ import {
   isFieldDateWithinBounds,
   isSameFieldMinute,
   isValidFieldDate,
-  parseFieldDate,
   parseFieldTime,
 } from './date-field-value';
+import { readTypedTime, useDateFieldInlineDraft } from './use-date-field-inline-draft';
 
 defineOptions({ inheritAttrs: false });
 
@@ -326,9 +326,6 @@ const isDateOnlyInput = computed(() => props.mode === 'date');
 // Safari mobile relies on its native picker, except when the input hides the time the popover still sets.
 const isPopoverAvailable = computed(() => true);
 
-const parseInput = ({ value }: { value: string }) =>
-  parseFieldDate({ value, showWeekday: props.showWeekday, mode: props.mode, modelValue: props.modelValue });
-
 const nativeMax = computed(() => {
   const maxDate = props.calendarOptions?.maxDate;
   return maxDate ? formatFieldDate({ date: maxDate, showWeekday: false }) : '9999-12-31';
@@ -338,15 +335,25 @@ const nativeMin = computed(() => {
   return minDate ? formatFieldDate({ date: minDate, showWeekday: false }) : undefined;
 });
 
-const toDisplayInput = (date: Date) => formatFieldDate({ date, showWeekday: props.showWeekday });
-const inputValue = ref(props.modelValue ? toDisplayInput(props.modelValue) : '');
-
 const emit = defineEmits<{
   (e: 'update:modelValue', payload: Date): void;
   (e: 'clear'): void;
 }>();
 const localValue = ref<Date | null>(props.modelValue ?? (props.clearable ? null : new Date()));
 const isPopoverOpen = ref(false);
+const {
+  inputValue,
+  timeValue,
+  handleLocalInputUpdate,
+  handleBlur,
+  handleTimeTyping,
+  commitTimeInput,
+  syncCommittedValue,
+} = useDateFieldInlineDraft({
+  readField: () => props,
+  isDialogOpen: () => isPopoverOpen.value,
+  commit: (date) => emit('update:modelValue', date),
+});
 const calendarPageKey = ref(0);
 const timeInputId = useId();
 const timeZoneLabel = computed(() =>
@@ -370,7 +377,6 @@ const friendlyWeekday = computed(() =>
 );
 const isNowInField = computed(() => isSameFieldMinute(props.modelValue, timeValue.value, clock.value));
 
-const timeValue = ref(props.modelValue ? format(props.modelValue, 'HH:mm') : '');
 const dialogTimeValue = ref(props.modelValue ? format(props.modelValue, 'HH:mm') : format(new Date(), 'HH:mm'));
 const todayLabel = computed(() => format(clock.value, 'EEEE, d MMMM yyyy', { locale: getDateFnsLocale() }));
 const dialogInitial = ref<Date | null>(null);
@@ -409,27 +415,8 @@ function showNativeTimePicker() {
 
 const isWithinCalendarBounds = (value: Date | null) => isFieldDateWithinBounds(value, props.calendarOptions);
 
-function readTypedTime(event: Event): string {
-  const input = event.target as HTMLInputElement;
-  const digits = input.value.replace(/\D/g, '').slice(0, 4);
-  const value = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
-  if (input.value !== value) input.value = value;
-  return value;
-}
-const handleTimeTyping = (event: Event) => {
-  timeValue.value = readTypedTime(event);
-};
 const handleDialogTimeTyping = (event: Event) => {
   dialogTimeValue.value = usesNativeTime.value ? (event.target as HTMLInputElement).value : readTypedTime(event);
-};
-const commitTimeInput = () => {
-  const nextTime = parseFieldTime(timeValue.value);
-  if (isPopoverOpen.value) return;
-  if (nextTime) {
-    const base = props.modelValue ?? new Date();
-    if (props.modelValue && timeValue.value === format(base, 'HH:mm')) return;
-    emit('update:modelValue', set(base, { ...nextTime, seconds: 0, milliseconds: 0 }));
-  } else timeValue.value = props.modelValue ? format(props.modelValue, 'HH:mm') : '';
 };
 const applyNow = () => emit('update:modelValue', new Date());
 const setDialogNow = () => {
@@ -469,43 +456,12 @@ defineExpose({
   },
 });
 
-const handleLocalInputUpdate = (event: Event) => {
-  const inputVal = (event.target as HTMLInputElement).value;
-
-  // Always update the displayed input value so user can see what they're typing
-  inputValue.value = inputVal;
-
-  // Only emit the date if it's a valid date string
-  const date = inputVal ? parseInput({ value: inputVal }) : null;
-  if (!isPopoverOpen.value && date && isWithinCalendarBounds(date) && date.getTime() !== props.modelValue?.getTime()) {
-    emit('update:modelValue', date);
-  }
-  // For invalid intermediate states, don't emit anything
-  // This prevents validation errors during typing
-};
-
-const handleBlur = (event: Event) => {
-  if (isPopoverOpen.value) return;
-  const inputVal = (event.target as HTMLInputElement).value;
-
-  // On blur, validate the final input value
-  const date = inputVal ? parseInput({ value: inputVal }) : null;
-  if (date && isWithinCalendarBounds(date)) {
-    if (date.getTime() !== props.modelValue?.getTime()) emit('update:modelValue', date);
-  } else if (inputVal) {
-    // Invalid date - revert to last valid value
-    inputValue.value = props.modelValue ? toDisplayInput(props.modelValue) : '';
-  }
-  // If empty, keep it empty
-};
-
 const isCleared = () => props.clearable && !props.modelValue;
 
 watch(
   () => [props.modelValue, isDateOnlyInput.value] as const,
   ([value]) => {
-    inputValue.value = value ? toDisplayInput(value) : '';
-    timeValue.value = value ? format(value, 'HH:mm') : '';
+    syncCommittedValue(value);
     if (isValidFieldDate(value) && !isPopoverOpen.value) localValue.value = value;
     else if (isCleared() && !isPopoverOpen.value) localValue.value = null;
   },
