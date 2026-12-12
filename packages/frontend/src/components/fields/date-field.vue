@@ -166,7 +166,7 @@
               :key="calendarPageKey"
               v-model="localValue"
               v-bind="calendarOptions"
-              :min-date="calendarOptions?.minDate ?? MIN_DATE"
+              :min-date="calendarOptions?.minDate ?? MIN_FIELD_DATE"
               mode="date"
               type="single"
               month-navigation
@@ -265,13 +265,24 @@ import { Calendar } from '@/components/lib/ui/calendar';
 import * as Dialog from '@/components/lib/ui/dialog';
 import { i18n } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { format, getDate, getMonth, getYear, parse, set, startOfDay } from 'date-fns';
+import { format, set, startOfDay } from 'date-fns';
 import { CalendarClockIcon, Clock3Icon, XIcon } from '@lucide/vue';
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useDocumentVisibility, useIntervalFn, useMediaQuery } from '@vueuse/core';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { getDateFnsLocale } from '@/composable/use-date-locale';
 import { getLocalTimeZoneLabel } from '@/common/utils/indonesian-time';
+
+import {
+  type FieldCalendarBounds,
+  MIN_FIELD_DATE,
+  formatFieldDate,
+  isFieldDateWithinBounds,
+  isSameFieldMinute,
+  isValidFieldDate,
+  parseFieldDate,
+  parseFieldTime,
+} from './date-field-value';
 
 defineOptions({ inheritAttrs: false });
 
@@ -285,10 +296,7 @@ const props = withDefaults(
     animateError?: boolean;
     inputFieldStyles?: Record<string, string>;
     disabled?: boolean;
-    calendarOptions?: {
-      minDate?: Date;
-      maxDate?: Date;
-    };
+    calendarOptions?: FieldCalendarBounds;
     mode?: 'date' | 'dateTime';
     clearable?: boolean;
     /** The input shows only the date; the time stays editable in the calendar popover. */
@@ -314,37 +322,23 @@ const props = withDefaults(
   },
 );
 
-// Typing a year in a datetime-local input emits parseable intermediate values
-// (0026 while aiming for 2026). Dates before 2000 are those or typos, never real.
-const MIN_DATE = new Date('2000-01-01T00:00:00');
-
-const isValidDate = (value: unknown): value is Date =>
-  value instanceof Date && !isNaN(value.getTime()) && value >= MIN_DATE;
-
-const DATE_PATTERN = 'yyyy-MM-dd';
-const LOCAL_DATE_PATTERN = 'dd/MM/yyyy';
-
 const isDateOnlyInput = computed(() => props.mode === 'date');
 // Safari mobile relies on its native picker, except when the input hides the time the popover still sets.
 const isPopoverAvailable = computed(() => true);
 
-// `new Date('yyyy-MM-dd')` is UTC midnight, the previous day in negative-offset timezones.
-const parseInput = ({ value }: { value: string }) => {
-  const date = parse(value, props.showWeekday ? LOCAL_DATE_PATTERN : DATE_PATTERN, new Date());
-  if (props.mode === 'date' || !props.modelValue) return date;
-  return set(props.modelValue, { year: getYear(date), month: getMonth(date), date: getDate(date) });
-};
+const parseInput = ({ value }: { value: string }) =>
+  parseFieldDate({ value, showWeekday: props.showWeekday, mode: props.mode, modelValue: props.modelValue });
 
 const nativeMax = computed(() => {
   const maxDate = props.calendarOptions?.maxDate;
-  return maxDate ? format(maxDate, DATE_PATTERN) : '9999-12-31';
+  return maxDate ? formatFieldDate({ date: maxDate, showWeekday: false }) : '9999-12-31';
 });
 const nativeMin = computed(() => {
   const minDate = props.calendarOptions?.minDate;
-  return minDate ? format(minDate, DATE_PATTERN) : undefined;
+  return minDate ? formatFieldDate({ date: minDate, showWeekday: false }) : undefined;
 });
 
-const toDisplayInput = (date: Date) => format(date, props.showWeekday ? LOCAL_DATE_PATTERN : DATE_PATTERN);
+const toDisplayInput = (date: Date) => formatFieldDate({ date, showWeekday: props.showWeekday });
 const inputValue = ref(props.modelValue ? toDisplayInput(props.modelValue) : '');
 
 const emit = defineEmits<{
@@ -374,22 +368,11 @@ watch(
 const friendlyWeekday = computed(() =>
   props.modelValue ? format(props.modelValue, 'EEEE', { locale: getDateFnsLocale() }) : '',
 );
-const isSameMinute = (date: Date | null | undefined, time: string, now: Date) =>
-  Boolean(date) &&
-  date!.getFullYear() === now.getFullYear() &&
-  date!.getMonth() === now.getMonth() &&
-  date!.getDate() === now.getDate() &&
-  time === format(now, 'HH:mm');
-const isNowInField = computed(() => isSameMinute(props.modelValue, timeValue.value, clock.value));
+const isNowInField = computed(() => isSameFieldMinute(props.modelValue, timeValue.value, clock.value));
 
 const timeValue = ref(props.modelValue ? format(props.modelValue, 'HH:mm') : '');
 const dialogTimeValue = ref(props.modelValue ? format(props.modelValue, 'HH:mm') : format(new Date(), 'HH:mm'));
 const todayLabel = computed(() => format(clock.value, 'EEEE, d MMMM yyyy', { locale: getDateFnsLocale() }));
-const parsedTime = (text: string) => {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) return null;
-  const [hours, minutes] = text.split(':').map(Number);
-  return { hours: hours!, minutes: minutes! };
-};
 const dialogInitial = ref<Date | null>(null);
 const dialogReferenceNow = ref(new Date());
 const matchesDialogDate = (reference: Date | null) =>
@@ -398,13 +381,13 @@ const matchesDialogDate = (reference: Date | null) =>
     localValue.value &&
     (props.mode === 'date'
       ? +startOfDay(localValue.value) === +startOfDay(reference)
-      : isSameMinute(localValue.value, dialogTimeValue.value, reference)),
+      : isSameFieldMinute(localValue.value, dialogTimeValue.value, reference)),
   );
 const dialogChanged = computed(() => !matchesDialogDate(dialogInitial.value));
 const showDialogNow = computed(
   () => isWithinCalendarBounds(dialogReferenceNow.value) && !matchesDialogDate(dialogReferenceNow.value),
 );
-const dialogTimeError = computed(() => props.mode !== 'date' && !parsedTime(dialogTimeValue.value));
+const dialogTimeError = computed(() => props.mode !== 'date' && !parseFieldTime(dialogTimeValue.value));
 const isTouchPointer = useMediaQuery('(pointer: coarse)');
 const nativeTimeUnavailable = ref(false);
 const nativeTimeInput = ref<HTMLInputElement | null>(null);
@@ -424,12 +407,8 @@ function showNativeTimePicker() {
   }
 }
 
-const isWithinCalendarBounds = (value: Date | null) => {
-  if (!isValidDate(value)) return false;
-  const day = +startOfDay(value);
-  const { minDate, maxDate } = props.calendarOptions ?? {};
-  return (!minDate || day >= +startOfDay(minDate)) && (!maxDate || day <= +startOfDay(maxDate));
-};
+const isWithinCalendarBounds = (value: Date | null) => isFieldDateWithinBounds(value, props.calendarOptions);
+
 function readTypedTime(event: Event): string {
   const input = event.target as HTMLInputElement;
   const digits = input.value.replace(/\D/g, '').slice(0, 4);
@@ -444,7 +423,7 @@ const handleDialogTimeTyping = (event: Event) => {
   dialogTimeValue.value = usesNativeTime.value ? (event.target as HTMLInputElement).value : readTypedTime(event);
 };
 const commitTimeInput = () => {
-  const nextTime = parsedTime(timeValue.value);
+  const nextTime = parseFieldTime(timeValue.value);
   if (isPopoverOpen.value) return;
   if (nextTime) {
     const base = props.modelValue ?? new Date();
@@ -467,7 +446,7 @@ let draftClock = new Date();
 const saveDialogDate = () => {
   const date = localValue.value;
   if (!date || !dialogChanged.value || !isWithinCalendarBounds(date) || dialogTimeError.value) return;
-  const time = props.mode === 'date' ? { hours: 0, minutes: 0 } : parsedTime(dialogTimeValue.value);
+  const time = props.mode === 'date' ? { hours: 0, minutes: 0 } : parseFieldTime(dialogTimeValue.value);
   if (!time) return;
   const seconds =
     props.mode === 'dateTime' && dialogTimeValue.value === format(draftClock, 'HH:mm') ? draftClock.getSeconds() : 0;
@@ -527,15 +506,15 @@ watch(
   ([value]) => {
     inputValue.value = value ? toDisplayInput(value) : '';
     timeValue.value = value ? format(value, 'HH:mm') : '';
-    if (isValidDate(value) && !isPopoverOpen.value) localValue.value = value;
+    if (isValidFieldDate(value) && !isPopoverOpen.value) localValue.value = value;
     else if (isCleared() && !isPopoverOpen.value) localValue.value = null;
   },
 );
 
 watch(localValue, (value, previousValue) => {
   // A second click may clear v-calendar; keep the draft until Save is pressed.
-  if (!isValidDate(value)) {
-    localValue.value = isValidDate(previousValue) ? previousValue : (props.modelValue ?? new Date());
+  if (!isValidFieldDate(value)) {
+    localValue.value = isValidFieldDate(previousValue) ? previousValue : (props.modelValue ?? new Date());
   }
 });
 </script>
