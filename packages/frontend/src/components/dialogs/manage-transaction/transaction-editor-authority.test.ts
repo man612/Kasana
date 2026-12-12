@@ -48,7 +48,12 @@ const accountsFetched = ref(false);
 const sharedSuccess = ref(false);
 const sharedError = ref(false);
 const scopedLookup = vi.fn();
-const { captureException, submit } = vi.hoisted(() => ({ captureException: vi.fn(), submit: vi.fn() }));
+const { captureException, submit, deleteTransaction, openDuplicate } = vi.hoisted(() => ({
+  captureException: vi.fn(),
+  submit: vi.fn(),
+  deleteTransaction: vi.fn(),
+  openDuplicate: vi.fn(),
+}));
 vi.mock('@/api/transactions', async (load) => ({
   ...(await load<typeof import('@/api/transactions')>()),
   loadTransactionById: vi.fn(),
@@ -185,7 +190,11 @@ vi.mock('@/composable/data-queries/loans', async (load) => ({
 }));
 vi.mock('@/composable/data-queries/currencies', async (load) => ({
   ...(await load<typeof import('@/composable/data-queries/currencies')>()),
-  useExchangeRates: () => ({ data: ref(undefined), convert: ({ amount }: { amount: number }) => amount }),
+  useExchangeRates: () => ({
+    data: ref(undefined),
+    ratesMap: ref({}),
+    convert: ({ amount }: { amount: number }) => amount,
+  }),
 }));
 vi.mock('@/composable/use-account-dropdown-prefs', async (load) => ({
   ...(await load<typeof import('@/composable/use-account-dropdown-prefs')>()),
@@ -218,6 +227,14 @@ vi.mock('./composables/use-transaction-dialog-submission', () => ({
   }),
 }));
 
+vi.mock('./composables/use-delete-transaction', () => ({
+  useDeleteTransaction: () => ({ isPending: ref(false), mutate: deleteTransaction }),
+}));
+vi.mock('@/composable/global-state/create-transaction-dialog', async (load) => ({
+  ...(await load<typeof import('@/composable/global-state/create-transaction-dialog')>()),
+  openCreateTransactionDialog: openDuplicate,
+}));
+
 const cleanup: (() => void)[] = [];
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
@@ -246,12 +263,14 @@ function setup(
     destination = false,
     prefill,
     nativeHeading = false,
+    nativeConfirmations = false,
   }: {
     hosted?: boolean;
     mobile?: boolean;
     destination?: boolean;
     prefill?: TransactionPrefill;
     nativeHeading?: boolean;
+    nativeConfirmations?: boolean;
   } = {},
 ) {
   if (mobile) vi.stubGlobal('innerWidth', 390);
@@ -327,6 +346,15 @@ function setup(
           fallbackWarn: false,
           messages: {
             en: {
+              common: { actions: { cancel: 'Cancel' } },
+              kasana: {
+                optionalFields: {
+                  remove: 'Remove detail',
+                  removeNamed: 'Remove {name}',
+                  confirmTitle: 'Discard {name}?',
+                  confirmDescription: 'This only removes the draft detail.',
+                },
+              },
               dialogs: {
                 manageTransaction: {
                   detailsTitle: 'Read-only detail',
@@ -336,6 +364,21 @@ function setup(
                   typeSelector: { selectTransfer: 'Switch to transfer' },
                   form: {
                     closeButton: 'Close editor',
+                    deleteAriaLabel: 'Delete transaction',
+                    deleteButton: 'Delete',
+                    deleteConfirmTitle: 'Delete this transaction?',
+                    deleteConfirmDescription: 'Confirm transaction deletion.',
+                    duplicateButton: 'Duplicate transaction',
+                    duplicateConfirmAction: 'Use copied details',
+                    duplicateConfirmTitle: 'Copy this transaction?',
+                    duplicateConfirmDescription: 'Create a new draft from the current editor.',
+                    externalReferenceLabel: 'External reference',
+                    paymentLegs: {
+                      severalAccountsPill: 'Several accounts',
+                      disableConfirmAction: 'Use one account',
+                      disableConfirmTitle: 'Use one account instead?',
+                      disableConfirmDescription: 'Combine the eligible payment parts.',
+                    },
                     destinationTypeAccount: 'Account target',
                     destinationTypePortfolio: 'Portfolio target',
                     destinationTypeLoan: 'Loan target',
@@ -391,7 +434,7 @@ function setup(
           : {}),
         AttachmentsSection: true,
         TextareaField: true,
-        ResponsiveAlertDialog: true,
+        ResponsiveAlertDialog: !nativeConfirmations,
         TransactionReadView: defineComponent({
           props: { transaction: Object, editable: Boolean },
           emits: ['edit', 'close'],
@@ -823,3 +866,129 @@ it.each([false, true])(
     expect(submit).not.toHaveBeenCalled();
   },
 );
+
+function visibleConfirmation() {
+  const matches = document.body.querySelectorAll<HTMLElement>('[role="alertdialog"][data-state="open"]');
+  expect(matches).toHaveLength(1);
+  return matches[0]!;
+}
+
+function confirmationButton(dialog: HTMLElement, label: string) {
+  const button = [...dialog.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === label);
+  expect(button).toBeDefined();
+  return button!;
+}
+
+function expectConfirmationCopy(dialog: HTMLElement, title: string, description: string) {
+  const titleId = dialog.getAttribute('aria-labelledby');
+  const descriptionId = dialog.getAttribute('aria-describedby');
+  expect(titleId).toBeTruthy();
+  expect(descriptionId).toBeTruthy();
+  expect(document.getElementById(titleId!)?.textContent?.trim()).toBe(title);
+  expect(document.getElementById(descriptionId!)?.textContent?.trim()).toBe(description);
+}
+
+it('keeps actual delete and duplicate confirmation distinct through cancel, keyboard and exact command intents', async () => {
+  accountMap.value = { [ownAccount.id]: ownAccount };
+  accountsFetched.value = true;
+  refunds.mockResolvedValue([]);
+  const transaction = row({ note: 'Refactor fixture only' });
+  const { view, amount } = setup(transaction, { nativeHeading: true, nativeConfirmations: true });
+  await vi.waitFor(() => expect(amount().value).toBe('123.45'));
+  const deleteOpener = view.get<HTMLButtonElement>('button[aria-label="Delete transaction"]');
+  deleteOpener.element.focus();
+  await deleteOpener.trigger('click');
+  const deleteDialog = visibleConfirmation();
+  expectConfirmationCopy(deleteDialog, 'Delete this transaction?', 'Confirm transaction deletion.');
+  const cancel = confirmationButton(deleteDialog, 'Cancel');
+  await vi.waitFor(() => expect(document.activeElement).toBe(cancel));
+  cancel.click();
+  await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"][data-state="open"]')).toBeNull());
+  expect(deleteTransaction).not.toHaveBeenCalled();
+
+  const duplicateKey = new KeyboardEvent('keydown', { code: 'KeyD', ctrlKey: true, bubbles: true, cancelable: true });
+  document.dispatchEvent(duplicateKey);
+  await nextTick();
+  const duplicateDialog = visibleConfirmation();
+  expect(duplicateKey.defaultPrevented).toBe(true);
+  expectConfirmationCopy(duplicateDialog, 'Copy this transaction?', 'Create a new draft from the current editor.');
+  confirmationButton(duplicateDialog, 'Cancel').click();
+  await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"][data-state="open"]')).toBeNull());
+  expect(openDuplicate).not.toHaveBeenCalled();
+
+  await view.get('button[aria-label="Duplicate transaction"]').trigger('click');
+  confirmationButton(visibleConfirmation(), 'Use copied details').click();
+  await vi.waitFor(() =>
+    expect(openDuplicate).toHaveBeenCalledExactlyOnceWith({
+      prefill: expect.objectContaining({ note: 'Refactor fixture only', amount: 123.45 }),
+    }),
+  );
+  expect(deleteTransaction).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+
+  await deleteOpener.trigger('click');
+  confirmationButton(visibleConfirmation(), 'Delete').click();
+  await vi.waitFor(() => expect(deleteTransaction).toHaveBeenCalledExactlyOnceWith({ transactionId: transaction.id }));
+  expect(openDuplicate).toHaveBeenCalledTimes(1);
+});
+
+it('cancels optional value removal without data loss and clears it only after explicit confirmation', async () => {
+  accountMap.value = { [ownAccount.id]: ownAccount };
+  accountsFetched.value = true;
+  refunds.mockResolvedValue([]);
+  const { view, amount } = setup(row({ externalReference: 'Preserve exact draft' }), {
+    nativeHeading: true,
+    nativeConfirmations: true,
+  });
+  await vi.waitFor(() => expect(amount().value).toBe('123.45'));
+  const rowSelector = '[data-optional-field="externalReference"]';
+  const getReference = () => view.get<HTMLInputElement>(`${rowSelector} input`);
+  const getRemove = () => view.get<HTMLButtonElement>(`${rowSelector} button[aria-label="Remove External reference"]`);
+  expect(getReference().element.value).toBe('Preserve exact draft');
+  await getRemove().trigger('click');
+  const dialog = visibleConfirmation();
+  expectConfirmationCopy(dialog, 'Discard External reference?', 'This only removes the draft detail.');
+  confirmationButton(dialog, 'Cancel').click();
+  await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"][data-state="open"]')).toBeNull());
+  expect(getReference().element.value).toBe('Preserve exact draft');
+  await getRemove().trigger('click');
+  confirmationButton(visibleConfirmation(), 'Remove detail').click();
+  await vi.waitFor(() => expect(view.find(rowSelector).exists()).toBe(false));
+  expect(deleteTransaction).not.toHaveBeenCalled();
+  expect(openDuplicate).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it('keeps the multi-account editor intact on cancel and combines eligible amounts only after confirm', async () => {
+  const sameCurrencyAccount = { ...targetAccount, currencyCode: ownAccount.currencyCode };
+  accountMap.value = { [ownAccount.id]: ownAccount, [sameCurrencyAccount.id]: sameCurrencyAccount };
+  accountsFetched.value = true;
+  const { view, amount } = setup(undefined, {
+    nativeHeading: true,
+    nativeConfirmations: true,
+    prefill: {
+      type: FORM_TYPES.expense,
+      account: ownAccount,
+      amount: 3.4,
+      time: new Date('2026-10-05T15:00:00Z'),
+      paymentLegs: [{ account: sameCurrencyAccount, amount: 2.05 }],
+    },
+  });
+  const pill = () => view.get('button[data-test="multi-account-toggle"]');
+  await vi.waitFor(() => expect(pill().attributes('aria-pressed')).toBe('true'));
+  expect(amount().value).toBe('5.45');
+  await pill().trigger('click');
+  const dialog = visibleConfirmation();
+  expectConfirmationCopy(dialog, 'Use one account instead?', 'Combine the eligible payment parts.');
+  confirmationButton(dialog, 'Cancel').click();
+  await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"][data-state="open"]')).toBeNull());
+  expect(pill().attributes('aria-pressed')).toBe('true');
+
+  await pill().trigger('click');
+  confirmationButton(visibleConfirmation(), 'Use one account').click();
+  await vi.waitFor(() => expect(pill().attributes('aria-pressed')).toBe('false'));
+  expect(amount().value).toBe('5.45');
+  expect(openDuplicate).not.toHaveBeenCalled();
+  expect(deleteTransaction).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+});
