@@ -1,29 +1,24 @@
 <script setup lang="ts">
-import HintIcon from '@/components/common/hint-icon.vue';
-import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
-import AccountSelectField from '@/components/fields/account-select-field.vue';
 import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
-import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
-import { Separator } from '@/components/lib/ui/separator';
-import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
 import { usePortfolioCurrencySorting } from '@/composable/data-queries/use-portfolio-currency-sorting';
 import { useFormValidation } from '@/composable/form-validator';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import type { PortfolioModel } from '@bt/shared/types';
-import { ArrowDownIcon, ArrowUpIcon, X } from '@lucide/vue';
+import { ArrowDownIcon, ArrowUpIcon } from '@lucide/vue';
 import { minValue, required } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import DirectCashConfirmation from './direct-cash-confirmation.vue';
+import DirectCashTransferControls from './direct-cash-transfer-controls.vue';
 import { useDirectCashLinkedTransaction } from './direct-cash-linked-transaction';
 import {
   type DirectCashDraft,
@@ -345,124 +340,35 @@ defineExpose({ isSubmitDisabled: isSubmitDisabled, isSubmitting: isAnyMutationPe
         </label>
       </template>
 
-      <!-- ─── Transfer mode ─── -->
-      <template v-else>
-        <!-- Linked transaction display -->
-        <Transition name="lajur-flow-row" mode="out-in">
-          <div v-if="isLinkMode" class="lajur-flow-row">
-            <div class="grid gap-4">
-              <div class="flex items-center gap-2">
-                <div class="min-w-0 flex-1">
-                  <TransactionRecord :tx="linkedTransaction!" :as-button="false" />
-                </div>
-                <UiButton
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="size-8 shrink-0"
-                  @click="clearLinkedTransaction"
-                >
-                  <X :size="16" />
-                </UiButton>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <label class="flex cursor-pointer items-center gap-3">
-                  <Checkbox v-model="linkedCashAlreadyReflected" :disabled="isAnyMutationPending || disabled" />
-                  <span class="text-sm leading-none font-medium">
-                    {{ $t('dialogs.manageTransaction.form.portfolioCashAlreadyReflectedLabel') }}
-                  </span>
-                </label>
-                <HintIcon :content="$t('dialogs.manageTransaction.form.portfolioCashAlreadyReflectedHint')" />
-              </div>
-            </div>
-          </div>
-          <div v-else class="lajur-flow-row">
-            <div class="grid gap-4">
-              <AccountSelectField
-                v-model="transferForm.selectedAccount"
-                :label="accountLabel"
-                :accounts="txTargetableAccountsActiveFirst"
-                :placeholder="$t('forms.directCashTransaction.accountPlaceholder')"
-                :disabled="isAnyMutationPending || disabled"
-                :error-message="getTransferFieldError('transferForm.selectedAccount')"
-              />
-
-              <SelectField
-                v-if="showTransferCurrency && showCurrencySelection"
-                v-model="transferForm.selectedCurrency"
-                :label="$t('forms.directCashTransaction.currencyLabel')"
-                :values="sortedCurrencies"
-                value-key="currencyCode"
-                :label-key="currencyLabel"
-                :placeholder="$t('forms.directCashTransaction.currencyPlaceholder')"
-                :disabled="isAnyMutationPending || disabled"
-                :error-message="getTransferFieldError('transferForm.selectedCurrency')"
-              />
-
-              <FormattedAmountField
-                v-model="transferAmountValue"
-                :currency-code="
-                  transferForm.selectedCurrency?.currencyCode ?? transferForm.selectedAccount?.currencyCode
-                "
-                :label="$t('forms.directCashTransaction.amountLabel')"
-                placeholder="0"
-                :disabled="
-                  isAnyMutationPending ||
-                  disabled ||
-                  !transferForm.selectedAccount ||
-                  (showTransferCurrency && !transferForm.selectedCurrency)
-                "
-                :error-message="getTransferFieldError('transferForm.amount')"
-                @blur="touchTransferField('transferForm.amount')"
-              />
-
-              <DateField
-                v-model="transferForm.date"
-                :label="$t('forms.directCashTransaction.dateLabel')"
-                :disabled="isAnyMutationPending || disabled"
-                @blur="touchTransferField('transferForm.date')"
-              />
-
-              <TextareaField
-                :rows="1"
-                :max-rows="3"
-                v-model="transferForm.description"
-                :label="$t('forms.directCashTransaction.descriptionLabel')"
-                :placeholder="$t('forms.directCashTransaction.descriptionPlaceholder')"
-                :disabled="isAnyMutationPending || disabled"
-              />
-
-              <!-- "or" separator -->
-              <div class="relative flex items-center py-2">
-                <Separator class="flex-1" />
-                <span class="text-muted-foreground bg-dialog px-4 text-sm">
-                  {{ $t('forms.directCashTransaction.orSeparator') }}
-                </span>
-                <Separator class="flex-1" />
-              </div>
-
-              <!-- Link existing transaction button -->
-              <UiButton
-                type="button"
-                variant="default"
-                class="w-full"
-                :disabled="isAnyMutationPending || disabled"
-                @click="isPickerOpen = true"
-              >
-                {{ $t('forms.directCashTransaction.linkExistingTransaction') }}
-              </UiButton>
-            </div>
-          </div>
-        </Transition>
-
-        <PickTransactionDialog
-          v-model:open="isPickerOpen"
-          :transaction-type="pickerTransactionType"
-          @select="setPendingLinkedTransaction"
-          @closed="acceptPickedTransaction"
-        />
-      </template>
+      <DirectCashTransferControls
+        v-else
+        v-model:selected-account="transferForm.selectedAccount"
+        v-model:selected-currency="transferForm.selectedCurrency"
+        v-model:amount="transferAmountValue"
+        v-model:date="transferForm.date"
+        v-model:description="transferForm.description"
+        v-model:linked-cash-already-reflected="linkedCashAlreadyReflected"
+        v-model:picker-open="isPickerOpen"
+        :linked-transaction="linkedTransaction"
+        :picker-transaction-type="pickerTransactionType"
+        :accounts="txTargetableAccountsActiveFirst"
+        :account-label="accountLabel"
+        :sorted-currencies="sortedCurrencies"
+        :currency-label="currencyLabel"
+        :show-currency-selection="showTransferCurrency && showCurrencySelection"
+        :disabled="isAnyMutationPending || disabled"
+        :amount-disabled="
+          isAnyMutationPending ||
+          disabled ||
+          !transferForm.selectedAccount ||
+          (showTransferCurrency && !transferForm.selectedCurrency)
+        "
+        :get-field-error="(field) => getTransferFieldError(`transferForm.${field}`)"
+        @blur="touchTransferField(`transferForm.${$event}`)"
+        @clear-linked="clearLinkedTransaction"
+        @picked="setPendingLinkedTransaction"
+        @picker-closed="acceptPickedTransaction"
+      />
     </form>
 
     <!-- Confirmation dialog for transfer mode -->
