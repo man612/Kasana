@@ -5,7 +5,6 @@ import PlanRestricted from '@/components/billing/plan-restricted.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import type { TransactionPrefill } from '@/components/dialogs/manage-transaction/types';
 import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
-import { Button } from '@/components/lib/ui/button';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import TransactionDetailsModal from '@/components/transactions-list/transaction-details-modal.vue';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
@@ -27,7 +26,7 @@ import {
   TRANSACTION_TYPES,
   type TransactionModel,
 } from '@bt/shared/types';
-import { LoaderCircleIcon, PlusIcon, SearchIcon } from '@lucide/vue';
+import { LoaderCircleIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -35,6 +34,7 @@ import { useI18n } from 'vue-i18n';
 import InvoiceDetailsForm from './invoice-details-form.vue';
 import InvoiceIntake from './invoice-intake.vue';
 import InvoiceLinkConfirmation from './invoice-link-confirmation.vue';
+import InvoiceRankedActions from './invoice-ranked-actions.vue';
 import InvoiceResultBody from './invoice-result-body.vue';
 import { type InvoiceWork, bindInvoiceCreation, createInvoiceReadback, createInvoiceSession } from './invoice-session';
 import { buildInvoiceTransactionPrefill } from './invoice-transaction-prefill';
@@ -388,28 +388,13 @@ const closeTransactionModal = () => {
     </template>
 
     <template v-if="result?.candidates.length && !isEditing && !progressText" #footer>
-      <Button
-        type="button"
-        variant="ghost-primary"
-        class="sm:mr-auto"
-        :disabled="isLinking"
-        @click="isPickerOpen = true"
-      >
-        <SearchIcon class="size-4" />
-        {{ $t('dialogs.attachInvoice.searchManually') }}
-      </Button>
-      <Button type="button" variant="ghost-primary" :disabled="isLinking" @click="startCreate">
-        <PlusIcon class="size-4" />
-        {{ $t('dialogs.attachInvoice.createTransaction') }}
-      </Button>
-      <Button
-        type="button"
-        :disabled="!selectedCandidate || isLinking"
-        :loading="isLinking"
-        @click="pendingTransaction = selectedCandidate?.transaction ?? null"
-      >
-        {{ $t('dialogs.attachInvoice.link') }}
-      </Button>
+      <InvoiceRankedActions
+        :is-linking="isLinking"
+        :has-selected-candidate="Boolean(selectedCandidate)"
+        @manual-search="isPickerOpen = true"
+        @create-transaction="startCreate"
+        @link="pendingTransaction = selectedCandidate?.transaction ?? null"
+      />
     </template>
   </ResponsiveDialog>
 

@@ -74,7 +74,7 @@ vi.mock('@/components/common/responsive-dialog.vue', () => ({
     name: 'ReceiptDialog',
     props: ['open'],
     emits: ['update:open'],
-    template: `<section v-if="open"><slot name="title" /><slot name="description" /><slot /><slot name="footer" /></section>`,
+    template: `<section v-if="open"><slot name="title" /><slot name="description" /><slot /><footer><slot name="footer" /></footer></section>`,
   },
 }));
 vi.mock('@/components/common/responsive-alert-dialog.vue', () => ({
@@ -296,12 +296,25 @@ describe('attach invoice view and request ownership boundaries', () => {
         expect(actionLabels.filter((label) => label === 'dialogs.attachInvoice.createTransaction')).toHaveLength(1);
         expect(actionLabels.includes('dialogs.attachInvoice.link')).toBe(hasMatch);
 
+        const directFooterButtons = () => wrapper.get('footer').findAll(':scope > button');
+        const footerLabels = [
+          'dialogs.attachInvoice.searchManually',
+          'dialogs.attachInvoice.createTransaction',
+          'dialogs.attachInvoice.link',
+        ];
+        const initialButtons = directFooterButtons();
+        expect(initialButtons.map((button) => button.text())).toEqual(hasMatch ? footerLabels : []);
+        expect(initialButtons.every((button) => button.attributes('type') === 'button')).toBe(true);
+
         await press({ wrapper, label: 'dialogs.attachInvoice.searchManually' });
         const picker = wrapper.findComponent({ name: 'SyntheticTransactionPicker' });
         expect(picker.props('open')).toBe(true);
         expect(picker.props('transactionType')).toBe(TRANSACTION_TYPES.income);
         picker.vm.$emit('update:open', false);
         await flushPromises();
+        const currentButtons = directFooterButtons();
+        expect(currentButtons).toHaveLength(initialButtons.length);
+        initialButtons.forEach((button, index) => expect(currentButtons[index]?.element).toBe(button.element));
 
         await press({ wrapper, label: 'dialogs.attachInvoice.createTransaction' });
         expect(wrapper.findComponent({ name: 'TransactionModal' }).props()).toMatchObject({
