@@ -50,13 +50,22 @@ import {
 import { spreadTops } from '../utils/spread-tops';
 
 import {
+  NODE_WIDTH,
+  HUB_WIDTH,
+  LABEL_OFFSET,
+  buildMoneyFlowRibbonPath,
+  centerMoneyFlowGroupBox,
+  layoutMoneyFlowSankey,
+  type MoneyFlowBox as Box,
+} from './money-flow-sankey-layout';
+
+import {
   createMoneyFlowLabelMetrics,
   createMoneyFlowSankeyScene,
   fitsTwoLines,
   getMoneyFlowFonts,
   getMoneyFlowLabelHeight,
   getMoneyFlowNameBaseline,
-  type MoneyFlowBox as Box,
   type MoneyFlowLabelRow as LabelRow,
   type MoneyFlowTooltipContent as TooltipContent,
   type MoneyFlowTooltipRow as TooltipRow,
@@ -86,44 +95,8 @@ const tooltip = reactive({
 
 const { updateTooltipPosition } = useChartTooltipPosition({ containerRef, tooltipRef, tooltip });
 
-const NODE_WIDTH = 12;
-const HUB_WIDTH = 24;
-const NODE_GAP = 12;
-// Column positions as a share of the ribbon span. Hub→mid carries two fat ribbons and
-// needs little room; the fan-out to categories on the right is where curves get crowded.
-const COLUMNS = { hub: 0.34, mid: 0.56, group: 0 };
-// The root-category column needs ribbon room on both sides, and its labels sit in the gap before it.
-const GROUPED_COLUMNS = { hub: 0.3, mid: 0.48, group: 0.76 };
-const ROW_HEIGHT = 48;
-// Two expense levels multiply the terminal rows, so each one gets less height.
-const GROUPED_ROW_HEIGHT = 30;
-const MIN_HEIGHT = 400;
-const LABEL_OFFSET = 12;
-// The right label column is reserved up front so the bars stay put when the period changes.
-// Source labels need no column: they sit over their own ribbons.
-const INSIDE_LABEL_MIN_WIDTH = 60;
-const LABEL_COLUMN_MAX = 180;
-const LABEL_COLUMN_MIN = 120;
-const LABEL_COLUMN_SHARE = 0.2;
-// Subcategory names run longer than root ones, so their column is wider.
-const GROUPED_LABEL_COLUMN_MAX = 250;
-const GROUPED_LABEL_COLUMN_SHARE = 0.26;
 const GROUP_LABEL_GAP = 6;
 const OTHER_TOOLTIP_MAX_ROWS = 20;
-
-const stack = ({ values, scale, start = 0 }: { values: number[]; scale: number; start?: number }): Box[] => {
-  let cursor = start;
-  return values.map((value) => {
-    const box = { y0: cursor, y1: cursor + value * scale };
-    cursor = box.y1 + NODE_GAP;
-    return box;
-  });
-};
-
-const ribbon = ({ x0, x1, a, b }: { x0: number; x1: number; a: Box; b: Box }) => {
-  const xm = (x0 + x1) / 2;
-  return `M${x0} ${a.y0} C ${xm} ${a.y0}, ${xm} ${b.y0}, ${x1} ${b.y0} L ${x1} ${b.y1} C ${xm} ${b.y1}, ${xm} ${a.y1}, ${x0} ${a.y1} Z`;
-};
 
 const { textWidth, fitText } = createMoneyFlowLabelMetrics();
 
@@ -143,16 +116,11 @@ const renderChart = () => {
   // Everything the hub receives (income plus deficit) equals everything it sends out.
   const hub = flow.expenses + flow.taxes + flow.savings;
   const grouped = flow.expenseGroups.length > 0;
-  const columns = grouped ? GROUPED_COLUMNS : COLUMNS;
 
   const colors = getChartColors();
   const width = containerRef.value.clientWidth;
   const fontFamily = getComputedStyle(svgRef.value).fontFamily;
   const { nameFont, detailFont } = getMoneyFlowFonts({ fontFamily });
-  const labelColumn = Math.round(Math.min(LABEL_COLUMN_MAX, Math.max(LABEL_COLUMN_MIN, width * LABEL_COLUMN_SHARE)));
-  const rightLabelColumn = grouped
-    ? Math.round(Math.min(GROUPED_LABEL_COLUMN_MAX, Math.max(LABEL_COLUMN_MIN, width * GROUPED_LABEL_COLUMN_SHARE)))
-    : labelColumn;
   const compactAmount = (value: number) => formatCompactAmount(value, currencyCode);
 
   // Label rows: name plus amount on one line, or stacked when the node is tall enough
@@ -259,7 +227,6 @@ const renderChart = () => {
   ];
   const outflows = allOutflows.filter((n) => n.value > 0);
   const isTerminal = ({ outflow }: { outflow: Outflow }) => outflow.items.length === 0;
-  const rightNodes = outflows.flatMap((o) => o.items);
 
   const overspend = Math.max(0, -flow.net);
   const invested = flow.savingsNodes.filter((n) => n.id !== CASH_NODE_ID).reduce((sum, n) => sum + n.value, 0);
@@ -302,37 +269,28 @@ const renderChart = () => {
     rows: [amountRow({ value: hub, color: colors.appIncome })],
   };
 
-  // The right column starts level with the first mid node that feeds it, below any terminal ones.
-  const terminalMidNodes = Math.max(
-    0,
-    outflows.findIndex((outflow) => !isTerminal({ outflow })),
-  );
-  const rows = Math.max(flow.sources.length, outflows.length, rightNodes.length + terminalMidNodes);
-  const height = Math.max(MIN_HEIGHT, rows * (grouped ? GROUPED_ROW_HEIGHT : ROW_HEIGHT));
-  const scale = (height - (rows - 1) * NODE_GAP) / hub;
-
-  const leftBoxes = stack({ values: flow.sources.map((n) => n.value), scale });
-  const hubBox: Box = { y0: 0, y1: hub * scale };
-  const midBoxes = stack({ values: outflows.map((n) => n.value), scale });
-  const rightBoxes = stack({
-    values: rightNodes.map((n) => n.value),
+  const {
+    height,
     scale,
-    start: midBoxes[terminalMidNodes]?.y0,
-  });
-
-  const xRight = width - rightLabelColumn - NODE_WIDTH;
-  const span = xRight - NODE_WIDTH;
-  const xHub = NODE_WIDTH + span * columns.hub - HUB_WIDTH / 2;
-  const xMid = NODE_WIDTH + span * columns.mid - HUB_WIDTH / 2;
-  const xGroup = NODE_WIDTH + span * columns.group - NODE_WIDTH / 2;
+    leftBoxes,
+    hubBox,
+    midBoxes,
+    rightBoxes,
+    xHub,
+    xMid,
+    xGroup,
+    xRight,
+    xInside,
+    rightLabelColumn,
+    getInsideLabelMax,
+  } = layoutMoneyFlowSankey({ width, grouped, hub, sources: flow.sources, outflows });
 
   // An inside label runs from its node up to the hub's centered label.
   const hubLabelWidth = Math.max(
     textWidth({ text: hubLabel, font: nameFont }),
     textWidth({ text: compactAmount(hub), font: detailFont }),
   );
-  const xInside = NODE_WIDTH + LABEL_OFFSET;
-  const insideMax = Math.max(INSIDE_LABEL_MIN_WIDTH, xHub + HUB_WIDTH / 2 - hubLabelWidth / 2 - LABEL_OFFSET - xInside);
+  const insideMax = getInsideLabelMax(hubLabelWidth);
   const leftRows = flow.sources.map((node, i) =>
     labelRow({
       node,
@@ -388,7 +346,7 @@ const renderChart = () => {
     hubInput = target.y1;
     const color = nodeColor({ node, colors, fallback: colors.appIncome });
     drawLink({
-      d: ribbon({ x0: NODE_WIDTH, x1: xHub, a: box, b: target }),
+      d: buildMoneyFlowRibbonPath({ x0: NODE_WIDTH, x1: xHub, a: box, b: target }),
       color,
       opacity: 0.2,
       ends: [key, 'hub'],
@@ -408,7 +366,7 @@ const renderChart = () => {
     hubOutput = source.y1;
     const key = `mid:${node.id}`;
     drawLink({
-      d: ribbon({ x0: xHub + HUB_WIDTH, x1: xMid, a: source, b: box }),
+      d: buildMoneyFlowRibbonPath({ x0: xHub + HUB_WIDTH, x1: xMid, a: source, b: box }),
       color: node.color,
       opacity: 0.2,
       ends: ['hub', key],
@@ -438,7 +396,7 @@ const renderChart = () => {
       const source = { y0: output, y1: output + node.value * scale };
       output = source.y1;
       drawLink({
-        d: ribbon({ x0, x1: xRight, a: source, b: box }),
+        d: buildMoneyFlowRibbonPath({ x0, x1: xRight, a: source, b: box }),
         color: ribbonColor,
         opacity: 0.14,
         ends: [parentKey, key],
@@ -456,13 +414,12 @@ const renderChart = () => {
       const key = `group:${group.id}`;
       const leaves = leavesOf({ parentKey: key });
       const groupHeight = group.value * scale;
-      const y0 = (leaves[0]!.box.y0 + leaves.at(-1)!.box.y1 - groupHeight) / 2;
-      const box = { y0, y1: y0 + groupHeight };
+      const box = centerMoneyFlowGroupBox({ first: leaves[0]!.box, last: leaves.at(-1)!.box, groupHeight });
       const source = { y0: output, y1: output + groupHeight };
       output = source.y1;
       const color = nodeColor({ node: group, colors, fallback: colors.appExpense });
       drawLink({
-        d: ribbon({ x0: xMid + HUB_WIDTH, x1: xGroup, a: source, b: box }),
+        d: buildMoneyFlowRibbonPath({ x0: xMid + HUB_WIDTH, x1: xGroup, a: source, b: box }),
         color: colors.appExpense,
         opacity: 0.14,
         ends: ['mid:expenses', key],

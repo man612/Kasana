@@ -3,6 +3,7 @@ import * as d3 from 'd3';
 
 import { formatShare, type MoneyFlowNode } from '../utils/build-money-flow';
 import { spreadTops } from '../utils/spread-tops';
+import type { MoneyFlowBox } from './money-flow-sankey-layout';
 
 const LABEL_ROW_HEIGHT = 20;
 const DETAIL_ROW_HEIGHT = 36;
@@ -28,11 +29,6 @@ export const getMoneyFlowFonts = ({ fontFamily }: { fontFamily: string }) => ({
 
 export const getMoneyFlowLabelHeight = ({ detailed }: { detailed: boolean }) =>
   detailed ? DETAIL_ROW_HEIGHT : LABEL_ROW_HEIGHT;
-
-export interface MoneyFlowBox {
-  y0: number;
-  y1: number;
-}
 
 export interface MoneyFlowTooltipRow {
   label: string;
