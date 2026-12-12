@@ -8,9 +8,7 @@ import Button from '@/components/lib/ui/button/Button.vue';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import TransactionRecordSkeleton from '@/components/transactions-list/transaction-record-skeleton.vue';
-import TransactionRecrod from '@/components/transactions-list/transaction-record.vue';
 import { useVirtualizedInfiniteScroll } from '@/composable/virtualized-infinite-scroll';
-import { cn } from '@/lib/utils';
 import { TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';
 import { refDebounced, useResizeObserver } from '@vueuse/core';
@@ -21,6 +19,7 @@ import { computed, ref } from 'vue';
 
 import { getOppositeTxType } from '../../helpers';
 import { isDatedAfterPivotDay } from '../../utils/derive-refund-role';
+import RefundRecordOption from './refund-record-option.vue';
 
 interface RecordListModalProps {
   /** Type of the rows to list: the opposite of the entry being linked. */
@@ -360,28 +359,14 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll({
               <span>{{ $t('dialogs.manageTransaction.refundRecordsList.recommendedLabel') }}</span>
             </div>
             <div class="space-y-1">
-              <div
+              <RefundRecordOption
                 v-for="item in recommendedRows"
                 :key="item.id"
-                :class="
-                  cn(
-                    'rounded-xl border border-transparent transition-colors',
-                    selectedTxsIds.has(item.id) && 'border-primary/70 bg-primary/10',
-                    !isRowSelectable(item) && 'opacity-60',
-                  )
-                "
-              >
-                <TransactionRecrod
-                  :tx="item"
-                  compact
-                  show-checkbox
-                  :is-selectable="isRowSelectable(item)"
-                  :unselectable-hint="$t('dialogs.manageTransaction.markAsRefund.refundedByCreationHint')"
-                  :is-selected="selectedTxsIds.has(item.id)"
-                  @record-click="(payload) => handlerRecordClick(payload[0])"
-                  @selection-change="handlerRecordClick(item)"
-                />
-              </div>
+                :transaction="item"
+                :selectable="isRowSelectable(item)"
+                :selected="selectedTxsIds.has(item.id)"
+                @pick="handlerRecordClick"
+              />
             </div>
           </div>
 
@@ -410,27 +395,13 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll({
               transform: `translateY(${virtualRow.start - scrollMargin}px)`,
             }"
           >
-            <div
+            <RefundRecordOption
               v-if="filteredTransactions[virtualRow.index]"
-              :class="
-                cn(
-                  'rounded-xl border border-transparent transition-colors',
-                  selectedTxsIds.has(filteredTransactions[virtualRow.index]!.id) && 'border-primary/70 bg-primary/10',
-                  !isRowSelectable(filteredTransactions[virtualRow.index]!) && 'opacity-60',
-                )
-              "
-            >
-              <TransactionRecrod
-                :tx="filteredTransactions[virtualRow.index]!"
-                compact
-                show-checkbox
-                :is-selectable="isRowSelectable(filteredTransactions[virtualRow.index]!)"
-                :unselectable-hint="$t('dialogs.manageTransaction.markAsRefund.refundedByCreationHint')"
-                :is-selected="selectedTxsIds.has(filteredTransactions[virtualRow.index]!.id)"
-                @record-click="(payload) => handlerRecordClick(payload[0])"
-                @selection-change="handlerRecordClick(filteredTransactions[virtualRow.index]!)"
-              />
-            </div>
+              :transaction="filteredTransactions[virtualRow.index]!"
+              :selectable="isRowSelectable(filteredTransactions[virtualRow.index]!)"
+              :selected="selectedTxsIds.has(filteredTransactions[virtualRow.index]!.id)"
+              @pick="handlerRecordClick"
+            />
             <div v-else class="flex h-8 items-center justify-center text-sm">
               {{ $t('transactions.list.loadingMore') }}
             </div>
