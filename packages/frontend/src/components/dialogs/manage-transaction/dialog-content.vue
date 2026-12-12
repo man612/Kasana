@@ -333,12 +333,7 @@ const { hasPersisted, submitMutation, submit, closeAfterCommit, handOffToNextEnt
     form,
     isLoading: () => isLoading.value,
     isSubmitBlocked: () => isSubmitBlocked.value,
-    touchField: (field) => touchField(field),
-    isFormValid: (formName) => isFormValid(formName),
-    showPaymentLegErrors: () => {
-      showLegErrors.value = true;
-    },
-    isRefundSharesOverAssigned: () => isRefundSharesOverAssigned.value,
+    validateForSubmit: () => validateForSubmit(),
     isCreateMoreAvailable: () => isCreateMoreAvailable.value,
     shouldCreateMoreByDefault: () => Boolean(props.createMore),
     usesLiveTransactionTime: () => usesLiveTransactionTime.value,
@@ -543,8 +538,7 @@ useTransactionTransferTransitions({
 });
 
 const {
-  isFormValid,
-  getFieldErrorMessage,
+  validateForSubmit,
   touchField,
   amountErrorMessage,
   categoryErrorMessage,
@@ -571,6 +565,10 @@ const {
   isLoanDestination,
   isEditableAsManual,
   isPastDateRequired,
+  showPaymentLegErrors: () => {
+    showLegErrors.value = true;
+  },
+  isRefundSharesOverAssigned,
 });
 
 const onAmountBlur = () => {

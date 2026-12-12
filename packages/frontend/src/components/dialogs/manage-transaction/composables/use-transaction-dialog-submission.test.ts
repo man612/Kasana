@@ -20,7 +20,6 @@ afterEach(() => {
 });
 
 const source = ACCOUNTS[2]!;
-const target = ACCOUNTS[0]!;
 const date = new Date('2027-01-15T00:00:00Z');
 const creationTime = new Date('2027-01-17T00:00:00Z');
 const submitted = buildSystemExpenseTransaction({ accountId: source.id, amount: 13500 });
@@ -42,10 +41,7 @@ function setup(overrides: Partial<Parameters<typeof useTransactionDialogSubmissi
     form,
     isLoading: vi.fn(() => false),
     isSubmitBlocked: vi.fn(() => false),
-    touchField: vi.fn(),
-    isFormValid: vi.fn(() => true),
-    showPaymentLegErrors: vi.fn(),
-    isRefundSharesOverAssigned: vi.fn(() => false),
+    validateForSubmit: vi.fn(() => true),
     isCreateMoreAvailable: vi.fn(() => false),
     shouldCreateMoreByDefault: vi.fn(() => false),
     usesLiveTransactionTime: vi.fn(() => false),
@@ -70,7 +66,7 @@ function setup(overrides: Partial<Parameters<typeof useTransactionDialogSubmissi
   return { ...h, form, options, events, success };
 }
 
-it('blocks pending/category-locked/committed submits before touching form or reading permission-sensitive context', () => {
+it('blocks pending/category-locked/committed submits before validation or reading permission-sensitive context', () => {
   const gate = { pending: true, blocked: false };
   const s = setup({ isLoading: () => gate.pending, isSubmitBlocked: () => gate.blocked });
   s.submit();
@@ -80,33 +76,22 @@ it('blocks pending/category-locked/committed submits before touching form or rea
   s.hasPersisted.value = true;
   gate.blocked = false;
   s.submit();
-  expect(s.options.touchField).not.toHaveBeenCalled();
+  expect(s.options.validateForSubmit).not.toHaveBeenCalled();
   expect(s.options.readSubmitContext).not.toHaveBeenCalled();
   expect(mock.mutate).not.toHaveBeenCalled();
 });
 
-it('touches the exact fields in order and blocks invalid, incomplete-leg, then over-assigned refund attempts', () => {
-  const s = setup({ isFormValid: vi.fn().mockReturnValueOnce(false).mockReturnValue(true) });
+it('does not read submit inputs or call the mutation until validation passes', () => {
+  const s = setup({ validateForSubmit: vi.fn().mockReturnValueOnce(false).mockReturnValue(true) });
   s.submit();
-  expect(vi.mocked(s.options.touchField).mock.calls.map(([name]) => name)).toEqual([
-    'form.amount',
-    'form.targetAmount',
-    'form.time',
-    'form.category',
-    'form.paymentType',
-    'form.note',
-    'form.externalUrl',
-    'form.externalReference',
-  ]);
-  s.form.value.paymentLegs = [{ account: target, amount: null }];
-  s.submit();
-  expect(s.options.showPaymentLegErrors).toHaveBeenCalledOnce();
-  expect(s.options.isRefundSharesOverAssigned).not.toHaveBeenCalled();
-  s.form.value.paymentLegs = undefined;
-  vi.mocked(s.options.isRefundSharesOverAssigned).mockReturnValueOnce(true);
-  s.submit();
+  expect(s.options.validateForSubmit).toHaveBeenCalledOnce();
   expect(s.options.readSubmitContext).not.toHaveBeenCalled();
   expect(mock.mutate).not.toHaveBeenCalled();
+
+  s.submit();
+  expect(s.options.validateForSubmit).toHaveBeenCalledTimes(2);
+  expect(s.options.readSubmitContext).toHaveBeenCalledOnce();
+  expect(mock.mutate).toHaveBeenCalledOnce();
 });
 
 it('stamps only a live original creation with the submit clock and preserves identity and attachment sequence', () => {

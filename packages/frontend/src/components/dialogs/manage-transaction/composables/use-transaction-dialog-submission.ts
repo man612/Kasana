@@ -3,18 +3,13 @@ import { type Ref, ref } from 'vue';
 
 import type { TransactionPrefill, UI_FORM_STRUCT } from '../types';
 import { formToCreateMorePrefill } from '../utils/form-to-create-more-prefill';
-import { isPaymentLegIncomplete } from '../utils/payment-legs';
 import { type SubmitTransactionParams, useSubmitTransaction } from './use-submit-transaction';
-import type { useTransactionValidation } from './use-transaction-validation';
 
 export function useTransactionDialogSubmission({
   form,
   isLoading,
   isSubmitBlocked,
-  touchField,
-  isFormValid,
-  showPaymentLegErrors,
-  isRefundSharesOverAssigned,
+  validateForSubmit,
   isCreateMoreAvailable,
   shouldCreateMoreByDefault,
   usesLiveTransactionTime,
@@ -29,10 +24,7 @@ export function useTransactionDialogSubmission({
   form: Ref<UI_FORM_STRUCT>;
   isLoading: () => boolean;
   isSubmitBlocked: () => boolean;
-  touchField: ReturnType<typeof useTransactionValidation>['touchField'];
-  isFormValid: ReturnType<typeof useTransactionValidation>['isFormValid'];
-  showPaymentLegErrors: () => void;
-  isRefundSharesOverAssigned: () => boolean;
+  validateForSubmit: () => boolean;
   isCreateMoreAvailable: () => boolean;
   shouldCreateMoreByDefault: () => boolean;
   usesLiveTransactionTime: () => boolean;
@@ -71,28 +63,7 @@ export function useTransactionDialogSubmission({
   });
   const submit = ({ keepOpen = false }: { keepOpen?: boolean } = {}) => {
     if (isLoading() || hasPersisted.value || isSubmitBlocked()) return;
-    touchField('form.amount');
-    touchField('form.targetAmount');
-    touchField('form.time');
-    touchField('form.category');
-    touchField('form.paymentType');
-    touchField('form.note');
-    touchField('form.externalUrl');
-    touchField('form.externalReference');
-
-    if (!isFormValid('form')) return;
-    if (
-      form.value.paymentLegs?.some((leg) =>
-        isPaymentLegIncomplete({
-          leg,
-          mainCurrencyCode: form.value.account?.currencyCode,
-        }),
-      )
-    ) {
-      showPaymentLegErrors();
-      return;
-    }
-    if (isRefundSharesOverAssigned()) return;
+    if (!validateForSubmit()) return;
 
     shouldKeepOpen = isCreateMoreAvailable() && (keepOpen || shouldCreateMoreByDefault());
     submitMutation.mutate({

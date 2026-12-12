@@ -8,6 +8,7 @@ import { computed, type Ref } from 'vue';
 import type { useI18n } from 'vue-i18n';
 
 import type { UI_FORM_STRUCT } from '../types';
+import { isPaymentLegIncomplete } from '../utils/payment-legs';
 
 export function useTransactionValidation({
   form,
@@ -24,6 +25,8 @@ export function useTransactionValidation({
   isLoanDestination,
   isEditableAsManual,
   isPastDateRequired,
+  showPaymentLegErrors,
+  isRefundSharesOverAssigned,
 }: {
   form: Ref<UI_FORM_STRUCT>;
   t: ReturnType<typeof useI18n>['t'];
@@ -39,6 +42,8 @@ export function useTransactionValidation({
   isLoanDestination: Readonly<Ref<boolean>>;
   isEditableAsManual: Readonly<Ref<boolean>>;
   isPastDateRequired: Readonly<Ref<boolean>>;
+  showPaymentLegErrors: () => void;
+  isRefundSharesOverAssigned: Readonly<Ref<boolean>>;
 }) {
   const isAmountRequired = computed(() => !isAmountFieldDisabled.value);
   const isTargetAmountRequired = computed(
@@ -161,6 +166,31 @@ export function useTransactionValidation({
     },
   );
 
+  const validateForSubmit = () => {
+    touchField('form.amount');
+    touchField('form.targetAmount');
+    touchField('form.time');
+    touchField('form.category');
+    touchField('form.paymentType');
+    touchField('form.note');
+    touchField('form.externalUrl');
+    touchField('form.externalReference');
+
+    if (!isFormValid('form')) return false;
+    if (
+      form.value.paymentLegs?.some((leg) =>
+        isPaymentLegIncomplete({
+          leg,
+          mainCurrencyCode: form.value.account?.currencyCode,
+        }),
+      )
+    ) {
+      showPaymentLegErrors();
+      return false;
+    }
+    return !isRefundSharesOverAssigned.value;
+  };
+
   const amountErrorMessage = computed(() => getFieldErrorMessage('form.amount'));
   const categoryErrorMessage = computed(() => getFieldErrorMessage('form.category'));
   const paymentTypeErrorMessage = computed(() => getFieldErrorMessage('form.paymentType'));
@@ -173,8 +203,7 @@ export function useTransactionValidation({
   const longitudeErrorMessage = computed(() => getFieldErrorMessage('form.longitude'));
 
   return {
-    isFormValid,
-    getFieldErrorMessage,
+    validateForSubmit,
     touchField,
     amountErrorMessage,
     categoryErrorMessage,
