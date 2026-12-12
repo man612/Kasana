@@ -49,9 +49,10 @@ beforeEach(() => {
 });
 
 type Security = typeof security | typeof bei;
-function fixture(locked: Security | null = security) {
+function fixture(locked: Security | null = security, { nativeInput = false } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = mount(InvestmentTransactionForm, {
+    attachTo: nativeInput ? document.body : undefined,
     props: { portfolioId, securities: [security, bei], securityId: locked?.value, formId: 'synthetic-investment' },
     global: {
       plugins: [
@@ -77,7 +78,7 @@ function fixture(locked: Security | null = security) {
       ],
       stubs: {
         FormattedAmountField: true,
-        InputField: true,
+        InputField: !nativeInput,
         SelectField: true,
         DateField: true,
         TextareaField: true,
@@ -347,4 +348,40 @@ describe('investment form preview is distinct from the accepted transaction', ()
       settlementAmount: '31',
     });
   });
+});
+
+it('keeps the native quantity field and focus while lot modes or security context reset the draft', async () => {
+  const { wrapper, field, tab, type } = fixture(bei, { nativeInput: true });
+  const quantity = wrapper.get<HTMLInputElement>(
+    'input[placeholder="forms.investmentTransaction.quantityPlaceholder"]',
+  );
+  quantity.element.focus();
+  expect(document.activeElement).toBe(quantity.element);
+
+  await quantity.setValue('3.25');
+  await tab('lots');
+  expect(quantity.element.value).toBe('');
+  expect(field('.quantityLots').props('modelValue')).toBe('');
+  expect(document.activeElement).toBe(quantity.element);
+  await quantity.setValue('2');
+  await type(INVESTMENT_TRANSACTION_CATEGORY.sell);
+  expect(field('.quantityLots').props('modelValue')).toBe(2);
+  expect(quantity.element.value).toBe('2');
+  await type(INVESTMENT_TRANSACTION_CATEGORY.dividend);
+  expect(wrapper.findAllComponents(PillTabs)).toHaveLength(0);
+  expect(field('.quantityLabel').props('modelValue')).toBe('');
+  expect(document.activeElement).toBe(quantity.element);
+
+  await type(INVESTMENT_TRANSACTION_CATEGORY.buy);
+  await tab('lots');
+  await quantity.setValue('5');
+  await wrapper.setProps({ securityId: security.value });
+  expect(wrapper.findAllComponents(PillTabs)).toHaveLength(0);
+  expect(field('.quantityLabel').props('modelValue')).toBe('');
+  expect(wrapper.get('input[placeholder="forms.investmentTransaction.quantityPlaceholder"]').element).toBe(
+    quantity.element,
+  );
+  expect(document.activeElement).toBe(quantity.element);
+  expect(mocks.rates).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
 });

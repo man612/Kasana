@@ -7,7 +7,7 @@ import InputField from '@/components/fields/input-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
-import { type PillTabItem, PillTabs } from '@/components/lib/ui/pill-tabs';
+import type { PillTabItem } from '@/components/lib/ui/pill-tabs';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import { useCreateInvestmentTransaction } from '@/composable/data-queries/investment-transactions';
 import { useFormValidation } from '@/composable/form-validator';
@@ -19,6 +19,7 @@ import { minValue, required, requiredIf } from '@vuelidate/validators';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import InvestmentTransactionQuantity from './investment-transaction-quantity.vue';
 import InvestmentTransactionFxControls from './investment-transaction-fx-controls.vue';
 import { useInvestmentTransactionPreview } from './investment-transaction-preview';
 import InvestmentSettlementPreview from './investment-transaction-settlement-preview.vue';
@@ -294,38 +295,23 @@ defineExpose({ isSubmitDisabled, isSubmitting: createTransactionMutation.isPendi
         @blur="touchField('form.security')"
       />
 
-      <PillTabs
-        full-width
-        v-if="showLotPicker"
-        v-model="quantityUnit"
-        :items="quantityUnits"
-        :aria-label="$t('forms.investmentTransaction.quantityLabel')"
-        @update:model-value="form.quantity = ''"
-      />
-      <InputField
-        v-model="form.quantity"
-        :label="
-          $t(
-            quantityInLots
-              ? 'forms.investmentTransaction.quantityLots'
-              : showLotPicker
-                ? 'forms.investmentTransaction.quantityShares'
-                : 'forms.investmentTransaction.quantityLabel',
-          )
+      <InvestmentTransactionQuantity
+        v-model:quantity="form.quantity"
+        :show-lot-picker="showLotPicker"
+        :quantity-in-lots="quantityInLots"
+        :quantity-unit="quantityUnit"
+        :quantity-units="quantityUnits"
+        :has-invalid-lots="hasInvalidLots"
+        :pending="createTransactionMutation.isPending.value"
+        :quantity-error="hasInvalidLots ? '' : getFieldErrorMessage('form.quantity')"
+        @change-unit="
+          (unit) => {
+            quantityUnit = unit;
+            form.quantity = '';
+          }
         "
-        type="number"
-        step="any"
-        :placeholder="$t('forms.investmentTransaction.quantityPlaceholder')"
-        :disabled="createTransactionMutation.isPending.value"
-        :error-message="
-          hasInvalidLots ? $t('forms.investmentTransaction.invalidLots') : getFieldErrorMessage('form.quantity')
-        "
-        @blur="touchField('form.quantity')"
+        @blur-quantity="touchField('form.quantity')"
       />
-
-      <p v-if="showLotPicker" class="text-muted-foreground -mt-3 text-xs">
-        {{ $t('forms.investmentTransaction.beiLotHelp') }}
-      </p>
 
       <div>
         <FormattedAmountField
