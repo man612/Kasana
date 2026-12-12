@@ -2,7 +2,6 @@
 import { config } from '@/common/config';
 import { getServiceLogoUrl } from '@/common/utils/logo-url';
 import { clampInitials, deriveInitials } from '@/common/utils/monogram-initials';
-import AsyncLogo from '@/components/common/async-logo.vue';
 import BrandLogo from '@/components/common/brand-logo.vue';
 import LogoIconFields from '@/components/common/logo-icon-fields.vue';
 import LogoColorPicker from '@/components/common/logo-color-picker.vue';
@@ -14,18 +13,18 @@ import {
 } from '@/components/common/logo-selection';
 import { Button } from '@/components/lib/ui/button';
 import { Label } from '@/components/lib/ui/label';
-import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/lib/ui/tabs';
 import {
   type BrandLogoSearchResult,
   LOGO_SEARCH_MIN_QUERY_LENGTH,
   useSearchBrandLogo,
 } from '@/composable/data-queries/brand-logos';
-import { cn } from '@/lib/utils';
-import { AlertCircleIcon, CheckIcon, SearchIcon } from '@lucide/vue';
+import { AlertCircleIcon, SearchIcon } from '@lucide/vue';
 import { useDebounce } from '@vueuse/core';
 import { computed, defineAsyncComponent, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import LogoBrandSearchResults from './logo-brand-search-results.vue';
 
 const LogoImageTab = defineAsyncComponent(() => import('./logo-image-tab.vue'));
 
@@ -122,22 +121,17 @@ const isSearching = computed(
   () => trimmedQuery.value.length >= LOGO_SEARCH_MIN_QUERY_LENGTH && (isTyping.value || isFetching.value),
 );
 
-// A bare domain query yields the synthetic row, so the "type more" hint only
-// applies to short, non-domain fragments.
-const showTypePrompt = computed(
-  () => !syntheticDomainResult.value && trimmedQuery.value.length < LOGO_SEARCH_MIN_QUERY_LENGTH,
-);
-// Skeleton only on first search; refetches keep existing rows visible to avoid flicker.
-const showSkeleton = computed(() => isSearching.value && !hasResults.value);
-// Checked before showNoResults so a failed query doesn't surface the "no brand matched" copy.
-const showError = computed(() => isError.value && !isSearching.value);
-const showNoResults = computed(
-  () => !isError.value && !isSearching.value && !showTypePrompt.value && !hasResults.value,
-);
+// A bare domain yields a synthetic row even when no API search is possible.
+const brandResultsStatus = computed(() => {
+  if (!syntheticDomainResult.value && trimmedQuery.value.length < LOGO_SEARCH_MIN_QUERY_LENGTH) return 'short';
+  // Only first-search skeletons; refreshing must not hide existing rows.
+  if (isSearching.value && !hasResults.value) return 'loading';
+  if (isError.value && !isSearching.value) return 'error';
+  if (!isSearching.value && !hasResults.value) return 'empty';
+  return 'results';
+});
 
-const SKELETON_ROW_COUNT = 4;
-
-function handlePick({ domain }: BrandLogoSearchResult) {
+function handlePick(domain: string) {
   emit('select', { kind: 'brand', domain });
 }
 
@@ -234,78 +228,13 @@ function applyIcon() {
           </div>
         </div>
 
-        <!-- Prompt: query still too short to search and not a domain. -->
-        <div
-          v-if="showTypePrompt"
-          class="text-muted-foreground flex flex-col items-center gap-1.5 px-4 py-6 text-center"
-        >
-          <SearchIcon class="size-5" />
-          <p class="text-sm">{{ $t('common.logo.searchHint') }}</p>
-        </div>
-
-        <!-- First-search skeletons. -->
-        <div v-else-if="showSkeleton" class="flex flex-col gap-1 p-1.5">
-          <div v-for="row in SKELETON_ROW_COUNT" :key="row" class="flex items-center gap-3 px-3 py-2">
-            <div class="bg-muted size-8 shrink-0 animate-pulse rounded-lg" />
-            <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-              <div class="bg-muted h-3 w-2/5 animate-pulse rounded" />
-              <div class="bg-muted h-2.5 w-3/5 animate-pulse rounded" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Error state: distinct from no-results so the user knows to retry, not rephrase. -->
-        <div
-          v-else-if="showError"
-          class="text-muted-foreground flex flex-col items-center gap-1.5 px-4 py-6 text-center"
-        >
-          <AlertCircleIcon class="text-destructive-text size-5" />
-          <p class="text-sm">{{ $t('common.logo.searchError') }}</p>
-        </div>
-
-        <!-- No brand matched the search – point at the letters fallback. -->
-        <div
-          v-else-if="showNoResults"
-          class="text-muted-foreground flex flex-col items-center gap-1.5 px-4 py-6 text-center"
-        >
-          <SearchIcon class="size-5" />
-          <p class="text-sm">{{ $t('common.logo.noResults') }}</p>
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            data-test="logo-no-results-letters"
-            @click="activeTab = 'letters'"
-          >
-            {{ $t('common.logo.noResultsLettersHint') }}
-          </Button>
-        </div>
-
-        <ScrollArea v-else class="max-h-72">
-          <div class="flex flex-col gap-1 p-1.5" role="listbox">
-            <Button
-              v-for="result in displayedResults"
-              :key="result.domain"
-              variant="ghost"
-              role="option"
-              :aria-selected="result.domain === selectedDomain"
-              :class="
-                cn(
-                  'h-auto w-full justify-start gap-3 rounded-md px-3 py-2 text-left',
-                  result.domain === selectedDomain && 'bg-primary/10 hover:bg-primary/15',
-                )
-              "
-              @click="handlePick(result)"
-            >
-              <AsyncLogo :url="result.logoUrl" :alt="result.name" class="size-8 shrink-0 rounded-lg" />
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-medium">{{ result.name }}</p>
-                <p class="text-muted-foreground truncate text-xs">{{ result.domain }}</p>
-              </div>
-              <CheckIcon v-if="result.domain === selectedDomain" class="text-primary-text size-4 shrink-0" />
-            </Button>
-          </div>
-        </ScrollArea>
+        <LogoBrandSearchResults
+          :status="brandResultsStatus"
+          :results="displayedResults"
+          :selected-domain="selectedDomain"
+          @pick="handlePick"
+          @use-letters="activeTab = 'letters'"
+        />
       </template>
     </TabsContent>
 
