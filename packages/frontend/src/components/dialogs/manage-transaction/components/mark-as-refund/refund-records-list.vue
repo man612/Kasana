@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { type RefundRole, loadRefundRecommendations, loadTransactions } from '@/api/transactions';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
-import DateField from '@/components/fields/date-field.vue';
 import InputField from '@/components/fields/input-field.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
@@ -13,7 +11,7 @@ import type { TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';
 import { refDebounced, useResizeObserver } from '@vueuse/core';
 import { endOfDay, isDate, startOfDay } from 'date-fns';
-import { isEqual, isNil, omitBy } from 'lodash-es';
+import { isNil, omitBy } from 'lodash-es';
 import { ListFilterIcon, SearchIcon, SparklesIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
@@ -21,6 +19,9 @@ import { getOppositeTxType } from '../../helpers';
 import { isDatedAfterPivotDay } from '../../utils/derive-refund-role';
 import RefundRecordOption from './refund-record-option.vue';
 import RefundRecordsResultState from './refund-records-result-state.vue';
+
+import { useRelatedRecordFilters } from '../../composables/use-related-record-filters';
+import RelatedRecordFiltersDialog from '../related-record-filters-dialog.vue';
 
 interface RecordListModalProps {
   /** Type of the rows to list: the opposite of the entry being linked. */
@@ -63,42 +64,23 @@ const roleFilters = computed(() => {
 const isRowSelectable = (tx: TransactionModel) =>
   !props.isRecordCreation || !isDatedAfterPivotDay({ rowTime: tx.time, currentTime: props.currentTime });
 
-const DEFAULT_FILTERS: {
-  start: Date | undefined;
-  end: Date | undefined;
-  amountGte: number | null;
-  amountLte: number | null;
-} = {
-  // TODO: by accounts
-  // TODO: by categories
-  start: undefined,
-  end: undefined,
-  amountGte: null,
-  amountLte: null,
-};
+const {
+  isFiltersDialogOpen,
+  filters,
+  appliedFilters,
+  isResetButtonDisabled,
+  isAnyFiltersApplied,
+  isFiltersOutOfSync,
+  resetFilters,
+  applyFilters,
+} = useRelatedRecordFilters();
 
-const isFiltersDialogOpen = ref(false);
-const filters = ref({ ...DEFAULT_FILTERS });
-const appliedFilters = ref({ ...DEFAULT_FILTERS });
-
+// Future added filters may include accounts or categories.
 const SEARCH_DEBOUNCE_MS = 350;
 const searchQuery = ref('');
 const debouncedSearchQuery = refDebounced(searchQuery, SEARCH_DEBOUNCE_MS);
 const noteSearch = computed(() => debouncedSearchQuery.value.trim() || undefined);
 const isSearchActive = computed(() => Boolean(noteSearch.value));
-
-const isResetButtonDisabled = computed(() => isEqual(filters.value, DEFAULT_FILTERS));
-const isAnyFiltersApplied = computed(() => !isEqual(appliedFilters.value, DEFAULT_FILTERS));
-const isFiltersOutOfSync = computed(() => !isEqual(filters.value, appliedFilters.value));
-const resetFilters = () => {
-  filters.value = { ...DEFAULT_FILTERS };
-  appliedFilters.value = { ...DEFAULT_FILTERS };
-  isFiltersDialogOpen.value = false;
-};
-const applyFilters = () => {
-  appliedFilters.value = { ...filters.value };
-  isFiltersDialogOpen.value = false;
-};
 
 // Check if we can fetch recommendations
 // Either: have transactionId (editing) OR have form data (creating)
@@ -280,7 +262,18 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll({
 
       <DesktopOnlyTooltip :content="$t('dialogs.manageTransaction.refundRecordsList.filtersLabel')">
         <span class="inline-flex">
-          <ResponsiveDialog v-model:open="isFiltersDialogOpen" dialog-content-class="max-w-[350px]">
+          <RelatedRecordFiltersDialog
+            v-model:open="isFiltersDialogOpen"
+            v-model:start="filters.start"
+            v-model:end="filters.end"
+            v-model:minimum="filters.amountGte"
+            v-model:maximum="filters.amountLte"
+            variant="refund"
+            :reset-disabled="isResetButtonDisabled"
+            :has-draft-changes="isFiltersOutOfSync"
+            @reset="resetFilters"
+            @apply="applyFilters"
+          >
             <template #trigger>
               <Button
                 variant="ghost"
@@ -296,56 +289,7 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll({
                 </div>
               </Button>
             </template>
-
-            <template #title>{{ $t('dialogs.manageTransaction.refundRecordsList.filtersDialogTitle') }}</template>
-
-            <div class="grid gap-4">
-              <DateField
-                v-model="filters.start"
-                :calendar-options="{
-                  maxDate: filters.end,
-                }"
-                :label="$t('dialogs.manageTransaction.refundRecordsList.fromDateLabel')"
-              />
-              <DateField
-                v-model="filters.end"
-                :calendar-options="{
-                  minDate: filters.start,
-                }"
-                :label="$t('dialogs.manageTransaction.refundRecordsList.toDateLabel')"
-              />
-
-              <div class="flex gap-2">
-                <InputField
-                  v-model="filters.amountGte"
-                  :label="$t('dialogs.manageTransaction.refundRecordsList.amountFromLabel')"
-                  :placeholder="$t('dialogs.manageTransaction.refundRecordsList.amountFromPlaceholder')"
-                />
-                <InputField
-                  v-model="filters.amountLte"
-                  :label="$t('dialogs.manageTransaction.refundRecordsList.amountToLabel')"
-                  :placeholder="$t('dialogs.manageTransaction.refundRecordsList.amountToPlaceholder')"
-                />
-              </div>
-
-              <div class="flex gap-2">
-                <Button
-                  variant="secondary"
-                  :disabled="isResetButtonDisabled"
-                  class="w-full shrink"
-                  @click="resetFilters"
-                >
-                  {{ $t('dialogs.manageTransaction.refundRecordsList.resetButton') }}
-                </Button>
-
-                <template v-if="isFiltersOutOfSync">
-                  <Button variant="default" class="w-full shrink" @click="applyFilters">
-                    {{ $t('dialogs.manageTransaction.refundRecordsList.applyButton') }}
-                  </Button>
-                </template>
-              </div>
-            </div>
-          </ResponsiveDialog>
+          </RelatedRecordFiltersDialog>
         </span>
       </DesktopOnlyTooltip>
     </div>
