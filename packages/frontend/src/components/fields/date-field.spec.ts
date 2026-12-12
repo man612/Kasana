@@ -32,6 +32,7 @@ const mountField = (
     calendarOptions?: { minDate?: Date; maxDate?: Date };
     hideInputTime?: boolean;
     showWeekday?: boolean;
+    clearable?: boolean;
   },
   attachTo?: HTMLElement,
 ) =>
@@ -229,6 +230,47 @@ const getInput = (field: { element: unknown }) => {
 describe('DateField local-day boundaries and picker fallback', () => {
   const original = new Date(2026, 10, 12, 20, 59, 35, 549);
   const bounds = { minDate: new Date(2026, 10, 11, 23, 50), maxDate: new Date(2026, 10, 13, 0, 5) };
+
+  it('separates partial direct drafts, authoritative hydration and the empty-date time base', async () => {
+    const now = new Date(2026, 10, 12, 22, 30, 19, 818);
+    vi.setSystemTime(now);
+    const wrapper = mountField({ modelValue: original, clearable: true, showWeekday: true });
+    try {
+      const date = () => wrapper.get('[data-testid="date-field-numeric-input"]');
+      const time = () => wrapper.get('[data-testid="date-field-time-input"]');
+      await date().setValue('31/02/');
+      expect(getInput(date()).value).toBe('31/02/');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      await date().trigger('blur');
+      expect(getInput(date()).value).toBe('12/11/2026');
+      await date().setValue('31/02/2026');
+      await date().trigger('keydown', { key: 'Enter' });
+      expect(getInput(date()).value).toBe('12/11/2026');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+
+      await time().setValue('2x');
+      expect(getInput(time()).value).toBe('2');
+      const restored = new Date(2024, 1, 29, 9, 51, 45, 371);
+      await wrapper.setProps({ modelValue: restored });
+      expect(getInput(date()).value).toBe('29/02/2024');
+      expect(getInput(time()).value).toBe('09:51');
+      await time().trigger('blur');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+
+      await wrapper.setProps({ modelValue: undefined });
+      expect(getInput(date()).value).toBe('');
+      expect(getInput(time()).value).toBe('');
+      await date().trigger('blur');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      await time().setValue('0846');
+      expect(getInput(time()).value).toBe('08:46');
+      await time().trigger('keydown', { key: 'Enter' });
+      expect(wrapper.emitted('update:modelValue')).toEqual([[new Date(2026, 10, 12, 8, 46, 0, 0)]]);
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
 
   it('accepts both local-day bounds despite the min/max clock and preserves exact direct-edit seconds/millis', async () => {
     const wrapper = mountField({ modelValue: original, calendarOptions: bounds, showWeekday: true });
