@@ -255,7 +255,7 @@ function fixture({ sourceCode = 'IDR', edit = false, anchor = '2026-04-01', hasC
   };
   const amount = () => wrapper.get('input[aria-label="dialogs.loanPayment.amountLabel"]');
   const targetAmount = () => wrapper.get('input[aria-label="dialogs.loanPayment.targetAmountLabel"]');
-  const fill = () => wrapper.get('button[aria-label="dialogs.loanPayment.fillRecordedOutstanding"]');
+  const fill = () => wrapper.get<HTMLButtonElement>('button[aria-label="dialogs.loanPayment.fillRecordedOutstanding"]');
   const setDate = async (value: Date) => {
     wrapper.getComponent({ name: 'SyntheticDate' }).vm.$emit('update:modelValue', value);
     await nextTick();
@@ -370,4 +370,47 @@ describe('Loan Payment form advisory and submit boundaries', () => {
       linkedTransaction: null,
     });
   });
+});
+
+it('keeps the partial draft and amount control identity while a payment is pending without starting another write', async () => {
+  const s = fixture();
+  await s.setDate(new Date('2026-04-02T00:15:00Z'));
+  const amount = s.amount().element;
+  const fill = s.fill().element;
+  expect(fill.getAttribute('type')).toBe('button');
+  await s.amount().setValue('3.75');
+  expect(s.wrapper.find('[role="status"]').exists()).toBe(false);
+  expect(s.wrapper.text()).not.toContain('Overdraw Synthetic source');
+  expect(mocks.submit).not.toHaveBeenCalled();
+
+  await s.button('dialogs.loanPayment.recordButton').trigger('click');
+  expect(mocks.submit).toHaveBeenCalledOnce();
+  expect(mocks.submit.mock.calls[0]?.[0]).toMatchObject({
+    form: { amount: 3.75, targetAmount: 3.75, account: { id: sourceId }, toAccount: { id: loanAccountId } },
+  });
+
+  s.pending.value = true;
+  await nextTick();
+  expect(s.amount().element).toBe(amount);
+  expect(s.fill().element).toBe(fill);
+  expect(amount).toHaveProperty('value', '3.75');
+  expect(amount).toHaveProperty('disabled', true);
+  expect(fill).toHaveProperty('disabled', true);
+  const loading = s.button('dialogs.manageTransaction.form.loadingButton');
+  expect(loading.element).toHaveProperty('disabled', true);
+  loading.element.click();
+  fill.click();
+  expect(mocks.submit).toHaveBeenCalledOnce();
+  expect(s.wrapper.find('[role="status"]').exists()).toBe(false);
+
+  s.pending.value = false;
+  await nextTick();
+  expect(s.amount().element).toBe(amount);
+  expect(amount).toHaveProperty('value', '3.75');
+  expect(amount).toHaveProperty('disabled', false);
+  expect(s.button('dialogs.loanPayment.recordButton').element).toBe(loading.element);
+  expect(mocks.submit).toHaveBeenCalledOnce();
+  await s.amount().setValue('4.00');
+  expect(s.amount().element).toHaveProperty('value', '4');
+  expect(mocks.submit).toHaveBeenCalledOnce();
 });

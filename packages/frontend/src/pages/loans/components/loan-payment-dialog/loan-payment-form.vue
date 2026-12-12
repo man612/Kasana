@@ -33,6 +33,7 @@ import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import LoanPaymentSourceAmount from './loan-payment-source-amount.vue';
 import SourceAccountInfoPopover from './source-account-info-popover.vue';
 import { useLoanPaymentAdvisories } from './use-loan-payment-advisories';
 
@@ -336,44 +337,18 @@ const unlinkPayment = () => {
         {{ $t('dialogs.loanPayment.syncedAccountHint') }} <SourceAccountInfoPopover />
       </Callout>
 
-      <FormRow>
-        <FormattedAmountField
-          v-model="form.amount"
-          :currency-code="form.account?.currencyCode"
-          :label="$t('dialogs.loanPayment.amountLabel')"
-          :placeholder="$t('dialogs.loanPayment.amountPlaceholder')"
-          :disabled="isLoading"
-          :error-message="amountErrorMessage"
-          @blur="onAmountBlur"
-        >
-          <template #field-right>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              :disabled="!canFillRecordedOutstanding"
-              :aria-label="$t('dialogs.loanPayment.fillRecordedOutstanding')"
-              class="h-11 shrink-0 px-2.5 motion-safe:active:scale-[0.98] md:h-9"
-              @click="fillRecordedOutstanding"
-            >
-              <span class="sm:hidden">{{ $t('dialogs.loanPayment.fillOutstandingShort') }}</span>
-              <span class="max-sm:hidden">{{ $t('dialogs.loanPayment.fillRecordedOutstanding') }}</span>
-            </Button>
-          </template>
-        </FormattedAmountField>
-        <p v-if="!canFillRecordedOutstanding && isCurrenciesDifferent" class="text-muted-foreground text-xs">
-          {{ $t('dialogs.loanPayment.fillRequiresSameCurrency') }}
-        </p>
-      </FormRow>
-      <Transition name="lajur-info-reveal">
-        <p v-if="showOutstandingNote" class="text-muted-foreground text-xs leading-relaxed" role="status">
-          {{ $t('dialogs.loanPayment.fillOutstandingNotice') }}
-        </p>
-      </Transition>
-
-      <p v-if="wouldOverdrawSource" class="text-warning-text -mt-1 px-1 text-xs">
-        {{ $t('dialogs.loanPayment.overdrawWarning', { account: form.account?.name ?? '' }) }}
-      </p>
+      <LoanPaymentSourceAmount
+        v-model:amount="form.amount"
+        :currency-code="form.account?.currencyCode"
+        :disabled="isLoading"
+        :error-message="amountErrorMessage"
+        :can-fill-recorded-outstanding="canFillRecordedOutstanding"
+        :show-same-currency-hint="!canFillRecordedOutstanding && isCurrenciesDifferent"
+        :show-outstanding-note="showOutstandingNote"
+        :overdraw-account-name="wouldOverdrawSource ? (form.account?.name ?? '') : null"
+        @blur="onAmountBlur"
+        @fill-recorded-outstanding="fillRecordedOutstanding"
+      />
 
       <FormRow v-if="isCurrenciesDifferent">
         <FormattedAmountField
