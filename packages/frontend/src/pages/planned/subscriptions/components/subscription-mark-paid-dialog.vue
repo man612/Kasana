@@ -9,9 +9,6 @@ import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { getAccountDisplayLabel } from '@/common/utils/account-display';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { isConnectedAccount } from '@/components/dialogs/manage-transaction/helpers';
-import AccountSelectField from '@/components/fields/account-select-field.vue';
-import DateField from '@/components/fields/date-field.vue';
-import InputField from '@/components/fields/input-field.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Label } from '@/components/lib/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/lib/ui/radio-group';
@@ -32,6 +29,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
+import SubscriptionBookingFields from './subscription-booking-fields.vue';
 import SubscriptionExistingPaymentOptions from './subscription-existing-payment-options.vue';
 import { useSubscriptionPaymentPreview } from './use-subscription-payment-preview';
 
@@ -365,51 +363,19 @@ defineExpose({ triggerPay, isPending });
       />
 
       <!-- Booking a real transaction: capture account (when not yet linked), amount, date. -->
-      <template v-if="isBooking">
-        <AccountSelectField
-          v-if="!hasAccount"
-          :model-value="selectedAccount"
-          :accounts="txTargetableSourceAccountsActiveFirst"
-          :label="$t('dialogs.subscriptionMarkPaid.accountLabel')"
-          :placeholder="$t('dialogs.subscriptionMarkPaid.accountPlaceholder')"
-          @update:model-value="(account: AccountModel | null) => (selectedAccountId = account?.id ?? null)"
-        />
-
-        <InputField
-          v-model="amount"
-          type="number"
-          step="0.01"
-          min="0.01"
-          only-positive
-          :label="$t('dialogs.subscriptionMarkPaid.amountLabel')"
-          :placeholder="$t('dialogs.subscriptionMarkPaid.amountPlaceholder')"
-        >
-          <template v-if="dialogAmountCurrency" #iconTrailing>
-            <span>{{ dialogAmountCurrency }}</span>
-          </template>
-        </InputField>
-
-        <p v-if="estimate?.isCrossCurrency && estimate.expectedAmount != null" class="text-muted-foreground text-xs">
-          {{
-            $t('dialogs.subscriptionMarkPaid.crossCurrencyEstimate', {
-              sourceAmount: estimate.expectedAmount,
-              sourceCurrency: estimate.subscriptionCurrencyCode,
-              accountCurrency: estimate.accountCurrencyCode,
-            })
-          }}
-        </p>
-
-        <DateField
-          v-model="paidDate"
-          :label="$t('dialogs.subscriptionMarkPaid.dateLabel')"
-          :calendar-options="{ maxDate: today }"
-        />
-
-        <div v-if="accountLabel" class="bg-muted/40 rounded-md px-3 py-2 text-sm">
-          <p class="text-muted-foreground text-xs">{{ $t('dialogs.subscriptionMarkPaid.accountLabel') }}</p>
-          <p class="font-medium">{{ accountLabel }}</p>
-        </div>
-      </template>
+      <SubscriptionBookingFields
+        v-if="isBooking"
+        v-model:amount="amount"
+        v-model:paid-date="paidDate"
+        :show-account-picker="!hasAccount"
+        :selected-account="selectedAccount"
+        :accounts="txTargetableSourceAccountsActiveFirst"
+        :amount-currency="dialogAmountCurrency"
+        :estimate="estimate"
+        :max-date="today"
+        :account-label="accountLabel"
+        @select-account="(account: AccountModel | null) => (selectedAccountId = account?.id ?? null)"
+      />
     </div>
 
     <template #footer>

@@ -1,5 +1,6 @@
 import type { LinkedPaymentCandidate, SubscriptionPayPreview } from '@/api/subscriptions';
 import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
+import AccountSelectField from '@/components/fields/account-select-field.vue';
 import {
   ACCOUNT_CATEGORIES,
   ACCOUNT_STATUSES,
@@ -264,4 +265,57 @@ describe('subscription mark-paid dialog: linked candidate intent remains read-on
       { id: sub.id, periodId, createTransaction: true, amount: 203450.25, time: paidTime },
     ]);
   });
+});
+
+it('keeps account-less booking fields provisional and forwards only the chosen account on confirm', async () => {
+  const { wrapper, action } = fixture();
+  const unbound = { ...sub, accountId: null };
+  mocks.preview.mockResolvedValueOnce({
+    ...expectedPreview,
+    linkedPayments: [],
+    isCrossCurrency: false,
+    accountCurrencyCode: null,
+    convertedAmount: null,
+  });
+  await wrapper.vm.triggerPay({ subscription: unbound, periodId });
+  await flushPromises();
+  expect(wrapper.find('input[type="number"]').exists()).toBe(false);
+  expect(mocks.pay).not.toHaveBeenCalled();
+
+  const modes = wrapper.findAll('[role="radio"]');
+  expect(modes).toHaveLength(2);
+  await modes[1]!.trigger('click');
+  const picker = wrapper.getComponent(AccountSelectField);
+  const amount = wrapper.get<HTMLInputElement>('input[type="number"]');
+  const confirm = action('dialogs.subscriptionMarkPaid.confirm');
+  expect(picker.props('accounts')).toEqual([account]);
+  expect(picker.props('modelValue')).toBeNull();
+  expect(amount.element.value).toBe('12.4');
+  expect(wrapper.text()).toContain('USD');
+  expect(confirm.attributes('disabled')).toBeDefined();
+
+  picker.vm.$emit('update:modelValue', account);
+  await flushPromises();
+  expect(picker.props('modelValue')).toEqual(account);
+  expect(wrapper.text()).toContain('IDR');
+  await amount.setValue('12345.67');
+  const paidTime = new Date('2026-11-28T09:01:00.000Z');
+  wrapper.findComponent({ name: 'SyntheticDateField' }).vm.$emit('update:modelValue', paidTime);
+  await flushPromises();
+  picker.vm.$emit('update:modelValue', null);
+  await flushPromises();
+  expect(wrapper.text()).toContain('USD');
+  expect(confirm.attributes('disabled')).toBeDefined();
+  expect(mocks.pay).not.toHaveBeenCalled();
+
+  picker.vm.$emit('update:modelValue', account);
+  await flushPromises();
+  expect(amount.element.value).toBe('12345.67');
+  expect(confirm.attributes('disabled')).toBeUndefined();
+  expect(mocks.pay).not.toHaveBeenCalled();
+  await confirm.trigger('click');
+  await flushPromises();
+  expect(mocks.pay.mock.calls.map(([payload]) => payload)).toEqual([
+    { id: unbound.id, periodId, createTransaction: true, accountId: account.id, amount: 12345.67, time: paidTime },
+  ]);
 });
