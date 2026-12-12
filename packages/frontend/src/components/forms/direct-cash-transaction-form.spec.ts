@@ -150,6 +150,7 @@ const mountForm = () => {
               forms: {
                 directCashTransaction: {
                   linkedTransactionLabel: 'Linked account',
+                  linkExistingTransaction: 'Link existing transaction',
                   confirmDialog: {
                     title: 'Transfer preview',
                     description: '{action}: {amount} from {from} to {to}',
@@ -406,5 +407,63 @@ describe('direct cash transaction confirmation ownership', () => {
     expect(wrapper.emitted('success')).toHaveLength(1);
     expect(field.props('modelValue')).toBeNull();
     expect(mocks.refetch).not.toHaveBeenCalled();
+  });
+
+  it('preserves the manual transfer draft until close, swaps only the visible row, and restores the same controls on clear', async () => {
+    const wrapper = mountForm();
+    await setTransfer(wrapper);
+    const form = wrapper.get('form');
+    const picker = wrapper.getComponent(PickTransactionDialog);
+    const opener = () =>
+      form.findAll<HTMLButtonElement>('button').find((b) => b.text() === 'Link existing transaction')!;
+    expect(opener().element.type).toBe('button');
+    expect(picker.props('open')).toBe(false);
+
+    const manualField = wrapper.getComponent(FormattedAmountField);
+    expect(manualField.props('disabled')).toBe(true);
+    wrapper.getComponent(AccountSelectField).vm.$emit('update:modelValue', bank);
+    await nextTick();
+    expect(manualField.props('disabled')).toBe(false);
+    expect(manualField.props('currencyCode')).toBe('EUR');
+    manualField.vm.$emit('update:modelValue', 15.25);
+    await nextTick();
+    expect(manualField.props('modelValue')).toBe(15.25);
+
+    const originalOpener = opener().element;
+    originalOpener.focus();
+    await opener().trigger('click');
+    expect(picker.props('open')).toBe(true);
+    expect(document.activeElement).toBe(originalOpener);
+    expect(wrapper.find('.lajur-flow-row .lajur-flow-row').exists()).toBe(false);
+    expect(form.findAll('.lajur-flow-row')).toHaveLength(1);
+
+    const tx = linkedExample('deposit');
+    picker.vm.$emit('select', tx);
+    picker.vm.$emit('update:open', false);
+    await nextTick();
+    expect(picker.props('open')).toBe(false);
+    expect(opener().element).toBe(originalOpener);
+    expect(manualField.props('modelValue')).toBe(15.25);
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(false);
+    noMutations();
+
+    picker.vm.$emit('closed');
+    await nextTick();
+    expect(originalOpener.isConnected).toBe(false);
+    expect(form.findAll('.lajur-flow-row')).toHaveLength(1);
+    expect(wrapper.getComponent({ name: 'TransactionRecord' }).props('tx')).toEqual(tx);
+    expect(wrapper.getComponent(Checkbox).props('modelValue')).toBe(false);
+    const clear = form.get<HTMLButtonElement>('.lajur-flow-row button');
+    expect(clear.element.type).toBe('button');
+    await clear.trigger('click');
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(false);
+    const restored = wrapper.getComponent(FormattedAmountField);
+    expect(restored.props('modelValue')).toBe(15.25);
+    expect(restored.props('currencyCode')).toBe('EUR');
+    noMutations();
+
+    await wrapper.setProps({ disabled: true });
+    expect(opener().element.disabled).toBe(true);
+    expect(restored.props('disabled')).toBe(true);
   });
 });
