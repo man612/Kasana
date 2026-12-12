@@ -1,3 +1,4 @@
+import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import { ApiErrorResponseError } from '@/js/errors';
 import { useStatementParserStore } from '@/stores/statement-parser';
 import {
@@ -26,6 +27,7 @@ const transport = vi.hoisted(() => ({
   sseOn: vi.fn(),
   sseUnsubscribe: vi.fn(),
   completed: vi.fn(),
+  analytics: vi.fn(),
 }));
 
 vi.mock('@/api/import-export', () => ({
@@ -41,7 +43,7 @@ vi.mock('@/composable/use-sse', () => ({
 }));
 vi.mock('@/stores/onboarding', () => ({ useOnboardingStore: () => ({ completeTask: transport.completed }) }));
 vi.mock('@/i18n', () => ({ i18n: { global: { t: (key: string) => key } } }));
-vi.mock('@/lib/posthog', () => ({ trackAnalyticsEvent: vi.fn() }));
+vi.mock('@/lib/posthog', () => ({ trackAnalyticsEvent: transport.analytics }));
 vi.mock('@/lib/sentry', () => ({ captureException: vi.fn() }));
 
 const estimate: StatementCostEstimate = {
@@ -84,7 +86,7 @@ const selectSyntheticStatement = async ({
   await store.proceedFromAccountSelection();
 };
 
-const ready = async () => {
+const mountStore = () => {
   const pinia = createPinia();
   const queryClient = new QueryClient();
   let store!: ReturnType<typeof useStatementParserStore>;
@@ -95,8 +97,13 @@ const ready = async () => {
     },
   });
   const wrapper = mount(Host, { global: { plugins: [pinia, [VueQueryPlugin, { queryClient }]] } });
-  await selectSyntheticStatement({ store, target: accountId, fileName: 'synthetic.txt' });
-  return { store, wrapper };
+  return { store, wrapper, queryClient };
+};
+
+const ready = async () => {
+  const host = mountStore();
+  await selectSyntheticStatement({ store: host.store, target: accountId, fileName: 'synthetic.txt' });
+  return host;
 };
 
 const terminal = ({ jobId, batchId }: { jobId: string; batchId: string }): StatementImportProgress => ({
@@ -124,6 +131,99 @@ beforeEach(() => {
 });
 
 describe('statement import request ownership at the real store and job tracker boundary', () => {
+  it('serializes file requests, retries only the eligible failure and refreshes allowance once per extraction batch', async () => {
+    const { store, wrapper, queryClient } = mountStore();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const estimateA = Promise.withResolvers<StatementCostEstimate>();
+    const extractA = Promise.withResolvers<StatementExtractionResult>();
+    const fakeFile = (name: string, value: string) => new File([value], name, { type: 'text/plain' });
+    const estimateBlocked = {
+      success: false,
+      textExtraction: {
+        success: false,
+        characterCount: 0,
+        pageCount: 1,
+        errorCode: 'PASSWORD_REQUIRED',
+      },
+      fileType: 'pdf',
+      suggestion: 'Synthetic password required',
+    };
+    transport.estimate
+      .mockReturnValueOnce(estimateA.promise)
+      .mockResolvedValueOnce(estimate)
+      .mockResolvedValueOnce(estimateBlocked);
+    transport.extract.mockReturnValueOnce(extractA.promise).mockResolvedValue(result);
+
+    try {
+      await store.setFiles({
+        files: [
+          fakeFile('first.txt', 'synthetic A'),
+          fakeFile('second.txt', 'synthetic B'),
+          fakeFile('third.txt', 'synthetic C'),
+        ],
+      });
+      const [a, b, c] = store.fileEntries;
+      if (!a || !b || !c) throw new Error('expected three independently selected statement fixtures');
+      store.setDocumentPassword({ id: a.id, password: 'synthetic-a' });
+      store.setDocumentPassword({ id: b.id, password: 'synthetic-b' });
+      const estimatePayload = [
+        { fileBase64: btoa('synthetic A'), password: 'synthetic-a' },
+        { fileBase64: btoa('synthetic B'), password: 'synthetic-b' },
+        { fileBase64: btoa('synthetic C'), password: undefined },
+      ];
+      const extractingPayload = estimatePayload.slice(0, 2).map((entry) => ({
+        ...entry,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }));
+      const estimating = store.estimateCosts();
+      await store.estimateCosts();
+      expect(transport.estimate).toHaveBeenCalledExactlyOnceWith(estimatePayload[0]);
+      expect(store.estimatingFileId).toBe(a.id);
+      estimateA.resolve(estimate);
+      await estimating;
+      expect(transport.estimate.mock.calls).toEqual(estimatePayload.map((p) => [p]));
+      expect(store.estimatingFileId).toBeNull();
+      expect(store.estimateFailures.map(({ id, estimateErrorCode }) => [id, estimateErrorCode])).toEqual([
+        [c.id, 'PASSWORD_REQUIRED'],
+      ]);
+      expect(invalidate).not.toHaveBeenCalled();
+
+      const extracting = store.extractAll();
+      await store.extractAll();
+      expect(transport.extract).toHaveBeenCalledExactlyOnceWith(extractingPayload[0]);
+      expect(store.extractingFileId).toBe(a.id);
+      extractA.reject(new Error('Synthetic extraction failure'));
+      await extracting;
+      expect(transport.extract.mock.calls).toEqual(extractingPayload.map((p) => [p]));
+      expect(store.extractingFileId).toBeNull();
+      expect(store.extractionFailures.map(({ id }) => id)).toEqual([a.id]);
+      expect(store.extractedEntries.map(({ id }) => id)).toEqual([b.id]);
+      expect(store.currentStepKey).toBe('upload');
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus });
+
+      store.clearFailures({ phase: 'extract' });
+      await store.extractAll();
+      expect(transport.extract.mock.calls).toEqual([...extractingPayload, extractingPayload[0]].map((p) => [p]));
+      expect(store.extractedEntries.map(({ id }) => id)).toEqual([a.id, b.id]);
+      expect(store.estimateFailures.map(({ id }) => id)).toEqual([c.id]);
+      expect(store.currentStepKey).toBe('upload');
+      expect(transport.analytics.mock.calls).toEqual([
+        [{ event: 'ai_feature_used', properties: { feature: 'statement_parser' } }],
+        [{ event: 'ai_feature_used', properties: { feature: 'statement_parser' } }],
+      ]);
+      expect(invalidate.mock.calls).toEqual([
+        [{ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }],
+        [{ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }],
+      ]);
+      expect(transport.enqueue).not.toHaveBeenCalled();
+    } finally {
+      estimateA.resolve(estimate);
+      extractA.resolve(result);
+      store.reset();
+      wrapper.unmount();
+    }
+  });
+
   it('sends one enqueue while pending or queued and accepts terminal progress only for its job ID', async () => {
     const { store, wrapper } = await ready();
     const ack = Promise.withResolvers<{ jobId: string }>();
