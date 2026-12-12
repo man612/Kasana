@@ -370,3 +370,40 @@ it('keeps the account-scoped part amount separate from the collapsed payment and
   expect(row.get('.text-amount').text()).toBe(formatUIAmount(-18.75, { currency: 'USD' }));
   expect(row.get('span[title]').text()).toBe('Synthetic payment note');
 });
+
+it('keeps the trailing summary in the same grid cell across row layouts and time visibility changes', async () => {
+  const tx = buildSystemExpenseTransaction({ amount: 12.25, currencyCode: 'USD', time: rowDate });
+  const { view } = setup({ tx, asButton: false });
+  const row = view.get('[data-transaction-row]');
+  const amount = row.get('.text-amount');
+  const cell = amount.element.parentElement;
+  const dateOnly = row.get('time');
+  expect(cell?.parentElement).toBe(row.element);
+  expect(cell?.classList.contains('col-start-3')).toBe(true);
+  expect(dateOnly.text()).toContain('12 Nov 2026');
+  expect(dateOnly.attributes('datetime')).toBeUndefined();
+  expect(dateOnly.find('.lajur-flow-row').exists()).toBe(false);
+
+  await view.setProps({ showTime: true, showDateWithTime: true });
+  const standard = row.get('time');
+  expect(standard.attributes('datetime')).toBe(rowDate.toISOString());
+  expect(standard.text()).toContain('12 Nov 2026');
+  const clock = standard.get('.lajur-flow-row > span').text();
+  expect(clock).not.toBe('');
+
+  await view.setProps({ compact: true, showDateWithTime: false });
+  const compact = row.get('time');
+  expect(compact.attributes('datetime')).toBe(rowDate.toISOString());
+  expect(compact.text()).toBe(clock);
+  expect(compact.get('.whitespace-nowrap').text()).toBe(clock);
+  expect(compact.find('.lajur-flow-row').exists()).toBe(false);
+  expect(row.get('.text-amount').element).toBe(amount.element);
+  expect(amount.text()).toBe(formatUIAmount(-12.25, { currency: 'USD' }));
+  expect(amount.classes()).toContain('text-app-expense-color');
+  await amount.trigger('click');
+  expect(view.emitted('record-click')).toBeUndefined();
+
+  await view.setProps({ hideDate: true });
+  expect(row.find('time').exists()).toBe(false);
+  expect(amount.element.parentElement).toBe(cell);
+});

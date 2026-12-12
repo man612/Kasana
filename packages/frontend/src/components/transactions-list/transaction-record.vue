@@ -219,34 +219,14 @@
         </div>
       </div>
     </div>
-    <div class="col-start-3 row-start-1 min-w-0 self-center">
-      <div
-        :class="[
-          'text-amount truncate text-right tabular-nums',
-          compact && 'text-sm',
-          isCashMovement && (ownLegIsIncome ? 'text-app-income-color' : 'text-app-expense-color'),
-        ]"
-        :title="rowAmount"
-      >
-        {{ rowAmount }}
-      </div>
-      <time
-        v-if="rowTimeLabel || rowDateLabel"
-        :datetime="rowTimeLabel ? new Date(transaction.time).toISOString() : undefined"
-        class="text-muted-foreground block text-right text-xs tabular-nums"
-        :class="compact && 'flex flex-wrap items-baseline justify-end gap-x-1'"
-      >
-        <span v-if="rowDateLabel" class="block">{{ rowDateLabel }}</span>
-        <Transition v-if="compact" name="lajur-info-reveal">
-          <span v-if="rowTimeLabel" class="whitespace-nowrap">{{ rowTimeLabel }}</span>
-        </Transition>
-        <Transition v-else name="lajur-flow-row">
-          <span v-if="rowTimeLabel" class="lajur-flow-row">
-            <span>{{ rowTimeLabel }}</span>
-          </span>
-        </Transition>
-      </time>
-    </div>
+    <TransactionRecordSummary
+      :amount="rowAmount"
+      :date-label="rowDateLabel"
+      :time-label="rowTimeLabel"
+      :date-time="rowTimeLabel ? new Date(transaction.time).toISOString() : undefined"
+      :compact="compact"
+      :tone="isCashMovement ? (ownLegIsIncome ? 'income' : 'expense') : null"
+    />
   </div>
 </template>
 
@@ -272,6 +252,7 @@ import RefundIndicator from './indicators/refund-indicator.vue';
 import SplitIndicator from './indicators/split-indicator.vue';
 import TagsIndicator, { type TagsIndicatorVariant } from '@/components/common/tags-indicator.vue';
 
+import TransactionRecordSummary from './transaction-record-summary.vue';
 import { useTransactionRecordPresentation } from './use-transaction-record-presentation';
 
 const { t } = useI18n();
