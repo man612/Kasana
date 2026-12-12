@@ -1,12 +1,13 @@
 import { getCashFlow } from '@/api/stats';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
+import FitAmount from '@/components/common/fit-amount.vue';
 import dashboardMessages from '@/i18n/locales/chunks/en/pages/dashboard.json';
 import { ROUTES_NAMES } from '@/routes/constants';
 import type { CashFlowPeriodData } from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { type DOMWrapper, mount } from '@vue/test-utils';
 import { endOfMonth } from 'date-fns';
-import { ref } from 'vue';
+import { type Ref, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 
 import CashFlowWidget from './index.vue';
@@ -33,9 +34,15 @@ vi.mock('@/composable/formatters', () => ({
     formatCompactBaseCurrency: ({ amount }: { amount: number }) => `IDR ${amount}`,
   }),
 }));
-vi.mock('@/composable/use-animated-number', () => ({
-  useAnimatedNumber: ({ value }: { value: unknown }) => ({ displayValue: value }),
-}));
+const animation = vi.hoisted(() => ({ offset: 0 }));
+vi.mock('@/composable/use-animated-number', async () => {
+  const { computed } = await import('vue');
+  return {
+    useAnimatedNumber: ({ value }: { value: Ref<number> }) => ({
+      displayValue: computed(() => value.value + animation.offset),
+    }),
+  };
+});
 
 const periods: CashFlowPeriodData[] = [
   [100, 50],
@@ -55,6 +62,7 @@ const month = { from: new Date(2026, 5, 1), to: endOfMonth(new Date(2026, 5, 1))
 const custom = { from: new Date(2026, 5, 10), to: new Date(2026, 5, 12) };
 
 beforeEach(() => {
+  animation.offset = 0;
   vi.setSystemTime(new Date(2026, 5, 20, 13));
   vi.mocked(getCashFlow)
     .mockReset()
@@ -215,4 +223,80 @@ describe('dashboard cash-flow trend owner', () => {
       f.cleanup();
     }
   });
+});
+
+describe('dashboard cash-flow grouped summary', () => {
+  const displayPeriods = ({ income, expenses }: { income: number; expenses: number }) => {
+    vi.mocked(getCashFlow).mockResolvedValue({
+      periods: [
+        ...periods.slice(0, -2),
+        { ...periods[4]!, income: 80, expenses: 60, netFlow: 20 },
+        { ...periods[5]!, income, expenses, netFlow: income - expenses },
+      ],
+      totals: { income: 0, expenses: 0, netFlow: 0, savingsRate: 0 },
+    });
+  };
+
+  it('keeps animated amounts separate from authoritative sign, widths and responsive amount targets', async () => {
+    animation.offset = 7;
+    displayPeriods({ income: 10, expenses: 30 });
+    const f = render();
+    try {
+      await vi.waitFor(() => expect(f.wrapper.text()).toContain('-200%'));
+      expect(f.wrapper.get('p.text-2xl').text()).toBe('IDR -13');
+      expect(f.wrapper.get('p.text-2xl').classes()).toContain('text-app-expense-color');
+      expect(f.wrapper.get('.text-destructive-text').text()).toBe('-200%');
+      expect(f.wrapper.get('.text-destructive-text svg').classes()).toContain('lucide-arrow-down-right');
+      expect(f.wrapper.text()).toContain('June 2026');
+      const flow = f.wrapper.get('.h-3.rounded-full');
+      expect(flow.get<HTMLDivElement>('.bg-app-income-color').element.style.width).toBe('25%');
+      expect(flow.get<HTMLDivElement>('.bg-app-expense-color').element.style.width).toBe('75%');
+      expect(
+        f.wrapper
+          .findAllComponents(FitAmount)
+          .map((component) => [component.props('value'), component.props('target')]),
+      ).toEqual([
+        [17, 10],
+        [37, 30],
+      ]);
+      expect(f.wrapper.get('.grid-cols-3').text()).toContain('-200%');
+      expect(getCashFlow).toHaveBeenCalledTimes(1);
+      expect(f.save).not.toHaveBeenCalled();
+    } finally {
+      f.cleanup();
+    }
+  });
+
+  it.each([
+    { income: 15, expenses: -5, net: '+IDR 20', badge: '0%', widths: ['75%', '25%'] },
+    { income: 25, expenses: 25, net: '+IDR 0', badge: '-100%', widths: ['50%', '50%'] },
+    { income: 0, expenses: 0, net: '+IDR 0', badge: 'N/A', widths: [] },
+  ])(
+    'keeps the exact display for income $income and expenses $expenses',
+    async ({ income, expenses, net, badge, widths }) => {
+      displayPeriods({ income, expenses });
+      const f = render();
+      try {
+        await vi.waitFor(() => expect(f.wrapper.text()).toContain('vs previous'));
+        expect(f.wrapper.get('p.text-2xl').text()).toBe(net);
+        expect(f.wrapper.get('p.text-2xl').classes()).toContain('text-app-income-color');
+        const comparison = f.wrapper.get('.flex.flex-col.items-end').get('span');
+        expect(comparison.text()).toBe(badge);
+        if (badge === '0%' || badge === 'N/A') {
+          expect(comparison.classes()).toContain('bg-muted');
+          expect(comparison.find('svg').exists()).toBe(false);
+        }
+        expect(
+          f.wrapper
+            .get('.h-3.rounded-full')
+            .findAll<HTMLDivElement>('div[style]')
+            .map(({ element }) => element.style.width),
+        ).toEqual(widths);
+        expect(getCashFlow).toHaveBeenCalledTimes(1);
+        expect(f.save).not.toHaveBeenCalled();
+      } finally {
+        f.cleanup();
+      }
+    },
+  );
 });
