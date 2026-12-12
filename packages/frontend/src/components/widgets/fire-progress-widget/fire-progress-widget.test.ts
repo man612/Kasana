@@ -329,3 +329,53 @@ it('preserves feature gate short-circuit and settings retry order before showing
   expect(view.text()).toContain('Setup FIRE');
   expect(view.find('ol').exists()).toBe(false);
 });
+
+it('preserves the loading branch grid, decoration and link/focus behavior across numbers/ring and width changes', async () => {
+  const { view, config } = setup({ style: 'numbers', cols: 1 });
+  const loading = () => view.get('[aria-busy="true"]');
+
+  settingsLoading.value = true;
+  await nextTick();
+  expect(view.findAll('[aria-busy="true"]')).toHaveLength(1);
+  expect(loading().classes()).toEqual(['flex', 'h-full', 'animate-pulse', 'flex-col', 'justify-center', 'gap-4']);
+  expect(loading().element.children).toHaveLength(1);
+  expect(loading().get('.size-2\\.5').element.parentElement?.parentElement?.children).toHaveLength(5);
+  expect(loading().find('.h-30').exists()).toBe(false);
+  expect(view.findAll('a')).toHaveLength(0);
+
+  config.value.colSpan = 2;
+  await nextTick();
+  expect(loading().classes()).toContain('@2xl:grid');
+  expect(loading().element.children).toHaveLength(2);
+  expect(loading().get('.h-30').classes()).toContain('@2xl:self-stretch');
+  expect(loading().get('.\\@2xl\\:hidden').element.parentElement?.children).toHaveLength(3);
+  expect(loading().get('.\\@2xl\\:flex').element.children).toHaveLength(3);
+
+  config.value.config = { style: 'ring' };
+  await nextTick();
+  expect(loading().classes()).toContain('@3xl:grid');
+  expect(loading().classes()).not.toContain('@2xl:grid');
+  expect(loading().element.children).toHaveLength(3);
+  expect(loading().get('.size-26').classes()).toContain('@3xl:size-44');
+  expect(loading().get('.\\@sm\\:hidden').element.children).toHaveLength(3);
+  expect(loading().get('.\\@3xl\\:hidden').element.children).toHaveLength(5);
+  expect(loading().get('.\\@3xl\\:flex').element.children).toHaveLength(5);
+  expect(view.findAll('a')).toHaveLength(0);
+
+  config.value.colSpan = 1;
+  await nextTick();
+  expect(loading().classes()).not.toContain('@3xl:grid');
+  expect(loading().element.children).toHaveLength(2);
+  expect(loading().find('.\\@3xl\\:hidden').exists()).toBe(false);
+
+  settingsLoading.value = false;
+  await nextTick();
+  expect(view.find('[aria-busy="true"]').exists()).toBe(false);
+  const planLink = view.get<HTMLAnchorElement>('a[aria-label="Open FIRE plan"]');
+  expect(planLink.attributes('data-route')).toBe(ROUTES_NAMES.analyticsFire);
+  planLink.element.focus();
+  expect(document.activeElement).toBe(planLink.element);
+  expect(refetchSettings).not.toHaveBeenCalled();
+  expect(refetchReturns).not.toHaveBeenCalled();
+  expect(refetchPlan).not.toHaveBeenCalled();
+});
