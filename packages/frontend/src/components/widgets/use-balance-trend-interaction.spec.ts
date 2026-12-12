@@ -24,10 +24,7 @@ function setup() {
   const render = vi.fn();
   const hide = vi.fn();
   const state = scope.run(() => useBalanceTrendInteraction({ hidePoint: hide, render }))!;
-  hide.mockImplementation(() => {
-    state.stopTooltipTimer();
-    state.cancelHover();
-  });
+  hide.mockImplementation(state.resetPointInspection);
   const tick = () => {
     const callbacks = [...frames.values()];
     frames.clear();
@@ -75,9 +72,8 @@ describe('mini balance trend keyboard navigation', () => {
     const s = setup();
     const inspect = vi.fn();
     expect(s.queuePointInspection({ event: pointer(), inspect })).toBe(true);
-    s.finishTooltipPointer(pointer());
-    s.stopTooltipTimer();
-    s.cancelHover();
+    s.miniInspection.finishPointer(pointer());
+    s.miniInspection.beginKeyboard();
     expect(s.queuePointInspection({ event: pointer({ buttons: 0 }), inspect })).toBe(false);
     expect(s.queuePointInspection({ event: pointer({ isPrimary: false }), inspect })).toBe(false);
     s.tick();
@@ -131,7 +127,7 @@ describe('balance trend interaction lifecycle', () => {
 
   it('keeps the 320ms touch linger, does not extend it on leave, and preserves table selection on mouse leave', () => {
     const s = setup();
-    s.finishTooltipPointer(pointer());
+    s.miniInspection.finishPointer(pointer());
     vi.advanceTimersByTime(200);
     s.leaveChart(pointer());
     vi.advanceTimersByTime(119);

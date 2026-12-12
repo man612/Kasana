@@ -539,15 +539,20 @@ const resetChartWindow = () => {
   chartWindowStart.value = null;
 };
 
-let miniKeyboardInspection = false;
 let pointSelectedFromTable = false;
 let clearChartHover = () => {};
 let showChartHover: ((point: ChartPoint) => DOMPoint | null) | undefined;
 
 const {
-  stopTooltipTimer,
+  resetPointInspection,
+  miniInspection: {
+    beginKeyboard: beginMiniKeyboardInspection,
+    queuePointer: queueMiniPointerInspection,
+    finishPointer: finishMiniPointer,
+    cancelPointer: cancelMiniPointer,
+    leave: leaveMini,
+  },
   cancelHover,
-  finishTooltipPointer,
   leaveChart,
   rememberChartPointer,
   finishChartPointer,
@@ -558,9 +563,7 @@ const {
 } = useBalanceTrendInteraction({ hidePoint, render: () => renderChart() });
 
 function hidePoint({ preserveSelection = false }: { preserveSelection?: boolean } = {}) {
-  stopTooltipTimer();
-  cancelHover();
-  miniKeyboardInspection = false;
+  resetPointInspection();
   tooltip.visible = false;
   if (preserveSelection && pointSelectedFromTable) return;
   pointSelectedFromTable = false;
@@ -586,9 +589,7 @@ const inspectMiniWithKeyboard = ({ host, index }: { host: SVGSVGElement; index: 
   const matrix = host.getScreenCTM();
   if (!point || !trend || !matrix || showDetails.value) return;
   // Keyboard input supersedes any queued pointer frame or touch linger.
-  stopTooltipTimer();
-  cancelHover();
-  miniKeyboardInspection = true;
+  beginMiniKeyboardInspection();
   const anchor = new DOMPoint(trend.x(point.date), trend.y(point.value)).matrixTransform(matrix);
   inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
 };
@@ -621,20 +622,10 @@ const handleMiniKey = (event: KeyboardEvent) => {
   inspectMiniWithKeyboard({ host, index });
 };
 
-const finishMiniPointer = (event: PointerEvent) => {
-  if (!miniKeyboardInspection) finishTooltipPointer(event);
-};
-const cancelMiniPointer = () => {
-  if (!miniKeyboardInspection) hidePoint();
-};
-const leaveMini = (event: PointerEvent) => {
-  if (!miniKeyboardInspection) leaveChart(event);
-};
-
 const inspectMini = (event: PointerEvent) => {
   const host = event.currentTarget;
   if (!(host instanceof SVGSVGElement)) return;
-  const queued = queuePointInspection({
+  queueMiniPointerInspection({
     event,
     inspect: () => {
       const trend = miniTrend.value;
@@ -648,7 +639,6 @@ const inspectMini = (event: PointerEvent) => {
       inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
     },
   });
-  if (queued) miniKeyboardInspection = false;
 };
 
 const selectTablePoint = ({ point }: { point: ChartPoint }) => {

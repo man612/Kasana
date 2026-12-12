@@ -3,6 +3,8 @@ import { onScopeDispose } from 'vue';
 const SPIKE_TAP_MOVE_LIMIT = 10;
 const TOUCH_TOOLTIP_LINGER_MS = 320;
 
+type PointInspection = { event: PointerEvent; inspect: () => void };
+
 // Navigate actual series indices, not interpolated dates or monetary values.
 export function getMiniKeyboardIndex({ key, index, pointCount }: { key: string; index: number; pointCount: number }) {
   if (pointCount <= 0) return undefined;
@@ -37,6 +39,7 @@ export function useBalanceTrendInteraction({
   let chartRenderFrame: number | undefined;
   let chartHoverFrame: number | undefined;
   let disposed = false;
+  let miniKeyboardInspection = false;
 
   const stopTooltipTimer = () => {
     clearTimeout(chartTooltipTimer);
@@ -75,7 +78,7 @@ export function useBalanceTrendInteraction({
     chartPointer = null;
     hidePoint();
   };
-  const queuePointInspection = ({ event, inspect }: { event: PointerEvent; inspect: () => void }) => {
+  const queuePointInspection = ({ event, inspect }: PointInspection) => {
     if (disposed || !event.isPrimary || (event.pointerType !== 'mouse' && !(event.buttons & 1))) return false;
     stopTooltipTimer();
     cancelHover();
@@ -85,6 +88,33 @@ export function useBalanceTrendInteraction({
     });
     return true;
   };
+  const resetPointInspection = () => {
+    stopTooltipTimer();
+    cancelHover();
+    miniKeyboardInspection = false;
+  };
+
+  // Mini input modality owns pointer linger and queued hover together.
+  // Actual chart geometry and effectful tooltip rendering remain with the host.
+  const miniInspection = {
+    beginKeyboard() {
+      resetPointInspection();
+      miniKeyboardInspection = true;
+    },
+    queuePointer(intent: PointInspection) {
+      if (queuePointInspection(intent)) miniKeyboardInspection = false;
+    },
+    finishPointer(event: PointerEvent) {
+      if (!miniKeyboardInspection) finishTooltipPointer(event);
+    },
+    cancelPointer() {
+      if (!miniKeyboardInspection) hidePoint();
+    },
+    leave(event: PointerEvent) {
+      if (!miniKeyboardInspection) leaveChart(event);
+    },
+  };
+
   const protectChartPan = (event: MouseEvent) => {
     if (!ignoreChartClick) return;
     ignoreChartClick = false;
@@ -106,9 +136,9 @@ export function useBalanceTrendInteraction({
   });
 
   return {
-    stopTooltipTimer,
+    resetPointInspection,
+    miniInspection,
     cancelHover,
-    finishTooltipPointer,
     leaveChart,
     rememberChartPointer,
     finishChartPointer,
