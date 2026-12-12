@@ -1,7 +1,13 @@
 import type { BankConnection } from '@/api/bank-data-providers';
 import type { VehicleModel } from '@/api/vehicles';
 import type { AccountGroups } from '@/common/types/models';
-import { ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, type AccountModel, type RecordId } from '@bt/shared/types';
+import {
+  ACCOUNT_CATEGORIES,
+  ACCOUNT_STATUSES,
+  BANK_PROVIDER_TYPE,
+  type AccountModel,
+  type RecordId,
+} from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
 
@@ -12,7 +18,17 @@ const account = (id: string, overrides: Partial<AccountModel> = {}): AccountMode
 const shared = { isOwner: false } as AccountModel['share'];
 const group = (id: string, overrides: Partial<AccountGroups> = {}): AccountGroups =>
   ({ id, name: id, accounts: [], childGroups: [], ...overrides }) as AccountGroups;
-const makeConnection = (id: RecordId): BankConnection => ({ id }) as BankConnection;
+const makeConnection = ({ id, accountsCount }: { id: RecordId; accountsCount: number }): BankConnection => ({
+  id,
+  providerType: BANK_PROVIDER_TYPE.MONOBANK,
+  providerName: 'Synthetic provider',
+  isActive: false,
+  lastSyncAt: null,
+  accountsCount,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  bankName: null,
+  bankLogoDomain: null,
+});
 const vehicle = (id: string, accountId: string, value: AccountModel | null): VehicleModel =>
   ({ id, accountId, account: value }) as VehicleModel;
 const accountIds = (list: readonly { id: string }[]) => list.map(({ id }) => id);
@@ -84,7 +100,10 @@ describe('useAccountInventorySections', () => {
       }),
       group('managed', { bankDataProviderConnectionId: connectionId, accounts: [bankManaged, rescued] }),
     ];
-    input.bankConnections.value = [makeConnection(emptyConnectionId), makeConnection(connectionId)];
+    input.bankConnections.value = [
+      makeConnection({ id: emptyConnectionId, accountsCount: 0 }),
+      makeConnection({ id: connectionId, accountsCount: 3 }),
+    ];
     input.vehicles.value = [
       vehicle('missing-vehicle', 'missing-account', null),
       vehicle('owned', ownedVehicle.id, ownedVehicle),
