@@ -7,12 +7,12 @@ const pointer = vi.hoisted(() => ({ coarse: false }));
 
 vi.mock('@vueuse/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@vueuse/core')>();
-  const { ref } = await import('vue');
+  const { computed } = await import('vue');
   return {
     ...actual,
     useMediaQuery: ((query, options) =>
       query === '(pointer: coarse)'
-        ? ref(pointer.coarse)
+        ? computed(() => pointer.coarse)
         : actual.useMediaQuery(query, options)) satisfies typeof actual.useMediaQuery,
   };
 });

@@ -12,12 +12,12 @@ vi.mock('@/composable', () => ({
 }));
 
 const current: CumulativeMonthData[] = [
-  { month: 1, monthLabel: 'Jan current', value: -21.25 },
-  { month: 3, monthLabel: 'Mar current', value: 58.75 },
+  { month: 1, monthLabel: 'Jan current', value: -21.25, periodValue: -21.25 },
+  { month: 3, monthLabel: 'Mar current', value: 58.75, periodValue: 80 },
 ];
 const previous: CumulativeMonthData[] = [
-  { month: 1, monthLabel: 'Jan comparison', value: 15 },
-  { month: 2, monthLabel: 'Feb comparison', value: -2.5 },
+  { month: 1, monthLabel: 'Jan comparison', value: 15, periodValue: 15 },
+  { month: 2, monthLabel: 'Feb comparison', value: -2.5, periodValue: -17.5 },
 ];
 
 function chart() {
