@@ -4,11 +4,11 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
-import { formatCompactUIAmount, formatUIAmount } from '@/js/helpers';
+import { formatCompactUIAmount } from '@/js/helpers';
 import { cn } from '@/lib/utils';
 import { useCategoriesStore } from '@/stores/categories/categories';
-import { TRANSACTION_TYPES, TransactionModel, TransactionSplitModel } from '@bt/shared/types';
-import { CheckIcon, SplitIcon } from '@lucide/vue';
+import { TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
+import { SplitIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -28,6 +28,7 @@ import { getRefundTargetLabel } from '../../utils/refund-target-label';
 import MarkAsRefundInfo from './mark-as-refund-info.vue';
 import RecordsList from './refund-records-list.vue';
 import RefundShareMeter from './refund-share-meter.vue';
+import RefundSplitOptions from './refund-split-options.vue';
 import RefundSharesAdjustDialog, { type AdjustShareRow } from './refund-shares-adjust-dialog.vue';
 
 const props = defineProps<{
@@ -362,28 +363,6 @@ const isSaveDisabled = computed(() => {
   return isRefundedByOverPurchase.value;
 });
 
-const getMainCategoryInfo = (tx: TransactionModel) => {
-  const category = categoriesMap.value[tx.categoryId];
-  const splitsTotal = tx.splits?.reduce((sum, s) => sum + s.amount, 0) ?? 0;
-  const mainAmount = tx.amount - splitsTotal;
-
-  return {
-    category,
-    amount: mainAmount,
-    name: category?.name ?? 'Unknown',
-    color: category?.color ?? '#666',
-  };
-};
-
-const getSplitCategoryInfo = (split: TransactionSplitModel) => {
-  const category = categoriesMap.value[split.categoryId];
-  return {
-    category,
-    name: category?.name ?? 'Unknown',
-    color: category?.color ?? '#666',
-  };
-};
-
 // An empty set clears only the side that was saved; clearing both at once would send no change at all.
 const saveState = () => {
   const next = ticked.value;
@@ -519,72 +498,12 @@ const saveState = () => {
       </template>
 
       <template v-if="pendingTransaction">
-        <div class="space-y-2">
-          <!-- Main category (remaining amount) -->
-          <Button
-            variant="outline"
-            :class="
-              cn(
-                'h-auto w-full justify-between rounded-lg p-3 text-left',
-                tempSplitSelection?.splitId === null && 'border-primary bg-primary/10',
-              )
-            "
-            @click="selectTempSplit(null)"
-          >
-            <div class="flex items-center gap-2">
-              <div
-                class="size-3 shrink-0 rounded-full"
-                :style="{ backgroundColor: getMainCategoryInfo(pendingTransaction).color }"
-              />
-              <span class="text-sm font-medium">
-                {{ getMainCategoryInfo(pendingTransaction).name }}
-              </span>
-              <span class="text-muted-foreground text-xs">
-                {{ $t(`${KEY}.mainCategoryLabel`) }}
-              </span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-sm tabular-nums">
-                {{
-                  formatUIAmount(getMainCategoryInfo(pendingTransaction).amount, {
-                    currency: pendingTransaction.currencyCode,
-                  })
-                }}
-              </span>
-              <CheckIcon v-if="tempSplitSelection?.splitId === null" class="text-primary-text size-4" />
-            </div>
-          </Button>
-
-          <!-- Splits -->
-          <Button
-            v-for="split in pendingTransaction.splits"
-            :key="split.id"
-            variant="outline"
-            :class="
-              cn(
-                'h-auto w-full justify-between rounded-lg p-3 text-left',
-                tempSplitSelection?.splitId === split.id && 'border-primary bg-primary/10',
-              )
-            "
-            @click="selectTempSplit(split.id)"
-          >
-            <div class="flex items-center gap-2">
-              <div
-                class="size-3 shrink-0 rounded-full"
-                :style="{ backgroundColor: getSplitCategoryInfo(split).color }"
-              />
-              <span class="text-sm font-medium">
-                {{ getSplitCategoryInfo(split).name }}
-              </span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-sm tabular-nums">
-                {{ formatUIAmount(split.amount, { currency: pendingTransaction.currencyCode }) }}
-              </span>
-              <CheckIcon v-if="tempSplitSelection?.splitId === split.id" class="text-primary-text size-4" />
-            </div>
-          </Button>
-        </div>
+        <RefundSplitOptions
+          :transaction="pendingTransaction"
+          :categories-map="categoriesMap"
+          :selected-split-id="tempSplitSelection?.splitId"
+          @select="selectTempSplit"
+        />
 
         <div class="mt-6 flex justify-end">
           <Button :disabled="tempSplitSelection === null" @click="confirmSplitSelection">
