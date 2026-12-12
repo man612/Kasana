@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import {
   type ShareMemberRow,
-  cancelShareInvitation,
-  createShareInvitation,
   leaveShare,
   listShareMembers,
-  listSentShareInvitations,
   listSharedWithMe,
-  resendShareInvitation,
   revokeShareMember,
   updateShareMember,
 } from '@/api/share';
@@ -18,49 +14,27 @@ import { Button } from '@/components/lib/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
 import { Separator } from '@/components/lib/ui/separator';
 import { useNotificationCenter } from '@/components/notification-center';
-import { useCopyInviteLink } from '@/composable/use-copy-invite-link';
 import { extractApiErrorMessage } from '@/js/errors';
 import { useUserStore } from '@/stores/user';
-import { useOnboardingStore } from '@/stores/onboarding';
-import {
-  RESOURCE_TYPES,
-  SHARE_PERMISSIONS,
-  type SharePermission,
-  type ShareInvitationModel,
-  TRANSACTIONS_WRITE_SCOPES,
-} from '@bt/shared/types';
+import { RESOURCE_TYPES, SHARE_PERMISSIONS, type SharePermission } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { LogOutIcon, UserMinusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import HouseholdInviteForm, { type PermissionOption, type WriteScopeOption } from './household-invite-form.vue';
+import HouseholdInviteForm from './household-invite-form.vue';
 import HouseholdPendingInvitationRow from './household-pending-invitation-row.vue';
 import { useHouseholdDirectory } from './use-household-directory';
+import { useHouseholdInvitations } from './use-household-invitations';
 
 const { t } = useI18n();
 const { user, isDemo } = storeToRefs(useUserStore());
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
-const { copyInviteLink } = useCopyInviteLink();
 const queryClient = useQueryClient();
-const onboardingStore = useOnboardingStore();
 
 // "My household" = the household I own. Identified by my own userId in the resource shape.
 const myHouseholdId = computed(() => user.value?.id ?? null);
-
-// Household memberships never carry `manage` — DB CHECK constraints enforce this. The
-// owner is implicit (caller) and stays `manage` via the auth resolver, but we don't show
-// it as an assignable option.
-const permissionOptions = computed<PermissionOption[]>(() => [
-  { label: t('pages.household.permissions.read'), value: SHARE_PERMISSIONS.read },
-  { label: t('pages.household.permissions.write'), value: SHARE_PERMISSIONS.write },
-]);
-
-const writeScopeOptions = computed<WriteScopeOption[]>(() => [
-  { label: t('pages.household.writeScope.all'), value: TRANSACTIONS_WRITE_SCOPES.all },
-  { label: t('pages.household.writeScope.own'), value: TRANSACTIONS_WRITE_SCOPES.own },
-]);
 
 const membersQuery = useQuery({
   queryKey: computed(() => [...VUE_QUERY_CACHE_KEYS.shareMembers, RESOURCE_TYPES.household, myHouseholdId.value]),
@@ -77,10 +51,9 @@ const sharedWithMeQuery = useQuery({
   queryFn: listSharedWithMe,
 });
 
-const sentInvitationsQuery = useQuery({
-  queryKey: VUE_QUERY_CACHE_KEYS.shareInvitationsSent,
-  queryFn: listSentShareInvitations,
-  enabled: computed(() => myHouseholdId.value !== null),
+const { sentInvitations, inviteForm, pendingActionsFor, cancelDialog, cancelDescription } = useHouseholdInvitations({
+  myHouseholdId,
+  isDemo,
 });
 
 const {
@@ -95,52 +68,9 @@ const {
   householdId: myHouseholdId,
   members: () => membersQuery.data.value?.members,
   receivedShares: () => sharedWithMeQuery.data.value,
-  sentInvitations: () => sentInvitationsQuery.data.value,
+  sentInvitations: () => sentInvitations.value,
   t,
 });
-
-// ─── Invite form ─────────────────────────────────────────────────────────
-const inviteEmail = ref('');
-const invitePermission = ref<PermissionOption>(permissionOptions.value[1]!); // default write
-const inviteWriteScope = ref<WriteScopeOption>(writeScopeOptions.value[0]!);
-
-const showsWriteScope = computed(() => invitePermission.value.value !== SHARE_PERMISSIONS.read);
-const isInviteEmailValid = computed(() => /.+@.+\..+/.test(inviteEmail.value.trim()));
-
-const inviteMutation = useMutation({
-  mutationFn: () => {
-    if (myHouseholdId.value === null) {
-      // Guard against a logout race between submit and mutation execute — without this we'd
-      // POST `resourceId: null` and surface a 500 from the DB CHECK rather than a clean abort.
-      throw new Error('No household context for invite');
-    }
-    return createShareInvitation({
-      inviteeEmail: inviteEmail.value.trim(),
-      resourceType: RESOURCE_TYPES.household,
-      resourceId: String(myHouseholdId.value),
-      permission: invitePermission.value.value,
-      policy: showsWriteScope.value ? { transactionsWriteScope: inviteWriteScope.value.value } : null,
-    });
-  },
-  onSuccess: (data) => {
-    if (data.emailOutcome === 'failed') {
-      addErrorNotification(t('pages.household.invite.emailDeliveryFailed'));
-    } else {
-      addSuccessNotification(t('pages.household.invite.sent'));
-    }
-    inviteEmail.value = '';
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.shareInvitationsSent });
-    onboardingStore.completeTask('invite-household-member');
-  },
-  onError: (err) => {
-    addErrorNotification(extractApiErrorMessage(err) || t('pages.household.invite.error'));
-  },
-});
-
-const submitInvite = () => {
-  if (!isInviteEmailValid.value || !myHouseholdId.value) return;
-  inviteMutation.mutate();
-};
 
 // ─── Revoke ──────────────────────────────────────────────────────────────
 const revokeTarget = ref<ShareMemberRow | null>(null);
@@ -176,44 +106,6 @@ const confirmRevoke = () => {
   if (!revokeTarget.value) return;
   revokeMutation.mutate();
 };
-
-// ─── Pending invites (resend / cancel) ────────────────────────────────────
-const cancelInviteTarget = ref<ShareInvitationModel | null>(null);
-const cancelInviteOpen = ref(false);
-const openCancelInvite = (invitation: ShareInvitationModel) => {
-  cancelInviteTarget.value = invitation;
-  cancelInviteOpen.value = true;
-};
-const cancelInviteMutation = useMutation({
-  mutationFn: (id: string) => cancelShareInvitation(id),
-  onSuccess: () => {
-    addSuccessNotification(t('pages.household.pending.cancelSuccess'));
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.shareInvitationsSent });
-    cancelInviteOpen.value = false;
-    cancelInviteTarget.value = null;
-  },
-  onError: (err) => {
-    addErrorNotification(extractApiErrorMessage(err) || t('pages.household.pending.cancelError'));
-  },
-});
-const confirmCancelInvite = () => {
-  if (!cancelInviteTarget.value) return;
-  cancelInviteMutation.mutate(cancelInviteTarget.value.id);
-};
-const resendInviteMutation = useMutation({
-  mutationFn: (id: string) => resendShareInvitation(id),
-  onSuccess: (data) => {
-    if (data.emailOutcome === 'failed') {
-      addErrorNotification(t('pages.household.pending.resendDeliveryFailed'));
-    } else {
-      addSuccessNotification(t('pages.household.pending.resendSuccess'));
-    }
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.shareInvitationsSent });
-  },
-  onError: (err) => {
-    addErrorNotification(extractApiErrorMessage(err) || t('pages.household.pending.resendError'));
-  },
-});
 
 // ─── Permission change ────────────────────────────────────────────────────
 const changePermissionMutation = useMutation({
@@ -265,11 +157,6 @@ const confirmLeave = () => {
   if (!leaveTarget.value) return;
   leaveMutation.mutate();
 };
-
-// Keep the permission select default in sync if the i18n labels swap (e.g. on locale change).
-watch(permissionOptions, (next) => {
-  invitePermission.value = next.find((o) => o.value === invitePermission.value.value) ?? next[1]!;
-});
 </script>
 
 <template>
@@ -289,16 +176,7 @@ watch(permissionOptions, (next) => {
           </p>
 
           <!-- Invite form -->
-          <HouseholdInviteForm
-            v-model:email="inviteEmail"
-            v-model:permission="invitePermission"
-            v-model:write-scope="inviteWriteScope"
-            :permission-options="permissionOptions"
-            :write-scope-options="writeScopeOptions"
-            :shows-write-scope="showsWriteScope"
-            :submit-disabled="!isInviteEmailValid || inviteMutation.isPending.value || isDemo"
-            @submit="submitInvite"
-          />
+          <HouseholdInviteForm v-bind="inviteForm" />
 
           <!-- Member list -->
           <div v-if="membersQuery.isLoading.value" class="grid gap-2">
@@ -389,12 +267,7 @@ watch(permissionOptions, (next) => {
                 :invitee-email="invitation.inviteeEmail"
                 :permission-label="permissionLabel(invitation.permission)"
                 :email-configured="invitation.emailConfigured"
-                :is-demo="isDemo"
-                :is-resend-pending="resendInviteMutation.isPending.value"
-                :is-cancel-pending="cancelInviteMutation.isPending.value"
-                @copy-link="copyInviteLink({ token: invitation.token, resourceType: invitation.resourceType })"
-                @resend="resendInviteMutation.mutate(invitation.id)"
-                @request-cancel="openCancelInvite(invitation)"
+                v-bind="pendingActionsFor(invitation)"
               />
             </ul>
           </template>
@@ -482,17 +355,9 @@ watch(permissionOptions, (next) => {
       </template>
     </ResponsiveAlertDialog>
 
-    <ResponsiveAlertDialog
-      v-model:open="cancelInviteOpen"
-      :confirm-label="$t('pages.household.pending.cancelConfirm')"
-      confirm-variant="destructive"
-      :confirm-disabled="cancelInviteMutation.isPending.value || isDemo"
-      @confirm="confirmCancelInvite"
-    >
+    <ResponsiveAlertDialog v-bind="cancelDialog">
       <template #title>{{ $t('pages.household.pending.cancelTitle') }}</template>
-      <template #description>
-        {{ $t('pages.household.pending.cancelDescription', { email: cancelInviteTarget?.inviteeEmail ?? '' }) }}
-      </template>
+      <template #description>{{ cancelDescription() }}</template>
     </ResponsiveAlertDialog>
   </div>
 </template>

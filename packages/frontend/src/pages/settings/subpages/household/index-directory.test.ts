@@ -469,3 +469,46 @@ it('keeps the native invite form and field focused through pending failure and t
   expect(document.activeElement).toBe(input.element);
   expect(submit.disabled).toBe(true);
 });
+
+it('retains cancellation identity through a failed response and invalidates only the sent-invitation list on retry', async () => {
+  const s = await fixture();
+  const invalidate = vi.spyOn(s.client, 'invalidateQueries');
+  const mutate = vi.mocked(cancelShareInvitation);
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof cancelShareInvitation>>>();
+  mutate
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ ...email, status: SHARE_INVITATION_STATUSES.revoked });
+
+  await s.rowAction(email.inviteeEmail, 'pages.household.pending.cancel').trigger('click');
+  expect(mutate).not.toHaveBeenCalled();
+  const alert = () => s.wrapper.get('[role="alertdialog"]');
+  const confirm = () => s.button('pages.household.pending.cancelConfirm');
+  expect(alert().text()).toContain('pages.household.pending.cancelDescription');
+  await confirm().trigger('click');
+  await vi.waitFor(() => expect(confirm().element).toHaveProperty('disabled', true));
+  await confirm().trigger('click');
+  expect(mutate).toHaveBeenCalledExactlyOnceWith(email.id);
+  expect(invalidate).not.toHaveBeenCalled();
+
+  pending.reject(new Error('Synthetic cancellation failure'));
+  await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(confirm().element).toHaveProperty('disabled', false));
+  expect(alert().exists()).toBe(true);
+  expect(invalidate).not.toHaveBeenCalled();
+
+  vi.mocked(listSentShareInvitations).mockResolvedValueOnce(sent.filter((item) => item.id !== email.id));
+  await confirm().trigger('click');
+  await vi.waitFor(() => expect(s.wrapper.find('[role="alertdialog"]').exists()).toBe(false));
+  await vi.waitFor(() => expect(s.wrapper.text()).not.toContain(email.inviteeEmail));
+  expect(mutate.mock.calls).toEqual([[email.id], [email.id]]);
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: VUE_QUERY_CACHE_KEYS.shareInvitationsSent });
+  expect(mocks.notify).toHaveBeenCalledExactlyOnceWith('pages.household.pending.cancelSuccess');
+  expect(s.wrapper.text()).toContain(manual.inviteeEmail);
+  expect(onMutationsOtherThanCancel()).toBe(false);
+});
+
+function onMutationsOtherThanCancel() {
+  return [createShareInvitation, resendShareInvitation, revokeShareMember, updateShareMember, leaveShare].some(
+    (command) => vi.mocked(command).mock.calls.length,
+  );
+}
