@@ -57,10 +57,18 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
       await apiPost({ request: api, path: `${planPath}/groups`, data: { name: 'Fixture group' } }),
     );
     const periodsResult = await apiGet({ request: api, path: `${planPath}/periods` });
-    const periods: Array<{ id: string; isCurrent: boolean }> = periodsResult.response ?? periodsResult;
-    const period = periods.find((item) => item.isCurrent);
+    const periods: Array<{ id: string; startDate: string; endDate: string; isCurrent: boolean }> =
+      periodsResult.response ?? periodsResult;
+    const currentIndex = periods.findIndex((item) => item.isCurrent);
+    const period = periods[currentIndex];
     expect(period).toBeDefined();
+
+    // Omitting epochDate starts this new plan at the current cadence window.
+    // The API materializes future periods, not history before the plan's epoch.
+    const nextPeriod = periods[currentIndex + 1];
+    expect(nextPeriod).toMatchObject({ startDate: period!.endDate, isCurrent: false });
     const viewPath = `${planPath}/periods/${period!.id}`;
+    const nextViewPath = `${planPath}/periods/${nextPeriod!.id}`;
 
     const fixtures = [
       { name: 'Fixture Rent', amount: 12_000 },
@@ -233,12 +241,20 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
     await expect(selectLines).toBeFocused();
 
     // Read a different period through the actual route, then restore the exact selected period.
-    const earlier = periods[periods.findIndex((item) => item.id === period!.id) - 1];
-    expect(earlier).toBeDefined();
-    await main.getByRole('button', { name: 'Previous period', exact: true }).click();
-    await expect.poll(() => new URL(page.url()).searchParams.get('period')).toBe(earlier!.id);
-    await expect(main.getByRole('button', { name: 'Next period', exact: true })).toBeEnabled();
-    await main.getByRole('button', { name: 'Next period', exact: true }).click();
+    const next = main.getByRole('button', { name: 'Next period', exact: true });
+    const previous = main.getByRole('button', { name: 'Previous period', exact: true });
+    await expect(next).toBeEnabled();
+    const [nextViewResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.request().method() === 'GET' && new URL(response.url()).pathname === nextViewPath,
+      ),
+      next.click(),
+    ]);
+    expect(nextViewResponse.ok()).toBe(true);
+    await expect.poll(() => new URL(page.url()).searchParams.get('period')).toBe(nextPeriod!.id);
+
+    await expect(previous).toBeEnabled();
+    await previous.click();
     await expect.poll(() => new URL(page.url()).searchParams.get('period')).toBe(period!.id);
     await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
 
