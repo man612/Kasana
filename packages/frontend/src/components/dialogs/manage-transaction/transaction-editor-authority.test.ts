@@ -2,6 +2,7 @@
 import { getRefundsForTransaction } from '@/api/refunds';
 import { loadTransactionById } from '@/api/transactions';
 import type { FormattedCategory } from '@/common/types';
+import TransactionDetailsModal from '@/components/transactions-list/transaction-details-modal.vue';
 import {
   ACCESS_SOURCES,
   SHARE_PERMISSIONS,
@@ -22,9 +23,10 @@ import {
 import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref, type Ref } from 'vue';
+import { defineComponent, h, nextTick, ref, shallowRef, type Ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 
+import type { TransactionDialogSession } from './composables/transaction-dialog-close';
 import TransactionEditor from './dialog-content.vue';
 
 const ownAccount = ACCOUNTS[0]!;
@@ -49,6 +51,54 @@ vi.mock('@/lib/sentry', async (load) => ({
   ...(await load<typeof import('@/lib/sentry')>()),
   captureException,
 }));
+vi.mock('@/components/lib/ui/dialog', async (load) => {
+  const { defineComponent: mockDefineComponent, h: mockH } = await import('vue');
+  const part = () =>
+    mockDefineComponent(
+      (_, { slots }) =>
+        () =>
+          mockH('div', slots.default?.()),
+    );
+  return {
+    ...(await load<typeof import('@/components/lib/ui/dialog')>()),
+    __v_isRef: false,
+    Dialog: mockDefineComponent({
+      props: { open: Boolean },
+      emits: ['update:open'],
+      setup:
+        (props, { slots }) =>
+        () =>
+          props.open ? mockH('div', { role: 'dialog' }, slots.default?.()) : null,
+    }),
+    DialogContent: part(),
+    DialogTitle: part(),
+    DialogDescription: part(),
+  };
+});
+vi.mock('@/components/lib/ui/drawer', async (load) => {
+  const { defineComponent: mockDefineComponent, h: mockH } = await import('vue');
+  const part = () =>
+    mockDefineComponent(
+      (_, { slots }) =>
+        () =>
+          mockH('div', slots.default?.()),
+    );
+  return {
+    ...(await load<typeof import('@/components/lib/ui/drawer')>()),
+    __v_isRef: false,
+    Drawer: mockDefineComponent({
+      props: { open: Boolean },
+      emits: ['update:open'],
+      setup:
+        (props, { slots }) =>
+        () =>
+          props.open ? mockH('div', { role: 'dialog' }, slots.default?.()) : null,
+    }),
+    DrawerContent: part(),
+    DrawerTitle: part(),
+    DrawerDescription: part(),
+  };
+});
 vi.mock('@/stores/accounts', async () => {
   const { defineStore } = await import('pinia');
   const { computed } = await import('vue');
@@ -174,14 +224,49 @@ const row = (overrides: Partial<TransactionModel> = {}) =>
 const refunds = vi.mocked(getRefundsForTransaction);
 const read = vi.mocked(loadTransactionById);
 
-function setup(transaction: TransactionModel) {
+function setup(transaction: TransactionModel, { hosted = false, mobile = false } = {}) {
+  if (mobile) vi.stubGlobal('innerWidth', 390);
   vi.stubGlobal(
     'matchMedia',
     vi.fn((media: string) => Object.assign(new EventTarget(), { matches: false, media })),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false, gcTime: 0 } } });
-  const view = mount(TransactionEditor, {
-    props: { transaction },
+  const selected = ref(transaction);
+  const open = ref(false);
+  const session = shallowRef<TransactionDialogSession | null>(null);
+  const shell = defineComponent(
+    () => () =>
+      hosted
+        ? h(
+            TransactionDetailsModal,
+            {
+              open: open.value,
+              mobile,
+              session: session.value,
+              transaction: selected.value,
+              'onUpdate:open': (value: boolean) => (open.value = value),
+            },
+            {
+              default: (slot: {
+                transaction?: TransactionModel;
+                requestClose: () => void;
+                committed: () => void;
+                finish: () => Promise<void>;
+                deleted: () => void;
+              }) =>
+                h(TransactionEditor, {
+                  ref: session,
+                  transaction: slot.transaction,
+                  onRequestClose: slot.requestClose,
+                  onCommitted: slot.committed,
+                  onCloseModal: slot.finish,
+                  onDeleted: slot.deleted,
+                }),
+            },
+          )
+        : h(TransactionEditor, { transaction: selected.value }),
+  );
+  const view = mount(shell, {
     attachTo: document.body,
     global: {
       plugins: [
@@ -193,7 +278,15 @@ function setup(transaction: TransactionModel) {
           missingWarn: false,
           fallbackWarn: false,
           messages: {
-            en: { dialogs: { manageTransaction: { detailsTitle: 'Read-only detail', editTitle: 'Edit expense' } } },
+            en: {
+              dialogs: {
+                manageTransaction: {
+                  detailsTitle: 'Read-only detail',
+                  editTitle: 'Edit expense',
+                  form: { closeButton: 'Close editor' },
+                },
+              },
+            },
           },
         }),
       ],
@@ -204,8 +297,20 @@ function setup(transaction: TransactionModel) {
         PayeeSelectField: true,
         PaymentMethodDialog: true,
         AccountField: true,
+        AttachmentsSection: true,
         TextareaField: true,
         ResponsiveAlertDialog: true,
+        TransactionReadView: defineComponent({
+          props: { transaction: Object, editable: Boolean },
+          emits: ['edit', 'close'],
+          setup:
+            (props, { emit }) =>
+            () =>
+              h('section', { 'data-test': 'host-read', 'data-id': props.transaction?.id }, [
+                props.editable ? h('button', { 'data-test': 'host-edit', onClick: () => emit('edit') }, 'Edit') : null,
+                h('button', { 'data-test': 'host-close', onClick: () => emit('close') }, 'Close'),
+              ]),
+        }),
         DesktopOnlyTooltip: { template: '<span><slot /></span>' },
         TransactionCategorySection: defineComponent({
           props: { category: Object, categories: Array, sharedOwnerUsername: String, isFormFieldsDisabled: Boolean },
@@ -230,7 +335,7 @@ function setup(transaction: TransactionModel) {
     client.clear();
   });
   const amount = () => view.get<HTMLInputElement>('input[data-test=amount]').element;
-  return { view, amount };
+  return { view, amount, open, selected };
 }
 
 it('hydrates a local owned row only once the accounts and refund sources complete without submitting', async () => {
@@ -366,3 +471,63 @@ it('uses the newly available local account without reissuing or waiting for the 
   expect(amount().disabled).toBe(false);
   expect(submit).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  'disposes the mounted editor when the host returns to read mode and opens another record (mobile=%s)',
+  async (mobile) => {
+    accountsFetched.value = true;
+    refunds.mockResolvedValue([]);
+    const first = row();
+    const second = row({ accountId: targetAccount.id, amount: 78.9 });
+    const firstProbe = Promise.withResolvers<TransactionModel | null>();
+    const secondProbe = Promise.withResolvers<TransactionModel | null>();
+    read
+      .mockResolvedValueOnce({ ...first, canEdit: true })
+      .mockReturnValueOnce(firstProbe.promise)
+      .mockResolvedValueOnce({ ...second, canEdit: true })
+      .mockReturnValueOnce(secondProbe.promise);
+    const { view, amount, open, selected } = setup(first, { hosted: true, mobile });
+    open.value = true;
+    await nextTick();
+    expect(view.get('[data-test=host-read]').attributes('data-id')).toBe(first.id);
+    await view.get('[data-test=host-edit]').trigger('click');
+    await vi.waitFor(() => expect(view.findComponent(TransactionEditor).exists()).toBe(true));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(view.text()).toContain('Read-only detail');
+    expect(amount().disabled).toBe(true);
+    const firstEditor = view.getComponent(TransactionEditor).vm.$.uid;
+
+    const closeEditor = view
+      .findAll('button')
+      .find((button) => button.text() === 'Close editor' || button.attributes('aria-label') === 'Close editor');
+    expect(closeEditor).toBeDefined();
+    await closeEditor!.trigger('click');
+    expect(view.findComponent(TransactionEditor).exists()).toBe(false);
+    expect(view.get('[data-test=host-read]').attributes('data-id')).toBe(first.id);
+    await view.get('[data-test=host-close]').trigger('click');
+    expect(open.value).toBe(false);
+
+    selected.value = second;
+    open.value = true;
+    await nextTick();
+    expect(view.get('[data-test=host-read]').attributes('data-id')).toBe(second.id);
+    await view.get('[data-test=host-edit]').trigger('click');
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4));
+    expect(view.getComponent(TransactionEditor).vm.$.uid).not.toBe(firstEditor);
+    expect(view.text()).toContain('Read-only detail');
+    expect(amount().disabled).toBe(true);
+
+    secondProbe.resolve({ ...second, canEdit: true });
+    await vi.waitFor(() => expect(view.text()).toContain('Edit expense'));
+    expect(amount().value).toBe('78.9');
+    expect(amount().disabled).toBe(false);
+    firstProbe.resolve({ ...first, canEdit: false });
+    await firstProbe.promise;
+    await nextTick();
+    expect(view.text()).toContain('Edit expense');
+    expect(amount().disabled).toBe(false);
+    expect(amount().value).toBe('78.9');
+    expect(read.mock.calls.map(([request]) => request.id)).toEqual([first.id, first.id, second.id, second.id]);
+    expect(submit).not.toHaveBeenCalled();
+  },
+);
