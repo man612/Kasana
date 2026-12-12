@@ -1,3 +1,4 @@
+import { flattenAccounts } from '@/common/utils/account-group-totals';
 import { useAccountGroupsQuery } from '@/composable/data-queries/account-groups';
 import { useLoans } from '@/composable/data-queries/loans';
 import { usePortfolioSummaries } from '@/composable/data-queries/portfolio-summary';
@@ -10,8 +11,6 @@ import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_CATEGORIES, AccountModel } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
-
-import { flattenAccounts } from './account-totals';
 
 /**
  * Per-section account splits, base-currency totals and visibility flags for the accounts view.

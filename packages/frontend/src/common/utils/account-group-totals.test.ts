@@ -2,7 +2,7 @@ import type { AccountGroups } from '@/common/types/models';
 import { AccountModel } from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 
-import { collectGroupAccounts, flattenAccounts, sumAccountsBaseBalance } from './account-totals';
+import { collectGroupAccounts, flattenAccounts, sumAccountsBaseBalance } from './account-group-totals';
 
 // Readable string ids keep the flatten-order assertions legible; the account's
 // branded RecordId is loosened here since these fixtures never round-trip through the API.

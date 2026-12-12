@@ -1,7 +1,7 @@
 import type { BankConnection } from '@/api/bank-data-providers';
 import type { VehicleModel } from '@/api/vehicles';
 import type { AccountGroups } from '@/common/types/models';
-import { flattenAccounts } from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { flattenAccounts } from '@/common/utils/account-group-totals';
 import { ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, type AccountModel } from '@bt/shared/types';
 import { type Ref, computed } from 'vue';
 
