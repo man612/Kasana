@@ -8,6 +8,7 @@ import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
 import type { useDateLocale } from '@/composable/use-date-locale';
 import { ASSET_CLASS, type HoldingModel } from '@bt/shared/types/investments';
 import { ChevronRightIcon, ClockAlertIcon } from '@lucide/vue';
+import { computed } from 'vue';
 
 import HoldingDeleteButton from './holding-delete-button.vue';
 import HoldingTransactionsSection from './holding-transactions-section.vue';
@@ -59,6 +60,22 @@ const formatMoneyCell = ({
     ? props.formatCurrency(Number(display), holding.displayCurrencyCode)
     : props.formatCurrency(native, holding.currencyCode);
 
+// Wide columns and the compact details show the same position readout. The
+// wide row separately owns quote-age hints, gain color, and percentages.
+const positionReadout = computed(() => {
+  const { holding, formatCurrency } = props;
+  const unrealized = getUnrealizedGain(holding);
+  return {
+    quantityDecimals: decimalsForAssetClass(holding.security?.assetClass),
+    nativePrice: holding.priceDate ? formatCurrency(getPrice(holding), holding.currencyCode) : '—',
+    costBasis: formatMoneyCell({ holding, native: getTotalCost(holding), display: holding.displayCostBasis }),
+    unrealized,
+    unrealizedAmount: holding.priceDate
+      ? formatMoneyCell({ holding, native: unrealized.value, display: holding.displayUnrealizedGainValue })
+      : '—',
+  };
+});
+
 const cellStyles = 'py-0.5';
 // Chevron + Symbol cells pin to the left during horizontal scroll. They need
 // an opaque bg (scrolled columns would show through), so the row's transparent
@@ -99,10 +116,10 @@ const revealHoldingPanel = (panel: Element) => {
       {{ holding.security?.name }}
     </td>
     <td :class="[cellStyles, 'hidden px-3 text-right tabular-nums @3xl:table-cell']">
-      <PrecisionNumber :value="holding.quantity" :max-decimals="decimalsForAssetClass(holding.security?.assetClass)" />
+      <PrecisionNumber :value="holding.quantity" :max-decimals="positionReadout.quantityDecimals" />
     </td>
     <td :class="[cellStyles, 'hidden px-3 text-right tabular-nums @3xl:table-cell']">
-      {{ holding.priceDate ? formatCurrency(getPrice(holding), holding.currencyCode) : '—' }}
+      {{ positionReadout.nativePrice }}
       <DesktopOnlyTooltip
         v-if="isPriceStale({ holding: holding })"
         content-class-name="max-w-60"
@@ -124,13 +141,7 @@ const revealHoldingPanel = (panel: Element) => {
       {{ formatCurrency(getAverageCost(holding), holding.currencyCode) }}
     </td>
     <td :class="[cellStyles, 'hidden px-3 text-right tabular-nums @3xl:table-cell']">
-      {{
-        formatMoneyCell({
-          holding: holding,
-          native: getTotalCost(holding),
-          display: holding.displayCostBasis,
-        })
-      }}
+      {{ positionReadout.costBasis }}
     </td>
     <td :class="[cellStyles, 'px-1 text-right text-xs font-medium tabular-nums @3xl:px-3 @3xl:text-sm']">
       <span class="text-muted-foreground block text-[0.625rem] @3xl:hidden">
@@ -149,19 +160,13 @@ const revealHoldingPanel = (panel: Element) => {
     <td :class="[cellStyles, 'hidden px-3 text-right @3xl:table-cell']">
       <div
         v-if="holding.priceDate"
-        :class="getGainColorClass({ gainValue: getUnrealizedGain(holding).value })"
+        :class="getGainColorClass({ gainValue: positionReadout.unrealized.value })"
         class="tabular-nums"
       >
         <div class="font-semibold">
-          {{
-            formatMoneyCell({
-              holding: holding,
-              native: getUnrealizedGain(holding).value,
-              display: holding.displayUnrealizedGainValue,
-            })
-          }}
+          {{ positionReadout.unrealizedAmount }}
         </div>
-        <div class="text-xs">{{ getUnrealizedGain(holding).percent.toFixed(2) }}%</div>
+        <div class="text-xs">{{ positionReadout.unrealized.percent.toFixed(2) }}%</div>
       </div>
       <span v-else class="text-muted-foreground">—</span>
     </td>
@@ -199,10 +204,7 @@ const revealHoldingPanel = (panel: Element) => {
                   {{ $t('portfolioDetail.holdingsTable.headers.shares') }}
                 </dt>
                 <dd>
-                  <PrecisionNumber
-                    :value="holding.quantity"
-                    :max-decimals="decimalsForAssetClass(holding.security?.assetClass)"
-                  />
+                  <PrecisionNumber :value="holding.quantity" :max-decimals="positionReadout.quantityDecimals" />
                 </dd>
               </div>
               <div>
@@ -210,7 +212,7 @@ const revealHoldingPanel = (panel: Element) => {
                   {{ $t('portfolioDetail.holdingsTable.headers.price') }}
                 </dt>
                 <dd>
-                  {{ holding.priceDate ? formatCurrency(getPrice(holding), holding.currencyCode) : '—' }}
+                  {{ positionReadout.nativePrice }}
                 </dd>
               </div>
               <div>
@@ -218,13 +220,7 @@ const revealHoldingPanel = (panel: Element) => {
                   {{ $t('portfolioDetail.holdingsTable.headers.totalCost') }}
                 </dt>
                 <dd>
-                  {{
-                    formatMoneyCell({
-                      holding: holding,
-                      native: getTotalCost(holding),
-                      display: holding.displayCostBasis,
-                    })
-                  }}
+                  {{ positionReadout.costBasis }}
                 </dd>
               </div>
               <div>
@@ -232,15 +228,7 @@ const revealHoldingPanel = (panel: Element) => {
                   {{ $t('portfolioDetail.holdingsTable.headers.unrealizedGain') }}
                 </dt>
                 <dd>
-                  {{
-                    holding.priceDate
-                      ? formatMoneyCell({
-                          holding: holding,
-                          native: getUnrealizedGain(holding).value,
-                          display: holding.displayUnrealizedGainValue,
-                        })
-                      : '—'
-                  }}
+                  {{ positionReadout.unrealizedAmount }}
                 </dd>
               </div>
             </dl>
