@@ -3,16 +3,14 @@ import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.v
 import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { formatUIAmount } from '@/js/helpers';
 import { useAccountsStore } from '@/stores/accounts';
 import type { TransactionModel, BulkTransferScanItem, BulkTransferScanMatch } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import { useLocalStorage } from '@vueuse/core';
-import { format } from 'date-fns';
-import { ArrowDownIcon, ArrowRightIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
 import SuggestionMatchRow from './suggestion-match-row.vue';
+import TransferPairPreview from './transfer-pair-preview.vue';
 
 const SKIP_DIALOG_SUPPRESSED_KEY = 'optimizations-skip-dialog-suppressed';
 
@@ -152,66 +150,13 @@ const previewIncomeAccount = computed(
       <p class="text-muted-foreground text-sm">
         {{ $t('optimizations.transferSuggestions.confirmLink.description') }}
       </p>
-      <div v-if="selectedItem && selectedMatch" class="mt-3 grid gap-2">
-        <!-- Expense -->
-        <div class="bg-muted/50 rounded-md border p-1">
-          <TransactionRecord
-            :key="`confirm-expense-${selectedItem.expense.id}`"
-            :tx="selectedItem.expense as TransactionModel"
-            :as-button="false"
-          />
-        </div>
-
-        <!-- Plus sign -->
-        <div class="text-muted-foreground text-center text-sm font-medium">+</div>
-
-        <!-- Income -->
-        <div class="bg-muted/50 rounded-md border p-1">
-          <TransactionRecord
-            :key="`confirm-income-${selectedMatch.transaction.id}`"
-            :tx="selectedMatch.transaction as TransactionModel"
-            :as-button="false"
-          />
-        </div>
-
-        <!-- Arrow down -->
-        <div class="flex justify-center">
-          <ArrowDownIcon class="text-muted-foreground size-5" />
-        </div>
-
-        <!-- Preview: resulting transfer -->
-        <div class="bg-muted/50 rounded-md border px-3 py-2">
-          <div class="flex items-center gap-2 text-sm">
-            <span class="text-app-transfer-color font-medium">
-              {{ previewExpenseAccount?.name }}
-            </span>
-            <ArrowRightIcon class="text-muted-foreground size-3.5 shrink-0" />
-            <span class="text-app-transfer-color font-medium">
-              {{ previewIncomeAccount?.name }}
-            </span>
-          </div>
-          <div class="mt-1 flex items-center gap-3 text-sm">
-            <span class="text-app-expense-color">
-              {{
-                formatUIAmount(-Math.abs(selectedItem.expense.amount), {
-                  currency: selectedItem.expense.currencyCode,
-                })
-              }}
-            </span>
-            <ArrowRightIcon class="text-muted-foreground size-3 shrink-0" />
-            <span class="text-app-income-color">
-              {{
-                formatUIAmount(Math.abs(selectedMatch.transaction.amount), {
-                  currency: selectedMatch.transaction.currencyCode,
-                })
-              }}
-            </span>
-            <span class="text-muted-foreground ml-auto text-xs">
-              {{ format(new Date(selectedItem.expense.time), 'd MMM y') }}
-            </span>
-          </div>
-        </div>
-      </div>
+      <TransferPairPreview
+        v-if="selectedItem && selectedMatch"
+        :expense="selectedItem.expense"
+        :income="selectedMatch.transaction"
+        :expense-account-name="previewExpenseAccount?.name"
+        :income-account-name="previewIncomeAccount?.name"
+      />
     </template>
   </ResponsiveAlertDialog>
 
