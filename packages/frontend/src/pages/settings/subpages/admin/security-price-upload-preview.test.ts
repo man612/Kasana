@@ -78,6 +78,7 @@ const fixture = () => {
         Button,
         DataPreviewTable: Preview,
         SecurityPriceUploadPreview: false,
+        SecurityPriceUploadFinalization: false,
         SecurityPriceUploadFileSummary: false,
       },
     },
