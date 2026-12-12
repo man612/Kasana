@@ -22,7 +22,6 @@ import type { AccountMappingConfig } from '@bt/shared/types';
 type UnpriceableRow = NonNullable<DetectDuplicatesResponse['unpriceableRows']>[number];
 import { executeImport as executeImportApi, getCsvImportStatus } from '@/api/import-export';
 import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const/vue-query';
-import { layoutFingerprint } from '@/common/utils/layout-fingerprint';
 import { useCategoryMappingPresets } from '@/composable/use-category-mapping-presets';
 import { useImportJobProgress } from '@/composable/use-import-job-progress';
 import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balance-toggle';
@@ -31,18 +30,14 @@ import { useWizardSteps } from '@/composable/use-wizard-steps';
 import { i18n } from '@/i18n';
 import { NetworkError, extractApiErrorMessage } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
+import { prepareCsvUpload } from '@/pages/import-export/composables/prepare-csv-upload';
 import { useCsvImportReview } from '@/pages/import-export/composables/use-csv-import-review';
 import { useCsvMappingDecisions } from '@/pages/import-export/composables/use-csv-mapping-decisions';
 import { useCsvResolvePreparation } from '@/pages/import-export/composables/use-csv-resolve-preparation';
-import {
-  type ColumnMatchResult,
-  classifyTransactionTypeValues,
-  matchColumns,
-} from '@/pages/import-export/utils/auto-match';
-import { type ColumnMapping, buildInitialColumnMapping } from '@/pages/import-export/utils/build-initial-mapping';
+import type { ColumnMatchResult } from '@/pages/import-export/utils/auto-match';
+import type { ColumnMapping } from '@/pages/import-export/utils/build-initial-mapping';
 import { toColumnMappingConfig } from '@/pages/import-export/utils/column-mapping-config';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
-import { distinctColumnValues } from '@/pages/import-export/utils/transaction-type-coverage';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
@@ -507,71 +502,35 @@ export const useImportExportStore = defineStore('importExport', () => {
 
   // ---- Async actions ----
 
-  const parseFiles = async ({ files }: { files: File[] }) => {
+  const parseFiles = ({ files }: { files: File[] }) => {
     const requestId = ++parseRequestId;
-    const selection = [...files];
-
-    try {
-      // Stage every result locally. Merge errors retain their localized caller
-      // contract, and the previously published selection survives a failed retry.
-      const { mergeCsvFiles } = await import('@/pages/import-export/utils/merge-csv-files');
-      if (requestId !== parseRequestId) return;
-      const merged = await mergeCsvFiles({ files: selection });
-      if (requestId !== parseRequestId) return;
-
-      const { parseCsv } = await import('@/api/import-export');
-      if (requestId !== parseRequestId) return;
-      const response = await parseCsv({ fileContent: merged.combinedContent });
-      if (requestId !== parseRequestId) return;
-
-      const fingerprint = await layoutFingerprint({ value: JSON.stringify(response.headers) });
-      if (requestId !== parseRequestId) return;
-
-      const headers = response.headers.filter((h) => h !== '');
-      const match = matchColumns({ headers });
-      const mapping = buildInitialColumnMapping({ matchResult: match, preview: response.preview });
-
-      // Classify beyond the capped preview, using the staged rows and positional
-      // headers (including empty names), never the previous selection's store refs.
-      const transactionType = mapping.transactionType;
-      if (transactionType.option === TransactionTypeOptionValue.dataSourceColumn && transactionType.columnName) {
-        const distinctValues = distinctColumnValues({
-          headers: response.headers,
-          dataRows: merged.dataRows,
-          columnName: transactionType.columnName,
-        });
-        const { income, expense } = classifyTransactionTypeValues({ distinctValues });
-        mapping.transactionType = { ...transactionType, incomeValues: income, expenseValues: expense };
-      }
-
-      // Publish in one synchronous turn only after all preparation succeeds.
-      // There is no await between the ownership check and the wizard transition.
-      if (requestId !== parseRequestId) return;
-      // Even an identical successful replacement starts a new review lifecycle.
-      invalidateReview();
-      // Only an accepted replacement revokes Resolve, including identical CSVs.
-      resetResolvePreparation();
-      uniqueAccountsInCSV.value = [];
-      uniqueCategoriesInCSV.value = [];
-      uniqueTagsInCSV.value = [];
-      fileContent.value = merged.combinedContent;
-      csvDataRows.value = merged.dataRows;
-      csvDataRowHeaders.value = response.headers;
-      headersFingerprint.value = fingerprint;
-      csvHeaders.value = headers;
-      csvPreview.value = response.preview;
-      detectedDelimiter.value = response.detectedDelimiter;
-      totalRows.value = response.totalRows;
-      columnMatch.value = match;
-      columnMapping.value = mapping;
-      uploadedFiles.value = selection;
-      goToStep('map');
-      markStepCompleted('upload');
-    } catch (error) {
-      // A superseded or reset request must not surface an obsolete upload error.
-      // The current request still rejects so the caller can show its normal error.
-      if (requestId === parseRequestId) throw error;
-    }
+    return prepareCsvUpload({
+      files,
+      isCurrent: () => requestId === parseRequestId,
+      loadParser: () => import('@/api/import-export'),
+      publish: ({ selection, merged, response, fingerprint, headers, match, mapping }) => {
+        // Even an identical successful replacement starts a new review lifecycle.
+        invalidateReview();
+        // Only an accepted replacement revokes Resolve, including identical CSVs.
+        resetResolvePreparation();
+        uniqueAccountsInCSV.value = [];
+        uniqueCategoriesInCSV.value = [];
+        uniqueTagsInCSV.value = [];
+        fileContent.value = merged.combinedContent;
+        csvDataRows.value = merged.dataRows;
+        csvDataRowHeaders.value = response.headers;
+        headersFingerprint.value = fingerprint;
+        csvHeaders.value = headers;
+        csvPreview.value = response.preview;
+        detectedDelimiter.value = response.detectedDelimiter;
+        totalRows.value = response.totalRows;
+        columnMatch.value = match;
+        columnMapping.value = mapping;
+        uploadedFiles.value = selection;
+        goToStep('map');
+        markStepCompleted('upload');
+      },
+    });
   };
 
   const detectDuplicates = async () => {
