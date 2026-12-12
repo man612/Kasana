@@ -30,6 +30,11 @@ import { groupRevealOffset } from './group-reveal-offset';
 import PlannedRowsToggle from './planned-rows-toggle.vue';
 import TransactionDetailsModal from './transaction-details-modal.vue';
 import TransactionGroupRecord, { type GroupRowData } from './transaction-group-record.vue';
+import {
+  captureTimeGroupingAnchor,
+  projectStickyTimeSection,
+  TRANSACTION_LIST_TIME_HEADING_HEIGHT,
+} from './transaction-list-viewport';
 import TransactionRecord from './transaction-record.vue';
 import TransactionTimeHeading from './transaction-time-heading.vue';
 import { isTimeSection, type TransactionTimeRange } from './time-sections';
@@ -251,7 +256,7 @@ const virtualizer = useVirtualizer(
   computed(() => ({
     count: rows.value.length + (props.hasNextPage ? 1 : 0),
     getScrollElement: () => scrollElement.value,
-    estimateSize: (index) => (isTimeSection(rows.value[index]) ? 36 : 60),
+    estimateSize: (index) => (isTimeSection(rows.value[index]) ? TRANSACTION_LIST_TIME_HEADING_HEIGHT : 60),
     getItemKey: ((currentRows) => (index) => {
       return keyForRow({ row: currentRows[index], index });
     })(rows.value),
@@ -286,13 +291,12 @@ const stickySection = computed(() => {
   if (props.timeGrouping === 'none' || !virtualItems.length) return undefined;
   const offset = listScrollTop.value;
   if (offset <= scrollMargin.value) return undefined;
-  const firstVisible = virtualItems.find((item) => item.end > offset);
-  if (!firstVisible || (firstVisible.start >= offset && isTimeSection(rows.value[firstVisible.index])))
-    return undefined;
-  const section = sectionByRow.value[firstVisible.index];
-  if (!section) return undefined;
-  const nextHeading = virtualItems.find((item) => item.start > offset && isTimeSection(rows.value[item.index]));
-  return { section, push: nextHeading ? Math.min(0, nextHeading.start - offset - 36) : 0 };
+  return projectStickyTimeSection({
+    virtualItems,
+    offset,
+    isHeading: (index) => isTimeSection(rows.value[index]),
+    sectionAt: (index) => sectionByRow.value[index],
+  });
 });
 let layoutRevision = 0;
 watch(
@@ -301,8 +305,7 @@ watch(
     const revision = ++layoutRevision;
     const instance = virtualizer.value;
     const offset = instance.scrollOffset ?? 0;
-    const first = instance.getVirtualItems().find((item) => item.end > offset && !String(item.key).startsWith('time-'));
-    const relativeTop = first ? first.start - offset : 0;
+    const anchor = captureTimeGroupingAnchor({ virtualItems: instance.getVirtualItems(), offset });
     const viewport = scrollElement.value?.getBoundingClientRect();
     const canAnimate = viewport && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const oldPositions = new Map<string, number>();
@@ -314,10 +317,10 @@ watch(
     }
     await nextTick();
     if (revision !== layoutRevision) return;
-    if (first && offset > scrollMargin.value) {
-      const index = rows.value.findIndex((_, candidate) => rowKey(candidate) === first.key);
+    if (anchor && offset > scrollMargin.value) {
+      const index = rows.value.findIndex((_, candidate) => rowKey(candidate) === anchor.key);
       const target = index >= 0 ? virtualizer.value.getOffsetForIndex(index, 'start') : undefined;
-      if (target) virtualizer.value.scrollToOffset(target[0] - relativeTop);
+      if (target) virtualizer.value.scrollToOffset(target[0] - anchor.relativeTop);
     }
     if (!oldPositions.size) return;
     requestAnimationFrame(() => {

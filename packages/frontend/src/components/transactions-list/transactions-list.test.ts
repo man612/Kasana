@@ -293,3 +293,44 @@ it('preserves the current date section and transaction anchor using the virtuali
   expect(getOffsetForIndex).toHaveBeenCalledExactlyOnceWith(0, 'start');
   expect(scrollToOffset).toHaveBeenCalledExactlyOnceWith(57);
 });
+
+it('keeps the measured margin and real-heading boundary when projecting the visual sticky copy', async () => {
+  const first = buildSystemExpenseTransaction({ id: id('previous-day'), time: at(8) });
+  const second = buildSystemExpenseTransaction({ id: id('next-day'), time: at(7) });
+  viewport = document.createElement('div');
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, this === viewport ? 10 : 50, 320, 240);
+  });
+  virtualItems.value = [
+    { index: 0, start: 40, end: 76, key: 'time-first' },
+    { index: 1, start: 76, end: 136, key: `${first.id}-${first.updatedAt}` },
+    { index: 2, start: 136, end: 172, key: 'time-second' },
+    { index: 3, start: 172, end: 232, key: `${second.id}-${second.updatedAt}` },
+  ];
+
+  const { view } = render({ transactions: [first, second], paginate: true, timeGrouping: 'day' });
+  const scrollTo = async (top: number) => {
+    viewport!.scrollTop = top;
+    viewport!.dispatchEvent(new Event('scroll'));
+    await nextTick();
+  };
+  const sticky = () => view.find('[data-testid="transaction-time-sticky"]');
+  await nextTick();
+  await scrollTo(40);
+  expect(sticky().exists()).toBe(false);
+  expect(view.get('[data-index="0"]').find('[data-sequence="date-8"]').exists()).toBe(true);
+
+  await scrollTo(135);
+  expect(sticky().get('[data-sequence]').attributes('data-sequence')).toBe(checkDay(8));
+  expect(sticky().get('[data-sequence]').attributes('style')).toContain('translateY(-35px)');
+
+  await scrollTo(136);
+  expect(sticky().exists()).toBe(false);
+  expect(view.get('[data-index="2"]').find('[data-sequence="date-7"]').exists()).toBe(true);
+
+  await scrollTo(137);
+  expect(sticky().attributes('aria-hidden')).toBe('true');
+  expect(sticky().get('[data-sequence]').attributes('data-sequence')).toBe(checkDay(7));
+  expect(sticky().get('[data-sequence]').attributes('style')).toContain('translateY(0px)');
+  expect(scrollToOffset).not.toHaveBeenCalled();
+});
