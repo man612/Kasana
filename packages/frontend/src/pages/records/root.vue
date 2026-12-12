@@ -110,52 +110,17 @@
               </template>
             </SavedViewsMenu>
 
-            <span ref="moreMenuAnchor" class="inline-flex shrink-0">
-              <DropdownMenu>
-                <DropdownMenuTrigger as-child>
-                  <span class="inline-flex">
-                    <DesktopOnlyTooltip :content="$t('common.actions.more')">
-                      <Button variant="secondary" size="icon" :aria-label="$t('common.actions.more')">
-                        <EllipsisIcon class="size-4" />
-                      </Button>
-                    </DesktopOnlyTooltip>
-                  </span>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" @close-auto-focus="onMoreMenuCloseAutoFocus">
-                  <DropdownMenuRadioGroup
-                    :model-value="activeView"
-                    @update:model-value="(view) => setActiveView(view as TransactionsView)"
-                  >
-                    <DropdownMenuRadioItem value="list">
-                      <ListIcon class="size-4" />
-                      {{ $t('transactions.table.viewToggle.list') }}
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="table">
-                      <Table2Icon class="size-4" />
-                      {{ $t('transactions.table.viewToggle.table') }}
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem v-if="activeView === 'table'" @select="isTableSettingsRequested = true">
-                    <SettingsIcon class="size-4" />
-                    {{ $t('transactions.table.columnConfig.title') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem @select="enterFullscreen">
-                    <Maximize2Icon class="size-4" />
-                    {{ $t('transactions.table.fullscreen.enter') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    :data-trash-empty="isTrashEmpty ? 'true' : undefined"
-                    :class="isTrashEmpty && 'opacity-55'"
-                    @select="openTrash"
-                  >
-                    <Trash2Icon class="size-4" />
-                    {{ $t('navigation.trash') }}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <TableSettings v-if="activeView === 'table' && moreMenuAnchor" :anchor="moreMenuAnchor" />
-            </span>
+            <RecordsMobileViewMenu
+              :active-view="activeView"
+              :is-trash-empty="isTrashEmpty"
+              @select-view="setActiveView"
+              @request-table-settings="isTableSettingsRequested = true"
+              @close-auto-focus="onMoreMenuCloseAutoFocus"
+              @enter-fullscreen="enterFullscreen"
+              @open-trash="openTrash"
+            >
+              <template #table-settings="{ anchor }"><TableSettings :anchor="anchor" /></template>
+            </RecordsMobileViewMenu>
           </div>
         </div>
 
@@ -315,27 +280,17 @@ import { useTransactionsWithFilters } from '@/components/records-filters/transac
 import { useTransactionTimeGrouping } from '@/components/transactions-list/use-transaction-time-grouping';
 import TransactionTimeGroupingOptions from './components/transaction-time-grouping-options.vue';
 import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD } from '@bt/shared/types';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/common/dropdown-menu';
-import { EllipsisIcon, ListIcon, Maximize2Icon, SettingsIcon, Table2Icon, Trash2Icon } from '@lucide/vue';
+import { Maximize2Icon, Trash2Icon } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-
-import type { TransactionsView } from '@/api/user-settings';
 
 import DesktopViewSelector from './components/desktop-view-selector.vue';
 import FiltersToolbar from './components/filters-toolbar.vue';
 import SavedViewsMenu from './components/saved-views-menu.vue';
 import RecordsFocusToolbar from './components/records-focus-toolbar.vue';
 import RecordsListSurface from './components/records-list-surface.vue';
+import RecordsMobileViewMenu from './components/records-mobile-view-menu.vue';
 import RecordsTableSurface from './components/records-table-surface.vue';
 import ColumnConfigPopover from '@/components/common/column-config-popover.vue';
 import { DEFAULT_SORTING, type TableSorting } from '@/components/transactions-table/columns';
@@ -432,7 +387,6 @@ const isFiltersDialogOpen = ref(false);
 // Only one layout renders TableSettings at a time, so they share this state.
 const isTableSettingsOpen = ref(false);
 const isTableSettingsRequested = ref(false);
-const moreMenuAnchor = useTemplateRef<HTMLElement>('moreMenuAnchor');
 // Opening the popover while the menu still holds focus would make it dismiss itself on
 // focus-outside, so it opens once the menu has closed and its focus return is suppressed.
 const onMoreMenuCloseAutoFocus = (event: Event) => {
