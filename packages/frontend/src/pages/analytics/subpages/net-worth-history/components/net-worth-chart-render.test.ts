@@ -109,6 +109,78 @@ describe('net worth chart actual render path', () => {
     }
   });
 
+  it('observes host resize, keeps the signed axis paint order and preserves pointer redraw across bucket labels', async () => {
+    class ChartObserver {
+      static readonly active: ChartObserver[] = [];
+      readonly observe = vi.fn<ResizeObserver['observe']>();
+      readonly unobserve = vi.fn<ResizeObserver['unobserve']>();
+      readonly disconnect = vi.fn<ResizeObserver['disconnect']>();
+
+      constructor(private readonly callback: ResizeObserverCallback) {
+        ChartObserver.active.push(this);
+      }
+
+      redraw() {
+        this.callback([], this);
+      }
+    }
+
+    vi.stubGlobal('ResizeObserver', ChartObserver);
+    const view = mountChart({ points: [below, above] });
+    let observer: ChartObserver | undefined;
+    try {
+      const svg = view.get('svg');
+      const host = svg.element.parentElement;
+      if (!host) throw new Error('Expected the real chart host');
+      const size = { width: 600 };
+      Object.defineProperties(host, {
+        clientWidth: { get: () => size.width },
+        clientHeight: { value: 300 },
+      });
+      await vi.waitFor(() => {
+        observer = ChartObserver.active.find((candidate) =>
+          candidate.observe.mock.calls.some(([target]) => target === host),
+        );
+        expect(observer).toBeDefined();
+      });
+      if (!observer) throw new Error('Expected original host ResizeObserver');
+      observer.redraw();
+
+      const layerOrder = () => [...svg.get('g').element.children].map((layer) => layer.getAttribute('class'));
+      const getOverlay = () => svg.get('rect[fill=transparent]');
+      const tooltip = view.get('.pointer-events-none.absolute');
+      expect(layerOrder().slice(0, 4)).toEqual(['owed-region-tint', 'grid', 'y-axis', 'x-axis']);
+      expect(svg.get('.grid .tick line').attributes('x2')).toBe('520');
+      expect(svg.get('.y-axis .tick text').attributes('font-size')).toBe('12px');
+      const originalHit = getOverlay().element;
+      await getOverlay().trigger('mousemove', { clientX: 510, clientY: 80 });
+      expect(tooltip.text()).toContain('Apr 19, 2026');
+      expect(tooltip.text()).toContain('+IDR 8.25');
+
+      size.width = 320;
+      observer.redraw();
+      expect(originalHit.isConnected).toBe(false);
+      expect(getOverlay().element).not.toBe(originalHit);
+      expect(layerOrder().slice(0, 4)).toEqual(['owed-region-tint', 'grid', 'y-axis', 'x-axis']);
+      expect(svg.get('.grid .tick line').attributes('x2')).toBe('270');
+      expect(svg.get('.y-axis .tick text').attributes('font-size')).toBe('10px');
+
+      await view.setProps({ granularity: 'quarterly' });
+      expect(svg.get('.x-axis').text()).toContain('Q1 26');
+      await getOverlay().trigger('mousemove', { clientX: 0, clientY: 80 });
+      expect(tooltip.text()).toContain('Q1 2026');
+      expect(tooltip.text()).toContain('IDR -25.5');
+      expect(tooltip.text()).toContain('IDR 374.25');
+      await getOverlay().trigger('mouseleave');
+      expect(tooltip.isVisible()).toBe(false);
+      expect(observer.disconnect).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      expect(observer?.disconnect).toHaveBeenCalledTimes(1);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('preserves the split owed scale, shared-scale choice, marker limits and empty-frame cleanup', async () => {
     const smallDebt = {
       ...above,
