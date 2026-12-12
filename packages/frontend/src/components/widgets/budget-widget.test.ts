@@ -195,7 +195,7 @@ describe('Budget widget native headline ownership', () => {
     const w = mountBudget();
     try {
       await vi.waitFor(() => expect(w.wrapper.text()).toContain('No budget yet'));
-      expect(w.wrapper.get('a').exists()).toBe(true);
+      expect(w.wrapper.find('a').exists()).toBe(true);
       expect(w.wrapper.text()).toContain('Set up a budget');
       expect(w.wrapper.find('[data-reka-scroll-area-viewport]').exists()).toBe(false);
       expect(w.wrapper.find('[role="img"]').exists()).toBe(false);
