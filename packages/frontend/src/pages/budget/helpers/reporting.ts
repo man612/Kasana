@@ -11,7 +11,7 @@ import type {
 } from '@bt/shared/types';
 import { addMonths, differenceInCalendarDays, differenceInCalendarMonths, format, parseISO, subDays } from 'date-fns';
 
-import type { GoalPeriodUnit } from './goals';
+import type { GoalPeriodUnit } from './goal-presentation';
 
 /** `total` is negative (or 0) — the sum of the lines that went past their cap. */
 export const sumOverspent = ({ lines }: { lines: { available: number }[] }): { total: number; lineCount: number } => {

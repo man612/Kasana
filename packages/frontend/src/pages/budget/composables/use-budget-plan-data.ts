@@ -6,7 +6,8 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import { goalPeriodUnit, lineIdsWithHistory, periodProgress } from '../helpers';
+import { lineIdsWithHistory, periodProgress } from '../helpers';
+import { goalPeriodUnit } from '../helpers/goal-presentation';
 
 /** Owns the plan-period read model and route/cache coordination, not edits or selection. */
 export const useBudgetPlanData = () => {

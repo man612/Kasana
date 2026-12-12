@@ -2,7 +2,7 @@
 import { cn } from '@/lib/utils';
 import { CheckIcon, MoonIcon } from '@lucide/vue';
 
-import type { goalCaption, goalStatusDisplay } from '../helpers';
+import type { goalCaption, goalStatusDisplay } from '../helpers/goal-presentation';
 
 defineProps<{
   display: ReturnType<typeof goalStatusDisplay> & { caption: ReturnType<typeof goalCaption> };

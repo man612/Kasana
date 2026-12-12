@@ -3,7 +3,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { parseISO } from 'date-fns';
 import { useI18n } from 'vue-i18n';
 
-import type { GoalTextParam, GoalTextPart } from '../helpers';
+import type { GoalTextParam, GoalTextPart } from '../helpers/goal-presentation';
 
 export const useGoalText = () => {
   const { t } = useI18n();

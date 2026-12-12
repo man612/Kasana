@@ -8,14 +8,8 @@ import { TargetIcon } from '@lucide/vue';
 import { computed } from 'vue';
 
 import type { RowBarMode } from '../composables/use-grid-display-options';
-import {
-  GRID_ROW_CLASS,
-  type GoalPeriodUnit,
-  type GoalTextPart,
-  availablePillClass,
-  goalCaption,
-  goalStatusDisplay,
-} from '../helpers';
+import { GRID_ROW_CLASS, availablePillClass } from '../helpers';
+import { type GoalPeriodUnit, type GoalTextPart, goalCaption, goalStatusDisplay } from '../helpers/goal-presentation';
 import AssignPopover from './assign-popover.vue';
 import BudgetGridGoalCaption from './budget-grid-goal-caption.vue';
 import { GRID_CHECKBOX_CLASS, MOBILE_ASSIGNED_CLASS, MOBILE_AVAILABLE_CLASS } from './budget-grid-line-layout';

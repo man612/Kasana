@@ -3,7 +3,8 @@ import { Button } from '@/components/lib/ui/button';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/lib/ui/drawer';
 import type { BudgetPlanCadence, BudgetPlanPeriodView, BudgetPlanPeriodViewLine } from '@bt/shared/types';
 
-import type { GoalPeriodUnit, headerStats } from '../helpers';
+import type { headerStats } from '../helpers';
+import type { GoalPeriodUnit } from '../helpers/goal-presentation';
 import AssignPopover from './assign-popover.vue';
 import BudgetOverviewStats from './budget-overview-stats.vue';
 import BudgetSidePanel from './budget-side-panel.vue';

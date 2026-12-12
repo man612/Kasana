@@ -40,14 +40,14 @@ import { useGoalText } from '../composables/use-goal-text';
 import {
   GOAL_EDITOR_FREQUENCIES,
   type GoalEditorState,
-  type GoalPeriodUnit,
   buildGoalPayload,
   goalEditorFields,
   goalEditorStateFrom,
   goalSummary,
   setGoalFrequency,
   validateGoalEditor,
-} from '../helpers';
+} from '../helpers/goals';
+import { type GoalPeriodUnit } from '../helpers/goal-presentation';
 import DeleteGoalDialog from './delete-goal-dialog.vue';
 
 const FREQUENCY_ICONS: Record<BudgetLineGoalFrequency, typeof TargetIcon> = {

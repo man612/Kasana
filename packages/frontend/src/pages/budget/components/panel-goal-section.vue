@@ -12,7 +12,8 @@ import { computed, ref } from 'vue';
 
 import { useGoalActions } from '../composables/use-goal-actions';
 import { useGoalText } from '../composables/use-goal-text';
-import { type PanelContext, goalStatusDisplay, goalSubtitle, goalTitle } from '../helpers';
+import { type PanelContext } from '../helpers';
+import { goalStatusDisplay, goalSubtitle, goalTitle } from '../helpers/goal-presentation';
 import DeleteGoalDialog from './delete-goal-dialog.vue';
 import GoalEditorDialog from './goal-editor-dialog.vue';
 
