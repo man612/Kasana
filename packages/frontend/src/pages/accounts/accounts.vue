@@ -263,12 +263,11 @@ import { Card } from '@/components/lib/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/lib/ui/collapsible';
 import * as Popover from '@/components/lib/ui/popover';
 import GroupTotal from '@/components/sidebar/accounts-view/group-total.vue';
-import { collectGroupAccounts, flattenAccounts } from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { collectGroupAccounts } from '@/components/sidebar/accounts-view/helpers/account-totals';
 import { useAccountGroupsQuery } from '@/composable/data-queries/account-groups';
 import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { useProjectedBalance } from '@/composable/use-projected-balance';
 import { useAccountsStore } from '@/stores/accounts';
-import { ACCOUNT_CATEGORIES, ACCOUNT_STATUSES, AccountModel } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { CarIcon, ChevronDownIcon, LandmarkIcon, PlusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
@@ -282,7 +281,7 @@ import AccountsOverviewCard from './components/accounts-overview-card.vue';
 import AccountsSection from './components/accounts-section.vue';
 import AccountsSortMenu from './components/accounts-sort-menu.vue';
 import BankConnectionRow from './components/bank-connection-row.vue';
-import { collectManualAccounts, mapFolderGroupNames, pruneBankLinkedAccounts } from './manual-accounts-split';
+import { useAccountInventorySections } from './use-account-inventory-sections';
 import { useAccountsSort } from './use-accounts-sort';
 
 const { t } = useI18n();
@@ -327,91 +326,16 @@ const isInitialLoading = computed(
   () => !isAccountsFetched.value || !isGroupsFetched.value || !isConnectionsFetched.value,
 );
 
-// id -> account map for every account nested anywhere in the group tree, so the
-// ungrouped list can exclude anything already shown under a group.
-const accountsInGroups = computed(() => flattenAccounts({ groups: accountGroups.value ?? [] }));
-
-// Bank connections are driven by the accounts' own connection link, not group membership:
-// regrouping a synced account must never move it out of this section (or hide the connection).
-const bankAccountsByConnectionId = computed(() => {
-  const map = new Map<string, AccountModel[]>();
-  for (const account of activeAccounts.value ?? []) {
-    if (!account.bankDataProviderConnectionId || account.share?.isOwner === false) continue;
-    const bucket = map.get(account.bankDataProviderConnectionId);
-    if (bucket) bucket.push(account);
-    else map.set(account.bankDataProviderConnectionId, [account]);
-  }
-  return map;
-});
-
-const connectionRows = computed(() =>
-  (bankConnections.value ?? []).map((connection) => ({
-    connection,
-    accounts: bankAccountsByConnectionId.value.get(connection.id) ?? [],
-  })),
-);
-
-// Manual section shows only manual accounts: folder groups pruned of bank-linked accounts
-// (those render under their connection above), dropped entirely when nothing manual remains.
-const manualFolderGroups = computed(() =>
-  pruneBankLinkedAccounts({
-    groups: (accountGroups.value ?? []).filter((group) => group.bankDataProviderConnectionId == null),
-  }),
-);
-
-const folderGroupNames = computed(() => mapFolderGroupNames({ groups: accountGroups.value ?? [] }));
-
-const vehicleAccountIds = computed(() => new Set((vehicles.value ?? []).map((v) => v.accountId)));
-
-// Manual, ungrouped, owned money accounts: everything not already under a group,
-// not a vehicle or loan (those have their own sections/pages), and not shared in.
-const ungroupedAccounts = computed(() =>
-  (activeAccounts.value ?? []).filter(
-    (account) =>
-      !accountsInGroups.value[account.id] &&
-      account.accountCategory !== ACCOUNT_CATEGORIES.vehicle &&
-      !vehicleAccountIds.value.has(account.id) &&
-      account.accountCategory !== ACCOUNT_CATEGORIES.loan &&
-      account.share?.isOwner !== false,
-  ),
-);
-
-const sharedAccounts = computed(() => (accounts.value ?? []).filter((account) => account.share?.isOwner === false));
-
-const archivedAccounts = computed(() =>
-  (accounts.value ?? []).filter(
-    (account) => account.status === ACCOUNT_STATUSES.archived && account.share?.isOwner !== false,
-  ),
-);
-
-// Overview net worth spans grouped + ungrouped money accounts (vehicles counted separately),
-// excluding archived accounts so a grouped-but-archived one doesn't skew net worth.
-const moneyAccounts = computed(() =>
-  [...Object.values(accountsInGroups.value), ...ungroupedAccounts.value].filter(
-    (account) =>
-      account.accountCategory !== ACCOUNT_CATEGORIES.vehicle &&
-      account.accountCategory !== ACCOUNT_CATEGORIES.loan &&
-      account.status !== ACCOUNT_STATUSES.archived,
-  ),
-);
-
-// VehicleModel.account is nullable — render/count only vehicles that have one, so the
-// section, its count, its total, and the overview all agree and no row null-derefs.
-// Shared-in vehicles render under "Shared with me" and stay out of the caller's totals.
-const sharedAccountIds = computed(() => new Set(sharedAccounts.value.map((account) => account.id)));
-const vehiclesWithAccount = computed(() =>
-  (vehicles.value ?? []).filter((v) => v.account != null && !sharedAccountIds.value.has(v.accountId)),
-);
-
-// Loose rows of the Manual section: ungrouped manual accounts, plus manual accounts a
-// user placed inside a connection-managed group (that group only renders under Bank
-// connections implicitly, so without this rescue they would vanish from the page).
-const manualLooseAccounts = computed(() => [
-  ...ungroupedAccounts.value.filter((account) => !account.bankDataProviderConnectionId),
-  ...collectManualAccounts({
-    groups: (accountGroups.value ?? []).filter((group) => group.bankDataProviderConnectionId != null),
-  }),
-]);
+const {
+  connectionRows,
+  manualFolderGroups,
+  folderGroupNames,
+  sharedAccounts,
+  archivedAccounts,
+  moneyAccounts,
+  vehiclesWithAccount,
+  manualLooseAccounts,
+} = useAccountInventorySections({ accounts, activeAccounts, accountGroups, vehicles, bankConnections });
 
 // Apply the shared sort choice to each section. Manual folds folder-groups and loose
 // accounts into one tagged list so the chosen order can interleave them.
