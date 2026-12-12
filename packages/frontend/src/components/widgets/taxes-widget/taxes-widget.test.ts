@@ -5,7 +5,7 @@ import dashboardMessages from '@/i18n/locales/chunks/en/pages/dashboard.json';
 import { ROUTES_NAMES } from '@/routes/constants';
 import type { CashFlowPeriodData, RecordId } from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
-import { mount } from '@vue/test-utils';
+import { type VueWrapper, mount } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 
@@ -190,7 +190,7 @@ describe('Taxes widget monthly chart ownership', () => {
         true,
         true,
       ]);
-      const tooltips = trend.findAllComponents(ResponsiveTooltip);
+      const tooltips: VueWrapper[] = trend.findAllComponents(ResponsiveTooltip);
       expect(tooltips.map((tip) => tip.props('variant'))).toEqual(Array(6).fill('chart'));
       expect(tooltips.map((tip) => tip.props('delayDuration'))).toEqual(Array(6).fill(100));
       expect(tooltips[2]?.text()).toContain('Mar 2026');
