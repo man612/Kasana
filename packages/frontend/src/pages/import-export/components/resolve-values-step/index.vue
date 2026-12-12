@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import InputField from '@/components/fields/input-field.vue';
-import SelectField from '@/components/fields/select-field.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Callout } from '@/components/lib/ui/callout';
-import { MappingTable, type MappingTableColumn } from '@/components/lib/ui/mapping-table';
-import { StatusIndicator } from '@/components/lib/ui/status-indicator';
 import { cn } from '@/lib/utils';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { useImportExportStore } from '@/stores/import-export';
@@ -14,7 +11,8 @@ import { useAccountsStore } from '@/stores/accounts';
 import type { TagMappingValue } from '@bt/shared/types';
 import AccountMappingTable, { type AccountAction } from './account-mapping-table.vue';
 import CategoryMappingTable from './category-mapping-table.vue';
-import QuickActionsToolbar, { type QuickAction } from './quick-action-toolbar.vue';
+import type { QuickAction } from './quick-action-toolbar.vue';
+import TagResolutionSection from './tag-resolution-section.vue';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -45,19 +43,6 @@ const tagsStore = useTagsStore();
 const { importLinkableAccounts } = storeToRefs(accountsStore);
 const { formattedCategories } = storeToRefs(categoriesStore);
 const { tags } = storeToRefs(tagsStore);
-
-// ---- Option lists ----
-
-interface OptionItem<V extends string = string> {
-  label: string;
-  value: V;
-}
-
-const tagActionOptions = computed<OptionItem<TagMappingValue['action']>[]>(() => [
-  { label: t('pages.importExport.resolveValues.actions.createNew'), value: 'create-new' },
-  { label: t('pages.importExport.resolveValues.actions.linkExisting'), value: 'link-existing' },
-  { label: t('pages.importExport.resolveValues.actions.skip'), value: 'skip' },
-]);
 
 // ---- Account mapping (shared table) emit handlers ----
 
@@ -115,81 +100,12 @@ function onCategorySetTarget({ name, categoryId }: { name: string; categoryId: s
 
 const categoryItems = computed(() => importStore.visibleCategoriesToResolve.map((name) => ({ name })));
 
-// ---- Tags table (kept inlined — out of scope for the shared extraction) ----
-
-type ResolveRowStatus = 'auto-matched' | 'will-create' | 'needs-attention' | 'skipped';
-
-/**
- * Maps a row's chosen action to a visual status. `link-existing` is only
- * "auto-matched" once a concrete target is picked (hasTarget); without one it
- * still needs attention. Unset actions also need attention.
- */
-function resolveRowStatus({ action, hasTarget }: { action: string | undefined; hasTarget: boolean }): ResolveRowStatus {
-  if (!action) return 'needs-attention';
-  if (action === 'link-existing') return hasTarget ? 'auto-matched' : 'needs-attention';
-  if (action === 'create-new') return 'will-create';
-  if (action === 'skip') return 'skipped';
-  return 'needs-attention';
-}
-
-function getTagStatus(name: string): ResolveRowStatus {
-  const m = importStore.tagMapping[name];
-  return resolveRowStatus({ action: m?.action, hasTarget: m?.action === 'link-existing' && !!m.tagId });
-}
-
-const tagResolvedCount = computed(
-  () => importStore.visibleTagsToResolve.filter((tg) => getTagStatus(tg) !== 'needs-attention').length,
-);
-
-const tagColumns: MappingTableColumn[] = [
-  { key: 'status', label: '', width: '36px', hideLabelInCard: true, cardHeader: true },
-  { key: 'name', label: t('pages.importExport.resolveValues.tags.csvName'), width: 'minmax(0,1fr)', cardHeader: true },
-  { key: 'action', label: t('pages.importExport.resolveValues.tags.action'), width: '160px', cardValue: 'control' },
-  {
-    key: 'target',
-    label: t('pages.importExport.resolveValues.tags.target'),
-    width: 'minmax(0,1fr)',
-    cardValue: 'control',
-  },
-];
-
-function getTagActionOption(name: string): OptionItem<TagMappingValue['action']> | null {
-  const mapping = importStore.tagMapping[name];
-  if (!mapping) return null;
-  return tagActionOptions.value.find((o) => o.value === mapping.action) ?? null;
-}
-
-function handleTagAction({ name, option }: { name: string; option: OptionItem<TagMappingValue['action']> | null }) {
-  if (!option) {
+// Keep CSV mapping state and persistence with the wizard/store, not the tag view.
+function onTagChangeMapping(name: string, mapping: TagMappingValue | null) {
+  if (mapping === null) {
     delete importStore.tagMapping[name];
-    return;
-  }
-  if (option.value === 'create-new') {
-    importStore.tagMapping[name] = { action: 'create-new' };
-  } else if (option.value === 'link-existing') {
-    importStore.tagMapping[name] = { action: 'link-existing', tagId: '' };
-  } else if (option.value === 'skip') {
-    importStore.tagMapping[name] = { action: 'skip' };
-  }
-}
-
-function getTagSelectOptions(): OptionItem[] {
-  return tags.value.map((tg) => ({ label: tg.name, value: String(tg.id) }));
-}
-
-function getTagSelectValue(name: string): OptionItem | null {
-  const mapping = importStore.tagMapping[name];
-  if (mapping?.action !== 'link-existing' || !mapping.tagId) return null;
-  const tg = tags.value.find((candidate) => String(candidate.id) === mapping.tagId);
-  if (!tg) return null;
-  return { label: tg.name, value: String(tg.id) };
-}
-
-function handleTagSelect({ name, option }: { name: string; option: OptionItem | null }) {
-  if (option) {
-    importStore.tagMapping[name] = { action: 'link-existing', tagId: option.value };
   } else {
-    importStore.tagMapping[name] = { action: 'link-existing', tagId: '' };
+    importStore.tagMapping[name] = mapping;
   }
 }
 
@@ -414,96 +330,15 @@ async function handleNext() {
         <p>{{ importStore.aiMappingCategoriesError }}</p>
       </Callout>
 
-      <!-- ==================== TAGS SECTION ==================== -->
-      <section
+      <TagResolutionSection
         v-if="section === 'categories' && importStore.needsTagResolution && importStore.visibleTagsToResolve.length > 0"
-      >
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-semibold">{{ t('pages.importExport.resolveValues.tags.sectionTitle') }}</h3>
-            <p class="text-muted-foreground text-xs">
-              {{
-                t('pages.importExport.resolveValues.tags.resolvedCount', {
-                  resolved: tagResolvedCount,
-                  total: importStore.visibleTagsToResolve.length,
-                })
-              }}
-            </p>
-          </div>
-
-          <QuickActionsToolbar :actions="tagQuickActions" />
-        </div>
-
-        <!-- Tags load failure callout -->
-        <Callout v-if="importStore.tagsLoadFailed" variant="destructive" class="mb-3">
-          <p>{{ t('pages.importExport.resolveValues.tags.loadFailed') }}</p>
-        </Callout>
-
-        <MappingTable
-          :columns="tagColumns"
-          :items="importStore.visibleTagsToResolve"
-          :row-key="(row) => row"
-          :get-row-class="(row) => (getTagStatus(row) === 'needs-attention' ? 'bg-warning/5' : '')"
-        >
-          <template #cell:status="{ item }">
-            <StatusIndicator :status="getTagStatus(item)" size="sm" />
-          </template>
-
-          <template #cell:name="{ item }">
-            <span class="truncate font-medium">{{ item }}</span>
-          </template>
-
-          <template #cell:action="{ item }">
-            <SelectField
-              :model-value="getTagActionOption(item)"
-              :values="tagActionOptions"
-              class="w-full"
-              :placeholder="$t('pages.importExport.resolveValues.selectAction')"
-              @update:model-value="handleTagAction({ name: item, option: $event })"
-            />
-          </template>
-
-          <template #cell:target="{ item }">
-            <!-- link-existing: tag picker -->
-            <div v-if="importStore.tagMapping[item]?.action === 'link-existing'" class="w-full">
-              <p v-if="importStore.tagsLoadFailed" class="text-destructive-text text-sm">
-                {{ t('pages.importExport.resolveValues.tags.loadFailed') }}
-              </p>
-              <p v-else-if="tags.length === 0" class="text-muted-foreground text-sm">
-                {{ t('pages.importExport.resolveValues.tags.noExistingTags') }}
-              </p>
-              <SelectField
-                v-else
-                :model-value="getTagSelectValue(item)"
-                :values="getTagSelectOptions()"
-                class="w-full"
-                clearable
-                :placeholder="$t('pages.importExport.resolveValues.tags.selectTarget')"
-                @update:model-value="handleTagSelect({ name: item, option: $event })"
-              />
-            </div>
-
-            <!-- create-new hint -->
-            <span
-              v-else-if="importStore.tagMapping[item]?.action === 'create-new'"
-              class="text-muted-foreground text-sm"
-            >
-              {{ t('pages.importExport.resolveValues.tags.willCreate', { name: item }) }}
-            </span>
-
-            <!-- skip hint -->
-            <span v-else-if="importStore.tagMapping[item]?.action === 'skip'" class="text-muted-foreground text-sm">
-              {{ t('pages.importExport.resolveValues.tags.willSkip') }}
-            </span>
-
-            <span v-else class="text-muted-foreground text-sm">—</span>
-          </template>
-
-          <template #empty>
-            {{ t('pages.importExport.resolveValues.tags.empty') }}
-          </template>
-        </MappingTable>
-      </section>
+        :items="importStore.visibleTagsToResolve"
+        :mapping="importStore.tagMapping"
+        :tags="tags"
+        :load-failed="importStore.tagsLoadFailed"
+        :quick-actions="tagQuickActions"
+        @change-mapping="onTagChangeMapping"
+      />
 
       <!-- Detect error from store (e.g. network failure during detectDuplicates) -->
       <Callout v-if="importStore.detectError" variant="destructive" role="alert">
