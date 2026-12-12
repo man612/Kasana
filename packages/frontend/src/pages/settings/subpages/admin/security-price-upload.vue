@@ -18,9 +18,10 @@ import { useI18n } from 'vue-i18n';
 import type { ExistingPrice } from './composables/use-price-comparison';
 import type { PreviewRow } from './composables/use-price-comparison';
 import { usePriceUploadSubmission } from './composables/use-price-upload-submission';
-import DataPreviewTable from './data-preview-table.vue';
 import FieldMapper from './field-mapper.vue';
 import FileUpload from './file-upload.vue';
+import SecurityPriceUploadFileSummary from './security-price-upload-file-summary.vue';
+import SecurityPriceUploadPreview from './security-price-upload-preview.vue';
 
 const { isAdmin } = useIsAdmin();
 const { addNotification } = useNotificationCenter();
@@ -121,116 +122,8 @@ async function proceedToPreview() {
   const success = transformData();
   if (!success) return;
 
-  // Fetch existing prices if security exists
-  // await fetchExistingPrices();
-
   currentStep.value = 'preview';
 }
-
-// const existingSecurityPrices = useQuery({
-//   queryKey: ['existing-security-prices', selectedSecurity],
-//   queryFn: () => {
-//     try {
-//     // Get date range from preview data
-//     const dates = previewData.value.map((row) => new Date(row.date));
-//     const oldestDate = new Date(Math.min(...dates.map((d) => d.getTime())));
-//     const newestDate = new Date(Math.max(...dates.map((d) => d.getTime())));
-
-//     // Fetch existing prices for the date range
-//     const prices = await getSecurityPrices({
-//       securityId: selectedSecurity.value,
-//       startDate: oldestDate.toISOString(),
-//       endDate: newestDate.toISOString(),
-//     });
-
-//     console.log(
-//       'prices',
-//       {
-//         securityId: selectedSecurity.value.,
-//         startDate: oldestDate.toISOString(),
-//         endDate: newestDate.toISOString(),
-//       },
-//       prices,
-//     );
-
-//     console.log(`Fetched ${prices.length} existing prices`);
-
-//     // Transform to ExistingPrice format (priceClose is a string, convert to number)
-//     existingPrices.value = prices.map((p) => ({
-//       date: p.date,
-//       price: parseFloat(p.priceClose),
-//     }));
-//   } catch (error) {
-//     // Log error for debugging but don't block the UI
-//     console.error('Failed to fetch existing prices:', error);
-//     addNotification({
-//       text: 'Failed to load existing prices for comparison. Continuing without comparison data.',
-//       type: NotificationType.warning,
-//     });
-//   } finally {
-//     isLoadingExistingPrices.value = false;
-//   }
-//   },
-//   enabled: () => !!selectedSecurity.value && previewData.value.length > 0 && currentStep.value === 'preview',
-// });
-
-// async function fetchExistingPrices() {
-//   if (!selectedSecurity.value || previewData.value.length === 0) return;
-
-//   isLoadingExistingPrices.value = true;
-//   existingPrices.value = [];
-
-//   try {
-//     // Get date range from preview data
-//     const dates = previewData.value.map((row) => new Date(row.date));
-//     const oldestDate = new Date(Math.min(...dates.map((d) => d.getTime())));
-//     const newestDate = new Date(Math.max(...dates.map((d) => d.getTime())));
-
-//     // Try to find the security in our database by fetching all securities
-//     // This is admin-only so performance is acceptable
-//     interface SecurityRecord {
-//       id: number;
-//       symbol: string;
-//       exchangeMic?: string;
-//     }
-
-//     console.log('Found existing security:', existingSecurity.id);
-
-//     // Fetch existing prices for the date range
-//     const prices = await getSecurityPrices({
-//       securityId: existingSecurity.id,
-//       startDate: oldestDate.toISOString(),
-//       endDate: newestDate.toISOString(),
-//     });
-
-//     console.log(
-//       'prices',
-//       {
-//         securityId: selectedSecurity.value.,
-//         startDate: oldestDate.toISOString(),
-//         endDate: newestDate.toISOString(),
-//       },
-//       prices,
-//     );
-
-//     console.log(`Fetched ${prices.length} existing prices`);
-
-//     // Transform to ExistingPrice format (priceClose is a string, convert to number)
-//     existingPrices.value = prices.map((p) => ({
-//       date: p.date,
-//       price: parseFloat(p.priceClose),
-//     }));
-//   } catch (error) {
-//     // Log error for debugging but don't block the UI
-//     console.error('Failed to fetch existing prices:', error);
-//     addNotification({
-//       text: 'Failed to load existing prices for comparison. Continuing without comparison data.',
-//       type: NotificationType.warning,
-//     });
-//   } finally {
-//     isLoadingExistingPrices.value = false;
-//   }
-// }
 
 // Step 5: Data Preview
 const previewData = ref<PreviewRow[]>([]);
@@ -466,20 +359,11 @@ if (!isAdmin.value) {
 
           <!-- Step 3: Field Mapping -->
           <div v-if="currentStep === 'map'">
-            <div class="bg-muted/30 border-border mb-4 flex items-center justify-between rounded border p-3 text-xs">
-              <div>
-                <strong>{{ $t('settings.admin.priceUpload.fieldMapper.fileInfo') }}</strong> {{ fileName }} ({{
-                  $t('settings.admin.priceUpload.fieldMapper.records', { count: fileData!.length })
-                }})
-              </div>
-              <button
-                type="button"
-                class="text-muted-foreground hover:text-foreground text-xs underline"
-                @click="currentStep = 'upload'"
-              >
-                {{ $t('settings.admin.priceUpload.fieldMapper.changeFileButton') }}
-              </button>
-            </div>
+            <SecurityPriceUploadFileSummary
+              :file-name="fileName"
+              :record-count="fileData!.length"
+              @change-file="currentStep = 'upload'"
+            />
             <FieldMapper
               :file-fields="fileFields"
               :required-fields="['price', 'date']"
@@ -495,26 +379,14 @@ if (!isAdmin.value) {
 
           <!-- Step 4: Data Preview -->
           <div v-if="currentStep === 'preview'">
-            <div class="bg-muted/30 border-border mb-4 flex items-center justify-between rounded border p-3 text-xs">
-              <div>
-                <strong>{{ $t('settings.admin.priceUpload.fieldMapper.fileInfo') }}</strong> {{ fileName }} ({{
-                  $t('settings.admin.priceUpload.fieldMapper.records', { count: fileData!.length })
-                }})
-              </div>
-              <button
-                type="button"
-                class="text-muted-foreground hover:text-foreground text-xs underline"
-                @click="currentStep = 'upload'"
-              >
-                {{ $t('settings.admin.priceUpload.fieldMapper.changeFileButton') }}
-              </button>
-            </div>
-
-            <div v-if="isLoadingExistingPrices" class="text-muted-foreground mb-4 text-center text-sm">
-              {{ $t('settings.admin.priceUpload.preview.loadingExisting') }}
-            </div>
-
-            <DataPreviewTable :data="previewData" :existing-prices="existingPrices" />
+            <SecurityPriceUploadPreview
+              :file-name="fileName"
+              :record-count="fileData!.length"
+              :data="previewData"
+              :existing-prices="existingPrices"
+              :is-loading-existing-prices="isLoadingExistingPrices"
+              @change-file="currentStep = 'upload'"
+            />
 
             <div class="mt-4 flex justify-end gap-2">
               <Button variant="outline" @click="currentStep = 'map'">{{
