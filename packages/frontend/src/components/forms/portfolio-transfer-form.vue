@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import AccountSelectField from '@/components/fields/account-select-field.vue';
-import DateField from '@/components/fields/date-field.vue';
-import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
-import TextareaField from '@/components/fields/textarea-field.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import {
@@ -27,6 +24,7 @@ import { useI18n } from 'vue-i18n';
 
 import PortfolioTransferConfirmation from './portfolio-transfer-confirmation.vue';
 import PortfolioTransferLinkSelection from './portfolio-transfer-link-selection.vue';
+import PortfolioTransferManualFields from './portfolio-transfer-manual-fields.vue';
 import { type PortfolioTransferDraft, usePortfolioTransferDestinations } from './portfolio-transfer-destinations';
 import {
   type PortfolioTransferConfirmationDetails,
@@ -159,13 +157,6 @@ const {
 const amountCurrencyCode = computed(
   () => form.selectedCurrency?.currency?.code ?? form.fromAccount?.currencyCode ?? undefined,
 );
-const amountLabel = computed(() => {
-  return amountCurrencyCode.value
-    ? t('forms.portfolioTransfer.amountLabelWithCurrency', {
-        currency: amountCurrencyCode.value === 'IDR' ? 'Rp' : amountCurrencyCode.value,
-      })
-    : t('forms.portfolioTransfer.amountLabel');
-});
 const amountModel = computed<number | null>({
   get: () => (form.amount === '' ? null : Number(form.amount)),
   set: (value) => {
@@ -207,6 +198,10 @@ const showCurrencySelection = computed(
     baseCurrency.value?.currencyCode !== 'IDR' ||
     [...balancesByCurrency.value.keys()].some((code) => code !== 'IDR') ||
     !currencies.value?.some(({ currencyCode }) => currencyCode === 'IDR'),
+);
+
+const isCurrencyPickerVisible = computed(
+  () => transferType.value !== 'account-to-portfolio' && showCurrencySelection.value,
 );
 
 // A linked account always sets its native currency. For an existing portfolio,
@@ -451,47 +446,23 @@ defineExpose({ isSubmitting: isAnyMutationPending, isSubmitDisabled });
       @clear="linkedTransaction = null"
     />
 
-    <!-- Regular transfer fields (hidden when linking) -->
-    <template v-if="!isLinkExistingTx">
-      <SelectField
-        v-if="transferType !== 'account-to-portfolio' && showCurrencySelection"
-        v-model="form.selectedCurrency"
-        :label="$t('forms.portfolioTransfer.currencyLabel')"
-        :values="sortedCurrencies"
-        value-key="currencyCode"
-        :label-key="currencyLabel"
-        :placeholder="$t('forms.portfolioTransfer.currencyPlaceholder')"
-        :disabled="isAnyMutationPending || disabled"
-        :error-message="getFieldErrorMessage('form.selectedCurrency')"
-      />
-
-      <FormattedAmountField
-        v-model="amountModel"
-        :currency-code="amountCurrencyCode"
-        :label="amountLabel"
-        :placeholder="$t('forms.portfolioTransfer.amountPlaceholder')"
-        :disabled="isAnyMutationPending || disabled"
-        :error-message="getFieldErrorMessage('form.amount')"
-        @blur="touchField('form.amount')"
-      />
-
-      <DateField
-        v-model="form.date"
-        :label="$t('forms.portfolioTransfer.dateLabel')"
-        :disabled="isAnyMutationPending || disabled"
-        :error-message="getFieldErrorMessage('form.date')"
-        @blur="touchField('form.date')"
-      />
-
-      <TextareaField
-        :rows="1"
-        :max-rows="3"
-        v-model="form.description"
-        :label="$t('forms.portfolioTransfer.descriptionLabel')"
-        :placeholder="$t('forms.portfolioTransfer.descriptionPlaceholder')"
-        :disabled="isAnyMutationPending || disabled"
-      />
-    </template>
+    <PortfolioTransferManualFields
+      v-if="!isLinkExistingTx"
+      v-model:currency="form.selectedCurrency"
+      v-model:amount="amountModel"
+      v-model:date="form.date"
+      v-model:description="form.description"
+      :show-currency-selection="isCurrencyPickerVisible"
+      :currency-options="sortedCurrencies"
+      :currency-label="currencyLabel"
+      :amount-currency-code="amountCurrencyCode"
+      :disabled="isAnyMutationPending || disabled"
+      :currency-error="isCurrencyPickerVisible ? getFieldErrorMessage('form.selectedCurrency') : ''"
+      :amount-error="getFieldErrorMessage('form.amount')"
+      :date-error="getFieldErrorMessage('form.date')"
+      @touch-amount="touchField('form.amount')"
+      @touch-date="touchField('form.date')"
+    />
 
     <div v-if="showSubmitButton !== false" class="flex justify-end gap-4">
       <UiButton type="button" variant="secondary" @click="emit('cancel')" :disabled="isAnyMutationPending || disabled">
