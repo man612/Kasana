@@ -16,6 +16,7 @@ interface VirtualListOptions {
   count: number;
   getItemKey: (index: number) => string | number;
   estimateSize: (index: number) => number;
+  getScrollElement: () => HTMLElement | null | undefined;
 }
 const virtualItems = ref<{ index: number; start: number; end: number; key: string }[]>([]);
 let virtualOptions: { readonly value: VirtualListOptions };
@@ -24,6 +25,7 @@ let viewport: HTMLDivElement | undefined;
 let scrollOffset = 0;
 const getOffsetForIndex = vi.fn();
 const scrollToOffset = vi.fn();
+const measureElement = vi.fn();
 vi.mock('@/composable/scroll-area-container', () => ({
   useScrollAreaContainer: () => ref(viewport ? { viewportElement: viewport } : undefined),
 }));
@@ -34,7 +36,7 @@ vi.mock('@tanstack/vue-virtual', () => ({
       scrollOffset,
       getVirtualItems: () => virtualItems.value,
       getTotalSize: () => 240,
-      measureElement: vi.fn(),
+      measureElement,
       scrollToIndex: vi.fn(),
       scrollToOffset,
       getOffsetForIndex,
@@ -87,6 +89,7 @@ afterEach(() => {
   scrollOffset = 0;
   getOffsetForIndex.mockReset();
   scrollToOffset.mockReset();
+  measureElement.mockReset();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -102,7 +105,14 @@ function render(props: InstanceType<typeof TransactionsList>['$props']) {
           locale: 'en',
           missingWarn: false,
           fallbackWarn: false,
-          messages: { en: { transactions: { list: { loadingMore: 'Loading next page' } } } },
+          messages: {
+            en: {
+              transactions: {
+                list: { loadingMore: 'Loading next page', empty: 'No records yet' },
+                table: { emptyTitle: 'No matching records', emptyDescription: 'Try changing the filters' },
+              },
+            },
+          },
         }),
       ],
       stubs: {
@@ -333,4 +343,45 @@ it('keeps the measured margin and real-heading boundary when projecting the visu
   expect(sticky().get('[data-sequence]').attributes('data-sequence')).toBe(checkDay(7));
   expect(sticky().get('[data-sequence]').attributes('style')).toContain('translateY(0px)');
   expect(scrollToOffset).not.toHaveBeenCalled();
+});
+
+it('keeps the Records empty and pending branches inside the pinned viewport and measures only virtual rows', async () => {
+  viewport = document.createElement('div');
+  virtualItems.value = [{ index: 0, start: 0, end: 60, key: 'pending' }];
+  const { view } = render({
+    transactions: [],
+    paginate: true,
+    pinBulkToolbar: true,
+    enableBulkEdit: true,
+    animateChanges: true,
+    contentFiltersActive: true,
+    hasNextPage: true,
+    isFetchingNextPage: true,
+  });
+  await nextTick();
+
+  const ownedViewport = view.get('[data-reka-scroll-area-viewport]').element;
+  expect(virtualOptions.value.getScrollElement()).toBe(ownedViewport);
+  expect(virtualOptions.value.getScrollElement()).not.toBe(viewport);
+  const sentinel = view.get('[data-index="0"]');
+  expect(ownedViewport.contains(sentinel.element)).toBe(true);
+  expect(sentinel.get('[role="status"]').text()).toBe('Loading next page');
+  expect(measureElement).toHaveBeenCalledWith(sentinel.element);
+  expect(view.text()).not.toContain('No matching records');
+  expect(view.emitted('fetch-next-page')).toBeUndefined();
+
+  virtualItems.value = [];
+  await view.setProps({ hasNextPage: false, isFetchingNextPage: false });
+  const localSurface = view.get('[data-reka-scroll-area-viewport]');
+  expect(localSurface.element).toBe(ownedViewport);
+  expect(localSurface.text()).toContain('No matching records');
+  expect(localSurface.text()).toContain('Try changing the filters');
+  expect(localSurface.find('[data-index]').exists()).toBe(false);
+  expect(localSurface.find('[role="status"]').exists()).toBe(false);
+  expect(virtualOptions.value.count).toBe(0);
+  expect(view.emitted('fetch-next-page')).toBeUndefined();
+
+  await view.setProps({ contentFiltersActive: false });
+  expect(localSurface.text()).toContain('No records yet');
+  expect(localSurface.text()).not.toContain('Try changing the filters');
 });
