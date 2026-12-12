@@ -45,6 +45,7 @@ const parsed: OfxParseResult = {
   ],
   dateRange: { from: '2026-03-23', to: '2026-03-26' },
   formatVersion: 'synthetic',
+  financialInstitutionName: 'Synthetic Institution',
 };
 
 const cleanups: (() => void)[] = [];
