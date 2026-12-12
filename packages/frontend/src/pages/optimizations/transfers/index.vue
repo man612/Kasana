@@ -4,7 +4,6 @@ import { ROUTES_NAMES } from '@/routes/constants';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useAiSettings } from '@/composable/data-queries/ai-settings';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { SCROLL_AREA_IDS } from '@/components/lib/ui/scroll-area/types';
@@ -30,17 +29,12 @@ import OptimizationHelp from '../components/optimization-help.vue';
 import ExpenseListItem from './components/expense-list-item.vue';
 import ScanControls from './components/scan-controls.vue';
 import SuggestionsPanel from './components/suggestions-panel.vue';
+import TransferScanStatus from './components/transfer-scan-status.vue';
 import { createTransferSuggestionState } from './transfer-suggestion-state';
 import { useTransferScanState } from './use-transfer-scan-state';
 import DialogHeader from '@/components/lib/ui/dialog/DialogHeader.vue';
 
-const { t, locale } = useI18n();
-const formatScanDate = (date: string) =>
-  new Date(date).toLocaleDateString(locale.value, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+const { t } = useI18n();
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
 const queryClient = useQueryClient();
 const SINGLE_PANEL_BREAKPOINT = 1023;
@@ -274,47 +268,15 @@ function handleTransactionClick(tx: TransactionModel, oppositeTx: TransactionMod
         @scan="scanFromScratch"
       />
 
-      <p v-if="appliedFilters" class="text-muted-foreground border-b px-4 py-2 text-xs">
-        {{
-          $t('optimizations.transferSuggestions.appliedPeriod', {
-            from: formatScanDate(appliedFilters.from),
-            to: formatScanDate(appliedFilters.to),
-          })
-        }}
-      </p>
-
-      <p v-if="resultsNeedRefresh && !isScanning" class="text-warning-text border-b px-4 py-2 text-xs" role="status">
-        {{ $t('optimizations.transferSuggestions.resultsNeedRefresh') }}
-      </p>
-
-      <div v-if="pageLoadFailed" class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-        <p class="text-warning-text text-xs" role="status">
-          {{ $t('optimizations.transferSuggestions.notifications.loadError') }}
-        </p>
-        <Button variant="outline" size="sm" class="min-h-11" @click="retryNextPage">
-          {{ $t('common.actions.retry') }}
-        </Button>
-      </div>
-
-      <div
-        v-if="hasScanned && totalCount > 0"
-        class="text-muted-foreground flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2 text-sm"
-      >
-        <span>
-          <span class="text-foreground font-semibold">{{ totalCount }}</span>
-          {{ $t('optimizations.transferSuggestions.potentialTransfersFound') }}
-        </span>
-        <DesktopOnlyTooltip
-          v-if="showAiRescanHint && isSinglePanel"
-          :content="$t('optimizations.transferSuggestions.aiReview.rescanHintTooltip')"
-          content-class-name="max-w-xs"
-        >
-          <Button variant="ghost-primary" size="sm" class="-my-1 h-7 gap-1.5" @click="rescanWithAi">
-            <SparklesIcon class="size-3.5" />
-            {{ $t('optimizations.transferSuggestions.aiReview.rescanHint') }}
-          </Button>
-        </DesktopOnlyTooltip>
-      </div>
+      <TransferScanStatus
+        :applied-period="appliedFilters"
+        :needs-refresh="resultsNeedRefresh && !isScanning"
+        :page-load-failed="pageLoadFailed"
+        :total-count="hasScanned ? totalCount : 0"
+        :show-compact-rescan="showAiRescanHint && isSinglePanel"
+        @retry-page="retryNextPage"
+        @rescan-with-ai="rescanWithAi"
+      />
 
       <div class="flex min-h-0 flex-1 overflow-hidden">
         <template v-if="hasScanned && allItems.length > 0">
