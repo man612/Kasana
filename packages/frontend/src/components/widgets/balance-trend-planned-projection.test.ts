@@ -236,3 +236,61 @@ describe('balance trend mounted planned projection', () => {
     }
   });
 });
+
+describe('balance trend alternate table and shared inspection', () => {
+  it('recenters an off-window row, keeps the same native focus target, and updates the one selected point', async () => {
+    const previousMatrix = Object.getOwnPropertyDescriptor(SVGElement.prototype, 'getScreenCTM');
+    // Real D3 guide writes still run; JSDOM does not implement viewport CTM.
+    Object.defineProperty(SVGElement.prototype, 'getScreenCTM', { configurable: true, value: () => null });
+    const f = await render();
+    try {
+      await f.open();
+      await vi.waitFor(() => expect(f.chart().findAll('.projection-dot')).toHaveLength(2));
+      const historyCalls = api.history.mock.calls.length;
+      const planCalls = api.plans.mock.calls.length;
+      const chart = f.chart();
+      const table = f.wrapper.get('table');
+      const rows = table.findAll('tbody tr');
+      const buttons = table.findAll<HTMLButtonElement>('tbody button');
+      const first = buttons[0]!;
+      const last = buttons.at(-1)!;
+      const slider = f.wrapper.get('[data-testid="balance-trend-sparkline"] svg[role="slider"]');
+      expect(rows).toHaveLength(12);
+      expect(first.text()).toBe('May 7, 2026');
+      expect(last.text()).toBe('Jun 15, 2026');
+      expect(rows[0]?.findAll('td')[1]?.text()).toBe('IDR 1200.00');
+      expect(slider.attributes('aria-valuenow')).toBe('40');
+
+      await chart.trigger('keydown', { key: 'ArrowLeft' });
+      await vi.waitFor(() => expect(chart.get('.x-axis .tick').text()).toBe('May 16'));
+      expect(chart.find('.hover-line').element.parentElement?.getAttribute('visibility')).toBe('hidden');
+
+      first.element.focus();
+      first.element.click();
+      await vi.waitFor(() => expect(chart.get('.x-axis .tick').text()).toBe('May 7'));
+      expect(table.findAll('tbody button[aria-pressed="true"]')).toHaveLength(1);
+      expect(first.attributes('aria-pressed')).toBe('true');
+      expect(document.activeElement).toBe(first.element);
+      expect(table.get('tbody tr button').element).toBe(first.element);
+      expect(slider.attributes('aria-valuenow')).toBe('1');
+      expect(slider.attributes('aria-valuetext')).toBe('May 7, 2026, IDR 1200.00');
+      expect(chart.get('.hover-line').element.parentElement?.getAttribute('visibility')).toBe('visible');
+
+      document.body.click();
+      expect(chart.get('.hover-line').element.parentElement?.getAttribute('visibility')).toBe('visible');
+      await rows.at(-1)!.trigger('click');
+      await vi.waitFor(() => expect(chart.get('.x-axis .tick').text()).toBe('May 16'));
+      expect(last.attributes('aria-pressed')).toBe('true');
+      expect(first.attributes('aria-pressed')).toBe('false');
+      expect(table.findAll('tbody button[aria-pressed="true"]')).toHaveLength(1);
+      expect(slider.attributes('aria-valuenow')).toBe('40');
+      expect(chart.get('.hover-line').element.parentElement?.getAttribute('visibility')).toBe('visible');
+      expect(api.history).toHaveBeenCalledTimes(historyCalls);
+      expect(api.plans).toHaveBeenCalledTimes(planCalls);
+    } finally {
+      f.dispose();
+      if (previousMatrix) Object.defineProperty(SVGElement.prototype, 'getScreenCTM', previousMatrix);
+      else Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
+    }
+  });
+});
