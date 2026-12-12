@@ -45,8 +45,9 @@ import { useGoalText } from '../composables/use-goal-text';
 import { GRID_ROW_CLASS, type GoalPeriodUnit, amountToneClass } from '../helpers';
 import ArchivedLinesDialog from './archived-lines-dialog.vue';
 import BudgetGridAmountHeaders from './budget-grid-amount-headers.vue';
+import BudgetGridGroupHeading from './budget-grid-group-heading.vue';
 import BudgetGridLine from './budget-grid-line.vue';
-import { GRID_CHECKBOX_CLASS, MOBILE_ASSIGNED_CLASS, MOBILE_AVAILABLE_CLASS } from './budget-grid-line-layout';
+import { GRID_CHECKBOX_CLASS } from './budget-grid-line-layout';
 import DeleteLineDialog from './delete-line-dialog.vue';
 import GoalEditorDialog from './goal-editor-dialog.vue';
 import GroupNameDialog from './group-name-dialog.vue';
@@ -462,23 +463,18 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
         <GridLine v-for="line in sections.ungrouped" :key="line.lineId" :line="line" :mobile="false" />
 
         <template v-for="section in sections.groups" :key="section.group.id">
-          <div
-            :class="cn(GRID_ROW_CLASS, 'border-border bg-muted border-t py-1.5 text-sm font-medium')"
+          <BudgetGridGroupHeading
+            :narrow="false"
+            :totals="section.totals"
+            :format-short-base-currency="formatShortBaseCurrency"
             @contextmenu.prevent="openMenuKey = `group-row-${section.group.id}`"
           >
-            <GroupCheckbox :group="section.group" :lines="section.lines" />
-            <GroupControls :group="section.group" />
-            <span class="text-right tabular-nums">{{
-              formatShortBaseCurrency({ amount: section.totals.assigned })
-            }}</span>
-            <span class="text-muted-foreground text-right tabular-nums">{{
-              formatShortBaseCurrency({ amount: section.totals.activity })
-            }}</span>
-            <span :class="cn('text-right tabular-nums', amountToneClass({ amount: section.totals.available }))">
-              {{ formatShortBaseCurrency({ amount: section.totals.available }) }}
-            </span>
-            <GroupMenu :group="section.group" :menu-key="`group-row-${section.group.id}`" />
-          </div>
+            <template #selection><GroupCheckbox :group="section.group" :lines="section.lines" /></template>
+            <template #controls><GroupControls :group="section.group" /></template>
+            <template #actions
+              ><GroupMenu :group="section.group" :menu-key="`group-row-${section.group.id}`"
+            /></template>
+          </BudgetGridGroupHeading>
 
           <template v-if="!collapsedIds.has(section.group.id)">
             <GridLine v-for="line in section.lines" :key="line.lineId" :line="line" :mobile="false" />
@@ -518,27 +514,17 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
         <GridLine v-for="line in sections.ungrouped" :key="line.lineId" :line="line" :mobile="true" />
 
         <template v-for="section in sections.groups" :key="section.group.id">
-          <div
-            class="border-border bg-muted flex items-center gap-3 border-t px-4 py-1.5 text-sm font-medium"
+          <BudgetGridGroupHeading
+            :narrow="true"
+            :totals="section.totals"
+            :format-short-base-currency="formatShortBaseCurrency"
             @contextmenu.prevent="openMenuKey = `group-card-${section.group.id}`"
           >
-            <GroupCheckbox v-if="selectMode" :group="section.group" :lines="section.lines" />
-            <span class="min-w-0 flex-1"><GroupControls :group="section.group" /></span>
-            <span :class="cn(MOBILE_ASSIGNED_CLASS, 'flex flex-col')">
-              <span class="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-                {{ $t('budgetPlans.grid.assigned') }}
-              </span>
-              <span>{{ formatShortBaseCurrency({ amount: section.totals.assigned }) }}</span>
-            </span>
-            <span :class="cn(MOBILE_AVAILABLE_CLASS, 'flex flex-col')">
-              <span class="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-                {{ $t('budgetPlans.grid.available') }}
-              </span>
-              <span :class="amountToneClass({ amount: section.totals.available })">
-                {{ formatShortBaseCurrency({ amount: section.totals.available }) }}
-              </span>
-            </span>
-          </div>
+            <template v-if="selectMode" #selection>
+              <GroupCheckbox :group="section.group" :lines="section.lines" />
+            </template>
+            <template #controls><GroupControls :group="section.group" /></template>
+          </BudgetGridGroupHeading>
 
           <template v-if="!collapsedIds.has(section.group.id)">
             <GridLine v-for="line in section.lines" :key="line.lineId" :line="line" :mobile="true" />
