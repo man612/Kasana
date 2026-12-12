@@ -1,7 +1,13 @@
 import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
-import { PAYMENT_TYPES, type TransactionModel } from '@bt/shared/types';
+import { PAYMENT_TYPES, TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
 import { QueryClient } from '@tanstack/vue-query';
-import { SYSTEM_CURRENCIES } from '@tests/mocks';
+import {
+  ACCOUNTS,
+  SYSTEM_CURRENCIES,
+  buildSystemTransferExpenseTransaction,
+  eurAccountName,
+  usdAccountName,
+} from '@tests/mocks';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { FORM_TYPES, type UI_FORM_STRUCT } from '../types';
@@ -111,6 +117,50 @@ describe('buildOptimisticTransaction', () => {
 
     expect(result.originalAmount).toBe(1500);
     expect(result.originalCurrencyCode).toBe('JPY');
+  });
+
+  it.each([true, false])('projects only the source row when account selectors are populated: %s', (hasAccounts) => {
+    const source = ACCOUNTS.find((account) => account.name === usdAccountName)!;
+    const destination = ACCOUNTS.find((account) => account.name === eurAccountName)!;
+    const transaction = buildSystemTransferExpenseTransaction({
+      accountId: destination.id,
+      amount: 100,
+      refAmount: 370.12,
+      currencyCode: destination.currencyCode,
+      refundLinked: true,
+      refundedAmount: 8.45,
+      originalAmount: 1500,
+      originalCurrencyCode: 'JPY',
+      tags: [],
+    });
+    const form = buildForm({
+      type: FORM_TYPES.transfer,
+      account: hasAccounts ? source : null,
+      toAccount: hasAccounts ? destination : null,
+      amount: 2.345,
+      targetAmount: 7.65,
+      paymentType: null,
+    });
+
+    const updated = buildOptimisticTransaction({ form, transaction, isRecordExternal: false });
+
+    expect(updated).toMatchObject({
+      id: transaction.id,
+      transferId: transaction.transferId,
+      transactionType: TRANSACTION_TYPES.expense,
+      accountId: hasAccounts ? source.id : transaction.accountId,
+      amount: 2.345,
+      refAmount: 370.12,
+      currencyCode: destination.currencyCode,
+      refundLinked: true,
+      refundedAmount: 8.45,
+      originalAmount: 1500,
+      originalCurrencyCode: 'JPY',
+      time: form.time,
+    });
+    expect(updated.tags).toBe(transaction.tags);
+    expect(transaction.amount).toBe(100);
+    expect(transaction.accountId).toBe(destination.id);
   });
 
   it('keeps stored detail fields when untouched, clears them on blank, trims otherwise', () => {
