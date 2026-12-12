@@ -89,21 +89,31 @@ export function useCategoryOptionTree(props: Readonly<CategoryOptionTreeProps>, 
     return filterCategoriesByName({ categories: allFlatCategories.value, query: searchQuery.value });
   });
 
-  const shouldShowSeparator = ({ item, index }: { item: FlatCategory; index: number }): boolean => {
-    if (index === 0) return true;
+  const hasExpandableCategories = computed(() => expandableCategoryIds.value.length > 0);
+  const optionRows = computed(() => {
+    const items = filteredItems.value;
+    const searching = isSearching.value;
+    const expandableIds = searching ? undefined : new Set(expandableCategoryIds.value);
 
-    const prevItem = filteredItems.value[index - 1];
-    return prevItem!.rootParentId !== item.rootParentId;
-  };
+    return items.map((item, index) => ({
+      item,
+      // Recreate Listbox items when search toggles so their memoized attrs follow the new indent.
+      key: `${item.id}:${searching}`,
+      separator:
+        index === 0 || items[index - 1]!.rootParentId !== item.rootParentId
+          ? { label: item.rootParentName, first: index === 0 }
+          : undefined,
+      indentPx: Math.max(0, (searching ? 0 : item.depth) * 12),
+      expansion: expandableIds?.has(item.id) ? { expanded: !collapsedCategoryIds.value.has(item.id) } : undefined,
+    }));
+  });
 
   return {
     isSearching,
-    collapsedCategoryIds,
-    expandableCategoryIds,
+    hasExpandableCategories,
     allCategoriesExpanded,
     toggleCategory,
     toggleAllCategories,
-    filteredItems,
-    shouldShowSeparator,
+    optionRows,
   };
 }

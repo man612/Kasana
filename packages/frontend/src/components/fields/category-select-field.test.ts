@@ -178,3 +178,117 @@ describe('category select option tree, without changing caller ownership', () =>
     },
   );
 });
+
+describe('category text filtering and selection intents', () => {
+  const makeOption = (value: string, name: string, children: FormattedCategory[] = []): FormattedCategory => ({
+    ...USER_CATEGORIES[0]!,
+    id: `synthetic-${value}` as RecordId,
+    name,
+    subCategories: children,
+  });
+  const suggested = makeOption('suggested', 'Suggested grocery');
+  const commute = makeOption('commute', 'Train commute');
+  const root = makeOption('root-travel', 'Travel group', [commute]);
+  const preferred = makeOption('prefill', 'Initial meal');
+  const removed = makeOption('old-scope', 'Old scope');
+  const fixture = (mobile: boolean) => {
+    viewport.mobile = mobile;
+    const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      missingWarn: false,
+      fallbackWarn: false,
+      messages: {
+        en: {
+          common: { ui: { close: 'Close picker' } },
+          fields: {
+            categorySelect: {
+              selectCategoryLabel: 'Select category',
+              searchCategoryLabel: 'Search category',
+              clearSearchLabel: 'Clear search',
+              sharedOwnerNotice: 'Showing {owner}',
+              noCategoriesFound: 'No options',
+            },
+          },
+        },
+      },
+    });
+    const wrapper = mount(CategorySelectField, {
+      attachTo: document.body,
+      props: {
+        values: [preferred, suggested, root, removed],
+        modelValue: preferred,
+        sharedOwnerUsername: 'fixture-owner',
+        errorMessage: 'Synthetic invalid selection',
+        animateError: true,
+      },
+      global: { plugins: [i18n] },
+    });
+    cleanup.push(() => {
+      wrapper.unmount();
+      if (scroll) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scroll);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    });
+    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const trigger = () => wrapper.get<HTMLButtonElement>('button[aria-label="Select category"]');
+    const search = () => dialog().querySelector<HTMLInputElement>('input[aria-label="Search category"]')!;
+    const options = () => [...dialog().querySelectorAll<HTMLElement>('[role="option"]')];
+    const searchFor = (text: string) => {
+      search().value = text;
+      search().dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    return { wrapper, dialog, trigger, search, options, searchFor };
+  };
+
+  it('does not emit a manual selection for caller prefill; real keyboard selection from search emits only the current category', async () => {
+    const { wrapper, trigger, search, options, searchFor } = fixture(false);
+    expect(wrapper.get('[role="alert"]').text()).toBe('Synthetic invalid selection');
+    await wrapper.setProps({ modelValue: suggested });
+    expect(trigger().text()).toContain('Suggested grocery');
+    expect(wrapper.emitted('update:model-value')).toBeUndefined();
+    // Simulates the legitimate caller swapping out its own option array.
+    await wrapper.setProps({ values: [suggested, root] });
+    await trigger().trigger('click');
+    await vi.waitFor(() => expect(document.activeElement).toBe(search()));
+    searchFor('commute');
+    await vi.waitFor(() => expect(options().map((option) => option.textContent)).toEqual(['Train commute']));
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(search().getAttribute('aria-activedescendant')).toBe(options()[0]!.id));
+    search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(wrapper.emitted('update:model-value')).toEqual([
+        [{ ...commute, depth: 1, rootParentId: root.id, rootParentName: root.name, ancestorIds: [root.id] }],
+      ]),
+    );
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger().element));
+    await wrapper.setProps({ disabled: true });
+    expect(trigger().element.disabled).toBe(true);
+    expect(wrapper.emitted('update:model-value')).toHaveLength(1);
+  });
+
+  it('clears a mobile keyboard search back to the same input without choosing or restoring an old option', async () => {
+    const { wrapper, dialog, trigger, search, options, searchFor } = fixture(true);
+    await trigger().trigger('click');
+    await vi.waitFor(() => expect(options()).toHaveLength(5));
+    await wrapper.setProps({ values: [preferred, root] });
+    search().focus();
+    searchFor('old scope');
+    await vi.waitFor(() => expect(options()).toHaveLength(0));
+    expect(dialog().textContent).toContain('No options');
+    const input = search();
+    const clear = dialog().querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!;
+    clear.focus();
+    expect(document.activeElement).toBe(clear);
+    clear.click();
+    await vi.waitFor(() =>
+      expect(options().map((option) => option.textContent)).toEqual(['Initial meal', 'Travel group', 'Train commute']),
+    );
+    expect(search()).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('');
+    expect(trigger().attributes('aria-expanded')).toBe('true');
+    expect(wrapper.emitted('update:model-value')).toBeUndefined();
+  });
+});

@@ -40,7 +40,7 @@
   <!-- Reusable category list template -->
   <CategoryListTemplate>
     <div
-      v-if="!isSearching && expandableCategoryIds.length"
+      v-if="!isSearching && hasExpandableCategories"
       class="border-border bg-dialog sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 border-b px-3 py-2"
     >
       <span class="text-muted-foreground text-xs">{{ $t('fields.categorySelect.groupHint') }}</span>
@@ -59,54 +59,50 @@
       <!-- Search results should update immediately; animating every keystroke stacks
            exiting rows over incoming ones. Keep motion for tree expand/collapse. -->
       <TransitionGroup :name="isSearching ? undefined : 'lajur-category-items'" tag="div">
-        <!-- ListboxItem memoizes its attrs, so rows remount when search toggles to update the indent. -->
-        <template v-for="(item, index) in filteredItems" :key="`${item.id}:${isSearching}`">
-          <!-- Group separator (shown only when searching) -->
+        <template v-for="row in optionRows" :key="row.key">
+          <!-- Start of a visible root group. -->
           <div
-            v-if="shouldShowSeparator({ item, index })"
+            v-if="row.separator"
             class="text-muted-foreground flex items-center gap-2 px-2 pt-3 pb-1 text-xs font-medium"
-            :class="{ 'pt-1': index === 0 }"
+            :class="{ 'pt-1': row.separator.first }"
           >
-            <span class="shrink-0">{{ item.rootParentName }}</span>
+            <span class="shrink-0">{{ row.separator.label }}</span>
             <div class="bg-border h-px flex-1" />
           </div>
 
-          <div
-            class="flex w-full min-w-0 items-center gap-1"
-            :style="{ paddingLeft: Math.max(0, (isSearching ? 0 : item.depth) * 12) + 'px' }"
-          >
+          <div class="flex w-full min-w-0 items-center gap-1" :style="{ paddingLeft: row.indentPx + 'px' }">
             <ListboxItem
-              :value="item"
+              :value="row.item"
               class="text-popover-foreground data-highlighted:bg-popover-foreground/10 data-[state=checked]:bg-primary/15 data-[state=checked]:data-highlighted:bg-primary/20 relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md p-2 text-left text-sm leading-tight transition-colors duration-200 ease-out"
               @mousedown.prevent
-              @select.prevent="selectItem(item)"
+              @select.prevent="selectItem(row.item)"
             >
-              <CategoryCircle :category="item" :categories-map="categoriesMap" class="shrink-0" />
-              <span class="min-w-0 grow truncate">{{ item.name }}</span>
+              <CategoryCircle :category="row.item" :categories-map="categoriesMap" class="shrink-0" />
+              <span class="min-w-0 grow truncate">{{ row.item.name }}</span>
             </ListboxItem>
             <button
-              v-if="!isSearching && expandableCategoryIds.includes(item.id)"
+              v-if="row.expansion"
               type="button"
               class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md transition-colors"
-              :aria-expanded="!collapsedCategoryIds.has(item.id)"
+              :aria-expanded="row.expansion.expanded"
               :aria-label="
-                collapsedCategoryIds.has(item.id)
-                  ? $t('fields.categorySelect.expandGroup', { name: item.name })
-                  : $t('fields.categorySelect.collapseGroup', { name: item.name })
+                !row.expansion.expanded
+                  ? $t('fields.categorySelect.expandGroup', { name: row.item.name })
+                  : $t('fields.categorySelect.collapseGroup', { name: row.item.name })
               "
               @mousedown.stop.prevent
-              @click.stop="toggleCategory(item.id)"
+              @click.stop="toggleCategory(row.item.id)"
             >
               <ChevronDownIcon
                 class="size-4 transition-transform duration-200 motion-reduce:transition-none"
-                :class="collapsedCategoryIds.has(item.id) && '-rotate-90'"
+                :class="!row.expansion.expanded && '-rotate-90'"
                 aria-hidden="true"
               />
             </button>
           </div>
         </template>
       </TransitionGroup>
-      <div v-if="filteredItems.length === 0" class="text-muted-foreground p-4 text-center text-sm">
+      <div v-if="optionRows.length === 0" class="text-muted-foreground p-4 text-center text-sm">
         {{ $t('fields.categorySelect.noCategoriesFound') }}
       </div>
     </ListboxContent>
@@ -396,16 +392,8 @@ watch(
   { deep: true },
 );
 
-const {
-  isSearching,
-  collapsedCategoryIds,
-  expandableCategoryIds,
-  allCategoriesExpanded,
-  toggleCategory,
-  toggleAllCategories,
-  filteredItems,
-  shouldShowSeparator,
-} = useCategoryOptionTree(props, searchQuery);
+const { isSearching, hasExpandableCategories, allCategoriesExpanded, toggleCategory, toggleAllCategories, optionRows } =
+  useCategoryOptionTree(props, searchQuery);
 
 const mobileHeading = ref<HTMLElement | null>(null);
 const mobileSearchInput = ref<HTMLInputElement | null>(null);
