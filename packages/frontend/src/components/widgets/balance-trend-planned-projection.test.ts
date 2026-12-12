@@ -330,6 +330,16 @@ describe('balance trend details period summary', () => {
       expect(f.summary().text()).toContain('2 planned entries through Jun 22');
       const historyCalls = api.history.mock.calls.length;
       const plansCalls = api.plans.mock.calls.length;
+
+      f.config.value.config!.includeLoansInTotal = false;
+      await vi.waitFor(() => expect(amounts()).toEqual(['IDR 1200.00', '+IDR 140.00']));
+      expect(f.summary().text()).toContain('IDR 1265.00');
+      f.config.value.config!.includeLoansInTotal = null;
+      await vi.waitFor(() => expect(amounts()).toEqual(['IDR 900.00', '+IDR 190.00']));
+      expect(f.summary().text()).toContain('IDR 1015.00');
+      expect(api.history).toHaveBeenCalledTimes(historyCalls);
+      expect(api.plans).toHaveBeenCalledTimes(plansCalls);
+      expect(api.save).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(f.chart().findAll('.projection-dot')).toHaveLength(2));
       await f.chart().trigger('keydown', { key: 'ArrowLeft' });
       await vi.waitFor(() => expect(f.chart().findAll('.projection-dot')).toHaveLength(0));

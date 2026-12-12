@@ -123,6 +123,13 @@ describe('Balance Trend settings native panel and persistence boundaries', () =>
       await w.tickClick(w.activePanel()!.querySelector('header button')!);
       expect(w.action('Include in total').textContent).toContain('Excluding Vehicles, Ventures');
       expect(w.save).toHaveBeenCalledTimes(2);
+
+      w.config.value.config!.includeVehiclesInTotal = null;
+      await nextTick();
+      expect(w.action('Include in total').textContent).toContain('Excluding Ventures');
+      await w.tickClick(w.action('Include in total'));
+      expect(toggles.map((toggle) => toggle.getAttribute('aria-checked'))).toEqual(['true', 'false', 'true']);
+      expect(w.save).toHaveBeenCalledTimes(2);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await vi.waitFor(() => expect(w.dialog()).toBeNull());
       await vi.waitFor(() => expect(document.activeElement).toBe(w.opener));
