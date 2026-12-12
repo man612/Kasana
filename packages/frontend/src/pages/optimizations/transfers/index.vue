@@ -31,6 +31,7 @@ import ExpenseListItem from './components/expense-list-item.vue';
 import ScanControls from './components/scan-controls.vue';
 import SuggestionsPanel from './components/suggestions-panel.vue';
 import { createTransferSuggestionState } from './transfer-suggestion-state';
+import { useTransferScanState } from './use-transfer-scan-state';
 import DialogHeader from '@/components/lib/ui/dialog/DialogHeader.vue';
 
 const { t, locale } = useI18n();
@@ -48,8 +49,6 @@ const isSinglePanel = useWindowBreakpoints(SINGLE_PANEL_BREAKPOINT);
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
 );
-
-const PAGE_SIZE = 20;
 
 const route = useRoute();
 const queryFrom = parseISO(String(route.query.from));
@@ -69,29 +68,31 @@ const getScanFilters = () => ({
   includeOutOfWallet: includeOutOfWallet.value,
   aiReview: aiReview.value,
 });
-const appliedFilters = ref<ReturnType<typeof getScanFilters>>();
-const lastScanUsedAi = computed(() => Boolean(appliedFilters.value?.aiReview));
-const hasScanned = computed(() => appliedFilters.value !== undefined);
-const isScanning = ref(false);
-const resultsNeedRefresh = ref(false);
-let scanGeneration = 0;
-
-// Accumulated scan results across pages
-const allItems = ref<BulkTransferScanItem[]>([]);
-const totalCount = ref(0);
-const currentOffset = ref(0);
-const isFetchingPage = ref(false);
-const pageLoadFailed = ref(false);
-
-const selectedItemIndex = ref<number>(0);
-const suggestionsDialogOpen = ref(false);
-
-const selectedItem = computed<BulkTransferScanItem | null>(() => {
-  if (allItems.value.length === 0) return null;
-  return allItems.value[selectedItemIndex.value] ?? null;
+const {
+  appliedFilters,
+  lastScanUsedAi,
+  hasScanned,
+  isScanning,
+  resultsNeedRefresh,
+  allItems,
+  totalCount,
+  currentOffset,
+  isFetchingPage,
+  pageLoadFailed,
+  selectedItemIndex,
+  selectedItem,
+  hasNextPage,
+  loadNextPage,
+  retryNextPage,
+  freshScan,
+  markResultsStale,
+} = useTransferScanState({
+  scan: bulkScanTransferRecommendations,
+  isActionPending: () => isActing.value,
+  onScanError: () => addErrorNotification(t('optimizations.transferSuggestions.notifications.scanError')),
 });
 
-const hasNextPage = computed(() => !lastScanUsedAi.value && currentOffset.value < totalCount.value);
+const suggestionsDialogOpen = ref(false);
 
 // Manage transaction dialog
 const { isDialogVisible, editSession, dialogProps, isCompactDialog, handleRecordClick, closeDialog } =
@@ -131,46 +132,6 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll<BulkTransferScan
   getItemKey: (index) => allItems.value[index]?.expense.id ?? index,
 });
 
-async function loadNextPage() {
-  const filters = appliedFilters.value;
-  if (
-    !filters ||
-    !hasNextPage.value ||
-    pageLoadFailed.value ||
-    resultsNeedRefresh.value ||
-    isFetchingPage.value ||
-    isScanning.value ||
-    isActing.value
-  )
-    return;
-  const generation = scanGeneration;
-  isFetchingPage.value = true;
-
-  try {
-    const data = await bulkScanTransferRecommendations({
-      ...filters,
-      offset: currentOffset.value,
-      limit: PAGE_SIZE,
-    });
-
-    if (generation !== scanGeneration) return;
-    const existing = new Set(allItems.value.map(({ expense }) => expense.id));
-    allItems.value = [...allItems.value, ...data.items.filter(({ expense }) => !existing.has(expense.id))];
-    totalCount.value = data.total;
-    currentOffset.value += data.items.length;
-    if (!data.items.length) currentOffset.value = data.total;
-  } catch {
-    if (generation === scanGeneration) pageLoadFailed.value = true;
-  } finally {
-    isFetchingPage.value = false;
-  }
-}
-
-function retryNextPage() {
-  pageLoadFailed.value = false;
-  void loadNextPage();
-}
-
 const WEAK_CONFIDENCE = 70;
 const { getFeatureStatus } = useAiSettings();
 const showAiRescanHint = computed(() => {
@@ -189,30 +150,6 @@ function rescanWithAi() {
 function scanFromScratch() {
   if (isActing.value) return;
   void freshScan(getScanFilters());
-}
-
-async function freshScan(filters: ReturnType<typeof getScanFilters>) {
-  if (isScanning.value) return;
-  const generation = ++scanGeneration;
-  isScanning.value = true;
-
-  try {
-    const data = await bulkScanTransferRecommendations({ ...filters, offset: 0, limit: PAGE_SIZE });
-
-    if (generation !== scanGeneration) return;
-    appliedFilters.value = filters;
-    allItems.value = data.items;
-    totalCount.value = data.total;
-    currentOffset.value = data.items.length;
-    pageLoadFailed.value = false;
-    resultsNeedRefresh.value = false;
-    selectedItemIndex.value = 0;
-  } catch {
-    if (generation === scanGeneration)
-      addErrorNotification(t('optimizations.transferSuggestions.notifications.scanError'));
-  } finally {
-    isScanning.value = false;
-  }
 }
 
 const suggestionState = createTransferSuggestionState({
@@ -291,8 +228,7 @@ function refreshAfterTransactionCommit() {
   const filters = appliedFilters.value;
   if (!filters) return;
 
-  scanGeneration += 1;
-  resultsNeedRefresh.value = true;
+  markResultsStale();
   suggestionsDialogOpen.value = false;
   if (!filters.aiReview) void freshScan(filters);
 }
