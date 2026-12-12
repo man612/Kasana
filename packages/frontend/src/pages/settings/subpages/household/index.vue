@@ -26,7 +26,6 @@ import { useUserStore } from '@/stores/user';
 import { useOnboardingStore } from '@/stores/onboarding';
 import {
   RESOURCE_TYPES,
-  SHARE_INVITATION_STATUSES,
   SHARE_PERMISSIONS,
   type SharePermission,
   type ShareInvitationModel,
@@ -39,6 +38,8 @@ import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { useHouseholdDirectory } from './use-household-directory';
+
 const { t } = useI18n();
 const { user, isDemo } = storeToRefs(useUserStore());
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
@@ -48,16 +49,6 @@ const onboardingStore = useOnboardingStore();
 
 // "My household" = the household I own. Identified by my own userId in the resource shape.
 const myHouseholdId = computed(() => user.value?.id ?? null);
-
-// Permissions are constrained to `read` / `write` for household members (DB CHECK enforces
-// this), but a stale row could still surface another value through the API. Use a typed
-// lookup with a safe fallback so the UI never renders a raw i18n key like
-// `pages.household.permissions.manage` to the user.
-const permissionLabel = (permission: string): string => {
-  if (permission === SHARE_PERMISSIONS.read) return t('pages.household.permissions.read');
-  if (permission === SHARE_PERMISSIONS.write) return t('pages.household.permissions.write');
-  return permission;
-};
 
 interface PermissionOption {
   label: string;
@@ -96,31 +87,26 @@ const sharedWithMeQuery = useQuery({
   queryFn: listSharedWithMe,
 });
 
-const householdsImIn = computed(() =>
-  (sharedWithMeQuery.data.value ?? []).filter((row) => row.resourceType === RESOURCE_TYPES.household),
-);
-
-// Recipient rows only — owner row is rendered separately at the top of the section.
-const recipientMembers = computed(() => (membersQuery.data.value?.members ?? []).filter((m) => m.role === 'recipient'));
-const ownerMember = computed(() => (membersQuery.data.value?.members ?? []).find((m) => m.role === 'owner') ?? null);
-
 const sentInvitationsQuery = useQuery({
   queryKey: VUE_QUERY_CACHE_KEYS.shareInvitationsSent,
   queryFn: listSentShareInvitations,
   enabled: computed(() => myHouseholdId.value !== null),
 });
 
-// Pending household invites the caller has sent. The list-sent endpoint already scopes
-// to the caller as owner, so we only need to narrow by resource shape + status.
-const pendingInvitations = computed(() => {
-  if (!sentInvitationsQuery.data.value || myHouseholdId.value === null) return [];
-  const householdResourceId = String(myHouseholdId.value);
-  return sentInvitationsQuery.data.value.filter(
-    (inv) =>
-      inv.resourceType === RESOURCE_TYPES.household &&
-      String(inv.resourceId) === householdResourceId &&
-      inv.status === SHARE_INVITATION_STATUSES.pending,
-  );
+const {
+  ownerMember,
+  recipientMembers,
+  householdsImIn,
+  pendingInvitations,
+  permissionLabel,
+  memberInitial,
+  joinedHouseholdName,
+} = useHouseholdDirectory({
+  householdId: myHouseholdId,
+  members: () => membersQuery.data.value?.members,
+  receivedShares: () => sharedWithMeQuery.data.value,
+  sentInvitations: () => sentInvitationsQuery.data.value,
+  t,
 });
 
 // ─── Invite form ─────────────────────────────────────────────────────────
@@ -357,7 +343,7 @@ watch(permissionOptions, (next) => {
               <div
                 class="bg-primary/10 text-primary-text flex size-9 shrink-0 items-center justify-center rounded-full"
               >
-                {{ ownerMember.user.username.slice(0, 1).toUpperCase() }}
+                {{ memberInitial(ownerMember.user.username) }}
               </div>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-medium">@{{ ownerMember.user.username }}</p>
@@ -381,7 +367,7 @@ watch(permissionOptions, (next) => {
                   <div
                     class="bg-primary/10 text-primary-text flex size-9 shrink-0 items-center justify-center rounded-full"
                   >
-                    {{ member.user.username.slice(0, 1).toUpperCase() }}
+                    {{ memberInitial(member.user.username) }}
                   </div>
                   <div class="min-w-0">
                     <p class="truncate text-sm font-medium">@{{ member.user.username }}</p>
@@ -520,13 +506,11 @@ watch(permissionOptions, (next) => {
                 <div
                   class="bg-primary/10 text-primary-text flex size-9 shrink-0 items-center justify-center rounded-full"
                 >
-                  {{ row.owner.username.slice(0, 1).toUpperCase() }}
+                  {{ memberInitial(row.owner.username) }}
                 </div>
                 <div class="min-w-0">
                   <p class="truncate text-sm font-medium">
-                    {{
-                      row.resourceName ?? $t('pages.household.imIn.unnamedHousehold', { handle: row.owner.username })
-                    }}
+                    {{ joinedHouseholdName(row) }}
                   </p>
                   <p class="text-muted-foreground text-xs">
                     {{ permissionLabel(row.permission) }}
