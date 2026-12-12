@@ -76,6 +76,7 @@ import { useTransactionFormHydration } from './composables/use-transaction-form-
 import { useTransactionValidation } from './composables/use-transaction-validation';
 import { useTransferLoanPayment } from './composables/use-transfer-loan-payment';
 import TransactionReferenceFields from './components/transaction-reference-fields.vue';
+import TransactionActionConfirmations from './components/transaction-action-confirmations.vue';
 import TransactionDialogFooter from './components/transaction-dialog-footer.vue';
 import TransactionEditorHeader from './components/transaction-editor-header.vue';
 import TransactionLocationFields from './components/transaction-location-fields.vue';
@@ -1488,46 +1489,20 @@ onUnmounted(() => {
       @update:create-more="(value) => emit('update:createMore', value)"
       @submit="submit()"
     >
-      <ResponsiveAlertDialog
-        v-if="canDelete"
-        v-model:open="isDeleteConfirmOpen"
-        :confirm-label="$t('dialogs.manageTransaction.form.deleteButton')"
-        confirm-variant="destructive"
-        :confirm-disabled="isFormFieldsDisabled"
-        @confirm="deleteTransactionHandler"
-      >
-        <template #title>{{ $t('dialogs.manageTransaction.form.deleteConfirmTitle') }}</template>
-        <template #description>{{ $t('dialogs.manageTransaction.form.deleteConfirmDescription') }}</template>
-      </ResponsiveAlertDialog>
-      <ResponsiveAlertDialog
-        v-model:open="isDuplicateConfirmOpen"
-        :confirm-label="$t('dialogs.manageTransaction.form.duplicateConfirmAction')"
-        @confirm="duplicate"
-      >
-        <template #title>{{ $t('dialogs.manageTransaction.form.duplicateConfirmTitle') }}</template>
-        <template #description>{{ $t('dialogs.manageTransaction.form.duplicateConfirmDescription') }}</template>
-      </ResponsiveAlertDialog>
-      <ResponsiveAlertDialog
-        v-model:open="confirmDisableMultiAccountOpen"
-        :confirm-label="$t('dialogs.manageTransaction.form.paymentLegs.disableConfirmAction')"
-        confirm-variant="destructive"
-        @confirm="disableMultiAccount"
-      >
-        <template #title>{{ $t('dialogs.manageTransaction.form.paymentLegs.disableConfirmTitle') }}</template>
-        <template #description>{{
-          $t('dialogs.manageTransaction.form.paymentLegs.disableConfirmDescription')
-        }}</template>
-      </ResponsiveAlertDialog>
-      <ResponsiveAlertDialog
-        v-model:open="isOptionalRemovalConfirmOpen"
-        :confirm-label="$t('kasana.optionalFields.remove')"
-        confirm-variant="destructive"
-        @confirm="confirmOptionalRemoval"
-        @cancel="pendingOptionalRemoval = null"
-      >
-        <template #title>{{ $t('kasana.optionalFields.confirmTitle', { name: requestedOptionalName }) }}</template>
-        <template #description>{{ $t('kasana.optionalFields.confirmDescription') }}</template>
-      </ResponsiveAlertDialog>
+      <TransactionActionConfirmations
+        v-model:delete-open="isDeleteConfirmOpen"
+        v-model:duplicate-open="isDuplicateConfirmOpen"
+        v-model:single-account-open="confirmDisableMultiAccountOpen"
+        v-model:optional-removal-open="isOptionalRemovalConfirmOpen"
+        :can-delete="canDelete"
+        :is-form-fields-disabled="isFormFieldsDisabled"
+        :requested-optional-name="requestedOptionalName"
+        @confirm-delete="deleteTransactionHandler"
+        @confirm-duplicate="duplicate"
+        @confirm-single-account="disableMultiAccount"
+        @confirm-optional-removal="confirmOptionalRemoval"
+        @cancel-optional-removal="pendingOptionalRemoval = null"
+      />
     </TransactionDialogFooter>
   </div>
 </template>
