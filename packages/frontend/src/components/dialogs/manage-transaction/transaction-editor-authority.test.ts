@@ -26,6 +26,7 @@ import {
 } from '@tests/mocks';
 import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
+import { DialogContent, DialogDescription, DialogRoot } from 'reka-ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef, type Ref } from 'vue';
 import { createI18n } from 'vue-i18n';
@@ -36,6 +37,7 @@ import TransactionDestinationAmount from './components/transaction-destination-a
 import TransferRecordsList from './components/transfer-records-list.vue';
 import type { TransactionDialogSession } from './composables/transaction-dialog-close';
 import TransactionEditor from './dialog-content.vue';
+import { FORM_TYPES, type TransactionPrefill } from './types';
 
 const ownAccount = ACCOUNTS[0]!;
 const targetAccount = ACCOUNTS[1]!;
@@ -236,7 +238,22 @@ const row = (overrides: Partial<TransactionModel> = {}) =>
 const refunds = vi.mocked(getRefundsForTransaction);
 const read = vi.mocked(loadTransactionById);
 
-function setup(transaction: TransactionModel, { hosted = false, mobile = false, destination = false } = {}) {
+function setup(
+  transaction: TransactionModel | undefined,
+  {
+    hosted = false,
+    mobile = false,
+    destination = false,
+    prefill,
+    nativeHeading = false,
+  }: {
+    hosted?: boolean;
+    mobile?: boolean;
+    destination?: boolean;
+    prefill?: TransactionPrefill;
+    nativeHeading?: boolean;
+  } = {},
+) {
   if (mobile) vi.stubGlobal('innerWidth', 390);
   vi.stubGlobal(
     'matchMedia',
@@ -244,6 +261,7 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false, 
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false, gcTime: 0 } } });
   const selected = ref(transaction);
+  const requestClose = vi.fn();
   const open = ref(false);
   const session = shallowRef<(TransactionDialogSession & { focusAmount: () => void }) | null>(null);
   const shell = defineComponent(
@@ -276,8 +294,26 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false, 
                 }),
             },
           )
-        : h(TransactionEditor, { transaction: selected.value, ref: session }),
+        : nativeHeading
+          ? h(DialogRoot, { open: true }, () =>
+              h(DialogContent, { onOpenAutoFocus: (event: Event) => event.preventDefault() }, () => [
+                h(DialogDescription, {}, () => 'Synthetic editor description'),
+                h(TransactionEditor, {
+                  transaction: selected.value,
+                  prefill,
+                  ref: session,
+                  onRequestClose: requestClose,
+                }),
+              ]),
+            )
+          : h(TransactionEditor, { transaction: selected.value, prefill, ref: session, onRequestClose: requestClose }),
   );
+  const templatePicker = (layout: string) =>
+    defineComponent({
+      props: { open: Boolean },
+      setup: (props) => () =>
+        h('button', { type: 'button', 'data-layout': layout, 'aria-expanded': props.open }, 'Apply template'),
+    });
   const view = mount(shell, {
     attachTo: document.body,
     global: {
@@ -295,6 +331,8 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false, 
                 manageTransaction: {
                   detailsTitle: 'Read-only detail',
                   editTitle: 'Edit expense',
+                  addTitle: 'Add transaction',
+                  templates: { trigger: 'Apply template' },
                   typeSelector: { selectTransfer: 'Switch to transfer' },
                   form: {
                     closeButton: 'Close editor',
@@ -310,7 +348,9 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false, 
         }),
       ],
       stubs: {
-        DialogTitle: { template: '<h2><slot /></h2>' },
+        ...(nativeHeading
+          ? { TemplatesDrawer: templatePicker('mobile'), TemplatesPanel: templatePicker('desktop') }
+          : { DialogTitle: { template: '<h2><slot /></h2>' } }),
         TypeSelector: !destination,
         DateField: true,
         PayeeSelectField: true,
@@ -387,7 +427,7 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false, 
     client.clear();
   });
   const amount = () => view.get<HTMLInputElement>('input[data-test=amount]').element;
-  return { view, amount, open, selected, session };
+  return { view, amount, open, selected, session, requestClose };
 }
 
 it('hydrates a local owned row only once the accounts and refund sources complete without submitting', async () => {
@@ -697,3 +737,89 @@ it('keeps existing link controls absent for a writable shared-account recipient'
   expect(view.findComponent(LinkTransactionSection).exists()).toBe(false);
   expect(submit).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  'addresses the real dialog title and keeps add actions scoped to its layout (mobile=%s)',
+  async (mobile) => {
+    accountMap.value = { [ownAccount.id]: ownAccount, [targetAccount.id]: targetAccount };
+    accountsFetched.value = true;
+    const { view, amount, requestClose } = setup(undefined, {
+      mobile,
+      nativeHeading: true,
+      destination: true,
+      prefill: { type: FORM_TYPES.expense, account: ownAccount, amount: 23.45, time: new Date('2026-10-05T15:00:00Z') },
+    });
+    await vi.waitFor(() => expect(amount().value).toBe('23.45'));
+
+    const dialog = view.get('[role="dialog"]');
+    const heading = dialog.get<HTMLElement>('[data-transaction-heading]');
+    expect(heading.element.tagName).toBe('H2');
+    expect(heading.text()).toBe('Add transaction');
+    expect(heading.attributes('id')).not.toBe('');
+    expect(dialog.attributes('aria-labelledby')).toBe(heading.attributes('id'));
+    expect(heading.attributes('tabindex')).toBe('-1');
+    heading.element.focus();
+    expect(document.activeElement).toBe(heading.element);
+
+    const templates = '[data-testid=transaction-templates-control]';
+    const control = dialog.get(templates);
+    expect(control.get('button').text()).toBe('Apply template');
+    expect(control.get('button').attributes('data-layout')).toBe(mobile ? 'mobile' : 'desktop');
+    expect(control.get('button').attributes('aria-expanded')).toBe('false');
+    expect(control.attributes('inert')).toBe('false');
+    expect(control.attributes('aria-hidden')).toBeUndefined();
+
+    const header = heading.element.parentElement!.parentElement!;
+    const close = [...header.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Close editor',
+    );
+    expect(Boolean(close)).toBe(!mobile);
+    if (close) {
+      close.click();
+      expect(requestClose).toHaveBeenCalledTimes(1);
+      expect(view.getComponent(TransactionEditor).emitted('close-modal')).toBeUndefined();
+    }
+
+    await heading.trigger('keydown', { altKey: true, code: 'KeyT' });
+    expect(control.get('button').attributes('aria-expanded')).toBe('true');
+    await dialog.get('button[aria-label="Switch to transfer"]').trigger('click');
+    await nextTick();
+    expect(dialog.get(templates).element).toBe(control.element);
+    expect(control.attributes('inert')).toBe('true');
+    expect(control.get('button').attributes('aria-expanded')).toBe('false');
+    expect(control.attributes('aria-hidden')).toBe('true');
+    expect(heading.text()).toBe('Add transaction');
+    expect(submit).not.toHaveBeenCalled();
+  },
+);
+
+it.each([false, true])(
+  'keeps a read-only title accessible and routes header close to the owning host (mobile=%s)',
+  async (mobile) => {
+    accountMap.value = {};
+    accountsFetched.value = true;
+    const pending = Promise.withResolvers<TransactionModel>();
+    read.mockReturnValue(pending.promise);
+    refunds.mockResolvedValue([]);
+    const { view, requestClose } = setup(row(), { mobile, nativeHeading: true });
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    const dialog = view.get('[role="dialog"]');
+    const heading = dialog.get<HTMLElement>('[data-transaction-heading]');
+    expect(dialog.attributes('aria-labelledby')).toBe(heading.attributes('id'));
+    expect(heading.text()).toBe('Read-only detail');
+    expect(dialog.find('[data-testid=transaction-templates-control]').exists()).toBe(false);
+
+    const header = heading.element.parentElement!.parentElement!;
+    const close = header.querySelector('button')!;
+    expect(close.type).toBe('button');
+    if (mobile) expect(close.getAttribute('aria-label')).toBe('Close editor');
+    else expect(close.textContent?.trim()).toBe('Close editor');
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    close.click();
+    expect(requestClose).toHaveBeenCalledTimes(1);
+    expect(view.getComponent(TransactionEditor).emitted('close-modal')).toBeUndefined();
+    expect(submit).not.toHaveBeenCalled();
+  },
+);

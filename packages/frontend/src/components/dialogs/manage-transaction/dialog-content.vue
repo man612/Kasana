@@ -38,9 +38,8 @@ import {
   type TransactionModel,
 } from '@bt/shared/types';
 import { createReusableTemplate } from '@vueuse/core';
-import { CalendarClockIcon, LayersIcon, XIcon } from '@lucide/vue';
+import { CalendarClockIcon, LayersIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { DialogTitle } from 'reka-ui';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -78,6 +77,7 @@ import { useTransactionValidation } from './composables/use-transaction-validati
 import { useTransferLoanPayment } from './composables/use-transfer-loan-payment';
 import TransactionReferenceFields from './components/transaction-reference-fields.vue';
 import TransactionDialogFooter from './components/transaction-dialog-footer.vue';
+import TransactionEditorHeader from './components/transaction-editor-header.vue';
 import TransactionLocationFields from './components/transaction-location-fields.vue';
 import TransactionOptionalFieldsMenu from './components/transaction-optional-fields-menu.vue';
 import { useTransactionOptionalDetails } from './composables/use-transaction-optional-details';
@@ -1157,53 +1157,19 @@ onUnmounted(() => {
           'bg-[repeating-linear-gradient(115deg,transparent_0_7px,var(--planned-stripe)_7px_14px)] bg-size-[14px_14px]',
       ]"
     />
-    <div class="mb-2 flex items-center justify-between px-6 py-2.5">
-      <div class="flex min-w-0 items-center">
-        <DialogTitle class="shrink-0" tabindex="-1" data-transaction-heading>
-          <span class="text-xl">
-            {{
-              isReadOnly
-                ? $t('dialogs.manageTransaction.detailsTitle')
-                : isFormCreation
-                  ? $t('dialogs.manageTransaction.addTitle')
-                  : $t('dialogs.manageTransaction.editTitle')
-            }}
-          </span>
-        </DialogTitle>
-
-        <div
-          v-if="isFormCreation && !isReadOnly"
-          class="grid min-w-0 transition-[grid-template-columns,opacity,translate] duration-200 ease-out motion-reduce:transition-none"
-          data-testid="transaction-templates-control"
-          :class="templating.isVisible.value ? 'grid-cols-[1fr]' : '-translate-x-1 grid-cols-[0fr] opacity-0'"
-          :inert="!templating.isVisible.value"
-          :aria-hidden="!templating.isVisible.value || undefined"
-        >
-          <div class="min-w-0 overflow-hidden">
-            <div class="pl-2">
-              <TemplatesDrawer v-if="isMobileView" v-bind="templating.listProps.value" v-on="templating.listHandlers" />
-              <TemplatesPanel v-else v-bind="templating.listProps.value" v-on="templating.listHandlers" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Read-only mobile forms can open without a footer. -->
-      <Button
-        v-if="isMobileView && isReadOnly && !canDelete"
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="shrink-0"
-        :aria-label="$t('dialogs.manageTransaction.form.closeButton')"
-        @click="requestCloseModal"
-      >
-        <XIcon class="size-5" />
-      </Button>
-      <Button v-else-if="!isMobileView" type="button" variant="ghost" @click="requestCloseModal">
-        {{ $t('dialogs.manageTransaction.form.closeButton') }}
-      </Button>
-    </div>
+    <TransactionEditorHeader
+      :is-mobile-view="isMobileView"
+      :is-form-creation="isFormCreation"
+      :is-read-only="isReadOnly"
+      :can-delete="canDelete"
+      :are-templates-visible="templating.isVisible.value"
+      @request-close="requestCloseModal"
+    >
+      <template #templates>
+        <TemplatesDrawer v-if="isMobileView" v-bind="templating.listProps.value" v-on="templating.listHandlers" />
+        <TemplatesPanel v-else v-bind="templating.listProps.value" v-on="templating.listHandlers" />
+      </template>
+    </TransactionEditorHeader>
     <div
       data-vaul-no-drag
       class="lajur-transaction-scroll min-h-0 flex-1 overflow-y-auto md:overflow-hidden"
