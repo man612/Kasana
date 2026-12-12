@@ -1,16 +1,14 @@
 import {
-  ACCOUNT_CATEGORIES,
   FIRE_TARGET_TYPES,
   type FireTargetType,
-  type NetWorthHistoryPoint,
   type GetNetWorthHistoryResponse,
   type CashFlowPeriodData,
   type GetVentureContributionsResponse,
 } from '@bt/shared/types';
-import { addMonths, differenceInCalendarMonths, parseISO } from 'date-fns';
-import { sum } from 'lodash-es';
+import { addMonths } from 'date-fns';
 
 import { FIRE_SEED_MIN_MONTHS, deriveFireSeed } from './derive-fire-seed';
+import { buildFireChartHistory, readFireHistorySnapshot, type FireBuckets } from './fire-history';
 import {
   ageAt,
   coastNumber,
@@ -58,8 +56,6 @@ export type FireChip = {
 };
 
 type FireThresholdKey = 'pct25' | 'pct50' | 'pct75' | 'target' | FireTargetType | 'barista';
-
-type FireBuckets = Record<'accounts' | 'portfolios' | 'ventures' | 'vehicles' | 'loans', number>;
 
 type FireSeed = ReturnType<typeof deriveFireSeed>;
 
@@ -119,33 +115,6 @@ const MILESTONES = [
   { pct: 75, key: 'pct75' },
   { pct: 100, key: 'target' },
 ] as const;
-const ZERO_BUCKETS: FireBuckets = {
-  accounts: 0,
-  portfolios: 0,
-  ventures: 0,
-  vehicles: 0,
-  loans: 0,
-};
-
-const toFireBuckets = ({ point }: { point: NetWorthHistoryPoint }): FireBuckets => ({
-  accounts:
-    point.assets.cash +
-    point.liabilities[ACCOUNT_CATEGORIES.creditCard] +
-    point.liabilities[ACCOUNT_CATEGORIES.overdraft],
-  portfolios: point.assets.investments,
-  ventures: point.assets.ventures,
-  vehicles: point.assets.vehicles,
-  loans: point.liabilities[ACCOUNT_CATEGORIES.loan],
-});
-
-const includedValues = ({ buckets, settings }: { buckets: FireBuckets; settings: ResolvedFireSettings }) => [
-  buckets.accounts,
-  buckets.portfolios,
-  ...(settings.includeVentures ? [buckets.ventures] : []),
-  ...(settings.includeVehicles ? [buckets.vehicles] : []),
-  ...(settings.includeLoans ? [buckets.loans] : []),
-];
-
 export const buildFirePlan = ({
   settings,
   history,
@@ -165,18 +134,7 @@ export const buildFirePlan = ({
   isLoading: boolean;
   now: Date;
 }): FirePlan => {
-  const allPoints = history?.points ?? [];
-  const lastPoint = allPoints[allPoints.length - 1];
-  const buckets = lastPoint ? toFireBuckets({ point: lastPoint }) : ZERO_BUCKETS;
-  const firstActive = allPoints.findIndex((point) =>
-    includedValues({ buckets: toFireBuckets({ point }), settings }).some((v) => v !== 0),
-  );
-  const points = firstActive === -1 ? [] : allPoints.slice(firstActive);
-
-  const included = includedValues({ buckets, settings });
-  const assets = sum(included.filter((v) => v > 0));
-  const liabilities = sum(included.filter((v) => v < 0).map((v) => -v));
-  const balance = assets - liabilities;
+  const { buckets, points, assets, liabilities, balance } = readFireHistorySnapshot({ history, settings });
 
   // excludedCategoryIds drops excluded split legs and keeps cross-category refunds netted,
   // so the gap to the unfiltered call is exactly the excluded spend.
@@ -298,16 +256,7 @@ export const buildFirePlan = ({
     : null;
 
   const toPoints = ({ series }: { series: number[] }) => series.map((value, m) => ({ date: addMonths(now, m), value }));
-  const nominalHistory = points.map((point) => ({
-    date: parseISO(point.date),
-    nominal: sum(includedValues({ buckets: toFireBuckets({ point }), settings })),
-  }));
-  // A leading flat run is the balance before any tracked activity (e.g. an initial balance), not history.
-  const historyStart = nominalHistory.findIndex(({ nominal }, i) => nominal !== nominalHistory[i + 1]?.nominal);
-  const chartHistory = nominalHistory.slice(Math.max(historyStart, 0)).map(({ date, nominal }) => ({
-    date,
-    value: nominal * Math.pow(1 + settings.effectiveInflationPct / 100, differenceInCalendarMonths(now, date) / 12),
-  }));
+  const chartHistory = buildFireChartHistory({ points, settings, now });
 
   // A series that already starts at or above the amount crossed it before history begins, so no date.
   const crossedAt = ({ amount }: { amount: number }): Date | null => {
