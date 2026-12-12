@@ -1,4 +1,4 @@
-import type { TagMappingConfig } from '@bt/shared/types';
+import type { AccountMappingConfig, SourceAccount, TagMappingConfig } from '@bt/shared/types';
 import { mount } from '@vue/test-utils';
 import { type PropType, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
@@ -16,8 +16,8 @@ vi.mock('@/stores/categories/categories', async () => {
   return { useCategoriesStore: () => makeReactive({ formattedCategories: [] }) };
 });
 vi.mock('@/stores/accounts', async () => {
-  const { reactive: makeReactive } = await import('vue');
-  return { useAccountsStore: () => makeReactive({ importLinkableAccounts: [] }) };
+  const { reactive: makeReactive, ref: makeRef } = await import('vue');
+  return { useAccountsStore: () => makeReactive({ importLinkableAccounts: makeRef([]) }) };
 });
 
 const personalId = '00000000-0000-4000-8000-000000000021';
@@ -32,7 +32,16 @@ const i18n = createI18n({
   missingWarn: false,
   fallbackWarn: false,
   messages: {
-    en: { pages: { importExport: { resolveValues: { tags: { resolvedCount: '{resolved} of {total} resolved' } } } } },
+    en: {
+      pages: {
+        importExport: {
+          resolveValues: {
+            accounts: { skippedNote: '{count} skipped' },
+            tags: { resolvedCount: '{resolved} of {total} resolved' },
+          },
+        },
+      },
+    },
   },
 });
 
@@ -89,13 +98,14 @@ const SelectField = defineComponent({
   },
 });
 
-function mountStep(section: 'accounts' | 'categories' = 'categories') {
+function mountStep(section: 'accounts' | 'categories' = 'categories', attachTo?: HTMLElement) {
   const state = reactive({
     isExtracting: false,
     extractError: '',
     currencyMismatchWarning: '',
-    uniqueAccountsInCSV: [],
-    skippedAccountNames: [],
+    uniqueAccountsInCSV: [] as SourceAccount[],
+    accountMapping: {} as AccountMappingConfig,
+    skippedAccountNames: [] as string[],
     needsCategoryResolution: false,
     needsTagResolution: true,
     visibleCategoriesToResolve: [],
@@ -125,6 +135,7 @@ function mountStep(section: 'accounts' | 'categories' = 'categories') {
   stores.importStore.mockReturnValue(state);
   stores.tags.mockReturnValue(tagStore);
   const wrapper = mount(ResolveValuesStep, {
+    attachTo,
     props: { section },
     global: {
       plugins: [i18n],
@@ -241,4 +252,71 @@ describe('CSV resolve values tag boundary', () => {
     expect(state.detectDuplicates).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+});
+
+it('keeps account balance intent, explicit skip and last-step gating under CSV wizard ownership', async () => {
+  const { wrapper, state } = mountStep('accounts', document.body);
+  try {
+    state.uniqueAccountsInCSV = [
+      { name: 'Primary', currency: 'IDR' },
+      { name: 'Secondary', currency: 'USD' },
+    ];
+    state.isResolveAccountsStepValid = false;
+    await nextTick();
+    const [primary, secondary] = wrapper.findAll('article');
+    expect(primary!.text()).toContain('Primary');
+    expect(secondary!.text()).toContain('Secondary');
+    const action = primary!.get('select[aria-label="importShared.selectAction"]');
+    expect(state.accountMapping).toEqual({});
+    expect(primary!.find('input').exists()).toBe(false);
+    const next = () => {
+      const button = wrapper.findAll('button').find((candidate) => candidate.text() === label('footer.next'));
+      if (!button) throw new Error('Expected Next button');
+      return button;
+    };
+    expect(next().attributes('disabled')).toBeDefined();
+
+    await action.setValue('create-new');
+    expect(state.accountMapping.Primary).toEqual({ action: 'create-new', currentBalance: null });
+    const balance = primary!.get<HTMLInputElement>(
+      `[aria-label="${label('accounts.currentBalanceLabel')}"] input[type="number"]`,
+    );
+    balance.element.focus();
+    await balance.setValue('0');
+    expect(document.activeElement).toBe(balance.element);
+    expect(state.accountMapping.Primary).toEqual({ action: 'create-new', currentBalance: 0 });
+    await balance.setValue('-15.25');
+    expect(state.accountMapping.Primary).toEqual({ action: 'create-new', currentBalance: -15.25 });
+    await balance.setValue('');
+    expect(state.accountMapping.Primary).toEqual({ action: 'create-new', currentBalance: null });
+
+    await action.setValue('skip');
+    state.skippedAccountNames = ['Primary'];
+    await nextTick();
+    expect(state.accountMapping).toEqual({ Primary: { action: 'skip' } });
+    expect(primary!.find('input').exists()).toBe(false);
+    expect(secondary!.find('input').exists()).toBe(false);
+    expect(wrapper.text()).toContain('1 skipped');
+
+    state.isResolveAccountsStepValid = true;
+    await nextTick();
+    await next().trigger('click');
+    expect(state.goNext).toHaveBeenCalledTimes(1);
+    expect(state.detectDuplicates).not.toHaveBeenCalled();
+
+    state.needsCategoriesResolveStep = false;
+    state.isDetectingDuplicates = true;
+    await nextTick();
+    expect(next().attributes('disabled')).toBeDefined();
+    await next().trigger('click');
+    expect(state.detectDuplicates).not.toHaveBeenCalled();
+    state.isDetectingDuplicates = false;
+    await nextTick();
+    await next().trigger('click');
+    expect(state.detectDuplicates).toHaveBeenCalledTimes(1);
+    expect(state.goNext).toHaveBeenCalledTimes(1);
+    expect(state.prepareResolveStep).toHaveBeenCalledTimes(1);
+  } finally {
+    wrapper.unmount();
+  }
 });

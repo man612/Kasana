@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
-import InputField from '@/components/fields/input-field.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Callout } from '@/components/lib/ui/callout';
 import { cn } from '@/lib/utils';
@@ -9,14 +7,14 @@ import { useImportExportStore } from '@/stores/import-export';
 import { useTagsStore } from '@/stores/tags';
 import { useAccountsStore } from '@/stores/accounts';
 import type { TagMappingValue } from '@bt/shared/types';
-import AccountMappingTable, { type AccountAction } from './account-mapping-table.vue';
+import type { AccountAction } from './account-mapping-table.vue';
+import CsvAccountResolutionSection from './csv-account-resolution-section.vue';
 import CategoryMappingTable from './category-mapping-table.vue';
 import type { QuickAction } from './quick-action-toolbar.vue';
 import TagResolutionSection from './tag-resolution-section.vue';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  CircleHelpIcon,
   RefreshCwIcon,
   LinkIcon,
   PlusIcon,
@@ -63,13 +61,6 @@ function onAccountSetTarget({ name, accountId }: { name: string; accountId: stri
 }
 
 // ---- Current-balance input bridge (create-new accounts only) ----
-
-/** Stored decimal current balance for a create-new account, or null when unset. */
-function balanceInputValue(name: string): number | null {
-  const mapping = importStore.accountMapping[name];
-  if (mapping?.action !== 'create-new') return null;
-  return mapping.currentBalance ?? null;
-}
 
 /**
  * Number InputField emits `number | null` (null = cleared). Pass it straight
@@ -246,62 +237,17 @@ async function handleNext() {
         <p>{{ importStore.currencyMismatchWarning }}</p>
       </Callout>
 
-      <!-- ==================== ACCOUNTS SECTION ==================== -->
-      <AccountMappingTable
-        v-if="section === 'accounts' && importStore.uniqueAccountsInCSV.length > 0"
+      <CsvAccountResolutionSection
+        v-if="section === 'accounts'"
         :items="importStore.uniqueAccountsInCSV"
         :mapping="importStore.accountMapping"
         :available-accounts="importLinkableAccounts"
-        :title="t('pages.importExport.resolveValues.accounts.sectionTitle')"
-        :resolved-label="t('importShared.resolvedCounterWord')"
         :quick-actions="accountQuickActions"
-        allow-skip
+        :skipped-count="importStore.skippedAccountNames.length"
         @set-action="onAccountSetAction"
         @set-target="onAccountSetTarget"
-      >
-        <!-- Optional current balance for create-new accounts: the balance the account
-             holds right now — the import forces it as the final value (blank = sum of
-             imported transactions). -->
-        <template #create-new-cell="{ item }">
-          <!-- non-label-wrapper: a `label` would bind to the hint button (its first labelable
-               descendant) instead of the input, so the input is named via aria-label. -->
-          <InputField
-            type="number"
-            class="w-full"
-            non-label-wrapper
-            :aria-label="$t('pages.importExport.resolveValues.accounts.currentBalanceLabel')"
-            :model-value="balanceInputValue(item.name)"
-            :label="$t('pages.importExport.resolveValues.accounts.currentBalanceLabel')"
-            :placeholder="$t('pages.importExport.resolveValues.accounts.currentBalancePlaceholder')"
-            @update:model-value="(value) => onBalanceInput({ name: item.name, value })"
-          >
-            <template #label-after>
-              <ResponsiveTooltip
-                :content="$t('pages.importExport.resolveValues.accounts.currentBalanceHint')"
-                content-class-name="max-w-64"
-              >
-                <button
-                  type="button"
-                  class="inline-flex cursor-help"
-                  :aria-label="$t('pages.importExport.resolveValues.accounts.currentBalanceHint')"
-                >
-                  <CircleHelpIcon class="size-3.5" />
-                </button>
-              </ResponsiveTooltip>
-            </template>
-          </InputField>
-        </template>
-      </AccountMappingTable>
-
-      <Callout v-if="section === 'accounts' && importStore.skippedAccountNames.length > 0" variant="warning">
-        <p>
-          {{
-            $t('pages.importExport.resolveValues.accounts.skippedNote', {
-              count: importStore.skippedAccountNames.length,
-            })
-          }}
-        </p>
-      </Callout>
+        @set-balance="onBalanceInput"
+      />
 
       <!-- ==================== CATEGORIES SECTION ==================== -->
       <CategoryMappingTable
