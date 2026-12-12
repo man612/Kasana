@@ -147,6 +147,8 @@ function tx(overrides: Partial<TransactionModel>): TransactionModel {
     externalReference: null,
     location: null,
     time: new Date('2026-04-01T00:15:00Z'),
+    createdAt: new Date('2026-04-01T00:15:00Z'),
+    updatedAt: new Date('2026-04-01T00:15:00Z'),
     userId: 1,
     creatorSnapshot: null,
     transactionType: TRANSACTION_TYPES.expense,
