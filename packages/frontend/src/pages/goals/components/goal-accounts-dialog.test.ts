@@ -144,12 +144,14 @@ function fixture({
   shares = [],
   editingGoalId,
   loading = false,
+  attachTo,
 }: {
   accounts: AccountModel[];
   goals: GoalModel[];
   shares?: GoalAccountShare[];
   editingGoalId?: RecordId;
   loading?: boolean;
+  attachTo?: HTMLElement;
 }) {
   const store = reactive({
     accounts: ref(accounts),
@@ -162,6 +164,7 @@ function fixture({
   mocks.accountsStore.mockReturnValue(store);
   mocks.goals.mockReturnValue({ data: goalData, isLoading: ref(false), refetch });
   const wrapper = mount(GoalAccountsDialog, {
+    attachTo,
     props: { goalName: 'New goal', editingGoalId, modelValue: shares, open: true },
     global: {
       plugins: [
@@ -280,4 +283,47 @@ describe('goal account chooser boundary', () => {
     await done().trigger('click');
     expect(s.wrapper.emitted('update:modelValue')).toEqual([[[unavailable, pct(id(11), 30), fixed(id(12), 30, 0)]]]);
   });
+});
+
+it('routes keyboard and sortable priority intents into the draft without committing until Done', async () => {
+  const walletId = id(11);
+  const shares = [fixed(walletId, 20, 1)];
+  const goals = [goal(41, 'Rent', [fixed(walletId, 60, 0)]), goal(42, 'Trip', [fixed(walletId, 70, 1)])];
+  const s = fixture({
+    accounts: [account(11, 'Shared pool', { currencyCode: 'USD', refCurrentBalance: 200 })],
+    goals,
+    shares,
+    attachTo: document.body,
+  });
+  const priority = () => s.wrapper.getComponent({ name: 'SyntheticOrder' });
+  const list = () => priority().props('modelValue') as Array<{ id: string; name: string; fixedAmount: number }>;
+  const up = () => s.wrapper.get<HTMLButtonElement>('button[aria-label="goals.accountsDialog.order.moveUp"]');
+  const down = () => s.wrapper.get<HTMLButtonElement>('button[aria-label="goals.accountsDialog.order.moveDown"]');
+  const order = () => list().map((item) => item.id);
+  expect(order()).toEqual([id(41), 'own', id(42)]);
+  expect(priority().text()).toContain('USD 20');
+  expect(priority().text()).toContain('USD 60');
+  expect(priority().text()).toContain('USD 70');
+
+  up().element.focus();
+  expect(document.activeElement).toBe(up().element);
+  up().element.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+  await nextTick();
+  expect(order()).toEqual(['own', id(41), id(42)]);
+  expect(up().attributes('disabled')).toBeDefined();
+  expect(s.wrapper.emitted('update:modelValue')).toBeUndefined();
+
+  const [own, rent, trip] = list();
+  // Synthetic drag handoff changes only this goal's position in the pending draft.
+  priority().vm.$emit('update:modelValue', [rent, trip, own]);
+  await nextTick();
+  expect(order()).toEqual([id(41), id(42), 'own']);
+  expect(down().attributes('disabled')).toBeDefined();
+  expect(goals.map((item) => item.accounts[0]?.fixedPosition)).toEqual([0, 1]);
+  expect(shares).toEqual([fixed(walletId, 20, 1)]);
+  expect(s.wrapper.emitted('update:modelValue')).toBeUndefined();
+
+  await s.button('goals.accountsDialog.done').trigger('click');
+  expect(s.wrapper.emitted('update:modelValue')).toEqual([[[fixed(walletId, 20, 2)]]]);
+  expect(s.wrapper.emitted('update:open')).toEqual([[false]]);
 });

@@ -8,19 +8,18 @@ import { Label } from '@/components/lib/ui/label';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { useFormatCurrency } from '@/composable';
 import { useGoals } from '@/composable/data-queries/goals';
-import { cn } from '@/lib/utils';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { FULL_SHARE, roundShare } from '@bt/shared/goals/goal-math';
 import { type AccountModel, type GoalAccountShare, type RecordId } from '@bt/shared/types';
-import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon, SearchIcon, WalletIcon } from '@lucide/vue';
+import { SearchIcon, WalletIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { VueDraggable } from 'vue-draggable-plus';
 import { useI18n } from 'vue-i18n';
 
 import { getShareError, parseNumberOrNull } from '../form-helpers';
 import { MARKET_CATEGORIES, countedFromAccount, formatGoalLinkLabel } from '../helpers';
+import GoalAccountFixedOrder, { type FixedOrderItem } from './goal-account-fixed-order.vue';
 import { type GoalAccountChoice, useGoalAccountChoices } from './use-goal-account-choices';
 
 const props = defineProps<{ goalName: string; modelValue: GoalAccountShare[]; editingGoalId?: RecordId }>();
@@ -163,13 +162,12 @@ const shareHint = ({ row }: { row: GoalAccountChoice }) => {
 };
 
 const OWN_ORDER_ID = 'own';
-type OrderItem = { id: RecordId | typeof OWN_ORDER_ID; name: string; fixedAmount: number };
 
 /** The account's fixed amounts in fill order, this goal's included; null while it's the only one. */
-const orderOf = ({ row }: { row: GoalAccountChoice }): OrderItem[] | null => {
+const orderOf = ({ row }: { row: GoalAccountChoice }): FixedOrderItem[] | null => {
   const share = draft.value[row.account.id];
   if (share?.mode !== 'amount' || !row.fixedHolders.length) return null;
-  const items: OrderItem[] = row.fixedHolders.map(({ goalId, name, fixedAmount }) => ({
+  const items: FixedOrderItem[] = row.fixedHolders.map(({ goalId, name, fixedAmount }) => ({
     id: goalId,
     name,
     fixedAmount,
@@ -179,7 +177,7 @@ const orderOf = ({ row }: { row: GoalAccountChoice }): OrderItem[] | null => {
   return items;
 };
 
-const setOrder = ({ row, items }: { row: GoalAccountChoice; items: OrderItem[] }) => {
+const setOrder = ({ row, items }: { row: GoalAccountChoice; items: FixedOrderItem[] }) => {
   updateDraft({ row, patch: { fixedPosition: items.findIndex((item) => item.id === OWN_ORDER_ID) } });
 };
 
@@ -190,7 +188,7 @@ const moveOwn = ({
   by,
 }: {
   row: GoalAccountChoice;
-  items: OrderItem[];
+  items: FixedOrderItem[];
   index: number;
   by: -1 | 1;
 }) => {
@@ -370,66 +368,15 @@ const apply = () => {
               <p v-if="!errorText({ row })" class="text-muted-foreground pt-2 text-xs">{{ shareHint({ row }) }}</p>
             </div>
 
-            <div v-if="orderOf({ row })" class="bg-muted/40 grid gap-1 rounded-md p-2">
-              <p class="text-muted-foreground px-1 text-xs">{{ $t('goals.accountsDialog.order.hint') }}</p>
-              <VueDraggable
-                :model-value="orderOf({ row })!"
-                handle=".drag-handle"
-                :animation="200"
-                class="grid gap-0.5"
-                @update:model-value="(items: OrderItem[]) => setOrder({ row, items })"
-              >
-                <div
-                  v-for="(item, index) in orderOf({ row })!"
-                  :key="item.id"
-                  :class="
-                    cn(
-                      'grid grid-cols-[1rem_1rem_minmax(0,1fr)_auto_4rem] items-center gap-2 rounded-md px-1 py-1 text-sm',
-                      item.id === OWN_ORDER_ID && 'bg-background',
-                    )
-                  "
-                >
-                  <GripVerticalIcon
-                    v-if="item.id === OWN_ORDER_ID"
-                    class="drag-handle text-muted-foreground size-4 cursor-grab"
-                    :aria-label="$t('goals.accountsDialog.order.dragLabel')"
-                  />
-                  <span v-else />
-                  <span class="text-muted-foreground text-xs tabular-nums">{{ index + 1 }}</span>
-                  <span :class="cn('truncate', item.id !== OWN_ORDER_ID && 'text-muted-foreground')">
-                    {{
-                      item.id === OWN_ORDER_ID
-                        ? $t('goals.accountsDialog.order.thisGoal', { name: item.name })
-                        : item.name
-                    }}
-                  </span>
-                  <span class="tabular-nums">
-                    {{ formatAmountByCurrencyCode(item.fixedAmount, row.account.currencyCode) }}
-                  </span>
-                  <div v-if="item.id === OWN_ORDER_ID" class="flex">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      :disabled="index === 0"
-                      :aria-label="$t('goals.accountsDialog.order.moveUp')"
-                      @click="moveOwn({ row, items: orderOf({ row })!, index, by: -1 })"
-                    >
-                      <ChevronUpIcon class="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      :disabled="index === orderOf({ row })!.length - 1"
-                      :aria-label="$t('goals.accountsDialog.order.moveDown')"
-                      @click="moveOwn({ row, items: orderOf({ row })!, index, by: 1 })"
-                    >
-                      <ChevronDownIcon class="size-4" />
-                    </Button>
-                  </div>
-                  <span v-else />
-                </div>
-              </VueDraggable>
-            </div>
+            <GoalAccountFixedOrder
+              v-if="orderOf({ row })"
+              :items="orderOf({ row })!"
+              :own-id="OWN_ORDER_ID"
+              :currency-code="row.account.currencyCode"
+              :format-amount="formatAmountByCurrencyCode"
+              @reorder="(items) => setOrder({ row, items })"
+              @move="({ index, by }) => moveOwn({ row, items: orderOf({ row })!, index, by })"
+            />
           </div>
         </div>
 
