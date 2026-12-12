@@ -194,6 +194,14 @@ describe('FIRE assumptions authored numeric edits', () => {
       if (!custom) throw new Error('Expected the scripted same-tick return control');
       await custom.trigger('click');
       expect(f.commits()).toHaveLength(3);
+      expect(f.commits()[1]).toStrictEqual([
+        {
+          annualSpendingOverride: 177.25,
+          birthYear: 1986,
+          returnIndicatorId: CUSTOM_INDICATOR_ID,
+          customReturnPct: 8,
+        },
+      ]);
       expect(f.commits().at(-1)).toEqual([
         {
           annualSpendingOverride: 177.25,
@@ -210,6 +218,36 @@ describe('FIRE assumptions authored numeric edits', () => {
         returnIndicatorId: FIRE_DEFAULTS.returnIndicatorId,
         customReturnPct: FIRE_LIMITS.customReturnPct.max,
       });
+
+      await f.readBack({
+        returnIndicatorId: 'sp500',
+        customReturnPct: null,
+        monthlyContributionOverride: -33.75,
+      });
+      await custom.trigger('click');
+      expect(f.commits().slice(4)).toStrictEqual([
+        [{ returnIndicatorId: CUSTOM_INDICATOR_ID, customReturnPct: 10, monthlyContributionOverride: -33.75 }],
+        [
+          {
+            returnIndicatorId: CUSTOM_INDICATOR_ID,
+            customReturnPct: FIRE_LIMITS.customReturnPct.max,
+            monthlyContributionOverride: -33.75,
+          },
+        ],
+      ]);
+
+      await f.readBack({ returnIndicatorId: 'sp500', customReturnPct: 6.25, leanMultiplier: 0.8 });
+      await custom.trigger('click');
+      expect(f.commits().slice(6)).toStrictEqual([
+        [{ returnIndicatorId: CUSTOM_INDICATOR_ID, customReturnPct: 6.25, leanMultiplier: 0.8 }],
+        [
+          {
+            returnIndicatorId: CUSTOM_INDICATOR_ID,
+            customReturnPct: FIRE_LIMITS.customReturnPct.max,
+            leanMultiplier: 0.8,
+          },
+        ],
+      ]);
     } finally {
       f.cleanup();
     }
