@@ -1,5 +1,5 @@
-import { numberFormatLocale } from '@/js/helpers/formatters';
 import type { FormattedCategory } from '@/common/types';
+import { numberFormatLocale } from '@/js/helpers/formatters';
 import {
   ACCOUNT_STATUSES,
   ACCOUNT_TYPES,
@@ -11,17 +11,17 @@ import {
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type EmitFn, type ShortEmitsToObject } from 'vue';
 
-import {
-  EMPTY_FIELD_LABEL,
-  type TemplateListEmits,
-  type TemplateListProps,
-  useTemplateList,
-} from './use-template-list';
+import { EMPTY_FIELD_LABEL } from './template-pinned-amount';
+import { type TemplateListEmits, type TemplateListProps, useTemplateList } from './use-template-list';
 
 // Legacy assertions in this suite explicitly use English number formatting.
 // Keep production Indonesia-first defaults unchanged and isolate the fixture locale.
-beforeEach(() => { numberFormatLocale.value = 'en-US'; });
-afterAll(() => { numberFormatLocale.value = 'id-ID'; });
+beforeEach(() => {
+  numberFormatLocale.value = 'en-US';
+});
+afterAll(() => {
+  numberFormatLocale.value = 'id-ID';
+});
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
