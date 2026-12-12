@@ -66,8 +66,6 @@ import TypeSelector from './components/type-selector.vue';
 import TemplateFormDialog from './components/templates/template-form-dialog.vue';
 import TemplatesDrawer from './components/templates/templates-drawer.vue';
 import TemplatesPanel from './components/templates/templates-panel.vue';
-import { useAccountAccess } from '@/composable/use-account-access';
-import { useAccountCategories } from '@/composable/data-queries/categories';
 import { usePortfolios } from '@/composable/data-queries/portfolios';
 
 import { getRefundInfo, useDeleteTransaction, useTransferFormLogic, useUnlinkTransactions } from './composables';
@@ -90,6 +88,7 @@ import { useOptionalFields } from './composables/use-optional-fields';
 import { useMultiAccountEditor } from './composables/use-multi-account-editor';
 import { useOriginalAmountSuggestion } from './composables/use-original-amount-suggestion';
 import { useTransactionEditorCommands } from './composables/use-transaction-editor-commands';
+import { useTransactionEditorScope } from './composables/use-transaction-editor-scope';
 import { useTransactionDialogSubmission } from './composables/use-transaction-dialog-submission';
 import { useTransactionDraftState } from './composables/use-transaction-draft-state';
 import { resolveAccountPaymentType } from './utils/resolve-account-payment-type';
@@ -375,46 +374,26 @@ const isLoading = computed(
   () => submitMutation.isPending.value || unlinkMutation.isPending.value || deleteMutation.isPending.value,
 );
 
-// Resolve the account whose share state drives auth + category routing. In edit mode
-// it's the tx's parent account (immutable in this dialog); in create mode it's whatever
-// the user has currently picked in the account-field.
-const resolvedAccountId = computed(() => {
-  if (transaction.value) return transaction.value.accountId;
-  return form.value.account?.id ?? null;
-});
-const resolvedAccount = computed(() =>
-  resolvedAccountId.value != null ? accountsRecord.value[resolvedAccountId.value] : undefined,
-);
 const {
-  share: accountShare,
-  isSharedWithCaller: isAccountSharedWithCaller,
-  canMutateTx,
-} = useAccountAccess(resolvedAccount);
-
-const sharedAccountCategories = useAccountCategories({
-  accountId: () => resolvedAccountId.value ?? undefined,
-  enabled: isAccountSharedWithCaller,
+  resolvedAccountId,
+  resolvedAccount,
+  accountShare,
+  isAccountSharedWithCaller,
+  sharedAccountCategories,
+  effectiveFormattedCategories,
+  effectiveCategoriesMap,
+  isCategoriesReady,
+  isSubmitBlocked,
+  canMutateCurrentTx,
+} = useTransactionEditorScope({
+  transaction,
+  form,
+  accountsRecord,
+  formattedCategories,
+  categoriesMap,
+  isFormCreation,
+  currentUser,
 });
-
-const effectiveFormattedCategories = computed(() =>
-  isAccountSharedWithCaller.value ? sharedAccountCategories.formatted.value : formattedCategories.value,
-);
-const effectiveCategoriesMap = computed(() =>
-  isAccountSharedWithCaller.value ? sharedAccountCategories.map.value : categoriesMap.value,
-);
-
-// Treat both success and error as terminal so a failed fetch unblocks the form (the
-// composable surfaces the error via toast). Without the `isError` branch, prepopulation
-// would hang and the dialog would render a permanently-blank edit form on transient
-// network failures.
-const isCategoriesReady = computed(
-  () =>
-    !isAccountSharedWithCaller.value ||
-    sharedAccountCategories.isSuccess.value ||
-    sharedAccountCategories.isError.value,
-);
-// Until a shared account's categories load, the selected category may belong to another owner.
-const isSubmitBlocked = computed(() => isFormCreation.value && !isCategoriesReady.value);
 const hasRequiredMissing = computed(() =>
   hasMissingRequiredTransactionFields({
     form: form.value,
@@ -422,8 +401,6 @@ const hasRequiredMissing = computed(() =>
     hasLinkedTransaction: !!linkedTransaction.value,
   }),
 );
-
-const canMutateCurrentTx = computed(() => canMutateTx(transaction.value, currentUser.value?.id));
 
 // Lazy server-side write-access check, used only when the parent account isn't in the
 // caller's local `accountsRecord` — typically when the row is visible via a tracker
