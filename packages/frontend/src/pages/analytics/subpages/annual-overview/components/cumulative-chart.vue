@@ -57,18 +57,14 @@ import { currentTheme } from '@/common/utils/color-theme';
 import { ChartTooltip, ChartTooltipHeader, ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
-import {
-  drawAnalyticsHorizontalGrid,
-  drawAnalyticsNumericYAxis,
-  drawAnalyticsZeroLine,
-} from '@/composable/charts/draw-analytics-axes';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import type { CumulativeMonthData } from '@bt/shared/types';
-import * as d3 from 'd3';
 import { useResizeObserver } from '@vueuse/core';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { type CumulativeReadout, renderCumulativeChart } from './render-cumulative-chart';
 
 const props = defineProps<{
   currentPeriodData: CumulativeMonthData[];
@@ -107,16 +103,6 @@ const { updateTooltipPosition } = useChartTooltipPosition({
   tooltip,
 });
 
-const getMargins = ({ width }: { width: number }) => {
-  const isMobile = width < 400;
-  return {
-    top: 20,
-    right: isMobile ? 10 : 20,
-    left: isMobile ? 50 : 70,
-    bottom: 40,
-  };
-};
-
 const getColors = () => {
   const { grid, text } = getChartColors();
   const m = METRIC_COLORS[props.metric];
@@ -129,263 +115,37 @@ const getColors = () => {
   };
 };
 
-const renderChart = () => {
-  if (!svgRef.value || !containerRef.value) return;
-
-  const active = document.activeElement;
-  const focusedMonth = svgRef.value.contains(active) ? active?.getAttribute('data-cumulative-month') : null;
-  const wasVisible = tooltip.visible;
-  handleMouseLeave();
-
-  const colors = getColors();
-  const svg = d3.select(svgRef.value);
-  svg.selectAll('*').remove();
-
-  const width = containerRef.value.clientWidth;
-  const height = containerRef.value.clientHeight;
-  const isMobile = width < 400;
-  const margin = getMargins({ width });
-  const innerWidth = width - margin.left - margin.right;
-  const innerHeight = height - margin.top - margin.bottom;
-
-  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-  // Get unique months from data and their labels
-  const monthsInPeriod = new Map<number, string>();
-  for (const d of props.currentPeriodData) {
-    monthsInPeriod.set(d.month, d.monthLabel);
-  }
-  for (const d of props.previousPeriodData) {
-    if (!monthsInPeriod.has(d.month)) {
-      monthsInPeriod.set(d.month, d.monthLabel);
-    }
-  }
-
-  // Sort months and get the range
-  const sortedMonths = Array.from(monthsInPeriod.keys()).sort((a, b) => a - b);
-  const minMonth = sortedMonths[0] || 1;
-  const maxMonth = sortedMonths[sortedMonths.length - 1] || 1;
-  const monthCount = maxMonth - minMonth + 1;
-
-  // X scale - dynamic based on data
-  const xScale = d3.scaleLinear().domain([minMonth, maxMonth]).range([0, innerWidth]);
-
-  // Y scale - find max across both years
-  const allValues = [...props.currentPeriodData.map((d) => d.value), ...props.previousPeriodData.map((d) => d.value)];
-  const maxValue = d3.max(allValues) || 0;
-  const minValue = d3.min(allValues) || 0;
-  const yScale = d3
-    .scaleLinear()
-    .domain([Math.min(0, minValue), maxValue])
-    .nice()
-    .range([innerHeight, 0]);
-
-  // Grid lines
-  drawAnalyticsHorizontalGrid({ g, yScale, innerWidth, gridColor: colors.grid });
-
-  const maxTicks = Math.max(2, Math.floor(innerWidth / 48));
-
-  // X axis
-  const fontSize = isMobile ? '10px' : '12px';
-  g.append('g')
-    .attr('class', 'x-axis')
-    .attr('transform', `translate(0,${innerHeight})`)
-    .call(
-      d3
-        .axisBottom(xScale)
-        .tickValues(sortedMonths.filter((_, index) => index % Math.ceil(sortedMonths.length / maxTicks) === 0))
-        .tickFormat((d) => monthsInPeriod.get(d as number) || ''),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', fontSize);
-      axis.selectAll('.tick line').attr('stroke', colors.grid);
-    });
-
-  // Y axis
-  drawAnalyticsNumericYAxis({
-    g,
-    yScale,
-    isMobile,
-    formatAxisValue,
-    colors,
-    fontSize,
-    className: 'y-axis',
-  });
-
-  // Zero line if we have negative values
-  if (minValue < 0) {
-    drawAnalyticsZeroLine({
-      g,
-      innerWidth,
-      zeroY: yScale(0),
-      gridColor: colors.grid,
-      className: 'zero-line',
-    });
-  }
-
-  // Area fill for current year
-  if (props.currentPeriodData.length > 0) {
-    const area = d3
-      .area<CumulativeMonthData>()
-      .x((d) => xScale(d.month))
-      .y0(yScale(0))
-      .y1((d) => yScale(d.value))
-      .curve(d3.curveMonotoneX);
-
-    g.append('path')
-      .datum(props.currentPeriodData)
-      .attr('class', 'area-current')
-      .attr('fill', colors.areaFill)
-      .attr('d', area);
-  }
-
-  // Create line generator once for both lines
-  const lineGenerator = d3
-    .line<CumulativeMonthData>()
-    .x((d) => xScale(d.month))
-    .y((d) => yScale(d.value))
-    .curve(d3.curveMonotoneX);
-
-  // Previous year line (dashed)
-  if (props.previousPeriodData.length > 0) {
-    g.append('path')
-      .datum(props.previousPeriodData)
-      .attr('class', 'line-previous')
-      .attr('fill', 'none')
-      .attr('stroke', colors.previousYear)
-      .attr('stroke-width', 2)
-      .attr('stroke-dasharray', '6,4')
-      .attr('d', lineGenerator);
-  }
-
-  // Current year line (solid)
-  if (props.currentPeriodData.length > 0) {
-    g.append('path')
-      .datum(props.currentPeriodData)
-      .attr('class', 'line-current')
-      .attr('fill', 'none')
-      .attr('stroke', colors.currentYear)
-      .attr('stroke-width', 2.5)
-      .attr('d', lineGenerator);
-
-    // Dots for current year
-    g.selectAll('.dot-current')
-      .data(props.currentPeriodData)
-      .enter()
-      .append('circle')
-      .attr('class', 'dot-current')
-      .attr('cx', (d) => xScale(d.month))
-      .attr('cy', (d) => yScale(d.value))
-      .attr('r', 4)
-      .attr('fill', colors.currentYear)
-      .style('pointer-events', 'none'); // Let hover areas handle mouse events
-  }
-
-  // Hover overlay dots for previous year (hollow circles)
-  if (props.previousPeriodData.length > 0) {
-    g.selectAll('.dot-previous')
-      .data(props.previousPeriodData)
-      .enter()
-      .append('circle')
-      .attr('class', 'dot-previous')
-      .attr('cx', (d) => xScale(d.month))
-      .attr('cy', (d) => yScale(d.value))
-      .attr('r', 4)
-      .attr('fill', 'var(--card)')
-      .attr('stroke', colors.previousYear)
-      .attr('stroke-width', 2)
-      .style('pointer-events', 'none'); // Let hover areas handle mouse events
-  }
-
-  // Create invisible hover areas for each month - spanning full height
-  // Combine data from both years to get all unique months
-  const allMonthsData = new Map<number, { current?: CumulativeMonthData; previous?: CumulativeMonthData }>();
-
-  for (const d of props.currentPeriodData) {
-    allMonthsData.set(d.month, { current: d });
-  }
-  for (const d of props.previousPeriodData) {
-    const existing = allMonthsData.get(d.month) || {};
-    allMonthsData.set(d.month, { ...existing, previous: d });
-  }
-
-  // Calculate width for each month bar (spanning from month - 0.5 to month + 0.5)
-  // Use dynamic month count for proper spacing
-  const monthWidth = monthCount > 1 ? innerWidth / (monthCount - 1) : innerWidth;
-
-  // Both pointer and keyboard read the same paired values. These are read-only
-  // data points, not period-selection buttons.
-  const getReadout = ([month, data]: [number, { current?: CumulativeMonthData; previous?: CumulativeMonthData }]) => ({
-    monthLabel: data.current?.monthLabel || data.previous?.monthLabel || monthsInPeriod.get(month) || '',
-    currentValue: data.current?.value || 0,
-    previousValue: data.previous?.value || 0,
-  });
-  const showReadout = (
-    position: { clientX: number; clientY: number },
-    entry: [number, { current?: CumulativeMonthData; previous?: CumulativeMonthData }],
-  ) => {
-    Object.assign(tooltip, getReadout(entry), { visible: true });
-    updateTooltipPosition(position);
-  };
-
-  g.selectAll('.hover-area')
-    .data(Array.from(allMonthsData.entries()).sort(([a], [b]) => a - b))
-    .enter()
-    .append('rect')
-    .attr('class', 'hover-area')
-    .attr('x', ([month]) => xScale(month) - monthWidth / 2)
-    .attr('y', 0)
-    .attr('width', monthWidth)
-    .attr('height', innerHeight)
-    .attr('fill', 'transparent')
-    .attr('cursor', 'crosshair')
-    .attr('tabindex', 0)
-    .attr('role', 'img')
-    .attr('data-cumulative-month', (entry) => JSON.stringify([entry[0], getReadout(entry).monthLabel]))
-    .attr('aria-label', (entry) => {
-      const { monthLabel, currentValue, previousValue } = getReadout(entry);
-      return [
-        monthLabel,
-        `${t('analytics.trends.chart.selectedPeriod')}: ${formatBaseCurrency(currentValue)}`,
-        `${t('analytics.trends.chart.comparisonPeriod')}: ${formatBaseCurrency(previousValue)}`,
-        t('analytics.trends.chart.cumulativeNote'),
-      ].join(', ');
-    })
-    .on('mouseenter', (event: MouseEvent, entry) => showReadout(event, entry))
-    .on('mousemove', handleMouseMove)
-    .on('mouseleave', handleMouseLeave)
-    .on('focus', function (_event: FocusEvent, entry) {
-      const rect = this.getBoundingClientRect();
-      showReadout({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }, entry);
-    })
-    .on('blur', handleMouseLeave)
-    .on('keydown', (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && tooltip.visible) {
-        event.preventDefault();
-        event.stopPropagation();
-        handleMouseLeave();
-      }
-    });
-
-  if (focusedMonth && document.activeElement === document.body) {
-    const replacement = Array.from(svgRef.value.querySelectorAll<SVGElement>('[data-cumulative-month]')).find(
-      (element) => element.getAttribute('data-cumulative-month') === focusedMonth,
-    );
-    (replacement ?? svgRef.value).focus({ preventScroll: true });
-    if (!wasVisible) handleMouseLeave();
-  }
-};
-
 const formatAxisValue = (value: number) => formatAxisCurrency({ value, symbol: getCurrencySymbol() });
 
-function handleMouseMove(event: MouseEvent) {
-  updateTooltipPosition(event);
-}
+const describeReadout = ({ monthLabel, currentValue, previousValue }: CumulativeReadout) =>
+  [
+    monthLabel,
+    `${t('analytics.trends.chart.selectedPeriod')}: ${formatBaseCurrency(currentValue)}`,
+    `${t('analytics.trends.chart.comparisonPeriod')}: ${formatBaseCurrency(previousValue)}`,
+    t('analytics.trends.chart.cumulativeNote'),
+  ].join(', ');
 
-function handleMouseLeave() {
-  tooltip.visible = false;
-}
+const renderChart = () => {
+  if (!svgRef.value || !containerRef.value) return;
+  renderCumulativeChart({
+    element: svgRef.value,
+    container: containerRef.value,
+    getColors,
+    currentPeriodData: props.currentPeriodData,
+    previousPeriodData: props.previousPeriodData,
+    formatAxisValue,
+    describeReadout,
+    isTooltipVisible: () => tooltip.visible,
+    showTooltip(position, readout) {
+      Object.assign(tooltip, readout, { visible: true });
+      updateTooltipPosition(position);
+    },
+    moveTooltip: updateTooltipPosition,
+    hideTooltip() {
+      tooltip.visible = false;
+    },
+  });
+};
 
 useResizeObserver(containerRef, renderChart);
 
