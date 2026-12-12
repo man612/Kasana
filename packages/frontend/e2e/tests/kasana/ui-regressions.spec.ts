@@ -447,11 +447,15 @@ test.describe('Lajur. mobile dashboard and interaction regressions', () => {
     const editor = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
     const dateTrigger = editor.getByTestId('date-field-calendar-trigger');
     await expect(dateTrigger).toBeVisible();
+    // The editor renders before account/category hydration enables its native button.
+    await expect(dateTrigger, 'the hydrated editor enables its transaction date button').toBeEnabled();
     const originalDate = await dateTrigger.innerText();
-    await dateTrigger.press('Enter');
+    await dateTrigger.focus();
+    await expect(dateTrigger, 'the native date button receives focus before plain Enter').toBeFocused();
+    await page.keyboard.press('Enter');
     const dateDialog = page.getByTestId('transaction-date-dialog');
     const monthTrigger = dateDialog.getByTestId('calendar-month-trigger');
-    await expect(dateDialog).toBeVisible();
+    await expect(dateDialog, 'plain Enter opens the date layer from its enabled, focused native button').toBeVisible();
     await expect(monthTrigger).toBeVisible();
 
     await monthTrigger.press('Enter');
