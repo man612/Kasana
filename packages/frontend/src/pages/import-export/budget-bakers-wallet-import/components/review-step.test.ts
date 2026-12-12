@@ -61,6 +61,7 @@ const transfer = (
 const duplicate = (rowIndex: number): DuplicateMatch => ({
   rowIndex,
   importedTransaction: {
+    rowIndex,
     date,
     amount: asCents(-12234),
     description: 'Synthetic row',
