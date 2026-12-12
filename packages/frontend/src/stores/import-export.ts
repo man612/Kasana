@@ -1,10 +1,8 @@
 import {
   type AccountMappingValue,
-  AccountOptionValue,
   type CategoryMappingConfig,
   type CategoryMappingPreset,
   type CategoryMappingValue,
-  CategoryOptionValue,
   type CsvImportProgress,
   type DetectDuplicatesResponse,
   type DuplicateMatch,
@@ -14,7 +12,6 @@ import {
   type SourceAccount,
   type TagMappingConfig,
   type TagMappingValue,
-  TagOptionValue,
   TransactionTypeOptionValue,
 } from '@bt/shared/types';
 import type { AccountMappingConfig } from '@bt/shared/types';
@@ -37,6 +34,14 @@ import { useCsvResolvePreparation } from '@/pages/import-export/composables/use-
 import type { ColumnMatchResult } from '@/pages/import-export/utils/auto-match';
 import type { ColumnMapping } from '@/pages/import-export/utils/build-initial-mapping';
 import { toColumnMappingConfig } from '@/pages/import-export/utils/column-mapping-config';
+import {
+  isCsvAccountResolved,
+  isCsvCategoryResolved,
+  isCsvTagResolved,
+  requiresCsvAccountResolution,
+  requiresCsvCategoryResolution,
+  requiresCsvTagResolution,
+} from '@/pages/import-export/utils/csv-resolve-policy';
 import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
 import { useQueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
@@ -250,22 +255,9 @@ export const useImportExportStore = defineStore('importExport', () => {
 
   // ---- Step model getters ----
 
-  /** Account assignment reads per-row values from a CSV column → Resolve must map them. */
-  const needsAccountResolution = computed(
-    () => columnMapping.value.account?.option === AccountOptionValue.dataSourceColumn,
-  );
-
-  /** Category assignment maps from a CSV column or creates new per value → Resolve must reconcile them. */
-  const needsCategoryResolution = computed(() => {
-    const category = columnMapping.value.category;
-    return (
-      category?.option === CategoryOptionValue.mapDataSourceColumn ||
-      category?.option === CategoryOptionValue.createNewCategories
-    );
-  });
-
-  /** Tags assignment maps per-row values from a CSV column → Resolve must map them. */
-  const needsTagResolution = computed(() => columnMapping.value.tags?.option === TagOptionValue.mapDataSourceColumn);
+  const needsAccountResolution = computed(() => requiresCsvAccountResolution(columnMapping.value.account));
+  const needsCategoryResolution = computed(() => requiresCsvCategoryResolution(columnMapping.value.category));
+  const needsTagResolution = computed(() => requiresCsvTagResolution(columnMapping.value.tags));
 
   const needsCategoriesResolveStep = computed(() => needsCategoryResolution.value || needsTagResolution.value);
 
@@ -291,9 +283,6 @@ export const useImportExportStore = defineStore('importExport', () => {
   const {
     uncoveredTransactionTypeValues,
     isMapStepValid,
-    isAccountResolved,
-    isCategoryResolved,
-    isTagResolved,
     skippedAccountNames,
     visibleCategoriesToResolve,
     visibleTagsToResolve,
@@ -333,7 +322,7 @@ export const useImportExportStore = defineStore('importExport', () => {
       // net sum; the Resolve step's balance input overwrites it when the user
       // enters a value.
       toCreate: () => ({ action: 'create-new', currentBalance: null }),
-      isResolved: isAccountResolved,
+      isResolved: isCsvAccountResolved,
     },
     categories: {
       isActive: () => needsCategoryResolution.value,
@@ -346,7 +335,7 @@ export const useImportExportStore = defineStore('importExport', () => {
       mapping: categoryMapping,
       toLink: (id) => ({ action: 'link-existing', categoryId: id }),
       toCreate: () => ({ action: 'create-new' }),
-      isResolved: isCategoryResolved,
+      isResolved: isCsvCategoryResolved,
     },
     tags: {
       isActive: () => needsTagResolution.value,
@@ -356,7 +345,7 @@ export const useImportExportStore = defineStore('importExport', () => {
       toLink: (id) => ({ action: 'link-existing', tagId: id }),
       toCreate: () => ({ action: 'create-new' }),
       toSkip: () => ({ action: 'skip' }),
-      isResolved: isTagResolved,
+      isResolved: isCsvTagResolved,
     },
     unmarkedDuplicateIndices,
   });
@@ -403,20 +392,20 @@ export const useImportExportStore = defineStore('importExport', () => {
     () =>
       !needsAccountResolution.value ||
       (!extractError.value &&
-        uniqueAccountsInCSV.value.every((account) => isAccountResolved(accountMapping.value[account.name]))),
+        uniqueAccountsInCSV.value.every((account) => isCsvAccountResolved(accountMapping.value[account.name]))),
   );
 
   const isResolveCategoriesStepValid = computed(() => {
     if (needsCategoriesResolveStep.value && extractError.value) return false;
     if (
       needsCategoryResolution.value &&
-      !visibleCategoriesToResolve.value.every((name) => isCategoryResolved(categoryMapping.value[name]))
+      !visibleCategoriesToResolve.value.every((name) => isCsvCategoryResolved(categoryMapping.value[name]))
     ) {
       return false;
     }
     if (
       needsTagResolution.value &&
-      !visibleTagsToResolve.value.every((name) => isTagResolved(tagMapping.value[name]))
+      !visibleTagsToResolve.value.every((name) => isCsvTagResolved(tagMapping.value[name]))
     ) {
       return false;
     }
