@@ -98,7 +98,6 @@ import { useUserSettings } from '@/composable/data-queries/user-settings';
 import {
   canDeleteTransaction,
   hasMissingRequiredTransactionFields,
-  getUnlistedCategoryIds,
   isPaymentTransaction,
   isTxEditableAsManual,
   isTransactionSourceAmountDisabled,
@@ -109,6 +108,7 @@ import TransactionSourceAmount from './components/transaction-source-amount.vue'
 import TransactionDestinationAmount from './components/transaction-destination-amount.vue';
 import { FORM_TYPES, type TransactionPrefill, UI_FORM_STRUCT } from './types';
 import { sumPaymentRows } from './utils/payment-legs';
+import { getUnlistedCategoryIds } from './utils/transaction-form-categories';
 
 defineOptions({
   name: 'record-form',

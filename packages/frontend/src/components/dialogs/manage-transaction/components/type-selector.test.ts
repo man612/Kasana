@@ -5,7 +5,7 @@ import { getUahAccount } from '@tests/mocks/accounts';
 import { mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 
-import { getFormTypeFromTransaction } from '../helpers';
+import { getFormTypeFromTransaction } from '../utils/prepopulate-transaction-form';
 import TypeSelectorVue from './type-selector.vue';
 
 const i18n = createI18n({

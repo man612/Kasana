@@ -4,9 +4,9 @@ import { ACCOUNT_CATEGORIES, type AccountModel, type TransactionModel } from '@b
 import { type Ref, onMounted, watch } from 'vue';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 
-import { prepopulateForm } from '../helpers';
 import type { TransactionPrefill, UI_FORM_STRUCT } from '../types';
 import { captureHydratedTransferPair, type HydratedTransferPair } from '../utils/prepare-transfer-metadata-update';
+import { prepopulateForm } from '../utils/prepopulate-transaction-form';
 import { resolveAccountPaymentType } from '../utils/resolve-account-payment-type';
 import type { TransferDestinationType } from './transfer-form';
 

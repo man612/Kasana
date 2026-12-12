@@ -27,17 +27,16 @@ import {
   getAvailableTransferDestinationTypes,
   getDestinationAmount,
   hasMissingRequiredTransactionFields,
-  getFormTypeFromTransaction,
   getTxTypeFromFormType,
-  getUnlistedCategoryIds,
   isConnectedAccount,
   isTxEditableAsManual,
   isTransactionSourceAmountDisabled,
-  prepopulateForm,
   resolveFormIsPlanned,
   resolveOriginalCurrencyPair,
 } from './helpers';
 import { FORM_TYPES, type UI_FORM_STRUCT } from './types';
+import { getFormTypeFromTransaction, prepopulateForm } from './utils/prepopulate-transaction-form';
+import { buildFormattedCategoriesMap, getUnlistedCategoryIds } from './utils/transaction-form-categories';
 
 describe('components/modals/modify-record/helpers', () => {
   describe('getAvailableTransferDestinationTypes', () => {
@@ -661,6 +660,33 @@ describe('components/modals/modify-record/helpers', () => {
       });
     });
   });
+});
+
+it('keeps nested category object identity and picker ordering while hydrating the transaction', () => {
+  const leaf: FormattedCategory = { ...USER_CATEGORIES[2]!, subCategories: [] };
+  const child: FormattedCategory = { ...USER_CATEGORIES[1]!, subCategories: [leaf] };
+  const parent: FormattedCategory = { ...USER_CATEGORIES[0]!, subCategories: [child] };
+  const tree = [parent];
+  const categories = buildFormattedCategoriesMap(tree);
+  expect(Object.keys(categories)).toEqual([parent.id, child.id, leaf.id]);
+  expect(categories[leaf.id]).toBe(leaf);
+  expect(categories[child.id]).toBe(child);
+
+  const account = ACCOUNTS[0]!;
+  const transaction = buildSystemExpenseTransaction({ accountId: account.id, categoryId: leaf.id });
+  const form = prepopulateForm({
+    transaction,
+    oppositeTransaction: undefined,
+    accounts: { [account.id]: account },
+    categories: { [leaf.id]: { ...leaf, name: 'Unformatted source category' } },
+    formattedCategories: tree,
+    systemCurrencies: SYSTEM_CURRENCIES,
+  });
+  expect(form?.category).toBe(categories[leaf.id]);
+  expect(form?.categoryUserTouched).toBe(true);
+  expect(getUnlistedCategoryIds({ categories: tree, incomeCategoryIds: [child.id], isIncome: true })).toEqual(
+    new Set([parent.id]),
+  );
 });
 
 describe('getUnlistedCategoryIds', () => {
