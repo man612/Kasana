@@ -14,7 +14,6 @@ import PageWrapper from '@/components/common/page-wrapper.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/lib/ui/drawer';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
 import { cn } from '@/lib/utils';
@@ -44,12 +43,11 @@ import BudgetSidePanelSkeleton from './components/budget-side-panel-skeleton.vue
 import BudgetOverviewStats from './components/budget-overview-stats.vue';
 import BudgetSummaryStrip from './components/budget-summary-strip.vue';
 import BudgetSidePanel from './components/budget-side-panel.vue';
+import BudgetSelectionDrawer from './components/budget-selection-drawer.vue';
 import BudgetTrialNotice from './components/budget-trial-notice.vue';
-import AssignPopover from './components/assign-popover.vue';
 import LineDialog from './components/line-dialog.vue';
 import ManageLayoutDialog from './components/manage-layout-dialog.vue';
 import PeriodPicker from './components/period-picker.vue';
-import LineActionsMenu from './components/line-actions-menu.vue';
 import PlanSettingsSheet from './components/plan-settings-sheet.vue';
 import UnbudgetedActivityFooter from './components/unbudgeted-activity-footer.vue';
 import { useBudgetPlanData } from './composables/use-budget-plan-data';
@@ -540,41 +538,20 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
         </Button>
       </section>
 
-      <Drawer v-model:open="isPanelSheetOpen">
-        <DrawerContent class="h-[88dvh]" @close-auto-focus="restoreDrawerKeyboardFocus">
-          <DrawerTitle class="sr-only">{{ $t('budgetPlans.panel.summary') }}</DrawerTitle>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-            <template v-if="view && plan">
-              <BudgetSidePanel
-                drawer
-                :plan-id="planId"
-                :cadence="plan.plan.cadence"
-                :unit="goalUnit"
-                :view="view"
-                :lines="selectedLines"
-                @select-line="(lineId) => toggleLine({ lineId })"
-              >
-                <template v-if="!selectedLines.length && overviewStats" #summary>
-                  <BudgetOverviewStats
-                    :overview-stats="overviewStats"
-                    :format-base-currency="formatBaseCurrency"
-                    placement="drawer"
-                  />
-                </template>
-                <template v-if="selectedLine" #actions>
-                  <AssignPopover :plan-id="planId" :period-id="view.period.id" :line="selectedLine">
-                    <Button size="sm">{{ $t('budgetPlans.pool.assign') }}</Button>
-                  </AssignPopover>
-                  <LineActionsMenu
-                    v-if="!archivedLines.some((line) => line.id === selectedLine?.lineId)"
-                    @pick="(action) => pickDrawerLineAction({ action })"
-                  />
-                </template>
-              </BudgetSidePanel>
-            </template>
-          </div>
-        </DrawerContent>
-      </Drawer>
+      <BudgetSelectionDrawer
+        v-model:open="isPanelSheetOpen"
+        :content="view && plan ? { view, cadence: plan.plan.cadence } : null"
+        :plan-id="planId"
+        :unit="goalUnit"
+        :lines="selectedLines"
+        :overview-stats="overviewStats"
+        :format-base-currency="formatBaseCurrency"
+        :selected-line="selectedLine"
+        :can-pick-line-action="!archivedLines.some((line) => line.id === selectedLine?.lineId)"
+        @close-auto-focus="restoreDrawerKeyboardFocus"
+        @select-line="(lineId) => toggleLine({ lineId })"
+        @pick-line-action="(action) => pickDrawerLineAction({ action })"
+      />
 
       <LineDialog
         v-model:open="isLineDialogOpen"

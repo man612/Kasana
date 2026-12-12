@@ -28,7 +28,12 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
     await completeOnboarding({ request: api, currencyCode: 'IDR' });
     await apiPatch({ request: api, path: '/api/v1/user/settings', data: { locale: 'en' } });
     const accountId = extractId(
-      await createAccount({ request: api, name: 'Budget selection account', currencyCode: 'IDR', initialBalance: 200_000 }),
+      await createAccount({
+        request: api,
+        name: 'Budget selection account',
+        currencyCode: 'IDR',
+        initialBalance: 200_000,
+      }),
     );
     const root = '/api/v1/budget-plans';
     const created = await apiPost({
@@ -48,7 +53,9 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
     const planId = (created.response ?? created).plan.id;
     expect(planId).toBeTruthy();
     const planPath = `${root}/${planId}`;
-    const groupId = extractId(await apiPost({ request: api, path: `${planPath}/groups`, data: { name: 'Fixture group' } }));
+    const groupId = extractId(
+      await apiPost({ request: api, path: `${planPath}/groups`, data: { name: 'Fixture group' } }),
+    );
     const periodsResult = await apiGet({ request: api, path: `${planPath}/periods` });
     const periods: Array<{ id: string; isCurrent: boolean }> = periodsResult.response ?? periodsResult;
     const period = periods.find((item) => item.isCurrent);
@@ -85,7 +92,10 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
       const view = result.response ?? result;
       return view.lines
         .map(({ lineId, groupId: lineGroupId, assigned, available }: FixtureRow) => ({
-          lineId, groupId: lineGroupId, assigned, available,
+          lineId,
+          groupId: lineGroupId,
+          assigned,
+          available,
         }))
         .sort((a: { lineId: string }, b: { lineId: string }) => a.lineId.localeCompare(b.lineId));
     }
@@ -139,7 +149,10 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
     await main.getByRole('button', { name: 'Breakdown', exact: true }).click();
     await expect(summary.getByRole('heading', { name: '2 lines selected', exact: true })).toBeVisible();
     // The selection summary uses two paragraphs; the breakdown uses spans.
-    const total = summary.locator('p').filter({ hasText: /^Available$/ }).locator('..');
+    const total = summary
+      .locator('p')
+      .filter({ hasText: /^Available$/ })
+      .locator('..');
     await expect(total).toHaveCount(1);
     await expect(total.locator('p + p')).toHaveText(/^(?:Rp|IDR)\s*46[,.]000(?:[,.]00)?$/);
     await page.keyboard.press('Escape');
@@ -156,6 +169,17 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
 
     // Keyboard-only preview: the controlled drawer returns focus to the exact row.
     await rentRow.press('Enter');
+    await expect(summary.getByRole('heading', { name: 'Fixture Rent', exact: true })).toBeVisible();
+
+    // Escape from an actual field in the nested assignment drawer dismisses that layer only.
+    await summary.getByRole('button', { name: 'Assign', exact: true }).press('Enter');
+    const assignment = page.getByRole('dialog', { name: 'Fixture Rent', exact: true });
+    await expect(assignment).toBeVisible();
+    const amountField = assignment.locator('input').first();
+    await amountField.focus();
+    await expect(amountField).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(assignment).toBeHidden();
     await expect(summary.getByRole('heading', { name: 'Fixture Rent', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(summary).toBeHidden();
@@ -207,6 +231,16 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
     await expect(group).toHaveCount(0);
     await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
     await expect(selectLines).toBeFocused();
+
+    // Read a different period through the actual route, then restore the exact selected period.
+    const earlier = periods[periods.findIndex((item) => item.id === period!.id) - 1];
+    expect(earlier).toBeDefined();
+    await main.getByRole('button', { name: 'Previous period', exact: true }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('period')).toBe(earlier!.id);
+    await expect(main.getByRole('button', { name: 'Next period', exact: true })).toBeEnabled();
+    await main.getByRole('button', { name: 'Next period', exact: true }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('period')).toBe(period!.id);
+    await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
 
     expect(await snapshot()).toEqual(expectedRows);
     expect(writes).toEqual([]);
