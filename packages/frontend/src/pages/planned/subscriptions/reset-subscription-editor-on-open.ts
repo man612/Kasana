@@ -6,14 +6,17 @@ export function resetSubscriptionEditorOnOpen<T>({
   form,
   formError,
   buildFormState,
+  beforeReset,
 }: {
   open: Ref<boolean>;
   form: Ref<T>;
   formError: Ref<string | null>;
   buildFormState: () => T;
+  beforeReset?: () => void;
 }) {
   watch(open, (isOpen) => {
     if (!isOpen) return;
+    beforeReset?.();
     form.value = buildFormState();
     formError.value = null;
   });
