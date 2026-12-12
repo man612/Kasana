@@ -251,7 +251,7 @@ describe('vehicle summary valuation preserves route and privacy boundaries', () 
       todayDate: today,
     });
     expect(chart().props('timeline')[0].value).toBe(20000);
-    expect(wrapper.get('[data-no-nav-swipe]').exists()).toBe(true);
+    expect(wrapper.find('[data-no-nav-swipe]').exists()).toBe(true);
     expect(ownerButton('vehicleDetails.editButton')).toBeUndefined();
     expect(history().props()).toMatchObject({ accountId: ownerAccount.id, currencyCode: 'EUR', readonly: true });
     expect(wrapper.text()).not.toContain('SYNTHETIC PLATE');
