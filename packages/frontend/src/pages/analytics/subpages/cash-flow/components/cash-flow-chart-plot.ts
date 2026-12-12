@@ -6,6 +6,7 @@ import {
 } from '@/composable/charts/draw-analytics-axes';
 import * as d3 from 'd3';
 
+import { type CashFlowBarInteraction, drawCashFlowBarLayer } from './cash-flow-chart-bar-layer';
 import { calculateCashFlowMovingAverage, type CashFlowChartPoint } from './cash-flow-chart-series';
 import type { ChartType } from './chart-type-switcher.vue';
 
@@ -33,7 +34,7 @@ export function renderCashFlowPlot({
   series: { points, type, showMovingAverage, highlightedKey },
   colors: palette,
   format: { formatPeriodLabel, formatAxisValue },
-  interaction: { handleMouseEnter, handleMouseMove, handleMouseLeave, handleClick },
+  interaction,
 }: {
   host: SVGSVGElement;
   width: number;
@@ -46,150 +47,10 @@ export function renderCashFlowPlot({
   };
   colors: CashFlowPlotColors;
   format: { formatPeriodLabel: (periodStart: string) => string; formatAxisValue: (value: number) => string };
-  interaction: {
-    handleMouseEnter: (event: MouseEvent, point: CashFlowChartPoint) => void;
-    handleMouseMove: (event: MouseEvent) => void;
-    handleMouseLeave: () => void;
-    handleClick: (event: MouseEvent, point: CashFlowChartPoint) => void;
-  };
+  interaction: CashFlowBarInteraction;
 }) {
   const svg = d3.select(host);
   svg.selectAll('*').remove();
-
-  const bindBarInteractions = <T extends d3.BaseType>(
-    selection: d3.Selection<T, CashFlowChartPoint, d3.BaseType, unknown>,
-    colors: { text: string },
-  ) =>
-    selection
-      .on('mouseenter', handleMouseEnter)
-      .on('mousemove', handleMouseMove)
-      .on('mouseleave', handleMouseLeave)
-      .on('click', handleClick)
-      .attr('cursor', 'pointer')
-      .attr('stroke', (d) => (`${d.periodStart}|${d.periodEnd}` === highlightedKey ? colors.text : 'none'))
-      .attr('stroke-width', 1.5)
-      .attr('stroke-dasharray', '3 2');
-
-  const renderStackedBars = (
-    g: d3.Selection<SVGGElement, unknown, null, undefined>,
-    xScale: d3.ScaleBand<string>,
-    yScale: d3.ScaleLinear<number, number>,
-    colors: CashFlowPlotColors,
-    innerHeight: number,
-    barWidth: number,
-    barOffset: number,
-  ) => {
-    // Expenses bars (bottom) - baseline spending
-    g.selectAll('.bar-expenses')
-      .data(points)
-      .enter()
-      .append('rect')
-      .attr('class', 'bar-expenses')
-      .attr('x', (d) => xScale(d.periodStart)! + barOffset)
-      .attr('y', (d) => yScale(d.expenses))
-      .attr('width', barWidth)
-      .attr('height', (d) => innerHeight - yScale(d.expenses))
-      .attr('fill', colors.expenses)
-      .attr('rx', 4)
-      .attr('ry', 4)
-      .call(bindBarInteractions, colors);
-
-    // Income bars (on top)
-    g.selectAll('.bar-income')
-      .data(points)
-      .enter()
-      .append('rect')
-      .attr('class', 'bar-income')
-      .attr('x', (d) => xScale(d.periodStart)! + barOffset)
-      .attr('y', (d) => yScale(d.expenses + d.income))
-      .attr('width', barWidth)
-      .attr('height', (d) => yScale(d.expenses) - yScale(d.expenses + d.income))
-      .attr('fill', colors.income)
-      .attr('rx', 4)
-      .attr('ry', 4)
-      .call(bindBarInteractions, colors);
-  };
-
-  const renderMirroredBars = (
-    g: d3.Selection<SVGGElement, unknown, null, undefined>,
-    xScale: d3.ScaleBand<string>,
-    yScale: d3.ScaleLinear<number, number>,
-    colors: CashFlowPlotColors,
-    barWidth: number,
-    barOffset: number,
-  ) => {
-    const centerY = yScale(0);
-
-    // Income bars (go UP from center)
-    g.selectAll('.bar-income')
-      .data(points)
-      .enter()
-      .append('rect')
-      .attr('class', 'bar-income')
-      .attr('x', (d) => xScale(d.periodStart)! + barOffset)
-      .attr('y', (d) => yScale(d.income))
-      .attr('width', barWidth)
-      .attr('height', (d) => centerY - yScale(d.income))
-      .attr('fill', colors.income)
-      .attr('rx', 4)
-      .attr('ry', 4)
-      .call(bindBarInteractions, colors);
-
-    // Expenses bars (go DOWN from center)
-    g.selectAll('.bar-expenses')
-      .data(points)
-      .enter()
-      .append('rect')
-      .attr('class', 'bar-expenses')
-      .attr('x', (d) => xScale(d.periodStart)! + barOffset)
-      .attr('y', centerY)
-      .attr('width', barWidth)
-      .attr('height', (d) => yScale(-d.expenses) - centerY)
-      .attr('fill', colors.expenses)
-      .attr('rx', 4)
-      .attr('ry', 4)
-      .call(bindBarInteractions, colors);
-  };
-
-  const renderGroupedBars = (
-    g: d3.Selection<SVGGElement, unknown, null, undefined>,
-    xScale: d3.ScaleBand<string>,
-    yScale: d3.ScaleLinear<number, number>,
-    colors: CashFlowPlotColors,
-    halfBarWidth: number,
-    innerHeight: number,
-    barOffset: number,
-  ) => {
-    // Income bars (left side)
-    g.selectAll('.bar-income')
-      .data(points)
-      .enter()
-      .append('rect')
-      .attr('class', 'bar-income')
-      .attr('x', (d) => xScale(d.periodStart)! + barOffset)
-      .attr('y', (d) => yScale(d.income))
-      .attr('width', halfBarWidth)
-      .attr('height', (d) => innerHeight - yScale(d.income))
-      .attr('fill', colors.income)
-      .attr('rx', 4)
-      .attr('ry', 4)
-      .call(bindBarInteractions, colors);
-
-    // Expenses bars (right side)
-    g.selectAll('.bar-expenses')
-      .data(points)
-      .enter()
-      .append('rect')
-      .attr('class', 'bar-expenses')
-      .attr('x', (d) => xScale(d.periodStart)! + barOffset + halfBarWidth + 4)
-      .attr('y', (d) => yScale(d.expenses))
-      .attr('width', halfBarWidth)
-      .attr('height', (d) => innerHeight - yScale(d.expenses))
-      .attr('fill', colors.expenses)
-      .attr('rx', 4)
-      .attr('ry', 4)
-      .call(bindBarInteractions, colors);
-  };
 
   const isMobile = width < 400;
 
@@ -278,20 +139,19 @@ export function renderCashFlowPlot({
     className: 'y-axis',
   });
 
-  // Render bars based on chart type
-  const MAX_BAR_WIDTH = 60;
   const bandwidth = xScale.bandwidth();
-  const barWidth = Math.min(bandwidth, MAX_BAR_WIDTH);
-  const barOffset = (bandwidth - barWidth) / 2; // Center bars when narrower than bandwidth
-  const halfBarWidth = barWidth / 2 - 2;
-
-  if (type === 'stacked') {
-    renderStackedBars(g, xScale, yScale, palette, innerHeight, barWidth, barOffset);
-  } else if (type === 'mirrored') {
-    renderMirroredBars(g, xScale, yScale, palette, barWidth, barOffset);
-  } else {
-    renderGroupedBars(g, xScale, yScale, palette, halfBarWidth, innerHeight, barOffset);
-  }
+  drawCashFlowBarLayer({
+    g,
+    points,
+    type,
+    highlightedKey,
+    xScale,
+    yScale,
+    innerHeight,
+    bandwidth,
+    colors: palette,
+    interaction,
+  });
 
   // Render moving average line
   if (showMovingAverage && movingAverageData.length > 0) {
