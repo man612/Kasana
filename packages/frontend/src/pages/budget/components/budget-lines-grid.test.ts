@@ -1,7 +1,7 @@
 import { addSuggestedBudgetLines, archiveBudgetPlanLine, deleteBudgetLineGroup } from '@/api/budget-plans';
 import type { BudgetPlanLineEntry, BudgetPlanPeriodView, BudgetPlanPeriodViewLine, RecordId } from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
 import { createI18n } from 'vue-i18n';
 
@@ -19,7 +19,8 @@ vi.mock('@/composable', () => ({
     formatShortBaseCurrency: ({ amount }: { amount: number }) => `Rp ${amount}`,
   }),
 }));
-vi.mock('@/composable/use-ai-allowance', () => ({ useAiAllowance: () => ({ isReached: () => false }) }));
+const { isReached } = vi.hoisted(() => ({ isReached: vi.fn<() => boolean>() }));
+vi.mock('@/composable/use-ai-allowance', () => ({ useAiAllowance: () => ({ isReached }) }));
 vi.mock('@/composable/use-date-locale', () => ({ useDateLocale: () => ({ format: vi.fn() }) }));
 
 const groupId = '00000000-0000-4000-8000-000000000001' as RecordId;
@@ -78,7 +79,8 @@ const archived: BudgetPlanLineEntry = {
   activeUntil: '2026-02-01',
 };
 
-function setup() {
+function setup({ allowanceReached = false } = {}) {
+  isReached.mockReturnValue(allowanceReached);
   const client = new QueryClient();
   const wrapper = mount(BudgetLinesGrid, {
     attachTo: document.body,
@@ -128,7 +130,7 @@ function setup() {
       stubs: {
         ArchivedLinesDialog: { props: ['open', 'lines'], template: '<output data-archive :data-open="open" />' },
         ResponsiveAlertDialog: true,
-        ResponsiveDialog: true,
+        ResponsiveDialog: { props: ['open'], template: '<section v-if="open"><slot name="title" /><slot /></section>' },
         DesktopOnlyTooltip: { inheritAttrs: false, template: '<slot />' },
         ResponsiveMenu: {
           props: ['open'],
@@ -142,6 +144,7 @@ function setup() {
         GroupNameDialog: true,
         GoalEditorDialog: true,
         SuggestionWizard: true,
+        AiUsageBadge: true,
       },
     },
   });
@@ -247,3 +250,55 @@ it('keeps menu and archive ownership on the grid without promoting a read into a
     dispose();
   }
 });
+
+it.each([false, true])(
+  'keeps empty-grid period and suggestion intents separate from allowance and writes (reached=%s)',
+  async (allowanceReached) => {
+    const { wrapper, dispose } = setup({ allowanceReached });
+    try {
+      const historical = { ...view, period: { ...view.period, isCurrent: false }, groups: [], lines: [] };
+      const current = { ...historical, period: view.period };
+      const noRows = groupLines({ lines: [], groups: [] });
+      const findSuggest = () =>
+        wrapper
+          .findAll<HTMLButtonElement>('button')
+          .find((button) => button.text() === 'budgetPlans.grid.addSuggested');
+
+      await wrapper.setProps({ view: historical, groupedRows: noRows });
+      expect(wrapper.text()).toContain('budgetPlans.grid.noLines');
+      expect(wrapper.get('a').attributes('href')).toBe('/panduan.html');
+      expect(findSuggest()).toBeUndefined();
+      expect(wrapper.find('ai-usage-badge-stub').exists()).toBe(false);
+      await wrapper.get('button[aria-haspopup="dialog"]').trigger('click');
+      expect(wrapper.get('[data-archive]').attributes('data-open')).toBe('true');
+      expect(addSuggestedBudgetLines).not.toHaveBeenCalled();
+
+      await wrapper.setProps({ view: current });
+      expect(wrapper.find('ai-usage-badge-stub').exists()).toBe(true);
+      expect(wrapper.text().includes('budgetPlans.create.askQuestionsNeedsAi')).toBe(allowanceReached);
+      const suggest = findSuggest();
+      if (!suggest) throw new Error('Expected a suggestion action for the current period');
+      const pending = Promise.withResolvers<Awaited<ReturnType<typeof addSuggestedBudgetLines>>>();
+      if (allowanceReached) vi.mocked(addSuggestedBudgetLines).mockReturnValueOnce(pending.promise);
+      await suggest.trigger('click');
+      await flushPromises();
+
+      if (allowanceReached) {
+        expect(addSuggestedBudgetLines).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(addSuggestedBudgetLines).mock.calls[0]?.[0]).toEqual({ planId: 'plan-1', answers: undefined });
+        expect(suggest.element.disabled).toBe(true);
+        expect(wrapper.find('suggestion-wizard-stub').exists()).toBe(false);
+        pending.resolve({ created: 0 });
+        await flushPromises();
+        expect(suggest.element.disabled).toBe(false);
+      } else {
+        expect(addSuggestedBudgetLines).not.toHaveBeenCalled();
+        expect(wrapper.find('suggestion-wizard-stub').exists()).toBe(true);
+      }
+      expect(archiveBudgetPlanLine).not.toHaveBeenCalled();
+      expect(deleteBudgetLineGroup).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  },
+);

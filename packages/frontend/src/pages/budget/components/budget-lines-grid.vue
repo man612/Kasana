@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { addSuggestedBudgetLines } from '@/api/budget-plans';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import AiUsageBadge from '@/components/common/ai-usage/ai-usage-badge.vue';
-import DocsLink from '@/components/common/docs-link.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import ResponsiveMenu from '@/components/common/responsive-menu.vue';
@@ -22,17 +20,7 @@ import type {
   BudgetPlanPeriodViewLine,
   BudgetSuggestionAnswers,
 } from '@bt/shared/types';
-import {
-  ArchiveIcon,
-  ChevronDownIcon,
-  EllipsisIcon,
-  ListPlusIcon,
-  PencilIcon,
-  PlusIcon,
-  SparklesIcon,
-  Trash2Icon,
-  XIcon,
-} from '@lucide/vue';
+import { ArchiveIcon, ChevronDownIcon, EllipsisIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -46,6 +34,7 @@ import { GRID_ROW_CLASS, amountToneClass } from '../helpers';
 import { type GoalPeriodUnit } from '../helpers/goal-presentation';
 import ArchivedLinesDialog from './archived-lines-dialog.vue';
 import BudgetGridAmountHeaders from './budget-grid-amount-headers.vue';
+import BudgetGridEmpty from './budget-grid-empty.vue';
 import BudgetGridGroupHeading from './budget-grid-group-heading.vue';
 import BudgetGridLine from './budget-grid-line.vue';
 import { GRID_CHECKBOX_CLASS } from './budget-grid-line-layout';
@@ -375,38 +364,15 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
       </Button>
     </DefineArchivedTrigger>
 
-    <div
+    <BudgetGridEmpty
       v-if="!view.lines.length && !view.groups.length"
-      class="border-border m-4 flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center"
+      :is-current="view.period.isCurrent"
+      :is-adding-suggested="view.period.isCurrent && isAddingSuggested"
+      :is-ai-reached="view.period.isCurrent && isAiReached"
+      @suggest="isAiReached ? addSuggestedLines({}) : (isSuggestOpen = true)"
     >
-      <div class="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
-        <ListPlusIcon class="size-6" />
-      </div>
-      <h2 class="text-lg font-semibold">
-        {{ $t('budgetPlans.grid.noLines') }}
-      </h2>
-      <p class="text-muted-foreground max-w-sm text-sm">
-        {{ $t('budgetPlans.grid.noLinesDescription') }}
-      </p>
-      <template v-if="view.period.isCurrent">
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <Button
-            variant="soft-primary"
-            :disabled="isAddingSuggested"
-            @click="isAiReached ? addSuggestedLines({}) : (isSuggestOpen = true)"
-          >
-            <SparklesIcon class="size-4" />
-            {{ $t('budgetPlans.grid.addSuggested') }}
-          </Button>
-          <AiUsageBadge />
-        </div>
-        <p v-if="isAiReached" class="text-muted-foreground max-w-sm text-xs">
-          {{ $t('budgetPlans.create.askQuestionsNeedsAi') }}
-        </p>
-      </template>
-      <DocsLink path="/budgeting/start-budgeting/" class="text-sm">{{ $t('budgetPlans.docs.howItWorks') }}</DocsLink>
-      <ArchivedTrigger />
-    </div>
+      <template #archived><ArchivedTrigger /></template>
+    </BudgetGridEmpty>
 
     <template v-else>
       <div v-if="!narrow" class="relative">
