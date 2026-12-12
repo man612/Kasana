@@ -262,35 +262,24 @@ import { PRESET_INFLATION_PCT, type ResolvedFireSettings } from '@/composable/fi
 import { waitForAnimationEnd } from '@/composable/wait-for-animation-end';
 import { cn } from '@/lib/utils';
 import AnnualReturnField from '@/pages/analytics/components/annual-return-field.vue';
-import { CUSTOM_INDICATOR_ID, getIndicatorById } from '@/pages/analytics/utils/market-indicators';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCategoriesStore } from '@/stores/categories/categories';
-import {
-  FIRE_DEFAULTS,
-  FIRE_MAX_EXCLUDED_CATEGORIES,
-  type FireSettings,
-  isPortfolioIndicatorId,
-} from '@bt/shared/types';
+import { FIRE_MAX_EXCLUDED_CATEGORIES, type FireSettings } from '@bt/shared/types';
 import { LayersIcon, PercentIcon, PiggyBankIcon, SlidersHorizontalIcon, TrendingUpIcon, WalletIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { type ComponentPublicInstance, computed, ref, useTemplateRef, watch } from 'vue';
+import { type ComponentPublicInstance, computed, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { type AssumptionSection, useAssumptionSections } from '../composables/use-assumption-sections';
 
 import FireAssumptionsCounts, { type FireToggleSource } from './fire-assumptions-counts.vue';
-import {
-  type FireAssumptionNumberKey,
-  clampFireAssumptionLimit,
-  useFireAssumptionNumberEditor,
-} from './use-fire-assumption-number-editor';
+import { type FireAssumptionNumberKey, useFireAssumptionNumberEditor } from './use-fire-assumption-number-editor';
+import { CUSTOM_WITHDRAWAL, useFireAssumptionScenario } from './use-fire-assumption-scenario';
 
 export type FireFocusField = 'spending' | 'contribution' | 'counts' | 'return' | 'barista' | 'birthYear' | 'coastAge';
 export type { FireToggleSource } from './fire-assumptions-counts.vue';
 
-const WITHDRAWAL_PRESETS = [3, 3.5, 4, 4.5];
-const CUSTOM_WITHDRAWAL = 'custom';
 const INFLATION_SLIDER = { min: 0, max: 10, step: 0.5 };
 const BADGE_CLASS = 'border-border inline-flex h-6 items-center rounded-full border px-2 text-xs whitespace-nowrap';
 // Keeps typed digits clear of the badge, with room for longer translations of it.
@@ -324,18 +313,20 @@ const spendingBadge = computed<'auto' | 'required' | null>(() => {
   return seed.value.spending === null ? 'required' : 'auto';
 });
 
-// Children can emit twice in one tick (indicator, then rate); props lag until the parent re-renders.
-let latest = props.modelValue;
-watch(
-  () => props.modelValue,
-  (value) => {
-    latest = value;
-  },
-);
-const update = ({ patch }: { patch: Partial<FireSettings> }) => {
-  latest = { ...latest, ...patch };
-  emit('update:modelValue', latest);
-};
+const {
+  update,
+  isPresetReturn,
+  onIndicatorChange,
+  onCustomRateChange,
+  withdrawalMode,
+  withdrawalItems,
+  onWithdrawalModeChange,
+} = useFireAssumptionScenario({
+  readModel: () => props.modelValue,
+  readSettings: () => props.settings,
+  readCustomWithdrawalLabel: () => t('analytics.fire.assumptions.withdrawalCustom'),
+  commit: (next) => emit('update:modelValue', next),
+});
 
 const formatPct = ({ value }: { value: number }) => `${Number(value.toFixed(1))}%`;
 
@@ -366,13 +357,6 @@ const onCountToggle = ({ setting, value }: { setting: FireToggleSource; value: b
   update({ patch: { [setting]: value } });
 };
 
-const isPresetReturn = computed(
-  () =>
-    props.settings.returnFallback !== null ||
-    (!isPortfolioIndicatorId({ id: props.settings.returnIndicatorId }) &&
-      props.settings.returnIndicatorId !== CUSTOM_INDICATOR_ID),
-);
-
 const formatPresetLabel = ({ label, nominalPct }: { label: string; nominalPct: number }) =>
   t('analytics.fire.assumptions.presetLabel', {
     label,
@@ -380,43 +364,6 @@ const formatPresetLabel = ({ label, nominalPct }: { label: string; nominalPct: n
     nominal: formatPct({ value: nominalPct }),
     inflation: formatPct({ value: PRESET_INFLATION_PCT }),
   });
-
-const onIndicatorChange = ({ id }: { id: string }) => {
-  const seedCustom =
-    id === CUSTOM_INDICATOR_ID && props.settings.customReturnPct === null
-      ? {
-          customReturnPct: clampFireAssumptionLimit({
-            key: 'customReturnPct',
-            value: (
-              getIndicatorById({ id: props.settings.returnIndicatorId }) ??
-              getIndicatorById({ id: FIRE_DEFAULTS.returnIndicatorId })!
-            ).avgAnnualReturn,
-          }),
-        }
-      : {};
-  update({ patch: { returnIndicatorId: id, ...seedCustom } });
-};
-
-const onCustomRateChange = ({ value }: { value: number }) => {
-  if ((latest.returnIndicatorId ?? FIRE_DEFAULTS.returnIndicatorId) !== CUSTOM_INDICATOR_ID) return;
-  update({ patch: { customReturnPct: clampFireAssumptionLimit({ key: 'customReturnPct', value }) } });
-};
-
-const isCustomWithdrawalPicked = ref(false);
-const withdrawalMode = computed(() =>
-  isCustomWithdrawalPicked.value || !WITHDRAWAL_PRESETS.includes(props.settings.withdrawalRatePct)
-    ? CUSTOM_WITHDRAWAL
-    : String(props.settings.withdrawalRatePct),
-);
-const withdrawalItems = computed(() => [
-  ...WITHDRAWAL_PRESETS.map((value) => ({ value: String(value), label: `${value.toFixed(1)}%` })),
-  { value: CUSTOM_WITHDRAWAL, label: t('analytics.fire.assumptions.withdrawalCustom') },
-]);
-
-const onWithdrawalModeChange = ({ value }: { value: string }) => {
-  isCustomWithdrawalPicked.value = value === CUSTOM_WITHDRAWAL;
-  if (value !== CUSTOM_WITHDRAWAL) update({ patch: { withdrawalRatePct: Number(value) } });
-};
 
 const moreSummary = computed(() =>
   t('analytics.fire.assumptions.moreSummary', {
