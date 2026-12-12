@@ -7,7 +7,6 @@ import { calculatePercentageDifference } from '@/js/helpers/math/calculate-perce
 import ExcludeCategoriesMenu from '@/components/common/category-exclusions/exclude-categories-menu.vue';
 import ExcludedCountBadge from '@/components/common/category-exclusions/excluded-count-badge.vue';
 import { useCategoryExclusionsConfig } from '@/components/common/category-exclusions/use-category-exclusions-config';
-import FitAmount from '@/components/common/fit-amount.vue';
 import { buttonVariants } from '@/components/lib/ui/button';
 import { Switch } from '@/components/lib/ui/switch';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
@@ -15,13 +14,14 @@ import { ROUTES_NAMES } from '@/routes/constants';
 import IncludePlannedMenuItem from '@/components/widgets/components/include-planned-menu-item.vue';
 import { useIncludePlannedConfig, useWidgetConfigFlag } from '@/components/widgets/use-include-planned-config';
 import { isSameMonth, parseISO } from 'date-fns';
-import { ArrowDownRightIcon, ArrowUpRightIcon, WalletIcon } from '@lucide/vue';
+import { ArrowUpRightIcon, WalletIcon } from '@lucide/vue';
 import { computed } from 'vue';
 
 import EmptyState from '../components/empty-state.vue';
 import ErrorState from '../components/error-state.vue';
 import LoadingState from '../components/loading-state.vue';
 import WidgetWrapper from '../components/widget-wrapper.vue';
+import CashFlowWidgetReadout, { type CashFlowSummary } from './cash-flow-widget-readout.vue';
 import CashFlowWidgetTrend from './cash-flow-widget-trend.vue';
 import { useCashFlowData } from './use-cash-flow-data';
 
@@ -96,6 +96,18 @@ const periodLabel = computed(() => {
 });
 
 const isPositiveFlow = computed(() => netFlow.value >= 0);
+
+const summary = computed<CashFlowSummary>(() => ({
+  net: { display: animatedNetFlow.value, positive: isPositiveFlow.value },
+  periodLabel: periodLabel.value,
+  comparison: hasPrevData.value ? { available: !isCurrentEmpty.value, diff: netFlowDiff.value } : null,
+  proportions: flowBarTotal.value > 0 ? { income: incomePercent.value, expenses: expensePercent.value } : null,
+  stats: {
+    income: { display: animatedIncome.value, target: income.value },
+    expenses: { display: animatedExpenses.value, target: expenses.value },
+    savingsRate: savingsRate.value,
+  },
+}));
 
 const trendBuckets = computed(() => {
   const apiPeriods = unionPeriods.value;
@@ -183,101 +195,7 @@ const trendBuckets = computed(() => {
 
     <template v-else>
       <div class="flex h-full flex-col gap-3">
-        <!-- Header: net flow amount + period -->
-        <div class="mb-4">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <p
-                class="text-2xl font-bold tracking-tight"
-                :class="isPositiveFlow ? 'text-app-income-color' : 'text-app-expense-color'"
-              >
-                {{ isPositiveFlow ? '+' : '' }}{{ formatBaseCurrency(animatedNetFlow) }}
-              </p>
-              <p class="text-muted-foreground mt-0.5 text-xs font-medium tracking-tight uppercase">
-                {{ periodLabel }}
-              </p>
-            </div>
-
-            <!-- Comparison badge -->
-            <div v-if="hasPrevData" class="flex flex-col items-end gap-0.5">
-              <span
-                v-if="isCurrentEmpty"
-                class="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
-              >
-                {{ $t('dashboard.widgets.cashFlow.notAvailable') }}
-              </span>
-              <span
-                v-else
-                class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold"
-                :class="{
-                  'bg-success-text/15 text-success-text': netFlowDiff > 0,
-                  'bg-destructive-text/15 text-destructive-text': netFlowDiff < 0,
-                  'bg-muted text-muted-foreground': netFlowDiff === 0,
-                }"
-              >
-                <ArrowUpRightIcon v-if="netFlowDiff > 0" class="size-3" />
-                <ArrowDownRightIcon v-else-if="netFlowDiff < 0" class="size-3" />
-                {{ netFlowDiff > 0 ? '+' : '' }}{{ netFlowDiff }}%
-              </span>
-              <span class="text-muted-foreground text-[10px]">
-                {{ $t('dashboard.widgets.cashFlow.vsPrevious') }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Flow bar visualization -->
-        <div>
-          <div class="bg-muted flex h-3 w-full overflow-hidden rounded-full">
-            <template v-if="flowBarTotal > 0">
-              <div
-                class="bg-app-income-color transition-all duration-500 ease-out"
-                :style="{ width: `${incomePercent}%` }"
-              />
-              <div class="bg-muted w-px shrink-0" />
-              <div
-                class="bg-app-expense-color transition-all duration-500 ease-out"
-                :style="{ width: `${expensePercent}%` }"
-              />
-            </template>
-          </div>
-        </div>
-
-        <!-- Stats grid -->
-        <div class="grid grid-cols-3 gap-3">
-          <!-- Income -->
-          <div class="rounded-lg border p-3">
-            <div class="text-muted-foreground mb-1 text-[11px] font-medium tracking-wider uppercase">
-              {{ $t('dashboard.widgets.cashFlow.income') }}
-            </div>
-            <FitAmount :value="animatedIncome" :target="income" class="text-app-income-color text-amount text-sm" />
-          </div>
-
-          <!-- Expenses -->
-          <div class="rounded-lg border p-3">
-            <div class="text-muted-foreground mb-1 text-[11px] font-medium tracking-wider uppercase">
-              {{ $t('dashboard.widgets.cashFlow.expenses') }}
-            </div>
-            <FitAmount
-              :value="animatedExpenses"
-              :target="expenses"
-              class="text-app-expense-color text-amount text-sm"
-            />
-          </div>
-
-          <!-- Savings rate -->
-          <div class="rounded-lg border p-3">
-            <div class="text-muted-foreground mb-1 text-[11px] font-medium tracking-wider uppercase">
-              {{ $t('dashboard.widgets.cashFlow.saved') }}
-            </div>
-            <div
-              class="text-amount text-sm"
-              :class="savingsRate >= 0 ? 'text-app-income-color' : 'text-app-expense-color'"
-            >
-              {{ savingsRate }}%
-            </div>
-          </div>
-        </div>
+        <CashFlowWidgetReadout :summary="summary" :format-base-currency="formatBaseCurrency" />
 
         <CashFlowWidgetTrend
           :buckets="trendBuckets"
