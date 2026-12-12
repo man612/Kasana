@@ -5,12 +5,14 @@ import {
   listSentShareInvitations,
   listShareMembers,
   listSharedWithMe,
+  resendShareInvitation,
   revokeShareMember,
   updateShareMember,
   type InvitationListItem,
   type ShareMemberRow,
   type SharedWithMeRow,
 } from '@/api/share';
+import { VUE_QUERY_CACHE_KEYS } from '@/common/const/vue-query';
 import {
   type RecordId,
   RESOURCE_TYPES,
@@ -199,6 +201,7 @@ async function fixture() {
   vi.mocked(listSentShareInvitations).mockResolvedValue(sent);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const wrapper = mount(HouseholdSettings, {
+    attachTo: document.body,
     global: {
       plugins: [
         [VueQueryPlugin, { queryClient: client }],
@@ -236,7 +239,7 @@ async function fixture() {
   const formField = (kind: 'input' | 'select', name: string) =>
     wrapper.get(`${kind}[aria-label="pages.household.invite.${name}"]`);
   await vi.waitFor(() => expect(wrapper.text()).toContain('@reader-fixture'));
-  return { userStore, wrapper, button, row, rowAction, formField };
+  return { userStore, wrapper, button, row, rowAction, formField, client };
 }
 
 describe('Household directory read scope and command boundary', () => {
@@ -355,5 +358,59 @@ describe('Household directory read scope and command boundary', () => {
       resourceType: RESOURCE_TYPES.household,
       resourceId: otherHouseholdId,
     });
+  });
+
+  it('keeps the pending invitation controls keyed, plain-text, and guarded without moving action scope', async () => {
+    const s = await fixture();
+    const target = s.row(email.inviteeEmail);
+    const send = s.rowAction(email.inviteeEmail, 'pages.household.pending.resend');
+    const sendButton = send.element;
+    if (!(sendButton instanceof HTMLButtonElement)) throw new Error('Expected a native resend button');
+    expect(target.find('p')?.text()).toBe(email.inviteeEmail);
+    expect(target.text()).toContain('pages.household.permissions.read');
+    expect(target.text()).toContain('pages.household.pending.badge');
+    expect(target.text()).not.toContain('common.sharing.emailNotSent');
+    expect(target.element.classList.contains('@sm/household:flex-row')).toBe(true);
+    sendButton.focus();
+    expect(document.activeElement).toBe(sendButton);
+
+    s.client.setQueryData<InvitationListItem[]>(VUE_QUERY_CACHE_KEYS.shareInvitationsSent, [
+      ...sent.filter((item) => item.id !== email.id),
+      { ...email, permission: SHARE_PERMISSIONS.write },
+    ]);
+    await vi.waitFor(() => expect(s.row(email.inviteeEmail).text()).toContain('pages.household.permissions.write'));
+    expect(s.rowAction(email.inviteeEmail, 'pages.household.pending.resend').element).toBe(sendButton);
+    expect(document.activeElement).toBe(sendButton);
+    expect(resendShareInvitation).not.toHaveBeenCalled();
+
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof resendShareInvitation>>>();
+    vi.mocked(resendShareInvitation).mockReturnValueOnce(pending.promise);
+    await send.trigger('click');
+    await vi.waitFor(() => expect(sendButton.disabled).toBe(true));
+    await send.trigger('click');
+    expect(resendShareInvitation).toHaveBeenCalledExactlyOnceWith(email.id);
+    expect(cancelShareInvitation).not.toHaveBeenCalled();
+    expect(mocks.copy).not.toHaveBeenCalled();
+    pending.resolve({ ...email, emailOutcome: 'failed' });
+    await vi.waitFor(() =>
+      expect(mocks.error).toHaveBeenCalledExactlyOnceWith('pages.household.pending.resendDeliveryFailed'),
+    );
+    await vi.waitFor(() => expect(sendButton.disabled).toBe(false));
+
+    s.userStore.isDemo = true;
+    await nextTick();
+    expect(sendButton.disabled).toBe(true);
+    const cancel = s.rowAction(email.inviteeEmail, 'pages.household.pending.cancel');
+    expect(cancel.element).toHaveProperty('disabled', true);
+    await cancel.trigger('click');
+    await send.trigger('click');
+    expect(s.wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+    expect(cancelShareInvitation).not.toHaveBeenCalled();
+    expect(resendShareInvitation).toHaveBeenCalledTimes(1);
+    expect(mocks.copy).not.toHaveBeenCalled();
+    expect(createShareInvitation).not.toHaveBeenCalled();
+    expect(updateShareMember).not.toHaveBeenCalled();
+    expect(revokeShareMember).not.toHaveBeenCalled();
+    expect(leaveShare).not.toHaveBeenCalled();
   });
 });

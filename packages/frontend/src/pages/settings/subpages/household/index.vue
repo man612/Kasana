@@ -33,11 +33,12 @@ import {
   type TransactionsWriteScope,
 } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { CopyIcon, LogOutIcon, MailIcon, RotateCwIcon, UserMinusIcon, XIcon } from '@lucide/vue';
+import { LogOutIcon, MailIcon, UserMinusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import HouseholdPendingInvitationRow from './household-pending-invitation-row.vue';
 import { useHouseholdDirectory } from './use-household-directory';
 
 const { t } = useI18n();
@@ -414,66 +415,19 @@ watch(permissionOptions, (next) => {
                   </DemoRestricted>
                 </div>
               </li>
-              <li
+              <HouseholdPendingInvitationRow
                 v-for="invitation in pendingInvitations"
                 :key="`invite-${invitation.id}`"
-                class="border-border bg-card flex flex-col gap-3 rounded-md border p-3 @sm/household:flex-row @sm/household:items-center"
-              >
-                <div class="flex min-w-0 flex-1 items-center gap-3">
-                  <div
-                    class="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full"
-                  >
-                    <MailIcon class="size-4" />
-                  </div>
-                  <div class="min-w-0">
-                    <p class="truncate text-sm font-medium">{{ invitation.inviteeEmail }}</p>
-                    <p class="text-muted-foreground text-xs">
-                      <span>{{ permissionLabel(invitation.permission) }}</span>
-                      <span
-                        class="bg-muted text-muted-foreground ml-2 rounded-full px-2 py-0.5 text-[10px] tracking-wide uppercase"
-                      >
-                        {{ $t('pages.household.pending.badge') }}
-                      </span>
-                    </p>
-                    <p v-if="!invitation.emailConfigured" class="text-warning text-xs">
-                      {{ $t('common.sharing.emailNotSent') }}
-                    </p>
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    @click="copyInviteLink({ token: invitation.token, resourceType: invitation.resourceType })"
-                  >
-                    <CopyIcon class="size-4" />
-                    {{ $t('common.actions.copyInviteLink') }}
-                  </Button>
-                  <DemoRestricted v-if="invitation.emailConfigured" feature="household_resend_invite">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      :loading="resendInviteMutation.isPending.value"
-                      :disabled="resendInviteMutation.isPending.value || isDemo"
-                      @click="resendInviteMutation.mutate(invitation.id)"
-                    >
-                      <RotateCwIcon class="mr-2 size-4" />
-                      {{ $t('pages.household.pending.resend') }}
-                    </Button>
-                  </DemoRestricted>
-                  <DemoRestricted feature="household_cancel_invite">
-                    <Button
-                      size="sm"
-                      variant="soft-destructive"
-                      :disabled="cancelInviteMutation.isPending.value || isDemo"
-                      @click="openCancelInvite(invitation)"
-                    >
-                      <XIcon class="mr-2 size-4" />
-                      {{ $t('pages.household.pending.cancel') }}
-                    </Button>
-                  </DemoRestricted>
-                </div>
-              </li>
+                :invitee-email="invitation.inviteeEmail"
+                :permission-label="permissionLabel(invitation.permission)"
+                :email-configured="invitation.emailConfigured"
+                :is-demo="isDemo"
+                :is-resend-pending="resendInviteMutation.isPending.value"
+                :is-cancel-pending="cancelInviteMutation.isPending.value"
+                @copy-link="copyInviteLink({ token: invitation.token, resourceType: invitation.resourceType })"
+                @resend="resendInviteMutation.mutate(invitation.id)"
+                @request-cancel="openCancelInvite(invitation)"
+              />
             </ul>
           </template>
         </section>
