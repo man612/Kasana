@@ -148,7 +148,7 @@ beforeEach(() => {
   mocks.format.mockImplementation((value: number, { currency }: { currency: string }) => `${currency}:${value}`);
 });
 
-const fixture = (context: 'portfolio' | 'account') => {
+const fixture = (context: 'portfolio' | 'account', { nativeManualFields = false } = {}) => {
   const host = document.createElement('div');
   document.body.append(host);
   const wrapper = mount(PortfolioTransferForm, {
@@ -166,6 +166,12 @@ const fixture = (context: 'portfolio' | 'account') => {
               forms: {
                 portfolioTransfer: {
                   linkedTransactionLabel: 'Linked account',
+                  amountLabel: 'Amount',
+                  amountLabelWithCurrency: 'Amount ({currency})',
+                  amountPlaceholder: 'Enter amount',
+                  dateLabel: 'Transfer date',
+                  descriptionLabel: 'Memo',
+                  descriptionPlaceholder: 'Add synthetic memo',
                   confirmDialog: {
                     title: 'Synthetic transfer preview',
                     description: '{action}: {amount} from {from} to {to}',
@@ -184,9 +190,9 @@ const fixture = (context: 'portfolio' | 'account') => {
       stubs: {
         AccountSelectField: true,
         SelectField: true,
-        FormattedAmountField: true,
-        DateField: true,
-        TextareaField: true,
+        FormattedAmountField: !nativeManualFields,
+        DateField: !nativeManualFields,
+        TextareaField: !nativeManualFields,
         PickTransactionDialog: true,
         TransactionRecord: true,
       },
@@ -438,5 +444,100 @@ describe('portfolio transfer endpoint and confirmation contracts', () => {
     );
     for (const mutation of mutations) if (mutation !== mocks.link) expect(mutation).not.toHaveBeenCalled();
     expect(wrapper.emitted('success')).toHaveLength(1);
+  });
+});
+
+describe('portfolio transfer manual detail controls', () => {
+  it('preserves native amount focus, valid draft, realtime memo height and currency switching without writing', async () => {
+    const { wrapper, select, submit } = fixture('portfolio', { nativeManualFields: true });
+    select('toPortfolioLabel').vm.$emit('update:modelValue', destination);
+    await nextTick();
+
+    const money = wrapper.get<HTMLInputElement>('input[placeholder="Enter amount"]');
+    const date = wrapper.get<HTMLInputElement>('input[type="date"]');
+    const memo = wrapper.get<HTMLTextAreaElement>('textarea[placeholder="Add synthetic memo"]');
+    const currency = select('currencyLabel');
+    expect(currency.props('modelValue')).toEqual(usd);
+    expect(wrapper.text()).toContain('Amount (USD)');
+    expect(money.element.compareDocumentPosition(date.element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(date.element.compareDocumentPosition(memo.element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    money.element.focus();
+    await money.setValue('-1,25');
+    await submit();
+    expect(dialog()).toBeNull();
+    await money.setValue('1.234,56');
+    expect(money.element.value).toBe('1.234,56');
+    expect(money.element.selectionStart).toBe(money.element.value.length);
+    currency.vm.$emit('update:modelValue', idr);
+    await nextTick();
+    expect(document.activeElement).toBe(money.element);
+    expect(wrapper.text()).toContain('Amount (Rp)');
+    expect(money.element.value).toBe('1.234,56');
+
+    const syntheticDate = '2026-01-08';
+    await date.setValue(syntheticDate);
+    expect(date.element.value).toBe(syntheticDate);
+    expect(memo.element.rows).toBe(1);
+    memo.element.style.lineHeight = '24px';
+    memo.element.style.padding = '2px 0';
+    Object.defineProperties(memo.element, {
+      scrollHeight: { configurable: true, value: 120 },
+      clientHeight: { configurable: true, value: 38 },
+      offsetHeight: { configurable: true, value: 40 },
+    });
+    await memo.setValue('Synthetic notes\nline 2\nline 3\nline 4');
+    expect(memo.element.style.height).toBe('78px');
+    expect(memo.element.style.overflowY).toBe('auto');
+
+    await wrapper.setProps({ disabled: true });
+    expect(currency.props('disabled')).toBe(true);
+    expect([money.element.disabled, date.element.disabled, memo.element.disabled]).toEqual([true, true, true]);
+    await wrapper.setProps({ disabled: false });
+    expect([money.element.disabled, date.element.disabled, memo.element.disabled]).toEqual([false, false, false]);
+    expect([money.element.value, date.element.value, memo.element.value]).toEqual([
+      '1.234,56',
+      syntheticDate,
+      'Synthetic notes\nline 2\nline 3\nline 4',
+    ]);
+    for (const mutation of mutations) expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it('unmounts the manual controls while linked, then restores the same native draft when clearing the link', async () => {
+    const { wrapper, select } = fixture('portfolio', { nativeManualFields: true });
+    const transfer = select('transferTypeLabel');
+    transfer.vm.$emit(
+      'update:modelValue',
+      transfer.props('values').find(({ value }: { value: string }) => value === 'portfolio-to-account'),
+    );
+    await nextTick();
+    wrapper.getComponent(AccountSelectField).vm.$emit('update:modelValue', bank);
+    await nextTick();
+    const money = () => wrapper.get<HTMLInputElement>('input[placeholder="Enter amount"]');
+    const date = () => wrapper.get<HTMLInputElement>('input[type="date"]');
+    const memo = () => wrapper.get<HTMLTextAreaElement>('textarea[placeholder="Add synthetic memo"]');
+    await money().setValue('15,25');
+    await date().setValue('2026-01-08');
+    await memo().setValue('Retained unsubmitted memo');
+    const originalInput = money().element;
+
+    wrapper.getComponent(PickTransactionDialog).vm.$emit('select', transaction(TRANSACTION_TYPES.income, bank.id));
+    await nextTick();
+    expect(originalInput.isConnected).toBe(false);
+    expect(select('currencyLabel')).toBeUndefined();
+    expect(wrapper.find('input[type="date"]').exists()).toBe(false);
+    expect(wrapper.find('textarea').exists()).toBe(false);
+    const clear = wrapper.findAll('button').find((button) => button.find('svg.lucide-x').exists());
+    expect(clear).toBeDefined();
+    await clear!.trigger('click');
+    expect(wrapper.findComponent(TransactionRecord).exists()).toBe(false);
+    expect(select('currencyLabel').props('modelValue')).toEqual(usd);
+    expect(money().element).not.toBe(originalInput);
+    expect([money().element.value, date().element.value, memo().element.value]).toEqual([
+      '15,25',
+      '2026-01-08',
+      'Retained unsubmitted memo',
+    ]);
+    for (const mutation of mutations) expect(mutation).not.toHaveBeenCalled();
   });
 });
