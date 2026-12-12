@@ -1,6 +1,21 @@
+import { i18n } from '@/i18n';
 import { mount } from '@vue/test-utils';
 
 import DateField from './date-field.vue';
+
+const pointer = vi.hoisted(() => ({ coarse: false }));
+
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vueuse/core')>();
+  const { ref } = await import('vue');
+  return {
+    ...actual,
+    useMediaQuery: ((query, options) =>
+      query === '(pointer: coarse)'
+        ? ref(pointer.coarse)
+        : actual.useMediaQuery(query, options)) satisfies typeof actual.useMediaQuery,
+  };
+});
 
 const CalendarStub = {
   name: 'CalendarStub',
@@ -10,16 +25,21 @@ const CalendarStub = {
 };
 const SlotStub = { template: '<div><slot /></div>' };
 const DialogStub = { name: 'DialogStub', props: { open: Boolean }, template: '<div><slot /></div>' };
-const mountField = (props: {
-  modelValue: Date;
-  mode?: 'date' | 'dateTime';
-  calendarOptions?: { minDate?: Date; maxDate?: Date };
-  hideInputTime?: boolean;
-  showWeekday?: boolean;
-}) =>
+const mountField = (
+  props: {
+    modelValue: Date;
+    mode?: 'date' | 'dateTime';
+    calendarOptions?: { minDate?: Date; maxDate?: Date };
+    hideInputTime?: boolean;
+    showWeekday?: boolean;
+  },
+  attachTo?: HTMLElement,
+) =>
   mount(DateField, {
+    attachTo,
     props,
     global: {
+      plugins: [i18n],
       stubs: {
         Dialog: DialogStub,
         DialogTrigger: SlotStub,
@@ -155,5 +175,105 @@ describe('DateField with explicit calendar confirmation and 24-hour time input',
     expect(wrapper.find('[data-testid="date-field-calendar-trigger"]').exists()).toBe(true);
     await input.setValue('13/11/2026');
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([new Date(2026, 10, 13, 10, 2)]);
+  });
+});
+
+const getInput = (field: { element: unknown }) => {
+  const element = field.element;
+  if (!(element instanceof HTMLInputElement)) throw new Error('Expected a native date/time input');
+  return element;
+};
+
+describe('DateField local-day boundaries and picker fallback', () => {
+  const original = new Date(2026, 10, 12, 20, 59, 35, 549);
+  const bounds = { minDate: new Date(2026, 10, 11, 23, 50), maxDate: new Date(2026, 10, 13, 0, 5) };
+
+  it('accepts both local-day bounds despite the min/max clock and preserves exact direct-edit seconds/millis', async () => {
+    const wrapper = mountField({ modelValue: original, calendarOptions: bounds, showWeekday: true });
+    try {
+      const input = wrapper.get('[data-testid="date-field-numeric-input"]');
+      await input.setValue('10/11/2026');
+      await input.trigger('blur');
+      expect(getInput(input).value).toBe('12/11/2026');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+
+      await input.setValue('11/11/2026');
+      await input.setValue('13/11/2026');
+      await input.setValue('14/11/2026');
+      await input.trigger('blur');
+      expect(getInput(input).value).toBe('12/11/2026');
+      expect(wrapper.emitted('update:modelValue')).toEqual([
+        [new Date(2026, 10, 11, 20, 59, 35, 549)],
+        [new Date(2026, 10, 13, 20, 59, 35, 549)],
+      ]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('uses bounded local midnight for date-only confirmation and never saves an out-of-window draft', async () => {
+    const wrapper = mountField({ modelValue: original, calendarOptions: bounds, mode: 'date' });
+    try {
+      const open = (wrapper.vm as unknown as { open: () => void }).open;
+      open();
+      await wrapper.vm.$nextTick();
+      const calendar = wrapper.findComponent({ name: 'CalendarStub' });
+      const save = () => wrapper.get('[data-testid="date-dialog-save"]');
+      calendar.vm.$emit('update:modelValue', new Date(2026, 10, 14));
+      await wrapper.vm.$nextTick();
+      expect(save().attributes('disabled')).toBeDefined();
+      await save().trigger('click');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      calendar.vm.$emit('update:modelValue', new Date(2026, 10, 11, 14));
+      await wrapper.vm.$nextTick();
+      expect(save().attributes('disabled')).toBeUndefined();
+      await save().trigger('click');
+      expect(wrapper.emitted('update:modelValue')).toEqual([[new Date(2026, 10, 11)]]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('focuses the typed fallback when a coarse native picker throws; cancelling resets the draft, not capability', async () => {
+    const nativeDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'showPicker');
+    const showPicker = vi.fn(() => {
+      throw new DOMException('Synthetic embedded picker denied', 'NotAllowedError');
+    });
+    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', { configurable: true, value: showPicker });
+    pointer.coarse = true;
+    const wrapper = mountField({ modelValue: original, hideInputTime: true }, document.body);
+    try {
+      const { open } = wrapper.vm as unknown as { open: () => void };
+      const control = () => wrapper.get('[data-testid="date-dialog-time-input"]');
+      open();
+      await wrapper.vm.$nextTick();
+      expect(control().element.tagName).toBe('BUTTON');
+      expect(wrapper.get('input[type="time"]').attributes('tabindex')).toBe('-1');
+      await control().trigger('click');
+      await wrapper.vm.$nextTick();
+      const input = getInput(control());
+      expect(showPicker).toHaveBeenCalledTimes(1);
+      expect(showPicker.mock.contexts[0]).toBeInstanceOf(HTMLInputElement);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('20:59');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+
+      await control().setValue('11x30');
+      expect(input.value).toBe('11:30');
+      const cancel = wrapper.findAll('button').find((el) => ['Batal', 'Cancel'].includes(el.text()));
+      if (!cancel) throw new Error('Expected the calendar Cancel button');
+      await cancel.trigger('click');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      open();
+      await wrapper.vm.$nextTick();
+      expect(getInput(control()).value).toBe('20:59');
+      expect(showPicker).toHaveBeenCalledTimes(1);
+      expect(wrapper.get('[data-testid="date-dialog-save"]').attributes('disabled')).toBeDefined();
+    } finally {
+      wrapper.unmount();
+      pointer.coarse = false;
+      if (nativeDescriptor) Object.defineProperty(HTMLInputElement.prototype, 'showPicker', nativeDescriptor);
+      else Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker');
+    }
   });
 });
