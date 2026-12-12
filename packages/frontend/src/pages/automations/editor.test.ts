@@ -16,6 +16,7 @@ import { createI18n } from 'vue-i18n';
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router';
 
 import ActionsBuilder from './components/actions-builder.vue';
+import ApplyToHistoryDialog from './components/apply-to-history-dialog.vue';
 import ConditionRow from './components/condition-row.vue';
 import ConditionsBuilder from './components/conditions-builder.vue';
 import PreviewPanel from './components/preview-panel.vue';
@@ -114,11 +115,20 @@ const i18n = createI18n({
 const Stub = { template: '<div />' };
 
 // Rendered through RouterView so useRoute params and onBeforeRouteLeave behave as in the app.
-const mountEditor = async ({ path }: { path: string }) => {
+const mountEditor = async ({
+  path,
+  attach = false,
+  stubHistory = false,
+}: {
+  path: string;
+  attach?: boolean;
+  stubHistory?: boolean;
+}) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/transactions/automations', name: ROUTES_NAMES.automations, component: Stub },
+      { path: '/mock-optimizations', name: ROUTES_NAMES.optimizations, component: Stub },
       { path: '/transactions/automations/new', name: ROUTES_NAMES.automationCreate, component: Editor },
       { path: '/transactions/automations/:id', name: ROUTES_NAMES.automationDetails, component: Editor, props: true },
     ],
@@ -141,7 +151,11 @@ const mountEditor = async ({ path }: { path: string }) => {
   vi.mocked(useTagsStore(pinia).loadTags).mockResolvedValue();
 
   const wrapper = mount(defineComponent({ render: () => h(RouterView) }), {
+    attachTo: attach ? document.body : undefined,
     global: {
+      stubs: stubHistory
+        ? { ApplyToHistoryDialog: { props: ['open', 'rule'], template: '<div data-test="synthetic-history-mount" />' } }
+        : {},
       plugins: [
         pinia,
         [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
@@ -368,6 +382,112 @@ describe('automation editor', () => {
       expect(previewMock).toHaveBeenCalledTimes(1);
       expect(createMock).not.toHaveBeenCalled();
       expect(updateMock).not.toHaveBeenCalled();
+      expect(applyMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('keeps the create header accessible and replaces the route only for the optimizations roundtrip', async () => {
+    const { wrapper, router } = await mountEditor({
+      path: '/transactions/automations/new?from=optimizations',
+      attach: true,
+      stubHistory: true,
+    });
+    try {
+      const header = wrapper.get('header');
+      const heading = header.get('h1');
+      const link = header.get<HTMLAnchorElement>('a[aria-label="automations.editor.backToOptimizations"]');
+      const roleStatus = header.get('[role="status"]');
+      expect(heading.text()).toBe('automations.editor.titleNew');
+      expect(roleStatus.attributes('aria-atomic')).toBe('true');
+      expect(roleStatus.text()).toBe('');
+      expect(link.attributes('href')).toBe('/mock-optimizations?applyRules=1');
+      expect(header.find('button[aria-label="automations.applyToHistory.trigger"]').exists()).toBe(false);
+      expect(header.get('button[aria-label="automations.guide.title"]').element.tagName).toBe('BUTTON');
+      link.element.focus();
+      expect(document.activeElement).toBe(link.element);
+
+      const replace = vi.spyOn(router, 'replace');
+      await link.trigger('click');
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(ROUTES_NAMES.optimizations));
+      expect(replace).toHaveBeenCalledExactlyOnceWith({
+        name: ROUTES_NAMES.optimizations,
+        query: { applyRules: '1' },
+      });
+      expect(router.currentRoute.value.query.applyRules).toBe('1');
+      expect(createMock).not.toHaveBeenCalled();
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(previewMock).not.toHaveBeenCalled();
+      expect(applyMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('keeps the edit-header history mount clean-only, announces a dirty draft and preserves the leave guard', async () => {
+    loadMock.mockResolvedValue([RULE]);
+    const { wrapper, router } = await mountEditor({
+      path: `/transactions/automations/${RULE.id}`,
+      attach: true,
+      stubHistory: true,
+    });
+    try {
+      const header = wrapper.get('header');
+      const back = header.get<HTMLAnchorElement>('a[aria-label="automations.editor.back"]');
+      const history = header.get<HTMLButtonElement>('button[aria-label="automations.applyToHistory.trigger"]');
+      const status = header.get('[role="status"]');
+      const draft = nameInput({ wrapper });
+      expect(header.get('h1').text()).toBe('automations.editor.titleEdit');
+      expect(back.attributes('href')).toBe('/transactions/automations');
+      expect(history.element.disabled).toBe(false);
+      expect(wrapper.findComponent(ApplyToHistoryDialog).exists()).toBe(false);
+      history.element.focus();
+      expect(document.activeElement).toBe(history.element);
+      await history.trigger('click');
+      const opened = wrapper.getComponent(ApplyToHistoryDialog);
+      expect(opened.props()).toMatchObject({ open: true, rule: { id: RULE.id, name: RULE.name } });
+      expect(previewMock).not.toHaveBeenCalled();
+      opened.vm.$emit('update:open', false);
+      await flushPromises();
+      expect(opened.props()).toMatchObject({ open: false });
+      opened.vm.$emit('closed');
+      await flushPromises();
+      expect(wrapper.findComponent(ApplyToHistoryDialog).exists()).toBe(false);
+
+      draft.element.focus();
+      await draft.setValue('Synthetic unsaved title');
+      expect(document.activeElement).toBe(draft.element);
+      expect(header.get<HTMLButtonElement>('button[aria-label="automations.applyToHistory.trigger"]').element).toBe(
+        history.element,
+      );
+      expect(history.element.disabled).toBe(true);
+      expect(status.text()).toBe('automations.editor.dirtyStatus');
+      expect(header.get('[aria-hidden="true"].grid').classes()).toContain('grid-rows-[1fr]');
+      await history.trigger('click');
+      expect(wrapper.findComponent(ApplyToHistoryDialog).exists()).toBe(false);
+
+      await back.trigger('click');
+      const alert = () => document.body.querySelector<HTMLElement>('[role="alertdialog"][data-state="open"]');
+      await vi.waitFor(() => expect(alert()).not.toBeNull());
+      expect(router.currentRoute.value.params.id).toBe(RULE.id);
+      expect(alert()?.textContent).toContain('automations.editor.unsaved.title');
+      const cancel = [...alert()!.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'common.actions.cancel',
+      );
+      expect(cancel).toBeDefined();
+      cancel!.click();
+      await vi.waitFor(() => expect(alert()).toBeNull());
+      expect(draft.element.value).toBe('Synthetic unsaved title');
+      await draft.setValue(RULE.name);
+      expect(history.element.disabled).toBe(false);
+      expect(status.text()).toBe('');
+
+      await back.trigger('click');
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(ROUTES_NAMES.automations));
+      expect(createMock).not.toHaveBeenCalled();
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(previewMock).not.toHaveBeenCalled();
       expect(applyMock).not.toHaveBeenCalled();
     } finally {
       wrapper.unmount();
