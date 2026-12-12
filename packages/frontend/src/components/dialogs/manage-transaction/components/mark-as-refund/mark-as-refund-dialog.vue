@@ -25,9 +25,8 @@ import {
   validateRefundShares,
 } from '../../utils/refund-shares';
 import { getRefundTargetLabel } from '../../utils/refund-target-label';
-import MarkAsRefundInfo from './mark-as-refund-info.vue';
+import RefundLinkHeader from './refund-link-header.vue';
 import RecordsList from './refund-records-list.vue';
-import RefundShareMeter from './refund-share-meter.vue';
 import RefundSplitOptions from './refund-split-options.vue';
 import RefundSharesAdjustDialog, { type AdjustShareRow } from './refund-shares-adjust-dialog.vue';
 
@@ -395,51 +394,16 @@ const saveState = () => {
       <template #description>{{ $t(`${KEY}.directionEmpty`) }}</template>
 
       <div class="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
-        <!-- Chrome: strip, header, meter -->
-        <div class="px-4 pt-3 pb-3 md:px-6 md:pt-0">
-          <div
-            v-if="!isMobileView"
-            :class="
-              cn(
-                '-mx-6 mb-4 h-3 rounded-t-lg',
-                currentEntryType === TRANSACTION_TYPES.income ? 'bg-app-income-color' : 'bg-app-expense-color',
-              )
-            "
-          />
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-lg leading-none font-semibold tracking-tight">
-                {{ $t(`${KEY}.linkRefund`) }}
-              </p>
-              <p class="text-muted-foreground mt-1.5 text-sm">
-                {{ $t(`${KEY}.directionEmpty`) }}
-                <MarkAsRefundInfo />
-              </p>
-            </div>
-            <Button variant="ghost" class="-mt-1.5 -mr-2 shrink-0" @click="isDialogOpen = false">
-              {{ $t('common.ui.close') }}
-            </Button>
-          </div>
-
-          <p v-if="hasExternalLink && tickedCount" class="text-muted-foreground mt-2 text-sm">
-            {{ $t(`${KEY}.externalLinkReplaceNotice`) }}
-          </p>
-
-          <div v-if="meter" class="border-border bg-card mt-3 rounded-xl border px-3.5 py-3">
-            <RefundShareMeter v-bind="meter">
-              <Button
-                v-if="canAdjust"
-                variant="link"
-                size="sm"
-                class="h-auto shrink-0 px-0"
-                @click="isAdjustDialogOpen = true"
-              >
-                {{ $t(`${KEY}.adjustAmountsLink`) }}
-              </Button>
-            </RefundShareMeter>
-          </div>
-          <p v-if="tickHint" role="status" class="text-warning-text mt-2 text-sm">{{ tickHint }}</p>
-        </div>
+        <RefundLinkHeader
+          :is-mobile-view="isMobileView"
+          :current-entry-type="currentEntryType"
+          :show-external-replacement-notice="Boolean(hasExternalLink && tickedCount)"
+          :meter="meter"
+          :can-adjust="canAdjust"
+          :tick-hint="tickHint"
+          @request-close="isDialogOpen = false"
+          @request-adjust="isAdjustDialogOpen = true"
+        />
 
         <!-- Scrollable records list -->
         <div class="flex min-h-0 flex-col px-2 md:px-4">

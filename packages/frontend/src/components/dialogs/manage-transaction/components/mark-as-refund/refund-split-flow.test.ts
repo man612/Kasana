@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-import { formatUIAmount } from '@/js/helpers';
+import { formatCompactUIAmount, formatUIAmount } from '@/js/helpers';
 import { TRANSACTION_TYPES, type RecordId, type TransactionModel, type TransactionSplitModel } from '@bt/shared/types';
 import { USER_CATEGORIES, buildSystemExpenseTransaction, buildSystemIncomeTransaction } from '@tests/mocks';
 import { type DOMWrapper, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
-import { type PropType, defineComponent, h } from 'vue';
+import { type PropType, defineComponent, h, ref as vueRef } from 'vue';
 import { createI18n } from 'vue-i18n';
 
 import RefundDialog from './mark-as-refund-dialog.vue';
+import RefundSharesAdjustDialog from './refund-shares-adjust-dialog.vue';
+
+const isMobileView = vueRef(false);
 
 vi.mock('@/stores/categories/categories', async () => {
   const { defineStore } = await import('pinia');
@@ -25,10 +28,9 @@ vi.mock('@/composable/data-queries/currencies', async (load) => ({
   useExchangeRates: () => ({ convert: () => null }),
 }));
 vi.mock('@/composable/window-breakpoints', async (load) => {
-  const { ref } = await import('vue');
   return {
     ...(await load<typeof import('@/composable/window-breakpoints')>()),
-    useWindowBreakpoints: () => ref(false),
+    useWindowBreakpoints: () => isMobileView,
   };
 });
 
@@ -73,11 +75,13 @@ const linkedRefund = buildSystemIncomeTransaction({
 const cleanup: (() => void)[] = [];
 afterEach(() => {
   cleanup.splice(0).forEach((dispose) => dispose());
+  isMobileView.value = false;
 });
 
 function setup(
   overrides: Partial<InstanceType<typeof RefundDialog>['$props']> = {},
   candidates = [splitRow, linkedRefund],
+  { renderMeter = false } = {},
 ) {
   const view = mount(RefundDialog, {
     props: {
@@ -110,6 +114,9 @@ function setup(
                     mainCategoryLabel: 'Main',
                     confirmButton: 'Confirm part',
                     saveButton: 'Save links',
+                    externalLinkReplaceNotice: 'Replace the outside link if saved',
+                    purchaseFullyRefundedHint: 'Purchase already fully linked',
+                    adjustAmountsLink: 'Adjust amounts',
                   },
                 },
               },
@@ -133,7 +140,7 @@ function setup(
           },
         }),
         MarkAsRefundInfo: true,
-        RefundShareMeter: true,
+        RefundShareMeter: !renderMeter,
         RefundSharesAdjustDialog: true,
         RecordsList: defineComponent({
           props: {
@@ -265,5 +272,55 @@ it.each([
     await button('Save links').trigger('click');
     expect(view.emitted(event)).toEqual([[[]]]);
     expect(view.emitted(other)).toBeUndefined();
+  },
+);
+
+it.each([false, true])(
+  'keeps the refund header notice, meter and controlled actions in place (mobile=%s)',
+  async (mobile) => {
+    isMobileView.value = mobile;
+    const paid = { ...original, id: validId('204'), refundedAmount: original.amount };
+    const { view, button, open } = setup({ hasExternalLink: true }, [paid, original], { renderMeter: true });
+    const amount = (value: number) => formatCompactUIAmount({ amount: value, currency: 'USD', from: 100_000 });
+    const dialog = () => view.get('section[role="dialog"]');
+    const adjustPopup = () => view.getComponent(RefundSharesAdjustDialog);
+    const notice = 'Replace the outside link if saved';
+    const rejection = 'Purchase already fully linked';
+
+    await open();
+    expect(dialog().get('h2').text()).toBe('Link refunds');
+    expect(dialog().find('.bg-app-income-color.-mx-6').exists()).toBe(!mobile);
+    expect(dialog().text()).toContain(`${amount(0)} / ${amount(20)}`);
+    expect(dialog().text()).not.toContain(notice);
+    expect(dialog().text()).not.toContain('Adjust amounts');
+    expect(button('Save links').attributes('disabled')).toBeDefined();
+
+    await button('Candidate 1').trigger('click');
+    const status = () =>
+      dialog()
+        .findAll('[role="status"]')
+        .map((entry) => entry.text());
+    expect(status()).toContain(rejection);
+    expect(dialog().text()).not.toContain(notice);
+    expect(dialog().text()).toContain(`${amount(0)} / ${amount(20)}`);
+
+    await button('Candidate 2').trigger('click');
+    expect(status()).not.toContain(rejection);
+    expect(dialog().text()).toContain(notice);
+    expect(dialog().text()).toContain(`${amount(20)} / ${amount(20)}`);
+    expect(dialog().get('.bg-input .h-full').attributes('style')).toBe('width: 100%;');
+    expect(adjustPopup().props('open')).toBe(false);
+    await button('Adjust amounts').trigger('click');
+    expect(adjustPopup().props('open')).toBe(true);
+    expect(view.emitted('update:refunds')).toBeUndefined();
+    adjustPopup().vm.$emit('update:open', false);
+    await button('Close links').trigger('click');
+    expect(view.find('section[role="dialog"]').exists()).toBe(false);
+    expect(view.emitted('update:refunds')).toBeUndefined();
+    expect(view.emitted('update:refundedBy')).toBeUndefined();
+
+    await open();
+    expect(dialog().text()).not.toContain(notice);
+    expect(dialog().text()).toContain(`${amount(0)} / ${amount(20)}`);
   },
 );
