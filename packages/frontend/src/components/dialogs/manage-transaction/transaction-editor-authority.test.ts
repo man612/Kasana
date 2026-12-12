@@ -296,20 +296,73 @@ it.each([
   },
 );
 
-it.each([true, false, null])('requires explicit lazy authorization for a tracker-only row (%s)', async (allowed) => {
+it.each([true, false, null, undefined])(
+  'requires explicit lazy authorization for a tracker-only row (%s)',
+  async (allowed) => {
+    accountsFetched.value = true;
+    refunds.mockResolvedValue([]);
+    const tx = row();
+    const pending = Promise.withResolvers<TransactionModel | null>();
+    read.mockReturnValue(pending.promise);
+    const { view, amount } = setup(tx);
+    expect(read).toHaveBeenCalledExactlyOnceWith({ id: tx.id });
+    expect(view.text()).toContain('Read-only detail');
+    expect(amount().disabled).toBe(true);
+    pending.resolve(allowed === null ? null : allowed === undefined ? tx : { ...tx, canEdit: allowed });
+    await pending.promise;
+    await vi.waitFor(() => expect(view.text()).toContain(allowed ? 'Edit expense' : 'Read-only detail'));
+    expect(view.get('[data-test=category-scope]').attributes('data-disabled')).toBe(String(!allowed));
+    expect(amount().disabled).toBe(!allowed);
+    expect(submit).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps an unrecognized tracker-only row read-only and reports detail failures once', async () => {
   accountsFetched.value = true;
   refunds.mockResolvedValue([]);
   const tx = row();
   const pending = Promise.withResolvers<TransactionModel | null>();
   read.mockReturnValue(pending.promise);
   const { view, amount } = setup(tx);
+  expect(view.text()).toContain('Read-only detail');
+  expect(amount().disabled).toBe(true);
+
+  const error = new Error('Synthetic transaction detail unavailable');
+  pending.reject(error);
+  await vi.waitFor(() =>
+    expect(captureException).toHaveBeenCalledExactlyOnceWith({
+      error,
+      context: { source: 'lazyCanEditProbe', transactionId: tx.id },
+    }),
+  );
   expect(read).toHaveBeenCalledExactlyOnceWith({ id: tx.id });
   expect(view.text()).toContain('Read-only detail');
   expect(amount().disabled).toBe(true);
-  pending.resolve(allowed === null ? null : { ...tx, canEdit: allowed });
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it('uses the newly available local account without reissuing or waiting for the tracker-only probe', async () => {
+  accountsFetched.value = true;
+  refunds.mockResolvedValue([]);
+  const tx = row();
+  const pending = Promise.withResolvers<TransactionModel | null>();
+  read.mockReturnValue(pending.promise);
+  const { view, amount } = setup(tx);
+  expect(view.text()).toContain('Read-only detail');
+  expect(amount().disabled).toBe(true);
+
+  accountMap.value = { [ownAccount.id]: ownAccount };
+  await vi.waitFor(() => expect(view.text()).toContain('Edit expense'));
+  expect(amount().value).toBe('123.45');
+  expect(amount().disabled).toBe(false);
+
+  // Local account access already became authoritative; completion of the earlier
+  // unknown-account probe cannot take priority over it.
+  pending.resolve({ ...tx, canEdit: false });
   await pending.promise;
-  await vi.waitFor(() => expect(view.text()).toContain(allowed ? 'Edit expense' : 'Read-only detail'));
-  expect(view.get('[data-test=category-scope]').attributes('data-disabled')).toBe(String(!allowed));
-  expect(amount().disabled).toBe(!allowed);
+  await nextTick();
+  expect(read).toHaveBeenCalledExactlyOnceWith({ id: tx.id });
+  expect(view.text()).toContain('Edit expense');
+  expect(amount().disabled).toBe(false);
   expect(submit).not.toHaveBeenCalled();
 });

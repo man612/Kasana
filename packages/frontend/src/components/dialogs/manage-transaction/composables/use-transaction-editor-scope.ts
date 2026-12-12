@@ -16,7 +16,7 @@ interface TransactionEditorScopeOptions {
   currentUser: Readonly<Ref<{ id: number } | null | undefined>>;
 }
 
-/** Resolves the edit/create account's local scope; the host still owns lazy permission and draft hydration. */
+/** Resolves the edit/create account's local permission and category scope. */
 export function useTransactionEditorScope({
   transaction,
   form,
