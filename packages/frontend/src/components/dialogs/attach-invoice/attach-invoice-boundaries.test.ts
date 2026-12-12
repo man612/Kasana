@@ -11,7 +11,7 @@ import {
   TRANSACTION_TYPES,
   type TransactionModel,
 } from '@bt/shared/types';
-import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
+import { QueryClient, VueQueryPlugin, onlineManager } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, reactive, ref } from 'vue';
@@ -175,10 +175,22 @@ const fixture = () => {
       },
     },
   });
-  return { wrapper, invalidate };
+  return { wrapper, invalidate, queryClient };
 };
 
 const file = (name: string) => new File(['private fixture, only synthetic data'], name, { type: 'application/pdf' });
+
+const press = async ({ wrapper, label }: { wrapper: ReturnType<typeof fixture>['wrapper']; label: string }) => {
+  const button = wrapper.findAll('button').find((entry) => entry.text() === label);
+  expect(button).toBeDefined();
+  await button!.trigger('click');
+};
+
+const reopen = async ({ wrapper }: { wrapper: ReturnType<typeof fixture>['wrapper'] }) => {
+  wrapper.findComponent({ name: 'ReceiptDialog' }).vm.$emit('update:open', false);
+  await wrapper.setProps({ open: false });
+  await wrapper.setProps({ open: true });
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -358,4 +370,149 @@ describe('attach invoice view and request ownership boundaries', () => {
     expect(mocks.upload).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+
+  it('does not dispatch a TanStack-paused read after closing its receipt, and accepts the next selected file', async () => {
+    const { wrapper, queryClient } = fixture();
+    const wasOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    try {
+      const former = file('paused-former.pdf');
+      const latest = file('paused-current.pdf');
+      wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', former);
+      await flushPromises();
+      const oldRead = queryClient.getMutationCache().getAll().at(-1);
+      expect(oldRead?.state).toMatchObject({ isPaused: true, status: 'pending' });
+      expect(mocks.match).not.toHaveBeenCalled();
+
+      await reopen({ wrapper });
+      const currentResult = { invoice: { ...invoice, customerName: 'Current selected file' }, candidates: [] };
+      mocks.match.mockResolvedValueOnce(currentResult);
+      wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', latest);
+      await flushPromises();
+      expect(
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .filter(({ state }) => state.isPaused),
+      ).toHaveLength(2);
+      expect(mocks.match).not.toHaveBeenCalled();
+
+      onlineManager.setOnline(true);
+      await queryClient.resumePausedMutations();
+      await flushPromises();
+      expect(mocks.match).toHaveBeenCalledExactlyOnceWith({ file: latest, transactionType: TRANSACTION_TYPES.expense });
+      expect(wrapper.text()).toContain('Current selected file');
+      expect(wrapper.text()).toContain(latest.name);
+      expect(wrapper.text()).not.toContain(former.name);
+      expect(mocks.upload).not.toHaveBeenCalled();
+      expect(mocks.edit).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      onlineManager.setOnline(true);
+      await queryClient.resumePausedMutations();
+      onlineManager.setOnline(wasOnline);
+    }
+  });
+
+  it('keeps a rejected older rematch from notifying or replacing the active editor request', async () => {
+    const { wrapper } = fixture();
+    const former = Promise.withResolvers<InvoiceMatchResult>();
+    const latest = Promise.withResolvers<InvoiceMatchResult>();
+    const oldEdit = { ...invoice, customerName: 'Obsolete counterparty' };
+    const newEdit = { ...invoice, customerName: 'Current counterparty' };
+    mocks.match.mockResolvedValue({ invoice, candidates: [] });
+    mocks.rematch.mockReturnValueOnce(former.promise).mockReturnValueOnce(latest.promise);
+    const submit = async ({ selected, corrected }: { selected: File; corrected: ExtractedInvoice }) => {
+      wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', selected);
+      await flushPromises();
+      await press({ wrapper, label: 'dialogs.attachInvoice.fixDetails' });
+      const editor = wrapper.findComponent({ name: 'DetailsForm' });
+      editor.vm.$emit('submit', corrected);
+      editor.vm.$emit('submit', corrected);
+      await flushPromises();
+      expect(editor.props('loading')).toBe(true);
+    };
+
+    try {
+      await submit({ selected: file('older-rematch.pdf'), corrected: oldEdit });
+      await reopen({ wrapper });
+      await submit({ selected: file('current-rematch.pdf'), corrected: newEdit });
+      expect(mocks.rematch.mock.calls).toEqual([[{ invoice: oldEdit }], [{ invoice: newEdit }]]);
+
+      former.reject(new Error('synthetic obsolete rematch failure'));
+      await flushPromises();
+      expect(mocks.addNotification).not.toHaveBeenCalled();
+      expect(wrapper.findComponent({ name: 'DetailsForm' }).props('loading')).toBe(true);
+
+      latest.resolve({ invoice: newEdit, candidates: [] });
+      await flushPromises();
+      expect(wrapper.text()).toContain('Current counterparty');
+      expect(wrapper.text()).not.toContain('Obsolete counterparty');
+      expect(mocks.upload).not.toHaveBeenCalled();
+      expect(mocks.edit).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it.each(['fulfilled', 'rejected'] as const)(
+    'keeps each delayed confirmed write bound to its own invoice and transaction when the former upload is %s',
+    async (outcome) => {
+      const { wrapper } = fixture();
+      const formerUpload = Promise.withResolvers<void>();
+      const currentUpload = Promise.withResolvers<void>();
+      const former = file('former-confirmed.pdf');
+      const latest = file('current-confirmed.pdf');
+      const formerInvoice = { ...invoice, invoiceNumber: 'SYN-OLD' };
+      const latestInvoice = { ...invoice, invoiceNumber: 'SYN-NEW' };
+      const eligibleCandidate = (id: RecordId) => {
+        const match = candidate({ id, score: 80, gap: 0 });
+        match.transaction.externalReference = null;
+        return match;
+      };
+      mocks.match
+        .mockResolvedValueOnce({ invoice: formerInvoice, candidates: [eligibleCandidate(firstId)] })
+        .mockResolvedValueOnce({ invoice: latestInvoice, candidates: [eligibleCandidate(secondId)] });
+      mocks.upload.mockReturnValueOnce(formerUpload.promise).mockReturnValueOnce(currentUpload.promise);
+      const confirm = async ({ selected }: { selected: File }) => {
+        wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', selected);
+        await flushPromises();
+        await press({ wrapper, label: 'dialogs.attachInvoice.link' });
+        const confirmation = wrapper.findComponent({ name: 'ConfirmationDialog' });
+        expect(confirmation.props('open')).toBe(true);
+        confirmation.vm.$emit('confirm');
+        confirmation.vm.$emit('confirm');
+        await flushPromises();
+      };
+
+      try {
+        await confirm({ selected: former });
+        expect(mocks.upload).toHaveBeenCalledExactlyOnceWith({ transactionId: firstId, file: former });
+        expect(mocks.edit).not.toHaveBeenCalled();
+        await reopen({ wrapper });
+        await confirm({ selected: latest });
+        expect(mocks.upload.mock.calls).toEqual([
+          [{ transactionId: firstId, file: former }],
+          [{ transactionId: secondId, file: latest }],
+        ]);
+        expect(mocks.edit).not.toHaveBeenCalled();
+
+        if (outcome === 'fulfilled') formerUpload.resolve();
+        else formerUpload.reject(new Error('synthetic former transport failure'));
+        await flushPromises();
+        expect(wrapper.text()).toContain('dialogs.attachInvoice.attaching');
+        expect(wrapper.emitted('update:open')).toEqual([[false]]); // Only the explicit dismissal.
+        const oldEdits = outcome === 'fulfilled' ? [[{ txId: firstId, externalReference: 'SYN-OLD' }]] : [];
+        expect(mocks.edit.mock.calls).toEqual(oldEdits);
+
+        currentUpload.resolve();
+        await flushPromises();
+        expect(mocks.upload).toHaveBeenCalledTimes(2);
+        expect(mocks.edit.mock.calls).toEqual([...oldEdits, [{ txId: secondId, externalReference: 'SYN-NEW' }]]);
+        expect(wrapper.emitted('update:open')).toEqual([[false], [false]]);
+      } finally {
+        wrapper.unmount();
+      }
+    },
+  );
 });
