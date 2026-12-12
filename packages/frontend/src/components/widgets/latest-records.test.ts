@@ -90,7 +90,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setup({ includeScheduled = true } = {}) {
+function setup({ includeScheduled = true, attachToDocument = false } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
   const config = ref<DashboardWidgetConfig>({
@@ -99,12 +99,14 @@ function setup({ includeScheduled = true } = {}) {
     config: { includeScheduled, includePlanned: true },
   });
   const empty = vi.fn();
+  const save = vi.fn();
   const view = mount(LatestRecords, {
+    attachTo: attachToDocument ? document.body : undefined,
     global: {
       provide: {
         'dashboard-widget-config': config,
         'dashboard-widget-empty-change': empty,
-        'dashboard-save-widget-config': vi.fn(),
+        'dashboard-save-widget-config': save,
       },
       plugins: [
         createPinia(),
@@ -156,7 +158,7 @@ function setup({ includeScheduled = true } = {}) {
   });
   disposers.push(() => view.unmount());
   const summary = () => view.get('[data-testid="latest-transactions-compact-summary"]');
-  return { view, config, empty, summary };
+  return { view, config, empty, save, summary };
 }
 
 it('keeps scheduled boundary and order, exact pay intent, and only past records in the list', async () => {
@@ -211,6 +213,57 @@ it('keeps scheduled boundary and order, exact pay intent, and only past records 
   expect(toValue(scheduledOptions.enabled)).toBe(false);
   expect(view.findAll('button').some((button) => button.text() === 'Pay')).toBe(false);
   expect(list.attributes('data-max')).toBe('20');
+});
+
+it('retains native focus, exact due/readout fallbacks and the latest period when a keyed scheduled row is refreshed', async () => {
+  const explicit = {
+    ...periodRow('Explicit currency', 8, SUBSCRIPTION_PERIOD_STATUSES.overdue),
+    expectedAmount: 0,
+    expectedCurrencyCode: 'EUR',
+  };
+  const fallback = { ...periodRow('Base currency', 10), expectedAmount: 79.25, expectedCurrencyCode: null };
+  const missing = { ...periodRow('No expected amount', 11), expectedAmount: null, expectedCurrencyCode: null };
+  subscriptions.value = [missing, fallback, explicit];
+  transactions.value = [];
+  const { view, save } = setup({ attachToDocument: true });
+  const payments = () => view.findAll<HTMLButtonElement>('button').filter((button) => button.text() === 'Pay');
+  const labelFor = (element: HTMLButtonElement) => element.parentElement!.parentElement!.querySelector('p + p')!;
+  const amountFor = (element: HTMLButtonElement) => element.parentElement!.querySelector('span')!.textContent!.trim();
+  const [first, second, third] = payments();
+  expect(labelFor(first!.element).textContent).toMatch(/Overdue.*8 Nov/);
+  expect(labelFor(second!.element).textContent).toMatch(/Scheduled.*10 Nov/);
+  expect(labelFor(third!.element).textContent).toMatch(/Scheduled.*11 Nov/);
+  expect(amountFor(first!.element)).toBe('EUR-0');
+  expect(amountFor(second!.element)).toBe('base-79.25');
+  expect(amountFor(third!.element)).toBe('');
+  expect(pay).not.toHaveBeenCalled();
+  const selected = second!.element;
+  selected.focus();
+  expect(document.activeElement).toBe(selected);
+
+  const refreshed = {
+    ...fallback,
+    accountId: null,
+    currentPeriod: { ...fallback.currentPeriod!, id: id('refreshed-period'), dueDate: '2026-11-12' },
+  };
+  subscriptions.value = [explicit, refreshed, missing];
+  await nextTick();
+  expect(payments().map(({ element }) => element)).toEqual([first!.element, third!.element, selected]);
+  expect(labelFor(selected).textContent).toMatch(/Scheduled.*12 Nov/);
+  expect(document.activeElement).toBe(selected);
+  expect(pay).not.toHaveBeenCalled();
+  selected.click();
+  expect(pay).toHaveBeenCalledExactlyOnceWith({
+    subscription: {
+      id: refreshed.id,
+      name: refreshed.name,
+      expectedAmount: 79.25,
+      expectedCurrencyCode: null,
+      accountId: null,
+    },
+    periodId: id('refreshed-period'),
+  });
+  expect(save).not.toHaveBeenCalled();
 });
 
 it('retains compact cash-flow math and falls back to record counts for incomparable currency', async () => {
