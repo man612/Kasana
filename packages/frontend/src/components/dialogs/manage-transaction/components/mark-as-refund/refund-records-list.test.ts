@@ -1,4 +1,4 @@
-import { loadRefundRecommendations, loadTransactions } from '@/api/transactions';
+import { loadRefundRecommendations, loadTransactions, loadTransferRecommendations } from '@/api/transactions';
 import { TRANSACTION_TYPES, type RecordId, type TransactionModel } from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { buildSystemExpenseTransaction } from '@tests/mocks';
@@ -7,6 +7,7 @@ import { endOfDay, startOfDay } from 'date-fns';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 
+import TransferRecordsList from '../transfer-records-list.vue';
 import RefundRecordsList from './refund-records-list.vue';
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/api/transactions', () => ({
   loadRefundRecommendations: vi.fn(),
+  loadTransferRecommendations: vi.fn(),
   loadTransactions: vi.fn(),
 }));
 vi.mock('@/components/common/responsive-dialog.vue', () => ({
@@ -65,14 +67,14 @@ vi.mock('@/composable/virtualized-infinite-scroll', async () => {
     items: { value: TransactionModel[] };
     scrollMargin: { value: number };
     estimateSize: () => number;
-    getItemKey: (index: number) => string | number;
+    getItemKey?: (index: number) => string | number;
   };
   return {
     useVirtualizedInfiniteScroll: ({ items, estimateSize, getItemKey, scrollMargin }: Params) => {
       const virtualRows = computed(() => {
         const values = items.value.map((_, index) => ({
           index,
-          key: getItemKey(index),
+          key: getItemKey?.(index) ?? index,
           start: index * estimateSize() + scrollMargin.value,
         }));
         mocks.virtualContract(values, estimateSize());
@@ -276,4 +278,73 @@ it('preserves the filter-specific empty hint and resets the original applied dat
   expect(wrapper.text()).not.toContain(key + 'resetFiltersButton');
   expect(loadTransactions).toHaveBeenCalledTimes(2);
   expect(mocks.selection).not.toHaveBeenCalled();
+});
+
+it('isolates transfer draft filters from its request until apply, preserves raw numeric text and resets from cache', async () => {
+  vi.mocked(loadTransactions).mockResolvedValue([recommended, fetched]);
+  vi.mocked(loadTransferRecommendations).mockResolvedValue([recommended]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = mount(TransferRecordsList, {
+    props: {
+      transactionType: TRANSACTION_TYPES.expense,
+      originTransactionId: originId,
+      originAccountId: id(9),
+    },
+    global: {
+      plugins: [
+        [VueQueryPlugin, { queryClient: client }],
+        createI18n({ legacy: false, locale: 'en', messages: {}, missingWarn: false, fallbackWarn: false }),
+      ],
+    },
+  });
+  disposers.push(() => {
+    wrapper.unmount();
+    client.clear();
+  });
+
+  const key = 'dialogs.manageTransaction.transferRecordsList.';
+  const transferParams = {
+    limit: 15,
+    offset: 0,
+    transactionType: TRANSACTION_TYPES.expense,
+    excludeTransfer: true,
+    excludeRefunds: true,
+    excludeAccountIds: [id(9)],
+  };
+  const button = (suffix: string) => {
+    const node = wrapper.findAll('button').find((candidate) => candidate.text() === key + suffix);
+    if (!node) throw new Error(`Missing transfer filter action ${suffix}`);
+    return node;
+  };
+  const open = () => wrapper.get('svg.lucide-list-filter').trigger('click');
+  await vi.waitFor(() => expect(wrapper.text()).toContain(key + 'recommendedLabel'));
+  expect(loadTransactions).toHaveBeenCalledExactlyOnceWith(transferParams);
+  expect(loadTransferRecommendations).toHaveBeenCalledExactlyOnceWith({ transactionId: originId });
+
+  await open();
+  const date = new Date(2026, 11, 18, 12);
+  wrapper.getComponent({ name: 'SyntheticRefundDateField' }).vm.$emit('update:modelValue', date);
+  await wrapper.get(`input[placeholder="${key}amountFromPlaceholder"]`).setValue('0012.50');
+  await wrapper.get(`input[placeholder="${key}amountToPlaceholder"]`).setValue('250.00');
+  expect(loadTransactions).toHaveBeenCalledTimes(1);
+  await button('applyButton').trigger('click');
+  await vi.waitFor(() =>
+    expect(loadTransactions).toHaveBeenLastCalledWith({
+      ...transferParams,
+      from: date.toISOString(),
+      amountGte: '0012.50',
+      amountLte: '250.00',
+    }),
+  );
+  expect(wrapper.text()).not.toContain(key + 'recommendedLabel');
+  expect(loadTransactions).toHaveBeenCalledTimes(2);
+  expect(loadTransferRecommendations).toHaveBeenCalledTimes(1);
+  expect(loadRefundRecommendations).not.toHaveBeenCalled();
+
+  await open();
+  expect(wrapper.findAll('button').some((candidate) => candidate.text() === key + 'applyButton')).toBe(false);
+  await button('resetButton').trigger('click');
+  await vi.waitFor(() => expect(wrapper.text()).toContain(key + 'recommendedLabel'));
+  expect(loadTransactions).toHaveBeenCalledTimes(2);
+  expect(wrapper.emitted('select')).toBeUndefined();
 });
