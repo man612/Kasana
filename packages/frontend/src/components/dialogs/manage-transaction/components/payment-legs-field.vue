@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import CurrencyChip from '@/components/common/currency-chip.vue';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
 import FieldLabel from '@/components/fields/components/field-label.vue';
-import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { formatUIAmount } from '@/js/helpers';
 import { useAccountsStore } from '@/stores/accounts';
 import { type AccountModel, MAX_PAYMENT_LEGS, type TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
-import { InfoIcon, Link2OffIcon, LinkIcon, LockIcon, PlusIcon, XIcon } from '@lucide/vue';
+import { LinkIcon, LockIcon, PlusIcon, XIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -27,6 +25,7 @@ import {
 import FormRow from './form-row.vue';
 import LinkPaymentTransactionsDialog from './link-payment-transactions-dialog.vue';
 import PaymentLegRow from './payment-leg-row.vue';
+import PaymentLegAuxiliaryRow from './payment-leg-auxiliary-row.vue';
 
 const props = defineProps<{
   label?: string;
@@ -335,141 +334,28 @@ defineExpose({
         <TransitionGroup name="lajur-flow-row" tag="div">
           <div v-for="(leg, index) in legs" :key="rowKeys[index]" class="lajur-flow-row">
             <div>
-              <div class="pb-2">
-                <PaymentLegRow
-                  :account="leg.account"
-                  :accounts="leg.isLinked ? (leg.account ? [leg.account] : []) : legOptions({ leg })"
-                  :account-placeholder="legAccountPlaceholder({ leg })"
-                  :amount="leg.amount"
-                  :currency-code="leg.currencyCode ?? currencyCode"
-                  :locked="leg.isLinked"
-                  :disabled="disabled"
-                  :require-account-before-amount="!leg.isLinked"
-                  :error-message="legError({ leg })"
-                  @update:account="setLegAccount({ index, value: $event })"
-                  @update:amount="setLegAmount({ index, value: $event })"
-                >
-                  <template v-if="leg.isLinked" #account-addon>
-                    <ResponsiveTooltip interaction="click" content-class-name="max-w-72">
-                      <template #content>
-                        <p class="mb-1 font-medium">
-                          {{ $t('dialogs.manageTransaction.form.paymentLegs.linkedChangesTitle') }}
-                        </p>
-                        <p>
-                          {{ $t('dialogs.manageTransaction.form.paymentLegs.linkedChangesTakes') }}
-                        </p>
-                        <p>
-                          {{ $t('dialogs.manageTransaction.form.paymentLegs.linkedChangesKeeps') }}
-                        </p>
-                        <p>
-                          {{ $t('dialogs.manageTransaction.form.paymentLegs.linkedChangesUnlink') }}
-                        </p>
-                      </template>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        class="text-primary-text hover:text-primary-text mr-1 size-6 shrink-0"
-                        :aria-label="$t('dialogs.manageTransaction.form.paymentLegs.linkedChangesTitle')"
-                      >
-                        <LinkIcon class="size-3.5" />
-                      </Button>
-                    </ResponsiveTooltip>
-                  </template>
-
-                  <template v-if="legRateInfos[index]" #converted>
-                    <span class="text-muted-foreground" aria-hidden="true">≈</span>
-                    <FormattedAmountField
-                      class="min-w-0 flex-1"
-                      :model-value="leg.paymentAmount ?? null"
-                      embedded
-                      :aria-label="
-                        $t('dialogs.manageTransaction.form.paymentLegs.convertedAmountLabel', {
-                          currency: currencyCode,
-                        })
-                      "
-                      :disabled="disabled"
-                      @update:model-value="
-                        updateLeg({
-                          index,
-                          patch: {
-                            paymentAmount: toAmount({ value: $event }),
-                            isPaymentAmountEdited: true,
-                          },
-                        })
-                      "
-                    />
-                    <CurrencyChip v-if="currencyCode" class="hidden @sm:inline" :code="currencyCode" />
-                    <ResponsiveTooltip interaction="click" content-class-name="max-w-72">
-                      <template #content>
-                        <div class="grid gap-2">
-                          <div v-if="legRateInfos[index]!.conversion">
-                            <p class="font-medium">
-                              {{ $t('dialogs.manageTransaction.form.paymentLegs.rateFromAmounts') }}
-                            </p>
-                            <p class="tabular-nums">
-                              {{ legRateInfos[index]!.conversion!.text }}
-                            </p>
-                            <p class="tabular-nums">
-                              {{ legRateInfos[index]!.conversion!.rate }}
-                            </p>
-                          </div>
-                          <div v-if="legRateInfos[index]!.market">
-                            <p class="font-medium">
-                              {{ $t('dialogs.manageTransaction.form.paymentLegs.marketRate') }}
-                            </p>
-                            <p class="tabular-nums">
-                              {{ legRateInfos[index]!.market }}
-                            </p>
-                          </div>
-                          <p v-if="!leg.isPaymentAmountEdited" class="text-muted-foreground">
-                            {{
-                              $t('dialogs.manageTransaction.form.paymentLegs.convertedHint', { currency: currencyCode })
-                            }}
-                          </p>
-                        </div>
-                      </template>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        class="text-muted-foreground size-6 shrink-0"
-                        :aria-label="$t('dialogs.manageTransaction.form.paymentLegs.rateInfo')"
-                      >
-                        <InfoIcon class="size-3.5" />
-                      </Button>
-                    </ResponsiveTooltip>
-                  </template>
-
-                  <template #actions>
-                    <DesktopOnlyTooltip :content="legRemoveLabel({ leg })">
-                      <Button
-                        type="button"
-                        variant="soft-destructive"
-                        size="icon-sm"
-                        class="size-6"
-                        :disabled="disabled"
-                        :aria-label="legRemoveLabel({ leg })"
-                        @click="requestRemove({ type: 'leg', index })"
-                      >
-                        <Link2OffIcon v-if="leg.isLinked" class="size-3.5" />
-                        <XIcon v-else class="size-3.5" />
-                      </Button>
-                    </DesktopOnlyTooltip>
-                  </template>
-                </PaymentLegRow>
-
-                <p
-                  v-if="legRateInfos[index] && !legRateInfos[index]!.hasMarketRate && !leg.isPaymentAmountEdited"
-                  class="text-muted-foreground mt-1 px-1 text-right text-xs"
-                >
-                  {{
-                    $t('dialogs.manageTransaction.form.paymentLegs.noMarketRate', {
-                      currency: leg.currencyCode,
-                    })
-                  }}
-                </p>
-              </div>
+              <PaymentLegAuxiliaryRow
+                :leg="leg"
+                :accounts="leg.isLinked ? (leg.account ? [leg.account] : []) : legOptions({ leg })"
+                :account-placeholder="legAccountPlaceholder({ leg })"
+                :remove-label="legRemoveLabel({ leg })"
+                :currency-code="currencyCode"
+                :error-message="legError({ leg })"
+                :disabled="disabled"
+                :rate-info="legRateInfos[index]"
+                @update:account="setLegAccount({ index, value: $event })"
+                @update:amount="setLegAmount({ index, value: $event })"
+                @update:payment-amount="
+                  updateLeg({
+                    index,
+                    patch: {
+                      paymentAmount: toAmount({ value: $event }),
+                      isPaymentAmountEdited: true,
+                    },
+                  })
+                "
+                @remove="requestRemove({ type: 'leg', index })"
+              />
             </div>
           </div>
         </TransitionGroup>
