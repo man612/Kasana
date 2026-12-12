@@ -34,7 +34,6 @@ import {
   parseCompareMode,
   type PaceTone,
   computeSpendingPace,
-  formatPacePercent,
   parseSpikePercent,
   spikeContributorsCount,
   spikeDays,
@@ -42,6 +41,7 @@ import {
   upcomingPlannedExpenses,
 } from './helpers';
 import SpendingPacePlot from './spending-pace-plot.vue';
+import SpendingPaceReadout from './spending-pace-readout.vue';
 import SpendingPaceSettingsPopover from './spending-pace-settings-popover.vue';
 
 defineOptions({ name: 'spending-pace-widget' });
@@ -207,28 +207,6 @@ const compareTabs = computed<{ value: CompareMode; label: string }[]>(() => [
   { value: 'avg', label: t('dashboard.widgets.spendingPace.tabs.average') },
 ]);
 
-const stats = computed(() => {
-  const value = comparison.value;
-  if (!value) return [];
-  return [
-    {
-      key: 'byToday',
-      label: t('dashboard.widgets.spendingPace.stats.byToday', { name: comparisonName.value }),
-      value: formatWholeBaseCurrency(value.byToday),
-    },
-    {
-      key: 'total',
-      label: t('dashboard.widgets.spendingPace.stats.total', { name: comparisonName.value }),
-      value: formatWholeBaseCurrency(value.total),
-    },
-    {
-      key: 'daysLeft',
-      label: t('dashboard.widgets.spendingPace.stats.daysLeft'),
-      value: String(payMonth.value.daysLeft),
-    },
-  ];
-});
-
 const footHint = computed(() => {
   if (includePlanned.value && plannedError.value) return t('dashboard.widgets.spendingPace.hints.plannedFailed');
   if (!hasHistory.value) return t('dashboard.widgets.spendingPace.hints.noHistory');
@@ -328,39 +306,17 @@ const isEmpty = computed(() => !hasHistory.value && pace.value.spent === 0);
     </template>
 
     <div v-else class="flex min-h-0 flex-1 flex-col gap-3">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p class="text-muted-foreground text-xs">
-            {{ $t('dashboard.widgets.spendingPace.spentIn', { month: formatLocal(payMonth.start, 'LLL') }) }}
-          </p>
-          <p class="text-2xl font-bold tracking-tight tabular-nums">{{ formatBaseCurrency(pace.spent) }}</p>
-          <div v-if="comparison" class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <i18n-t v-if="hasForecast" keypath="dashboard.widgets.spendingPace.onTrackFor" tag="span">
-              <template #amount>
-                <b class="font-semibold tabular-nums">~{{ formatWholeBaseCurrency(comparison.forecast) }}</b>
-              </template>
-            </i18n-t>
-            <span
-              v-if="comparison.diffPercent !== null"
-              :class="cn('rounded-full px-2 py-px text-[11px] font-bold whitespace-nowrap', tone.pill)"
-            >
-              {{
-                $t('dashboard.widgets.spendingPace.vsComparison', {
-                  percent: formatPacePercent({ percent: comparison.diffPercent }),
-                  name: comparisonName,
-                })
-              }}
-            </span>
-          </div>
-        </div>
-
-        <dl v-if="stats.length" class="hidden gap-4.5 @lg:flex">
-          <div v-for="stat in stats" :key="stat.key" class="flex flex-col items-end">
-            <dt class="text-muted-foreground text-[11px]">{{ stat.label }}</dt>
-            <dd class="text-[15px] font-bold tabular-nums">{{ stat.value }}</dd>
-          </div>
-        </dl>
-      </div>
+      <SpendingPaceReadout
+        :month-label="formatLocal(payMonth.start, 'LLL')"
+        :spent="pace.spent"
+        :comparison="comparison"
+        :comparison-name="comparisonName"
+        :comparison-pill-class="tone.pill"
+        :has-forecast="hasForecast"
+        :days-left="payMonth.daysLeft"
+        :format-base-currency="formatBaseCurrency"
+        :format-whole-base-currency="formatWholeBaseCurrency"
+      />
 
       <SpendingPacePlot
         v-model:hover-index="hoverIndex"
