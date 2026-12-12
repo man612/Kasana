@@ -1,4 +1,3 @@
-import SelectField from '@/components/fields/select-field.vue';
 import analyticsMessages from '@/i18n/locales/chunks/en/pages/analytics.json';
 import { CUSTOM_INDICATOR_ID } from '@/pages/analytics/utils/market-indicators';
 import { makePortfolioIndicatorId } from '@bt/shared/types';
@@ -164,7 +163,7 @@ describe('investment calculator range settings', () => {
   it('retains disabled history, precise portfolio and custom return intent ordering', async () => {
     const f = render();
     try {
-      const select = f.getComponent(SelectField);
+      const select = f.getComponent({ name: 'SelectField' });
       const waiting = makePortfolioIndicatorId({ portfolioId: 'waiting' });
       const available = makePortfolioIndicatorId({ portfolioId: 'qualified' });
       expect(select.props()).toEqual(
