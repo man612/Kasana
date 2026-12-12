@@ -8,67 +8,7 @@
           class="text-2xl font-semibold tracking-tight @md/accounts-page:text-3xl"
         />
 
-        <!-- Wide: both buttons inline. Narrow: collapse into a kebab menu so the actions
-             never wrap onto their own row. Popover-with-dialog-trigger mirrors the sidebar. -->
-        <div v-if="accounts?.length || vehicles?.length" class="hidden flex-wrap gap-2 @[35rem]/accounts-page:flex">
-          <AccountsSortMenu trigger-variant="labeled" />
-
-          <CreateVehicleDialog>
-            <UiButton variant="outline">{{ $t('accounts.createVehicle') }}</UiButton>
-          </CreateVehicleDialog>
-
-          <CreateAccountDialog>
-            <UiButton>{{ $t('accounts.createAccount') }}</UiButton>
-          </CreateAccountDialog>
-        </div>
-
-        <div v-if="accounts?.length || vehicles?.length" class="flex items-center gap-2 @[35rem]/accounts-page:hidden">
-          <AccountsSortMenu trigger-variant="icon" />
-
-          <Popover.Popover v-model:open="isActionsMenuOpen">
-            <Popover.PopoverTrigger as-child>
-              <UiButton
-                variant="outline"
-                size="icon"
-                :aria-label="$t('accounts.actionsMenu')"
-                :aria-expanded="isActionsMenuOpen"
-              >
-                <PlusIcon
-                  :class="[
-                    'size-4 transition-transform duration-200 motion-reduce:transition-none',
-                    isActionsMenuOpen && 'rotate-45',
-                  ]"
-                />
-              </UiButton>
-            </Popover.PopoverTrigger>
-            <Popover.PopoverContent
-              dim-backdrop
-              align="end"
-              :aria-label="$t('accounts.actionsMenu')"
-              class="w-60 space-y-1 rounded-xl p-2"
-            >
-              <p class="text-muted-foreground px-3 py-1 text-xs font-medium">{{ $t('accounts.actionsMenu') }}</p>
-              <UiButton
-                variant="ghost"
-                class="min-h-11 w-full justify-start gap-3"
-                @click="openMobileCreateAction('account')"
-              >
-                <PlusIcon class="size-5" />
-                {{ $t('accounts.createAccount') }}
-              </UiButton>
-              <UiButton
-                variant="ghost"
-                class="min-h-11 w-full justify-start gap-3"
-                @click="openMobileCreateAction('vehicle')"
-              >
-                <CarIcon class="size-5" />
-                {{ $t('accounts.createVehicle') }}
-              </UiButton>
-            </Popover.PopoverContent>
-          </Popover.Popover>
-          <CreateVehicleDialog v-model:open="isMobileCreateVehicleOpen" />
-          <CreateAccountDialog v-model:open="isMobileCreateAccountOpen" />
-        </div>
+        <AccountsInventoryActions :has-inventory="!!accounts?.length || !!vehicles?.length" />
       </div>
 
       <LayoutCollapse :open="!!accounts?.length && (hasRestoredAccounts || isAccountsRefreshing || isAccountsError)">
@@ -257,11 +197,9 @@ import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import PageWrapper from '@/components/common/page-wrapper.vue';
 import CreateAccountDialog from '@/components/dialogs/create-account-dialog.vue';
-import CreateVehicleDialog from '@/components/dialogs/create-vehicle-dialog.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Card } from '@/components/lib/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/lib/ui/collapsible';
-import * as Popover from '@/components/lib/ui/popover';
 import GroupTotal from '@/components/sidebar/accounts-view/group-total.vue';
 import { collectGroupAccounts } from '@/common/utils/account-group-totals';
 import { useAccountGroupsQuery } from '@/composable/data-queries/account-groups';
@@ -269,9 +207,9 @@ import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { useProjectedBalance } from '@/composable/use-projected-balance';
 import { useAccountsStore } from '@/stores/accounts';
 import { useQuery } from '@tanstack/vue-query';
-import { CarIcon, ChevronDownIcon, LandmarkIcon, PlusIcon } from '@lucide/vue';
+import { ChevronDownIcon, LandmarkIcon, PlusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, nextTick, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { computeAccountsOverview } from './accounts-overview-totals';
@@ -279,24 +217,12 @@ import AccountGroupRow from './components/account-group-row.vue';
 import AccountListRow from './components/account-list-row.vue';
 import AccountsOverviewCard from './components/accounts-overview-card.vue';
 import AccountsSection from './components/accounts-section.vue';
-import AccountsSortMenu from './components/accounts-sort-menu.vue';
+import AccountsInventoryActions from './components/accounts-inventory-actions.vue';
 import BankConnectionRow from './components/bank-connection-row.vue';
 import { useAccountInventorySections } from './use-account-inventory-sections';
 import { useAccountsSort } from './use-accounts-sort';
 
 const { t } = useI18n();
-
-const isActionsMenuOpen = ref(false);
-const isMobileCreateAccountOpen = ref(false);
-const isMobileCreateVehicleOpen = ref(false);
-const openMobileCreateAction = async (kind: 'account' | 'vehicle') => {
-  isActionsMenuOpen.value = false;
-  // Dismiss and unmount the popover before opening the independent form.
-  // Otherwise Reka's focus restoration closes the nested dialog.
-  await nextTick();
-  if (kind === 'account') isMobileCreateAccountOpen.value = true;
-  else isMobileCreateVehicleOpen.value = true;
-};
 
 const { sortConnectionRows, sortLeafAccounts, sortVehicles, sortManual } = useAccountsSort();
 
