@@ -40,6 +40,12 @@ vi.mock('@/composable', () => ({
     getCurrencySymbol: () => 'Rp',
   }),
 }));
+vi.mock('@/composable/formatters', () => ({
+  useFormatCurrency: () => ({
+    formatBaseCurrency: (value: number) => `IDR ${value.toFixed(2)}`,
+    formatCompactBaseCurrency: ({ amount }: { amount: number }) => `compact IDR ${amount.toFixed(2)}`,
+  }),
+}));
 vi.mock('@/composable/use-date-locale', async () => {
   const { format: formatDate } = await import('date-fns');
   const { ref } = await import('vue');
@@ -97,7 +103,7 @@ afterEach(() => {
   localStorage.removeItem(balancePreferenceKey);
 });
 
-async function render() {
+async function render({ richSummary = false }: { richSummary?: boolean } = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/', component: { template: '<div />' } }],
@@ -128,7 +134,7 @@ async function render() {
         BalanceTrendSettingsPopover: true,
         BalanceTrendHeadline: true,
         SpikeTransactionsPanel: true,
-        FitAmount: true,
+        FitAmount: !richSummary,
         DesktopOnlyTooltip: { template: '<span><slot /></span>' },
       },
     },
@@ -291,6 +297,61 @@ describe('balance trend alternate table and shared inspection', () => {
       f.dispose();
       if (previousMatrix) Object.defineProperty(SVGElement.prototype, 'getScreenCTM', previousMatrix);
       else Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
+    }
+  });
+});
+
+describe('balance trend details period summary', () => {
+  it('keeps actual combined/loan/portfolio labels and signed full-range amounts independent of chart pan and plan preview', async () => {
+    const syntheticBalances = history.map((point, index) => {
+      const atEnd = index === history.length - 1;
+      return {
+        ...point,
+        accountsBalance: atEnd ? 1100 : 1000,
+        portfoliosBalance: atEnd ? 240 : 200,
+        loansBalance: atEnd ? -250 : -300,
+        totalBalance: atEnd ? 1090 : 900,
+      };
+    });
+    api.history.mockResolvedValue(syntheticBalances);
+    const f = await render({ richSummary: true });
+    try {
+      await f.open();
+      await vi.waitFor(() => expect(f.summary().text()).toContain('IDR 1015.00'));
+      const detail = f.wrapper.get('[data-testid="balance-trend-summary"]');
+      const amounts = () =>
+        [...detail.element.querySelectorAll('dd > span')].map((amount) => amount.lastChild?.textContent?.trim());
+      expect([...detail.element.querySelectorAll('dt')].map((node) => node.textContent)).toEqual([
+        'Period start',
+        'Change during period',
+      ]);
+      expect(detail.text()).toContain('Account balances, assets, and liabilities');
+      expect(amounts()).toEqual(['IDR 900.00', '+IDR 190.00']);
+      expect(f.summary().text()).toContain('2 planned entries through Jun 22');
+      const historyCalls = api.history.mock.calls.length;
+      const plansCalls = api.plans.mock.calls.length;
+      await vi.waitFor(() => expect(f.chart().findAll('.projection-dot')).toHaveLength(2));
+      await f.chart().trigger('keydown', { key: 'ArrowLeft' });
+      await vi.waitFor(() => expect(f.chart().findAll('.projection-dot')).toHaveLength(0));
+      expect(amounts()).toEqual(['IDR 900.00', '+IDR 190.00']);
+      expect(f.summary().text()).toContain('IDR 1015.00');
+
+      await f.choose('loans');
+      expect(detail.text()).toContain('Amount still owed. A decrease means less debt remains.');
+      expect(amounts()).toEqual(['IDR 300.00', 'IDR -50.00']);
+      expect(f.summary().exists()).toBe(false);
+      expect(localStorage.getItem(balancePreferenceKey)).toBe('loans');
+
+      await f.choose('portfolios');
+      expect(detail.text()).toContain('Value of investments and cash in portfolios.');
+      expect(amounts()).toEqual(['IDR 200.00', '+IDR 40.00']);
+      expect(f.summary().exists()).toBe(false);
+      expect(localStorage.getItem(balancePreferenceKey)).toBe('portfolios');
+      expect(api.history).toHaveBeenCalledTimes(historyCalls);
+      expect(api.plans).toHaveBeenCalledTimes(plansCalls);
+      expect(api.save).not.toHaveBeenCalled();
+    } finally {
+      f.dispose();
     }
   });
 });
