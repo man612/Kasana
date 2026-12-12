@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
+import type { SubscriptionListItem } from '@/api/subscriptions';
 import commonEn from '@/i18n/locales/chunks/en/common.json';
 import recordsEn from '@/i18n/locales/chunks/en/pages/transactions.json';
-import { formatUIAmount } from '@/js/helpers';
-import { ACCOUNT_TYPES, type RecordId, type TransactionModel } from '@bt/shared/types';
+import { formatUIAmount, toLocalCurrencyNumber } from '@/js/helpers';
+import {
+  ACCOUNT_TYPES,
+  type RecordId,
+  SUBSCRIPTION_FREQUENCIES,
+  SUBSCRIPTION_TYPES,
+  TRANSACTION_TYPES,
+  type TransactionModel,
+} from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { buildSystemExpenseTransaction, buildSystemIncomeTransaction } from '@tests/mocks';
 import { flushPromises, mount } from '@vue/test-utils';
-import { nextTick, ref, shallowRef } from 'vue';
+import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { createI18n } from 'vue-i18n';
 
 import UpcomingSection from './upcoming-section.vue';
@@ -15,10 +23,12 @@ const spies = vi.hoisted(() => ({
   editApi: vi.fn(),
   deleteCommit: vi.fn(),
   retry: vi.fn(),
+  markPaid: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }));
 const plans = shallowRef<TransactionModel[]>([]);
+const subscriptions = shallowRef<SubscriptionListItem[]>([]);
 const plansError = ref(false);
 const no = ref(false);
 const categoryId = 'synthetic-category' as RecordId;
@@ -38,7 +48,7 @@ vi.mock('@/composable/data-queries/planned-transactions', () => ({
   }),
 }));
 vi.mock('@/composable/data-queries/subscriptions', () => ({
-  useSubscriptionsList: () => ({ data: ref([]), isLoading: no }),
+  useSubscriptionsList: () => ({ data: subscriptions, isLoading: no }),
 }));
 vi.mock('@/components/dialogs/manage-transaction/composables/use-delete-transaction', () => ({
   useDeleteTransaction: () => ({ mutate: spies.deleteCommit, isPending: no }),
@@ -86,6 +96,7 @@ it('preserves pending plan rows, controlled native intents, and controller-owned
     isPlanned: true,
   });
 
+  subscriptions.value = [];
   plans.value = [incomingUse, outgoingUse, accountWithoutConfirm];
   const pending = Promise.withResolvers<void>();
   spies.editApi.mockReturnValue(pending.promise);
@@ -171,6 +182,149 @@ it('preserves pending plan rows, controlled native intents, and controller-owned
     expect(spies.deleteCommit).not.toHaveBeenCalled();
   } finally {
     pending.resolve();
+    view.unmount();
+    queryClient.clear();
+    vi.useRealTimers();
+  }
+});
+
+function subscription({
+  name,
+  due,
+  key,
+  details = {},
+}: {
+  name: string;
+  due: string | null;
+  key: string;
+  details?: Partial<SubscriptionListItem>;
+}): SubscriptionListItem {
+  return {
+    id: id(key),
+    userId: 1,
+    name,
+    type: SUBSCRIPTION_TYPES.bill,
+    transactionType: TRANSACTION_TYPES.expense,
+    expectedAmount: null,
+    expectedCurrencyCode: null,
+    frequency: SUBSCRIPTION_FREQUENCIES.monthly,
+    startDate: '2026-10-01',
+    endDate: null,
+    accountId: null,
+    categoryId: null,
+    payeeId: null,
+    matchingRules: { rules: [] },
+    isActive: true,
+    notes: null,
+    dueDate: due,
+    anchorDay: null,
+    maxOccurrences: null,
+    completedAt: null,
+    showInWidget: true,
+    autoRecord: false,
+    remindBefore: [],
+    notifyEmail: false,
+    logoSource: 'manual',
+    logoDomain: null,
+    logoIcon: null,
+    logoImageId: null,
+    createdAt: new Date('2026-10-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-10-01T00:00:00.000Z'),
+    logoInitials: 'AB',
+    logoColor: '#7355be',
+    linkedTransactionsCount: 0,
+    currentPeriod: due ? { id: `synthetic-period-${key}`, dueDate: due, status: 'upcoming' } : null,
+    nextDueDate: due,
+    paidPeriodsCount: 0,
+    ...details,
+  };
+}
+
+it('preserves due buckets and tie order, optional amount and the current period of the one mark-paid dialog', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-16T05:00:00.000Z'));
+  plans.value = [];
+  plansError.value = false;
+  const tiedZ = subscription({
+    key: 'same-z',
+    name: 'Same date Z',
+    due: '2026-10-18',
+    details: { expectedAmount: 0, expectedCurrencyCode: 'USD', accountId: id('billing') },
+  });
+  const tiedA = subscription({ key: 'same-a', name: 'Same date A', due: '2026-10-18' });
+  const overdue = subscription({ key: 'older', name: 'Earlier due', due: '2026-10-12' });
+  const boundary = subscription({ key: 'boundary', name: 'Final included day', due: '2026-10-19' });
+  const outside = subscription({ key: 'outside', name: 'One day beyond', due: '2026-10-20' });
+  const noPeriod = subscription({
+    key: 'no-period',
+    name: 'Without open period',
+    due: null,
+    details: { nextDueDate: '2026-10-17' },
+  });
+  subscriptions.value = [tiedZ, outside, tiedA, overdue, noPeriod, boundary];
+  const MarkPaidStub = defineComponent({
+    setup(_, { expose }) {
+      expose({ triggerPay: spies.markPaid });
+      return () => h('div', { 'data-test-pay-dialog': '' });
+    },
+  });
+  const { createPinia } = await import('pinia');
+  const queryClient = new QueryClient();
+  const view = mount(UpcomingSection, {
+    attachTo: document.body,
+    global: {
+      plugins: [
+        createPinia(),
+        [VueQueryPlugin, { queryClient }],
+        createI18n({ legacy: false, locale: 'en', messages: { en: { ...commonEn, ...recordsEn } } }),
+      ],
+      stubs: {
+        SubscriptionMarkPaidDialog: MarkPaidStub,
+        TransactionDetailsModal: true,
+        ResponsiveAlertDialog: true,
+        DesktopOnlyTooltip: { template: '<span><slot /></span>' },
+      },
+    },
+  });
+  const markButtons = () => view.findAll<HTMLButtonElement>('button').filter((button) => button.text() === 'Mark paid');
+  const markRows = () => markButtons().map((button) => button.element.parentElement!);
+  try {
+    expect(markRows().map((row) => row.querySelector('.truncate')?.textContent)).toEqual([
+      'Earlier due',
+      'Same date Z',
+      'Same date A',
+      'Final included day',
+    ]);
+    expect(markRows()[0]?.textContent).toContain('Overdue');
+    expect(markRows()[1]?.textContent).toContain('Scheduled');
+    expect(markRows()[1]?.textContent).toContain(`USD ${toLocalCurrencyNumber(0, { currency: 'USD' })}`);
+    expect(markRows()[1]?.textContent).toContain('AB');
+    expect(markRows()[2]?.textContent).not.toContain('USD');
+    expect(view.findAll('[data-test-pay-dialog]')).toHaveLength(1);
+    expect(spies.markPaid).not.toHaveBeenCalled();
+
+    const originalButton = markButtons()[1]!.element;
+    originalButton.focus();
+    const updated = {
+      ...tiedZ,
+      currentPeriod: { id: 'synthetic-period-replacement', dueDate: '2026-10-18', status: 'upcoming' as const },
+    };
+    subscriptions.value = subscriptions.value.map((item) => (item.id === tiedZ.id ? updated : item));
+    await nextTick();
+    expect(markButtons()[1]!.element).toBe(originalButton);
+    expect(document.activeElement).toBe(originalButton);
+    await markButtons()[1]!.trigger('click');
+    expect(spies.markPaid).toHaveBeenCalledExactlyOnceWith({
+      subscription: {
+        id: tiedZ.id,
+        name: tiedZ.name,
+        expectedAmount: 0,
+        expectedCurrencyCode: 'USD',
+        accountId: id('billing'),
+      },
+      periodId: 'synthetic-period-replacement',
+    });
+  } finally {
     view.unmount();
     queryClient.clear();
     vi.useRealTimers();

@@ -3,7 +3,6 @@ import { type SubscriptionListItem } from '@/api/subscriptions';
 import { editTransaction } from '@/api/transactions';
 import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { isPlanMatchWindowExpired, planExpiredDays } from '@/common/utils/planned-transactions';
-import BrandLogo from '@/components/common/brand-logo.vue';
 import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
@@ -15,7 +14,7 @@ import { PENDING_PLANNED_LIMIT, usePendingPlannedTransactions } from '@/composab
 import { useSubscriptionsList } from '@/composable/data-queries/subscriptions';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
-import { formatUIAmount, toLocalCurrencyNumber } from '@/js/helpers';
+import { formatUIAmount } from '@/js/helpers';
 import SubscriptionMarkPaidDialog from '@/pages/planned/subscriptions/components/subscription-mark-paid-dialog.vue';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
@@ -27,6 +26,7 @@ import { computed, defineAsyncComponent, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import UpcomingPlanRow from './upcoming-plan-row.vue';
+import UpcomingSubscriptionRow from './upcoming-subscription-row.vue';
 
 /** Payments due within this many days (inclusive) count as upcoming. */
 const UPCOMING_DAYS_WINDOW = 3;
@@ -225,36 +225,16 @@ function confirmDeletePlan() {
       </div>
 
       <!-- One row per actionable subscription (overdue first, then upcoming by dueDate ASC) -->
-      <div v-for="sub in relevantSubscriptions" :key="sub.id" class="flex min-w-0 items-center gap-3">
-        <BrandLogo v-bind="toEntityLogoDisplayProps(sub)" :name="sub.name" class="size-7 shrink-0" />
-
-        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="truncate text-sm leading-tight font-medium">{{ sub.name }}</span>
-          <div class="flex items-center gap-1.5">
-            <span
-              v-if="sub.currentPeriod && isOverdue(sub.currentPeriod.dueDate)"
-              class="bg-destructive/10 text-destructive-text inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-medium"
-            >
-              <AlertCircleIcon class="size-3" />
-              {{ $t('records.upcomingSection.overdueBadge') }}
-            </span>
-            <span
-              v-else
-              class="text-muted-foreground bg-muted inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-medium"
-            >
-              {{ $t('records.upcomingSection.scheduledBadge') }}
-            </span>
-            <span v-if="sub.expectedAmount != null" class="text-muted-foreground text-xs">
-              {{ sub.expectedCurrencyCode }}
-              {{ toLocalCurrencyNumber(sub.expectedAmount, { currency: sub.expectedCurrencyCode ?? undefined }) }}
-            </span>
-          </div>
-        </div>
-
-        <Button variant="outline" size="sm" class="shrink-0" @click="handleMarkPaid(sub)">
-          {{ $t('records.upcomingSection.payAction') }}
-        </Button>
-      </div>
+      <UpcomingSubscriptionRow
+        v-for="sub in relevantSubscriptions"
+        :key="sub.id"
+        :logo="toEntityLogoDisplayProps(sub)"
+        :name="sub.name"
+        :overdue="Boolean(sub.currentPeriod && isOverdue(sub.currentPeriod.dueDate))"
+        :expected-amount="sub.expectedAmount"
+        :expected-currency-code="sub.expectedCurrencyCode"
+        @mark-paid="handleMarkPaid(sub)"
+      />
 
       <div v-if="isPlansError" class="flex min-w-0 items-center justify-between gap-3">
         <span class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
