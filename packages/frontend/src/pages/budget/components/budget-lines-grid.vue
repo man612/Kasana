@@ -1,16 +1,11 @@
 <script setup lang="ts">
-import { addSuggestedBudgetLines } from '@/api/budget-plans';
-import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
-import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import ResponsiveMenu from '@/components/common/responsive-menu.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Checkbox } from '@/components/lib/ui/checkbox';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useFormatCurrency } from '@/composable';
-import { useInvalidatingMutation } from '@/composable/data-queries/use-invalidating-mutation';
-import { useAiAllowance } from '@/composable/use-ai-allowance';
 import { cn } from '@/lib/utils';
 import type {
   BudgetPlanCarryPolicy,
@@ -18,7 +13,6 @@ import type {
   BudgetPlanLineGroup,
   BudgetPlanPeriodView,
   BudgetPlanPeriodViewLine,
-  BudgetSuggestionAnswers,
 } from '@bt/shared/types';
 import { ArchiveIcon, ChevronDownIcon, EllipsisIcon, PencilIcon, PlusIcon, Trash2Icon, XIcon } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';
@@ -34,14 +28,13 @@ import { GRID_ROW_CLASS, amountToneClass } from '../helpers';
 import { type GoalPeriodUnit } from '../helpers/goal-presentation';
 import ArchivedLinesDialog from './archived-lines-dialog.vue';
 import BudgetGridAmountHeaders from './budget-grid-amount-headers.vue';
-import BudgetGridEmpty from './budget-grid-empty.vue';
 import BudgetGridGroupHeading from './budget-grid-group-heading.vue';
 import BudgetGridLine from './budget-grid-line.vue';
+import BudgetGridSuggestions from './budget-grid-suggestions.vue';
 import { GRID_CHECKBOX_CLASS } from './budget-grid-line-layout';
 import DeleteLineDialog from './delete-line-dialog.vue';
 import GoalEditorDialog from './goal-editor-dialog.vue';
 import GroupNameDialog from './group-name-dialog.vue';
-import SuggestionWizard from './suggestion-wizard.vue';
 
 const props = defineProps<{
   planId: string;
@@ -93,12 +86,13 @@ const [DefineGroupMenu, GroupMenu] = createReusableTemplate<{
   menuKey: string;
 }>({ inheritAttrs: false });
 const { t } = useI18n();
-const { addSuccessNotification, addInfoNotification } = useNotificationCenter();
+const { addSuccessNotification } = useNotificationCenter();
 const { formatBaseCurrency, formatShortBaseCurrency } = useFormatCurrency();
 const { goalText } = useGoalText();
 
 const selectedSet = computed(() => new Set(props.selectedIds));
 const allLineIds = computed(() => props.view.lines.map((line) => line.lineId));
+const isGridEmpty = computed(() => !props.view.lines.length && !props.view.groups.length);
 
 const isGoalEditorOpen = ref(false);
 const goalLineId = ref<string | null>(null);
@@ -147,32 +141,6 @@ const {
 });
 
 defineExpose({ pickMenuAction });
-
-const { isPending: isAddingSuggested, mutate: addSuggested } = useInvalidatingMutation({
-  mutationFn: addSuggestedBudgetLines,
-  invalidateKeys: [VUE_QUERY_CACHE_KEYS.budgetPlans],
-  invalidateOnSettleKeys: [VUE_QUERY_CACHE_KEYS.aiFeaturesStatus],
-  errorKey: 'budgetPlans.line.error',
-});
-
-const isSuggestOpen = ref(false);
-const { isReached } = useAiAllowance();
-const isAiReached = computed(() => isReached());
-
-const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) => {
-  if (isAddingSuggested.value) return;
-  addSuggested(
-    { planId: props.planId, answers },
-    {
-      onSuccess: ({ created, answersIgnored }) => {
-        isSuggestOpen.value = false;
-        if (answersIgnored) addInfoNotification(t('budgetPlans.suggest.answersIgnored'));
-        if (created) addSuccessNotification(t('budgetPlans.grid.suggestedAdded', created));
-        else addInfoNotification(t('budgetPlans.grid.noSuggestions'));
-      },
-    },
-  );
-};
 </script>
 
 <template>
@@ -364,17 +332,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
       </Button>
     </DefineArchivedTrigger>
 
-    <BudgetGridEmpty
-      v-if="!view.lines.length && !view.groups.length"
-      :is-current="view.period.isCurrent"
-      :is-adding-suggested="view.period.isCurrent && isAddingSuggested"
-      :is-ai-reached="view.period.isCurrent && isAiReached"
-      @suggest="isAiReached ? addSuggestedLines({}) : (isSuggestOpen = true)"
-    >
-      <template #archived><ArchivedTrigger /></template>
-    </BudgetGridEmpty>
-
-    <template v-else>
+    <template v-if="!isGridEmpty">
       <div v-if="!narrow" class="relative">
         <div
           :class="
@@ -530,17 +488,15 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
       </div>
     </template>
 
-    <ResponsiveDialog v-model:open="isSuggestOpen">
-      <template #title>{{ $t('budgetPlans.suggest.title') }}</template>
-      <SuggestionWizard
-        v-if="isSuggestOpen"
-        :account-ids="accountIds"
-        :submit-label="$t('budgetPlans.grid.addSuggested')"
-        :is-submitting="isAddingSuggested"
-        @back="isSuggestOpen = false"
-        @submit="(answers) => addSuggestedLines({ answers })"
-      />
-    </ResponsiveDialog>
+    <!-- Keep the active suggestion dialog mounted across view refreshes. -->
+    <BudgetGridSuggestions
+      :plan-id="planId"
+      :account-ids="accountIds"
+      :show-empty="isGridEmpty"
+      :is-current="view.period.isCurrent"
+    >
+      <template #archived><ArchivedTrigger /></template>
+    </BudgetGridSuggestions>
 
     <ResponsiveAlertDialog
       v-model:open="isArchiveOpen"

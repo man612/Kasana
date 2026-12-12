@@ -1,5 +1,12 @@
 import { addSuggestedBudgetLines, archiveBudgetPlanLine, deleteBudgetLineGroup } from '@/api/budget-plans';
-import type { BudgetPlanLineEntry, BudgetPlanPeriodView, BudgetPlanPeriodViewLine, RecordId } from '@bt/shared/types';
+import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
+import type {
+  BudgetPlanLineEntry,
+  BudgetPlanPeriodView,
+  BudgetPlanPeriodViewLine,
+  BudgetSuggestionAnswers,
+  RecordId,
+} from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
@@ -7,6 +14,7 @@ import { createI18n } from 'vue-i18n';
 
 import { groupLines } from '../helpers';
 import BudgetLinesGrid from './budget-lines-grid.vue';
+import SuggestionWizard from './suggestion-wizard.vue';
 
 vi.mock('@/api/budget-plans', () => ({
   addSuggestedBudgetLines: vi.fn(),
@@ -153,6 +161,7 @@ function setup({ allowanceReached = false } = {}) {
   const groupRow = () => wrapper.get('button[aria-label="Tutup Tagihan"]').element.closest('div.border-t')!;
   return {
     wrapper,
+    client,
     rowOrder,
     checkGroup,
     groupRow,
@@ -302,3 +311,64 @@ it.each([false, true])(
     }
   },
 );
+
+it('keeps the active suggestion session through a populated view refresh and retries only on explicit submit', async () => {
+  const { wrapper, client, dispose } = setup();
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  const answers = { focusCategoryIds: ['synthetic-category'], subscriptions: 'few' } satisfies BudgetSuggestionAnswers;
+  const failed = Promise.withResolvers<Awaited<ReturnType<typeof addSuggestedBudgetLines>>>();
+  const recovered = Promise.withResolvers<Awaited<ReturnType<typeof addSuggestedBudgetLines>>>();
+  const mutate = vi.mocked(addSuggestedBudgetLines);
+  mutate.mockReturnValueOnce(failed.promise).mockReturnValueOnce(recovered.promise);
+  try {
+    const empty = { ...view, groups: [], lines: [] };
+    await wrapper.setProps({
+      view: empty,
+      groupedRows: groupLines({ lines: [], groups: [] }),
+      accountIds: ['synthetic-account'],
+    });
+    const suggest = wrapper.findAll('button').find((button) => button.text() === 'budgetPlans.grid.addSuggested');
+    if (!suggest) throw new Error('Expected a suggestion action on the current empty period');
+    await suggest.trigger('click');
+    const wizard = () => wrapper.getComponent(SuggestionWizard);
+    const session = wizard().vm;
+    expect(wizard().props('accountIds')).toEqual(['synthetic-account']);
+    expect(mutate).not.toHaveBeenCalled();
+
+    session.$emit('submit', answers);
+    await flushPromises();
+    expect(wizard().props('isSubmitting')).toBe(true);
+    const payload = { planId: 'plan-1', answers };
+    expect(mutate.mock.calls.map(([variables]) => variables)).toEqual([payload]);
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await wrapper.setProps({ view, groupedRows: groupLines({ lines: view.lines, groups: view.groups }) });
+    expect(wizard().vm).toBe(session);
+    expect(wizard().props('isSubmitting')).toBe(true);
+    session.$emit('submit', answers);
+    await flushPromises();
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    failed.reject(new Error('synthetic failed response'));
+    await flushPromises();
+    expect(wizard().vm).toBe(session);
+    expect(wizard().props('isSubmitting')).toBe(false);
+    expect(invalidate.mock.calls).toEqual([[{ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }]]);
+
+    session.$emit('submit', answers);
+    await flushPromises();
+    expect(mutate.mock.calls.map(([variables]) => variables)).toEqual([payload, payload]);
+    recovered.resolve({ created: 1 });
+    await flushPromises();
+    expect(wrapper.findComponent(SuggestionWizard).exists()).toBe(false);
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }],
+      [{ queryKey: VUE_QUERY_CACHE_KEYS.budgetPlans }],
+      [{ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }],
+    ]);
+    expect(archiveBudgetPlanLine).not.toHaveBeenCalled();
+    expect(deleteBudgetLineGroup).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
