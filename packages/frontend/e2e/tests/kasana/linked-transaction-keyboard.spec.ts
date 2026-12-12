@@ -81,10 +81,14 @@ test('portfolio-linked detail closes from the keyboard and restores its Records 
 
     const title = 'Portfolio-linked transaction';
     const dialog = page.getByRole('dialog', { name: title, exact: true });
-    await expect(dialog.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    const heading = dialog.getByRole('heading', { name: title, exact: true });
+    await expect(heading).toBeVisible();
     await expect(dialog.getByRole('link', { name: portfolioName, exact: true })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Unlink from portfolio', exact: true })).toBeVisible();
-    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+    // The native DialogClose is the heading's sibling; its nested styled button has the same name.
+    const close = dialog
+      .getByRole('button', { name: 'Close', exact: true })
+      .and(heading.locator('..').locator(':scope > button[type="button"]'));
     await close.focus();
     await expect(close).toBeFocused();
     await page.keyboard.press('Escape');
