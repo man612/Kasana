@@ -12,7 +12,7 @@ import { differenceInCalendarMonths, format, isValid, parseISO } from 'date-fns'
 import { computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
+import LoanBalanceFields from './loan-balance-fields.vue';
 import LoanRepaymentAmountFields from './loan-repayment-amount-fields.vue';
 import TermMonthsField from './term-months-field.vue';
 import { getLoanTypeIcon, getLoanTypeTintedChipClass } from '../loan-type-presentation';
@@ -327,44 +327,26 @@ const submit = () => {
       </OptionPickerDialog>
     </div>
 
-    <div class="grid grid-cols-1 items-start gap-3 @sm/loan-form:grid-cols-2">
-      <FormattedAmountField
-        v-if="!isEdit"
-        v-model="form.originalPrincipal"
-        :currency-code="form.currencyCode"
-        :label="$t('forms.loan.originalPrincipalLabel')"
-        :placeholder="$t('forms.loan.originalPrincipalPlaceholder')"
-        :error-message="getFieldErrorMessage('form.originalPrincipal')"
-        @blur="touchField('form.originalPrincipal')"
-      >
-        <template #label-right><FormFieldHelp topic="loanPrincipal" /></template>
-      </FormattedAmountField>
-      <FormattedAmountField
-        v-model="form.balance"
-        :class="isEdit && '@sm/loan-form:col-span-2'"
-        :currency-code="form.currencyCode"
-        :label="isEdit ? $t('forms.loan.currentBalanceLabel') : $t('forms.loan.initialBalanceLabel')"
-        :placeholder="$t('forms.loan.initialBalancePlaceholder')"
-        :error-message="getFieldErrorMessage('form.balance')"
-        @blur="touchField('form.balance')"
-      >
-        <template #label-right><FormFieldHelp topic="loanBalance" /></template>
-      </FormattedAmountField>
-      <p v-if="balanceExceedsPrincipal" class="text-warning-text -mt-2 text-xs @sm/loan-form:col-span-2">
-        {{ $t('forms.loan.balanceExceedsPrincipalWarning') }}
-      </p>
-    </div>
-
-    <DateField
-      v-if="isBalanceChanged"
-      v-model="balanceAsOfDate"
-      :label="$t('forms.loan.balanceAsOfLabel')"
-      :placeholder="$t('forms.loan.balanceAsOfPlaceholder')"
-      :calendar-options="{ minDate: form.startDate, maxDate: new Date() }"
-      :error-message="getFieldErrorMessage('form.balanceAsOf')"
-    >
-      <template #label-right><FormFieldHelp topic="loanBalanceDate" /></template>
-    </DateField>
+    <LoanBalanceFields
+      v-model:original-principal="form.originalPrincipal"
+      v-model:balance="form.balance"
+      :is-edit="isEdit"
+      :currency-code="form.currencyCode"
+      :original-principal-error="isEdit ? '' : getFieldErrorMessage('form.originalPrincipal')"
+      :balance-error="getFieldErrorMessage('form.balance')"
+      :balance-exceeds-principal="balanceExceedsPrincipal"
+      :correction="
+        isBalanceChanged
+          ? {
+              date: balanceAsOfDate,
+              calendarOptions: { minDate: form.startDate, maxDate: new Date() },
+              errorMessage: getFieldErrorMessage('form.balanceAsOf'),
+            }
+          : null
+      "
+      @update:balance-as-of-date="balanceAsOfDate = $event"
+      @blur="touchField(`form.${$event}`)"
+    />
 
     <div class="grid grid-cols-1 items-start gap-3 @sm/loan-form:grid-cols-2">
       <InputField
