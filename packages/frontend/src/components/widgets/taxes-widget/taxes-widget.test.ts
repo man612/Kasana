@@ -191,8 +191,9 @@ describe('Taxes widget monthly chart ownership', () => {
         true,
       ]);
       const tooltips: VueWrapper[] = trend.findAllComponents(ResponsiveTooltip);
-      expect(tooltips.map((tip) => tip.props('variant'))).toEqual(Array(6).fill('chart'));
-      expect(tooltips.map((tip) => tip.props('delayDuration'))).toEqual(Array(6).fill(100));
+      expect(tooltips.map((tip) => tip.props())).toEqual(
+        Array.from({ length: 6 }, () => expect.objectContaining({ variant: 'chart', delayDuration: 100 })),
+      );
       expect(tooltips[2]?.text()).toContain('Mar 2026');
       expect(tooltips[2]?.text()).toContain('IDR -20');
       expect(tooltips[2]?.text()).toContain('Share of income–');
