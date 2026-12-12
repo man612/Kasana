@@ -1,3 +1,4 @@
+import { ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref as vueRef } from 'vue';
@@ -90,6 +91,10 @@ const mountChart = () =>
                   expenses: 'Expenses',
                   composition: {
                     amount: 'Amount',
+                    andMore: 'Another {count}',
+                    other: 'Other',
+                    shareOfExpenses: 'Share of expenses',
+                    shareOfIncome: 'Share of income',
                     deficitBoth: 'Overspent {overspend}; invested {invested}.',
                     incomePlusDeficit: 'Income plus deficit',
                     savings: 'Savings',
@@ -300,4 +305,76 @@ describe('money-flow chart actual Sankey rendering', () => {
       view.unmount();
     }
   });
+});
+
+it('preserves grouped tooltip cap, inherited dots, and tax split row order without changing geometry', async () => {
+  const view = mountChart();
+  try {
+    const svg = view.get('svg');
+    Object.defineProperty(svg.element.parentElement, 'clientWidth', { value: 1000 });
+    const taxNodes = [
+      { id: 'local-tax', name: 'Local tax', value: 6, share: 0.6, color: '#123456' },
+      { id: 'regional-tax', name: 'Regional tax', value: 4, share: 0.4 },
+    ];
+    const breakdown = Array.from({ length: 22 }, (_, index) => ({
+      id: 'child-' + (index + 1),
+      name: 'Child ' + (index + 1),
+      value: index === 0 ? 29 : 1,
+      share: (index === 0 ? 29 : 1) / 120,
+      ...(index === 0 ? { color: '#010203' } : {}),
+    }));
+    const other = { ...food, children: breakdown };
+    await view.setProps({
+      flow: {
+        ...flow,
+        taxNodes,
+        expenseNodes: [other, bills],
+        expenseGroups: [{ ...flow.expenseGroups[0]!, leaves: [other] }, flow.expenseGroups[1]!],
+      },
+    });
+    const svgNodes = svg.element.children[1]!;
+    const tooltip = view.get('.pointer-events-none.absolute');
+    const rows = () =>
+      view.findAllComponents(ChartTooltipRow).map((row) => ({
+        label: row.props('label'),
+        value: row.props('value'),
+        color: row.props('color'),
+      }));
+    const paths = svg.findAll('path[data-ends]').map((path) => path.attributes('d'));
+
+    svgNodes.children[7]!.dispatchEvent(new MouseEvent('mouseenter'));
+    await view.vm.$nextTick();
+    expect(tooltip.isVisible()).toBe(true);
+    expect(tooltip.text()).toContain('Food › Other');
+    const items = rows();
+    expect(items.map((item) => item.label)).toEqual([
+      'Amount',
+      'Share of expenses',
+      ...breakdown.slice(0, 20).map((child) => child.name),
+      'Another 2',
+    ]);
+    expect(items[0]?.value).toBe('IDR 50');
+    expect(items[1]?.value).toBe('42%');
+    expect(items[2]).toEqual({ label: 'Child 1', value: 'IDR 29', color: '#010203' });
+    expect(items[3]).toEqual({ label: 'Child 2', value: 'IDR 1', color: items[0]?.color });
+    expect(items.at(-1)?.value).toBe('');
+    svgNodes.children[7]!.dispatchEvent(new MouseEvent('mouseleave'));
+    await view.vm.$nextTick();
+    expect(tooltip.isVisible()).toBe(false);
+
+    svgNodes.children[3]!.dispatchEvent(new MouseEvent('mouseenter'));
+    await view.vm.$nextTick();
+    expect(tooltip.text()).toContain('Taxes');
+    expect(rows().map(({ label, value }) => [label, value])).toEqual([
+      ['Amount', 'IDR 10'],
+      ['Share of income', '10%'],
+      ['Local tax', 'IDR 6'],
+      ['Regional tax', 'IDR 4'],
+    ]);
+    expect(rows()[2]?.color).toBe('#123456');
+    expect(rows()[3]?.color).toBeUndefined();
+    expect(svg.findAll('path[data-ends]').map((path) => path.attributes('d'))).toEqual(paths);
+  } finally {
+    view.unmount();
+  }
 });
