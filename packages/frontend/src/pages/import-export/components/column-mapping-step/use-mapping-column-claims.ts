@@ -1,10 +1,10 @@
-import type { useImportExportStore } from '@/stores/import-export';
 import {
-  AccountOptionValue,
-  CategoryOptionValue,
-  CurrencyOptionValue,
-  TransactionTypeOptionValue,
-} from '@bt/shared/types';
+  usesAccountSourceColumn,
+  usesCategorySourceColumn,
+  usesCurrencySourceColumn,
+  usesTransactionTypeSourceColumn,
+} from '@/pages/import-export/utils/field-decision';
+import type { useImportExportStore } from '@/stores/import-export';
 import { computed } from 'vue';
 
 import type { AssignmentField } from './use-column-mapping-guidance';
@@ -17,34 +17,17 @@ export function useMappingColumnClaims(importStore: ReturnType<typeof useImportE
   const columnByField = computed<Record<MappingColumnField, string | null>>(() => {
     const mapping = importStore.columnMapping;
 
-    const category = mapping.category;
-    const categoryCol =
-      category?.option === CategoryOptionValue.mapDataSourceColumn ||
-      category?.option === CategoryOptionValue.createNewCategories
-        ? category.columnName || null
-        : null;
-
-    const account = mapping.account;
-    const accountCol = account?.option === AccountOptionValue.dataSourceColumn ? account.columnName || null : null;
-
-    const currency = mapping.currency;
-    const currencyCol = currency?.option === CurrencyOptionValue.dataSourceColumn ? currency.columnName || null : null;
-
-    const transactionType = mapping.transactionType;
-    const transactionTypeCol =
-      transactionType.option === TransactionTypeOptionValue.dataSourceColumn
-        ? transactionType.columnName || null
-        : null;
+    const { category, account, currency, transactionType } = mapping;
 
     return {
       date: mapping.date,
       amount: mapping.amount,
       description: mapping.description,
       payee: mapping.payee,
-      category: categoryCol,
-      account: accountCol,
-      currency: currencyCol,
-      transactionType: transactionTypeCol,
+      category: usesCategorySourceColumn(category) ? category.columnName || null : null,
+      account: usesAccountSourceColumn(account) ? account.columnName || null : null,
+      currency: usesCurrencySourceColumn(currency) ? currency.columnName || null : null,
+      transactionType: usesTransactionTypeSourceColumn(transactionType) ? transactionType.columnName || null : null,
     };
   });
 

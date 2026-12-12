@@ -21,6 +21,35 @@ import {
   TransactionTypeOptionValue,
 } from '@bt/shared/types';
 
+// A column-based method can expose a picker before it claims a nonempty
+// column. The picker, its write guard and reuse ordering share this boundary.
+export function usesCategorySourceColumn(
+  category: CategoryOption | null,
+): category is Extract<CategoryOption, { columnName: string }> {
+  return (
+    category?.option === CategoryOptionValue.mapDataSourceColumn ||
+    category?.option === CategoryOptionValue.createNewCategories
+  );
+}
+
+export function usesAccountSourceColumn(
+  account: AccountOption | null,
+): account is Extract<AccountOption, { columnName: string }> {
+  return account?.option === AccountOptionValue.dataSourceColumn;
+}
+
+export function usesCurrencySourceColumn(
+  currency: CurrencyOption | null,
+): currency is Extract<CurrencyOption, { columnName: string }> {
+  return currency?.option === CurrencyOptionValue.dataSourceColumn;
+}
+
+export function usesTransactionTypeSourceColumn(
+  transactionType: TransactionTypeOption,
+): transactionType is Extract<TransactionTypeOption, { columnName: string }> {
+  return transactionType.option === TransactionTypeOptionValue.dataSourceColumn;
+}
+
 export function isCategoryDecided({ category }: { category: CategoryOption | null }): boolean {
   if (!category) return false;
   return category.option === CategoryOptionValue.existingCategory ? !!category.categoryId : !!category.columnName;

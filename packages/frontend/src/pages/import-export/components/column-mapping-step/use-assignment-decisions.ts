@@ -1,5 +1,11 @@
 import { getAllCurrencies } from '@/api/currencies';
 import { type FormattedCategory } from '@/common/types';
+import {
+  usesAccountSourceColumn,
+  usesCategorySourceColumn,
+  usesCurrencySourceColumn,
+  usesTransactionTypeSourceColumn,
+} from '@/pages/import-export/utils/field-decision';
 import { buildCategoryMapById } from '@/pages/import-export/utils/flatten-categories';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCategoriesStore } from '@/stores/categories/categories';
@@ -79,11 +85,7 @@ export function useAssignmentDecisions() {
     findMethodOption({ options: categoryMethodOptions.value, value: m.value.category?.option }),
   );
 
-  const categoryUsesColumn = computed(
-    () =>
-      m.value.category?.option === CategoryOptionValue.mapDataSourceColumn ||
-      m.value.category?.option === CategoryOptionValue.createNewCategories,
-  );
+  const categoryUsesColumn = computed(() => usesCategorySourceColumn(m.value.category));
   const categoryUsesExisting = computed(() => m.value.category?.option === CategoryOptionValue.existingCategory);
 
   const handleCategoryMethodChange = (option: MethodOption | null) => {
@@ -101,10 +103,7 @@ export function useAssignmentDecisions() {
 
   const handleCategoryColumnChange = (column: string | null) => {
     const current = m.value.category;
-    if (
-      current?.option === CategoryOptionValue.mapDataSourceColumn ||
-      current?.option === CategoryOptionValue.createNewCategories
-    ) {
+    if (usesCategorySourceColumn(current)) {
       importStore.columnMapping.category = { option: current.option, columnName: column ?? '' };
     }
   };
@@ -143,7 +142,7 @@ export function useAssignmentDecisions() {
     findMethodOption({ options: accountMethodOptions.value, value: m.value.account?.option }),
   );
 
-  const accountUsesColumn = computed(() => m.value.account?.option === AccountOptionValue.dataSourceColumn);
+  const accountUsesColumn = computed(() => usesAccountSourceColumn(m.value.account));
   const accountUsesExisting = computed(() => m.value.account?.option === AccountOptionValue.existingAccount);
 
   const handleAccountMethodChange = (option: MethodOption | null) => {
@@ -159,7 +158,7 @@ export function useAssignmentDecisions() {
   };
 
   const handleAccountColumnChange = (column: string | null) => {
-    if (m.value.account?.option === AccountOptionValue.dataSourceColumn) {
+    if (usesAccountSourceColumn(m.value.account)) {
       importStore.columnMapping.account = { option: AccountOptionValue.dataSourceColumn, columnName: column ?? '' };
     }
   };
@@ -196,7 +195,7 @@ export function useAssignmentDecisions() {
     findMethodOption({ options: currencyMethodOptions.value, value: m.value.currency?.option }),
   );
 
-  const currencyUsesColumn = computed(() => m.value.currency?.option === CurrencyOptionValue.dataSourceColumn);
+  const currencyUsesColumn = computed(() => usesCurrencySourceColumn(m.value.currency));
   const currencyUsesExisting = computed(() => m.value.currency?.option === CurrencyOptionValue.existingCurrency);
 
   const handleCurrencyMethodChange = (option: MethodOption | null) => {
@@ -212,7 +211,7 @@ export function useAssignmentDecisions() {
   };
 
   const handleCurrencyColumnChange = (column: string | null) => {
-    if (m.value.currency?.option === CurrencyOptionValue.dataSourceColumn) {
+    if (usesCurrencySourceColumn(m.value.currency)) {
       importStore.columnMapping.currency = { option: CurrencyOptionValue.dataSourceColumn, columnName: column ?? '' };
     }
   };
@@ -252,9 +251,7 @@ export function useAssignmentDecisions() {
   const transactionTypeUsesAmountSign = computed(
     () => m.value.transactionType.option === TransactionTypeOptionValue.amountSign,
   );
-  const transactionTypeUsesColumn = computed(
-    () => m.value.transactionType.option === TransactionTypeOptionValue.dataSourceColumn,
-  );
+  const transactionTypeUsesColumn = computed(() => usesTransactionTypeSourceColumn(m.value.transactionType));
 
   const handleTransactionTypeMethodChange = (option: MethodOption | null) => {
     if (!option) return;

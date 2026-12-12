@@ -205,7 +205,9 @@ describe('CSV column mapping step boundaries', () => {
   it('demotes a CSV column only while a column-based assignment actually selects it', async () => {
     const { wrapper } = fixture();
     const offeredWallet = () =>
-      pick(wrapper, 'payee', 'column').props('values').find(({ column }: { column: string }) => column === 'wallet');
+      pick(wrapper, 'payee', 'column')
+        .props('values')
+        .find(({ column }: { column: string }) => column === 'wallet');
     try {
       expect(offeredWallet()).toEqual({ column: 'wallet', alreadyMatched: false });
       for (const option of [CategoryOptionValue.mapDataSourceColumn, CategoryOptionValue.createNewCategories]) {
