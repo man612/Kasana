@@ -277,6 +277,52 @@ describe('investment form preview is distinct from the accepted transaction', ()
     expect(wrapper.emitted('success')).toBeUndefined();
   });
 
+  it('retains manual mode inputs across switches and a same-currency detour; only the final mode sends fields', async () => {
+    const { wrapper, field, set, byLabel, tab, dates, activate, submit } = fixture();
+    await dates();
+    await set('.quantityLabel', '2');
+    await set('.priceLabel', '100');
+    await activate();
+    await set('.settlement.currencyLabel', eur);
+    await set('.settlement.totalPaidLabel', '191');
+    await set('.settlement.feeLabel', '3');
+    await tab('rate');
+    expect(byLabel('.settlement.feeLabel')).toBeUndefined();
+    field('.settlement.rateLabel').vm.$emit('blur');
+    await nextTick();
+    expect(field('.settlement.rateLabel').props('errorMessage')).toBeTruthy();
+    await set('.settlement.rateLabel', '0.94');
+
+    await tab('fee');
+    expect(field('.settlement.feeLabel').props('modelValue')).toBe('3');
+    expect(byLabel('.settlement.rateLabel')).toBeUndefined();
+    await set('.settlement.currencyLabel', usd);
+    expect(wrapper.find('[data-test="settlement-preview-box"]').exists()).toBe(false);
+    expect(byLabel('.settlement.feeLabel')).toBeUndefined();
+    await set('.settlement.currencyLabel', eur);
+    expect(field('.settlement.feeLabel').props('modelValue')).toBe('3');
+    await tab('rate');
+    expect(field('.settlement.rateLabel').props('modelValue')).toBe('0.94');
+    expect(mocks.rates).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    await submit();
+    expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
+      portfolioId,
+      category: INVESTMENT_TRANSACTION_CATEGORY.buy,
+      securityId: security.value,
+      quantity: '2',
+      price: '100',
+      date: date.toISOString(),
+      fees: '0',
+      settlementCurrencyCode: 'EUR',
+      settlementAmount: '191',
+      settlementRate: '0.94',
+    });
+    expect(wrapper.find('[data-test="settlement-preview-box"]').exists()).toBe(false);
+    expect(wrapper.emitted('success')).toHaveLength(1);
+  });
+
   it('keeps same-currency settlement on the no-market path with no FX payload fields', async () => {
     const { wrapper, set, dates, activate, submit } = fixture();
     await dates();

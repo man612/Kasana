@@ -19,6 +19,7 @@ import { minValue, required, requiredIf } from '@vuelidate/validators';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import InvestmentTransactionFxControls from './investment-transaction-fx-controls.vue';
 import { useInvestmentTransactionPreview } from './investment-transaction-preview';
 import InvestmentSettlementPreview from './investment-transaction-settlement-preview.vue';
 
@@ -121,12 +122,6 @@ const feeAmount = computed<number | null>({
     form.fees = value === null ? '' : String(value);
   },
 });
-
-const settlementModeItems = computed<PillTabItem[]>(() => [
-  { value: 'fee', label: t('forms.investmentTransaction.settlement.modeFee') },
-  { value: 'auto', label: t('forms.investmentTransaction.settlement.modeAuto') },
-  { value: 'rate', label: t('forms.investmentTransaction.settlement.modeRate') },
-]);
 
 // Default the settlement currency to the security's currency once the toggle
 // is on. Stays in sync until the user picks something else.
@@ -462,56 +457,24 @@ defineExpose({ isSubmitDisabled, isSubmitting: createTransactionMutation.isPendi
             </div>
           </div>
 
-          <template v-if="isCrossCurrency">
-            <PillTabs
-              v-model="settlementMode"
-              :items="settlementModeItems"
-              :disabled="createTransactionMutation.isPending.value"
-            />
-
-            <div class="grid grid-cols-1 items-start gap-4 @md:grid-cols-2">
-              <div v-if="settlementMode === 'fee'">
-                <InputField
-                  v-model="form.settlementFees"
-                  :label="$t('forms.investmentTransaction.settlement.feeLabel')"
-                  type="number"
-                  step="any"
-                  :placeholder="$t('forms.investmentTransaction.settlement.feePlaceholder')"
-                  :disabled="createTransactionMutation.isPending.value"
-                />
-                <p class="text-muted-foreground mt-1.5 text-xs">
-                  {{ $t('forms.investmentTransaction.settlement.crossCurrencyFeeHint') }}
-                </p>
-              </div>
-
-              <div v-else-if="settlementMode === 'rate'">
-                <InputField
-                  v-model="form.settlementRate"
-                  :label="$t('forms.investmentTransaction.settlement.rateLabel')"
-                  type="number"
-                  step="any"
-                  :placeholder="$t('forms.investmentTransaction.settlement.ratePlaceholder')"
-                  :disabled="createTransactionMutation.isPending.value"
-                  :error-message="getFieldErrorMessage('form.settlementRate')"
-                  @blur="touchField('form.settlementRate')"
-                />
-                <p class="text-muted-foreground mt-1.5 text-xs">
-                  {{ $t('forms.investmentTransaction.settlement.rateHint') }}
-                </p>
-              </div>
-
-              <p v-else class="text-muted-foreground text-xs">
-                {{ $t('forms.investmentTransaction.settlement.autoHint') }}
-              </p>
-
+          <InvestmentTransactionFxControls
+            v-if="isCrossCurrency"
+            v-model:mode="settlementMode"
+            v-model:fees="form.settlementFees"
+            v-model:rate="form.settlementRate"
+            :pending="createTransactionMutation.isPending.value"
+            :rate-error="settlementMode === 'rate' ? getFieldErrorMessage('form.settlementRate') : ''"
+            @touch-rate="touchField('form.settlementRate')"
+          >
+            <template #preview>
               <InvestmentSettlementPreview
                 :is-preview-loading="isPreviewLoading"
                 :is-market-rate-errored="isMarketRateErrored"
                 :is-market-rate-missing="isMarketRateMissing"
                 :preview-data="previewData"
               />
-            </div>
-          </template>
+            </template>
+          </InvestmentTransactionFxControls>
         </div>
       </Transition>
     </details>
