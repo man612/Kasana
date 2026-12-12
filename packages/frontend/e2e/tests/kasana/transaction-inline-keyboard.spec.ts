@@ -58,8 +58,17 @@ test('desktop inline note save restores the authoritative cell focus without mov
     const cell = page.getByRole('table').locator(`td[data-inline-cell="${targetId}:note"]`);
     await expect(cell).toHaveText(notes.before);
     await expect(cell).toHaveAttribute('tabindex', '0');
-    const viewport = page.locator('[data-reka-scroll-area-viewport]').filter({ has: cell }).last();
-    const readScroll = () => viewport.evaluate((element) => ({ top: element.scrollTop, left: element.scrollLeft }));
+    // The modal inline editor hides the background table from role locators.
+    // Keep the actual scroll viewport across both the portal and virtual row replacement.
+    const viewport = (
+      await cell.evaluateHandle((element) => element.closest<HTMLElement>('[data-reka-scroll-area-viewport]'))
+    ).asElement();
+    if (!viewport) throw new Error('Synthetic target cell has no table scroll viewport');
+    const readScroll = () =>
+      viewport.evaluate((element) => {
+        if (!element.isConnected) throw new Error('Original table scroll viewport was detached');
+        return { top: element.scrollTop, left: element.scrollLeft };
+      });
     await expect
       .poll(() => viewport.evaluate((element) => element.scrollHeight - element.clientHeight))
       .toBeGreaterThan(128);
