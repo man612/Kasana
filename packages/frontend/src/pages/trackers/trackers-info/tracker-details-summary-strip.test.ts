@@ -180,7 +180,7 @@ const clockAndLocale = {
 beforeEach(() => {
   vi.setSystemTime(new Date(2026, 0, 15, 12));
   numberFormatLocale.value = 'en-US';
-  currencyDisplayPreference.value = 'code';
+  currencyDisplayPreference.value = 'symbol';
   api.loadTrackerById.mockResolvedValue(tracker);
   api.loadTrackerStats.mockResolvedValue(stats);
   api.listShareMembers.mockResolvedValue({ members: [] });
@@ -239,8 +239,8 @@ describe('tracker details mounted summary', () => {
 
       setIndonesian();
       await nextTick();
-      expect(rows(wrapper)[0]).toMatchObject({ label: 'Batas', value: 'IDR 1.000,25' });
-      expect(rows(wrapper)[2]?.hint).toBe('IDR 25,04 per hari');
+      expect(rows(wrapper)[0]).toMatchObject({ label: 'Batas', value: 'Rp 1.000,25' });
+      expect(rows(wrapper)[2]?.hint).toBe('Rp 25,04 per hari');
       expect(wrapper.get('button[aria-label="Bagikan"]').element).toBe(opener);
       expect(document.activeElement).toBe(opener);
       expect(router.currentRoute.value.query).toEqual({ tab: 'transactions' });
