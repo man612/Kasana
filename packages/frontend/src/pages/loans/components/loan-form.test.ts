@@ -100,10 +100,6 @@ function render(loan?: LoanApi) {
       stubs: {
         FormFieldHelp: true,
         OptionPickerDialog: true,
-        DateField: {
-          props: ['label'],
-          template: '<div :data-date-label="label" />',
-        },
       },
     },
   });
@@ -114,6 +110,9 @@ function render(loan?: LoanApi) {
     planned: () => input('What you actually pay'),
     minimum: () => input('Optional, from your lender'),
     quote: () => wrapper.get<HTMLButtonElement>('button[aria-label="Use estimated minimum payment"]'),
+    correctionTrigger: () =>
+      wrapper.find('button[data-testid="date-field-calendar-trigger"][aria-label="Balance as of"]'),
+    correctionDate: () => wrapper.get<HTMLInputElement>('input[type="date"][min="2025-12-20"]'),
     submit: () => wrapper.get('form#synthetic-loan-form').trigger('submit'),
     payloads: () => wrapper.emitted('submit') ?? [],
   };
@@ -173,7 +172,7 @@ describe('LoanForm repayment amount controls', () => {
       expect(f.quote().text()).toBe('$20.92');
       expect(f.minimum().element.value).toBe('');
       expect(f.planned().element.value).toBe('0');
-      expect(f.wrapper.find('[data-date-label="Balance as of"]').exists()).toBe(false);
+      expect(f.correctionTrigger().exists()).toBe(false);
       await f.submit();
       expect(f.payloads()).toEqual([]);
 
@@ -203,11 +202,111 @@ describe('LoanForm repayment amount controls', () => {
       };
       expect(f.payloads()).toEqual([[common]]);
       await f.input('What you owe today').setValue('120,47');
-      expect(f.wrapper.find('[data-date-label="Balance as of"]').exists()).toBe(true);
+      expect(f.correctionTrigger().exists()).toBe(true);
       await f.submit();
       expect(f.payloads()).toEqual([
         [common],
         [{ ...common, currentBalance: 120.47, currentBalanceAsOf: '2026-06-20' }],
+      ]);
+    } finally {
+      f.wrapper.unmount();
+    }
+  });
+});
+
+describe('LoanForm balance adjustment fields', () => {
+  const warning = 'Outstanding balance is higher than the original principal';
+  it('keeps the creation warning soft, the fixed-rate estimate current, and the focused input in place', async () => {
+    const f = render();
+    try {
+      await f.input('e.g. Primary mortgage').setValue('Synthetic loan');
+      const principal = f.input('e.g. 320000');
+      const balance = f.input('What you owe today');
+      await principal.setValue('300');
+      await f.input('e.g. 6.25').setValue('12');
+      await f.input('e.g. 360 for a 30-year loan').setValue('3');
+
+      balance.element.focus();
+      await balance.setValue('300');
+      expect(f.wrapper.text()).not.toContain(warning);
+      await balance.setValue('300,01');
+      expect(f.wrapper.text()).toContain(warning);
+      expect(f.quote().text()).toBe('IDR\u00a0102.01');
+      expect(f.correctionTrigger().exists()).toBe(false);
+      expect(document.activeElement).toBe(balance.element);
+      expect(principal.element.compareDocumentPosition(balance.element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+      await f.wrapper.setProps({ submitting: true });
+      await f.submit();
+      expect(f.payloads()).toEqual([]);
+      expect(document.activeElement).toBe(balance.element);
+      await f.wrapper.setProps({ submitting: false });
+      await f.submit();
+      expect(f.payloads()).toEqual([
+        [
+          {
+            name: 'Synthetic loan',
+            currencyCode: 'IDR',
+            initialBalance: 300.01,
+            originalPrincipal: 300,
+            loanType: LOAN_TYPE.personal,
+            interestRate: 12,
+            termMonths: 3,
+            startDate: '2026-06-20',
+            minPayment: null,
+            plannedPayment: null,
+            paymentDayOfMonth: null,
+            lenderName: null,
+            accountNumber: null,
+          },
+        ],
+      ]);
+    } finally {
+      f.wrapper.unmount();
+    }
+  });
+
+  it('uses the edit reference principal and sends the chosen local day only for a balance correction', async () => {
+    const f = render(initialLoan);
+    try {
+      expect(f.wrapper.find('input[placeholder="e.g. 320000"]').exists()).toBe(false);
+      const balance = f.input('What you owe today');
+      balance.element.focus();
+      await balance.setValue('301,28');
+      expect(f.wrapper.text()).toContain(warning);
+      expect(document.activeElement).toBe(balance.element);
+      expect(f.correctionTrigger().exists()).toBe(true);
+      const date = f.correctionDate();
+      expect(date.attributes('max')).toBe('2026-06-20');
+      expect(date.element.value).toBe('2026-06-20');
+      expect(balance.element.compareDocumentPosition(date.element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      date.element.focus();
+      await date.setValue('2026-06-18');
+      expect(document.activeElement).toBe(date.element);
+      expect(f.payloads()).toEqual([]);
+      await f.submit();
+      const common = {
+        name: 'Synthetic loan',
+        interestRate: 0,
+        termMonths: 12,
+        startDate: '2025-12-20',
+        minPayment: null,
+        plannedPayment: 0,
+        paymentDayOfMonth: null,
+        lenderName: null,
+        accountNumber: null,
+      };
+      expect(f.payloads()).toEqual([[{ ...common, currentBalance: 301.28, currentBalanceAsOf: '2026-06-18' }]]);
+
+      balance.element.focus();
+      await balance.setValue('125,53');
+      expect(f.wrapper.text()).not.toContain(warning);
+      expect(f.correctionTrigger().exists()).toBe(false);
+      expect(document.activeElement).toBe(balance.element);
+      await f.submit();
+      expect(f.payloads()).toEqual([
+        [{ ...common, currentBalance: 301.28, currentBalanceAsOf: '2026-06-18' }],
+        [common],
       ]);
     } finally {
       f.wrapper.unmount();
