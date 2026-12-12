@@ -1,12 +1,30 @@
+import SelectionTotals from '@/components/transactions-list/selection-totals.vue';
+import type { MatchingTransactions } from '@/composable/use-bulk-transaction-actions';
 import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, type TransactionModel } from '@bt/shared/types';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, ref as vueRef, type PropType } from 'vue';
+import { defineComponent, h, ref as vueRef, type PropType, type VNode } from 'vue';
 import { createI18n } from 'vue-i18n';
 
 import { type ColumnDefinition, DEFAULT_SORTING, TABLE_COLUMN } from './columns';
 import TransactionsTable from './transactions-table.vue';
 
+const selectedTotals = { income: 18, expense: 11, net: 7, transfers: 3 };
+const matching: MatchingTransactions = {
+  summary: { count: 8, income: 83, expense: 21, net: 62, transfers: 8 },
+  filters: {},
+};
+const bulk = {
+  selectedCount: vueRef(0),
+  isGroupingBlocked: vueRef(false),
+  selectedTotals: vueRef(selectedTotals),
+  hasExternalSelected: vueRef(false),
+  isBulkEditDialogOpen: vueRef(false),
+  isCreateGroupDialogOpen: vueRef(false),
+  isAddToGroupDialogOpen: vueRef(false),
+  isBulkDeleteDialogOpen: vueRef(false),
+  isBulkLoading: vueRef(false),
+};
 const spies = vi.hoisted(() => ({ save: vi.fn(), details: vi.fn(), clear: vi.fn() }));
 vi.mock('./use-inline-transaction-edit', () => ({
   inlineCellKey: ({ txId, column }: { txId: string; column: string }) => `${txId}:${column}`,
@@ -30,23 +48,15 @@ vi.mock('@/composable/use-bulk-transaction-actions', async () => {
   const { ref } = await import('vue');
   return {
     useBulkTransactionActions: () => ({
-      selectedCount: ref(0),
-      isGroupingBlocked: ref(false),
+      ...bulk,
       getSelectedTransactionIds: () => [],
       isTransactionSelectable: () => true,
       isTransactionSelected: () => false,
       toggleTransaction: vi.fn(),
       clearSelection: spies.clear,
       getUnselectableReason: () => undefined,
-      hasExternalSelected: ref(false),
-      selectedTotals: ref(),
       selectAllState: ref(false),
       handleSelectAllToggle: vi.fn(),
-      isBulkEditDialogOpen: ref(false),
-      isCreateGroupDialogOpen: ref(false),
-      isAddToGroupDialogOpen: ref(false),
-      isBulkDeleteDialogOpen: ref(false),
-      isBulkLoading: ref(false),
     }),
   };
 });
@@ -146,7 +156,18 @@ const StubCellEditor = defineComponent({
   },
 });
 
-const mountTable = () =>
+type TableProps = InstanceType<typeof TransactionsTable>['$props'];
+type ToolbarSlotScope = Parameters<NonNullable<InstanceType<typeof TransactionsTable>['$slots']['toolbar']>>[0];
+const passSlots = { template: '<span><slot /></span>' };
+const mountTable = ({
+  props,
+  slots,
+  toolbar = false,
+}: {
+  props?: Partial<TableProps>;
+  slots?: { toolbar: (scope: ToolbarSlotScope) => VNode };
+  toolbar?: boolean;
+} = {}) =>
   mount(TransactionsTable, {
     attachTo: document.body,
     props: {
@@ -157,7 +178,9 @@ const mountTable = () =>
       isFetchingNextPage: false,
       isFetched: true,
       isMobileMode: false,
+      ...props,
     },
+    slots,
     global: {
       plugins: [
         createI18n({
@@ -170,7 +193,9 @@ const mountTable = () =>
       ],
       stubs: {
         ScrollArea: ScrollViewport,
-        LayoutCollapse: true,
+        ...(toolbar
+          ? { SelectionTotals: true, DesktopOnlyTooltip: passSlots, ResponsiveTooltip: passSlots }
+          : { LayoutCollapse: true }),
         TransactionTableRow: StubRow,
         TransactionDetailsModal: true,
         BulkActionDialogs: true,
@@ -187,6 +212,14 @@ const pointerEvent = ({ type, x }: { type: string; x: number }) => {
 };
 
 beforeEach(() => {
+  bulk.selectedCount.value = 0;
+  bulk.isGroupingBlocked.value = false;
+  bulk.hasExternalSelected.value = false;
+  bulk.isBulkEditDialogOpen.value = false;
+  bulk.isCreateGroupDialogOpen.value = false;
+  bulk.isAddToGroupDialogOpen.value = false;
+  bulk.isBulkDeleteDialogOpen.value = false;
+  bulk.isBulkLoading.value = false;
   vi.clearAllMocks();
   spies.save.mockResolvedValue(undefined);
 });
@@ -282,4 +315,109 @@ describe('transactions table mounted boundaries', () => {
       view.unmount();
     }
   });
+});
+
+it('keeps toolbar summary, native action availability and requests tied to the existing table selection owner', async () => {
+  const table = mountTable({ toolbar: true, props: { isMobileMode: true } });
+  const edit = () => table.get<HTMLButtonElement>('button[aria-label="transactions.bulkEdit.editButton"]');
+  const group = () =>
+    table.get<HTMLButtonElement>('button[aria-label="transactions.transactionGroups.bulkActions.groupButton"]');
+  const remove = () => table.get<HTMLButtonElement>('button[aria-label="transactions.bulkDelete.button"]');
+  const cancel = () => table.get<HTMLButtonElement>('button[aria-label="transactions.bulkEdit.cancelSelection"]');
+  const findMenu = (text: string) =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === text);
+  const summary = () => table.getComponent(SelectionTotals);
+  try {
+    expect(table.text()).toContain('transactions.table.hint');
+    expect(table.findComponent(SelectionTotals).exists()).toBe(false);
+    await table.setProps({ matching });
+    expect(summary().props()).toMatchObject({ totals: matching.summary, selectedCount: 8, matching: true });
+
+    bulk.selectedCount.value = 1;
+    await flushPromises();
+    expect(summary().props()).toMatchObject({ totals: selectedTotals, selectedCount: 1, matching: false });
+    expect(edit().element.disabled).toBe(false);
+    edit().element.click();
+    expect(bulk.isBulkEditDialogOpen.value).toBe(true);
+
+    // Activate the real keyboard-triggered menu within the original toolbar.
+    await group().trigger('keydown', { key: 'ArrowDown' });
+    const createLabel = 'transactions.transactionGroups.bulkActions.createNewGroup';
+    const addLabel = 'transactions.transactionGroups.bulkActions.addToExistingGroup';
+    await vi.waitFor(() => expect(findMenu(createLabel)).toBeDefined());
+    expect(findMenu(createLabel)?.getAttribute('aria-disabled')).toBe('true');
+    findMenu(createLabel)!.click();
+    expect(bulk.isCreateGroupDialogOpen.value).toBe(false);
+    findMenu(addLabel)!.click();
+    await vi.waitFor(() => expect(bulk.isAddToGroupDialogOpen.value).toBe(true));
+    await vi.waitFor(() => expect(findMenu(createLabel)).toBeUndefined());
+
+    bulk.selectedCount.value = 2;
+    await flushPromises();
+    await group().trigger('keydown', { key: 'ArrowDown' });
+    await vi.waitFor(() => expect(findMenu(createLabel)).toBeDefined());
+    expect(findMenu(createLabel)?.getAttribute('aria-disabled')).toBeNull();
+    findMenu(createLabel)!.click();
+    await vi.waitFor(() => expect(bulk.isCreateGroupDialogOpen.value).toBe(true));
+
+    bulk.hasExternalSelected.value = true;
+    bulk.isGroupingBlocked.value = true;
+    await flushPromises();
+    expect(group().element.disabled).toBe(true);
+    expect(remove().element.disabled).toBe(true);
+    remove().element.click();
+    expect(bulk.isBulkDeleteDialogOpen.value).toBe(false);
+
+    bulk.hasExternalSelected.value = false;
+    bulk.isGroupingBlocked.value = false;
+    bulk.isBulkLoading.value = true;
+    await flushPromises();
+    expect([edit(), group(), remove(), cancel()].every((button) => button.element.disabled)).toBe(true);
+    cancel().element.click();
+    expect(spies.clear).not.toHaveBeenCalled();
+
+    bulk.isBulkLoading.value = false;
+    await flushPromises();
+    remove().element.click();
+    expect(bulk.isBulkDeleteDialogOpen.value).toBe(true);
+    cancel().element.click();
+    expect(spies.clear).toHaveBeenCalledOnce();
+    expect(bulk.selectedCount.value).toBe(2); // The fallback never rewrites the owner's data.
+    await table.setProps({ showCheckboxes: false });
+    expect(
+      [
+        bulk.isBulkEditDialogOpen,
+        bulk.isCreateGroupDialogOpen,
+        bulk.isAddToGroupDialogOpen,
+        bulk.isBulkDeleteDialogOpen,
+      ].every(({ value }) => !value),
+    ).toBe(true);
+  } finally {
+    table.unmount();
+  }
+});
+
+it('leaves the public toolbar override and its selection-owner callbacks intact', async () => {
+  let slotData: ToolbarSlotScope | undefined;
+  bulk.selectedCount.value = 2;
+  const table = mountTable({
+    toolbar: true,
+    slots: {
+      toolbar: (scope) => {
+        slotData = scope;
+        return h('button', { type: 'button', 'data-custom-bar': '', onClick: scope?.clearSelection });
+      },
+    },
+  });
+  try {
+    expect(table.findComponent(SelectionTotals).exists()).toBe(false);
+    expect(table.text()).not.toContain('transactions.bulkEdit.editButton');
+    expect(slotData?.selectedCount).toBe(2);
+    expect(slotData?.getSelectedTransactionIds()).toEqual([]);
+    expect(slotData?.isBulkLoading).toBe(false);
+    await table.get('[data-custom-bar]').trigger('click');
+    expect(spies.clear).toHaveBeenCalledOnce();
+  } finally {
+    table.unmount();
+  }
 });
