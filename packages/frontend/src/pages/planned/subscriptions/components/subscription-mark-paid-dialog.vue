@@ -19,7 +19,6 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subscriptions';
 import { useFormatCurrency } from '@/composable/formatters';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
-import { useDateLocale } from '@/composable/use-date-locale';
 import { ApiErrorResponseError } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { cn } from '@/lib/utils';
@@ -33,6 +32,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
+import SubscriptionExistingPaymentOptions from './subscription-existing-payment-options.vue';
 import { useSubscriptionPaymentPreview } from './use-subscription-payment-preview';
 
 /**
@@ -57,7 +57,6 @@ const queryClient = useQueryClient();
 const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
 const { formatAmountByCurrencyCode } = useFormatCurrency();
-const { format } = useDateLocale();
 const accountsStore = useAccountsStore();
 const { accountsRecord, txTargetableSourceAccountsActiveFirst } = storeToRefs(accountsStore);
 const { resolveDefaultAccount } = useAccountDropdownPrefs();
@@ -182,10 +181,6 @@ function isCrossCurrency(subscription: PayableSubscription): boolean {
     accountCurrency != null &&
     subscription.expectedCurrencyCode !== accountCurrency
   );
-}
-
-function candidateTitle({ candidate }: { candidate: LinkedPaymentCandidate }): string {
-  return candidate.payeeName || candidate.note || activeSubscription.value?.name || '';
 }
 
 /**
@@ -360,37 +355,14 @@ defineExpose({ triggerPay, isPending });
         </Label>
       </RadioGroup>
 
-      <RadioGroup
+      <SubscriptionExistingPaymentOptions
         v-if="recordMode === 'existing'"
         v-model="selectedLinkedPaymentId"
-        :aria-label="$t('dialogs.subscriptionMarkPaid.useExistingTitle')"
-        class="grid gap-2"
-      >
-        <Label
-          v-for="candidate in linkedPayments"
-          :key="candidate.id"
-          :class="
-            cn(
-              'border-input hover:bg-accent flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm transition-colors',
-              selectedLinkedPaymentId === candidate.id && 'border-primary bg-primary/5',
-            )
-          "
-        >
-          <RadioGroupItem :value="candidate.id" />
-          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span class="truncate font-medium">{{ candidateTitle({ candidate }) }}</span>
-            <span class="text-muted-foreground text-xs">
-              {{ format(candidate.time, 'PP') }}
-              <template v-if="accountLabelById({ accountId: candidate.accountId })">
-                · {{ accountLabelById({ accountId: candidate.accountId }) }}
-              </template>
-            </span>
-          </div>
-          <span class="font-medium whitespace-nowrap">
-            {{ formatAmountByCurrencyCode(candidate.amount, candidate.currencyCode) }}
-          </span>
-        </Label>
-      </RadioGroup>
+        :candidates="linkedPayments"
+        :subscription-name="activeSubscription?.name"
+        :resolve-account-label="accountLabelById"
+        :format-amount="formatAmountByCurrencyCode"
+      />
 
       <!-- Booking a real transaction: capture account (when not yet linked), amount, date. -->
       <template v-if="isBooking">
