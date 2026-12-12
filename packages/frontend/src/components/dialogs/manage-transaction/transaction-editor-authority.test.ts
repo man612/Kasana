@@ -2,9 +2,12 @@
 import { getRefundsForTransaction } from '@/api/refunds';
 import { loadTransactionById } from '@/api/transactions';
 import type { FormattedCategory } from '@/common/types';
+import AccountSelectField from '@/components/fields/account-select-field.vue';
 import TransactionDetailsModal from '@/components/transactions-list/transaction-details-modal.vue';
 import {
   ACCESS_SOURCES,
+  ACCOUNT_CATEGORIES,
+  ACCOUNT_TYPES,
   SHARE_PERMISSIONS,
   TRANSACTIONS_WRITE_SCOPES,
   type AccountModel,
@@ -19,6 +22,7 @@ import {
   USER_BASE_CURRENCY,
   USER_CATEGORIES,
   buildSystemExpenseTransaction,
+  buildSystemIncomeTransaction,
 } from '@tests/mocks';
 import { mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
@@ -26,6 +30,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef, type Ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 
+import AccountField from './components/account-field.vue';
+import LinkTransactionSection from './components/link-transaction-section.vue';
+import TransactionDestinationAmount from './components/transaction-destination-amount.vue';
+import TransferRecordsList from './components/transfer-records-list.vue';
 import type { TransactionDialogSession } from './composables/transaction-dialog-close';
 import TransactionEditor from './dialog-content.vue';
 
@@ -179,7 +187,11 @@ vi.mock('@/composable/data-queries/currencies', async (load) => ({
 }));
 vi.mock('@/composable/use-account-dropdown-prefs', async (load) => ({
   ...(await load<typeof import('@/composable/use-account-dropdown-prefs')>()),
-  useAccountDropdownPrefs: () => ({ resolveDefaultAccount: () => ownAccount }),
+  useAccountDropdownPrefs: () => ({
+    resolveDefaultAccount: () => ownAccount,
+    showArchivedInDropdowns: ref(false),
+    defaultAccountId: ref(null),
+  }),
 }));
 vi.mock('@/components/notification-center', async (load) => ({
   ...(await load<typeof import('@/components/notification-center')>()),
@@ -224,7 +236,7 @@ const row = (overrides: Partial<TransactionModel> = {}) =>
 const refunds = vi.mocked(getRefundsForTransaction);
 const read = vi.mocked(loadTransactionById);
 
-function setup(transaction: TransactionModel, { hosted = false, mobile = false } = {}) {
+function setup(transaction: TransactionModel, { hosted = false, mobile = false, destination = false } = {}) {
   if (mobile) vi.stubGlobal('innerWidth', 390);
   vi.stubGlobal(
     'matchMedia',
@@ -233,7 +245,7 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false, gcTime: 0 } } });
   const selected = ref(transaction);
   const open = ref(false);
-  const session = shallowRef<TransactionDialogSession | null>(null);
+  const session = shallowRef<(TransactionDialogSession & { focusAmount: () => void }) | null>(null);
   const shell = defineComponent(
     () => () =>
       hosted
@@ -264,7 +276,7 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false }
                 }),
             },
           )
-        : h(TransactionEditor, { transaction: selected.value }),
+        : h(TransactionEditor, { transaction: selected.value, ref: session }),
   );
   const view = mount(shell, {
     attachTo: document.body,
@@ -283,7 +295,14 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false }
                 manageTransaction: {
                   detailsTitle: 'Read-only detail',
                   editTitle: 'Edit expense',
-                  form: { closeButton: 'Close editor' },
+                  typeSelector: { selectTransfer: 'Switch to transfer' },
+                  form: {
+                    closeButton: 'Close editor',
+                    destinationTypeAccount: 'Account target',
+                    destinationTypePortfolio: 'Portfolio target',
+                    destinationTypeLoan: 'Loan target',
+                  },
+                  linkSection: { linkButton: 'Choose existing destination' },
                 },
               },
             },
@@ -292,11 +311,44 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false }
       ],
       stubs: {
         DialogTitle: { template: '<h2><slot /></h2>' },
-        TypeSelector: true,
+        TypeSelector: !destination,
         DateField: true,
         PayeeSelectField: true,
         PaymentMethodDialog: true,
-        AccountField: true,
+        AccountField: !destination,
+        CreateAccountDialog: true,
+        ...(destination
+          ? {
+              ResponsiveDialog: defineComponent({
+                props: { open: Boolean },
+                emits: ['update:open'],
+                setup:
+                  (props, { slots, emit }) =>
+                  () =>
+                    h('div', [
+                      h('div', { onClick: () => emit('update:open', true) }, slots.trigger?.()),
+                      props.open ? h('section', { 'data-test': 'picker' }, slots.default?.()) : null,
+                    ]),
+              }),
+              TransferRecordsList: defineComponent({
+                props: ['transactionType', 'originTransactionId', 'originAmount', 'originAccountId'],
+                emits: ['select'],
+                template: '<div data-test="transfer-options" />',
+              }),
+              LinkedTransactionRow: defineComponent({
+                props: ['transaction', 'disabled'],
+                emits: ['remove'],
+                setup:
+                  (props, { emit }) =>
+                  () =>
+                    h(
+                      'button',
+                      { type: 'button', disabled: props.disabled, onClick: () => emit('remove') },
+                      props.transaction.note,
+                    ),
+              }),
+            }
+          : {}),
         AttachmentsSection: true,
         TextareaField: true,
         ResponsiveAlertDialog: true,
@@ -335,7 +387,7 @@ function setup(transaction: TransactionModel, { hosted = false, mobile = false }
     client.clear();
   });
   const amount = () => view.get<HTMLInputElement>('input[data-test=amount]').element;
-  return { view, amount, open, selected };
+  return { view, amount, open, selected, session };
 }
 
 it('hydrates a local owned row only once the accounts and refund sources complete without submitting', async () => {
@@ -531,3 +583,117 @@ it.each([false, true])(
     expect(submit).not.toHaveBeenCalled();
   },
 );
+
+it('keeps transfer linker arguments and the owning form stable when a pending target moves panels and clears', async () => {
+  accountMap.value = { [ownAccount.id]: ownAccount, [targetAccount.id]: targetAccount };
+  accountsFetched.value = true;
+  refunds.mockResolvedValue([]);
+  const original = row();
+  const candidate = buildSystemIncomeTransaction({ accountId: targetAccount.id, note: 'Selected synthetic target' });
+  const { view, amount } = setup(original, { destination: true });
+  await vi.waitFor(() => expect(amount().disabled).toBe(false));
+  await view.get('button[aria-label="Switch to transfer"]').trigger('click');
+
+  const button = (text: string) => view.findAll('button').find((item) => item.text() === text)!;
+  const editorUid = view.getComponent(TransactionEditor).vm.$.uid;
+  const accounts = view.getComponent(AccountField).vm.$.uid;
+  const initial = view.getComponent(LinkTransactionSection);
+  const initialUid = initial.vm.$.uid;
+  await button('Choose existing destination').trigger('click');
+  expect(view.getComponent(TransferRecordsList).props()).toMatchObject({
+    originTransactionId: original.id,
+    originAmount: original.amount,
+    originAccountId: ownAccount.id,
+  });
+
+  view.getComponent(TransferRecordsList).vm.$emit('select', candidate);
+  await vi.waitFor(() => expect(view.findAllComponents(LinkTransactionSection)).toHaveLength(1));
+  const pending = view.getComponent(LinkTransactionSection);
+  expect(pending.vm.$.uid).not.toBe(initialUid);
+  expect(pending.props('linkedTransaction')).toEqual(candidate);
+  expect(pending.props()).toMatchObject({
+    originTransactionId: original.id,
+    originAmount: original.amount,
+    originAccountId: ownAccount.id,
+  });
+  expect(view.getComponent(AccountField).vm.$.uid).toBe(accounts);
+  expect(view.getComponent(AccountField).props('isTransactionLinking')).toBe(true);
+  expect(view.getComponent(TransactionEditor).vm.$.uid).toBe(editorUid);
+  expect(view.findComponent(TransactionDestinationAmount).exists()).toBe(false);
+  expect(submit).not.toHaveBeenCalled();
+
+  await button('Selected synthetic target').trigger('click');
+  await vi.waitFor(() => expect(view.findAllComponents(LinkTransactionSection)).toHaveLength(1));
+  const cleared = view.getComponent(LinkTransactionSection);
+  expect(cleared.vm.$.uid).not.toBe(pending.vm.$.uid);
+  expect(cleared.props('linkedTransaction')).toBeNull();
+  expect(view.getComponent(AccountField).props('isTransactionLinking')).toBe(false);
+  expect(view.findComponent(TransactionDestinationAmount).exists()).toBe(true);
+  expect(button('Choose existing destination')).toBeDefined();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it('keeps the exact destination amount model and focus owner in both account and cross-currency loan slots', async () => {
+  const connected = { ...ownAccount, type: ACCOUNT_TYPES.monobank, currencyCode: 'USD' };
+  const loan = { ...targetAccount, accountCategory: ACCOUNT_CATEGORIES.loan, currencyCode: 'EUR' };
+  accountMap.value = { [ownAccount.id]: connected, [targetAccount.id]: loan };
+  accountsFetched.value = true;
+  refunds.mockResolvedValue([]);
+  const { view, session } = setup(row(), { destination: true });
+  const switcher = view.get('button[aria-label="Switch to transfer"]');
+  await vi.waitFor(() => expect(switcher.attributes('disabled')).toBeUndefined());
+  await switcher.trigger('click');
+
+  const target = () => view.getComponent(TransactionDestinationAmount);
+  const field = () => target().get<HTMLInputElement>('input').element;
+  const accountAmount = target().vm.$.uid;
+  expect(target().props('disabled')).toBe(false);
+  session.value?.focusAmount();
+  expect(document.activeElement).toBe(field());
+  target().vm.$emit('update:amount', 72.5);
+  await nextTick();
+  expect(target().props('amount')).toBe(72.5);
+
+  await view.get('button[data-value="loan"]').trigger('click');
+  await vi.waitFor(() => expect(view.getComponent(AccountField).props('destinationType')).toBe('loan'));
+  expect(view.findAllComponents(TransactionDestinationAmount)).toHaveLength(1);
+  expect(target().vm.$.uid).not.toBe(accountAmount);
+  expect(target().props('amount')).toBe(72.5);
+  expect(view.getComponent(AccountField).props('loanAccounts')).toEqual([loan]);
+  expect(view.getComponent(AccountField).props('toAccount')).toEqual(loan);
+  session.value?.focusAmount();
+  expect(document.activeElement).toBe(field());
+  target().vm.$emit('update:amount', 31.5);
+  await nextTick();
+
+  await view.get('button[data-value="account"]').trigger('click');
+  await vi.waitFor(() => expect(view.getComponent(AccountField).props('destinationType')).toBe('account'));
+  expect(target().props('amount')).toBe(31.5);
+  session.value?.focusAmount();
+  expect(document.activeElement).toBe(field());
+  expect(view.getComponent(AccountField).findAllComponents(AccountSelectField)).toHaveLength(2);
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it('keeps existing link controls absent for a writable shared-account recipient', async () => {
+  const account: AccountModel = {
+    ...ownAccount,
+    share: {
+      isOwner: false,
+      owner: { id: 999, username: 'synthetic-owner', avatar: null },
+      permission: SHARE_PERMISSIONS.write,
+      policy: { transactionsWriteScope: TRANSACTIONS_WRITE_SCOPES.own },
+      accessSource: ACCESS_SOURCES.share,
+    },
+  };
+  accountMap.value = { [account.id]: account };
+  accountsFetched.value = true;
+  sharedSuccess.value = true;
+  refunds.mockResolvedValue([]);
+  const { view, amount } = setup(row({ userId: USER.id, categoryId: ownCategory.id }), { destination: true });
+  await vi.waitFor(() => expect(amount().disabled).toBe(false));
+  await view.get('button[aria-label="Switch to transfer"]').trigger('click');
+  expect(view.findComponent(TransactionDestinationAmount).exists()).toBe(true);
+  expect(view.findComponent(LinkTransactionSection).exists()).toBe(false);
+  expect(submit).not.toHaveBeenCalled();
+});

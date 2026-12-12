@@ -666,6 +666,8 @@ const [DefineMoreOptions, ReuseMoreOptions] = createReusableTemplate();
 const [DefineDateField, ReuseDateField] = createReusableTemplate();
 const [DefinePaymentType, ReusePaymentType] = createReusableTemplate();
 const [DefineMultiAccountPill, ReuseMultiAccountPill] = createReusableTemplate();
+const [DefineDestinationAmount, ReuseDestinationAmount] = createReusableTemplate();
+const [DefineDestinationLink, ReuseDestinationLink] = createReusableTemplate();
 
 const { isEnabled: isOptionalFieldEnabled } = useOptionalFields();
 
@@ -950,6 +952,33 @@ onUnmounted(() => {
       {{ $t('dialogs.manageTransaction.form.paymentLegs.severalAccountsPill') }}
     </LabelPill>
   </DefineMultiAccountPill>
+
+  <!-- Both layouts keep their own guards and transitions; the control bindings stay the same. -->
+  <DefineDestinationAmount>
+    <TransactionDestinationAmount
+      ref="targetAmountFieldRef"
+      v-model:amount="form.targetAmount"
+      :currency-code="targetCurrency?.currency?.code"
+      :disabled="isFormFieldsDisabled || isTargetAmountFieldDisabled"
+      :error-message="targetAmountErrorMessage"
+      @blur="touchField('form.targetAmount')"
+    />
+  </DefineDestinationAmount>
+
+  <DefineDestinationLink>
+    <LinkTransactionSection
+      v-model:linked-transaction="linkedTransaction"
+      :is-transfer-tx="isTransferTx"
+      :is-form-creation="isFormCreation"
+      :opposite-transaction="oppositeTransaction"
+      :transaction-type="transaction?.transactionType"
+      :disabled="isFormFieldsDisabled"
+      :origin-transaction-id="transaction?.id"
+      :origin-amount="form.amount ? Number(form.amount) : null"
+      :origin-account-id="form.account?.id"
+      @unlink="unlinkTransactions"
+    />
+  </DefineDestinationLink>
 
   <!-- Define reusable template for "More Options" section (payment type, note, refund) -->
   <DefineMoreOptions>
@@ -1315,14 +1344,7 @@ onUnmounted(() => {
                 <template #account-target-amount>
                   <div v-if="isTargetFieldVisible && transferDestinationType === 'account'" class="min-w-0">
                     <div class="min-w-0">
-                      <TransactionDestinationAmount
-                        ref="targetAmountFieldRef"
-                        v-model:amount="form.targetAmount"
-                        :currency-code="targetCurrency?.currency?.code"
-                        :disabled="isFormFieldsDisabled || isTargetAmountFieldDisabled"
-                        :error-message="targetAmountErrorMessage"
-                        @blur="touchField('form.targetAmount')"
-                      />
+                      <ReuseDestinationAmount />
                     </div>
                   </div>
                 </template>
@@ -1342,14 +1364,7 @@ onUnmounted(() => {
 
                   <template v-if="isTargetFieldVisible && transferDestinationType !== 'account'">
                     <form-row>
-                      <TransactionDestinationAmount
-                        ref="targetAmountFieldRef"
-                        v-model:amount="form.targetAmount"
-                        :currency-code="targetCurrency?.currency?.code"
-                        :disabled="isFormFieldsDisabled || isTargetAmountFieldDisabled"
-                        :error-message="targetAmountErrorMessage"
-                        @blur="touchField('form.targetAmount')"
-                      />
+                      <ReuseDestinationAmount />
                     </form-row>
                   </template>
 
@@ -1357,19 +1372,7 @@ onUnmounted(() => {
                    the backend yet – hide the linker for recipients rather than letting
                    them trigger a confusing server error. Loan payments never link two
                    pre-existing legs (single source → one loan), so it's irrelevant here. -->
-                  <LinkTransactionSection
-                    v-if="transferDestinationType === 'account' && !isAccountSharedWithCaller"
-                    v-model:linked-transaction="linkedTransaction"
-                    :is-transfer-tx="isTransferTx"
-                    :is-form-creation="isFormCreation"
-                    :opposite-transaction="oppositeTransaction"
-                    :transaction-type="transaction?.transactionType"
-                    :disabled="isFormFieldsDisabled"
-                    :origin-transaction-id="transaction?.id"
-                    :origin-amount="form.amount ? Number(form.amount) : null"
-                    :origin-account-id="form.account?.id"
-                    @unlink="unlinkTransactions"
-                  />
+                  <ReuseDestinationLink v-if="transferDestinationType === 'account' && !isAccountSharedWithCaller" />
                 </template>
               </account-field>
             </LayoutCollapse>
@@ -1381,18 +1384,7 @@ onUnmounted(() => {
                 <div>
                   <form-row>
                     <DestinationPanel :label="$t('dialogs.manageTransaction.form.destinationGroupLabel')">
-                      <LinkTransactionSection
-                        v-model:linked-transaction="linkedTransaction"
-                        :is-transfer-tx="isTransferTx"
-                        :is-form-creation="isFormCreation"
-                        :opposite-transaction="oppositeTransaction"
-                        :transaction-type="transaction?.transactionType"
-                        :disabled="isFormFieldsDisabled"
-                        :origin-transaction-id="transaction?.id"
-                        :origin-amount="form.amount ? Number(form.amount) : null"
-                        :origin-account-id="form.account?.id"
-                        @unlink="unlinkTransactions"
-                      />
+                      <ReuseDestinationLink />
                     </DestinationPanel>
                   </form-row>
                 </div>
