@@ -212,4 +212,49 @@ describe('holdings table rendering boundaries', () => {
       view.unmount();
     }
   });
+
+  it('keeps the wide and compact readouts in sync as a mounted position gains and loses a quote', async () => {
+    const view = mountTable();
+    const original = holdings[0]!;
+    const opener = view.get<HTMLButtonElement>('button[aria-label="IDR"]');
+    const row = opener.element.closest('tr')!;
+    try {
+      opener.element.focus();
+      await opener.trigger('click');
+      const panelId = opener.attributes('aria-controls')!;
+      const compactValues = () =>
+        Array.from(document.getElementById(panelId)!.querySelectorAll('dl dd'), (value) => value.textContent!.trim());
+      const cells = () => Array.from(row.children, (cell) => cell.textContent!.trim());
+
+      expect(compactValues()).toEqual([cells()[2], 'IDR 800000.25', 'USD 90.123456789', 'USD 6.123456789']);
+      expect(cells()[3]).toContain(compactValues()[1]);
+      expect(cells()[5]).toBe(compactValues()[2]);
+      expect(cells()[7]).toContain(compactValues()[3]);
+
+      const withUpdatedQuote: HoldingModel = {
+        ...original,
+        quantity: '3.1234567890',
+        latestPrice: '0',
+        costBasis: '1501000.00',
+        unrealizedGainValue: '-23.25',
+        unrealizedGainPercent: '-1.125',
+        displayCostBasis: undefined,
+        displayUnrealizedGainValue: '0',
+      };
+      await view.setProps({ holdings: [withUpdatedQuote, ...holdings.slice(1)] });
+      expect(compactValues()).toEqual([cells()[2], 'IDR 0', 'IDR 1501000', 'USD 0']);
+      expect(cells()[7]).toContain('-1.13%');
+
+      await view.setProps({ holdings: [{ ...withUpdatedQuote, priceDate: undefined }, ...holdings.slice(1)] });
+      expect(compactValues()).toEqual([cells()[2], '—', 'IDR 1501000', '—']);
+      expect(cells()[3]).toContain('holdingsTable.noMarketPrice');
+      expect(cells()[7]).toBe('—');
+      expect(view.get('button[aria-label="IDR"]').element).toBe(opener.element);
+      expect(document.activeElement).toBe(opener.element);
+      expect(opener.attributes('aria-controls')).toBe(panelId);
+      expect(mutateDelete).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+    }
+  });
 });
