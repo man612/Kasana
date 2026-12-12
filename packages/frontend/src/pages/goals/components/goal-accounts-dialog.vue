@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ACCOUNT_CATEGORIES_TRANSLATION_KEYS } from '@/common/const';
 import AccountLogo from '@/components/common/account-logo.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import InputField from '@/components/fields/input-field.vue';
@@ -13,22 +12,16 @@ import { cn } from '@/lib/utils';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { FULL_SHARE, roundShare } from '@bt/shared/goals/goal-math';
-import { ACCOUNT_STATUSES, type AccountModel, type GoalAccountShare, type RecordId } from '@bt/shared/types';
+import { type AccountModel, type GoalAccountShare, type RecordId } from '@bt/shared/types';
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon, SearchIcon, WalletIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { VueDraggable } from 'vue-draggable-plus';
 import { useI18n } from 'vue-i18n';
 
-import { getShareError, isGoalEligibleAccount, parseNumberOrNull } from '../form-helpers';
-import {
-  type FixedAmountHolder,
-  MARKET_CATEGORIES,
-  countedFromAccount,
-  formatGoalLinkLabel,
-  getAccountFixedHolders,
-  getAccountShareCapacity,
-} from '../helpers';
+import { getShareError, parseNumberOrNull } from '../form-helpers';
+import { MARKET_CATEGORIES, countedFromAccount, formatGoalLinkLabel } from '../helpers';
+import { type GoalAccountChoice, useGoalAccountChoices } from './use-goal-account-choices';
 
 const props = defineProps<{ goalName: string; modelValue: GoalAccountShare[]; editingGoalId?: RecordId }>();
 const open = defineModel<boolean>('open', { required: true });
@@ -73,55 +66,16 @@ watch(
   { immediate: true },
 );
 
-const editingGoal = computed(() => (goals.value ?? []).find((goal) => goal.id === props.editingGoalId));
-
-interface AccountRow {
-  account: AccountModel;
-  max: number;
-  holders: string;
-  fixedHolders: FixedAmountHolder[];
-}
-
-const rows = computed<AccountRow[]>(() => {
-  const linkedAccountIds = props.modelValue.map((share) => share.accountId);
-  const rank = (row: AccountRow) => {
-    if (linkedAccountIds.includes(row.account.id)) return 0;
-    return row.max > 0 ? 1 : 2;
-  };
-
-  return (accounts.value ?? [])
-    .filter((account) => isGoalEligibleAccount({ account, linkedAccountIds }))
-    .map((account) => {
-      const { max, holders } = getAccountShareCapacity({
-        goals: goals.value ?? [],
-        accountId: account.id,
-        editingGoal: editingGoal.value,
-      });
-      return {
-        account,
-        max,
-        holders: holders
-          .map(({ name, sharePercent }) => t('goals.accountsDialog.holder', { name, share: sharePercent }))
-          .join(', '),
-        fixedHolders: getAccountFixedHolders({
-          goals: goals.value ?? [],
-          accountId: account.id,
-          editingGoalId: props.editingGoalId,
-        }),
-      };
-    })
-    .sort((a, b) => rank(a) - rank(b));
+const { rows, visibleRows, unavailableShares, caption } = useGoalAccountChoices({
+  accounts,
+  goals,
+  links: () => props.modelValue,
+  editingGoalId: () => props.editingGoalId,
+  baseCurrencyCode: () => baseCurrency.value?.currencyCode,
+  search,
+  t,
 });
 
-const visibleRows = computed(() => {
-  const query = search.value.trim().toLowerCase();
-  return query ? rows.value.filter(({ account }) => account.name.toLowerCase().includes(query)) : rows.value;
-});
-
-/** Linked shares whose account is gone or no longer eligible; kept as they are unless unticked. */
-const unavailableShares = computed(() =>
-  props.modelValue.filter((share) => !rows.value.some(({ account }) => account.id === share.accountId)),
-);
 const keptUnavailableShares = computed(() => unavailableShares.value.filter((share) => share.accountId in draft.value));
 
 const isChecked = ({ account }: { account: AccountModel }) => account.id in draft.value;
@@ -137,20 +91,20 @@ const newDraftFor = ({
   row,
   mode = row.max > 0 ? 'percent' : 'amount',
 }: {
-  row: AccountRow;
+  row: GoalAccountChoice;
   mode?: ShareMode;
 }): DraftShare =>
   mode === 'percent'
     ? { mode, sharePercent: Math.min(FULL_SHARE, row.max), fixedAmount: null, fixedPosition: null }
     : { mode, sharePercent: null, fixedAmount: null, fixedPosition: row.fixedHolders.length };
 
-const isAmountMode = ({ row }: { row: AccountRow }) => draft.value[row.account.id]?.mode === 'amount';
+const isAmountMode = ({ row }: { row: GoalAccountChoice }) => draft.value[row.account.id]?.mode === 'amount';
 
-const updateDraft = ({ row, patch }: { row: AccountRow; patch: Partial<DraftShare> }) => {
+const updateDraft = ({ row, patch }: { row: GoalAccountChoice; patch: Partial<DraftShare> }) => {
   draft.value = { ...draft.value, [row.account.id]: { ...draft.value[row.account.id]!, ...patch } };
 };
 
-const setMode = ({ row, mode }: { row: AccountRow; mode: ShareMode }) => {
+const setMode = ({ row, mode }: { row: GoalAccountChoice; mode: ShareMode }) => {
   if (draft.value[row.account.id]!.mode === mode) return;
   updateDraft({ row, patch: newDraftFor({ row, mode }) });
 };
@@ -162,14 +116,14 @@ const modeItems = computed(() => [
 
 type RowError = 'invalid' | 'overMax' | 'invalidAmount' | null;
 
-const shareErrorOf = ({ row }: { row: AccountRow }): RowError => {
+const shareErrorOf = ({ row }: { row: GoalAccountChoice }): RowError => {
   const share = draft.value[row.account.id];
   if (!share) return null;
   if (share.mode === 'amount') return share.fixedAmount !== null && share.fixedAmount > 0 ? null : 'invalidAmount';
   return getShareError({ sharePercent: share.sharePercent, max: row.max });
 };
 
-const errorText = ({ row }: { row: AccountRow }) => {
+const errorText = ({ row }: { row: GoalAccountChoice }) => {
   const error = shareErrorOf({ row });
   if (!error) return undefined;
   if (error === 'invalidAmount') return t('goals.accountsDialog.errors.invalidAmount');
@@ -185,7 +139,7 @@ const toShare = ({ accountId, share }: { accountId: RecordId; share: DraftShare 
     ? { accountId, sharePercent: roundShare(share.sharePercent ?? 0), fixedAmount: null, fixedPosition: null }
     : { accountId, sharePercent: null, fixedAmount: share.fixedAmount ?? 0, fixedPosition: share.fixedPosition };
 
-const countedOf = ({ row }: { row: AccountRow }) => {
+const countedOf = ({ row }: { row: GoalAccountChoice }) => {
   const share = draft.value[row.account.id]!;
   return countedFromAccount({
     account: row.account,
@@ -199,7 +153,7 @@ const countedOf = ({ row }: { row: AccountRow }) => {
 
 const formatCounted = ({ amount }: { amount: number | null }) => (amount === null ? '—' : formatBaseCurrency(amount));
 
-const shareHint = ({ row }: { row: AccountRow }) => {
+const shareHint = ({ row }: { row: GoalAccountChoice }) => {
   const amount = formatCounted({ amount: countedOf({ row }) });
   const share = draft.value[row.account.id]!;
   if (share.mode === 'amount') return t('goals.accountsDialog.counts', { amount });
@@ -208,21 +162,11 @@ const shareHint = ({ row }: { row: AccountRow }) => {
   return t('goals.accountsDialog.counts', { amount });
 };
 
-const caption = (row: AccountRow) => {
-  const { account } = row;
-  const parts = [t(ACCOUNT_CATEGORIES_TRANSLATION_KEYS[account.accountCategory])];
-  if (account.currencyCode !== baseCurrency.value?.currencyCode) parts.push(account.currencyCode);
-  if (account.status === ACCOUNT_STATUSES.archived) parts.push(t('goals.accountsDialog.archived'));
-  if (!isChecked(row) && row.max <= 0) parts.push(t('goals.accountsDialog.fixedOnly', { holders: row.holders }));
-  else if (!isChecked(row) && row.max < FULL_SHARE) parts.push(t('goals.accountsDialog.free', { free: row.max }));
-  return parts.join(' · ');
-};
-
 const OWN_ORDER_ID = 'own';
 type OrderItem = { id: RecordId | typeof OWN_ORDER_ID; name: string; fixedAmount: number };
 
 /** The account's fixed amounts in fill order, this goal's included; null while it's the only one. */
-const orderOf = ({ row }: { row: AccountRow }): OrderItem[] | null => {
+const orderOf = ({ row }: { row: GoalAccountChoice }): OrderItem[] | null => {
   const share = draft.value[row.account.id];
   if (share?.mode !== 'amount' || !row.fixedHolders.length) return null;
   const items: OrderItem[] = row.fixedHolders.map(({ goalId, name, fixedAmount }) => ({
@@ -235,11 +179,21 @@ const orderOf = ({ row }: { row: AccountRow }): OrderItem[] | null => {
   return items;
 };
 
-const setOrder = ({ row, items }: { row: AccountRow; items: OrderItem[] }) => {
+const setOrder = ({ row, items }: { row: GoalAccountChoice; items: OrderItem[] }) => {
   updateDraft({ row, patch: { fixedPosition: items.findIndex((item) => item.id === OWN_ORDER_ID) } });
 };
 
-const moveOwn = ({ row, items, index, by }: { row: AccountRow; items: OrderItem[]; index: number; by: -1 | 1 }) => {
+const moveOwn = ({
+  row,
+  items,
+  index,
+  by,
+}: {
+  row: GoalAccountChoice;
+  items: OrderItem[];
+  index: number;
+  by: -1 | 1;
+}) => {
   const next = [...items];
   [next[index], next[index + by]] = [next[index + by]!, next[index]!];
   setOrder({ row, items: next });
@@ -259,7 +213,7 @@ const hasMarketAccount = computed(() =>
 );
 const hasFixedAmount = computed(() => checkedRows.value.some((row) => isAmountMode({ row })));
 
-const setValue = ({ row, value }: { row: AccountRow; value: string | number | null }) => {
+const setValue = ({ row, value }: { row: GoalAccountChoice; value: string | number | null }) => {
   const parsed = parseNumberOrNull(value);
   updateDraft({ row, patch: isAmountMode({ row }) ? { fixedAmount: parsed } : { sharePercent: parsed } });
 };
@@ -364,7 +318,9 @@ const apply = () => {
             <AccountLogo :account="row.account" class="size-8" />
             <Label :for="`goal-account-${row.account.id}`" class="min-w-0 cursor-pointer">
               <span class="block truncate">{{ row.account.name }}</span>
-              <span class="text-muted-foreground block truncate text-xs font-normal">{{ caption(row) }}</span>
+              <span class="text-muted-foreground block truncate text-xs font-normal">{{
+                caption({ row, checked: isChecked(row) })
+              }}</span>
             </Label>
             <div class="text-right text-sm tabular-nums">
               <div>{{ formatAmountByCurrencyCode(row.account.currentBalance, row.account.currencyCode) }}</div>
