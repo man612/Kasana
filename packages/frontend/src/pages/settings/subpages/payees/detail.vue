@@ -118,57 +118,14 @@
       :payee-name="payeeData?.name ?? null"
     />
 
-    <ResponsiveDialog v-model:open="addAliasOpen">
-      <template #title>
-        <span class="text-lg font-semibold">{{ $t('payees.detail.addAliasTitle') }}</span>
-      </template>
-      <template #description>{{ $t('payees.detail.addAliasDescription') }}</template>
-      <template #default>
-        <div class="flex flex-col gap-4">
-          <div class="flex flex-col gap-1.5">
-            <InputField
-              v-model="aliasInput"
-              :label="$t('payees.detail.addAliasInputLabel')"
-              :placeholder="$t('payees.detail.addAliasPlaceholder')"
-              @update:model-value="aliasError = null"
-              @keydown.enter="handleAddAlias"
-            />
-            <p v-if="aliasError" class="text-destructive-text text-xs leading-snug">
-              <template v-if="aliasError.conflictingPayee">
-                <i18n-t keypath="payees.detail.aliasUsedByOtherPayee" tag="span">
-                  <template #name>
-                    <RouterLink
-                      :to="{
-                        name: ROUTES_NAMES.settingsPayeeDetail,
-                        params: { id: aliasError.conflictingPayee.id },
-                      }"
-                      class="font-medium underline underline-offset-2"
-                    >
-                      {{ aliasError.conflictingPayee.name }}
-                    </RouterLink>
-                  </template>
-                </i18n-t>
-              </template>
-              <template v-else>
-                {{ aliasError.message }}
-              </template>
-            </p>
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" :disabled="createAliasMut.isPending.value" @click="addAliasOpen = false">
-              {{ $t('common.actions.cancel') }}
-            </Button>
-            <Button
-              variant="default"
-              :disabled="!aliasInput.trim() || createAliasMut.isPending.value"
-              @click="handleAddAlias"
-            >
-              {{ $t('common.actions.save') }}
-            </Button>
-          </div>
-        </div>
-      </template>
-    </ResponsiveDialog>
+    <PayeeAddAliasDialog
+      v-model:open="addAliasOpen"
+      v-model:input="aliasInput"
+      :error="aliasError"
+      :pending="createAliasMut.isPending.value"
+      @update:input="aliasError = null"
+      @submit="handleAddAlias"
+    />
 
     <ResponsiveDialog v-model:open="mergeOpen">
       <template #default>
@@ -208,7 +165,6 @@ import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import CategorySelectField from '@/components/fields/category-select-field.vue';
-import InputField from '@/components/fields/input-field.vue';
 import PayeeSelectField from '@/components/fields/payee-select-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import TagSelectField from '@/components/fields/tag-select-field.vue';
@@ -223,6 +179,7 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
+import PayeeAddAliasDialog from './components/payee-add-alias-dialog.vue';
 import PayeeDefaultLocationField from './components/payee-default-location-field.vue';
 import PayeeDetailAliases from './components/payee-detail-aliases.vue';
 import PayeeDetailSummary from './components/payee-detail-summary.vue';
