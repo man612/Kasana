@@ -460,7 +460,18 @@ function setup(
         }),
         TransactionSourceAmount: defineComponent({
           props: { amount: Number, disabled: Boolean },
-          setup: (props) => () => h('input', { 'data-test': 'amount', value: props.amount, disabled: props.disabled }),
+          emits: ['update:amount'],
+          setup:
+            (props, { emit }) =>
+            () =>
+              h('input', {
+                'data-test': 'amount',
+                value: props.amount,
+                disabled: props.disabled,
+                onInput: (event: Event) => {
+                  if (event.target instanceof HTMLInputElement) emit('update:amount', Number(event.target.value));
+                },
+              }),
         }),
       },
     },
@@ -991,4 +1002,35 @@ it('keeps the multi-account editor intact on cancel and combines eligible amount
   expect(openDuplicate).not.toHaveBeenCalled();
   expect(deleteTransaction).not.toHaveBeenCalled();
   expect(submit).not.toHaveBeenCalled();
+});
+
+it('starts a clean creation draft after hydration and keeps a user change dirty across a type switch', async () => {
+  accountMap.value = { [ownAccount.id]: ownAccount };
+  const { view, amount, session } = setup(undefined, { destination: true });
+  const expense = () =>
+    view.get<HTMLButtonElement>('button[aria-label="dialogs.manageTransaction.typeSelector.selectExpense"]');
+  const income = () =>
+    view.get<HTMLButtonElement>('button[aria-label="dialogs.manageTransaction.typeSelector.selectIncome"]');
+  expect(expense().attributes('aria-pressed')).toBe('true');
+  expect(income().element.disabled).toBe(true);
+  expect(session.value?.hasUnsavedChanges()).toBe(false);
+
+  accountsFetched.value = true;
+  await vi.waitFor(() => expect(income().element.disabled).toBe(false));
+  expect(amount().disabled).toBe(false);
+  expect(session.value?.hasUnsavedChanges()).toBe(false);
+  await income().trigger('click');
+  await nextTick();
+  expect(income().attributes('aria-pressed')).toBe('true');
+  expect(session.value?.hasUnsavedChanges()).toBe(false);
+
+  await view.get<HTMLInputElement>('input[data-test=amount]').setValue('0');
+  expect(session.value?.hasUnsavedChanges()).toBe(true);
+  await expense().trigger('click');
+  await nextTick();
+  expect(expense().attributes('aria-pressed')).toBe('true');
+  expect(amount().value).toBe('0');
+  expect(session.value?.hasUnsavedChanges()).toBe(true);
+  expect(submit).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
 });

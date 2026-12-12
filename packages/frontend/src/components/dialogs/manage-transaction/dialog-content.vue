@@ -643,20 +643,6 @@ const deleteTransactionHandler = () => {
   });
 };
 
-const selectTransactionType = (type: FORM_TYPES, disabled = false) => {
-  if (disabled || type === form.value.type) return;
-  const pristineCreation = isFormCreation.value && initialFormFingerprint.value === trackedFormFingerprint();
-  // A template pins a type, so a type change drops the pill but keeps what the user is
-  // looking at: restoring the snapshot would undo the fields they came here to edit.
-  if (templating.applied.value && type !== form.value.type) templating.detach();
-  form.value.type = type;
-  if (pristineCreation) {
-    void nextTick(() => {
-      initialFormFingerprint.value = trackedFormFingerprint();
-    });
-  }
-};
-
 // Stores element that was focused before modal was opened, to then focus it back
 // when modal will be closed
 const previouslyFocusedElement = ref(document.activeElement);
@@ -863,18 +849,21 @@ const { isDuplicateVisible, isDuplicateConfirmOpen, duplicate, onKeydown } = use
   onTemplateKeydown: templating.onKeydown,
 });
 
-const { trackedFormFingerprint, initialFormFingerprint, isEditUnchanged, hasUnsavedChanges, isSaving } =
-  useTransactionDraftState({
-    form,
-    transferDestinationType,
-    linkedTransaction,
-    pendingAttachments,
-    hasPrepopulated,
-    isFormCreation,
-    isReadOnly,
-    hasPersisted,
-    isLoading,
-  });
+const { selectTransactionType, isEditUnchanged, hasUnsavedChanges, isSaving } = useTransactionDraftState({
+  form,
+  transferDestinationType,
+  linkedTransaction,
+  pendingAttachments,
+  hasPrepopulated,
+  isFormCreation,
+  isReadOnly,
+  hasPersisted,
+  isLoading,
+  detachAppliedTemplate: () => {
+    // Detach the pill without restoring the snapshot over fields the user is editing.
+    if (templating.applied.value) templating.detach();
+  },
+});
 defineExpose({
   focusAmount: () => (isAmountFieldDisabled.value ? targetAmountFieldRef.value : editableAmountFieldRef.value)?.focus(),
   hasUnsavedChanges,
