@@ -72,46 +72,16 @@
                   />
                 </template>
               </FireHero>
-              <Callout v-for="callout in callouts" :key="callout.key" :variant="callout.variant">
-                <div class="flex items-start gap-2">
-                  <span class="flex-1">
-                    {{ callout.text }}
-                    <Button
-                      v-if="callout.key === 'contribution-clamped'"
-                      variant="link"
-                      size="sm"
-                      class="h-auto p-0"
-                      @click="focusField({ field: 'contribution' })"
-                    >
-                      {{ $t('analytics.fire.callouts.enterContribution') }}
-                    </Button>
-                  </span>
-                  <DesktopOnlyTooltip v-if="callout.dismissible" :content="$t('analytics.fire.callouts.hide')">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      class="-my-1.5 -mr-1.5 size-7"
-                      :aria-label="$t('analytics.fire.callouts.hide')"
-                      @click="calloutToHide = callout.key"
-                    >
-                      <XIcon class="size-4" />
-                    </Button>
-                  </DesktopOnlyTooltip>
-                </div>
-              </Callout>
-              <ResponsiveAlertDialog
-                :open="calloutToHide !== null"
-                :confirm-label="$t('analytics.fire.callouts.hideConfirm')"
-                @update:open="!$event && closeHideDialog()"
-                @confirm="hideCallout"
-              >
-                <template #title>{{ $t('analytics.fire.callouts.hideTitle') }}</template>
-                <template #description>{{ $t('analytics.fire.callouts.hideDescription') }}</template>
-                <label v-if="calloutToHide === PERSISTABLE_CALLOUT" class="flex cursor-pointer items-center gap-2">
-                  <Checkbox v-model="dontShowCalloutAgain" />
-                  <span class="text-sm">{{ $t('analytics.fire.callouts.dontShowAgain') }}</span>
-                </label>
-              </ResponsiveAlertDialog>
+              <FireResultWarnings
+                v-model:remember-dismissal="dontShowCalloutAgain"
+                :warnings="callouts"
+                :is-dismiss-open="calloutToHide !== null"
+                :can-remember-dismissal="calloutToHide === PERSISTABLE_CALLOUT"
+                @enter-contribution="focusField({ field: 'contribution' })"
+                @request-dismiss="calloutToHide = $event"
+                @close-dismiss="closeHideDialog"
+                @confirm-dismiss="hideCallout"
+              />
               <FireProgress :plan="plan" :target-name="targetName" />
               <FireTypeChips
                 :plan="plan"
@@ -173,12 +143,9 @@
 
 <script setup lang="ts">
 import PlanRestricted from '@/components/billing/plan-restricted.vue';
-import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
-import { Checkbox } from '@/components/lib/ui/checkbox';
 import { SidePanel } from '@/components/lib/ui/side-panel';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import { FIRE_WIDGET_ID, WIDGET_REGISTRY } from '@/components/widgets/widget-registry';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
@@ -196,7 +163,7 @@ import { ANALYTICS_HEADER_ACTIONS_ID } from '@/pages/analytics/utils';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useUserStore } from '@/stores/user';
 import { FEATURES, type FireSettings } from '@bt/shared/types';
-import { ChevronDownIcon, LayoutDashboardIcon, XIcon } from '@lucide/vue';
+import { ChevronDownIcon, LayoutDashboardIcon } from '@lucide/vue';
 import { useDebounceFn, useLocalStorage } from '@vueuse/core';
 import { cloneDeep, isEqual, pick } from 'lodash-es';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue';
@@ -210,6 +177,7 @@ import FireHero from './components/fire-hero.vue';
 import FireMilestones from './components/fire-milestones.vue';
 import FirePace from './components/fire-pace.vue';
 import FireProgress from './components/fire-progress.vue';
+import FireResultWarnings from './components/fire-result-warnings.vue';
 import FireSkeleton from './components/fire-skeleton.vue';
 import FireTypeChips from './components/fire-type-chips.vue';
 
