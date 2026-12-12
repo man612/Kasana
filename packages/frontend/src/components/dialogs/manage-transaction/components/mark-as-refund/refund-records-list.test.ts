@@ -18,9 +18,21 @@ vi.mock('@/api/transactions', () => ({
   loadTransactions: vi.fn(),
 }));
 vi.mock('@/components/common/responsive-dialog.vue', () => ({
-  default: { template: '<div><slot name="trigger" /></div>' },
+  default: {
+    props: ['open'],
+    emits: ['update:open'],
+    template:
+      '<div><span @click="$emit(\'update:open\', true)"><slot name="trigger" /></span><div v-if="open"><slot name="title" /><slot /></div></div>',
+  },
 }));
-vi.mock('@/components/fields/date-field.vue', () => ({ default: { template: '<i />' } }));
+vi.mock('@/components/fields/date-field.vue', () => ({
+  default: {
+    name: 'SyntheticRefundDateField',
+    props: ['label', 'modelValue'],
+    emits: ['update:modelValue'],
+    template: '<i />',
+  },
+}));
 vi.mock('@/components/fields/input-field.vue', () => ({
   default: {
     props: ['modelValue', 'placeholder'],
@@ -109,17 +121,20 @@ afterEach(() => {
   disposers.splice(0).forEach((dispose) => dispose());
 });
 
-async function fixture() {
-  vi.mocked(loadTransactions).mockImplementation(async ({ noteSearch }) =>
-    noteSearch ? [recommended, fetched] : [recommended, { ...saved, note: 'fetched-empty-copy' }, fetched, future],
-  );
-  vi.mocked(loadRefundRecommendations).mockResolvedValue([recommended]);
+async function fixture({ withRecommendations = true } = {}) {
+  vi.mocked(loadTransactions).mockImplementation(async ({ noteSearch, from }) => {
+    if (!withRecommendations) return noteSearch || from ? [] : [fetched];
+    return noteSearch
+      ? [recommended, fetched]
+      : [recommended, { ...saved, note: 'fetched-empty-copy' }, fetched, future];
+  });
+  vi.mocked(loadRefundRecommendations).mockResolvedValue(withRecommendations ? [recommended] : []);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = mount(RefundRecordsList, {
     props: {
       transactionType: TRANSACTION_TYPES.expense,
       selectedTransactions: [recommended, saved],
-      savedTransactions: [saved],
+      savedTransactions: withRecommendations ? [saved] : [],
       onSelect: mocks.selection,
       role: null,
       currentTime: pivot,
@@ -139,7 +154,8 @@ async function fixture() {
   });
   const records = () => wrapper.findAll('[data-record]').map((node) => node.attributes('data-record'));
   const row = (item: TransactionModel) => wrapper.get(`[data-record="${item.id}"]`);
-  await vi.waitFor(() => expect(records()).toEqual([recommended.id, saved.id, fetched.id, future.id]));
+  const initial = withRecommendations ? [recommended.id, saved.id, fetched.id, future.id] : [fetched.id];
+  await vi.waitFor(() => expect(records()).toEqual(initial));
   return { wrapper, records, row };
 }
 
@@ -213,4 +229,51 @@ describe('refund picker mixed-group row presentation', () => {
     expect(vi.mocked(loadTransactions).mock.calls[1]?.[0]).toEqual({ ...defaultQuery, noteSearch: 'synthetic' });
     expect(mocks.selection).not.toHaveBeenCalled();
   });
+});
+
+it('shows the terminal state and clears a genuinely empty debounced search without selecting or refetching cached rows', async () => {
+  const { wrapper, records } = await fixture({ withRecommendations: false });
+  const key = 'dialogs.manageTransaction.refundRecordsList.';
+  const button = (suffix: string) => {
+    const node = wrapper.findAll('button').find((candidate) => candidate.text() === key + suffix);
+    if (!node) throw new Error(`Missing result action ${suffix}`);
+    return node;
+  };
+  expect(wrapper.text()).toContain(key + 'noMoreTransactions');
+  await wrapper.get('input[type="text"]').setValue('  no synthetic matches  ');
+  await vi.waitFor(() => expect(wrapper.text()).toContain(key + 'noSearchResults'));
+  expect(records()).toEqual([]);
+  expect(loadTransactions).toHaveBeenLastCalledWith({ ...defaultQuery, noteSearch: 'no synthetic matches' });
+  await button('clearSearchButton').trigger('click');
+  await vi.waitFor(() => expect(records()).toEqual([fetched.id]));
+  expect(wrapper.text()).toContain(key + 'noMoreTransactions');
+  expect(wrapper.text()).not.toContain(key + 'noSearchResults');
+  expect(loadTransactions).toHaveBeenCalledTimes(2);
+  expect(mocks.selection).not.toHaveBeenCalled();
+});
+
+it('preserves the filter-specific empty hint and resets the original applied date/filter state', async () => {
+  const { wrapper, records } = await fixture({ withRecommendations: false });
+  const key = 'dialogs.manageTransaction.refundRecordsList.';
+  await wrapper.get(`button[aria-label="${key}filtersLabel"]`).trigger('click');
+  const date = new Date(2026, 11, 18, 12);
+  wrapper.getComponent({ name: 'SyntheticRefundDateField' }).vm.$emit('update:modelValue', date);
+  await wrapper.vm.$nextTick();
+  const button = (suffix: string) => {
+    const node = wrapper.findAll('button').find((candidate) => candidate.text() === key + suffix);
+    if (!node) throw new Error(`Missing result action ${suffix}`);
+    return node;
+  };
+  expect(loadTransactions).toHaveBeenCalledTimes(1);
+  await button('applyButton').trigger('click');
+  await vi.waitFor(() => expect(wrapper.text()).toContain(key + 'resetFiltersButton'));
+  expect(wrapper.text()).toContain(key + 'noExpenseTransactions');
+  expect(records()).toEqual([]);
+  expect(loadTransactions).toHaveBeenLastCalledWith({ ...defaultQuery, from: date.toISOString() });
+  await button('resetFiltersButton').trigger('click');
+  await vi.waitFor(() => expect(records()).toEqual([fetched.id]));
+  expect(wrapper.text()).toContain(key + 'noMoreTransactions');
+  expect(wrapper.text()).not.toContain(key + 'resetFiltersButton');
+  expect(loadTransactions).toHaveBeenCalledTimes(2);
+  expect(mocks.selection).not.toHaveBeenCalled();
 });

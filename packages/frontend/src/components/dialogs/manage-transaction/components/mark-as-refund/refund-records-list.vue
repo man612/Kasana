@@ -9,17 +9,18 @@ import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import TransactionRecordSkeleton from '@/components/transactions-list/transaction-record-skeleton.vue';
 import { useVirtualizedInfiniteScroll } from '@/composable/virtualized-infinite-scroll';
-import { TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
+import type { TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';
 import { refDebounced, useResizeObserver } from '@vueuse/core';
 import { endOfDay, isDate, startOfDay } from 'date-fns';
 import { isEqual, isNil, omitBy } from 'lodash-es';
-import { CircleAlert, ListFilterIcon, SearchIcon, SparklesIcon } from '@lucide/vue';
+import { ListFilterIcon, SearchIcon, SparklesIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
 import { getOppositeTxType } from '../../helpers';
 import { isDatedAfterPivotDay } from '../../utils/derive-refund-role';
 import RefundRecordOption from './refund-record-option.vue';
+import RefundRecordsResultState from './refund-records-result-state.vue';
 
 interface RecordListModalProps {
   /** Type of the rows to list: the opposite of the entry being linked. */
@@ -411,43 +412,15 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll({
           <TransactionRecordSkeleton v-for="i in 6" :key="i" compact />
         </div>
 
-        <template v-if="isFetched && !hasNextPage && hasAnyTransactions">
-          <p class="mt-4 text-center text-sm">
-            {{ $t('dialogs.manageTransaction.refundRecordsList.noMoreTransactions') }}
-          </p>
-        </template>
-        <template v-else-if="isFetched && !hasNextPage">
-          <div
-            class="text-muted-foreground flex min-h-[min(20rem,50dvh)] flex-col items-center justify-center gap-4 px-6 text-center text-sm"
-          >
-            <CircleAlert :size="48" />
-            <p>
-              <template v-if="isSearchActive">
-                {{ $t('dialogs.manageTransaction.refundRecordsList.noSearchResults', { query: noteSearch }) }}
-              </template>
-              <template v-else-if="transactionType === TRANSACTION_TYPES.income">
-                {{ $t('dialogs.manageTransaction.refundRecordsList.noIncomeTransactions') }}
-              </template>
-              <template v-else-if="transactionType === TRANSACTION_TYPES.expense">
-                {{ $t('dialogs.manageTransaction.refundRecordsList.noExpenseTransactions') }}
-              </template>
-              <template v-else>
-                {{ $t('dialogs.manageTransaction.refundRecordsList.noTransactions') }}
-              </template>
-            </p>
-
-            <template v-if="isSearchActive">
-              <Button class="w-auto" variant="secondary" @click="searchQuery = ''">
-                {{ $t('dialogs.manageTransaction.refundRecordsList.clearSearchButton') }}
-              </Button>
-            </template>
-            <template v-else-if="isAnyFiltersApplied">
-              <Button class="w-auto" variant="secondary" @click="resetFilters">
-                {{ $t('dialogs.manageTransaction.refundRecordsList.resetFiltersButton') }}
-              </Button>
-            </template>
-          </div>
-        </template>
+        <RefundRecordsResultState
+          v-if="isFetched && !hasNextPage"
+          :has-any-transactions="hasAnyTransactions"
+          :note-search="noteSearch"
+          :transaction-type="transactionType"
+          :is-any-filters-applied="isAnyFiltersApplied"
+          @clear-search="searchQuery = ''"
+          @reset-filters="resetFilters"
+        />
       </div>
     </ScrollArea>
   </div>
