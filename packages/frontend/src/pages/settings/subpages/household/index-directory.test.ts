@@ -414,3 +414,58 @@ describe('Household directory read scope and command boundary', () => {
     expect(leaveShare).not.toHaveBeenCalled();
   });
 });
+
+it('keeps the native invite form and field focused through pending failure and the existing retry', async () => {
+  const s = await fixture();
+  const form = s.wrapper.get<HTMLFormElement>('form');
+  const input = s.wrapper.get<HTMLInputElement>('input[type="email"]');
+  const submit = s.button('pages.household.invite.submit').element;
+  if (!(submit instanceof HTMLButtonElement)) throw new Error('Expected the native invite submit button');
+  expect(form.element.contains(input.element)).toBe(true);
+  expect(submit.type).toBe('submit');
+  expect(submit.form).toBe(form.element);
+  expect(submit.disabled).toBe(true);
+  expect(input.attributes('aria-label')).toBe('pages.household.invite.emailLabel');
+  expect(s.formField('select', 'permissionLabel').element).toHaveProperty('value', 'write');
+  expect(s.formField('select', 'writeScopeLabel').element).toHaveProperty('value', 'all');
+
+  input.element.focus();
+  await input.setValue('retry-fixture@example.invalid');
+  expect(submit.disabled).toBe(false);
+  const pending = Promise.withResolvers<Awaited<ReturnType<typeof createShareInvitation>>>();
+  vi.mocked(createShareInvitation).mockReturnValueOnce(pending.promise);
+  form.element.requestSubmit(submit);
+  await vi.waitFor(() => expect(submit.disabled).toBe(true));
+  submit.click();
+  expect(createShareInvitation).toHaveBeenCalledExactlyOnceWith({
+    inviteeEmail: 'retry-fixture@example.invalid',
+    resourceType: RESOURCE_TYPES.household,
+    resourceId: ownHouseholdId,
+    permission: SHARE_PERMISSIONS.write,
+    policy: { transactionsWriteScope: TRANSACTIONS_WRITE_SCOPES.all },
+  });
+  expect(mocks.complete).not.toHaveBeenCalled();
+  pending.reject(new Error('Synthetic invite failure'));
+  await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(submit.disabled).toBe(false));
+  expect(input.element.value).toBe('retry-fixture@example.invalid');
+  expect(document.activeElement).toBe(input.element);
+  expect(s.wrapper.get('form').element).toBe(form.element);
+
+  s.userStore.isDemo = true;
+  await nextTick();
+  expect(submit.disabled).toBe(true);
+  submit.click();
+  expect(createShareInvitation).toHaveBeenCalledTimes(1);
+  s.userStore.isDemo = false;
+  await nextTick();
+  expect(submit.disabled).toBe(false);
+
+  vi.mocked(createShareInvitation).mockResolvedValueOnce({ ...email, emailOutcome: 'sent' });
+  form.element.requestSubmit(submit);
+  await vi.waitFor(() => expect(mocks.complete).toHaveBeenCalledExactlyOnceWith('invite-household-member'));
+  expect(createShareInvitation).toHaveBeenCalledTimes(2);
+  expect(input.element.value).toBe('');
+  expect(document.activeElement).toBe(input.element);
+  expect(submit.disabled).toBe(true);
+});

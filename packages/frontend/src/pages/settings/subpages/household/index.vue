@@ -14,8 +14,6 @@ import {
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const/vue-query';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import DemoRestricted from '@/components/demo/demo-restricted.vue';
-import InputField from '@/components/fields/input-field.vue';
-import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
 import { Separator } from '@/components/lib/ui/separator';
@@ -30,14 +28,14 @@ import {
   type SharePermission,
   type ShareInvitationModel,
   TRANSACTIONS_WRITE_SCOPES,
-  type TransactionsWriteScope,
 } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { LogOutIcon, MailIcon, UserMinusIcon } from '@lucide/vue';
+import { LogOutIcon, UserMinusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import HouseholdInviteForm, { type PermissionOption, type WriteScopeOption } from './household-invite-form.vue';
 import HouseholdPendingInvitationRow from './household-pending-invitation-row.vue';
 import { useHouseholdDirectory } from './use-household-directory';
 
@@ -50,15 +48,6 @@ const onboardingStore = useOnboardingStore();
 
 // "My household" = the household I own. Identified by my own userId in the resource shape.
 const myHouseholdId = computed(() => user.value?.id ?? null);
-
-interface PermissionOption {
-  label: string;
-  value: SharePermission;
-}
-interface WriteScopeOption {
-  label: string;
-  value: TransactionsWriteScope;
-}
 
 // Household memberships never carry `manage` — DB CHECK constraints enforce this. The
 // owner is implicit (caller) and stays `manage` via the auth resolver, but we don't show
@@ -300,37 +289,16 @@ watch(permissionOptions, (next) => {
           </p>
 
           <!-- Invite form -->
-          <form class="mb-6 grid gap-3 @sm/household:grid-cols-[1fr_auto_auto]" @submit.prevent="submitInvite">
-            <InputField
-              v-model="inviteEmail"
-              type="email"
-              :placeholder="$t('pages.household.invite.emailPlaceholder')"
-              :label="$t('pages.household.invite.emailLabel')"
-            />
-            <SelectField
-              v-model="invitePermission"
-              :values="permissionOptions"
-              :label="$t('pages.household.invite.permissionLabel')"
-              label-key="label"
-              value-key="value"
-            />
-            <SelectField
-              v-if="showsWriteScope"
-              v-model="inviteWriteScope"
-              :values="writeScopeOptions"
-              :label="$t('pages.household.invite.writeScopeLabel')"
-              label-key="label"
-              value-key="value"
-            />
-            <Button
-              type="submit"
-              :disabled="!isInviteEmailValid || inviteMutation.isPending.value || isDemo"
-              class="@sm/household:col-span-3"
-            >
-              <MailIcon class="mr-2 size-4" />
-              {{ $t('pages.household.invite.submit') }}
-            </Button>
-          </form>
+          <HouseholdInviteForm
+            v-model:email="inviteEmail"
+            v-model:permission="invitePermission"
+            v-model:write-scope="inviteWriteScope"
+            :permission-options="permissionOptions"
+            :write-scope-options="writeScopeOptions"
+            :shows-write-scope="showsWriteScope"
+            :submit-disabled="!isInviteEmailValid || inviteMutation.isPending.value || isDemo"
+            @submit="submitInvite"
+          />
 
           <!-- Member list -->
           <div v-if="membersQuery.isLoading.value" class="grid gap-2">
