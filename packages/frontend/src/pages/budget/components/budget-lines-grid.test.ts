@@ -88,7 +88,7 @@ function setup() {
       view,
       groupedRows: groupLines({ lines: view.lines, groups: view.groups }),
       archivedLines: [archived],
-      historyLineIds: new Set(),
+      historyLineIds: new Set<string>(),
       liveGroupIds: new Set([groupId]),
       selectedIds: ['sewa'],
       selectionAvailable: -100,
