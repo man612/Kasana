@@ -150,68 +150,13 @@
         <div v-if="$slots.pace" class="mt-2"><slot name="pace" /></div>
       </div>
 
-      <div
-        class="text-muted-foreground border-border flex flex-col border-t text-sm @2xl/hero:shrink-0 @2xl/hero:items-end @2xl/hero:gap-1 @2xl/hero:border-0 @2xl/hero:text-right"
-      >
-        <div :class="LEDGER_ROW_CLASS">
-          <i18n-t keypath="analytics.fire.hero.basedOn.spending" tag="span">
-            <template #amount>
-              <Button variant="link" :class="LINK_CLASS" @click="emit('focusField', 'spending')">
-                {{
-                  plan.inputs.spending === null
-                    ? '—'
-                    : $t('analytics.fire.perYear', { amount: formatWholeBaseCurrency(plan.inputs.spending) })
-                }}
-              </Button>
-            </template>
-          </i18n-t>
-          <span v-if="plan.inputs.spendingIsAuto" :class="BADGE_CLASS">{{ $t('analytics.fire.auto') }}</span>
-        </div>
-        <div :class="LEDGER_ROW_CLASS">
-          <i18n-t keypath="analytics.fire.hero.basedOn.saving" tag="span">
-            <template #amount>
-              <Button variant="link" :class="LINK_CLASS" @click="emit('focusField', 'contribution')">
-                {{ $t('analytics.fire.perMonth', { amount: formatWholeBaseCurrency(plan.inputs.contribution) }) }}
-              </Button>
-            </template>
-          </i18n-t>
-          <span v-if="plan.inputs.contributionIsAuto" :class="BADGE_CLASS">{{ $t('analytics.fire.auto') }}</span>
-        </div>
-        <i18n-t keypath="analytics.fire.hero.basedOn.counting" tag="div" :class="LEDGER_ROW_CLASS">
-          <template #buckets>
-            <span class="inline-flex items-center gap-1.5 align-middle">
-              <DesktopOnlyTooltip v-for="source in TOGGLE_SOURCES" :key="source.key" :content="$t(source.labelKey)">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  :class="cn(CHIP_CLASS, settings[source.key] ? CHIP_ON_CLASS : 'text-muted-foreground opacity-40')"
-                  :aria-label="$t(source.labelKey)"
-                  :aria-pressed="settings[source.key]"
-                  @click="emit('toggleSource', source.key)"
-                >
-                  <component :is="source.icon" class="size-3.5" />
-                </Button>
-              </DesktopOnlyTooltip>
-              <span aria-hidden="true" class="bg-border mx-0.5 h-4 w-px" />
-              <DesktopOnlyTooltip
-                v-for="source in FIXED_SOURCES"
-                :key="source.labelKey"
-                :content="`${$t(source.labelKey)} · ${$t('analytics.fire.hero.alwaysCounted')}`"
-              >
-                <span
-                  role="img"
-                  :aria-label="$t(source.labelKey)"
-                  :class="
-                    cn(CHIP_CLASS, CHIP_ON_CLASS, 'inline-flex cursor-default items-center justify-center border')
-                  "
-                >
-                  <component :is="source.icon" class="size-3.5" />
-                </span>
-              </DesktopOnlyTooltip>
-            </span>
-          </template>
-        </i18n-t>
-      </div>
+      <FireHeroPlanBasis
+        :inputs="plan.inputs"
+        :sources="settings"
+        :format-amount="formatWholeBaseCurrency"
+        @focus-field="emit('focusField', $event)"
+        @toggle-source="emit('toggleSource', $event)"
+      />
     </div>
   </div>
 </template>
@@ -219,49 +164,23 @@
 <script setup lang="ts">
 import { Button } from '@/components/lib/ui/button';
 import { Callout } from '@/components/lib/ui/callout';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
 import { type FirePlan, UNREACHABLE_PMT_MONTHS } from '@/composable/fire/build-fire-plan';
 import { HORIZON_MONTHS, monthsToLabel, yearsOfSpendingCovered } from '@/composable/fire/fire-math';
 import type { ResolvedFireSettings } from '@/composable/fire/resolve-fire-settings';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { formatDuration } from '@/js/helpers/format-duration';
-import { cn } from '@/lib/utils';
-import {
-  CarIcon,
-  ChartLineIcon,
-  CircleCheckIcon,
-  FlameIcon,
-  HandshakeIcon,
-  LandmarkIcon,
-  WalletIcon,
-} from '@lucide/vue';
+import { CircleCheckIcon, FlameIcon } from '@lucide/vue';
 import { getYear } from 'date-fns';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { FireToggleSource } from './fire-assumptions.vue';
+import type { FireToggleSource } from './fire-assumptions-counts.vue';
+import FireHeroPlanBasis from './fire-hero-plan-basis.vue';
 
 const MONTHS_PER_YEAR = 12;
-const LINK_CLASS = 'h-auto p-0 align-baseline font-semibold underline decoration-dotted underline-offset-3';
-const LEDGER_ROW_CLASS =
-  'border-border flex items-center justify-between gap-3 border-b py-2 @2xl/hero:block @2xl/hero:border-0 @2xl/hero:py-0';
-const BADGE_CLASS = 'border-border @2xl/hero:ml-1.5 rounded-full border px-1.5 py-px text-[11px]';
-const CHIP_CLASS = 'size-6.5 rounded-full';
-const CHIP_ON_CLASS = 'border-primary/40 bg-primary/10 text-primary-text';
 const ETA_UNIT_CLASS = 'text-muted-foreground text-xl font-semibold';
 const ETA_NUMBER_CLASS = 'text-foreground text-4xl font-extrabold @lg/hero:text-[46px]';
-
-const TOGGLE_SOURCES = [
-  { key: 'includeVentures', icon: HandshakeIcon, labelKey: 'analytics.fire.assumptions.countsVentures' },
-  { key: 'includeVehicles', icon: CarIcon, labelKey: 'analytics.fire.assumptions.countsVehicles' },
-  { key: 'includeLoans', icon: LandmarkIcon, labelKey: 'analytics.fire.assumptions.countsLoans' },
-] as const;
-
-const FIXED_SOURCES = [
-  { icon: WalletIcon, labelKey: 'analytics.fire.assumptions.countsCash' },
-  { icon: ChartLineIcon, labelKey: 'analytics.fire.assumptions.countsPortfolios' },
-] as const;
 
 const props = defineProps<{ plan: FirePlan; settings: ResolvedFireSettings; targetName: string }>();
 const emit = defineEmits<{
