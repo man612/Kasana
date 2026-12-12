@@ -3,7 +3,7 @@ import commonMessages from '@/i18n/locales/chunks/en/common.json';
 import dashboardMessages from '@/i18n/locales/chunks/en/pages/dashboard.json';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
-import { mount } from '@vue/test-utils';
+import { DOMWrapper, mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -106,6 +106,7 @@ async function mountTracker(options: { showTrend?: boolean; rowSpan?: number } =
   return {
     wrapper,
     router,
+    config,
     row,
     dispose() {
       wrapper.unmount();
@@ -222,4 +223,98 @@ describe('category spending body mounted with real query cache', () => {
       f.dispose();
     }
   });
+});
+
+it('preserves the settings panels, focus and each scoped save/add intent without broadening query or route scope', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class SyntheticResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  api.load.mockResolvedValue(janSpending);
+  api.trend.mockResolvedValue(trend);
+  const f = await mountTracker();
+  try {
+    api.save.mockImplementation(async ({ config: patch }: { config: Record<string, unknown> }) => {
+      f.config.value.config = { ...f.config.value.config, ...patch };
+    });
+    const settings = f.wrapper.get<HTMLButtonElement>('[data-testid="cst-settings-btn"]');
+    const button = (selector: string): DOMWrapper<HTMLButtonElement> => {
+      const target = document.querySelector<HTMLButtonElement>(selector);
+      if (!target) throw new Error(`Expected settings control ${selector}`);
+      return new DOMWrapper(target);
+    };
+    const menu = (testId: string) => button(`[data-testid="${testId}"]`);
+    const panelHidden = (control: DOMWrapper<HTMLButtonElement>) => !!control.element.closest('[aria-hidden="true"]');
+    await vi.waitFor(() => expect(f.row('Food').text()).toContain('-IDR 90.25'));
+    settings.element.focus();
+    await settings.trigger('click');
+
+    const sort = menu('cst-settings-sort');
+    const add = menu('cst-settings-add-category');
+    expect(settings.attributes('aria-expanded')).toBe('true');
+    expect(panelHidden(sort)).toBe(false);
+    expect(panelHidden(menu('cst-sort-spend-asc'))).toBe(true);
+    sort.element.focus();
+    expect(document.activeElement).toBe(sort.element);
+    await sort.trigger('click');
+    expect(panelHidden(add)).toBe(true);
+    expect(panelHidden(menu('cst-sort-spend-asc'))).toBe(false);
+    expect(menu('cst-sort-spend-desc').find('svg').exists()).toBe(true);
+    expect(menu('cst-sort-spend-asc').find('svg').exists()).toBe(false);
+
+    await button('button[aria-label="Back"]').trigger('click');
+    expect(panelHidden(sort)).toBe(false);
+    expect(api.save).not.toHaveBeenCalled();
+    await sort.trigger('click');
+    await menu('cst-sort-spend-asc').trigger('click');
+    await vi.waitFor(() => expect(panelHidden(sort)).toBe(false));
+    expect(api.save.mock.calls).toEqual([[{ widgetId: 'category-spending-tracker', config: { sortBy: 'spend-asc' } }]]);
+    expect(
+      f.row('Rebates').element.compareDocumentPosition(f.row('Food').element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(api.load).toHaveBeenCalledTimes(1);
+
+    const trendSwitch = menu('cst-show-trend-switch');
+    expect(trendSwitch.attributes('aria-checked')).toBe('true');
+    expect(trendSwitch.attributes('aria-label')).toBeTruthy();
+    await trendSwitch.trigger('click');
+    await vi.waitFor(() => expect(trendSwitch.attributes('aria-checked')).toBe('false'));
+    const plannedSwitch = menu('cst-include-planned-switch');
+    expect(plannedSwitch.attributes('aria-checked')).toBe('false');
+    await plannedSwitch.trigger('click');
+    await vi.waitFor(() => expect(plannedSwitch.attributes('aria-checked')).toBe('true'));
+    expect(api.save.mock.calls).toEqual([
+      [{ widgetId: 'category-spending-tracker', config: { sortBy: 'spend-asc' } }],
+      [{ widgetId: 'category-spending-tracker', config: { showTrend: false } }],
+      [{ widgetId: 'category-spending-tracker', config: { includePlanned: true } }],
+    ]);
+    await vi.waitFor(() =>
+      expect(api.load).toHaveBeenLastCalledWith({ ...jan, categoryIds: ['rebate', 'food'], excludePlanned: undefined }),
+    );
+
+    // Closing while in Sort is not a save; reopening starts at the main view.
+    await sort.trigger('click');
+    expect(panelHidden(sort)).toBe(true);
+    await button('button[aria-label="Back"]').trigger('keydown', { key: 'Escape' });
+    await vi.waitFor(() => expect(settings.attributes('aria-expanded')).toBe('false'));
+    await vi.waitFor(() => expect(document.activeElement).toBe(settings.element));
+    await settings.trigger('click');
+    expect(panelHidden(menu('cst-settings-sort'))).toBe(false);
+
+    await menu('cst-settings-add-category').trigger('click');
+    await vi.waitFor(() => expect(settings.attributes('aria-expanded')).toBe('false'));
+    expect(f.wrapper.getComponent({ name: 'CategoryPickerDialog' }).props()).toMatchObject({
+      open: true,
+      disabledCategoryIds: ['rebate', 'food'],
+    });
+    expect(api.save).toHaveBeenCalledTimes(3);
+    expect(f.router.currentRoute.value.fullPath).toBe('/');
+  } finally {
+    f.dispose();
+    vi.unstubAllGlobals();
+  }
 });

@@ -1,29 +1,14 @@
 <script lang="ts" setup>
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import CategoryCircle from '@/components/common/category-circle.vue';
-import SlidingPanels from '@/components/common/sliding-panels.vue';
 import { buttonVariants, Button } from '@/components/lib/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { Separator } from '@/components/lib/ui/separator';
-import { Switch } from '@/components/lib/ui/switch';
 import { useNotificationCenter } from '@/components/notification-center';
-import IncludePlannedMenuItem from '@/components/widgets/components/include-planned-menu-item.vue';
 import { useIncludePlannedConfig, useWidgetConfigFlag } from '@/components/widgets/use-include-planned-config';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { format } from 'date-fns';
-import {
-  ArrowLeftIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  GripVerticalIcon,
-  PencilIcon,
-  PlusIcon,
-  SettingsIcon,
-  Trash2Icon,
-  SaveIcon,
-} from '@lucide/vue';
+import { GripVerticalIcon, PencilIcon, SettingsIcon, Trash2Icon, SaveIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, inject, ref, watch } from 'vue';
@@ -34,13 +19,8 @@ import { VueDraggable } from 'vue-draggable-plus';
 import WidgetWrapper from '../components/widget-wrapper.vue';
 import CategoryPickerDialog from './category-picker-dialog.vue';
 import CategorySpendingBody from './category-spending-body.vue';
-import {
-  CATEGORY_SORT_LABELS,
-  CATEGORY_SORT_OPTIONS,
-  type CategorySort,
-  readCategorySort,
-  sortCategoryRows,
-} from './sort-category-rows';
+import CategorySpendingSettingsPanels from './category-spending-settings-panels.vue';
+import { type CategorySort, readCategorySort, sortCategoryRows } from './sort-category-rows';
 import { useCategorySpendingData } from './use-category-spending-data';
 
 const { t } = useI18n();
@@ -306,81 +286,16 @@ const navigateToTransactions = ({ categoryId }: { categoryId: string }) => {
           </Button>
         </PopoverTrigger>
         <PopoverContent dim-backdrop class="w-72 overflow-hidden p-0" align="end">
-          <SlidingPanels v-model="settingsView" :panels="['main', 'sort']">
-            <template #main>
-              <header class="border-b px-3 py-2 text-sm font-medium">{{ t('common.actions.settings') }}</header>
-              <template v-if="canAddCategory">
-                <div class="flex flex-col p-2">
-                  <button
-                    type="button"
-                    data-testid="cst-settings-add-category"
-                    class="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm font-medium transition-colors"
-                    @click="addCategoryFromSettings"
-                  >
-                    <PlusIcon class="text-muted-foreground size-4" />
-                    {{ t('dashboard.widgets.categoryTracker.addCategory') }}
-                  </button>
-                </div>
-                <Separator />
-              </template>
-              <div class="flex flex-col p-2">
-                <button
-                  v-if="!isCustomizing"
-                  type="button"
-                  data-testid="cst-settings-sort"
-                  class="hover:bg-accent flex items-center justify-between gap-2 rounded-md px-2 py-2 text-left transition-colors"
-                  @click="settingsView = 'sort'"
-                >
-                  <span class="flex flex-col">
-                    <span class="text-sm font-medium">{{ t('dashboard.widgets.categoryTracker.sort.title') }}</span>
-                    <span class="text-muted-foreground text-xs">{{ t(CATEGORY_SORT_LABELS[sortBy]) }}</span>
-                  </span>
-                  <ChevronRightIcon class="text-muted-foreground size-4" />
-                </button>
-                <div class="flex items-center justify-between gap-2 rounded-md px-2 py-2">
-                  <span class="text-sm font-medium">{{ t('dashboard.widgets.categoryTracker.showTrend') }}</span>
-                  <Switch
-                    class="shrink-0"
-                    :model-value="showTrend"
-                    :aria-label="t('dashboard.widgets.categoryTracker.showTrend')"
-                    data-testid="cst-show-trend-switch"
-                    @update:model-value="(value: boolean) => setShowTrend({ value })"
-                  />
-                </div>
-                <IncludePlannedMenuItem test-id-prefix="cst" />
-              </div>
-            </template>
-
-            <template #sort>
-              <header class="flex items-center gap-2 border-b px-2 py-2">
-                <DesktopOnlyTooltip :content="t('common.actions.back')">
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    type="button"
-                    :aria-label="t('common.actions.back')"
-                    @click="settingsView = 'main'"
-                  >
-                    <ArrowLeftIcon class="size-4" />
-                  </Button>
-                </DesktopOnlyTooltip>
-                <span class="text-sm font-medium">{{ t('dashboard.widgets.categoryTracker.sort.title') }}</span>
-              </header>
-              <div class="flex flex-col p-2">
-                <button
-                  v-for="option in CATEGORY_SORT_OPTIONS"
-                  :key="option"
-                  type="button"
-                  :data-testid="`cst-sort-${option}`"
-                  class="hover:bg-accent flex items-center justify-between gap-2 rounded-md px-2 py-2 text-left transition-colors"
-                  @click="setSortBy({ value: option })"
-                >
-                  <span class="text-sm">{{ t(CATEGORY_SORT_LABELS[option]) }}</span>
-                  <CheckIcon v-if="sortBy === option" class="text-primary-text size-4" />
-                </button>
-              </div>
-            </template>
-          </SlidingPanels>
+          <CategorySpendingSettingsPanels
+            v-model:view="settingsView"
+            :can-add-category="canAddCategory"
+            :is-customizing="isCustomizing"
+            :show-trend="showTrend"
+            :sort-by="sortBy"
+            @add-category="addCategoryFromSettings"
+            @select-sort="(value) => setSortBy({ value })"
+            @set-show-trend="(value) => setShowTrend({ value })"
+          />
         </PopoverContent>
       </Popover>
     </template>
