@@ -1,16 +1,20 @@
 import { ref } from 'vue';
 
-/**
- * Tracks which holding row in the table is currently expanded. Lets the
- * table render the chevron + drilldown without bookkeeping the toggle
- * logic inline. Only one row can be expanded at a time.
- */
-export const useHoldingRowExpansion = () => {
+/** Owns the native disclosure identity, current panel and visited transition rows. */
+export const useHoldingRowExpansion = ({ panelIdPrefix }: { panelIdPrefix: string }) => {
   const expandedSecurityId = ref<string | undefined>(undefined);
+  const visitedHoldings = ref(new Set<string>());
 
   const isExpanded = (securityId: string) => expandedSecurityId.value === securityId;
+  const panelFor = (securityId: string) => ({
+    expanded: isExpanded(securityId),
+    visited: visitedHoldings.value.has(securityId),
+    panelId: `${panelIdPrefix}-holding-${securityId}`,
+  });
 
-  const toggleExpand = (securityId: string) => {
+  const togglePanel = (securityId: string) => {
+    // Keep the transition row after the first visit; only the expanded panel mounts its query.
+    visitedHoldings.value.add(securityId);
     expandedSecurityId.value = isExpanded(securityId) ? undefined : securityId;
   };
 
@@ -20,10 +24,5 @@ export const useHoldingRowExpansion = () => {
     }
   };
 
-  return {
-    expandedSecurityId,
-    isExpanded,
-    toggleExpand,
-    collapseIfMatches,
-  };
+  return { panelFor, togglePanel, collapseIfMatches };
 };

@@ -43,7 +43,7 @@ const setup = () => {
   scopes.push(scope);
   return scope.run(() => {
     const props = reactive({ portfolioId: 'p1' });
-    const expansion = useHoldingRowExpansion();
+    const expansion = useHoldingRowExpansion({ panelIdPrefix: 'synthetic-form' });
     const actions = useHoldingTableActions({ props, collapseIfMatches: expansion.collapseIfMatches });
     return { props, expansion, actions, scope };
   })!;
@@ -100,7 +100,7 @@ describe('holdings table action ownership', () => {
   it('uses the opened portfolio and collapses only the deleted row after success', async () => {
     const { actions, expansion, props } = setup();
     props.portfolioId = 'p2';
-    expansion.toggleExpand('OTHER');
+    expansion.togglePanel('OTHER');
     actions.openDeleteConfirm(makeHolding('TARGET', 'IDR', 'p2'));
     await actions.confirmDeleteHolding();
     expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith({
@@ -109,20 +109,20 @@ describe('holdings table action ownership', () => {
       force: true,
     });
     expect(mocks.success).toHaveBeenCalledExactlyOnceWith('portfolioDetail.holdingsTable.deleteHolding.success');
-    expect(expansion.isExpanded('OTHER')).toBe(true);
+    expect(expansion.panelFor('OTHER').expanded).toBe(true);
     expect(actions.deleteConfirmOpen.value).toBe(false);
     expect(actions.holdingPendingDelete.value).toBeNull();
-    expansion.toggleExpand('TARGET');
+    expansion.togglePanel('TARGET');
     actions.openDeleteConfirm(makeHolding('TARGET', 'IDR', 'p2'));
     await actions.confirmDeleteHolding();
-    expect(expansion.isExpanded('TARGET')).toBe(false);
+    expect(expansion.panelFor('TARGET').expanded).toBe(false);
   });
 
   it('reports the original error with the existing keys and context, keeps expansion and clears the dialog', async () => {
     const { actions, expansion } = setup();
     const failure = new Error('delete failed');
     mocks.mutateAsync.mockRejectedValueOnce(failure);
-    expansion.toggleExpand('TARGET');
+    expansion.togglePanel('TARGET');
     actions.openDeleteConfirm(makeHolding('TARGET'));
     await actions.confirmDeleteHolding();
     expect(mocks.formatError).toHaveBeenCalledExactlyOnceWith({
@@ -137,7 +137,7 @@ describe('holdings table action ownership', () => {
       context: { source: 'confirmDeleteHolding', portfolioId: 'p1', securityId: 'TARGET' },
     });
     expect(mocks.success).not.toHaveBeenCalled();
-    expect(expansion.isExpanded('TARGET')).toBe(true);
+    expect(expansion.panelFor('TARGET').expanded).toBe(true);
     expect(actions.deleteConfirmOpen.value).toBe(false);
     expect(actions.holdingPendingDelete.value).toBeNull();
     actions.openDeleteConfirm(makeHolding('RETRY'));
@@ -147,7 +147,7 @@ describe('holdings table action ownership', () => {
 
   it('blocks pending and same-tick duplicate confirmations without changing the captured target', async () => {
     const { actions, expansion } = setup();
-    expansion.toggleExpand('TARGET');
+    expansion.togglePanel('TARGET');
     actions.openDeleteConfirm(makeHolding('TARGET'));
     isPending.value = true;
     await actions.confirmDeleteHolding();
@@ -164,7 +164,7 @@ describe('holdings table action ownership', () => {
     await actions.confirmDeleteHolding();
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
     expect(actions.holdingPendingDelete.value?.securityId).toBe('TARGET');
-    expect(expansion.isExpanded('TARGET')).toBe(true);
+    expect(expansion.panelFor('TARGET').expanded).toBe(true);
     isPending.value = true;
     expect(actions.deleteHoldingMutation.isPending.value).toBe(true);
     await actions.confirmDeleteHolding();
@@ -173,7 +173,7 @@ describe('holdings table action ownership', () => {
     finish();
     await running;
     expect(mocks.success).toHaveBeenCalledTimes(1);
-    expect(expansion.isExpanded('TARGET')).toBe(false);
+    expect(expansion.panelFor('TARGET').expanded).toBe(false);
     expect(actions.holdingPendingDelete.value).toBeNull();
   });
 
@@ -222,7 +222,7 @@ describe('holdings table action ownership', () => {
       actions.openDeleteConfirm(a);
       const running = actions.confirmDeleteHolding();
       props.portfolioId = 'p2';
-      expansion.toggleExpand('SHARED');
+      expansion.togglePanel('SHARED');
       actions.openDeleteConfirm(b);
       actions.openTransactionModal(b);
       const newerDelete = actions.deleteIntent.value;
@@ -243,7 +243,7 @@ describe('holdings table action ownership', () => {
       expect(actions.deleteConfirmOpen.value).toBe(true);
       expect(actions.transactionIntent.value).toBe(newerTransaction);
       expect(actions.isTransactionModalOpen.value).toBe(true);
-      expect(expansion.isExpanded('SHARED')).toBe(true);
+      expect(expansion.panelFor('SHARED').expanded).toBe(true);
       if (outcome === 'error') {
         expect(mocks.error).toHaveBeenCalledExactlyOnceWith('localized failure');
         expect(mocks.capture).toHaveBeenCalledExactlyOnceWith({
@@ -255,7 +255,7 @@ describe('holdings table action ownership', () => {
       }
       await actions.confirmDeleteHolding();
       expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ portfolioId: 'p2', securityId: 'SHARED', force: true });
-      expect(expansion.isExpanded('SHARED')).toBe(false);
+      expect(expansion.panelFor('SHARED').expanded).toBe(false);
     },
   );
 
@@ -271,11 +271,11 @@ describe('holdings table action ownership', () => {
     const running = actions.confirmDeleteHolding();
     props.portfolioId = 'p2';
     props.portfolioId = 'p1';
-    expansion.toggleExpand('SHARED');
+    expansion.togglePanel('SHARED');
     actions.openDeleteConfirm(makeHolding('SHARED'));
     finish();
     await running;
-    expect(expansion.isExpanded('SHARED')).toBe(true);
+    expect(expansion.panelFor('SHARED').expanded).toBe(true);
     expect(actions.deleteConfirmOpen.value).toBe(true);
   });
 
@@ -322,7 +322,7 @@ describe('holdings table action ownership', () => {
     const oldForm = actions.transactionIntent.value!;
     actions.openDeleteConfirm(makeHolding('SHARED'));
     const oldDelete = actions.deleteIntent.value!;
-    expansion.toggleExpand('SHARED');
+    expansion.togglePanel('SHARED');
     const running = actions.confirmDeleteHolding();
     scope.stop();
     expect(actions.transactionIntent.value).toBeNull();
@@ -338,7 +338,7 @@ describe('holdings table action ownership', () => {
     await running;
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(1);
     expect(mocks.success).toHaveBeenCalledTimes(1);
-    expect(expansion.isExpanded('SHARED')).toBe(true);
+    expect(expansion.panelFor('SHARED').expanded).toBe(true);
     expect(actions.deleteIntent.value).toBeNull();
     expect(actions.transactionIntent.value).toBeNull();
   });

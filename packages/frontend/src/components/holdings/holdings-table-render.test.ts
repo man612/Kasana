@@ -147,6 +147,23 @@ describe('holdings table rendering boundaries', () => {
       const panelId = opener.attributes('aria-controls');
       expect(document.getElementById(panelId!)?.querySelector('[data-transaction-panel="IDR"]')).not.toBeNull();
       expect(view.findAll('[data-transaction-panel]')).toHaveLength(1);
+      const originalPanelChild = view.get('[data-transaction-panel="IDR"]').element;
+      const transitionRow = document.getElementById(panelId!)?.closest('tr');
+      expect(transitionRow?.previousElementSibling).toBe(opener.element.closest('tr'));
+
+      await opener.trigger('click');
+      expect(opener.attributes('aria-expanded')).toBe('false');
+      expect(opener.attributes('aria-controls')).toBeUndefined();
+      expect(document.getElementById(panelId!)).toBeNull();
+      expect(transitionRow?.isConnected).toBe(true);
+      expect(transitionRow?.querySelector('[data-transaction-panel]')).toBeNull();
+      expect(document.activeElement).toBe(opener.element);
+
+      await opener.trigger('click');
+      expect(opener.attributes('aria-controls')).toBe(panelId);
+      expect(document.getElementById(panelId!)?.closest('tr')).toBe(transitionRow);
+      expect(view.get('[data-transaction-panel="IDR"]').element).not.toBe(originalPanelChild);
+      expect(view.findAll('[data-transaction-panel]')).toHaveLength(1);
 
       const closedRow = view.findAll('tbody tr').find((row) => row.text().includes('holdingsTable.closedPositions'))!;
       await closedRow.get('button').trigger('click');

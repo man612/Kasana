@@ -21,7 +21,7 @@ import {
   SearchXIcon,
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { ref, useId, useTemplateRef } from 'vue';
+import { useId, useTemplateRef } from 'vue';
 
 import HoldingPositionRow from './holding-position-row.vue';
 import HoldingSortHeader from './holding-sort-header.vue';
@@ -60,7 +60,8 @@ const { sortKey, sortDir, toggleSort, closedExpanded, displayRows } = useHolding
 // The selected direction describes the existing sort within each group (or the filtered list).
 const sortDirectionFor = (key: HoldingSortKey) => (sortKey.value === key ? sortDir.value : undefined);
 
-const { isExpanded, toggleExpand, collapseIfMatches } = useHoldingRowExpansion();
+const formId = useId();
+const { panelFor, togglePanel, collapseIfMatches } = useHoldingRowExpansion({ panelIdPrefix: formId });
 
 const {
   isTransactionModalOpen,
@@ -81,13 +82,6 @@ const theadBgStyles = 'bg-muted';
 // Single-line header labels: the cap keeps long (localized) labels from
 // wrapping or blowing up column widths; overflow turns into an ellipsis.
 const theadLabelStyles = 'block max-w-32 truncate';
-const formId = useId();
-const visitedHoldings = ref(new Set<string>());
-const toggleHoldingPanel = (securityId: string) => {
-  visitedHoldings.value.add(securityId);
-  toggleExpand(securityId);
-};
-const holdingPanelId = (securityId: string) => `${formId}-holding-${securityId}`;
 const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>>('action-form');
 </script>
 
@@ -265,13 +259,11 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
                 v-else
                 :holding="row.holding"
                 :portfolio-id="portfolioId"
-                :expanded="isExpanded(row.holding.securityId)"
-                :visited="visitedHoldings.has(row.holding.securityId)"
-                :panel-id="holdingPanelId(row.holding.securityId)"
+                v-bind="panelFor(row.holding.securityId)"
                 :delete-confirm-open="deleteConfirmOpen"
                 :format-currency="formatCurrency"
                 :format-date="formatDate"
-                @toggle-panel="toggleHoldingPanel(row.holding.securityId)"
+                @toggle-panel="togglePanel(row.holding.securityId)"
                 @request-delete="openDeleteConfirm(row.holding)"
                 @add-transaction="openTransactionModal(row.holding)"
               />
