@@ -13,7 +13,6 @@ import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs
 import { useAiAllowance } from '@/composable/use-ai-allowance';
 import { useIsAiUsageExitPage } from '@/composable/use-close-dialog-when';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
-import { formatUIAmount } from '@/js/helpers';
 import { trackAnalyticsEvent } from '@/lib/posthog';
 import { captureException } from '@/lib/sentry';
 import { useAccountsStore } from '@/stores/accounts';
@@ -33,11 +32,10 @@ import { storeToRefs } from 'pinia';
 import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import InvoiceCandidateList from './invoice-candidate-list.vue';
 import InvoiceDetailsForm from './invoice-details-form.vue';
 import InvoiceIntake from './invoice-intake.vue';
 import InvoiceLinkConfirmation from './invoice-link-confirmation.vue';
-import InvoiceResultSummary from './invoice-result-summary.vue';
+import InvoiceResultBody from './invoice-result-body.vue';
 import { type InvoiceWork, bindInvoiceCreation, createInvoiceReadback, createInvoiceSession } from './invoice-session';
 import { buildInvoiceTransactionPrefill } from './invoice-transaction-prefill';
 import { MATCH_ERROR_TOAST_ID, useInvoiceRequests } from './use-invoice-requests';
@@ -204,8 +202,6 @@ const progressText = computed(() => {
   return '';
 });
 
-const isIncomeInvoice = computed(() => result.value?.invoice.transactionType === TRANSACTION_TYPES.income);
-
 const candidatesCount = computed(() => result.value?.candidates.length ?? 0);
 
 // The empty state explains a zero-match result itself, and the uk plural rules have no zero form.
@@ -217,14 +213,6 @@ const dialogDescription = computed(() => {
 
 const selectedCandidate = computed(() =>
   result.value?.candidates.find((candidate) => candidate.transaction.id === selectedId.value),
-);
-
-const invoiceTotal = computed(() =>
-  result.value
-    ? formatUIAmount(result.value.invoice.totalAmount, {
-        currency: result.value.invoice.currencyCode,
-      })
-    : '',
 );
 
 // Refetched so the dialog shows the fields the invoice just filled in.
@@ -386,49 +374,16 @@ const closeTransactionModal = () => {
           @cancel="isEditing = false"
         />
 
-        <template v-else>
-          <InvoiceResultSummary
-            :invoice="result.invoice"
-            :file-name="file?.name"
-            :invoice-total="invoiceTotal"
-            :is-linking="isLinking"
-            @edit="isEditing = true"
-          />
-          <InvoiceCandidateList
-            v-if="result.candidates.length"
-            v-model="selectedId"
-            :candidates="result.candidates"
-            :currency-code="result.invoice.currencyCode"
-            :is-income="isIncomeInvoice"
-            :is-linking="isLinking"
-          />
-
-          <div v-else class="flex flex-col items-center gap-2 py-4 text-center">
-            <div class="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-lg">
-              <SearchIcon class="size-5" />
-            </div>
-            <p class="font-bold">
-              {{ $t('dialogs.attachInvoice.empty.title') }}
-            </p>
-            <p class="text-muted-foreground max-w-sm text-sm">
-              {{
-                $t('dialogs.attachInvoice.empty.description', {
-                  total: invoiceTotal,
-                })
-              }}
-            </p>
-            <div class="mt-2 flex flex-wrap justify-center gap-2">
-              <Button type="button" variant="soft-primary" :disabled="isLinking" @click="isPickerOpen = true">
-                <SearchIcon class="size-4" />
-                {{ $t('dialogs.attachInvoice.searchManually') }}
-              </Button>
-              <Button type="button" :disabled="isLinking" @click="startCreate">
-                <PlusIcon class="size-4" />
-                {{ $t('dialogs.attachInvoice.createTransaction') }}
-              </Button>
-            </div>
-          </div>
-        </template>
+        <InvoiceResultBody
+          v-else
+          v-model="selectedId"
+          :result="result"
+          :file-name="file?.name"
+          :is-linking="isLinking"
+          @edit="isEditing = true"
+          @manual-search="isPickerOpen = true"
+          @create-transaction="startCreate"
+        />
       </div>
     </template>
 

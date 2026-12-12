@@ -108,12 +108,19 @@ vi.mock('@/components/common/ai-usage/ai-usage-badge.vue', () => ({
   default: { name: 'AllowanceBadge', props: ['feature'], template: '<i />' },
 }));
 vi.mock('@/components/billing/plan-restricted.vue', () => ({ default: { template: '<i />' } }));
-vi.mock('@/components/dialogs/pick-transaction-dialog.vue', () => ({ default: { template: '<i />' } }));
+vi.mock('@/components/dialogs/pick-transaction-dialog.vue', () => ({
+  default: {
+    name: 'SyntheticTransactionPicker',
+    props: ['open', 'transactionType'],
+    emits: ['update:open', 'select'],
+    template: '<i />',
+  },
+}));
 vi.mock('@/components/transactions-list/transaction-record.vue', () => ({
   default: { props: ['tx'], template: '<div>{{ tx.id }}</div>' },
 }));
 vi.mock('@/components/transactions-list/transaction-details-modal.vue', () => ({
-  default: { name: 'TransactionModal', props: ['open', 'transaction'], template: '<i />' },
+  default: { name: 'TransactionModal', props: ['open', 'transaction', 'creation'], template: '<i />' },
 }));
 
 const t = (key: string, args?: Record<string, unknown>) => (args ? `${key}: ${Object.values(args).join(' ')}` : key);
@@ -265,6 +272,52 @@ describe('attach invoice view and request ownership boundaries', () => {
     expect(wrapper.findComponent({ name: 'TransactionModal' }).props('transaction')).toEqual(second.transaction);
     wrapper.unmount();
   });
+
+  it.each(['empty', 'ranked'] as const)(
+    'renders the %s match result with one manual-search/create decision and no mutation before confirmation',
+    async (outcome) => {
+      const { wrapper } = fixture();
+      const hasMatch = outcome === 'ranked';
+      const selected = file('synthetic-display.pdf');
+      mocks.match.mockResolvedValueOnce({
+        invoice,
+        candidates: hasMatch ? [candidate({ id: firstId, score: 80, gap: 0 })] : [],
+      });
+      try {
+        wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', selected);
+        await flushPromises();
+        expect(wrapper.text()).toContain('Synthetic billed party');
+        expect(wrapper.text()).toContain('IDR 15950');
+        expect(wrapper.find('[role="radiogroup"]').exists()).toBe(hasMatch);
+        expect(wrapper.text().includes('dialogs.attachInvoice.empty.title')).toBe(!hasMatch);
+        expect(wrapper.text().includes('dialogs.attachInvoice.resultsDescription: 1')).toBe(hasMatch);
+        const actionLabels = wrapper.findAll('button').map((button) => button.text());
+        expect(actionLabels.filter((label) => label === 'dialogs.attachInvoice.searchManually')).toHaveLength(1);
+        expect(actionLabels.filter((label) => label === 'dialogs.attachInvoice.createTransaction')).toHaveLength(1);
+        expect(actionLabels.includes('dialogs.attachInvoice.link')).toBe(hasMatch);
+
+        await press({ wrapper, label: 'dialogs.attachInvoice.searchManually' });
+        const picker = wrapper.findComponent({ name: 'SyntheticTransactionPicker' });
+        expect(picker.props('open')).toBe(true);
+        expect(picker.props('transactionType')).toBe(TRANSACTION_TYPES.income);
+        picker.vm.$emit('update:open', false);
+        await flushPromises();
+
+        await press({ wrapper, label: 'dialogs.attachInvoice.createTransaction' });
+        expect(wrapper.findComponent({ name: 'TransactionModal' }).props()).toMatchObject({
+          open: true,
+          creation: true,
+          transaction: undefined,
+        });
+        expect(mocks.match).toHaveBeenCalledTimes(1);
+        expect(mocks.upload).not.toHaveBeenCalled();
+        expect(mocks.edit).not.toHaveBeenCalled();
+        expect(mocks.load).not.toHaveBeenCalled();
+      } finally {
+        wrapper.unmount();
+      }
+    },
+  );
 
   it('warns without retrying an accepted upload if filling empty transaction fields fails', async () => {
     const { wrapper } = fixture();
