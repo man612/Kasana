@@ -260,7 +260,7 @@ import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useHorizontalTabSwipe } from '@/composable/use-horizontal-tab-swipe';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
-import { SPIKE_DEFAULTS, type SpikeDetectionOptions, useSpikeDetection } from '@/composable/charts/use-spike-detection';
+import { type SpikeDetectionOptions, useSpikeDetection } from '@/composable/charts/use-spike-detection';
 import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
@@ -283,6 +283,7 @@ import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, useI
 import { useI18n } from 'vue-i18n';
 
 import { getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
+import { readBalanceTrendFlag, readBalanceTrendSpikeSettings } from './balance-trend-widget-settings';
 import { type BalanceTrendPlotPointer, renderBalanceTrendDetailPlot } from './balance-trend-detail-plot';
 import {
   buildBalanceTrendSeries,
@@ -330,40 +331,26 @@ const { accounts } = storeToRefs(useAccountsStore());
 // --- Spike settings (read from persisted dashboard widget config) ---
 const widgetConfigRef = inject<Ref<DashboardWidgetConfig> | null>('dashboard-widget-config', null);
 
-const spikeSettings = computed<SpikeDetectionOptions>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return {
-    enabled: (cfg?.spikesEnabled as boolean) ?? SPIKE_DEFAULTS.enabled,
-    percentThreshold: (cfg?.spikePercentThreshold as number) ?? SPIKE_DEFAULTS.percentThreshold,
-    absoluteThreshold: (cfg?.spikeAbsoluteThreshold as number) ?? SPIKE_DEFAULTS.absoluteThreshold,
-    maxSpikes: (cfg?.spikeMaxCount as number) ?? SPIKE_DEFAULTS.maxSpikes,
-  };
-});
+const spikeSettings = computed<SpikeDetectionOptions>(() =>
+  readBalanceTrendSpikeSettings(widgetConfigRef?.value?.config),
+);
 
 // When true, the chart x-axis is trimmed to the most recent data point.
 // When false, it spans the full selected period (future dates appear empty).
-const fitToLatestData = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.fitToLatestData as boolean | undefined) ?? true;
-});
+const fitToLatestData = computed(() => readBalanceTrendFlag(widgetConfigRef?.value?.config, 'fitToLatestData'));
 
 // User-controlled toggles for what counts toward the "Total" balance line.
 // Default true so behavior matches pre-toggle releases (no migration needed).
 // Affects the "total" chart line + tooltip total + headline number only; the
 // per-component balance types (vehicles, ventures, loans) in the dropdown stay
 // unaffected so users can still drill into them directly.
-const includeVehiclesInTotal = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.includeVehiclesInTotal as boolean | undefined) ?? true;
-});
-const includeVenturesInTotal = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.includeVenturesInTotal as boolean | undefined) ?? true;
-});
-const includeLoansInTotal = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.includeLoansInTotal as boolean | undefined) ?? true;
-});
+const includeVehiclesInTotal = computed(() =>
+  readBalanceTrendFlag(widgetConfigRef?.value?.config, 'includeVehiclesInTotal'),
+);
+const includeVenturesInTotal = computed(() =>
+  readBalanceTrendFlag(widgetConfigRef?.value?.config, 'includeVenturesInTotal'),
+);
+const includeLoansInTotal = computed(() => readBalanceTrendFlag(widgetConfigRef?.value?.config, 'includeLoansInTotal'));
 
 const compositionSettings = computed<NetWorthIncludeSettings>(() => ({
   includeVentures: includeVenturesInTotal.value,

@@ -210,6 +210,8 @@ import type { Ref } from 'vue';
 import { computed, inject, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { readBalanceTrendFlag, readBalanceTrendSpikeSettings } from '../balance-trend-widget-settings';
+
 const props = defineProps<{
   /** Whether the chart currently draws a projection, which owns the x-axis end while it does. */
   isProjectionActive: boolean;
@@ -224,23 +226,15 @@ const saveWidgetConfig =
   );
 const notifyIncludePlannedSaveError = useIncludePlannedSaveError();
 
-const FIT_TO_LATEST_DATA_DEFAULT = true;
-const INCLUDE_VEHICLES_DEFAULT = true;
-const INCLUDE_VENTURES_DEFAULT = true;
-const INCLUDE_LOANS_DEFAULT = true;
-
 const persistedSettings = computed(() => {
-  const cfg = widgetConfigRef?.value?.config;
+  const config = widgetConfigRef?.value?.config;
   return {
-    enabled: (cfg?.spikesEnabled as boolean | undefined) ?? SPIKE_DEFAULTS.enabled,
-    percentThreshold: (cfg?.spikePercentThreshold as number | undefined) ?? SPIKE_DEFAULTS.percentThreshold,
-    absoluteThreshold: (cfg?.spikeAbsoluteThreshold as number | undefined) ?? SPIKE_DEFAULTS.absoluteThreshold,
-    maxSpikes: (cfg?.spikeMaxCount as number | undefined) ?? SPIKE_DEFAULTS.maxSpikes,
-    fitToLatestData: (cfg?.fitToLatestData as boolean | undefined) ?? FIT_TO_LATEST_DATA_DEFAULT,
-    includeVehiclesInTotal: (cfg?.includeVehiclesInTotal as boolean | undefined) ?? INCLUDE_VEHICLES_DEFAULT,
-    includeVenturesInTotal: (cfg?.includeVenturesInTotal as boolean | undefined) ?? INCLUDE_VENTURES_DEFAULT,
-    includeLoansInTotal: (cfg?.includeLoansInTotal as boolean | undefined) ?? INCLUDE_LOANS_DEFAULT,
-    includePlanned: readIncludePlanned({ config: cfg }),
+    ...readBalanceTrendSpikeSettings(config),
+    fitToLatestData: readBalanceTrendFlag(config, 'fitToLatestData'),
+    includeVehiclesInTotal: readBalanceTrendFlag(config, 'includeVehiclesInTotal'),
+    includeVenturesInTotal: readBalanceTrendFlag(config, 'includeVenturesInTotal'),
+    includeLoansInTotal: readBalanceTrendFlag(config, 'includeLoansInTotal'),
+    includePlanned: readIncludePlanned({ config }),
   };
 });
 
