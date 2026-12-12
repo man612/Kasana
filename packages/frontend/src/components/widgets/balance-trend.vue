@@ -163,40 +163,13 @@
         <template #title>{{ $t('dashboard.widgets.balanceTrend.presentation.details') }}</template>
         <template #description>{{ metricLabel }} · {{ periodLabel }}</template>
         <div class="min-w-0 space-y-4">
-          <div data-testid="balance-trend-summary" class="grid gap-2 pb-1 text-xs">
-            <p class="text-muted-foreground leading-relaxed">{{ metricDescription }}</p>
-            <dl v-if="summaryStats" class="border-border/60 grid grid-cols-2 gap-3 border-t pt-2">
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">
-                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodStart') }}
-                </dt>
-                <dd><FitAmount :value="summaryStats.start" class="pt-0.5 text-sm font-medium" /></dd>
-              </div>
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">
-                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodChange') }}
-                </dt>
-                <dd><FitAmount :value="summaryStats.change" signed class="pt-0.5 text-sm font-medium" /></dd>
-              </div>
-            </dl>
-          </div>
-          <!-- Projected balance from pending plans; the headline above stays real-money only. -->
-          <i18n-t
-            v-if="projection"
-            keypath="dashboard.widgets.balanceTrend.projection.summary"
-            :plural="projection.planCount"
-            tag="div"
-            data-testid="bt-projection-summary"
-            class="max-xs:px-2 text-muted-foreground -mt-2 mb-3 text-xs"
-          >
-            <template #amount>
-              <span class="text-foreground text-sm font-semibold">{{
-                formatBaseCurrency(projection.projectedValue)
-              }}</span>
-            </template>
-            <template #count>{{ projection.planCount }}</template>
-            <template #date>{{ projectionThroughDate }}</template>
-          </i18n-t>
+          <BalanceTrendDetailsSummary
+            :balance-type="selectedBalanceType.value"
+            :points="chartData"
+            :projection="projection"
+            :projection-through-date="projection ? projectionThroughDate : ''"
+            :format-base-currency="formatBaseCurrency"
+          />
 
           <div ref="containerRef" data-no-nav-swipe data-vaul-no-drag class="max-xs:px-1 relative h-52 w-full sm:h-64">
             <svg
@@ -279,7 +252,6 @@
 <script lang="ts" setup>
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
-import FitAmount from '@/components/common/fit-amount.vue';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
@@ -315,12 +287,12 @@ import { type BalanceTrendPlotPointer, renderBalanceTrendDetailPlot } from './ba
 import {
   buildBalanceTrendSeries,
   buildMiniTrend,
-  summarizeBalanceTrend,
   nearestBalanceTrendPointIndex,
   type BalanceTypeValue,
   type ChartPoint,
 } from './balance-trend-series';
 import { buildBalanceTrendTooltipData } from './balance-trend-tooltip-data';
+import BalanceTrendDetailsSummary from './balance-trend-details-summary.vue';
 import BalanceTrendPointTable from './balance-trend-point-table.vue';
 import BalanceTrendTooltipReadout from './balance-trend-tooltip-readout.vue';
 import { useBalanceTrendPlannedProjection } from './use-balance-trend-planned-projection';
@@ -521,9 +493,6 @@ const usesLoanBalance = computed(() => selectedBalanceType.value.value === 'loan
 const metricLabel = computed(() =>
   t(`dashboard.widgets.balanceTrend.presentation.metrics.${selectedBalanceType.value.value}.label`),
 );
-const metricDescription = computed(() =>
-  t(`dashboard.widgets.balanceTrend.presentation.metrics.${selectedBalanceType.value.value}.description`),
-);
 const periodLabel = computed(() => {
   const latest = chartData.value.at(-1)?.date;
   if (latest === undefined) return '';
@@ -550,7 +519,6 @@ const miniPointReadout = computed(() => {
   const point = chartData.value[miniPointIndex.value];
   return point ? `${formatDate(point.date, 'PP')}, ${formatBaseCurrency(point.value)}` : undefined;
 });
-const summaryStats = computed(() => summarizeBalanceTrend(chartData.value));
 const chartWindowStart = ref<number | null>(null);
 const lastChartWindowStart = computed(() => Math.max(0, chartData.value.length - CHART_WINDOW_POINTS));
 const canPanChart = computed(() => lastChartWindowStart.value > 0);
