@@ -51,6 +51,7 @@ import PeriodPicker from './components/period-picker.vue';
 import PlanSettingsSheet from './components/plan-settings-sheet.vue';
 import UnbudgetedActivityFooter from './components/unbudgeted-activity-footer.vue';
 import { useBudgetPlanData } from './composables/use-budget-plan-data';
+import { useBudgetPeriodRows } from './composables/use-budget-period-rows';
 import { useBudgetLineDialog } from './composables/use-budget-line-dialog';
 import { ROW_BAR_MODES, type RowBarMode, useGridDisplayOptions } from './composables/use-grid-display-options';
 import { useBudgetSelectionKeyboard } from './composables/use-budget-selection-keyboard';
@@ -108,21 +109,23 @@ const {
   pastActiveFrom,
 } = useBudgetPlanData();
 
+const { groupedRows, orderedLineIds } = useBudgetPeriodRows({ view });
+
 const {
   isPanelSheetOpen,
   selectMode,
   togglePanel,
-  orderedLineIds,
   selection,
   selectedLines,
-  openPanelIfHidden,
   toggleLine,
+  toggleGridCheckbox,
+  toggleGridCheckboxes,
   openOverviewSheet,
   exitSelectMode,
   selectedLine,
   selectionAvailable,
   panelTabAvailable,
-} = useBudgetSelectionPanel({ view, isNarrow, panelOpen });
+} = useBudgetSelectionPanel({ view, orderedLineIds, isNarrow, panelOpen });
 
 const gridRef = ref<InstanceType<typeof BudgetLinesGrid> | null>(null);
 
@@ -449,6 +452,7 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               :plan-id="planId"
               :account-ids="plan?.accountIds ?? []"
               :view="view"
+              :grouped-rows="groupedRows"
               :plan-carry-policy="plan?.plan.carryPolicy"
               :archived-lines="archivedLines"
               :history-line-ids="historyLineIds"
@@ -463,8 +467,8 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
               @edit="(line) => openLineDialog({ line })"
               @add-line="(groupId) => openLineDialog({ groupId })"
               @select="selectGridLine"
-              @toggle="(payload) => (selection.toggle(payload), !selectMode && openPanelIfHidden())"
-              @toggle-many="(lineIds) => (selection.toggleMany({ lineIds }), !selectMode && openPanelIfHidden())"
+              @toggle="toggleGridCheckbox"
+              @toggle-many="toggleGridCheckboxes"
               @clear-selection="selection.clear()"
               @open-panel="openSelectedBreakdown"
             />

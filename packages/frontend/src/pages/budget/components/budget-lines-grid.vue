@@ -39,6 +39,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useBudgetGridActions } from '../composables/use-budget-grid-actions';
 import { useBudgetGridSections } from '../composables/use-budget-grid-sections';
+import type { GroupedBudgetRows } from '../composables/use-budget-period-rows';
 import type { RowBarMode } from '../composables/use-grid-display-options';
 import { useGoalText } from '../composables/use-goal-text';
 import { GRID_ROW_CLASS, type GoalPeriodUnit, amountToneClass } from '../helpers';
@@ -55,6 +56,7 @@ const props = defineProps<{
   planId: string;
   accountIds: string[];
   view: BudgetPlanPeriodView;
+  groupedRows: GroupedBudgetRows;
   planCarryPolicy?: BudgetPlanCarryPolicy;
   archivedLines: BudgetPlanLineEntry[];
   historyLineIds: Set<string>;
@@ -117,7 +119,7 @@ const openGoalEditor = ({ line }: { line: BudgetPlanPeriodViewLine }) => {
 };
 
 const { sections, collapsedIds, toggleGroup, areAllCollapsed, toggleAllGroups } = useBudgetGridSections({
-  view: () => props.view,
+  groupedRows: () => props.groupedRows,
   planId: () => props.planId,
 });
 

@@ -1,16 +1,18 @@
 import type { BudgetPlanPeriodView } from '@bt/shared/types';
 import { computed, ref, watch, type Ref } from 'vue';
 
-import { groupLines, sumLineTotals } from '../helpers';
+import { sumLineTotals } from '../helpers';
 import { useLineSelection } from './use-line-selection';
 
 /** Coordinates the same selection across table, floating panel and mobile drawer. */
 export const useBudgetSelectionPanel = ({
   view,
+  orderedLineIds,
   isNarrow,
   panelOpen,
 }: {
   view: Readonly<Ref<BudgetPlanPeriodView | undefined>>;
+  orderedLineIds: Readonly<Ref<string[]>>;
   isNarrow: Readonly<Ref<boolean>>;
   panelOpen: Ref<boolean>;
 }) => {
@@ -25,14 +27,6 @@ export const useBudgetSelectionPanel = ({
     else panelOpen.value = !panelOpen.value;
   };
 
-  const orderedLineIds = computed(() => {
-    if (!view.value) return [];
-    const { ungrouped, groups } = groupLines({
-      lines: view.value.lines,
-      groups: view.value.groups,
-    });
-    return [...ungrouped, ...groups.flatMap((section) => section.lines)].map((line) => line.lineId);
-  });
   const selection = useLineSelection({ orderedIds: orderedLineIds });
   const selectedLines = computed(() => {
     const ids = new Set(selection.selectedIds.value);
@@ -48,6 +42,16 @@ export const useBudgetSelectionPanel = ({
   const toggleLine = ({ lineId }: { lineId: string }) => {
     selection.select({ lineId });
     openPanelIfHidden();
+  };
+
+  const toggleGridCheckbox = (intent: { lineId: string; range: boolean }) => {
+    selection.toggle(intent);
+    if (!selectMode.value) openPanelIfHidden();
+  };
+
+  const toggleGridCheckboxes = (lineIds: string[]) => {
+    selection.toggleMany({ lineIds });
+    if (!selectMode.value) openPanelIfHidden();
   };
 
   const openOverviewSheet = () => {
@@ -76,11 +80,11 @@ export const useBudgetSelectionPanel = ({
     isPanelSheetOpen,
     selectMode,
     togglePanel,
-    orderedLineIds,
     selection,
     selectedLines,
-    openPanelIfHidden,
     toggleLine,
+    toggleGridCheckbox,
+    toggleGridCheckboxes,
     openOverviewSheet,
     exitSelectMode,
     selectedLine,

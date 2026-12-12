@@ -1,4 +1,4 @@
-import type { BudgetPlanPeriodView, BudgetPlanPeriodViewLine } from '@bt/shared/types';
+import type { BudgetPlanPeriodView, BudgetPlanPeriodViewLine, RecordId } from '@bt/shared/types';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
@@ -88,7 +88,7 @@ vi.mock('./components/assign-popover.vue', () => ({
 vi.mock('./components/budget-lines-grid.vue', () => ({
   default: {
     name: 'SyntheticGrid',
-    props: ['view', 'selectedIds', 'selectionAvailable', 'narrow', 'selectMode'],
+    props: ['view', 'groupedRows', 'selectedIds', 'selectionAvailable', 'narrow', 'selectMode'],
     emits: ['select', 'toggle', 'open-panel'],
     methods: { pickMenuAction: mocks.openGridAction },
     template: `<div data-test="synthetic-grid">
@@ -276,6 +276,67 @@ describe('Budget Plan composed selection surface and native intent boundary', ()
     expect(document.activeElement).toBe(opener);
     expect(grid().props('selectedIds')).toEqual([]);
     expect(mocks.openGridAction).not.toHaveBeenCalled();
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it('uses group order for ranges but preserves period view order and signed amounts in the summary', async () => {
+    const { grid, keyboard, view, visiblePanel, closeDrawer } = fixture();
+    const bills = '00000000-0000-4000-8000-000000000001' as RecordId;
+    const memberships = '00000000-0000-4000-8000-000000000002' as RecordId;
+    const orphaned = '00000000-0000-4000-8000-000000000099' as RecordId;
+    const [rent, utility] = rows(16000);
+    const line = (lineId: string, groupId: string | null, available: number): BudgetPlanPeriodViewLine => ({
+      ...rent!,
+      lineId,
+      name: lineId,
+      groupId,
+      assigned: available,
+      available,
+    });
+    view.value = {
+      ...view.value,
+      groups: [
+        { id: bills, name: 'Bills', sortOrder: 0 },
+        { id: memberships, name: 'Memberships', sortOrder: 1 },
+      ],
+      lines: [
+        { ...utility!, groupId: bills },
+        line('misc', null, 12000),
+        line('detached', orphaned, -2500),
+        { ...rent!, groupId: memberships },
+      ],
+    };
+    await nextTick();
+    await keyboard('[data-budget-select-mode-entry]');
+    grid().vm.$emit('toggle', { lineId: 'misc', range: false });
+    grid().vm.$emit('toggle', { lineId: 'utility', range: true });
+    await nextTick();
+    // Visual range: ungrouped (including deleted groups), then groups in display order.
+    expect(grid().props('selectedIds')).toEqual(['misc', 'detached', 'utility']);
+    expect(grid().props('selectionAvailable')).toBe(14500);
+
+    await keyboard('[data-test="breakdown"]');
+    // The summary intentionally keeps view order, not the grid's grouping order.
+    expect(
+      visiblePanel()[0]
+        ?.props('lines')
+        .map(({ lineId }: BudgetPlanPeriodViewLine) => lineId),
+    ).toEqual(['utility', 'misc', 'detached']);
+    await closeDrawer();
+
+    view.value = {
+      ...view.value,
+      lines: [line('misc', memberships, 17000), line('utility', bills, 4000), line('detached', orphaned, -4000)],
+    };
+    await nextTick();
+    expect(grid().props('selectedIds')).toEqual(['detached', 'utility', 'misc']);
+    expect(grid().props('selectionAvailable')).toBe(17000);
+    await keyboard('[data-test="breakdown"]');
+    expect(
+      visiblePanel()[0]
+        ?.props('lines')
+        .map(({ lineId }: BudgetPlanPeriodViewLine) => lineId),
+    ).toEqual(['misc', 'utility', 'detached']);
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
 
