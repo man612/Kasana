@@ -98,6 +98,48 @@ describe('DateField with explicit calendar confirmation and 24-hour time input',
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
   });
 
+  it('refreshes committed inputs without replacing the active calendar draft or writing on blur', async () => {
+    const wrapper = mountField({ modelValue: initial });
+    try {
+      const { open } = wrapper.vm as unknown as { open: () => void };
+      const calendar = () => wrapper.findComponent({ name: 'CalendarStub' });
+      const dialog = () => wrapper.findComponent({ name: 'DialogStub' });
+      const inlineTime = () => wrapper.get('[data-testid="date-field-time-input"]');
+      const draftTime = () => wrapper.get('[data-testid="date-dialog-time-input"]');
+
+      open();
+      await wrapper.vm.$nextTick();
+      const drafted = new Date(2026, 10, 14);
+      calendar().vm.$emit('update:modelValue', drafted);
+      await draftTime().setValue('0919');
+
+      const external = new Date(2026, 10, 16, 14, 58, 22);
+      await wrapper.setProps({ modelValue: external });
+      expect(getInput(wrapper.get('input[type="date"]')).value).toBe('2026-11-16');
+      expect(getInput(inlineTime()).value).toBe('14:58');
+      expect(calendar().props('modelValue')).toEqual(drafted);
+      expect(getInput(draftTime()).value).toBe('09:19');
+      expect(dialog().props('open')).toBe(true);
+
+      await inlineTime().setValue('0820');
+      await inlineTime().trigger('blur');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      await wrapper.get('[data-testid="date-dialog-save"]').trigger('click');
+      expect(wrapper.emitted('update:modelValue')).toEqual([[new Date(2026, 10, 14, 9, 19)]]);
+      expect(dialog().props('open')).toBe(false);
+
+      // The parent has not accepted the emitted change, so reopen uses its latest model, not either draft.
+      open();
+      await wrapper.vm.$nextTick();
+      expect(calendar().props('modelValue')).toEqual(external);
+      expect(getInput(draftTime()).value).toBe('14:58');
+      expect(wrapper.get('[data-testid="date-dialog-save"]').attributes('disabled')).toBeDefined();
+      expect(wrapper.emitted('update:modelValue')).toHaveLength(1);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('does not reset saved seconds when the unchanged direct time field loses focus', async () => {
     const wrapper = mountField({ modelValue: new Date(2026, 10, 12, 10, 2, 35) });
     await wrapper.get('[data-testid="date-field-time-input"]').trigger('blur');
