@@ -136,3 +136,68 @@ it('keeps cached duplicate counts, native nested row actions and selected view i
   await vi.waitFor(() => expect(rowButtons()).toHaveLength(2));
   expect(loadTransactionsSummary).toHaveBeenCalledTimes(1);
 });
+
+it('keeps a rolling preset based on the active day and only rebases the active stamp after its accepted update', async () => {
+  const today = new Date(2026, 10, 10, 12);
+  const yesterday = new Date(2026, 10, 9, 12);
+  vi.setSystemTime(today);
+  const saved: SavedTransactionView = {
+    id: 'synthetic-rolling',
+    name: 'Rolling',
+    filters: { accountIds: ['synthetic-account'] },
+    sorting: DEFAULT_SORTING,
+    datePreset: 'thisMonth',
+  };
+  sessionStorage.setItem('records:active-view', JSON.stringify({ id: saved.id, appliedOn: yesterday.toISOString() }));
+  const oldFilters = resolveView({ view: saved, now: yesterday }).filters;
+  const newFilters = resolveView({ view: saved, now: today }).filters;
+  const settings = ref({ savedTransactionViews: [saved] });
+  const patchAsync = vi.fn(async ({ savedTransactionViews }: { savedTransactionViews: SavedTransactionView[] }) => {
+    settings.value = { savedTransactionViews };
+  });
+  useUserSettings.mockReturnValue({ data: settings, patchAsync, isPatching: ref(false) });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const imported = { ...oldFilters, batchId: 'synthetic-never-saved' };
+  const wrapper = mount(SavedViewsMenu, {
+    props: { block: true, filters: imported, sorting: DEFAULT_SORTING },
+    attachTo: document.body,
+    global: {
+      plugins: [[VueQueryPlugin, { queryClient }], createI18n({ legacy: false, locale: 'en', missingWarn: false })],
+    },
+  });
+  cleanups.push(() => {
+    wrapper.unmount();
+    queryClient.clear();
+    vi.useRealTimers();
+  });
+  const stamp = () => JSON.parse(sessionStorage.getItem('records:active-view') ?? 'null');
+  const updateLabel = 'transactions.savedViews.updateShort';
+  expect(wrapper.text()).not.toContain(updateLabel);
+  expect(patchAsync).not.toHaveBeenCalled();
+
+  const olderDraft = { ...imported, noteIncludes: 'untouched rolling dates' };
+  await wrapper.setProps({ filters: olderDraft });
+  byText(updateLabel).click();
+  await flushPromises();
+  expect(patchAsync).toHaveBeenCalledExactlyOnceWith({
+    savedTransactionViews: [{ ...saved, filters: JSON.parse(JSON.stringify({ ...olderDraft, batchId: null })) }],
+  });
+  expect(stamp()).toEqual({ id: saved.id, appliedOn: yesterday.toISOString() });
+
+  const newerDraft = { ...newFilters, noteIncludes: 'rebased after save' };
+  await wrapper.setProps({ filters: newerDraft });
+  patchAsync.mockRejectedValueOnce(new Error('Synthetic write failure'));
+  byText(updateLabel).click();
+  await flushPromises();
+  expect(patchAsync).toHaveBeenCalledTimes(2);
+  expect(stamp()).toEqual({ id: saved.id, appliedOn: yesterday.toISOString() });
+  byText(updateLabel).click();
+  await flushPromises();
+  expect(patchAsync).toHaveBeenCalledTimes(3);
+  expect(patchAsync).toHaveBeenLastCalledWith({
+    savedTransactionViews: [{ ...saved, filters: JSON.parse(JSON.stringify({ ...newerDraft, batchId: null })) }],
+  });
+  expect(stamp()).toEqual({ id: saved.id, appliedOn: today.toISOString() });
+  expect(wrapper.emitted('applied')).toBeUndefined();
+  expect(loadTransactionsSummary).not.toHaveBeenCalled();
+});
