@@ -119,7 +119,12 @@ vi.mock('./components/plan-settings-sheet.vue', () => ({ default: { template: '<
 vi.mock('./components/line-actions-menu.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('./components/unbudgeted-activity-footer.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('./components/period-picker.vue', () => ({
-  default: { name: 'SyntheticPeriodPicker', props: ['selectedId'], emits: ['select'], template: '<i />' },
+  default: {
+    name: 'SyntheticPeriodPicker',
+    props: ['selectedId', 'periods', 'compact'],
+    emits: ['select'],
+    template: '<i />',
+  },
 }));
 
 const rows = (available: number): BudgetPlanPeriodViewLine[] => [
@@ -193,6 +198,7 @@ function fixture() {
   const view = ref(part('current', 40000));
   const period = ref('current');
   const placeholder = ref(false);
+  const progress = ref<{ day: number; totalDays: number; daysLeft: number }>();
   mocks.measuredWidth.mockReturnValue(width);
   mocks.selectPeriod.mockImplementation(({ periodId }: { periodId: string }) => {
     period.value = periodId;
@@ -209,7 +215,7 @@ function fixture() {
     hasLoadError: ref(false),
     retryLoad: vi.fn(),
     selectPeriod: mocks.selectPeriod,
-    progress: ref(undefined),
+    progress,
     goalUnit: ref('month'),
     archivedLines: ref([]),
     liveGroupIds: ref(new Set()),
@@ -221,7 +227,23 @@ function fixture() {
   const wrapper = mount(BudgetPlanPage, {
     attachTo: host,
     global: {
-      plugins: [createI18n({ legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false, messages: {} })],
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'en',
+          missingWarn: false,
+          fallbackWarn: false,
+          messages: {
+            en: {
+              budgetPlans: {
+                docs: { howItWorks: 'Budgeting guide' },
+                period: { dayOf: 'Day {day}/{totalDays}' },
+                panel: { daysLeft: '{n} days remaining' },
+              },
+            },
+          },
+        }),
+      ],
       stubs: { RouterLink: { template: '<a><slot /></a>' } },
     },
   });
@@ -246,7 +268,7 @@ function fixture() {
     return event;
   };
   const visiblePanel = () => wrapper.findAllComponents({ name: 'SyntheticSidePanel' });
-  return { wrapper, width, view, period, placeholder, shell, grid, keyboard, closeDrawer, visiblePanel };
+  return { wrapper, width, view, period, placeholder, progress, shell, grid, keyboard, closeDrawer, visiblePanel };
 }
 
 describe('Budget Plan composed selection surface and native intent boundary', () => {
@@ -385,4 +407,38 @@ describe('Budget Plan composed selection surface and native intent boundary', ()
     expect(mocks.openGridAction).not.toHaveBeenCalled();
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
+});
+
+it('keeps period progress next to the heading on desktop and below it on compact layouts', async () => {
+  const { wrapper, width, progress } = fixture();
+  progress.value = { day: 9, totalDays: 30, daysLeft: 21 };
+  await nextTick();
+  const title = wrapper.get('h1');
+  const sticky = () => title.element.parentElement!;
+  const docs = () => wrapper.get('a[aria-label="Budgeting guide"]');
+  const picker = () => wrapper.getComponent({ name: 'SyntheticPeriodPicker' });
+  const progressText = 'Day 9/30 · 21 days remaining';
+  expect(title.text()).toBe('Synthetic plan');
+  expect(sticky().classList.contains('sticky')).toBe(true);
+  expect(sticky().textContent).not.toContain(progressText);
+  expect(sticky().nextElementSibling?.textContent?.trim()).toBe(progressText);
+  expect(docs().text()).toBe('');
+  expect(docs().attributes('href')).toMatch(/\/budgeting\/start-budgeting\/$/);
+  expect(docs().attributes('target')).toBe('_blank');
+  expect(docs().attributes('rel')).toBe('noopener noreferrer');
+  expect(picker().props('compact')).toBe(true);
+  expect(picker().props('selectedId')).toBe('current');
+
+  width.value = 1240;
+  await nextTick();
+  expect(sticky().textContent).toContain(progressText);
+  expect(wrapper.text().split(progressText)).toHaveLength(2);
+  expect(picker().props('compact')).toBe(false);
+  expect(picker().props('selectedId')).toBe('current');
+  expect(docs().text()).toBe('Budgeting guide');
+  progress.value = undefined;
+  await nextTick();
+  expect(wrapper.text()).not.toContain(progressText);
+  expect(mocks.selectPeriod).not.toHaveBeenCalled();
+  expect(mocks.mutate).not.toHaveBeenCalled();
 });

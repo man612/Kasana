@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { config } from '@/common/config';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +18,6 @@ import { useFormatCurrency } from '@/composable';
 import { cn } from '@/lib/utils';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import {
-  BookOpenIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   LayoutListIcon,
@@ -35,9 +33,9 @@ import { createReusableTemplate, useElementSize } from '@vueuse/core';
 import { upperFirst } from 'lodash-es';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
 
 import BudgetLinesGrid from './components/budget-lines-grid.vue';
+import BudgetPlanPeriodHeading from './components/budget-plan-period-heading.vue';
 import BudgetPlanSkeleton from './components/budget-plan-skeleton.vue';
 import BudgetSidePanelSkeleton from './components/budget-side-panel-skeleton.vue';
 import BudgetOverviewStats from './components/budget-overview-stats.vue';
@@ -47,7 +45,6 @@ import BudgetSelectionDrawer from './components/budget-selection-drawer.vue';
 import BudgetTrialNotice from './components/budget-trial-notice.vue';
 import LineDialog from './components/line-dialog.vue';
 import ManageLayoutDialog from './components/manage-layout-dialog.vue';
-import PeriodPicker from './components/period-picker.vue';
 import PlanSettingsSheet from './components/plan-settings-sheet.vue';
 import UnbudgetedActivityFooter from './components/unbudgeted-activity-footer.vue';
 import { useBudgetPlanData } from './composables/use-budget-plan-data';
@@ -59,7 +56,6 @@ import { useBudgetSelectionPanel } from './composables/use-budget-selection-pane
 import { useFrameLayout } from './composables/use-panel-layout';
 import { amountToneClass, headerStats } from './helpers';
 
-const { t } = useI18n();
 const { formatBaseCurrency } = useFormatCurrency();
 const { categoriesMap } = storeToRefs(useCategoriesStore());
 
@@ -83,7 +79,6 @@ const FRAME_STICKY_CLASS = 'sticky top-[calc(var(--header-height)+2.75rem)]';
 const [DefineOptionsMenu, OptionsMenu] = createReusableTemplate();
 const [DefineSettingsButton, SettingsButton] = createReusableTemplate();
 const [DefineMobileToolbar, MobileToolbar] = createReusableTemplate();
-const [DefineProgressLabel, ProgressLabel] = createReusableTemplate();
 
 const ROW_BAR_OPTIONS = ROW_BAR_MODES.map((value) => ({
   value,
@@ -248,51 +243,14 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
         </DesktopOnlyTooltip>
       </DefineSettingsButton>
 
-      <DefineProgressLabel>
-        <span v-if="progress" class="text-muted-foreground min-w-0 truncate text-sm">
-          {{ $t('budgetPlans.period.dayOf', progress) }} ·
-          {{ $t('budgetPlans.panel.daysLeft', { n: progress.daysLeft }) }}
-        </span>
-      </DefineProgressLabel>
-
-      <div
-        :class="
-          cn(
-            'bg-background sticky top-(--header-height) z-20 -mx-4 flex h-11 min-w-0 items-center px-4 md:-mx-6 md:px-6',
-            isNarrow ? 'gap-x-1.5' : 'gap-x-3',
-          )
-        "
-      >
-        <h1 :class="cn('min-w-0 truncate font-semibold tracking-tight', isNarrow ? 'text-xl' : 'text-2xl')">
-          {{ plan?.plan.name ?? $t('budgetPlans.title') }}
-        </h1>
-        <span aria-hidden="true" class="text-muted-foreground/50 text-2xl font-light select-none">/</span>
-        <PeriodPicker
-          class="shrink-0"
-          :compact="isNarrow"
-          :periods="periods ?? []"
-          :selected-id="selectedPeriodId"
-          @select="(periodId) => selectPeriod({ periodId })"
-        />
-        <ProgressLabel v-if="!isNarrow" />
-        <Button
-          as-child
-          variant="ghost"
-          :size="isNarrow ? 'icon-sm' : 'sm'"
-          class="text-muted-foreground ml-auto shrink-0"
-        >
-          <a
-            :href="`${config.docsUrl}/budgeting/start-budgeting/`"
-            target="_blank"
-            rel="noopener noreferrer"
-            :aria-label="$t('budgetPlans.docs.howItWorks')"
-          >
-            <BookOpenIcon class="size-4" />
-            <span v-if="!isNarrow">{{ $t('budgetPlans.docs.howItWorks') }}</span>
-          </a>
-        </Button>
-      </div>
-      <div v-if="isNarrow && progress"><ProgressLabel /></div>
+      <BudgetPlanPeriodHeading
+        :is-narrow="isNarrow"
+        :plan-name="plan?.plan.name"
+        :periods="periods ?? []"
+        :selected-period-id="selectedPeriodId"
+        :progress="progress"
+        @select="(periodId) => selectPeriod({ periodId })"
+      />
 
       <BudgetTrialNotice />
 
