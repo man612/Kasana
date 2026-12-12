@@ -16,41 +16,13 @@
             class="text-amount border-input focus:ring-ring h-7 w-28 [appearance:textfield] rounded-md border bg-transparent px-1.5 text-right text-sm transition-colors outline-none focus:ring-1 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             @change="handleExactBalanceInput($event)"
           />
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button variant="ghost" size="icon-sm">
-                <SlidersHorizontalIcon class="text-muted-foreground size-3.5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-44 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-muted-foreground text-xs font-medium">{{
-                  $t('analytics.investmentCalculator.rangeMin')
-                }}</label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  :value="balanceRange.min"
-                  :class="compactInputClass"
-                  @change="updateBalanceMin({ value: parseInputEvent($event) })"
-                />
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-muted-foreground text-xs font-medium">{{
-                  $t('analytics.investmentCalculator.rangeMax')
-                }}</label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  :value="balanceRange.max"
-                  :class="compactInputClass"
-                  @change="updateBalanceMax({ value: parseInputEvent($event) })"
-                />
-              </div>
-            </PopoverContent>
-          </Popover>
+          <CalculatorRangeSettings
+            :minimum="balanceRange.min"
+            :maximum="balanceRange.max"
+            step="any"
+            @minimum-change="updateBalanceMin({ value: parseInputEvent($event) })"
+            @maximum-change="updateBalanceMax({ value: parseInputEvent($event) })"
+          />
         </div>
       </div>
       <Slider
@@ -83,41 +55,13 @@
           <span class="text-muted-foreground text-amount text-sm">
             {{ formatBaseCurrency(monthlyContribution) }}
           </span>
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button variant="ghost" size="icon-sm">
-                <SlidersHorizontalIcon class="text-muted-foreground size-3.5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-44 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-muted-foreground text-xs font-medium">{{
-                  $t('analytics.investmentCalculator.rangeMin')
-                }}</label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  :value="contributionRange.min"
-                  :class="compactInputClass"
-                  @change="updateContributionMin({ value: parseInputEvent($event) })"
-                />
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-muted-foreground text-xs font-medium">{{
-                  $t('analytics.investmentCalculator.rangeMax')
-                }}</label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  :value="contributionRange.max"
-                  :class="compactInputClass"
-                  @change="updateContributionMax({ value: parseInputEvent($event) })"
-                />
-              </div>
-            </PopoverContent>
-          </Popover>
+          <CalculatorRangeSettings
+            :minimum="contributionRange.min"
+            :maximum="contributionRange.max"
+            step="any"
+            @minimum-change="updateContributionMin({ value: parseInputEvent($event) })"
+            @maximum-change="updateContributionMax({ value: parseInputEvent($event) })"
+          />
         </div>
       </div>
       <Slider
@@ -159,41 +103,14 @@
           <span data-testid="horizon-value" class="text-muted-foreground text-amount text-sm"
             >{{ timeHorizonYears }}yr</span
           >
-          <Popover>
-            <PopoverTrigger as-child>
-              <Button variant="ghost" size="icon-sm">
-                <SlidersHorizontalIcon class="text-muted-foreground size-3.5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-44 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-muted-foreground text-xs font-medium">{{
-                  $t('analytics.investmentCalculator.rangeMin')
-                }}</label>
-                <input
-                  type="number"
-                  step="1"
-                  min="0"
-                  :value="horizonRange.min"
-                  :class="compactInputClass"
-                  @change="updateHorizonMin({ value: parseInputEvent($event) })"
-                />
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-muted-foreground text-xs font-medium">{{
-                  $t('analytics.investmentCalculator.rangeMax')
-                }}</label>
-                <input
-                  type="number"
-                  step="1"
-                  min="1"
-                  :value="horizonRange.max"
-                  :class="compactInputClass"
-                  @change="updateHorizonMax({ value: parseInputEvent($event) })"
-                />
-              </div>
-            </PopoverContent>
-          </Popover>
+          <CalculatorRangeSettings
+            :minimum="horizonRange.min"
+            :maximum="horizonRange.max"
+            step="1"
+            :max-floor="1"
+            @minimum-change="updateHorizonMin({ value: parseInputEvent($event) })"
+            @maximum-change="updateHorizonMax({ value: parseInputEvent($event) })"
+          />
         </div>
       </div>
       <Slider
@@ -269,11 +186,10 @@ import InputField from '@/components/fields/input-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
 import { Slider } from '@/components/lib/ui/slider';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import { useFormatCurrency } from '@/composable';
-import { PercentIcon, SlidersHorizontalIcon } from '@lucide/vue';
+import { PercentIcon } from '@lucide/vue';
 import { computed, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -285,6 +201,7 @@ import {
 } from '@/pages/analytics/utils/market-indicators';
 import { getPortfolioIdFromIndicatorId, isPortfolioIndicatorId } from '@bt/shared/types';
 import type { NetIncomePeriod } from '../composables/use-seed-data';
+import CalculatorRangeSettings from './calculator-range-settings.vue';
 import type { PortfolioAnnualizedReturnModel } from '@bt/shared/types/investments/portfolio-annualized-return.model';
 
 const { t } = useI18n();
@@ -327,9 +244,6 @@ const toNumber = (value: string | number | null): number => {
   if (value === null || value === '') return 0;
   return Number(value) || 0;
 };
-
-const compactInputClass =
-  'h-7 w-24 rounded-md border border-input bg-transparent px-1.5 text-right text-sm outline-none transition-colors focus:ring-1 focus:ring-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
 
 const parseInputEvent = (event: Event): number => {
   const raw = parseFloat((event.target as HTMLInputElement).value);

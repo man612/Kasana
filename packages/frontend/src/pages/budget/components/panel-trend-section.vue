@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils';
 import { parseISO } from 'date-fns';
 import { computed } from 'vue';
 
-import { type PanelContext, formatPeriodLabel, trendBars, trendPaddingStarts } from '../helpers';
+import { type PanelContext, formatPeriodLabel } from '../helpers';
+import { trendBars, trendPaddingStarts } from '../helpers/reporting-trends';
 
 const props = defineProps<{ context: PanelContext }>();
 

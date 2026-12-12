@@ -12,7 +12,7 @@ import { computed, inject } from 'vue';
 import AccountGroupsList from './account-groups-list.vue';
 import AccountsList from './accounts-list.vue';
 import GroupTotal from './group-total.vue';
-import { collectGroupAccounts } from './helpers/account-totals';
+import { collectGroupAccounts } from '@/common/utils/account-group-totals';
 import { useActiveAccountGroups } from './helpers/use-active-account-groups';
 
 const props = defineProps<{

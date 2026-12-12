@@ -9,10 +9,10 @@ import { storeToRefs } from 'pinia';
 import { type MaybeRefOrGetter, computed, nextTick, ref, toValue, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { buildFormattedCategoriesMap } from '../helpers';
 import { FORM_TYPES } from '../types';
 import { formToTemplate } from '../utils/form-to-template';
 import { type TemplateFormSources, isPinnableTemplateAccount } from '../utils/template-to-form';
+import { buildFormattedCategoriesMap } from '../utils/transaction-form-categories';
 import { type AppliedTemplateSession, useAppliedTemplate } from './use-applied-template';
 
 export type TemplateFormMode = 'new' | 'edit' | 'save-current' | 'update';

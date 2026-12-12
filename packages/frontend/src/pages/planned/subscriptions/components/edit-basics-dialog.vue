@@ -1,11 +1,5 @@
 <script setup lang="ts">
 import type { SubscriptionDetail, updateSubscription } from '@/api/subscriptions';
-import {
-  type LogoSelection,
-  logoSelectionKey,
-  toLogoPayload,
-  toLogoSelection,
-} from '@/components/common/logo-selection';
 import LogoSquareField from '@/components/common/logo-square-field.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
@@ -20,12 +14,13 @@ import { useInvalidateSubscriptionQueries, useResetSubscriptionLogo } from '@/co
 import { useFormValidation } from '@/composable/form-validator';
 import { useFormatCurrency } from '@/composable/formatters';
 import { SUBSCRIPTION_TYPES, TRANSACTION_TYPES } from '@bt/shared/types';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import { ArrowDownIcon, ArrowUpIcon, CreditCardIcon, ReceiptIcon, RepeatIcon } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { buildSubscriptionFormRules, formatInstallmentTotal } from '../subscription-form-rules';
+import { useSubscriptionBasicsDraft } from '../use-subscription-basics-draft';
 import { useSubscriptionEditorMutation } from '../use-subscription-editor-mutation';
 
 const props = defineProps<{ subscription: SubscriptionDetail }>();
@@ -38,60 +33,8 @@ const { formatAmountByCurrencyCode } = useFormatCurrency();
 const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
 const resetLogoMutation = useResetSubscriptionLogo();
 
-interface BasicsForm {
-  name: string;
-  type: SUBSCRIPTION_TYPES;
-  expectedAmount: number | null;
-  expectedCurrencyCode: string;
-  dueDate: Date | null;
-  maxOccurrences: number | null;
-  logo: LogoSelection | null;
-}
-
-const toSelection = () =>
-  toLogoSelection({
-    logoDomain: props.subscription.logoDomain,
-    logoInitials: props.subscription.logoInitials,
-    logoColor: props.subscription.logoColor,
-  });
-
-/**
- * Logo snapshot taken when the dialog opens. The payload carries logo keys only
- * when the pick differs from it, so an untouched picker leaves the auto-resolver
- * in charge instead of stamping a manual override.
- */
-const initialLogo = ref<LogoSelection | null>(toSelection());
-
-const buildFormState = (): BasicsForm => ({
-  name: props.subscription.name,
-  type: props.subscription.type,
-  expectedAmount: props.subscription.expectedAmount ?? null,
-  expectedCurrencyCode: props.subscription.expectedCurrencyCode ?? 'IDR',
-  // parseISO keeps a date-only string on the same calendar day in every timezone;
-  // new Date() would parse it as UTC and shift a day west of UTC, and the backend
-  // treats a shifted dueDate as a real reschedule.
-  dueDate: props.subscription.dueDate ? parseISO(props.subscription.dueDate) : null,
-  maxOccurrences: props.subscription.maxOccurrences ?? null,
-  logo: toSelection(),
-});
-
-const form = ref<BasicsForm>(buildFormState());
-const formError = ref<string | null>(null);
-
-watch(open, (isOpen) => {
-  if (!isOpen) return;
-  initialLogo.value = toSelection();
-  form.value = buildFormState();
-  formError.value = null;
-});
-
-const isInstallment = computed(() => form.value.type === SUBSCRIPTION_TYPES.installment);
-
-/** The API demands a full schedule alongside a switch to installment, so the two
- *  fields are surfaced inline whenever the stored subscription lacks either. */
-const needsInstallmentSchedule = computed(
-  () => isInstallment.value && (!props.subscription.dueDate || props.subscription.maxOccurrences == null),
-);
+const { form, formError, isInstallment, needsInstallmentSchedule, hasChanges, resolveLogoIntent } =
+  useSubscriptionBasicsDraft({ open, source: () => props.subscription });
 
 const typeOptions = computed(() => [
   {
@@ -148,12 +91,7 @@ const { mutate, isPending } = useSubscriptionEditorMutation({
 });
 
 const canSave = computed(() => {
-  return (
-    isFormValidQuiet() &&
-    !isPending.value &&
-    !resetLogoMutation.isPending.value &&
-    JSON.stringify(form.value) !== JSON.stringify(buildFormState())
-  );
+  return isFormValidQuiet() && !isPending.value && !resetLogoMutation.isPending.value && hasChanges.value;
 });
 
 const toIsoDate = ({ date }: { date: Date }) => format(date, 'yyyy-MM-dd');
@@ -162,13 +100,7 @@ const handleSubmit = () => {
   if (!canSave.value || !isFormValid()) return;
   formError.value = null;
 
-  const logoChanged =
-    logoSelectionKey({ selection: form.value.logo }) !== logoSelectionKey({ selection: initialLogo.value });
-  // Clearing an existing logo means "back to automatic", which only the reset
-  // endpoint expresses: null logo keys on an update stamp a manual override and
-  // pin the logo off forever. It runs first so a failure aborts the save.
-  const isLogoReset = logoChanged && !form.value.logo;
-
+  const logoIntent = resolveLogoIntent();
   const storedDueDate = props.subscription.dueDate;
 
   mutate(
@@ -185,9 +117,9 @@ const handleSubmit = () => {
             maxOccurrences: form.value.maxOccurrences ?? props.subscription.maxOccurrences,
           }
         : {}),
-      ...(logoChanged && !isLogoReset ? toLogoPayload({ selection: form.value.logo }) : {}),
+      ...(logoIntent.type === 'replace' ? logoIntent.payload : {}),
     } as Parameters<typeof updateSubscription>[0]['payload'],
-    isLogoReset
+    logoIntent.type === 'reset'
       ? async (id) => {
           try {
             await resetLogoMutation.mutateAsync({ id });

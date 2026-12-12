@@ -10,7 +10,13 @@ import { computed, ref } from 'vue';
 
 import { useGoalActions } from '../composables/use-goal-actions';
 import { useGoalText } from '../composables/use-goal-text';
-import { type GoalPeriodUnit, goalPeekStats, goalStatusDisplay, goalSubtitle, goalTitle } from '../helpers';
+import {
+  type GoalPeriodUnit,
+  goalPeekStats,
+  goalStatusDisplay,
+  goalSubtitle,
+  goalTitle,
+} from '../helpers/goal-presentation';
 
 const props = defineProps<{
   planId: string;

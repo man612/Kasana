@@ -53,6 +53,8 @@ export function buildBalanceTrendSeries({
     .filter(({ date, value }) => Number.isFinite(date) && Number.isFinite(value));
 }
 export type ChartPoint = ReturnType<typeof buildBalanceTrendSeries>[number];
+
+export const nearestBalanceTrendPointIndex = d3.bisector<ChartPoint, number>(({ date }) => date).center;
 export function buildMiniTrend(points: ChartPoint[]) {
   if (!points.length) return null;
   const first = points[0]!;

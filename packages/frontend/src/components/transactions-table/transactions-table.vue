@@ -7,137 +7,21 @@
       :clear-selection="clearSelection"
       :is-bulk-loading="isBulkLoading"
     >
-      <LayoutCollapse :open="checkboxesVisible" class="shrink-0">
-        <!-- `min-h-12` keeps the unselected and selected states the same height, so selecting
-             a row does not shift the table. -->
-        <div class="@container/bulk-toolbar flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2">
-          <SelectionTotals
-            v-if="selectedCount > 0 || matching"
-            :totals="selectedCount > 0 ? selectedTotals : matching!.summary"
-            :selected-count="selectedCount > 0 ? selectedCount : matching!.summary.count"
-            :matching="selectedCount === 0"
-          />
-          <span v-else class="text-muted-foreground text-sm">
-            {{ $t('transactions.table.hint') }}
-          </span>
-
-          <!-- Narrow layout: collapse the action buttons to icon-only so they fit
-               one row alongside "N selected" + Cancel. The Cancel control is always
-               an icon button (X) – the ghost text version reads as a stray label
-               rather than a button. -->
-          <Transition
-            enter-active-class="transition-[opacity,transform,max-height] duration-200 ease-out motion-reduce:transition-none"
-            enter-from-class="max-h-0 -translate-y-1 opacity-0"
-            enter-to-class="max-h-24 translate-y-0 opacity-100"
-            leave-active-class="transition-[opacity,transform,max-height] duration-150 ease-in motion-reduce:transition-none"
-            leave-from-class="max-h-24 translate-y-0 opacity-100"
-            leave-to-class="max-h-0 -translate-y-1 opacity-0"
-          >
-            <div v-if="selectedCount > 0" class="flex flex-wrap items-center gap-2">
-              <DesktopOnlyTooltip :content="$t('transactions.bulkEdit.editButton')" :disabled="!isMobileMode">
-                <Button
-                  variant="outline"
-                  :size="isMobileMode ? 'icon-sm' : 'sm'"
-                  :disabled="isBulkLoading"
-                  :aria-label="isMobileMode ? $t('transactions.bulkEdit.editButton') : undefined"
-                  @click="isBulkEditDialogOpen = true"
-                >
-                  <PencilIcon class="size-4" />
-                  <template v-if="!isMobileMode">
-                    {{ $t('transactions.bulkEdit.editButton') }}
-                  </template>
-                </Button>
-              </DesktopOnlyTooltip>
-
-              <DropdownMenu>
-                <!-- Tooltip wraps the trigger (not nested inside) – reka-ui's as-child
-                   can't merge a click handler through the tooltip's fragment root. -->
-                <DesktopOnlyTooltip
-                  :content="$t('transactions.transactionGroups.bulkActions.groupButton')"
-                  :disabled="!isMobileMode"
-                >
-                  <span class="inline-flex">
-                    <DropdownMenuTrigger as-child>
-                      <Button
-                        variant="outline"
-                        :size="isMobileMode ? 'icon-sm' : 'sm'"
-                        :disabled="isBulkLoading || isGroupingBlocked"
-                        :aria-label="
-                          isMobileMode ? $t('transactions.transactionGroups.bulkActions.groupButton') : undefined
-                        "
-                      >
-                        <GroupIcon class="size-4" />
-                        <template v-if="!isMobileMode">
-                          {{ $t('transactions.transactionGroups.bulkActions.groupButton') }}
-                        </template>
-                      </Button>
-                    </DropdownMenuTrigger>
-                  </span>
-                </DesktopOnlyTooltip>
-                <DropdownMenuContent align="end" class="min-w-48">
-                  <DropdownMenuItem :disabled="selectedCount < 2" @select="isCreateGroupDialogOpen = true">
-                    <PlusIcon class="mr-2 size-4" />
-                    {{ $t('transactions.transactionGroups.bulkActions.createNewGroup') }}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem @select="isAddToGroupDialogOpen = true">
-                    <ListPlusIcon class="mr-2 size-4" />
-                    {{ $t('transactions.transactionGroups.bulkActions.addToExistingGroup') }}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              <!-- Disabled-by-external-selection: ResponsiveTooltip so touch users can
-                 tap the disabled button and read the reason as a popover (a regular
-                 hover-only tooltip would never surface on mobile). -->
-              <ResponsiveTooltip
-                v-if="hasExternalSelected"
-                content-class-name="max-w-75"
-                :content="$t('transactions.bulkDelete.externalTooltip')"
-              >
-                <span class="inline-flex">
-                  <Button
-                    variant="soft-destructive"
-                    :size="isMobileMode ? 'icon-sm' : 'sm'"
-                    disabled
-                    :aria-label="isMobileMode ? $t('transactions.bulkDelete.button') : undefined"
-                  >
-                    <Trash2Icon class="size-4" />
-                    <template v-if="!isMobileMode">
-                      {{ $t('transactions.bulkDelete.button') }}
-                    </template>
-                  </Button>
-                </span>
-              </ResponsiveTooltip>
-              <DesktopOnlyTooltip v-else :content="$t('transactions.bulkDelete.button')" :disabled="!isMobileMode">
-                <Button
-                  variant="soft-destructive"
-                  :size="isMobileMode ? 'icon-sm' : 'sm'"
-                  :disabled="isBulkLoading"
-                  :aria-label="isMobileMode ? $t('transactions.bulkDelete.button') : undefined"
-                  @click="isBulkDeleteDialogOpen = true"
-                >
-                  <Trash2Icon class="size-4" />
-                  <template v-if="!isMobileMode">
-                    {{ $t('transactions.bulkDelete.button') }}
-                  </template>
-                </Button>
-              </DesktopOnlyTooltip>
-
-              <DesktopOnlyTooltip :content="$t('transactions.bulkEdit.cancelSelection')">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  :disabled="isBulkLoading"
-                  :aria-label="$t('transactions.bulkEdit.cancelSelection')"
-                  @click="clearSelection"
-                >
-                  <XIcon class="size-4" />
-                </Button>
-              </DesktopOnlyTooltip>
-            </div>
-          </Transition>
-        </div>
-      </LayoutCollapse>
+      <TransactionTableBulkToolbar
+        :checkboxes-visible="checkboxesVisible"
+        :is-mobile-mode="isMobileMode"
+        :selected-count="selectedCount"
+        :selected-totals="selectedTotals"
+        :matching-summary="matching?.summary"
+        :is-bulk-loading="isBulkLoading"
+        :is-grouping-blocked="isGroupingBlocked"
+        :has-external-selected="hasExternalSelected"
+        @request-edit="isBulkEditDialogOpen = true"
+        @request-create-group="isCreateGroupDialogOpen = true"
+        @request-add-to-group="isAddToGroupDialogOpen = true"
+        @request-delete="isBulkDeleteDialogOpen = true"
+        @clear-selection="clearSelection"
+      />
     </slot>
 
     <!-- Empty state -->
@@ -183,69 +67,22 @@
         :style="{ width: `${tableWidthPx}px`, '--selection-width': `${selectionWidthPx}px` }"
         :data-always-show-locked-cells="alwaysShowLockedCells || undefined"
       >
-        <thead class="sticky top-0 z-2">
-          <tr class="text-muted-foreground divide-x text-xs font-medium tracking-wider uppercase">
-            <th
-              class="bg-muted sticky left-0 z-1 w-(--selection-width) overflow-hidden border-b motion-safe:transition-[width] motion-safe:duration-(--kasana-motion-normal) motion-safe:ease-(--kasana-motion-ease)"
-              :aria-hidden="!checkboxesVisible"
-            >
-              <label
-                class="flex h-full w-8 items-center justify-center motion-safe:transition-opacity"
-                :class="!checkboxesVisible && 'opacity-0'"
-                :inert="!checkboxesVisible"
-              >
-                <Checkbox
-                  :aria-label="$t('transactions.bulkEdit.selectAll')"
-                  :model-value="selectAllState"
-                  @update:model-value="checkboxesVisible && handleSelectAllToggle($event)"
-                />
-              </label>
-            </th>
-            <th
-              v-for="(column, index) in renderedColumns"
-              :key="column.id"
-              :class="[
-                'bg-muted relative overflow-hidden border-b px-3 py-2 whitespace-nowrap',
-                !resizing &&
-                  'motion-safe:transition-[width] motion-safe:duration-(--kasana-motion-normal) motion-safe:ease-(--kasana-motion-ease)',
-                column.align === 'right' ? 'text-right' : 'text-left',
-              ]"
-              :style="{ width: `${columnLayout.widths[index]}px` }"
-            >
-              <component
-                :is="column.sortField ? 'button' : 'span'"
-                :class="[
-                  'inline-flex max-w-full items-center gap-1',
-                  column.sortField && 'hover:text-foreground cursor-pointer transition-colors',
-                  column.align === 'right' && 'justify-end',
-                ]"
-                v-on="column.sortField ? { click: () => onHeaderClick(column) } : {}"
-              >
-                <span class="truncate">{{ $t(column.labelKey) }}</span>
-                <template v-if="column.sortField && sorting.sortBy === column.sortField">
-                  <ArrowUpIcon v-if="sorting.order === SORT_DIRECTIONS.asc" class="size-3 shrink-0" />
-                  <ArrowDownIcon v-else class="size-3 shrink-0" />
-                </template>
-              </component>
-              <!-- Drag to resize, double-click to return the column to its flexible default width. -->
-              <div
-                aria-hidden="true"
-                :class="
-                  cn(
-                    'hover:bg-primary/50 absolute inset-y-0 right-0 w-1.5 cursor-col-resize touch-none',
-                    resizing?.id === column.id && 'bg-primary/50',
-                  )
-                "
-                @pointerdown.left.prevent="startResize({ event: $event, id: column.id })"
-                @pointermove="moveResize"
-                @pointerup="endResize"
-                @lostpointercapture="resizing = null"
-                @dblclick="emit('resize-column', { id: column.id, widthPx: null })"
-              />
-            </th>
-            <th class="bg-muted border-b sm:sticky sm:right-0 sm:z-1" :style="{ width: `${detailsColumnWidthPx}px` }" />
-          </tr>
-        </thead>
+        <TransactionTableHeader
+          :columns="renderedColumns"
+          :column-widths="columnLayout.widths"
+          :details-column-width-px="detailsColumnWidthPx"
+          :resizing-id="resizing?.id"
+          :checkboxes-visible="checkboxesVisible"
+          :select-all-state="selectAllState"
+          :sorting="sorting"
+          @select-all="checkboxesVisible && handleSelectAllToggle($event)"
+          @sort-column="onHeaderClick"
+          @resize-start="startResize"
+          @resize-move="moveResize"
+          @resize-end="endResize"
+          @resize-cancel="resizing = null"
+          @resize-reset="emit('resize-column', { id: $event, widthPx: null })"
+        />
 
         <tbody>
           <tr v-if="paddingTop > 0" aria-hidden="true">
@@ -339,20 +176,9 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/common/dropdown-menu';
-import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
-import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import { Button } from '@/components/lib/ui/button';
-import { Checkbox } from '@/components/lib/ui/checkbox';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import BulkActionDialogs from '@/components/transactions-list/bulk-action-dialogs.vue';
-import SelectionTotals from '@/components/transactions-list/selection-totals.vue';
 import PlannedRowsToggle from '@/components/transactions-list/planned-rows-toggle.vue';
 import TransactionDetailsModal from '@/components/transactions-list/transaction-details-modal.vue';
 import { PLANNED_HEADER, useCollapsedPlanned } from '@/components/transactions-list/use-collapsed-planned';
@@ -360,40 +186,23 @@ import { useManageTransactionDialog } from '@/components/transactions-list/use-m
 import { useTransactionsDisplay } from '@/components/transactions-list/use-transactions-display';
 import { usePayeeLookup } from '@/composable/data-queries/payees';
 import { type MatchingTransactions, useBulkTransactionActions } from '@/composable/use-bulk-transaction-actions';
-import { cn } from '@/lib/utils';
-import {
-  SORT_DIRECTIONS,
-  TRANSACTION_SORT_FIELD,
-  TransactionModel,
-  type UpdateTransactionBody,
-} from '@bt/shared/types';
+import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, TransactionModel } from '@bt/shared/types';
 import { useVirtualizer } from '@tanstack/vue-virtual';
-import { useElementSize, useEventListener } from '@vueuse/core';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  GroupIcon,
-  ListPlusIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchXIcon,
-  Trash2Icon,
-  XIcon,
-} from '@lucide/vue';
-import type { ReferenceElement } from 'reka-ui';
-import { type ComputedRef, computed, defineAsyncComponent, nextTick, ref, watch, watchEffect } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { useElementSize } from '@vueuse/core';
+import { SearchXIcon } from '@lucide/vue';
+import { type ComputedRef, computed, defineAsyncComponent, ref, watch, watchEffect } from 'vue';
 
-import { type ColumnDefinition, TABLE_COLUMN, type TableSorting, clampColumnWidth, fitColumnWidths } from './columns';
+import type { ColumnDefinition, TABLE_COLUMN, TableSorting } from './columns';
 import InlineCellEditor from './inline-cell-editor.vue';
-import type { ClaimedCellMode, InlineEditableColumn } from './inline-cell-mode';
 import TableLoaderRow from './table-loader-row.vue';
 import TransactionTableRow from './transaction-table-row.vue';
-import { inlineCellKey, useInlineTransactionEdit } from './use-inline-transaction-edit';
+import TransactionTableBulkToolbar from './transaction-table-bulk-toolbar.vue';
+import TransactionTableHeader from './transaction-table-header.vue';
+import { inlineCellKey } from './use-inline-transaction-edit';
+import { useTransactionTableColumnLayout } from './use-transaction-table-column-layout';
+import { useTransactionTableInlineEditor } from './use-transaction-table-inline-editor';
 
 const ROW_HEIGHT_PX = 40;
-const CHECKBOX_COLUMN_WIDTH_PX = 32;
-const DETAILS_COLUMN_WIDTH_PX = 40;
 
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
@@ -543,144 +352,30 @@ const paddingBottom = computed(() =>
   virtualRows.value.length > 0 ? totalSize.value - virtualRows.value[virtualRows.value.length - 1]!.end : 0,
 );
 
-// Column resizing: the dragged width lives here until pointerup, then goes to the parent to persist.
-const resizing = ref<{ id: TABLE_COLUMN; startX: number; startWidthPx: number; widthPx: number } | null>(null);
-
-const AMOUNT_COLUMNS = new Set([TABLE_COLUMN.amount, TABLE_COLUMN.refAmount, TABLE_COLUMN.originalAmount]);
-const renderedColumns = computed(() =>
-  props.visibleColumns.map((column) => {
-    const effective =
-      resizing.value?.id === column.id ? { ...column, widthPx: resizing.value.widthPx, isResized: true } : column;
-    // Readability wins over squeezing more columns into 320px: scroll the
-    // table itself, including on 200%-text mobile devices.
-    return props.isMobileMode && AMOUNT_COLUMNS.has(effective.id)
-      ? { ...effective, widthPx: Math.max(192, effective.widthPx) }
-      : effective;
-  }),
-);
-const selectionWidthPx = computed(() => (checkboxesVisible.value ? CHECKBOX_COLUMN_WIDTH_PX : 0));
-const columnLayout = computed(() =>
-  fitColumnWidths({
-    columns: renderedColumns.value,
-    availablePx: viewportWidth.value - selectionWidthPx.value - DETAILS_COLUMN_WIDTH_PX,
-  }),
-);
-const detailsColumnWidthPx = computed(() => DETAILS_COLUMN_WIDTH_PX + columnLayout.value.leftoverPx);
-const tableWidthPx = computed(
-  () => selectionWidthPx.value + detailsColumnWidthPx.value + columnLayout.value.widths.reduce((sum, w) => sum + w, 0),
-);
-
-const startResize = ({ event, id }: { event: PointerEvent; id: TABLE_COLUMN }) => {
-  const handle = event.currentTarget as HTMLElement;
-  handle.setPointerCapture(event.pointerId);
-  const startWidthPx = Math.round(handle.parentElement!.getBoundingClientRect().width);
-  resizing.value = { id, startX: event.clientX, startWidthPx, widthPx: startWidthPx };
-};
-
-const moveResize = (event: PointerEvent) => {
-  if (!resizing.value) return;
-  const { startWidthPx, startX } = resizing.value;
-  resizing.value.widthPx = clampColumnWidth({ widthPx: startWidthPx + event.clientX - startX });
-};
-
-const endResize = () => {
-  if (!resizing.value) return;
-  const { id, widthPx, startWidthPx } = resizing.value;
-  if (widthPx !== startWidthPx) emit('resize-column', { id, widthPx });
-  resizing.value = null;
-};
-
-// One editor for the whole table, anchored by lookup: saves change updatedAt, which remounts the row's cells.
-const { t } = useI18n();
-const { cellStates, save } = useInlineTransactionEdit();
-
-const editTarget = ref<{
-  tx: TransactionModel;
-  oppositeTx: TransactionModel | undefined;
-  column: InlineEditableColumn;
-  label: string;
-  mode: ClaimedCellMode;
-  anchor: ReferenceElement;
-} | null>(null);
-
-const findCell = ({ key }: { key: string }) => document.querySelector<HTMLElement>(`[data-inline-cell="${key}"]`);
-
-const cellAnchor = ({ key }: { key: string }): ReferenceElement => {
-  let lastRect = new DOMRect();
-  return {
-    getBoundingClientRect: () => {
-      lastRect = findCell({ key })?.getBoundingClientRect() ?? lastRect;
-      return lastRect;
-    },
-  };
-};
-
-// preventScroll: scrolling the table closes the editor.
-const refocusCell = ({ key }: { key: string }) =>
-  nextTick(() => {
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    findCell({ key })?.focus({ preventScroll: true });
-  });
-
-const closeCellEditor = () => {
-  if (!editTarget.value) return;
-  const { tx, column } = editTarget.value;
-  editTarget.value = null;
-  refocusCell({ key: inlineCellKey({ txId: tx.id, column }) });
-};
-
-const openCellEditor = ({
-  tx,
-  oppositeTx,
-  column,
-  mode,
-}: {
-  tx: TransactionModel;
-  oppositeTx: TransactionModel | undefined;
-  column: InlineEditableColumn;
-  mode: ClaimedCellMode;
-}) => {
-  if (editTarget.value?.tx.id === tx.id && editTarget.value.column === column) {
-    closeCellEditor();
-    return;
-  }
-  const labelKey = props.visibleColumns.find((item) => item.id === column)?.labelKey;
-  editTarget.value = {
-    tx,
-    oppositeTx,
-    column,
-    label: labelKey ? t(labelKey) : '',
-    mode,
-    anchor: cellAnchor({ key: inlineCellKey({ txId: tx.id, column }) }),
-  };
-};
-
-const saveCellEdit = async (body: UpdateTransactionBody) => {
-  if (!editTarget.value) return;
-  const { tx, column, label } = editTarget.value;
-  const key = inlineCellKey({ txId: tx.id, column });
-  closeCellEditor();
-  const currentTx = displayTransactions.value.find((item) => item.id === tx.id) ?? tx;
-  await save({ tx: currentTx, column, columnLabel: label, body });
-  // The refetch remounts the row, which drops focus.
-  refocusCell({ key });
-};
-
-const openDetailsFromEditor = () => {
-  if (!editTarget.value) return;
-  const { tx, oppositeTx } = editTarget.value;
-  editTarget.value = null;
-  handleRecordClick([tx, oppositeTx]);
-};
-
-// Discards the open edit once the table scrolls: the popover isn't pinned to a row that may virtualize away.
-useEventListener(getScrollElement, 'scroll', () => (editTarget.value = null), { passive: true });
-
-watch(displayTransactions, (list) => {
-  const editedId = editTarget.value?.tx.id;
-  if (editedId && !list.some((item) => item.id === editedId)) editTarget.value = null;
+const {
+  resizing,
+  renderedColumns,
+  selectionWidthPx,
+  columnLayout,
+  detailsColumnWidthPx,
+  tableWidthPx,
+  startResize,
+  moveResize,
+  endResize,
+} = useTransactionTableColumnLayout({
+  props,
+  viewportWidth,
+  checkboxesVisible,
+  resizeColumn: (change) => emit('resize-column', change),
 });
+
+const { cellStates, editTarget, closeCellEditor, openCellEditor, saveCellEdit, openDetailsFromEditor } =
+  useTransactionTableInlineEditor({
+    getVisibleColumns: () => props.visibleColumns,
+    displayTransactions,
+    getScrollElement,
+    handleRecordClick,
+  });
 
 const rowKey = (index: number) => {
   const row = rows.value[index];

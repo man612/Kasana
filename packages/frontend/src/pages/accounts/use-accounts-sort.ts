@@ -1,7 +1,7 @@
 import type { BankConnection } from '@/api/bank-data-providers';
 import type { VehicleModel } from '@/api/vehicles';
 import type { AccountGroups } from '@/common/types/models';
-import { sumAccountsBaseBalance } from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { sumAccountsBaseBalance } from '@/common/utils/account-group-totals';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { useCurrenciesStore } from '@/stores/currencies';
 import type { AccountModel } from '@bt/shared/types';

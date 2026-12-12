@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PrecisionNumber from '@/components/common/precision-number.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
@@ -7,19 +6,16 @@ import { isBeiStock } from '@/common/utils/investment-units';
 import InvestmentTransactionForm from '@/components/forms/investment-transaction-form.vue';
 import { Button } from '@/components/lib/ui/button';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable/formatters';
 import { toLocalNumber } from '@/js/helpers/formatters';
-import { getGainColorClass } from '@/composable/gain-color';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { useCurrenciesStore } from '@/stores/currencies';
-import { ASSET_CLASS, type HoldingModel } from '@bt/shared/types/investments';
+import type { HoldingModel } from '@bt/shared/types/investments';
 import {
   AlertCircleIcon,
   ArchiveIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  ClockAlertIcon,
   PackageOpenIcon,
   PlusIcon,
   SearchXIcon,
@@ -27,22 +23,12 @@ import {
 import { storeToRefs } from 'pinia';
 import { ref, useId, useTemplateRef } from 'vue';
 
-import { revealInScrollViewport } from '@/composable/reveal-in-scroll-viewport';
-import SecurityLogo from '@/components/common/security-logo.vue';
-
-import HoldingDeleteButton from './holding-delete-button.vue';
+import HoldingPositionRow from './holding-position-row.vue';
 import HoldingSortHeader from './holding-sort-header.vue';
-import HoldingTransactionsSection from './holding-transactions-section.vue';
 import { useHoldingRowExpansion } from './composables/use-holding-row-expansion';
 import { useHoldingTableActions } from './composables/use-holding-table-actions';
 import { useHoldingTableRows } from './composables/use-holding-table-rows';
-import { type HoldingSortKey, getAverageCost, getPrice, getTotalCost, isPriceStale } from './utils/holding-display';
-
-// Crypto trades in much smaller units than typical stock fractional shares, so
-// it needs more visible precision before falling back to a hover-reveal.
-const QUANTITY_DECIMALS = { crypto: 4, default: 2 } as const;
-const decimalsForAssetClass = (assetClass: ASSET_CLASS | undefined) =>
-  assetClass === ASSET_CLASS.crypto ? QUANTITY_DECIMALS.crypto : QUANTITY_DECIMALS.default;
+import type { HoldingSortKey } from './utils/holding-display';
 
 const props = defineProps<{
   holdings: HoldingModel[];
@@ -74,34 +60,6 @@ const { sortKey, sortDir, toggleSort, closedExpanded, displayRows } = useHolding
 // The selected direction describes the existing sort within each group (or the filtered list).
 const sortDirectionFor = (key: HoldingSortKey) => (sortKey.value === key ? sortDir.value : undefined);
 
-const getUnrealizedGain = (holding: HoldingModel) => {
-  return {
-    value: Number(holding.unrealizedGainValue || 0),
-    percent: Number(holding.unrealizedGainPercent || 0),
-  };
-};
-
-const getRealizedGain = (holding: HoldingModel) => {
-  return {
-    value: Number(holding.realizedGainValue || 0),
-    percent: Number(holding.realizedGainPercent || 0),
-  };
-};
-
-// Money columns render display-currency values when present; Price and AC/Share stay native.
-const formatMoneyCell = ({
-  holding,
-  native,
-  display,
-}: {
-  holding: HoldingModel;
-  native: number;
-  display: string | undefined;
-}) =>
-  holding.displayCurrencyCode && display !== undefined
-    ? formatCurrency(Number(display), holding.displayCurrencyCode)
-    : formatCurrency(native, holding.currencyCode);
-
 const { isExpanded, toggleExpand, collapseIfMatches } = useHoldingRowExpansion();
 
 const {
@@ -120,11 +78,6 @@ const {
 const cellStyles = 'py-0.5';
 const theadCellStyles = 'py-2';
 const theadBgStyles = 'bg-muted';
-// Chevron + Symbol cells pin to the left during horizontal scroll. They need
-// an opaque bg (scrolled columns would show through), so the row's transparent
-// bg-muted/30 hover is pre-blended with the card bg via color-mix.
-const stickyBodyCellStyles =
-  'sticky z-1 bg-card transition-colors group-hover:bg-[color-mix(in_oklab,var(--muted)_30%,var(--card))]';
 // Single-line header labels: the cap keeps long (localized) labels from
 // wrapping or blowing up column widths; overflow turns into an ellipsis.
 const theadLabelStyles = 'block max-w-32 truncate';
@@ -135,10 +88,6 @@ const toggleHoldingPanel = (securityId: string) => {
   toggleExpand(securityId);
 };
 const holdingPanelId = (securityId: string) => `${formId}-holding-${securityId}`;
-const revealHoldingPanel = (panel: Element) => {
-  const viewport = panel.closest<HTMLElement>('.lajur-detail-scroll-viewport');
-  if (viewport) revealInScrollViewport({ target: panel, viewport });
-};
 const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>>('action-form');
 </script>
 
@@ -312,211 +261,20 @@ const actionForm = useTemplateRef<InstanceType<typeof InvestmentTransactionForm>
                   </div>
                 </td>
               </tr>
-              <template v-else>
-                <tr class="hover:bg-muted/30 group text-sm transition-colors">
-                  <td :class="[cellStyles, stickyBodyCellStyles, 'left-0 py-1 pr-1 font-semibold @3xl:pr-3']">
-                    <div class="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        class="size-8 shrink-0"
-                        :aria-label="row.holding.security?.symbol ?? $t('portfolioDetail.holdings.title')"
-                        :aria-expanded="isExpanded(row.holding.securityId)"
-                        :aria-controls="
-                          isExpanded(row.holding.securityId) ? holdingPanelId(row.holding.securityId) : undefined
-                        "
-                        @click="toggleHoldingPanel(row.holding.securityId)"
-                      >
-                        <ChevronRightIcon
-                          class="size-4 motion-safe:transition-transform"
-                          :class="isExpanded(row.holding.securityId) && 'rotate-90'"
-                        />
-                      </Button>
-                      <SecurityLogo v-if="row.holding.security" :security="row.holding.security" />
-                      <span class="min-w-0">
-                        <span class="block">{{ row.holding.security?.symbol }}</span>
-                        <span class="text-muted-foreground block max-w-28 truncate text-xs font-normal @3xl:hidden">
-                          {{ row.holding.security?.name }}
-                        </span>
-                      </span>
-                    </div>
-                  </td>
-                  <td :class="[cellStyles, 'text-muted-foreground hidden max-w-50 truncate px-3 @3xl:table-cell']">
-                    {{ row.holding.security?.name }}
-                  </td>
-                  <td :class="[cellStyles, 'hidden px-3 text-right tabular-nums @3xl:table-cell']">
-                    <PrecisionNumber
-                      :value="row.holding.quantity"
-                      :max-decimals="decimalsForAssetClass(row.holding.security?.assetClass)"
-                    />
-                  </td>
-                  <td :class="[cellStyles, 'hidden px-3 text-right tabular-nums @3xl:table-cell']">
-                    {{ row.holding.priceDate ? formatCurrency(getPrice(row.holding), row.holding.currencyCode) : '—' }}
-                    <DesktopOnlyTooltip
-                      v-if="isPriceStale({ holding: row.holding })"
-                      content-class-name="max-w-60"
-                      :content="$t('portfolioDetail.holdingsTable.stalePrice')"
-                    >
-                      <div class="text-warning-text flex items-center justify-end gap-1 text-xs">
-                        <ClockAlertIcon class="size-3" />
-                        {{ formatDate(row.holding.priceDate!, 'd MMM yyyy') }}
-                      </div>
-                    </DesktopOnlyTooltip>
-                    <span v-else-if="row.holding.priceDate" class="text-muted-foreground block text-xs">
-                      {{ formatDate(row.holding.priceDate, 'd MMM yyyy') }}
-                    </span>
-                    <span v-else class="text-muted-foreground block text-xs">
-                      {{ $t('portfolioDetail.holdingsTable.noMarketPrice') }}
-                    </span>
-                  </td>
-                  <td
-                    :class="[cellStyles, 'text-muted-foreground hidden px-3 text-right tabular-nums @3xl:table-cell']"
-                  >
-                    {{ formatCurrency(getAverageCost(row.holding), row.holding.currencyCode) }}
-                  </td>
-                  <td :class="[cellStyles, 'hidden px-3 text-right tabular-nums @3xl:table-cell']">
-                    {{
-                      formatMoneyCell({
-                        holding: row.holding,
-                        native: getTotalCost(row.holding),
-                        display: row.holding.displayCostBasis,
-                      })
-                    }}
-                  </td>
-                  <td :class="[cellStyles, 'px-1 text-right text-xs font-medium tabular-nums @3xl:px-3 @3xl:text-sm']">
-                    <span class="text-muted-foreground block text-[0.625rem] @3xl:hidden">
-                      {{ $t('portfolioDetail.holdingsTable.headers.marketValue') }}
-                    </span>
-                    {{
-                      row.holding.priceDate
-                        ? formatMoneyCell({
-                            holding: row.holding,
-                            native: Number(row.holding.marketValue || 0),
-                            display: row.holding.displayMarketValue,
-                          })
-                        : '—'
-                    }}
-                  </td>
-                  <td :class="[cellStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                    <div
-                      v-if="row.holding.priceDate"
-                      :class="getGainColorClass({ gainValue: getUnrealizedGain(row.holding).value })"
-                      class="tabular-nums"
-                    >
-                      <div class="font-semibold">
-                        {{
-                          formatMoneyCell({
-                            holding: row.holding,
-                            native: getUnrealizedGain(row.holding).value,
-                            display: row.holding.displayUnrealizedGainValue,
-                          })
-                        }}
-                      </div>
-                      <div class="text-xs">{{ getUnrealizedGain(row.holding).percent.toFixed(2) }}%</div>
-                    </div>
-                    <span v-else class="text-muted-foreground">—</span>
-                  </td>
-                  <td :class="[cellStyles, 'hidden px-3 text-right @3xl:table-cell']">
-                    <div
-                      :class="getGainColorClass({ gainValue: getRealizedGain(row.holding).value })"
-                      class="tabular-nums"
-                    >
-                      <div class="font-semibold">
-                        {{
-                          formatMoneyCell({
-                            holding: row.holding,
-                            native: getRealizedGain(row.holding).value,
-                            display: row.holding.displayRealizedGainValue,
-                          })
-                        }}
-                      </div>
-                      <div class="text-xs">{{ getRealizedGain(row.holding).percent.toFixed(2) }}%</div>
-                    </div>
-                  </td>
-                  <td :class="[cellStyles, 'py-1 pr-2 text-right']">
-                    <HoldingDeleteButton
-                      :label="$t('portfolioDetail.holdingsTable.deleteHolding.ariaLabel')"
-                      :dialog-open="deleteConfirmOpen"
-                      @activate="openDeleteConfirm(row.holding)"
-                    />
-                  </td>
-                </tr>
-                <!-- Expanded transactions section -->
-                <tr v-if="visitedHoldings.has(row.holding.securityId)" class="bg-muted/20">
-                  <td colspan="10" class="p-0">
-                    <Transition name="lajur-flow-row" appear @after-enter="revealHoldingPanel">
-                      <div
-                        v-if="isExpanded(row.holding.securityId)"
-                        :id="holdingPanelId(row.holding.securityId)"
-                        class="lajur-flow-row"
-                      >
-                        <div>
-                          <dl class="grid grid-cols-2 gap-2 px-3 py-2 text-xs @3xl:hidden">
-                            <div>
-                              <dt class="text-muted-foreground">
-                                {{ $t('portfolioDetail.holdingsTable.headers.shares') }}
-                              </dt>
-                              <dd>
-                                <PrecisionNumber
-                                  :value="row.holding.quantity"
-                                  :max-decimals="decimalsForAssetClass(row.holding.security?.assetClass)"
-                                />
-                              </dd>
-                            </div>
-                            <div>
-                              <dt class="text-muted-foreground">
-                                {{ $t('portfolioDetail.holdingsTable.headers.price') }}
-                              </dt>
-                              <dd>
-                                {{
-                                  row.holding.priceDate
-                                    ? formatCurrency(getPrice(row.holding), row.holding.currencyCode)
-                                    : '—'
-                                }}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt class="text-muted-foreground">
-                                {{ $t('portfolioDetail.holdingsTable.headers.totalCost') }}
-                              </dt>
-                              <dd>
-                                {{
-                                  formatMoneyCell({
-                                    holding: row.holding,
-                                    native: getTotalCost(row.holding),
-                                    display: row.holding.displayCostBasis,
-                                  })
-                                }}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt class="text-muted-foreground">
-                                {{ $t('portfolioDetail.holdingsTable.headers.unrealizedGain') }}
-                              </dt>
-                              <dd>
-                                {{
-                                  row.holding.priceDate
-                                    ? formatMoneyCell({
-                                        holding: row.holding,
-                                        native: getUnrealizedGain(row.holding).value,
-                                        display: row.holding.displayUnrealizedGainValue,
-                                      })
-                                    : '—'
-                                }}
-                              </dd>
-                            </div>
-                          </dl>
-                          <HoldingTransactionsSection
-                            :portfolio-id="portfolioId"
-                            :security-id="row.holding.securityId"
-                            @add-transaction="openTransactionModal(row.holding)"
-                          />
-                        </div>
-                      </div>
-                    </Transition>
-                  </td>
-                </tr>
-              </template>
+              <HoldingPositionRow
+                v-else
+                :holding="row.holding"
+                :portfolio-id="portfolioId"
+                :expanded="isExpanded(row.holding.securityId)"
+                :visited="visitedHoldings.has(row.holding.securityId)"
+                :panel-id="holdingPanelId(row.holding.securityId)"
+                :delete-confirm-open="deleteConfirmOpen"
+                :format-currency="formatCurrency"
+                :format-date="formatDate"
+                @toggle-panel="toggleHoldingPanel(row.holding.securityId)"
+                @request-delete="openDeleteConfirm(row.holding)"
+                @add-transaction="openTransactionModal(row.holding)"
+              />
             </template>
           </tbody>
         </table>

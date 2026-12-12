@@ -10,6 +10,7 @@ import {
   computeCreateForUnresolved,
   computeExactLinkEntries,
 } from '@/pages/import-export/utils/resolve-mapping';
+import { createResolveSourceReadout } from '@/pages/import-export/utils/resolve-source-readout';
 import { API_ERROR_CODES } from '@bt/shared/types';
 import { useQueryClient } from '@tanstack/vue-query';
 import { type ComputedRef, type Ref, computed, ref } from 'vue';
@@ -349,42 +350,28 @@ export function useResolveMapping<
     }
   }
 
-  /** Count of resolved rows for one entity (used by per-section "X / Y resolved" labels). */
-  function resolvedCountFor<E extends { action: string }>(
-    config: ResolveEntityConfig<E>,
-    sources: ComputedRef<ResolveSource[]>,
-  ): number {
-    let resolved = 0;
-    for (const source of sources.value) {
-      if (config.isResolved(config.mapping.value[source.name])) resolved += 1;
-    }
-    return resolved;
+  function sourceReadoutFor<E extends { action: string }>(config: ResolveEntityConfig<E>) {
+    return createResolveSourceReadout<E>({
+      getEntry: (name) => config.mapping.value[name],
+      isResolved: (entry) => config.isResolved(entry),
+    });
   }
 
-  const accountResolvedCount = computed(() => resolvedCountFor(accounts, accountSources));
-  const categoryResolvedCount = computed(() => resolvedCountFor(categories, categorySources));
-  const tagResolvedCount = computed(() => (tags ? resolvedCountFor(tags, tagSources) : 0));
+  const accountReadout = sourceReadoutFor(accounts);
+  const categoryReadout = sourceReadoutFor(categories);
+  const tagReadout = tags ? sourceReadoutFor(tags) : null;
+  const accountResolvedCount = computed(() => accountReadout.resolvedCount(accountSources.value));
+  const categoryResolvedCount = computed(() => categoryReadout.resolvedCount(categorySources.value));
+  const tagResolvedCount = computed(() => tagReadout?.resolvedCount(tagSources.value) ?? 0);
 
   /**
    * The resolve step is valid when every active entity has every one of its
    * source rows resolved. Inactive entities impose no constraint.
    */
   const isResolveStepValid = computed(() => {
-    if (
-      accounts.isActive() &&
-      !accountSources.value.every((s) => accounts.isResolved(accounts.mapping.value[s.name]))
-    ) {
-      return false;
-    }
-    if (
-      categories.isActive() &&
-      !categorySources.value.every((s) => categories.isResolved(categories.mapping.value[s.name]))
-    ) {
-      return false;
-    }
-    if (tags?.isActive() && !tagSources.value.every((s) => tags.isResolved(tags.mapping.value[s.name]))) {
-      return false;
-    }
+    if (accounts.isActive() && !accountReadout.allResolved(accountSources.value)) return false;
+    if (categories.isActive() && !categoryReadout.allResolved(categorySources.value)) return false;
+    if (tags?.isActive() && tagReadout && !tagReadout.allResolved(tagSources.value)) return false;
     return true;
   });
 

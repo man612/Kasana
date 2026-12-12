@@ -426,6 +426,61 @@ test.describe('Lajur. mobile dashboard and interaction regressions', () => {
     await expect(form).toBeVisible();
   });
 
+  test('returns desktop transaction date focus to each keyboard opener in order without writing', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // Advancing wall time preserves Vue's capture-to-target event ordering in nested dialogs.
+    await page.clock.install({ time: new Date('2026-11-23T05:11:00.000Z') });
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (
+        /^\/api\/v1\/(transactions|attachments)(\/|$)/.test(path) &&
+        /^(POST|PUT|PATCH|DELETE)$/.test(request.method())
+      ) {
+        writes.push(`${request.method()} ${path}`);
+      }
+    });
+
+    await page.goto('/dashboard');
+    const add = page.locator('.shadow-header').getByRole('button', { name: 'Transaksi Baru', exact: true });
+    await expect(add).toBeVisible();
+    await add.press('Enter');
+    const editor = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
+    const dateTrigger = editor.getByTestId('date-field-calendar-trigger');
+    await expect(dateTrigger).toBeVisible();
+    // The editor renders before account/category hydration enables its native button.
+    await expect(dateTrigger, 'the hydrated editor enables its transaction date button').toBeEnabled();
+    // The new transaction's display clock intentionally ticks; the date/minute stays unchanged.
+    const readDateMinute = async () => (await dateTrigger.innerText()).replace(/:\d{2} WIB$/, '');
+    const originalDateMinute = await readDateMinute();
+    await dateTrigger.focus();
+    await expect(dateTrigger, 'the native date button receives focus before plain Enter').toBeFocused();
+    await page.keyboard.press('Enter');
+    const dateDialog = page.getByTestId('transaction-date-dialog');
+    const monthTrigger = dateDialog.getByTestId('calendar-month-trigger');
+    await expect(dateDialog, 'plain Enter opens the date layer from its enabled, focused native button').toBeVisible();
+    await expect(monthTrigger).toBeVisible();
+    const dateSave = dateDialog.getByTestId('date-dialog-save');
+    await expect(dateSave).toBeDisabled();
+
+    await monthTrigger.press('Enter');
+    const monthPicker = page.getByTestId('calendar-month-picker');
+    await expect(monthPicker).toBeVisible();
+    await expect(monthPicker.getByRole('heading')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(monthPicker).toBeHidden();
+    await expect(dateDialog).toBeVisible();
+    await expect(monthTrigger).toBeFocused();
+    await expect(dateSave).toBeDisabled();
+
+    await page.keyboard.press('Escape');
+    await expect(dateDialog).toBeHidden();
+    await expect(editor).toBeVisible();
+    await expect(dateTrigger).toBeFocused();
+    await expect.poll(readDateMinute).toBe(originalDateMinute);
+    expect(writes).toEqual([]);
+  });
+
   test('closes grouping choices, preserves date context and displays the local time zone', async ({ page }) => {
     await page.goto('/transactions');
     const views = page.getByRole('button', { name: 'Tampilan', exact: true }).first();

@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { estimateInvestmentImportCost, extractInvestmentTransactions } from '@/api/investment-transactions-import';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import AiEstimatedCost from '@/components/common/ai-estimated-cost.vue';
 import AiUsageBadge from '@/components/common/ai-usage/ai-usage-badge.vue';
 import { FileDropzone } from '@/components/common/dropzone';
-import TextareaField from '@/components/fields/textarea-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Card, CardContent } from '@/components/lib/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/lib/ui/tabs';
@@ -23,11 +21,12 @@ import {
   type StatementCostEstimateFailure,
 } from '@bt/shared/types';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
-import { ClipboardIcon, FileSpreadsheetIcon, FileTextIcon, Loader2Icon, SparklesIcon } from '@lucide/vue';
+import { FileSpreadsheetIcon, Loader2Icon, SparklesIcon } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { CsvParseLocalError, parseCsvLocally, type InvestmentImportParseCsvResult } from './parse-csv-local';
+import PortfolioImportAiSource, { type PortfolioAiSourceMode } from './portfolio-import-ai-source.vue';
 
 /** Decode the DataURL-stored base64 back to a UTF-8 string for client-side CSV parsing. */
 function base64ToUtf8(b64: string): string {
@@ -55,8 +54,7 @@ const isAiReached = computed(() => isReached({ feature: AI_FEATURE.investmentTra
 type ImportMode = 'ai' | 'csv';
 const importMode = ref<ImportMode>('ai');
 
-type InputMode = 'file' | 'paste';
-const inputMode = ref<InputMode>('file');
+const inputMode = ref<PortfolioAiSourceMode>('file');
 
 const uploadedFile = ref<File | null>(null);
 const pastedText = ref('');
@@ -259,65 +257,15 @@ onBeforeUnmount(() => abortExtract());
 
     <!-- AI mode: existing file/paste tabs + cost estimate -->
     <template v-if="importMode === 'ai'">
-      <div class="border-border/60 border-b px-5 py-4">
-        <Tabs v-model="inputMode">
-          <TabsList class="bg-muted/60 h-9 gap-1 rounded-full p-1">
-            <TabsTrigger
-              value="file"
-              :disabled="extract.isPending.value"
-              class="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground inline-flex items-center gap-1.5 rounded-full px-4 text-xs font-medium data-[state=active]:shadow-sm"
-            >
-              <FileTextIcon class="size-3.5" />
-              {{ $t('investmentsImport.upload.fileTab') }}
-            </TabsTrigger>
-            <TabsTrigger
-              value="paste"
-              :disabled="extract.isPending.value"
-              class="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground inline-flex items-center gap-1.5 rounded-full px-4 text-xs font-medium data-[state=active]:shadow-sm"
-            >
-              <ClipboardIcon class="size-3.5" />
-              {{ $t('investmentsImport.upload.pasteTab') }}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      <CardContent class="space-y-4 p-5">
-        <FileDropzone
-          v-if="inputMode === 'file'"
-          v-model="uploadedFile"
-          accept=".csv,.txt,.pdf,text/csv,text/plain,application/pdf"
-          :disabled="extract.isPending.value"
-          @error="onDropzoneError"
-        >
-          <template #hint>{{ $t('investmentsImport.upload.fileHintFormats') }}</template>
-        </FileDropzone>
-
-        <div v-else>
-          <TextareaField
-            v-model="pastedText"
-            :placeholder="$t('investmentsImport.upload.pastePlaceholder')"
-            :rows="10"
-            :disabled="extract.isPending.value"
-            class="font-mono text-sm"
-          />
-        </div>
-
-        <!-- Cost estimate readout -->
-        <div v-if="costEstimate" class="border-border/60 bg-muted/30 grid gap-2 rounded-lg border p-4 text-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{{ $t('investmentsImport.upload.estimatedCost') }}</span>
-            <span class="text-base font-semibold tabular-nums">
-              <AiEstimatedCost :estimate="costEstimate" />
-            </span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{{ $t('investmentsImport.upload.model') }}</span>
-            <span class="font-mono text-xs">{{ costEstimate.modelName }}</span>
-          </div>
-        </div>
-        <div v-if="estimateError" class="text-destructive-text text-sm">{{ estimateError }}</div>
-      </CardContent>
+      <PortfolioImportAiSource
+        v-model:input-mode="inputMode"
+        v-model:uploaded-file="uploadedFile"
+        v-model:pasted-text="pastedText"
+        :is-extracting="extract.isPending.value"
+        :cost-estimate="costEstimate"
+        :estimate-error="estimateError"
+        @dropzone-error="onDropzoneError"
+      />
 
       <div
         class="border-border/60 bg-muted/20 flex flex-col gap-2 border-t px-5 py-3 sm:flex-row sm:items-center sm:justify-end"

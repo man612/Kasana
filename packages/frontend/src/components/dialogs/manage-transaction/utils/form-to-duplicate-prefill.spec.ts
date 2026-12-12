@@ -19,9 +19,9 @@ import {
 } from '@tests/mocks';
 import { describe, expect, it } from 'vitest';
 
-import { prepopulateForm } from '../helpers';
 import { FORM_TYPES, type UI_FORM_STRUCT } from '../types';
 import { formToDuplicatePrefill } from './form-to-duplicate-prefill';
+import { prepopulateForm } from './prepopulate-transaction-form';
 
 const NOW = new Date('2026-10-06T12:00:00Z');
 

@@ -2,7 +2,7 @@
 import GroupLogo from '@/components/common/group-logo.vue';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { collectGroupAccounts } from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { collectGroupAccounts } from '@/common/utils/account-group-totals';
 import GroupTotal from '@/components/sidebar/accounts-view/group-total.vue';
 import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { cn } from '@/lib/utils';

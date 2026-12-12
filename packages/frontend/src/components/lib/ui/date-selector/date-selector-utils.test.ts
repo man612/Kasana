@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 
+import { parseDateInput } from './date-selector-text-input';
 import {
   cellToLinearIndex,
   formatDateSelectorValue,
@@ -9,7 +10,6 @@ import {
   inferFilterMode,
   inferPeriodType,
   isFutureCell,
-  parseDateInput,
   periodToCellId,
 } from './date-selector-utils';
 

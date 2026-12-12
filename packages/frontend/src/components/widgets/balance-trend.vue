@@ -42,45 +42,14 @@
         @touchend.passive="balanceSwipe.end"
         @touchcancel="balanceSwipe.cancel"
       >
-        <div class="min-w-0">
-          <FitAmount
-            :value="animatedBalance"
-            :target="displayBalance.current"
-            class="text-xl leading-tight font-bold tracking-tight tabular-nums sm:text-3xl"
-          />
-          <p class="text-muted-foreground mt-1 text-xs" data-testid="balance-trend-as-of">{{ periodLabel }}</p>
-        </div>
-
-        <!-- Right: Comparison -->
-        <div class="flex min-w-0 flex-col items-start gap-1 sm:items-end">
-          <div v-if="balancesDiffAbsolute !== null" class="flex max-w-full items-center gap-1.5">
-            <FitAmount
-              :value="balancesDiffAbsolute"
-              signed
-              class="max-w-full text-sm font-semibold tracking-tight sm:flex-1 sm:text-right"
-              :class="{
-                'text-app-expense-color': comparisonTone < 0,
-                'text-success-text': comparisonTone > 0,
-                'text-muted-foreground': comparisonTone === 0,
-              }"
-            />
-
-            <span
-              v-if="balancesDiff !== null"
-              class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold"
-              :class="{
-                'bg-app-expense-color/15 text-app-expense-color': comparisonTone < 0,
-                'bg-success-text/15 text-success-text': comparisonTone > 0,
-                'bg-muted text-muted-foreground': comparisonTone === 0,
-              }"
-            >
-              {{ balancesDiff === null ? '—' : `${balancesDiff > 0 ? '+' : ''}${balancesDiff}%` }}
-            </span>
-          </div>
-          <div v-if="balancesDiffAbsolute !== null" class="text-muted-foreground text-xs">
-            {{ $t('dashboard.widgets.balanceTrend.vsPreviousPeriod') }}
-          </div>
-        </div>
+        <BalanceTrendHeadline
+          :animated-balance="animatedBalance"
+          :balance-target="displayBalance.current"
+          :period-label="periodLabel"
+          :balances-diff-absolute="balancesDiffAbsolute"
+          :balances-diff="balancesDiff"
+          :comparison-tone="comparisonTone"
+        />
       </div>
 
       <div
@@ -139,7 +108,7 @@
               stroke-dasharray="3,3"
               vector-effect="non-scaling-stroke"
             />
-            <circle :cy="miniTrend.y(tooltip.totalBalance)" r="3" fill="currentColor" />
+            <circle :cy="miniTrend.y(tooltip.content.totalBalance)" r="3" fill="currentColor" />
           </g>
         </svg>
       </div>
@@ -156,44 +125,20 @@
           >
             <!-- Own the compact readout's ARIA inside the portal. Modal focus isolation may
                  independently set and remove aria-hidden on the body-level portal root. -->
-            <ChartTooltip data-testid="balance-trend-tooltip-content" :aria-hidden="showDetails ? undefined : 'true'">
-              <ChartTooltipHeader>{{ tooltip.date }}</ChartTooltipHeader>
-
-              <ChartTooltipRow v-for="row in tooltipComponentRows" :key="row.key" :label="row.label">
-                <template #value>
-                  {{ formatBaseCurrency(row.value)
-                  }}<span
-                    v-if="shouldDisplayBalanceDelta({ delta: row.delta })"
-                    class="ml-1 text-xs font-medium"
-                    :class="deltaColorClass(row.delta)"
-                    >({{ formatBalanceDelta({ delta: row.delta, currency: tooltipCurrency }) }})</span
-                  >
-                </template>
-              </ChartTooltipRow>
-
-              <ChartTooltipDivider v-if="tooltipComponentRows.length" />
-
-              <ChartTooltipRow
-                total
-                :label="
-                  selectedBalanceType.value === 'total'
-                    ? $t('dashboard.widgets.balanceTrend.tooltip.total')
-                    : metricLabel
-                "
-                :value="formatBaseCurrency(tooltip.totalBalance)"
-              />
-
-              <div
-                v-if="tooltip.deltaAbsolute !== null"
-                class="mt-1 text-xs font-semibold tabular-nums"
-                :class="deltaColorClass(usesLoanBalance ? -tooltip.deltaAbsolute : tooltip.deltaAbsolute)"
-              >
-                {{ formatBalanceDelta({ delta: tooltip.deltaAbsolute, currency: tooltipCurrency }) }}
-                <template v-if="tooltip.deltaPercent !== null">
-                  ({{ formatBalanceDeltaPercent({ percent: tooltip.deltaPercent }) }})
-                </template>
-              </div>
-            </ChartTooltip>
+            <BalanceTrendTooltipReadout
+              :content="tooltip.content"
+              :balance-type="selectedBalanceType.value"
+              :metric-label="metricLabel"
+              :uses-loan-balance="usesLoanBalance"
+              :aria-hidden="showDetails ? undefined : 'true'"
+              :currency="baseCurrency?.currency?.code"
+              :included="{
+                ventures: hasVentureData && includeVenturesInTotal,
+                vehicles: hasVehicleData && includeVehiclesInTotal,
+                loans: hasLoanData && includeLoansInTotal,
+              }"
+              :format-base-currency="formatBaseCurrency"
+            />
           </div>
         </Transition>
       </Teleport>
@@ -218,40 +163,13 @@
         <template #title>{{ $t('dashboard.widgets.balanceTrend.presentation.details') }}</template>
         <template #description>{{ metricLabel }} · {{ periodLabel }}</template>
         <div class="min-w-0 space-y-4">
-          <div data-testid="balance-trend-summary" class="grid gap-2 pb-1 text-xs">
-            <p class="text-muted-foreground leading-relaxed">{{ metricDescription }}</p>
-            <dl v-if="summaryStats" class="border-border/60 grid grid-cols-2 gap-3 border-t pt-2">
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">
-                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodStart') }}
-                </dt>
-                <dd><FitAmount :value="summaryStats.start" class="pt-0.5 text-sm font-medium" /></dd>
-              </div>
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">
-                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodChange') }}
-                </dt>
-                <dd><FitAmount :value="summaryStats.change" signed class="pt-0.5 text-sm font-medium" /></dd>
-              </div>
-            </dl>
-          </div>
-          <!-- Projected balance from pending plans; the headline above stays real-money only. -->
-          <i18n-t
-            v-if="projection"
-            keypath="dashboard.widgets.balanceTrend.projection.summary"
-            :plural="projection.planCount"
-            tag="div"
-            data-testid="bt-projection-summary"
-            class="max-xs:px-2 text-muted-foreground -mt-2 mb-3 text-xs"
-          >
-            <template #amount>
-              <span class="text-foreground text-sm font-semibold">{{
-                formatBaseCurrency(projection.projectedValue)
-              }}</span>
-            </template>
-            <template #count>{{ projection.planCount }}</template>
-            <template #date>{{ projectionThroughDate }}</template>
-          </i18n-t>
+          <BalanceTrendDetailsSummary
+            :balance-type="selectedBalanceType.value"
+            :points="chartData"
+            :projection="projection"
+            :projection-through-date="projection ? projectionThroughDate : ''"
+            :format-base-currency="formatBaseCurrency"
+          />
 
           <div ref="containerRef" data-no-nav-swipe data-vaul-no-drag class="max-xs:px-1 relative h-52 w-full sm:h-64">
             <svg
@@ -318,57 +236,13 @@
             </Button>
           </div>
 
-          <section class="border-border/60 border-t pt-2 text-xs">
-            <h3 class="text-foreground mb-1 font-semibold">{{ $t('dashboard.widgets.balanceTrend.table.toggle') }}</h3>
-            <ScrollArea class="max-h-56 min-w-0" viewport-class="max-h-56 overscroll-contain" data-vaul-no-drag>
-              <table class="w-full table-fixed text-sm tabular-nums">
-                <caption class="sr-only">
-                  {{
-                    $t('dashboard.widgets.balanceTrend.title')
-                  }}
-                </caption>
-                <colgroup>
-                  <col class="w-26" />
-                  <col />
-                </colgroup>
-                <thead class="bg-card sticky top-0 z-1">
-                  <tr class="text-muted-foreground border-border/50 border-b text-left text-xs">
-                    <th scope="col" class="px-2 py-2 font-medium">
-                      {{ $t('dashboard.widgets.balanceTrend.table.date') }}
-                    </th>
-                    <th scope="col" class="py-2 pr-3 text-right font-medium">
-                      {{ $t('dashboard.widgets.balanceTrend.table.amount') }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="point in chartTableRows"
-                    :key="point.date"
-                    class="border-border/30 hover:bg-muted/40 cursor-pointer border-b transition-colors last:border-0 motion-reduce:transition-none"
-                    :class="inspectedDate === point.date && 'bg-primary/10'"
-                    @click.stop="selectTablePoint({ point })"
-                  >
-                    <td>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        class="h-auto min-h-9 w-full justify-start px-2 py-1.5 text-xs whitespace-normal"
-                        :aria-pressed="inspectedDate === point.date"
-                        @click.stop="selectTablePoint({ point })"
-                      >
-                        {{ formatDate(point.date, 'PP') }}
-                      </Button>
-                    </td>
-                    <td class="py-1.5 pr-3 pl-2 text-right font-medium wrap-anywhere">
-                      {{ formatBaseCurrency(point.value) }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </ScrollArea>
-          </section>
+          <BalanceTrendPointTable
+            :points="chartData"
+            :inspected-date="inspectedDate"
+            :format-date="formatDate"
+            :format-base-currency="formatBaseCurrency"
+            @select-point="(point) => selectTablePoint({ point })"
+          />
         </div>
       </ResponsiveDialog>
     </template>
@@ -376,19 +250,9 @@
 </template>
 
 <script lang="ts" setup>
-import { loadTransactions } from '@/api/transactions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
-import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import {
-  ChartTooltip,
-  ChartTooltipDivider,
-  ChartTooltipHeader,
-  ChartTooltipRow,
-} from '@/components/common/charts/chart-tooltip';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
-import FitAmount from '@/components/common/fit-amount.vue';
 import { Button } from '@/components/lib/ui/button';
-import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
 import { getChartColors } from '@/composable/charts/chart-colors';
@@ -396,16 +260,12 @@ import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useHorizontalTabSwipe } from '@/composable/use-horizontal-tab-swipe';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
-import {
-  SPIKE_DEFAULTS,
-  type SpikeDetectionOptions,
-  type SpikePoint,
-  useSpikeDetection,
-} from '@/composable/charts/use-spike-detection';
+import { type SpikeDetectionOptions, useSpikeDetection } from '@/composable/charts/use-spike-detection';
 import { useAnimatedNumber } from '@/composable/use-animated-number';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
 import { compareBalancePeriods } from './compare-balance-periods';
+import BalanceTrendHeadline from './balance-trend-headline.vue';
 import { buildBalanceTrendHeadline } from './balance-trend-headline';
 import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
 import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
@@ -414,31 +274,29 @@ import { getMiniKeyboardIndex, useBalanceTrendInteraction } from './use-balance-
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { useUserStore } from '@/stores/user';
-import { SORT_DIRECTIONS } from '@bt/shared/types';
-import { useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
-import * as d3 from 'd3';
-import { endOfDay, format, min, startOfDay } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { ChartLineIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { selectProjectedTotalAccounts, usePlannedDateLabel } from '@/composable/use-projected-balance';
-
 import { getChartWindow, moveChartWindowStart } from './balance-trend-chart-range';
-import { layoutBalanceTrendAxes } from './balance-trend-axis-layout';
+import { readBalanceTrendFlag, readBalanceTrendSpikeSettings } from './balance-trend-widget-settings';
+import { type BalanceTrendPlotPointer, renderBalanceTrendDetailPlot } from './balance-trend-detail-plot';
 import {
   buildBalanceTrendSeries,
   buildMiniTrend,
-  summarizeBalanceTrend,
-  sampleBalanceTrendRows,
+  nearestBalanceTrendPointIndex,
   type BalanceTypeValue,
   type ChartPoint,
 } from './balance-trend-series';
-import { formatBalanceDelta, formatBalanceDeltaPercent, shouldDisplayBalanceDelta } from './balance-trend-delta';
-import { type BalanceProjection, buildBalanceProjection } from './balance-trend-projection';
+import { buildBalanceTrendTooltipData } from './balance-trend-tooltip-data';
+import BalanceTrendDetailsSummary from './balance-trend-details-summary.vue';
+import BalanceTrendPointTable from './balance-trend-point-table.vue';
+import BalanceTrendTooltipReadout from './balance-trend-tooltip-readout.vue';
+import { useBalanceTrendPlannedProjection } from './use-balance-trend-planned-projection';
 import BalanceTrendSettingsPopover from './components/balance-trend-settings-popover.vue';
 import { readIncludePlanned } from './use-include-planned-config';
 import EmptyState from './components/empty-state.vue';
@@ -473,40 +331,26 @@ const { accounts } = storeToRefs(useAccountsStore());
 // --- Spike settings (read from persisted dashboard widget config) ---
 const widgetConfigRef = inject<Ref<DashboardWidgetConfig> | null>('dashboard-widget-config', null);
 
-const spikeSettings = computed<SpikeDetectionOptions>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return {
-    enabled: (cfg?.spikesEnabled as boolean) ?? SPIKE_DEFAULTS.enabled,
-    percentThreshold: (cfg?.spikePercentThreshold as number) ?? SPIKE_DEFAULTS.percentThreshold,
-    absoluteThreshold: (cfg?.spikeAbsoluteThreshold as number) ?? SPIKE_DEFAULTS.absoluteThreshold,
-    maxSpikes: (cfg?.spikeMaxCount as number) ?? SPIKE_DEFAULTS.maxSpikes,
-  };
-});
+const spikeSettings = computed<SpikeDetectionOptions>(() =>
+  readBalanceTrendSpikeSettings(widgetConfigRef?.value?.config),
+);
 
 // When true, the chart x-axis is trimmed to the most recent data point.
 // When false, it spans the full selected period (future dates appear empty).
-const fitToLatestData = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.fitToLatestData as boolean | undefined) ?? true;
-});
+const fitToLatestData = computed(() => readBalanceTrendFlag(widgetConfigRef?.value?.config, 'fitToLatestData'));
 
 // User-controlled toggles for what counts toward the "Total" balance line.
 // Default true so behavior matches pre-toggle releases (no migration needed).
 // Affects the "total" chart line + tooltip total + headline number only; the
 // per-component balance types (vehicles, ventures, loans) in the dropdown stay
 // unaffected so users can still drill into them directly.
-const includeVehiclesInTotal = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.includeVehiclesInTotal as boolean | undefined) ?? true;
-});
-const includeVenturesInTotal = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.includeVenturesInTotal as boolean | undefined) ?? true;
-});
-const includeLoansInTotal = computed<boolean>(() => {
-  const cfg = widgetConfigRef?.value?.config;
-  return (cfg?.includeLoansInTotal as boolean | undefined) ?? true;
-});
+const includeVehiclesInTotal = computed(() =>
+  readBalanceTrendFlag(widgetConfigRef?.value?.config, 'includeVehiclesInTotal'),
+);
+const includeVenturesInTotal = computed(() =>
+  readBalanceTrendFlag(widgetConfigRef?.value?.config, 'includeVenturesInTotal'),
+);
+const includeLoansInTotal = computed(() => readBalanceTrendFlag(widgetConfigRef?.value?.config, 'includeLoansInTotal'));
 
 const compositionSettings = computed<NetWorthIncludeSettings>(() => ({
   includeVentures: includeVenturesInTotal.value,
@@ -528,23 +372,7 @@ const tooltip = reactive({
   visible: false,
   x: 0,
   y: 0,
-  date: '',
-  accountsBalance: 0,
-  portfoliosBalance: 0,
-  venturesBalance: 0,
-  vehiclesBalance: 0,
-  loansBalance: 0,
-  totalBalance: 0,
-  // Point-over-point change of each component, so the tooltip can show which
-  // portion of net worth actually moved between the hovered day and the prior one.
-  accountsDelta: 0,
-  portfoliosDelta: 0,
-  venturesDelta: 0,
-  vehiclesDelta: 0,
-  loansDelta: 0,
-  // Change of the currently-charted line (matches the selected balance type).
-  deltaAbsolute: null as number | null,
-  deltaPercent: null as number | null,
+  content: buildBalanceTrendTooltipData({}),
 });
 
 const { updateTooltipPosition } = useChartTooltipPosition({
@@ -581,78 +409,6 @@ const hasVehicleData = computed(
 
 // Same gating for loans; balances are negative, so check `!== 0` (not `> 0`) to detect any active loan.
 const hasLoanData = computed(() => !!balanceHistory.value && balanceHistory.value.some((i) => i.loansBalance !== 0));
-
-// Tooltip rows for vehicles/ventures/loans show when the component contributes
-// to what the user is currently viewing — either it's flowing into the Total
-// (and Total is the selected line), or the user explicitly picked that
-// component's line from the dropdown. Hidden when toggled out of Total to
-// avoid showing a value that doesn't add up to the displayed Total.
-const showVehiclesRow = computed(() => {
-  if (!hasVehicleData.value) return false;
-  if (selectedBalanceType.value.value === 'vehicles') return true;
-  return includeVehiclesInTotal.value;
-});
-const showVenturesRow = computed(() => {
-  if (!hasVentureData.value) return false;
-  if (selectedBalanceType.value.value === 'ventures') return true;
-  return includeVenturesInTotal.value;
-});
-const showLoansRow = computed(() => {
-  if (!hasLoanData.value) return false;
-  if (selectedBalanceType.value.value === 'loans') return true;
-  return includeLoansInTotal.value;
-});
-
-const tooltipCurrency = computed(() => baseCurrency.value?.currency?.code);
-const deltaColorClass = (delta: number) => ({
-  'text-success-text': delta > 0,
-  'text-app-expense-color': delta < 0,
-  'text-card-tooltip-muted': delta === 0,
-});
-
-// Component breakdown shown in the tooltip, gated the same way as the standalone
-// row flags so the visible deltas always sum to the displayed Total.
-const tooltipComponentRows = computed(() =>
-  selectedBalanceType.value.value !== 'total'
-    ? []
-    : [
-        {
-          key: 'accounts',
-          label: t('dashboard.widgets.balanceTrend.tooltip.accounts'),
-          value: tooltip.accountsBalance,
-          delta: tooltip.accountsDelta,
-          show: true,
-        },
-        {
-          key: 'portfolios',
-          label: t('dashboard.widgets.balanceTrend.tooltip.portfolios'),
-          value: tooltip.portfoliosBalance,
-          delta: tooltip.portfoliosDelta,
-          show: true,
-        },
-        {
-          key: 'ventures',
-          label: t('dashboard.widgets.balanceTrend.tooltip.ventures'),
-          value: tooltip.venturesBalance,
-          delta: tooltip.venturesDelta,
-          show: showVenturesRow.value,
-        },
-        {
-          key: 'vehicles',
-          label: t('dashboard.widgets.balanceTrend.tooltip.vehicles'),
-          value: tooltip.vehiclesBalance,
-          delta: tooltip.vehiclesDelta,
-          show: showVehiclesRow.value,
-        },
-        {
-          key: 'loans',
-          label: t('dashboard.widgets.balanceTrend.tooltip.loans'),
-          value: tooltip.loansBalance,
-          delta: tooltip.loansDelta,
-          show: showLoansRow.value,
-        },
-      ].filter((row) => row.show),
-);
 
 const balanceTypeOptions = computed<BalanceTypeOption[]>(() => {
   const options: BalanceTypeOption[] = [
@@ -724,9 +480,6 @@ const usesLoanBalance = computed(() => selectedBalanceType.value.value === 'loan
 const metricLabel = computed(() =>
   t(`dashboard.widgets.balanceTrend.presentation.metrics.${selectedBalanceType.value.value}.label`),
 );
-const metricDescription = computed(() =>
-  t(`dashboard.widgets.balanceTrend.presentation.metrics.${selectedBalanceType.value.value}.description`),
-);
 const periodLabel = computed(() => {
   const latest = chartData.value.at(-1)?.date;
   if (latest === undefined) return '';
@@ -745,7 +498,6 @@ const chartData = computed(() =>
   }),
 );
 const pointIndices = computed(() => new Map(chartData.value.map(({ date }, index) => [date, index])));
-const nearestPointIndex = d3.bisector<ChartPoint, number>(({ date }) => date).center;
 const miniTrend = computed(() => buildMiniTrend(chartData.value));
 const miniPointIndex = computed(
   () => pointIndices.value.get(inspectedDate.value ?? NaN) ?? Math.max(0, chartData.value.length - 1),
@@ -754,7 +506,6 @@ const miniPointReadout = computed(() => {
   const point = chartData.value[miniPointIndex.value];
   return point ? `${formatDate(point.date, 'PP')}, ${formatBaseCurrency(point.value)}` : undefined;
 });
-const summaryStats = computed(() => summarizeBalanceTrend(chartData.value));
 const chartWindowStart = ref<number | null>(null);
 const lastChartWindowStart = computed(() => Math.max(0, chartData.value.length - CHART_WINDOW_POINTS));
 const canPanChart = computed(() => lastChartWindowStart.value > 0);
@@ -819,23 +570,8 @@ function hidePoint({ preserveSelection = false }: { preserveSelection?: boolean 
 const inspectPoint = ({ point, anchor }: { point: ChartPoint; anchor: { clientX: number; clientY: number } }) => {
   if (tooltip.visible && inspectedDate.value === point.date) return;
   inspectedDate.value = point.date;
-  tooltip.date = formatDate(point.date, 'PP');
-  tooltip.accountsBalance = point.accountsBalance;
-  tooltip.portfoliosBalance = point.portfoliosBalance;
-  tooltip.venturesBalance = point.venturesBalance;
-  tooltip.vehiclesBalance = point.vehiclesBalance;
-  tooltip.loansBalance = point.loansBalance;
-  tooltip.totalBalance = point.value;
-
   const previous = chartData.value[(pointIndices.value.get(point.date) ?? 0) - 1];
-  const diff = compareBalancePeriods({ current: point.value, previous: previous?.value });
-  tooltip.deltaAbsolute = diff.absolute;
-  tooltip.deltaPercent = diff.percent;
-  tooltip.accountsDelta = previous ? point.accountsBalance - previous.accountsBalance : 0;
-  tooltip.portfoliosDelta = previous ? point.portfoliosBalance - previous.portfoliosBalance : 0;
-  tooltip.venturesDelta = previous ? point.venturesBalance - previous.venturesBalance : 0;
-  tooltip.vehiclesDelta = previous ? point.vehiclesBalance - previous.vehiclesBalance : 0;
-  tooltip.loansDelta = previous ? point.loansBalance - previous.loansBalance : 0;
+  tooltip.content = buildBalanceTrendTooltipData({ point, previous, dateLabel: formatDate(point.date, 'PP') });
   tooltip.visible = true;
 
   // Measure the new tooltip content after Vue commits it, including on the first touch.
@@ -906,7 +642,7 @@ const inspectMini = (event: PointerEvent) => {
       if (!trend || !matrix) return;
       const target = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
       const points = chartData.value;
-      const point = points[nearestPointIndex(points, trend.x.invert(target.x))];
+      const point = points[nearestBalanceTrendPointIndex(points, trend.x.invert(target.x))];
       if (!point) return;
       const anchor = new DOMPoint(trend.x(point.date), trend.y(point.value)).matrixTransform(matrix);
       inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
@@ -931,81 +667,17 @@ const selectTablePoint = ({ point }: { point: ChartPoint }) => {
   showChartHover?.(point);
 };
 
-// Keep the alternative data view compact even for multi-year daily series.
-const chartTableRows = computed(() =>
-  sampleBalanceTrendRows({ rows: chartData.value, inspectedDate: inspectedDate.value }),
-);
-
 const { spikePoints } = useSpikeDetection({ chartData, options: spikeSettings });
 
-// Plans only ever sit on money accounts, so the projection continues the accounts line
-// and the total line; the other balance types have nothing pending to add.
-const isProjectionEligible = computed(
-  () => selectedBalanceType.value.value === 'total' || selectedBalanceType.value.value === 'accounts',
-);
-const isPeriodEndCurrentOrFuture = computed(
-  () => startOfDay(props.selectedPeriod.to).getTime() >= startOfDay(new Date()).getTime(),
-);
-
-// The widget previews where the period lands, not every plan, so it reads a bounded slice.
-// The endpoint orders by time DESC by default; ascending order is what makes the truncated
-// slice the nearest plans instead of the furthest-out ones.
-const PENDING_PLANS_LIMIT = 30;
-
-const { data: pendingPlans } = useQuery({
-  queryKey: [...VUE_QUERY_CACHE_KEYS.widgetBalanceTrendPlanned, periodQueryKey, includePlanned],
-  queryFn: () =>
-    loadTransactions({
-      isPlanned: true,
-      offset: 0,
-      limit: PENDING_PLANS_LIMIT,
-      order: SORT_DIRECTIONS.asc,
-      to: endOfDay(props.selectedPeriod.to).toISOString(),
-    }),
-  staleTime: Infinity,
-  placeholderData: (prevData) => prevData,
-  enabled: computed(() => includePlanned.value && isPeriodEndCurrentOrFuture.value),
-});
-
-// The plans endpoint spans every account the user owns, archived included, while the chart's
-// lines are built from the projected-total scope — a plan outside it would move the dashed
-// line without ever having moved the solid one.
-const projectionAccountIds = computed(
-  () => new Set(selectProjectedTotalAccounts({ accounts: accounts.value ?? [] }).map((account) => account.id)),
-);
-
-const projection = computed<BalanceProjection | null>(() => {
-  if (!includePlanned.value || !isProjectionEligible.value) return null;
-  if (!pendingPlans.value || pendingPlans.value.length === 0) return null;
-
-  const lastChartPoint = chartData.value[chartData.value.length - 1];
-  if (!lastChartPoint) return null;
-
-  const scopedPlans = pendingPlans.value.filter((tx) => projectionAccountIds.value.has(tx.accountId));
-  if (scopedPlans.length === 0) return null;
-
-  return buildBalanceProjection({
-    lastRealPoint: { date: lastChartPoint.date, value: lastChartPoint.value },
-    plans: scopedPlans.map((tx) => ({
-      time: tx.time,
-      refAmount: tx.refAmount,
-      transactionType: tx.transactionType,
-      note: tx.note,
-    })),
-    periodEnd: startOfDay(actualDataPeriod.value.to).getTime(),
-    now: Date.now(),
-  });
-});
-
-const { formatPlannedDate } = usePlannedDateLabel();
-const projectionThroughDate = computed(() => formatPlannedDate({ time: projection.value?.latestPlanTime ?? null }));
-
-// End date the chart x-axis should reach. Trimmed to today when fitToLatestData is on —
-// unless a projection is drawn, whose dashed tail through the period end is itself the
-// latest data the axis has to fit.
-const chartXAxisEnd = computed(() => {
-  if (!fitToLatestData.value || projection.value) return actualDataPeriod.value.to;
-  return min([actualDataPeriod.value.to, new Date()]);
+const { projection, projectionThroughDate, chartXAxisEnd } = useBalanceTrendPlannedProjection({
+  accounts,
+  actualDataPeriod,
+  chartData,
+  fitToLatestData,
+  includePlanned,
+  periodQueryKey,
+  readBalanceType: () => selectedBalanceType.value.value,
+  readSelectedPeriodEnd: () => props.selectedPeriod.to,
 });
 
 // Key for the chart component - changes when period changes to trigger CSS transition
@@ -1048,13 +720,25 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleEscapeKey);
 });
 
-const getColors = () => {
-  const { grid, text, primary } = getChartColors();
-  return { grid, text, primary };
-};
-
 const formatAxisValue = (value: number, step?: number) =>
   formatAxisCurrency({ value, symbol: getCurrencySymbol(), currencyCode: baseCurrency.value?.currency?.code, step });
+
+const inspectPlotPointer = ({ event, resolvePoint }: BalanceTrendPlotPointer) => {
+  queuePointInspection({
+    event,
+    inspect: () => {
+      const point = resolvePoint();
+      if (point === null) {
+        hidePoint({ preserveSelection: true });
+        return;
+      }
+      if (!point || (tooltip.visible && inspectedDate.value === point.date)) return;
+      pointSelectedFromTable = false;
+      const anchor = showChartHover?.(point);
+      if (anchor) inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
+    },
+  });
+};
 
 const renderChart = () => {
   showChartHover = undefined;
@@ -1065,308 +749,39 @@ const renderChart = () => {
   }
   cancelHover();
 
-  const points = chartWindow.value ?? chartData.value;
-  const visibleProjection = chartWindow.value ? null : projection.value;
-  const colors = getColors();
-  const svg = d3.select(svgRef.value);
-  svg.selectAll('*').remove();
-
-  const fromDate = chartWindow.value ? new Date(points[0]!.date) : actualDataPeriod.value.from;
-  const toDate = chartWindow.value ? new Date(points.at(-1)!.date) : chartXAxisEnd.value;
-  const { isMobile, margin, innerWidth, innerHeight, xAxisTicks, xScale, yScale, yTickStep, yTickValues } =
-    layoutBalanceTrendAxes({
-      width: containerRef.value.clientWidth,
-      height: containerRef.value.clientHeight,
+  const window = chartWindow.value;
+  const points = window ?? chartData.value;
+  const { clearHover, showHover } = renderBalanceTrendDetailPlot({
+    host: svgRef.value,
+    width: containerRef.value.clientWidth,
+    height: containerRef.value.clientHeight,
+    series: {
       points,
-      projectedPoints: visibleProjection?.points ?? [],
-      fromDate,
-      toDate,
+      projection: window ? null : projection.value,
+      spikes: spikePoints.value,
+      fromDate: window ? new Date(points[0]!.date) : actualDataPeriod.value.from,
+      toDate: window ? new Date(points.at(-1)!.date) : chartXAxisEnd.value,
+      usesLoanBalance: usesLoanBalance.value,
+    },
+    labels: {
+      locale: locale.value,
       formatAxisValue,
-    });
-  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-  const visibleSpikes = spikePoints.value.filter((point) => point.date >= +fromDate && point.date <= +toDate);
-
-  // Grid lines - exactly 5 ticks
-  g.append('g')
-    .attr('class', 'grid')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickValues(yTickValues)
-        .tickSize(-innerWidth)
-        .tickFormat(() => ''),
-    )
-    .call((grid) => {
-      grid.select('.domain').remove();
-      grid.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.4);
-    });
-
-  // Create gradient for area fill
-  const defs = svg.append('defs');
-  const gradient = defs
-    .append('linearGradient')
-    .attr('id', gradientId)
-    .attr('x1', '0%')
-    .attr('y1', '0%')
-    .attr('x2', '0%')
-    .attr('y2', '100%');
-
-  gradient.append('stop').attr('offset', '0%').attr('stop-color', 'var(--primary)').attr('stop-opacity', 0.14);
-
-  gradient.append('stop').attr('offset', '100%').attr('stop-color', 'var(--primary)').attr('stop-opacity', 0);
-
-  // Area generator
-  const area = d3
-    .area<(typeof chartData.value)[0]>()
-    .x((d) => xScale(d.date))
-    .y0(innerHeight)
-    .y1((d) => yScale(d.value))
-    .curve(d3.curveMonotoneX);
-
-  // Line generator
-  const line = d3
-    .line<(typeof chartData.value)[0]>()
-    .x((d) => xScale(d.date))
-    .y((d) => yScale(d.value))
-    .curve(d3.curveMonotoneX);
-
-  // A constant balance is a line, not a large filled rectangle. Avoid
-  // implying volatility when the data has not actually moved.
-  const hasMovement = points.some((point) => point.value !== points[0]?.value);
-  if (hasMovement) {
-    g.append('path').datum(points).attr('class', 'area').attr('fill', `url(#${gradientId})`).attr('d', area);
-  }
-
-  // Draw line
-  g.append('path')
-    .datum(points)
-    .attr('class', 'line')
-    .attr('fill', 'none')
-    .attr('stroke', 'var(--primary)')
-    .attr('stroke-width', 2.5)
-    .attr('d', line);
-
-  const latestRealPoint = points.at(-1);
-  if (latestRealPoint) {
-    g.append('circle')
-      .attr('cx', xScale(latestRealPoint.date))
-      .attr('cy', yScale(latestRealPoint.value))
-      .attr('r', isMobile ? 4 : 5)
-      .attr('fill', 'var(--primary)')
-      .attr('stroke', 'var(--card)')
-      .attr('stroke-width', 2)
-      .attr('pointer-events', 'none');
-  }
-
-  // X axis with tick indicators
-  g.append('g')
-    .attr('class', 'x-axis')
-    .attr('transform', `translate(0,${innerHeight})`)
-    .call(
-      d3
-        .axisBottom(xScale)
-        .tickValues(xAxisTicks)
-        .tickSize(6)
-        .tickFormat((d) => {
-          const date = new Date(d as number);
-          return date.toLocaleDateString(locale.value, { month: 'short', day: 'numeric' });
-        }),
-    )
-    .call((axis) => {
-      axis.select('.domain').attr('stroke', colors.grid).attr('stroke-opacity', 0.4);
-      axis.selectAll('.tick line').attr('stroke', colors.grid).attr('stroke-opacity', 0.4);
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', '11px').attr('dy', '1em');
-    });
-
-  // Y axis - exactly 5 ticks using same values as grid
-  g.append('g')
-    .attr('class', 'y-axis')
-    .call(
-      d3
-        .axisLeft(yScale)
-        .tickValues(yTickValues)
-        .tickFormat((d) => formatAxisValue(d as number, yTickStep)),
-    )
-    .call((axis) => {
-      axis.select('.domain').remove();
-      axis.selectAll('.tick line').remove();
-      axis.selectAll('.tick text').attr('fill', colors.text).attr('font-size', '11px').attr('dx', '-0.3em');
-    });
-
-  const hoverGuide = g.append('g').attr('pointer-events', 'none').attr('visibility', 'hidden');
-  const hoverLine = hoverGuide
-    .append('line')
-    .attr('class', 'hover-line')
-    .attr('stroke', 'var(--primary)')
-    .attr('stroke-width', 1)
-    .attr('stroke-dasharray', '4,4')
-    .attr('stroke-opacity', 0.5)
-    .attr('y1', 0)
-    .attr('y2', innerHeight);
-  const hoverDot = hoverGuide
-    .append('circle')
-    .attr('class', 'hover-dot')
-    .attr('r', 5)
-    .attr('fill', 'var(--primary)')
-    .attr('stroke', 'var(--card)')
-    .attr('stroke-width', 2);
-
-  clearChartHover = () => hoverGuide.attr('visibility', 'hidden');
-  showChartHover = (point) => {
-    const x = xScale(point.date);
-    const y = yScale(point.value);
-    hoverDot.attr('cx', x).attr('cy', y);
-    hoverLine.attr('x1', x).attr('x2', x);
-    hoverGuide.attr('visibility', 'visible');
-    const matrix = g.node()?.getScreenCTM();
-    return matrix ? new DOMPoint(x, y).matrixTransform(matrix) : null;
-  };
-  if (inspectedDate.value !== null && (pointSelectedFromTable || tooltip.visible)) {
-    const point = points.find(({ date }) => date === inspectedDate.value);
-    if (point) showChartHover(point);
-  }
-
-  const plot = g.node()!;
-  g.append('rect')
-    .attr('class', 'overlay')
-    .attr('width', innerWidth)
-    .attr('height', innerHeight)
-    .attr('fill', 'transparent')
-    .attr('cursor', 'crosshair');
-
-  g.on('pointermove pointerdown', (event: PointerEvent) => {
-    queuePointInspection({
-      event,
-      inspect: () => {
-        const [x, y] = d3.pointer(event, plot);
-        if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
-          hidePoint({ preserveSelection: true });
-          return;
-        }
-
-        const point = points[nearestPointIndex(points, xScale.invert(x))];
-        if (!point || (tooltip.visible && inspectedDate.value === point.date)) return;
-        pointSelectedFromTable = false;
-        const anchor = showChartHover?.(point);
-        if (anchor) inspectPoint({ point, anchor: { clientX: anchor.x, clientY: anchor.y } });
-      },
-    });
+      formatSpikeLabel: (spike) =>
+        `${t('dashboard.widgets.balanceTrend.title')}, ${formatDate(spike.date, 'PP')}, ${formatBaseCurrency(spike.deltaAbsolute)}`,
+      formatBaseCurrency,
+    },
+    colors: getChartColors(),
+    gradientId,
+    interaction: {
+      restoreDate: pointSelectedFromTable || tooltip.visible ? inspectedDate.value : null,
+      inspectPointer: inspectPlotPointer,
+      selectedSpikeDate: spikePanel.visible ? spikePanel.spikePoint?.date : undefined,
+      openSpikePanel,
+      rebindSpikeAnchor,
+    },
   });
-
-  // Spike markers — appended after overlay so they sit on top in SVG z-order
-  const markerRadius = isMobile ? 5 : 6;
-  const hitAreaRadius = markerRadius + 12;
-  const markers = g.append('g').attr('class', 'spike-markers');
-
-  // Invisible hit areas (larger click target)
-  const hitAreas = markers
-    .selectAll<SVGCircleElement, SpikePoint>('.spike-hit-area')
-    .data(visibleSpikes)
-    .join('circle')
-    .attr('class', 'spike-hit-area')
-    .attr('cx', (d) => xScale(d.date))
-    .attr('cy', (d) => yScale(d.value))
-    .attr('r', hitAreaRadius)
-    .attr('fill', 'transparent')
-    .attr('cursor', 'pointer')
-    .attr('tabindex', 0)
-    .attr('role', 'button')
-    .attr('aria-haspopup', 'dialog')
-    .attr('aria-expanded', 'false')
-    .attr(
-      'aria-label',
-      (d) =>
-        `${t('dashboard.widgets.balanceTrend.title')}, ${formatDate(d.date, 'PP')}, ${formatBaseCurrency(d.deltaAbsolute)}`,
-    )
-    .on('click', function (event: MouseEvent, spike) {
-      event.stopPropagation();
-      openSpikePanel({ marker: this, spike });
-    })
-    .on('keydown', function (event: KeyboardEvent, spike) {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      openSpikePanel({ marker: this, spike });
-    });
-  rebindSpikeAnchor(
-    hitAreas.filter((spike) => spikePanel.visible && spikePanel.spikePoint?.date === spike.date).node() ?? undefined,
-  );
-
-  // Visible markers
-  markers
-    .selectAll('.spike-dot')
-    .data(visibleSpikes)
-    .join('circle')
-    .attr('class', 'spike-dot')
-    .attr('cx', (d) => xScale(d.date))
-    .attr('cy', (d) => yScale(d.value))
-    .attr('r', markerRadius)
-    .attr('fill', (d) =>
-      d.isPositive !== usesLoanBalance.value ? 'var(--color-app-income-color)' : 'var(--color-app-expense-color)',
-    )
-    .attr('stroke', 'var(--card)')
-    .attr('stroke-width', 2)
-    .attr('cursor', 'pointer')
-    .attr('pointer-events', 'none')
-    .style('filter', 'drop-shadow(0 0 3px rgba(0,0,0,0.3))');
-
-  // Projected continuation: dashed step-line from the last real point, one hollow dot
-  // per plan date, holding the final level to the period end.
-  if (visibleProjection) {
-    const projectionGroup = g.append('g').attr('class', 'projection');
-
-    const todayTs = startOfDay(new Date()).getTime();
-    const [domainStart, domainEnd] = xScale.domain() as [number, number];
-    if (todayTs >= domainStart && todayTs < domainEnd) {
-      projectionGroup
-        .append('line')
-        .attr('x1', xScale(todayTs))
-        .attr('x2', xScale(todayTs))
-        .attr('y1', 0)
-        .attr('y2', innerHeight)
-        .attr('stroke', colors.grid)
-        .attr('stroke-opacity', 0.6)
-        .attr('stroke-dasharray', '2,3');
-    }
-
-    const projectionLine = d3
-      .line<{ date: number; value: number }>()
-      .x((d) => xScale(d.date))
-      .y((d) => yScale(d.value))
-      .curve(d3.curveStepAfter);
-
-    projectionGroup
-      .append('path')
-      .datum(visibleProjection.points)
-      .attr('fill', 'none')
-      .attr('stroke', 'var(--primary)')
-      .attr('stroke-width', 1.5)
-      .attr('stroke-opacity', 0.85)
-      .attr('stroke-dasharray', '5,4')
-      .attr('d', projectionLine);
-
-    projectionGroup
-      .selectAll('.projection-dot')
-      .data(visibleProjection.steps)
-      .join('circle')
-      .attr('class', 'projection-dot')
-      .attr('cx', (d) => xScale(d.date))
-      .attr('cy', (d) => yScale(d.value))
-      .attr('r', 3.5)
-      .attr('fill', 'var(--card)')
-      .attr('stroke', 'var(--primary)')
-      .attr('stroke-width', 1.5)
-      .append('title')
-      .text((d) =>
-        d.planLabels
-          .map((plan) => {
-            const amount =
-              plan.refDelta > 0 ? `+${formatBaseCurrency(plan.refDelta)}` : formatBaseCurrency(plan.refDelta);
-            return plan.note ? `${amount} · ${plan.note}` : amount;
-          })
-          .join('\n'),
-      );
-  }
-  hoverGuide.raise();
+  clearChartHover = clearHover;
+  showChartHover = showHover;
 };
 
 const displayBalance = computed(() =>

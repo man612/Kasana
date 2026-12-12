@@ -31,18 +31,7 @@
           class="min-h-11 max-w-[calc(100cqi-5.5rem)] min-w-0 justify-center px-0 py-0 leading-tight font-medium"
           :aria-label="triggerText"
         >
-          <span
-            class="relative block max-w-full min-w-0 overflow-hidden text-center motion-safe:transition-[width] motion-safe:duration-200"
-            :style="{ width: labelWidth === undefined ? undefined : labelWidth + 'px' }"
-            aria-hidden="true"
-          >
-            <span :ref="observeLabel" class="invisible block w-max max-w-[calc(100cqi-5.5rem)] truncate">{{
-              triggerText
-            }}</span>
-            <Transition name="period-label">
-              <span :key="triggerText" class="absolute inset-0 truncate">{{ triggerText }}</span>
-            </Transition>
-          </span>
+          <DashboardPeriodCaption :caption="triggerText" />
         </Button>
       </template>
     </DateSelector>
@@ -86,10 +75,11 @@ import { useEarliestTransactionDate } from '@/composable/data-queries/earliest-t
 import { getPayPeriod, usePeriodNavigation } from '@/composable/use-period-navigation';
 import { format as dateFnsFormat, endOfYear, isBefore, isSameDay, startOfYear, subMonths, subYears } from 'date-fns';
 import { ChevronLeft, ChevronRight, RotateCcw } from '@lucide/vue';
-import { type ComponentPublicInstance, computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { type Period } from '../types';
+import DashboardPeriodCaption from './dashboard-period-caption.vue';
 
 const { t, te } = useI18n();
 const resetAnimating = ref(false);
@@ -140,21 +130,6 @@ const period = computed({
   get: () => props.modelValue,
   set: (value: Period) => emit('update:modelValue', value),
 });
-
-const labelWidth = ref<number>();
-let labelElement: Element | null = null;
-const labelObserver = new ResizeObserver(([entry]) => {
-  if (entry) labelWidth.value = Math.ceil(entry.contentRect.width);
-});
-const observeLabel = (element: Element | ComponentPublicInstance | null) => {
-  if (element === labelElement) return;
-  labelObserver.disconnect();
-  labelElement = element instanceof Element ? element : null;
-  if (!labelElement) return;
-  labelWidth.value = Math.ceil(labelElement.getBoundingClientRect().width);
-  labelObserver.observe(labelElement);
-};
-onBeforeUnmount(() => labelObserver.disconnect());
 
 const direction = ref(1);
 watch(
@@ -256,25 +231,3 @@ const quickPresets = computed<DateSelectorPreset[]>(() => [
   },
 ]);
 </script>
-
-<style scoped>
-@media (prefers-reduced-motion: no-preference) {
-  .period-label-enter-active,
-  .period-label-leave-active {
-    transition:
-      opacity 170ms ease-out,
-      transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .period-label-enter-from {
-    opacity: 0;
-    transform: translateX(calc(var(--period-direction) * 9px));
-  }
-  .period-label-leave-to {
-    opacity: 0;
-    transform: translateX(calc(var(--period-direction) * -9px));
-  }
-  .period-label-leave-active:not(:nth-last-child(2)) {
-    visibility: hidden;
-  }
-}
-</style>

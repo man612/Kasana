@@ -11,10 +11,7 @@ import {
   CategoryOptionValue,
   TagOptionValue,
   TransactionTypeOptionValue,
-  type AccountMappingValue,
   type AccountMappingConfig,
-  type CategoryMappingValue,
-  type TagMappingValue,
 } from '@bt/shared/types';
 import { computed, type Ref } from 'vue';
 
@@ -95,23 +92,6 @@ export function useCsvMappingDecisions({
 
     return true;
   });
-
-  /**
-   * Per-entity "is this row fully decided" predicates, shared by the resolve
-   * engine's validity check and resolved-count derivations. 'create-new'/'skip'
-   * are complete as-is; 'link-existing' additionally needs a non-empty target id
-   * so the backend receives a valid reference rather than an empty string.
-   */
-  const isAccountResolved = (mapping: AccountMappingValue | undefined): boolean =>
-    mapping?.action === 'create-new' ||
-    mapping?.action === 'skip' ||
-    (mapping?.action === 'link-existing' && !!mapping.accountId);
-  const isCategoryResolved = (mapping: CategoryMappingValue | undefined): boolean =>
-    mapping?.action === 'create-new' || (mapping?.action === 'link-existing' && !!mapping.categoryId);
-  const isTagResolved = (mapping: TagMappingValue | undefined): boolean =>
-    mapping?.action === 'create-new' ||
-    mapping?.action === 'skip' ||
-    (mapping?.action === 'link-existing' && !!mapping.tagId);
 
   const skippedAccountNames = computed<string[]>(() =>
     Object.entries(accountMapping.value)
@@ -195,9 +175,6 @@ export function useCsvMappingDecisions({
     transactionTypeColumnValues,
     uncoveredTransactionTypeValues,
     isMapStepValid,
-    isAccountResolved,
-    isCategoryResolved,
-    isTagResolved,
     skippedAccountNames,
     visibleCategoriesToResolve,
     visibleTagsToResolve,

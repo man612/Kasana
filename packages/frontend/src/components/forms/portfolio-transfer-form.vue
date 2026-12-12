@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
 import AccountSelectField from '@/components/fields/account-select-field.vue';
-import DateField from '@/components/fields/date-field.vue';
-import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
-import TextareaField from '@/components/fields/textarea-field.vue';
-import * as AlertDialog from '@/components/lib/ui/alert-dialog';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
-import TransactionRecord from '@/components/transactions-list/transaction-record.vue';
-import { useFormatCurrency } from '@/composable';
-import { formatUIAmount } from '@/js/helpers';
 import {
   type TransferContext,
   type TransferType,
@@ -24,12 +16,21 @@ import { usePortfolios } from '@/composable/data-queries/portfolios';
 import { useFormValidation } from '@/composable/form-validator';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
-import { AccountModel, PortfolioModel, TRANSACTION_TYPES, TransactionModel, UserCurrencyModel } from '@bt/shared/types';
-import { X } from '@lucide/vue';
+import { AccountModel, PortfolioModel, TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { minValue, required } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import PortfolioTransferConfirmation from './portfolio-transfer-confirmation.vue';
+import PortfolioTransferLinkSelection from './portfolio-transfer-link-selection.vue';
+import PortfolioTransferManualFields from './portfolio-transfer-manual-fields.vue';
+import { type PortfolioTransferDraft, usePortfolioTransferDestinations } from './portfolio-transfer-destinations';
+import {
+  type PortfolioTransferConfirmationDetails,
+  buildPortfolioTransferPreview,
+  buildPortfolioTransferRequest,
+} from './portfolio-transfer-intent';
 
 interface Emit {
   (e: 'success'): void;
@@ -59,7 +60,6 @@ const { txTargetableSourceAccountsActiveFirst: txTargetableAccountsActiveFirst, 
   storeToRefs(useAccountsStore());
 const { baseCurrency, currencies } = storeToRefs(useCurrenciesStore());
 const { data: portfolios } = usePortfolios();
-const { formatAmountByCurrencyCode } = useFormatCurrency();
 
 const createTransferMutation = useCreatePortfolioTransfer();
 const accountToPortfolioMutation = useAccountToPortfolioTransfer();
@@ -67,17 +67,7 @@ const portfolioToAccountMutation = usePortfolioToAccountTransfer();
 const linkToPortfolioMutation = useLinkTransactionToPortfolio();
 
 // Form state — defined before balance logic so balance computeds can reference it
-const form = reactive<{
-  fromPortfolio: PortfolioModel | null;
-  toPortfolio: PortfolioModel | null;
-  fromAccount: AccountModel | null;
-  toAccount: AccountModel | null;
-  transferTypeOption: { value: TransferType; label: string } | null;
-  amount: string;
-  selectedCurrency: UserCurrencyModel | null;
-  date: Date;
-  description: string;
-}>({
+const form = reactive<PortfolioTransferDraft>({
   fromPortfolio: props.context === 'portfolio' ? props.initialPortfolio || null : null,
   toPortfolio: null,
   fromAccount: props.context === 'account' ? props.initialAccount || null : null,
@@ -100,10 +90,6 @@ const transferType = computed(() => form.transferTypeOption?.value || 'portfolio
 const linkedTransaction = ref<TransactionModel | null>(null);
 const isPickerOpen = ref(false);
 const isLinkExistingTx = computed(() => !!linkedTransaction.value);
-
-const supportsLinking = computed(
-  () => transferType.value === 'portfolio-to-account' || transferType.value === 'account-to-portfolio',
-);
 
 const pickerTransactionType = computed(() => {
   if (transferType.value === 'portfolio-to-account') return TRANSACTION_TYPES.income;
@@ -148,62 +134,29 @@ watch(
 
 // Confirmation dialog state
 const showConfirmDialog = ref(false);
-const confirmDialogData = ref<{
-  from: string;
-  to: string;
-  amount: string;
-  currency: string;
-  action: string;
-} | null>(null);
+const confirmDialogData = ref<PortfolioTransferConfirmationDetails | null>(null);
 
-// Available options based on transfer type and selections
-const availableFromPortfolios = computed(() => {
-  if (props.context === 'account') return [];
-  return portfolios.value?.filter((p) => p.id !== form.toPortfolio?.id) || [];
+const {
+  availableFromPortfolios,
+  availableToPortfolios,
+  availableFromAccounts,
+  availableToAccounts,
+  showFromPortfolio,
+  showToPortfolio,
+  showFromAccount,
+  showToAccount,
+} = usePortfolioTransferDestinations({
+  getContext: () => props.context,
+  transferType,
+  form,
+  portfolios,
+  txTargetableAccountsActiveFirst,
 });
-
-const availableToPortfolios = computed(() => {
-  if (transferType.value === 'portfolio-to-account') return [];
-  return portfolios.value?.filter((p) => p.id !== form.fromPortfolio?.id) || [];
-});
-
-const availableFromAccounts = computed(() => {
-  if (props.context === 'portfolio') return [];
-  if (transferType.value !== 'account-to-portfolio') return [];
-  return txTargetableAccountsActiveFirst.value.filter((a) => a.id !== form.toAccount?.id);
-});
-
-const availableToAccounts = computed(() => {
-  if (transferType.value === 'portfolio-to-portfolio' || transferType.value === 'account-to-portfolio') return [];
-  return txTargetableAccountsActiveFirst.value.filter((a) => a.id !== form.fromAccount?.id);
-});
-
-// Field visibility based on context and transfer type
-const showFromPortfolio = computed(
-  () =>
-    props.context === 'portfolio' &&
-    (transferType.value === 'portfolio-to-portfolio' || transferType.value === 'portfolio-to-account'),
-);
-
-const showToPortfolio = computed(
-  () => transferType.value === 'portfolio-to-portfolio' || transferType.value === 'account-to-portfolio',
-);
-
-const showFromAccount = computed(() => props.context === 'account' && transferType.value === 'account-to-portfolio');
-
-const showToAccount = computed(() => transferType.value === 'portfolio-to-account');
 
 // Dynamic labels based on context
 const amountCurrencyCode = computed(
   () => form.selectedCurrency?.currency?.code ?? form.fromAccount?.currencyCode ?? undefined,
 );
-const amountLabel = computed(() => {
-  return amountCurrencyCode.value
-    ? t('forms.portfolioTransfer.amountLabelWithCurrency', {
-        currency: amountCurrencyCode.value === 'IDR' ? 'Rp' : amountCurrencyCode.value,
-      })
-    : t('forms.portfolioTransfer.amountLabel');
-});
 const amountModel = computed<number | null>({
   get: () => (form.amount === '' ? null : Number(form.amount)),
   set: (value) => {
@@ -245,6 +198,10 @@ const showCurrencySelection = computed(
     baseCurrency.value?.currencyCode !== 'IDR' ||
     [...balancesByCurrency.value.keys()].some((code) => code !== 'IDR') ||
     !currencies.value?.some(({ currencyCode }) => currencyCode === 'IDR'),
+);
+
+const isCurrencyPickerVisible = computed(
+  () => transferType.value !== 'account-to-portfolio' && showCurrencySelection.value,
 );
 
 // A linked account always sets its native currency. For an existing portfolio,
@@ -342,56 +299,16 @@ const validateForm = (): boolean => {
   return isFormValid('form');
 };
 
-const getTransferAction = (): string => {
-  if (transferType.value === 'portfolio-to-portfolio') {
-    return t('forms.portfolioTransfer.confirmDialog.actionTransfer');
-  } else if (transferType.value === 'portfolio-to-account') {
-    return t('forms.portfolioTransfer.confirmDialog.actionWithdrawal');
-  }
-  return t('forms.portfolioTransfer.confirmDialog.actionDeposit');
-};
-
-const prepareConfirmationData = () => {
-  let fromName = '';
-  let toName = '';
-  let amount: string;
-  let currency: string;
-
-  if (isLinkExistingTx.value && linkedTransaction.value) {
-    const tx = linkedTransaction.value;
-    amount = formatUIAmount(tx.amount, { currency: tx.currencyCode });
-    currency = tx.currencyCode;
-
-    if (transferType.value === 'portfolio-to-account') {
-      fromName = form.fromPortfolio?.name || '';
-      toName = accountsRecord.value[tx.accountId]?.name || t('forms.portfolioTransfer.linkedTransactionLabel');
-    } else {
-      fromName = accountsRecord.value[tx.accountId]?.name || t('forms.portfolioTransfer.linkedTransactionLabel');
-      toName = form.toPortfolio?.name || '';
-    }
-  } else {
-    if (transferType.value === 'portfolio-to-portfolio') {
-      fromName = form.fromPortfolio?.name || '';
-      toName = form.toPortfolio?.name || '';
-    } else if (transferType.value === 'portfolio-to-account') {
-      fromName = form.fromPortfolio?.name || '';
-      toName = form.toAccount?.name || '';
-    } else if (transferType.value === 'account-to-portfolio') {
-      fromName = form.fromAccount?.name || '';
-      toName = form.toPortfolio?.name || '';
-    }
-
-    amount = formatUIAmount(Number(form.amount), { currency: form.selectedCurrency?.currency!.code ?? 'IDR' });
-    currency = form.selectedCurrency?.currency!.code || '';
-  }
-
-  confirmDialogData.value = { from: fromName, to: toName, amount, currency, action: getTransferAction() };
-};
-
 const onSubmit = () => {
   if (!validateForm()) return;
 
-  prepareConfirmationData();
+  confirmDialogData.value = buildPortfolioTransferPreview({
+    form,
+    transferType: transferType.value,
+    linkedTransaction: linkedTransaction.value,
+    accountName: (id) => accountsRecord.value[id]?.name,
+    t,
+  });
   showConfirmDialog.value = true;
 };
 
@@ -399,44 +316,24 @@ const confirmTransfer = async () => {
   try {
     showConfirmDialog.value = false;
 
-    if (isLinkExistingTx.value && linkedTransaction.value) {
-      const portfolioId = transferType.value === 'portfolio-to-account' ? form.fromPortfolio!.id : form.toPortfolio!.id;
-
-      await linkToPortfolioMutation.mutateAsync({
-        transactionId: linkedTransaction.value.id,
-        portfolioId,
-      });
-    } else {
-      const dateStr = form.date.toISOString().split('T')[0]!;
-      const amount = String(form.amount);
-
-      if (transferType.value === 'portfolio-to-portfolio') {
-        await createTransferMutation.mutateAsync({
-          fromPortfolioId: form.fromPortfolio!.id,
-          toPortfolioId: form.toPortfolio!.id,
-          currencyCode: form.selectedCurrency!.currencyCode,
-          amount,
-          date: dateStr,
-          description: form.description || undefined,
-        });
-      } else if (transferType.value === 'portfolio-to-account') {
-        await portfolioToAccountMutation.mutateAsync({
-          portfolioId: form.fromPortfolio!.id,
-          accountId: form.toAccount!.id,
-          amount,
-          currencyCode: form.selectedCurrency!.currencyCode,
-          date: dateStr,
-          description: form.description || undefined,
-        });
-      } else {
-        await accountToPortfolioMutation.mutateAsync({
-          portfolioId: form.toPortfolio!.id,
-          accountId: form.fromAccount!.id,
-          amount,
-          date: dateStr,
-          description: form.description || undefined,
-        });
-      }
+    const request = buildPortfolioTransferRequest({
+      form,
+      transferType: transferType.value,
+      linkedTransaction: linkedTransaction.value,
+    });
+    switch (request.kind) {
+      case 'linked':
+        await linkToPortfolioMutation.mutateAsync(request.payload);
+        break;
+      case 'portfolio-to-portfolio':
+        await createTransferMutation.mutateAsync(request.payload);
+        break;
+      case 'portfolio-to-account':
+        await portfolioToAccountMutation.mutateAsync(request.payload);
+        break;
+      case 'account-to-portfolio':
+        await accountToPortfolioMutation.mutateAsync(request.payload);
+        break;
     }
 
     addNotification({
@@ -539,75 +436,33 @@ defineExpose({ isSubmitting: isAnyMutationPending, isSubmitDisabled });
       :disabled="isAnyMutationPending || disabled"
     />
 
-    <!-- Link existing transaction -->
-    <template v-if="supportsLinking">
-      <div v-if="!linkedTransaction">
-        <UiButton
-          type="button"
-          variant="outline"
-          class="w-full"
-          :disabled="isAnyMutationPending || disabled"
-          @click="isPickerOpen = true"
-        >
-          {{ $t('forms.portfolioTransfer.linkExistingTransaction') }}
-        </UiButton>
-      </div>
-      <div v-else class="flex items-center gap-2">
-        <div class="min-w-0 flex-1">
-          <TransactionRecord :tx="linkedTransaction" :as-button="false" />
-        </div>
-        <UiButton type="button" variant="ghost" size="icon" class="size-8 shrink-0" @click="linkedTransaction = null">
-          <X :size="16" />
-        </UiButton>
-      </div>
-      <PickTransactionDialog
-        v-model:open="isPickerOpen"
-        :transaction-type="pickerTransactionType"
-        @select="(tx: TransactionModel) => (linkedTransaction = tx)"
-      />
-    </template>
+    <PortfolioTransferLinkSelection
+      v-if="pickerTransactionType"
+      v-model:picker-open="isPickerOpen"
+      :transaction-type="pickerTransactionType"
+      :linked-transaction="linkedTransaction"
+      :disabled="isAnyMutationPending || disabled"
+      @select="linkedTransaction = $event"
+      @clear="linkedTransaction = null"
+    />
 
-    <!-- Regular transfer fields (hidden when linking) -->
-    <template v-if="!isLinkExistingTx">
-      <SelectField
-        v-if="transferType !== 'account-to-portfolio' && showCurrencySelection"
-        v-model="form.selectedCurrency"
-        :label="$t('forms.portfolioTransfer.currencyLabel')"
-        :values="sortedCurrencies"
-        value-key="currencyCode"
-        :label-key="currencyLabel"
-        :placeholder="$t('forms.portfolioTransfer.currencyPlaceholder')"
-        :disabled="isAnyMutationPending || disabled"
-        :error-message="getFieldErrorMessage('form.selectedCurrency')"
-      />
-
-      <FormattedAmountField
-        v-model="amountModel"
-        :currency-code="amountCurrencyCode"
-        :label="amountLabel"
-        :placeholder="$t('forms.portfolioTransfer.amountPlaceholder')"
-        :disabled="isAnyMutationPending || disabled"
-        :error-message="getFieldErrorMessage('form.amount')"
-        @blur="touchField('form.amount')"
-      />
-
-      <DateField
-        v-model="form.date"
-        :label="$t('forms.portfolioTransfer.dateLabel')"
-        :disabled="isAnyMutationPending || disabled"
-        :error-message="getFieldErrorMessage('form.date')"
-        @blur="touchField('form.date')"
-      />
-
-      <TextareaField
-        :rows="1"
-        :max-rows="3"
-        v-model="form.description"
-        :label="$t('forms.portfolioTransfer.descriptionLabel')"
-        :placeholder="$t('forms.portfolioTransfer.descriptionPlaceholder')"
-        :disabled="isAnyMutationPending || disabled"
-      />
-    </template>
+    <PortfolioTransferManualFields
+      v-if="!isLinkExistingTx"
+      v-model:currency="form.selectedCurrency"
+      v-model:amount="amountModel"
+      v-model:date="form.date"
+      v-model:description="form.description"
+      :show-currency-selection="isCurrencyPickerVisible"
+      :currency-options="sortedCurrencies"
+      :currency-label="currencyLabel"
+      :amount-currency-code="amountCurrencyCode"
+      :disabled="isAnyMutationPending || disabled"
+      :currency-error="isCurrencyPickerVisible ? getFieldErrorMessage('form.selectedCurrency') : ''"
+      :amount-error="getFieldErrorMessage('form.amount')"
+      :date-error="getFieldErrorMessage('form.date')"
+      @touch-amount="touchField('form.amount')"
+      @touch-date="touchField('form.date')"
+    />
 
     <div v-if="showSubmitButton !== false" class="flex justify-end gap-4">
       <UiButton type="button" variant="secondary" @click="emit('cancel')" :disabled="isAnyMutationPending || disabled">
@@ -622,38 +477,10 @@ defineExpose({ isSubmitting: isAnyMutationPending, isSubmitDisabled });
       </UiButton>
     </div>
 
-    <AlertDialog.AlertDialog v-model:open="showConfirmDialog">
-      <AlertDialog.AlertDialogContent>
-        <AlertDialog.AlertDialogHeader>
-          <AlertDialog.AlertDialogTitle>{{
-            $t('forms.portfolioTransfer.confirmDialog.title')
-          }}</AlertDialog.AlertDialogTitle>
-          <AlertDialog.AlertDialogDescription>
-            <i18n-t keypath="forms.portfolioTransfer.confirmDialog.description" tag="span">
-              <template #amount>
-                <strong>{{ confirmDialogData?.amount }}</strong>
-              </template>
-              <template #action>
-                <span>{{ confirmDialogData?.action }}</span>
-              </template>
-              <template #from>
-                <strong>{{ confirmDialogData?.from }}</strong>
-              </template>
-              <template #to>
-                <strong>{{ confirmDialogData?.to }}</strong>
-              </template>
-            </i18n-t>
-          </AlertDialog.AlertDialogDescription>
-        </AlertDialog.AlertDialogHeader>
-        <AlertDialog.AlertDialogFooter>
-          <AlertDialog.AlertDialogCancel>{{
-            $t('forms.portfolioTransfer.confirmDialog.cancelButton')
-          }}</AlertDialog.AlertDialogCancel>
-          <AlertDialog.AlertDialogAction variant="default" @click="confirmTransfer">
-            {{ $t('forms.portfolioTransfer.confirmDialog.confirmButton') }}
-          </AlertDialog.AlertDialogAction>
-        </AlertDialog.AlertDialogFooter>
-      </AlertDialog.AlertDialogContent>
-    </AlertDialog.AlertDialog>
+    <PortfolioTransferConfirmation
+      v-model:open="showConfirmDialog"
+      :preview="confirmDialogData"
+      @confirm="confirmTransfer"
+    />
   </form>
 </template>

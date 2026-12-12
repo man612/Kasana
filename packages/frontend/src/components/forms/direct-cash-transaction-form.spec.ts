@@ -1,6 +1,8 @@
 import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
 import AccountSelectField from '@/components/fields/account-select-field.vue';
+import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
+import { Checkbox } from '@/components/lib/ui/checkbox';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import {
   ACCOUNT_CATEGORIES,
@@ -148,6 +150,7 @@ const mountForm = () => {
               forms: {
                 directCashTransaction: {
                   linkedTransactionLabel: 'Linked account',
+                  linkExistingTransaction: 'Link existing transaction',
                   confirmDialog: {
                     title: 'Transfer preview',
                     description: '{action}: {amount} from {from} to {to}',
@@ -209,6 +212,39 @@ const submit = async (wrapper: Wrapper) => {
   await flushPromises();
 };
 
+const linkedExample = (operation: 'deposit' | 'withdrawal'): TransactionModel => ({
+  id: txId,
+  accountId: operation === 'deposit' ? bank.id : NONEXISTENT_ID,
+  amount,
+  currencyCode: 'USD',
+  refAmount: amount,
+  note: '',
+  externalUrl: null,
+  externalReference: null,
+  location: null,
+  time: at,
+  userId: 1,
+  creatorSnapshot: null,
+  transactionType: operation === 'deposit' ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
+  paymentType: PAYMENT_TYPES.bankTransfer,
+  categoryId: NONEXISTENT_ID,
+  accountType: bank.type,
+  refCurrencyCode: 'USD',
+  transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
+  transferId: NONEXISTENT_ID,
+  originalId: '',
+  externalData: {},
+  commissionRate: 0,
+  refCommissionRate: 0,
+  cashbackAmount: 0,
+  originalAmount: null,
+  originalCurrencyCode: null,
+  refundLinked: false,
+  isPlanned: false,
+  createdAt: at,
+  updatedAt: at,
+});
+
 describe('direct cash transaction confirmation ownership', () => {
   it.each([
     { operation: 'deposit', linked: true, account: 'Synthetic bank', currency: 'USD' },
@@ -221,38 +257,7 @@ describe('direct cash transaction confirmation ownership', () => {
     await setTransfer(wrapper);
     if (row.linked) {
       const picker = wrapper.getComponent(PickTransactionDialog);
-      const tx: TransactionModel = {
-        id: txId,
-        accountId: row.operation === 'deposit' ? bank.id : NONEXISTENT_ID,
-        amount,
-        currencyCode: 'USD',
-        refAmount: amount,
-        note: '',
-        externalUrl: null,
-        externalReference: null,
-        location: null,
-        time: at,
-        userId: 1,
-        creatorSnapshot: null,
-        transactionType: row.operation === 'deposit' ? TRANSACTION_TYPES.expense : TRANSACTION_TYPES.income,
-        paymentType: PAYMENT_TYPES.bankTransfer,
-        categoryId: NONEXISTENT_ID,
-        accountType: bank.type,
-        refCurrencyCode: 'USD',
-        transferNature: TRANSACTION_TRANSFER_NATURE.not_transfer,
-        transferId: NONEXISTENT_ID,
-        originalId: '',
-        externalData: {},
-        commissionRate: 0,
-        refCommissionRate: 0,
-        cashbackAmount: 0,
-        originalAmount: null,
-        originalCurrencyCode: null,
-        refundLinked: false,
-        isPlanned: false,
-        createdAt: at,
-        updatedAt: at,
-      };
+      const tx = linkedExample(row.operation);
       picker.vm.$emit('select', tx);
       picker.vm.$emit('update:open', false);
       picker.vm.$emit('closed');
@@ -322,5 +327,143 @@ describe('direct cash transaction confirmation ownership', () => {
     });
     for (const mutation of [mocks.deposit, mocks.withdrawal, mocks.link]) expect(mutation).not.toHaveBeenCalled();
     expect(wrapper.emitted('success')).toHaveLength(1);
+  });
+
+  it('defers picked identity until close, clears stale intent on mode reset, and preserves the cash-reflection flag', async () => {
+    const wrapper = mountForm();
+    await setTransfer(wrapper);
+    let picker = wrapper.getComponent(PickTransactionDialog);
+    expect(picker.props('transactionType')).toBe(TRANSACTION_TYPES.expense);
+    picker.vm.$emit('select', linkedExample('deposit'));
+    await nextTick();
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(false);
+    await submit(wrapper);
+    expect(dialog()).toBeNull();
+    noMutations();
+
+    await setOperation(wrapper, 'withdrawal');
+    await setTransfer(wrapper);
+    picker = wrapper.getComponent(PickTransactionDialog);
+    expect(picker.props('transactionType')).toBe(TRANSACTION_TYPES.income);
+    picker.vm.$emit('closed');
+    await nextTick();
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(false);
+
+    picker.vm.$emit('select', linkedExample('withdrawal'));
+    picker.vm.$emit('update:open', false);
+    await nextTick();
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(false);
+    picker.vm.$emit('closed');
+    await nextTick();
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(true);
+    wrapper.getComponent(Checkbox).vm.$emit('update:modelValue', true);
+    await nextTick();
+    await submit(wrapper);
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(dialog()?.textContent).toContain('Withdraw: USD:1234.56 from Synthetic portfolio to Linked account');
+    noMutations();
+    clickDialog('Confirm preview');
+    await flushPromises();
+    expect(mocks.link).toHaveBeenCalledExactlyOnceWith({
+      transactionId: txId,
+      portfolioId: portfolio.id,
+      affectsCash: false,
+    });
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the direct minimum and UTC day; an error does not clear the retained input or emit success', async () => {
+    const wrapper = mountForm();
+    wrapper.getComponent(DateField).vm.$emit('update:modelValue', new Date('2026-01-04T00:05:00.000Z'));
+    const field = wrapper.getComponent(FormattedAmountField);
+    field.vm.$emit('update:modelValue', 0.001);
+    await nextTick();
+    await submit(wrapper);
+    expect(dialog()).toBeNull();
+    noMutations();
+    expect(wrapper.emitted('success')).toBeUndefined();
+
+    field.vm.$emit('update:modelValue', 0.01);
+    await nextTick();
+    mocks.direct.mockRejectedValueOnce(new Error('Synthetic request rejection'));
+    await submit(wrapper);
+    expect(mocks.direct).toHaveBeenCalledExactlyOnceWith({
+      portfolioId: portfolio.id,
+      type: 'deposit',
+      amount: '0.01',
+      currencyCode: 'IDR',
+      date: '2026-01-04',
+      description: undefined,
+      isAdjustment: false,
+    });
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith({ text: 'Synthetic request rejection', type: 'error' });
+    expect(field.props('modelValue')).toBe(0.01);
+    expect(wrapper.emitted('success')).toBeUndefined();
+    expect(dialog()).toBeNull();
+
+    await submit(wrapper);
+    expect(mocks.direct).toHaveBeenCalledTimes(2);
+    expect(mocks.direct.mock.calls[0]).toEqual(mocks.direct.mock.calls[1]);
+    expect(wrapper.emitted('success')).toHaveLength(1);
+    expect(field.props('modelValue')).toBeNull();
+    expect(mocks.refetch).not.toHaveBeenCalled();
+  });
+
+  it('preserves the manual transfer draft until close, swaps only the visible row, and restores the same controls on clear', async () => {
+    const wrapper = mountForm();
+    await setTransfer(wrapper);
+    const form = wrapper.get('form');
+    const picker = wrapper.getComponent(PickTransactionDialog);
+    const opener = () =>
+      form.findAll<HTMLButtonElement>('button').find((b) => b.text() === 'Link existing transaction')!;
+    expect(opener().element.type).toBe('button');
+    expect(picker.props('open')).toBe(false);
+
+    const manualField = wrapper.getComponent(FormattedAmountField);
+    expect(manualField.props('disabled')).toBe(true);
+    wrapper.getComponent(AccountSelectField).vm.$emit('update:modelValue', bank);
+    await nextTick();
+    expect(manualField.props('disabled')).toBe(false);
+    expect(manualField.props('currencyCode')).toBe('EUR');
+    manualField.vm.$emit('update:modelValue', 15.25);
+    await nextTick();
+    expect(manualField.props('modelValue')).toBe(15.25);
+
+    const originalOpener = opener().element;
+    originalOpener.focus();
+    await opener().trigger('click');
+    expect(picker.props('open')).toBe(true);
+    expect(document.activeElement).toBe(originalOpener);
+    expect(wrapper.find('.lajur-flow-row .lajur-flow-row').exists()).toBe(false);
+    expect(form.findAll('.lajur-flow-row')).toHaveLength(1);
+
+    const tx = linkedExample('deposit');
+    picker.vm.$emit('select', tx);
+    picker.vm.$emit('update:open', false);
+    await nextTick();
+    expect(picker.props('open')).toBe(false);
+    expect(opener().element).toBe(originalOpener);
+    expect(manualField.props('modelValue')).toBe(15.25);
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(false);
+    noMutations();
+
+    picker.vm.$emit('closed');
+    await nextTick();
+    expect(originalOpener.isConnected).toBe(false);
+    expect(form.findAll('.lajur-flow-row')).toHaveLength(1);
+    expect(wrapper.getComponent({ name: 'TransactionRecord' }).props('tx')).toEqual(tx);
+    expect(wrapper.getComponent(Checkbox).props('modelValue')).toBe(false);
+    const clear = form.get<HTMLButtonElement>('.lajur-flow-row button');
+    expect(clear.element.type).toBe('button');
+    await clear.trigger('click');
+    expect(wrapper.findComponent({ name: 'TransactionRecord' }).exists()).toBe(false);
+    const restored = wrapper.getComponent(FormattedAmountField);
+    expect(restored.props('modelValue')).toBe(15.25);
+    expect(restored.props('currencyCode')).toBe('EUR');
+    noMutations();
+
+    await wrapper.setProps({ disabled: true });
+    expect(opener().element.disabled).toBe(true);
+    expect(restored.props('disabled')).toBe(true);
   });
 });

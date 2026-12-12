@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { loadExchangeRatesForDate } from '@/api/currencies';
 import { beiLotsToShares } from '@/common/utils/investment-units';
-import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import { type SettlementMode, calculateSettlementPreview } from '@/common/utils/settlement-preview';
+import { type SettlementMode } from '@/common/utils/settlement-preview';
 import DateField from '@/components/fields/date-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
 import InputField from '@/components/fields/input-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import TextareaField from '@/components/fields/textarea-field.vue';
 import { Checkbox } from '@/components/lib/ui/checkbox';
-import { type PillTabItem, PillTabs } from '@/components/lib/ui/pill-tabs';
+import type { PillTabItem } from '@/components/lib/ui/pill-tabs';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import { useCreateInvestmentTransaction } from '@/composable/data-queries/investment-transactions';
 import { useFormValidation } from '@/composable/form-validator';
@@ -17,11 +15,14 @@ import { useCurrencyName, useFormatCurrency } from '@/composable/formatters';
 import { useLinkedCurrencyGroup } from '@/composable/use-linked-currency-group';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { INVESTMENT_TRANSACTION_CATEGORY, type CurrencyModel } from '@bt/shared/types';
-import { useQuery } from '@tanstack/vue-query';
 import { minValue, required, requiredIf } from '@vuelidate/validators';
-import { format } from 'date-fns';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import InvestmentTransactionQuantity from './investment-transaction-quantity.vue';
+import InvestmentTransactionFxControls from './investment-transaction-fx-controls.vue';
+import { useInvestmentTransactionPreview } from './investment-transaction-preview';
+import InvestmentSettlementPreview from './investment-transaction-settlement-preview.vue';
 
 const { t } = useI18n();
 
@@ -123,39 +124,6 @@ const feeAmount = computed<number | null>({
   },
 });
 
-const basicCashAmount = computed(() => {
-  if (!transactionQuantity.value || form.price === '' || useSettlement.value) return null;
-  const gross = Number(transactionQuantity.value) * Number(form.price);
-  const fees = Number(form.fees);
-  if (!Number.isFinite(gross) || !Number.isFinite(fees)) return null;
-  if (form.type.value === INVESTMENT_TRANSACTION_CATEGORY.buy) return -(gross + fees);
-  if (form.type.value === INVESTMENT_TRANSACTION_CATEGORY.sell) return gross - fees;
-  return null;
-});
-
-const isCrossCurrency = computed(
-  () =>
-    useSettlement.value &&
-    !!form.settlementCurrency &&
-    !!securityCurrencyCode.value &&
-    form.settlementCurrency.code !== securityCurrencyCode.value,
-);
-
-const isCashReceived = computed(() =>
-  (
-    [
-      INVESTMENT_TRANSACTION_CATEGORY.sell,
-      INVESTMENT_TRANSACTION_CATEGORY.dividend,
-    ] as INVESTMENT_TRANSACTION_CATEGORY[]
-  ).includes(form.type.value as INVESTMENT_TRANSACTION_CATEGORY),
-);
-
-const settlementModeItems = computed<PillTabItem[]>(() => [
-  { value: 'fee', label: t('forms.investmentTransaction.settlement.modeFee') },
-  { value: 'auto', label: t('forms.investmentTransaction.settlement.modeAuto') },
-  { value: 'rate', label: t('forms.investmentTransaction.settlement.modeRate') },
-]);
-
 // Default the settlement currency to the security's currency once the toggle
 // is on. Stays in sync until the user picks something else.
 watch([useSettlement, securityCurrencyCode], ([enabled, currencyCode]) => {
@@ -174,73 +142,20 @@ watch(
   { immediate: true },
 );
 
-// Drives the "Auto" mode preview only. The backend re-fetches authoritatively.
-const transactionDateStr = computed(() => format(form.date, 'yyyy-MM-dd'));
-const marketRatesEnabled = computed(() => isCrossCurrency.value && settlementMode.value === 'auto');
-const marketRatesQuery = useQuery({
-  queryKey: computed(() => [...VUE_QUERY_CACHE_KEYS.exchangeRatesForDate, transactionDateStr.value]),
-  queryFn: () => loadExchangeRatesForDate(transactionDateStr.value),
-  enabled: marketRatesEnabled,
-  // Historical market rates for a fixed date never change
-  staleTime: Infinity,
-});
-
-// Stored rates are USD-pivoted (1 USD = N units), so the security→settlement
-// cross-rate is the ratio of the two USD legs.
-const RATES_PIVOT_CURRENCY = 'USD';
-const marketRate = computed<number | null>(() => {
-  if (!isCrossCurrency.value || !securityCurrencyCode.value || !form.settlementCurrency) return null;
-  const rates = marketRatesQuery.data.value;
-  if (!rates) return null;
-
-  const findUsdRate = (code: string): number | null => {
-    if (code === RATES_PIVOT_CURRENCY) return 1;
-    return rates.find((r) => r.baseCode === RATES_PIVOT_CURRENCY && r.quoteCode === code)?.rate ?? null;
-  };
-
-  const usdToSecurity = findUsdRate(securityCurrencyCode.value);
-  const usdToSettlement = findUsdRate(form.settlementCurrency.code);
-  if (!usdToSecurity || !usdToSettlement) return null;
-
-  return usdToSettlement / usdToSecurity;
-});
-
-const settlementPreview = computed(() => {
-  if (!isCrossCurrency.value) return null;
-  return calculateSettlementPreview({
-    isCashIn: isCashReceived.value,
-    quantity: transactionQuantity.value ?? '',
-    price: form.price,
-    totalCash: form.settlementAmount,
-    mode: settlementMode.value,
-    fee: form.settlementFees,
-    rate: settlementMode.value === 'auto' ? (marketRate.value ?? undefined) : form.settlementRate,
-  });
-});
-
-const isPreviewLoading = computed(() => settlementMode.value === 'auto' && marketRatesQuery.isLoading.value);
-const isMarketRateErrored = computed(
-  () => settlementMode.value === 'auto' && marketRatesEnabled.value && marketRatesQuery.isError.value,
-);
-const isMarketRateMissing = computed(
-  () =>
-    settlementMode.value === 'auto' &&
-    marketRatesEnabled.value &&
-    !marketRatesQuery.isLoading.value &&
-    !marketRatesQuery.isError.value &&
-    marketRate.value === null,
-);
-
-const previewData = computed(() => {
-  const preview = settlementPreview.value;
-  if (!preview || !form.settlementCurrency) return null;
-  return {
-    rateOnly: settlementMode.value === 'fee',
-    fee: preview.fee,
-    feeStr: preview.fee.toFixed(2),
-    rate: preview.rate.toFixed(4),
-    currency: form.settlementCurrency.code,
-  };
+const {
+  basicCashAmount,
+  isCrossCurrency,
+  isCashReceived,
+  isPreviewLoading,
+  isMarketRateErrored,
+  isMarketRateMissing,
+  previewData,
+} = useInvestmentTransactionPreview({
+  form,
+  transactionQuantity,
+  useSettlement,
+  settlementMode,
+  securityCurrencyCode,
 });
 
 const validationRules = computed(() => ({
@@ -380,38 +295,23 @@ defineExpose({ isSubmitDisabled, isSubmitting: createTransactionMutation.isPendi
         @blur="touchField('form.security')"
       />
 
-      <PillTabs
-        full-width
-        v-if="showLotPicker"
-        v-model="quantityUnit"
-        :items="quantityUnits"
-        :aria-label="$t('forms.investmentTransaction.quantityLabel')"
-        @update:model-value="form.quantity = ''"
-      />
-      <InputField
-        v-model="form.quantity"
-        :label="
-          $t(
-            quantityInLots
-              ? 'forms.investmentTransaction.quantityLots'
-              : showLotPicker
-                ? 'forms.investmentTransaction.quantityShares'
-                : 'forms.investmentTransaction.quantityLabel',
-          )
+      <InvestmentTransactionQuantity
+        v-model:quantity="form.quantity"
+        :show-lot-picker="showLotPicker"
+        :quantity-in-lots="quantityInLots"
+        :quantity-unit="quantityUnit"
+        :quantity-units="quantityUnits"
+        :has-invalid-lots="hasInvalidLots"
+        :pending="createTransactionMutation.isPending.value"
+        :quantity-error="hasInvalidLots ? '' : getFieldErrorMessage('form.quantity')"
+        @change-unit="
+          (unit) => {
+            quantityUnit = unit;
+            form.quantity = '';
+          }
         "
-        type="number"
-        step="any"
-        :placeholder="$t('forms.investmentTransaction.quantityPlaceholder')"
-        :disabled="createTransactionMutation.isPending.value"
-        :error-message="
-          hasInvalidLots ? $t('forms.investmentTransaction.invalidLots') : getFieldErrorMessage('form.quantity')
-        "
-        @blur="touchField('form.quantity')"
+        @blur-quantity="touchField('form.quantity')"
       />
-
-      <p v-if="showLotPicker" class="text-muted-foreground -mt-3 text-xs">
-        {{ $t('forms.investmentTransaction.beiLotHelp') }}
-      </p>
 
       <div>
         <FormattedAmountField
@@ -543,93 +443,24 @@ defineExpose({ isSubmitDisabled, isSubmitting: createTransactionMutation.isPendi
             </div>
           </div>
 
-          <template v-if="isCrossCurrency">
-            <PillTabs
-              v-model="settlementMode"
-              :items="settlementModeItems"
-              :disabled="createTransactionMutation.isPending.value"
-            />
-
-            <div class="grid grid-cols-1 items-start gap-4 @md:grid-cols-2">
-              <div v-if="settlementMode === 'fee'">
-                <InputField
-                  v-model="form.settlementFees"
-                  :label="$t('forms.investmentTransaction.settlement.feeLabel')"
-                  type="number"
-                  step="any"
-                  :placeholder="$t('forms.investmentTransaction.settlement.feePlaceholder')"
-                  :disabled="createTransactionMutation.isPending.value"
-                />
-                <p class="text-muted-foreground mt-1.5 text-xs">
-                  {{ $t('forms.investmentTransaction.settlement.crossCurrencyFeeHint') }}
-                </p>
-              </div>
-
-              <div v-else-if="settlementMode === 'rate'">
-                <InputField
-                  v-model="form.settlementRate"
-                  :label="$t('forms.investmentTransaction.settlement.rateLabel')"
-                  type="number"
-                  step="any"
-                  :placeholder="$t('forms.investmentTransaction.settlement.ratePlaceholder')"
-                  :disabled="createTransactionMutation.isPending.value"
-                  :error-message="getFieldErrorMessage('form.settlementRate')"
-                  @blur="touchField('form.settlementRate')"
-                />
-                <p class="text-muted-foreground mt-1.5 text-xs">
-                  {{ $t('forms.investmentTransaction.settlement.rateHint') }}
-                </p>
-              </div>
-
-              <p v-else class="text-muted-foreground text-xs">
-                {{ $t('forms.investmentTransaction.settlement.autoHint') }}
-              </p>
-
-              <div
-                class="bg-muted/40 grid min-h-14 items-center rounded-md px-3 py-2 text-xs"
-                data-test="settlement-preview-box"
-              >
-                <div
-                  v-if="isPreviewLoading"
-                  class="bg-muted h-4 w-40 animate-pulse rounded"
-                  data-test="preview-skeleton"
-                />
-                <p v-else-if="isMarketRateErrored" class="text-destructive-text">
-                  {{ $t('forms.investmentTransaction.settlement.previewFetchFailed') }}
-                </p>
-                <p v-else-if="isMarketRateMissing" class="text-destructive-text">
-                  {{ $t('forms.investmentTransaction.settlement.previewUnavailable') }}
-                </p>
-                <template v-else-if="previewData">
-                  <p v-if="previewData.rateOnly" class="font-medium" data-test="settlement-preview">
-                    <i18n-t keypath="forms.investmentTransaction.settlement.previewRate" tag="span">
-                      <template #rate>
-                        <span class="text-foreground font-mono">{{ previewData.rate }}</span>
-                      </template>
-                    </i18n-t>
-                  </p>
-                  <p v-else class="font-medium" data-test="settlement-preview">
-                    <i18n-t keypath="forms.investmentTransaction.settlement.previewFee" tag="span">
-                      <template #fee>
-                        <span
-                          :class="['font-mono', previewData.fee > 0 ? 'text-app-expense-color' : 'text-foreground']"
-                        >
-                          {{ previewData.feeStr }}
-                        </span>
-                      </template>
-                      <template #currency>{{ previewData.currency }}</template>
-                      <template #rate>
-                        <span class="text-foreground font-mono">{{ previewData.rate }}</span>
-                      </template>
-                    </i18n-t>
-                  </p>
-                </template>
-                <p v-else class="text-muted-foreground/70">
-                  {{ $t('forms.investmentTransaction.settlement.previewPlaceholder') }}
-                </p>
-              </div>
-            </div>
-          </template>
+          <InvestmentTransactionFxControls
+            v-if="isCrossCurrency"
+            v-model:mode="settlementMode"
+            v-model:fees="form.settlementFees"
+            v-model:rate="form.settlementRate"
+            :pending="createTransactionMutation.isPending.value"
+            :rate-error="settlementMode === 'rate' ? getFieldErrorMessage('form.settlementRate') : ''"
+            @touch-rate="touchField('form.settlementRate')"
+          >
+            <template #preview>
+              <InvestmentSettlementPreview
+                :is-preview-loading="isPreviewLoading"
+                :is-market-rate-errored="isMarketRateErrored"
+                :is-market-rate-missing="isMarketRateMissing"
+                :preview-data="previewData"
+              />
+            </template>
+          </InvestmentTransactionFxControls>
         </div>
       </Transition>
     </details>

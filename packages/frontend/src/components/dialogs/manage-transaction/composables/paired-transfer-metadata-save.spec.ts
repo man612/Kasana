@@ -15,10 +15,10 @@ import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
-import { prepopulateForm } from '../helpers';
 import { FORM_TYPES, type UI_FORM_STRUCT } from '../types';
 import { captureHydratedTransferPair } from '../utils/prepare-transfer-metadata-update';
 import { prepareTxUpdationParams } from '../utils/prepare-tx-updation-params';
+import { prepopulateForm } from '../utils/prepopulate-transaction-form';
 import { useSubmitTransaction } from './use-submit-transaction';
 
 const mocks = vi.hoisted(() => ({

@@ -100,37 +100,17 @@
                 {{ t('dashboard.widgets.balanceTrend.componentsSettings.description') }}
               </p>
 
-              <div class="flex items-center justify-between gap-2 rounded-md px-2 py-2">
-                <span class="text-sm font-medium">
-                  {{ t('dashboard.widgets.balanceTrend.componentsSettings.vehicles') }}
-                </span>
-                <Switch
-                  :model-value="persistedSettings.includeVehiclesInTotal"
-                  @update:model-value="onIncludeVehiclesToggle"
-                />
-              </div>
-
-              <div class="flex items-center justify-between gap-2 rounded-md px-2 py-2">
-                <span class="text-sm font-medium">
-                  {{ t('dashboard.widgets.balanceTrend.componentsSettings.ventures') }}
-                </span>
-                <Switch
-                  :model-value="persistedSettings.includeVenturesInTotal"
-                  @update:model-value="onIncludeVenturesToggle"
-                />
-              </div>
-
-              <div class="flex items-center justify-between gap-2 rounded-md px-2 py-2">
-                <div class="flex min-w-0 items-center gap-1">
-                  <span class="text-sm font-medium">
-                    {{ t('dashboard.widgets.balanceTrend.componentsSettings.loans') }}
-                  </span>
+              <div
+                v-for="option in componentOptions"
+                :key="option.key"
+                class="flex items-center justify-between gap-2 rounded-md px-2 py-2"
+              >
+                <div v-if="option.key === 'includeLoansInTotal'" class="flex min-w-0 items-center gap-1">
+                  <span class="text-sm font-medium">{{ t(option.labelKey) }}</span>
                   <HintIcon :content="t('dashboard.widgets.balanceTrend.componentsSettings.loansTooltip')" />
                 </div>
-                <Switch
-                  :model-value="persistedSettings.includeLoansInTotal"
-                  @update:model-value="onIncludeLoansToggle"
-                />
+                <span v-else class="text-sm font-medium">{{ t(option.labelKey) }}</span>
+                <Switch :model-value="persistedSettings[option.key]" @update:model-value="option.toggle" />
               </div>
             </div>
           </div>
@@ -230,6 +210,8 @@ import type { Ref } from 'vue';
 import { computed, inject, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { readBalanceTrendFlag, readBalanceTrendSpikeSettings } from '../balance-trend-widget-settings';
+
 const props = defineProps<{
   /** Whether the chart currently draws a projection, which owns the x-axis end while it does. */
   isProjectionActive: boolean;
@@ -244,23 +226,15 @@ const saveWidgetConfig =
   );
 const notifyIncludePlannedSaveError = useIncludePlannedSaveError();
 
-const FIT_TO_LATEST_DATA_DEFAULT = true;
-const INCLUDE_VEHICLES_DEFAULT = true;
-const INCLUDE_VENTURES_DEFAULT = true;
-const INCLUDE_LOANS_DEFAULT = true;
-
 const persistedSettings = computed(() => {
-  const cfg = widgetConfigRef?.value?.config;
+  const config = widgetConfigRef?.value?.config;
   return {
-    enabled: (cfg?.spikesEnabled as boolean | undefined) ?? SPIKE_DEFAULTS.enabled,
-    percentThreshold: (cfg?.spikePercentThreshold as number | undefined) ?? SPIKE_DEFAULTS.percentThreshold,
-    absoluteThreshold: (cfg?.spikeAbsoluteThreshold as number | undefined) ?? SPIKE_DEFAULTS.absoluteThreshold,
-    maxSpikes: (cfg?.spikeMaxCount as number | undefined) ?? SPIKE_DEFAULTS.maxSpikes,
-    fitToLatestData: (cfg?.fitToLatestData as boolean | undefined) ?? FIT_TO_LATEST_DATA_DEFAULT,
-    includeVehiclesInTotal: (cfg?.includeVehiclesInTotal as boolean | undefined) ?? INCLUDE_VEHICLES_DEFAULT,
-    includeVenturesInTotal: (cfg?.includeVenturesInTotal as boolean | undefined) ?? INCLUDE_VENTURES_DEFAULT,
-    includeLoansInTotal: (cfg?.includeLoansInTotal as boolean | undefined) ?? INCLUDE_LOANS_DEFAULT,
-    includePlanned: readIncludePlanned({ config: cfg }),
+    ...readBalanceTrendSpikeSettings(config),
+    fitToLatestData: readBalanceTrendFlag(config, 'fitToLatestData'),
+    includeVehiclesInTotal: readBalanceTrendFlag(config, 'includeVehiclesInTotal'),
+    includeVenturesInTotal: readBalanceTrendFlag(config, 'includeVenturesInTotal'),
+    includeLoansInTotal: readBalanceTrendFlag(config, 'includeLoansInTotal'),
+    includePlanned: readIncludePlanned({ config }),
   };
 });
 
@@ -272,17 +246,30 @@ const fitToLatestDataTooltip = computed(() =>
     : t('dashboard.widgets.balanceTrend.settings.fitToLatestDataTooltip'),
 );
 
+// The panel and collapsed readout share order and labels. Keep each switch
+// bound to its original single-field save callback.
+const componentOptions = [
+  {
+    key: 'includeVehiclesInTotal',
+    labelKey: 'dashboard.widgets.balanceTrend.componentsSettings.vehicles',
+    toggle: onIncludeVehiclesToggle,
+  },
+  {
+    key: 'includeVenturesInTotal',
+    labelKey: 'dashboard.widgets.balanceTrend.componentsSettings.ventures',
+    toggle: onIncludeVenturesToggle,
+  },
+  {
+    key: 'includeLoansInTotal',
+    labelKey: 'dashboard.widgets.balanceTrend.componentsSettings.loans',
+    toggle: onIncludeLoansToggle,
+  },
+] as const;
+
 const includeInTotalSummary = computed(() => {
-  const excluded: string[] = [];
-  if (!persistedSettings.value.includeVehiclesInTotal) {
-    excluded.push(t('dashboard.widgets.balanceTrend.componentsSettings.vehicles'));
-  }
-  if (!persistedSettings.value.includeVenturesInTotal) {
-    excluded.push(t('dashboard.widgets.balanceTrend.componentsSettings.ventures'));
-  }
-  if (!persistedSettings.value.includeLoansInTotal) {
-    excluded.push(t('dashboard.widgets.balanceTrend.componentsSettings.loans'));
-  }
+  const excluded = componentOptions.flatMap((option) =>
+    persistedSettings.value[option.key] ? [] : [t(option.labelKey)],
+  );
   return excluded.length === 0
     ? t('dashboard.widgets.balanceTrend.componentsSettings.allIncluded')
     : t('dashboard.widgets.balanceTrend.componentsSettings.excluding', { items: excluded.join(', ') });

@@ -27,15 +27,15 @@ import { useQuery } from '@tanstack/vue-query';
 import { type Component, computed } from 'vue';
 
 import {
-  type GoalPeriodUnit,
   type PanelContext,
   amountToneClass,
   formatPeriodLabel,
   isPastPeriod,
   scheduledForLines,
   sumLineTotals,
-  TREND_PERIOD_COUNT,
 } from '../helpers';
+import { type GoalPeriodUnit } from '../helpers/goal-presentation';
+import { TREND_PERIOD_COUNT } from '../helpers/reporting-trends';
 import PanelBreakdownSection from './panel-breakdown-section.vue';
 import PanelCoverageSection from './panel-coverage-section.vue';
 import PanelGoalSection from './panel-goal-section.vue';

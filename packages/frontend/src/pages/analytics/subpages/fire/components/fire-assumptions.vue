@@ -123,33 +123,13 @@
         </SidePanelSectionTrigger>
         <SidePanelSectionContent>
           <div ref="counts" class="flex flex-col gap-2">
-            <div v-for="row in countRows" :key="row.key" class="flex items-center justify-between gap-3 text-sm">
-              <label class="flex items-center gap-2">
-                <Switch
-                  :model-value="row.setting === null || settings[row.setting]"
-                  :disabled="row.setting === null"
-                  @update:model-value="onCountToggle({ setting: row.setting, value: $event })"
-                />
-                {{ row.label }}
-              </label>
-              <span class="text-muted-foreground tabular-nums">{{ formatBaseCurrency(row.amount) }}</span>
-            </div>
-            <p class="text-muted-foreground text-xs">{{ $t('analytics.fire.assumptions.countsHint') }}</p>
-            <i18n-t
-              v-if="archivedHeld.count > 0"
-              keypath="analytics.fire.assumptions.archivedNote"
-              :plural="archivedHeld.count"
-              tag="p"
-              class="text-muted-foreground text-xs"
-            >
-              <template #count>{{ archivedHeld.count }}</template>
-              <template #amount>{{ formatBaseCurrency(archivedHeld.amount) }}</template>
-              <template #link>
-                <RouterLink :to="{ name: ROUTES_NAMES.accounts }" class="text-primary-text hover:underline">
-                  {{ $t('analytics.fire.assumptions.archivedNoteLink') }}
-                </RouterLink>
-              </template>
-            </i18n-t>
+            <FireAssumptionsCounts
+              :buckets="plan.inputs.buckets"
+              :accounts="accounts"
+              :source-settings="settings"
+              :format-base-currency="formatBaseCurrency"
+              @toggle-source="onCountToggle"
+            />
           </div>
         </SidePanelSectionContent>
       </SidePanelSection>
@@ -274,7 +254,6 @@ import {
   SidePanelSections,
 } from '@/components/lib/ui/side-panel';
 import { Slider } from '@/components/lib/ui/slider';
-import { Switch } from '@/components/lib/ui/switch';
 import { useFormatCurrency } from '@/composable';
 import type { FirePlan } from '@/composable/fire/build-fire-plan';
 import { FIRE_SEED_MIN_MONTHS } from '@/composable/fire/derive-fire-seed';
@@ -288,42 +267,35 @@ import { ROUTES_NAMES } from '@/routes/constants';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import {
-  ACCOUNT_STATUSES,
   FIRE_DEFAULTS,
-  FIRE_LIMITS,
   FIRE_MAX_EXCLUDED_CATEGORIES,
   type FireSettings,
   isPortfolioIndicatorId,
 } from '@bt/shared/types';
 import { LayersIcon, PercentIcon, PiggyBankIcon, SlidersHorizontalIcon, TrendingUpIcon, WalletIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { type ComponentPublicInstance, computed, reactive, ref, useTemplateRef, watch } from 'vue';
+import { type ComponentPublicInstance, computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { type AssumptionSection, useAssumptionSections } from '../composables/use-assumption-sections';
 
-export type FireFocusField = 'spending' | 'contribution' | 'counts' | 'return' | 'barista' | 'birthYear' | 'coastAge';
-export type FireToggleSource = 'includeVentures' | 'includeVehicles' | 'includeLoans';
+import FireAssumptionsCounts, { type FireToggleSource } from './fire-assumptions-counts.vue';
+import {
+  type FireAssumptionNumberKey,
+  clampFireAssumptionLimit,
+  useFireAssumptionNumberEditor,
+} from './use-fire-assumption-number-editor';
 
-type NumberKey =
-  | 'annualSpendingOverride'
-  | 'monthlyContributionOverride'
-  | 'baristaMonthlyIncome'
-  | 'withdrawalRatePct'
-  | 'leanMultiplier'
-  | 'fatMultiplier'
-  | 'birthYear'
-  | 'coastTargetAge';
-type LimitedKey = Extract<NumberKey, keyof typeof FIRE_LIMITS>;
+export type FireFocusField = 'spending' | 'contribution' | 'counts' | 'return' | 'barista' | 'birthYear' | 'coastAge';
+export type { FireToggleSource } from './fire-assumptions-counts.vue';
 
 const WITHDRAWAL_PRESETS = [3, 3.5, 4, 4.5];
 const CUSTOM_WITHDRAWAL = 'custom';
 const INFLATION_SLIDER = { min: 0, max: 10, step: 0.5 };
-const INTEGER_KEYS: NumberKey[] = ['birthYear', 'coastTargetAge'];
 const BADGE_CLASS = 'border-border inline-flex h-6 items-center rounded-full border px-2 text-xs whitespace-nowrap';
 // Keeps typed digits clear of the badge, with room for longer translations of it.
 const BADGE_INPUT_CLASS = '[&_input]:pr-24';
-const MORE_FIELD_BY_FOCUS: Partial<Record<FireFocusField, NumberKey>> = {
+const MORE_FIELD_BY_FOCUS: Partial<Record<FireFocusField, FireAssumptionNumberKey>> = {
   barista: 'baristaMonthlyIncome',
   birthYear: 'birthYear',
   coastAge: 'coastTargetAge',
@@ -367,60 +339,12 @@ const update = ({ patch }: { patch: Partial<FireSettings> }) => {
 
 const formatPct = ({ value }: { value: number }) => `${Number(value.toFixed(1))}%`;
 
-const isLimitedKey = (key: NumberKey): key is LimitedKey => key in FIRE_LIMITS;
-
-const pending = reactive<Partial<Record<NumberKey, number | null>>>({});
-
-const fallbackValue = ({ key }: { key: NumberKey }): number | null => {
-  if (key === 'annualSpendingOverride') return seed.value.spending === null ? null : Math.round(seed.value.spending);
-  if (key === 'monthlyContributionOverride') return Math.round(seed.value.contribution);
-  return props.settings[key];
-};
-
-const displayValue = ({ key }: { key: NumberKey }) =>
-  key in pending ? (pending[key] ?? null) : (props.modelValue[key] ?? fallbackValue({ key }));
-
-const isValid = ({ key, value }: { key: NumberKey; value: number }) => {
-  if (INTEGER_KEYS.includes(key) && !Number.isInteger(value)) return false;
-  if (isLimitedKey(key)) return value >= FIRE_LIMITS[key].min && value <= FIRE_LIMITS[key].max;
-  return key === 'monthlyContributionOverride' || value >= 0;
-};
-
-const emptyValue = ({ key }: { key: NumberKey }): number | null =>
-  key === 'withdrawalRatePct' || key === 'leanMultiplier' || key === 'fatMultiplier' || key === 'coastTargetAge'
-    ? FIRE_DEFAULTS[key]
-    : null;
-
-const clampToLimit = ({ key, value }: { key: keyof typeof FIRE_LIMITS; value: number }) =>
-  Math.min(FIRE_LIMITS[key].max, Math.max(FIRE_LIMITS[key].min, value));
-
-const clampValue = ({ key, value }: { key: NumberKey; value: number }) => {
-  const rounded = INTEGER_KEYS.includes(key) ? Math.round(value) : value;
-  if (isLimitedKey(key)) return clampToLimit({ key, value: rounded });
-  return key === 'monthlyContributionOverride' ? rounded : Math.max(0, rounded);
-};
-
-// Out-of-range values stay local until blur: the backend rejects them, and the draft autosaves mid-typing.
-const onNumberInput = ({ key, value }: { key: NumberKey; value: string | number | null }) => {
-  const numeric = value === null || value === '' ? null : Number(value);
-  if (numeric !== null && !Number.isNaN(numeric) && isValid({ key, value: numeric })) {
-    delete pending[key];
-    update({ patch: { [key]: numeric } });
-  } else {
-    pending[key] = numeric;
-  }
-};
-
-const onNumberBlur = ({ key }: { key: NumberKey }) => {
-  if (!(key in pending)) return;
-  const value = pending[key] ?? null;
-  delete pending[key];
-  update({
-    patch: {
-      [key]: value === null || Number.isNaN(value) ? emptyValue({ key }) : clampValue({ key, value }),
-    },
-  });
-};
+const { displayValue, onNumberInput, onNumberBlur } = useFireAssumptionNumberEditor({
+  readModel: () => props.modelValue,
+  readSettings: () => props.settings,
+  readSeed: () => seed.value,
+  commit: update,
+});
 
 // The server expands a saved parent over its whole subtree, so unticking a subcategory also drops its ancestors.
 const onExcludedChange = ({ ids }: { ids: string[] }) => {
@@ -438,47 +362,8 @@ const onExcludedChange = ({ ids }: { ids: string[] }) => {
   });
 };
 
-const countRows = computed<{ key: string; label: string; amount: number; setting: FireToggleSource | null }[]>(() => {
-  const { buckets } = props.plan.inputs;
-  return [
-    { key: 'accounts', label: t('analytics.fire.assumptions.countsCash'), amount: buckets.accounts, setting: null },
-    {
-      key: 'portfolios',
-      label: t('analytics.fire.assumptions.countsPortfolios'),
-      amount: buckets.portfolios,
-      setting: null,
-    },
-    {
-      key: 'ventures',
-      label: t('analytics.fire.assumptions.countsVentures'),
-      amount: buckets.ventures,
-      setting: 'includeVentures',
-    },
-    {
-      key: 'vehicles',
-      label: t('analytics.fire.assumptions.countsVehicles'),
-      amount: buckets.vehicles,
-      setting: 'includeVehicles',
-    },
-    {
-      key: 'loans',
-      label: t('analytics.fire.assumptions.countsLoans'),
-      amount: buckets.loans,
-      setting: 'includeLoans',
-    },
-  ];
-});
-
-const archivedHeld = computed(() => {
-  const held = (accounts.value ?? []).filter(
-    (account) =>
-      account.status === ACCOUNT_STATUSES.archived && account.excludeFromStats && account.refCurrentBalance > 0,
-  );
-  return { count: held.length, amount: held.reduce((total, account) => total + account.refCurrentBalance, 0) };
-});
-
-const onCountToggle = ({ setting, value }: { setting: FireToggleSource | null; value: boolean }) => {
-  if (setting !== null) update({ patch: { [setting]: value } });
+const onCountToggle = ({ setting, value }: { setting: FireToggleSource; value: boolean }) => {
+  update({ patch: { [setting]: value } });
 };
 
 const isPresetReturn = computed(
@@ -500,7 +385,7 @@ const onIndicatorChange = ({ id }: { id: string }) => {
   const seedCustom =
     id === CUSTOM_INDICATOR_ID && props.settings.customReturnPct === null
       ? {
-          customReturnPct: clampToLimit({
+          customReturnPct: clampFireAssumptionLimit({
             key: 'customReturnPct',
             value: (
               getIndicatorById({ id: props.settings.returnIndicatorId }) ??
@@ -514,7 +399,7 @@ const onIndicatorChange = ({ id }: { id: string }) => {
 
 const onCustomRateChange = ({ value }: { value: number }) => {
   if ((latest.returnIndicatorId ?? FIRE_DEFAULTS.returnIndicatorId) !== CUSTOM_INDICATOR_ID) return;
-  update({ patch: { customReturnPct: clampToLimit({ key: 'customReturnPct', value }) } });
+  update({ patch: { customReturnPct: clampFireAssumptionLimit({ key: 'customReturnPct', value }) } });
 };
 
 const isCustomWithdrawalPicked = ref(false);
@@ -540,41 +425,49 @@ const moreSummary = computed(() =>
     age: props.settings.coastTargetAge,
   }),
 );
-const moreFields = computed<{ key: NumberKey; label: string; placeholder: string; step: string }[]>(() => [
-  {
-    key: 'leanMultiplier',
-    label: t('analytics.fire.assumptions.leanLabel'),
-    placeholder: t('analytics.fire.assumptions.leanPlaceholder'),
-    step: '0.05',
-  },
-  {
-    key: 'fatMultiplier',
-    label: t('analytics.fire.assumptions.fatLabel'),
-    placeholder: t('analytics.fire.assumptions.fatPlaceholder'),
-    step: '0.1',
-  },
-  {
-    key: 'baristaMonthlyIncome',
-    label: t('analytics.fire.assumptions.baristaLabel'),
-    placeholder: t('analytics.fire.assumptions.baristaPlaceholder'),
-    step: '1',
-  },
-  {
-    key: 'birthYear',
-    label: t('analytics.fire.assumptions.birthYearLabel'),
-    placeholder: t('analytics.fire.assumptions.birthYearPlaceholder'),
-    step: '1',
-  },
-  {
-    key: 'coastTargetAge',
-    label: t('analytics.fire.assumptions.coastAgeLabel'),
-    placeholder: t('analytics.fire.assumptions.coastAgePlaceholder'),
-    step: '1',
-  },
-]);
+const moreFields = computed<{ key: FireAssumptionNumberKey; label: string; placeholder: string; step: string }[]>(
+  () => [
+    {
+      key: 'leanMultiplier',
+      label: t('analytics.fire.assumptions.leanLabel'),
+      placeholder: t('analytics.fire.assumptions.leanPlaceholder'),
+      step: '0.05',
+    },
+    {
+      key: 'fatMultiplier',
+      label: t('analytics.fire.assumptions.fatLabel'),
+      placeholder: t('analytics.fire.assumptions.fatPlaceholder'),
+      step: '0.1',
+    },
+    {
+      key: 'baristaMonthlyIncome',
+      label: t('analytics.fire.assumptions.baristaLabel'),
+      placeholder: t('analytics.fire.assumptions.baristaPlaceholder'),
+      step: '1',
+    },
+    {
+      key: 'birthYear',
+      label: t('analytics.fire.assumptions.birthYearLabel'),
+      placeholder: t('analytics.fire.assumptions.birthYearPlaceholder'),
+      step: '1',
+    },
+    {
+      key: 'coastTargetAge',
+      label: t('analytics.fire.assumptions.coastAgeLabel'),
+      placeholder: t('analytics.fire.assumptions.coastAgePlaceholder'),
+      step: '1',
+    },
+  ],
+);
 
-const moreFieldRefs: Partial<Record<NumberKey, HTMLElement>> = {};
-const setMoreFieldRef = ({ key, el }: { key: NumberKey; el: Element | ComponentPublicInstance | null }) => {
+const moreFieldRefs: Partial<Record<FireAssumptionNumberKey, HTMLElement>> = {};
+const setMoreFieldRef = ({
+  key,
+  el,
+}: {
+  key: FireAssumptionNumberKey;
+  el: Element | ComponentPublicInstance | null;
+}) => {
   const root = el && '$el' in el ? el.$el : el;
   if (root instanceof HTMLElement) moreFieldRefs[key] = root;
   else delete moreFieldRefs[key];

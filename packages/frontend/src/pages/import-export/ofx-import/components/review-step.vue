@@ -1,33 +1,25 @@
 <script setup lang="ts">
-import { formatShortDate } from '@/common/utils/date';
 import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Callout } from '@/components/lib/ui/callout';
 import { StatCard } from '@/components/lib/ui/stat-card';
 import DuplicatesTable from '@/pages/import-export/components/review-duplicates-step/duplicates-table.vue';
 import { useImportOfxStore } from '@/stores/import-ofx';
-import type { OfxParseWarning } from '@bt/shared/types';
 import { ChevronLeftIcon, ChevronRightIcon, LoaderCircleIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { projectOfxReview } from './project-ofx-review';
+
 const { t } = useI18n();
 const store = useImportOfxStore();
-const warningKeys: Record<OfxParseWarning['code'], string> = {
-  'date-user-fallback': 'pages.importExport.ofxImport.review.warnings.dateUserFallback',
-  'fitid-missing': 'pages.importExport.ofxImport.review.warnings.fitidMissing',
-  'fitid-duplicate': 'pages.importExport.ofxImport.review.warnings.fitidDuplicate',
-};
-const includedTransactions = computed(() => {
-  const skipped = new Set(store.skippedAccountKeys);
-  return (store.parsedResult?.transactions ?? []).filter((row) => !skipped.has(row.sourceAccountKey));
-});
-const willImportCount = computed(() =>
-  Math.max(0, includedTransactions.value.length - store.skipDuplicateIndices.length),
+const summary = computed(() =>
+  projectOfxReview({
+    parsed: store.parsedResult,
+    skippedAccountKeys: store.skippedAccountKeys,
+    skipDuplicateIndices: store.skipDuplicateIndices,
+  }),
 );
-const dateRange = computed(() =>
-  store.parsedResult?.dateRange
-    ? { from: formatShortDate(store.parsedResult.dateRange.from), to: formatShortDate(store.parsedResult.dateRange.to) }
-    : null,
-);
+
 async function handleImport() {
   await store.execute();
 }
@@ -40,31 +32,31 @@ async function handleImport() {
       <div class="grid grid-cols-2 gap-3 @sm/csv-wizard:grid-cols-4">
         <StatCard
           :label="$t('pages.importExport.ofxImport.review.transactions')"
-          :value="includedTransactions.length"
+          :value="summary.includedCount"
         /><StatCard
           :label="$t('pages.importExport.ofxImport.review.accountsSkipped')"
-          :value="store.skippedAccountKeys.length"
+          :value="summary.skippedAccountCount"
         /><StatCard
           :label="$t('pages.importExport.ofxImport.review.duplicatesSkipped')"
-          :value="store.skipDuplicateIndices.length"
+          :value="summary.skippedDuplicateCount"
           variant="warning"
         /><StatCard
           :label="$t('pages.importExport.ofxImport.review.willImport')"
-          :value="willImportCount"
+          :value="summary.willImportCount"
           variant="success"
         />
       </div>
-      <p v-if="dateRange" class="text-muted-foreground text-xs">
-        {{ $t('pages.importExport.ofxImport.review.dateRange', dateRange) }}
+      <p v-if="summary.dateRange" class="text-muted-foreground text-xs">
+        {{ $t('pages.importExport.ofxImport.review.dateRange', summary.dateRange) }}
       </p>
       <Callout
-        v-if="store.parsedResult?.warnings.length"
+        v-if="summary.warnings.length"
         variant="warning"
         :title="$t('pages.importExport.ofxImport.review.warningsTitle')"
         ><p class="text-xs">{{ $t('pages.importExport.ofxImport.review.warningsHint') }}</p>
         <ul class="mt-2 list-disc pl-5 text-xs">
-          <li v-for="warning in store.parsedResult.warnings" :key="warning.code">
-            {{ $t(warningKeys[warning.code], { count: warning.count }) }}
+          <li v-for="warning in summary.warnings" :key="warning.code">
+            {{ $t(warning.labelKey, { count: warning.count }) }}
           </li>
         </ul></Callout
       >
@@ -89,7 +81,7 @@ async function handleImport() {
               store.isExecuting
                 ? 'pages.importExport.ofxImport.review.importing'
                 : 'pages.importExport.ofxImport.review.importButton',
-              { count: willImportCount },
+              { count: summary.willImportCount },
             )
           }}<ChevronRightIcon v-if="!store.isExecuting" class="size-4"
         /></UiButton>

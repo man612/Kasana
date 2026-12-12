@@ -14,32 +14,20 @@ import { ChevronLeftIcon, ChevronRightIcon, LoaderCircleIcon } from '@lucide/vue
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { countWalletReviewRows } from './count-wallet-review-rows';
+
 const { t } = useI18n();
 
 const store = useImportBudgetBakersWalletStore();
 
 // ---- Derived counts for the stat cards ----
 
-const skippedAccounts = computed(() => new Set(store.skippedAccountNames));
-
-/** Ordinary transaction rows that will be imported (transfers are separate). */
-const importableTransactions = computed(() =>
-  (store.parsedResult?.transactions ?? []).filter((tx) => !skippedAccounts.value.has(tx.accountName)),
+const eligibleRows = computed(() =>
+  countWalletReviewRows({
+    parsedResult: store.parsedResult,
+    skippedAccountNames: store.skippedAccountNames,
+  }),
 );
-
-const importableTransfers = computed(() =>
-  (store.parsedResult?.transfers ?? []).filter(
-    (xfer) =>
-      !skippedAccounts.value.has(xfer.sourceAccountName) && !skippedAccounts.value.has(xfer.destinationAccountName),
-  ),
-);
-
-const transactionsCount = computed(() => importableTransactions.value.length);
-
-const transfersCount = computed(() => importableTransfers.value.length);
-
-/** Unpaired transfer legs imported as out-of-wallet transactions. */
-const outOfWalletCount = computed(() => importableTransactions.value.filter((tx) => tx.outOfWallet).length);
 
 /** Detected duplicates the user left marked (will be skipped on import). */
 const duplicatesSkippedCount = computed(() => store.skipDuplicateIndices.length);
@@ -49,7 +37,7 @@ const duplicatesSkippedCount = computed(() => store.skipDuplicateIndices.length)
  * duplicates the user is skipping. Transfers count as one imported row each.
  */
 const willImportCount = computed(() =>
-  Math.max(0, transactionsCount.value + transfersCount.value - duplicatesSkippedCount.value),
+  Math.max(0, eligibleRows.value.transactions + eligibleRows.value.transfers - duplicatesSkippedCount.value),
 );
 
 // ---- Execute ----
@@ -91,17 +79,17 @@ async function handleImport() {
         <div class="grid grid-cols-2 gap-3 @sm/stat-row:grid-cols-3 @lg/stat-row:grid-cols-5">
           <StatCard
             :label="$t('pages.importExport.budgetBakersWalletImport.review.transactions')"
-            :value="transactionsCount"
+            :value="eligibleRows.transactions"
             variant="neutral"
           />
           <StatCard
             :label="$t('pages.importExport.budgetBakersWalletImport.review.transfersDetected')"
-            :value="transfersCount"
+            :value="eligibleRows.transfers"
             variant="neutral"
           />
           <StatCard
             :label="$t('pages.importExport.budgetBakersWalletImport.review.outOfWallet')"
-            :value="outOfWalletCount"
+            :value="eligibleRows.outOfWallet"
             variant="neutral"
           />
           <StatCard

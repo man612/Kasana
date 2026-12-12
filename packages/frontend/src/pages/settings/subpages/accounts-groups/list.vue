@@ -4,21 +4,11 @@ import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import type { AccountGroups } from '@/common/types/models';
 import CreateAccountGroupDialog from '@/components/dialogs/account-groups/create-account-group-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
-import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { useNotificationCenter } from '@/components/notification-center';
 import { useAccountGroupsQuery } from '@/composable/data-queries/account-groups';
 import { extractApiErrorMessage } from '@/js/errors';
 import { cn } from '@/lib/utils';
-import {
-  ChevronDownIcon,
-  GripVerticalIcon,
-  LayersIcon,
-  LoaderCircleIcon,
-  PlusIcon,
-  RotateCwIcon,
-  TriangleAlertIcon,
-} from '@lucide/vue';
+import { LayersIcon, PlusIcon, RotateCwIcon, TriangleAlertIcon } from '@lucide/vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { useMediaQuery } from '@vueuse/core';
 import { computed, reactive, ref, watch } from 'vue';
@@ -38,6 +28,7 @@ import DeleteGroupDialog from './dialogs/delete-group-dialog.vue';
 import MoveGroupDialog from './dialogs/move-group-dialog.vue';
 import RenameGroupDialog from './dialogs/rename-group-dialog.vue';
 import GroupListRow from './group-list-row.vue';
+import GroupOrganizeToolbar from './group-organize-toolbar.vue';
 import type { GroupRowAction } from './group-row/group-row-menu.vue';
 import GroupAccountRow from './group-row/group-account-row.vue';
 
@@ -298,69 +289,20 @@ const savePendingMoves = async () => {
         @dragleave="isTopLevelZoneActive = false"
         @drop.prevent="handleDropOnTopLevel"
       >
-        <div class="flex min-w-0 flex-1 items-center gap-3">
-          <template v-if="draggedGroup">
-            <span v-if="dragHoverError" class="text-warning-text truncate text-sm">{{ dragHoverError }}</span>
-            <span v-else-if="canDropOnTopLevel" class="text-primary-text truncate text-sm">
-              {{
-                $t('settings.accountGroups.organize.dropToTopLevel', {
-                  name: draggedGroup.name,
-                })
-              }}
-            </span>
-            <span v-else class="text-muted-foreground truncate text-sm">
-              {{ $t('settings.accountGroups.organize.dropErrors.alreadyTopLevel') }}
-            </span>
-          </template>
-
-          <template v-else-if="isOrganizing">
-            <Popover v-if="queuedMoves.length" v-model:open="queuePopoverOpen">
-              <PopoverTrigger as-child>
-                <Button variant="soft-primary" size="sm" class="shrink-0">
-                  {{
-                    $t('settings.accountGroups.organize.movesCount', { count: queuedMoves.length }, queuedMoves.length)
-                  }}
-                  <ChevronDownIcon class="size-3.5" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" class="w-80 p-1">
-                <ScrollArea class="max-h-64" viewport-class="max-h-64">
-                  <div
-                    v-for="move in queuedMoves"
-                    :key="move.groupId"
-                    class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm"
-                  >
-                    <span class="truncate">{{ move.name }}</span>
-                    <span class="text-muted-foreground truncate">→ {{ move.destinationName }}</span>
-                  </div>
-                </ScrollArea>
-              </PopoverContent>
-            </Popover>
-            <span v-else class="text-muted-foreground truncate text-sm">
-              {{ $t('settings.accountGroups.organize.hint') }}
-            </span>
-          </template>
-
-          <span v-else class="text-muted-foreground truncate text-sm">
-            {{ $t('settings.accountGroups.tree.groupsCount', { count: groupById.size }, groupById.size) }}
-          </span>
-        </div>
-
-        <div class="flex shrink-0 items-center gap-2">
-          <template v-if="isOrganizing">
-            <Button variant="ghost" size="sm" :disabled="isSavingMoves" @click="cancelOrganizing">
-              {{ $t('common.actions.cancel') }}
-            </Button>
-            <Button size="sm" :disabled="!queuedMoves.length || isSavingMoves" @click="savePendingMoves">
-              <LoaderCircleIcon v-if="isSavingMoves" class="size-4 animate-spin" />
-              {{ $t('settings.accountGroups.organize.save') }}
-            </Button>
-          </template>
-          <Button v-else-if="!isTouchPointer" variant="outline" size="sm" @click="isOrganizing = true">
-            <GripVerticalIcon class="size-4" />
-            {{ $t('settings.accountGroups.organize.button') }}
-          </Button>
-        </div>
+        <GroupOrganizeToolbar
+          v-model:queue-open="queuePopoverOpen"
+          :group-count="groupById.size"
+          :dragged-group="draggedGroup"
+          :drag-hover-error="dragHoverError"
+          :can-drop-on-top-level="canDropOnTopLevel"
+          :is-organizing="isOrganizing"
+          :is-touch-pointer="isTouchPointer"
+          :queued-moves="queuedMoves"
+          :is-saving-moves="isSavingMoves"
+          @organize="isOrganizing = true"
+          @cancel="cancelOrganizing"
+          @save="savePendingMoves"
+        />
       </div>
 
       <div class="border-border/60 bg-card overflow-hidden rounded-xl border py-1">

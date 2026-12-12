@@ -4,7 +4,6 @@ import { ROUTES_NAMES } from '@/routes/constants';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useAiSettings } from '@/composable/data-queries/ai-settings';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { SCROLL_AREA_IDS } from '@/components/lib/ui/scroll-area/types';
@@ -30,16 +29,12 @@ import OptimizationHelp from '../components/optimization-help.vue';
 import ExpenseListItem from './components/expense-list-item.vue';
 import ScanControls from './components/scan-controls.vue';
 import SuggestionsPanel from './components/suggestions-panel.vue';
+import TransferScanStatus from './components/transfer-scan-status.vue';
 import { createTransferSuggestionState } from './transfer-suggestion-state';
+import { useTransferScanState } from './use-transfer-scan-state';
 import DialogHeader from '@/components/lib/ui/dialog/DialogHeader.vue';
 
-const { t, locale } = useI18n();
-const formatScanDate = (date: string) =>
-  new Date(date).toLocaleDateString(locale.value, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+const { t } = useI18n();
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
 const queryClient = useQueryClient();
 const SINGLE_PANEL_BREAKPOINT = 1023;
@@ -48,8 +43,6 @@ const isSinglePanel = useWindowBreakpoints(SINGLE_PANEL_BREAKPOINT);
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
 );
-
-const PAGE_SIZE = 20;
 
 const route = useRoute();
 const queryFrom = parseISO(String(route.query.from));
@@ -69,29 +62,31 @@ const getScanFilters = () => ({
   includeOutOfWallet: includeOutOfWallet.value,
   aiReview: aiReview.value,
 });
-const appliedFilters = ref<ReturnType<typeof getScanFilters>>();
-const lastScanUsedAi = computed(() => Boolean(appliedFilters.value?.aiReview));
-const hasScanned = computed(() => appliedFilters.value !== undefined);
-const isScanning = ref(false);
-const resultsNeedRefresh = ref(false);
-let scanGeneration = 0;
-
-// Accumulated scan results across pages
-const allItems = ref<BulkTransferScanItem[]>([]);
-const totalCount = ref(0);
-const currentOffset = ref(0);
-const isFetchingPage = ref(false);
-const pageLoadFailed = ref(false);
-
-const selectedItemIndex = ref<number>(0);
-const suggestionsDialogOpen = ref(false);
-
-const selectedItem = computed<BulkTransferScanItem | null>(() => {
-  if (allItems.value.length === 0) return null;
-  return allItems.value[selectedItemIndex.value] ?? null;
+const {
+  appliedFilters,
+  lastScanUsedAi,
+  hasScanned,
+  isScanning,
+  resultsNeedRefresh,
+  allItems,
+  totalCount,
+  currentOffset,
+  isFetchingPage,
+  pageLoadFailed,
+  selectedItemIndex,
+  selectedItem,
+  hasNextPage,
+  loadNextPage,
+  retryNextPage,
+  freshScan,
+  markResultsStale,
+} = useTransferScanState({
+  scan: bulkScanTransferRecommendations,
+  isActionPending: () => isActing.value,
+  onScanError: () => addErrorNotification(t('optimizations.transferSuggestions.notifications.scanError')),
 });
 
-const hasNextPage = computed(() => !lastScanUsedAi.value && currentOffset.value < totalCount.value);
+const suggestionsDialogOpen = ref(false);
 
 // Manage transaction dialog
 const { isDialogVisible, editSession, dialogProps, isCompactDialog, handleRecordClick, closeDialog } =
@@ -131,46 +126,6 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll<BulkTransferScan
   getItemKey: (index) => allItems.value[index]?.expense.id ?? index,
 });
 
-async function loadNextPage() {
-  const filters = appliedFilters.value;
-  if (
-    !filters ||
-    !hasNextPage.value ||
-    pageLoadFailed.value ||
-    resultsNeedRefresh.value ||
-    isFetchingPage.value ||
-    isScanning.value ||
-    isActing.value
-  )
-    return;
-  const generation = scanGeneration;
-  isFetchingPage.value = true;
-
-  try {
-    const data = await bulkScanTransferRecommendations({
-      ...filters,
-      offset: currentOffset.value,
-      limit: PAGE_SIZE,
-    });
-
-    if (generation !== scanGeneration) return;
-    const existing = new Set(allItems.value.map(({ expense }) => expense.id));
-    allItems.value = [...allItems.value, ...data.items.filter(({ expense }) => !existing.has(expense.id))];
-    totalCount.value = data.total;
-    currentOffset.value += data.items.length;
-    if (!data.items.length) currentOffset.value = data.total;
-  } catch {
-    if (generation === scanGeneration) pageLoadFailed.value = true;
-  } finally {
-    isFetchingPage.value = false;
-  }
-}
-
-function retryNextPage() {
-  pageLoadFailed.value = false;
-  void loadNextPage();
-}
-
 const WEAK_CONFIDENCE = 70;
 const { getFeatureStatus } = useAiSettings();
 const showAiRescanHint = computed(() => {
@@ -189,30 +144,6 @@ function rescanWithAi() {
 function scanFromScratch() {
   if (isActing.value) return;
   void freshScan(getScanFilters());
-}
-
-async function freshScan(filters: ReturnType<typeof getScanFilters>) {
-  if (isScanning.value) return;
-  const generation = ++scanGeneration;
-  isScanning.value = true;
-
-  try {
-    const data = await bulkScanTransferRecommendations({ ...filters, offset: 0, limit: PAGE_SIZE });
-
-    if (generation !== scanGeneration) return;
-    appliedFilters.value = filters;
-    allItems.value = data.items;
-    totalCount.value = data.total;
-    currentOffset.value = data.items.length;
-    pageLoadFailed.value = false;
-    resultsNeedRefresh.value = false;
-    selectedItemIndex.value = 0;
-  } catch {
-    if (generation === scanGeneration)
-      addErrorNotification(t('optimizations.transferSuggestions.notifications.scanError'));
-  } finally {
-    isScanning.value = false;
-  }
 }
 
 const suggestionState = createTransferSuggestionState({
@@ -291,8 +222,7 @@ function refreshAfterTransactionCommit() {
   const filters = appliedFilters.value;
   if (!filters) return;
 
-  scanGeneration += 1;
-  resultsNeedRefresh.value = true;
+  markResultsStale();
   suggestionsDialogOpen.value = false;
   if (!filters.aiReview) void freshScan(filters);
 }
@@ -338,47 +268,15 @@ function handleTransactionClick(tx: TransactionModel, oppositeTx: TransactionMod
         @scan="scanFromScratch"
       />
 
-      <p v-if="appliedFilters" class="text-muted-foreground border-b px-4 py-2 text-xs">
-        {{
-          $t('optimizations.transferSuggestions.appliedPeriod', {
-            from: formatScanDate(appliedFilters.from),
-            to: formatScanDate(appliedFilters.to),
-          })
-        }}
-      </p>
-
-      <p v-if="resultsNeedRefresh && !isScanning" class="text-warning-text border-b px-4 py-2 text-xs" role="status">
-        {{ $t('optimizations.transferSuggestions.resultsNeedRefresh') }}
-      </p>
-
-      <div v-if="pageLoadFailed" class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-        <p class="text-warning-text text-xs" role="status">
-          {{ $t('optimizations.transferSuggestions.notifications.loadError') }}
-        </p>
-        <Button variant="outline" size="sm" class="min-h-11" @click="retryNextPage">
-          {{ $t('common.actions.retry') }}
-        </Button>
-      </div>
-
-      <div
-        v-if="hasScanned && totalCount > 0"
-        class="text-muted-foreground flex shrink-0 items-center justify-between gap-2 border-b px-4 py-2 text-sm"
-      >
-        <span>
-          <span class="text-foreground font-semibold">{{ totalCount }}</span>
-          {{ $t('optimizations.transferSuggestions.potentialTransfersFound') }}
-        </span>
-        <DesktopOnlyTooltip
-          v-if="showAiRescanHint && isSinglePanel"
-          :content="$t('optimizations.transferSuggestions.aiReview.rescanHintTooltip')"
-          content-class-name="max-w-xs"
-        >
-          <Button variant="ghost-primary" size="sm" class="-my-1 h-7 gap-1.5" @click="rescanWithAi">
-            <SparklesIcon class="size-3.5" />
-            {{ $t('optimizations.transferSuggestions.aiReview.rescanHint') }}
-          </Button>
-        </DesktopOnlyTooltip>
-      </div>
+      <TransferScanStatus
+        :applied-period="appliedFilters"
+        :needs-refresh="resultsNeedRefresh && !isScanning"
+        :page-load-failed="pageLoadFailed"
+        :total-count="hasScanned ? totalCount : 0"
+        :show-compact-rescan="showAiRescanHint && isSinglePanel"
+        @retry-page="retryNextPage"
+        @rescan-with-ai="rescanWithAi"
+      />
 
       <div class="flex min-h-0 flex-1 overflow-hidden">
         <template v-if="hasScanned && allItems.length > 0">

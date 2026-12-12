@@ -5,8 +5,6 @@ import ResourceNotFound from '@/components/common/resource-not-found.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
 import TransactionDetailsModal from '@/components/transactions-list/transaction-details-modal.vue';
 import { useManageTransactionDialog } from '@/components/transactions-list/use-manage-transaction-dialog';
@@ -16,48 +14,31 @@ import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subs
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { useFormatCurrency } from '@/composable/formatters';
 import { isNotFoundError } from '@/js/errors';
-import { getCurrencyIcon } from '@/js/helpers/currencyImage';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
 import { useTagsStore } from '@/stores/tags';
-import { SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useNow } from '@vueuse/core';
-import { format, parseISO } from 'date-fns';
-import {
-  CheckIcon,
-  CirclePauseIcon,
-  EllipsisVerticalIcon,
-  LinkIcon,
-  RepeatIcon,
-  SettingsIcon,
-  SkipForwardIcon,
-  Trash2Icon,
-  UndoIcon,
-  UnlinkIcon,
-} from '@lucide/vue';
+import { LinkIcon, SettingsIcon } from '@lucide/vue';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-import BrandLogo from '@/components/common/brand-logo.vue';
-import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
-
-import { AUTOMATION_MODES } from './automation-editor-state';
 import EditAutomationDialog from './components/edit-automation-dialog.vue';
 import EditBasicsDialog from './components/edit-basics-dialog.vue';
 import EditOrganizeDialog from './components/edit-organize-dialog.vue';
 import EditScheduleDialog from './components/edit-schedule-dialog.vue';
 import LinkedTransactionsSection from './components/linked-transactions-section.vue';
-import SubscriptionEditorTrigger from './components/subscription-editor-trigger.vue';
+import SubscriptionDetailHeader from './components/subscription-detail-header.vue';
+import SubscriptionPeriodTimeline from './components/subscription-period-timeline.vue';
 import SubscriptionMarkPaidDialog from './components/subscription-mark-paid-dialog.vue';
-import SubscriptionTypeBadge from './components/subscription-type-badge.vue';
+import SubscriptionSummaryCards from './components/subscription-summary-cards.vue';
 import { useSubscriptionDetailActions } from './use-subscription-detail-actions';
 import { useSubscriptionDetailPresentation } from './use-subscription-detail-presentation';
 import { useSubscriptionPeriodActions } from './use-subscription-period-actions';
 import { useSubscriptionPeriodPresentation } from './use-subscription-period-presentation';
+import { useSubscriptionSummaryEditors } from './use-subscription-summary-editors';
 import { useSubscriptionSuggestions } from './use-subscription-suggestions';
-import { formatFrequency, getTransactionTypeStyles } from './utils';
 
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
@@ -105,43 +86,15 @@ watch(
 );
 
 const isActionsOpen = ref(false);
-const isBasicsEditorOpen = ref(false);
-const isScheduleEditorOpen = ref(false);
-const isAutomationEditorOpen = ref(false);
-const isOrganizeEditorOpen = ref(false);
-
-const editorOpenBySection = {
-  basics: isBasicsEditorOpen,
-  schedule: isScheduleEditorOpen,
-  automation: isAutomationEditorOpen,
-  organize: isOrganizeEditorOpen,
-};
-type SummaryEditor = keyof typeof editorOpenBySection;
-const summaryEditorOpeners = new Map<SummaryEditor, HTMLButtonElement>();
-
-const openSummaryEditor = (section: SummaryEditor, trigger: HTMLButtonElement) => {
-  summaryEditorOpeners.set(section, trigger);
-  editorOpenBySection[section].value = true;
-};
-
-// These controlled dialogs are opened outside their primitive trigger. Restore
-// focus at the primitive's close lifecycle, not while its focus trap is active.
-const restoreSummaryEditorFocus = (section: SummaryEditor, event: Event) => {
-  if (editorOpenBySection[section].value) return;
-  const trigger = summaryEditorOpeners.get(section);
-  summaryEditorOpeners.delete(section);
-  if (
-    !trigger?.isConnected ||
-    trigger.disabled ||
-    !trigger.getClientRects().length ||
-    trigger.closest('[inert]') ||
-    Object.values(editorOpenBySection).some((open) => open.value)
-  ) {
-    return;
-  }
-  event.preventDefault();
-  trigger.focus({ preventScroll: true });
-};
+const {
+  isBasicsEditorOpen,
+  isScheduleEditorOpen,
+  isAutomationEditorOpen,
+  isOrganizeEditorOpen,
+  openSummaryEditor,
+  restoreSummaryEditorFocus,
+  resetSummaryEditors,
+} = useSubscriptionSummaryEditors();
 
 const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
 
@@ -209,6 +162,8 @@ const {
   formatAmountByCurrencyCode,
 });
 
+const periodRules = { getDaysUntilDue, effectivePeriodStatus, getStatusBadge, isStatusActionable, isStatusRevertable };
+
 // Mark paid dialog
 const markPaidRef = ref<InstanceType<typeof SubscriptionMarkPaidDialog>>();
 const isMarkingPaid = computed(() => markPaidRef.value?.isPending ?? false);
@@ -266,11 +221,7 @@ watch(
   subscriptionId,
   () => {
     isActionsOpen.value = false;
-    summaryEditorOpeners.clear();
-    isBasicsEditorOpen.value = false;
-    isScheduleEditorOpen.value = false;
-    isAutomationEditorOpen.value = false;
-    isOrganizeEditorOpen.value = false;
+    resetSummaryEditors();
     revertTarget.value = null;
     closeDialog();
   },
@@ -296,494 +247,51 @@ watch(
   </div>
 
   <div v-else-if="subscription" class="mr-auto w-full max-w-5xl">
-    <!-- Header -->
-    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-3">
-          <BrandLogo v-bind="toEntityLogoDisplayProps(subscription)" :name="subscription.name" class="size-10" />
-          <h1 class="text-2xl font-semibold tracking-tight">{{ subscription.name }}</h1>
-          <SubscriptionTypeBadge :type="subscription.type" size="md" />
-          <span
-            v-if="isCompleted"
-            class="bg-success-text/10 text-success-text inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs"
-          >
-            <CheckIcon class="size-3" />
-            {{ $t('planned.subscriptions.completed') }}
-          </span>
-          <span
-            v-else-if="!subscription.isActive"
-            class="bg-muted text-muted-foreground inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs"
-          >
-            <CirclePauseIcon class="size-3" />
-            {{ $t('planned.subscriptions.paused') }}
-          </span>
-        </div>
-        <p v-if="subscription.notes" class="text-muted-foreground mt-1 text-sm">{{ subscription.notes }}</p>
-      </div>
+    <SubscriptionDetailHeader
+      v-model:actions-open="isActionsOpen"
+      :subscription="subscription"
+      :is-completed="isCompleted"
+      :is-toggling="isToggling"
+      @toggle-active="handleToggleActive"
+      @delete="isDeleteDialogOpen = true"
+    />
 
-      <!-- Desktop actions -->
-      <div class="hidden items-center gap-2 lg:flex">
-        <Button v-if="!isCompleted" variant="outline" size="sm" :disabled="isToggling" @click="handleToggleActive">
-          <CirclePauseIcon v-if="subscription.isActive" class="size-4" />
-          <RepeatIcon v-else class="size-4" />
-          {{
-            subscription.isActive
-              ? $t('planned.subscriptions.pauseSubscription')
-              : $t('planned.subscriptions.resumeSubscription')
-          }}
-        </Button>
-        <Button variant="destructive" size="sm" @click="isDeleteDialogOpen = true">
-          <Trash2Icon class="size-4" />
-          {{ $t('planned.subscriptions.deleteSubscription') }}
-        </Button>
-      </div>
+    <SubscriptionSummaryCards
+      :subscription="subscription"
+      :kind-label-key="KIND_LABEL_KEYS[subscription.type]"
+      :formatted-amount="formattedAmount"
+      :currency-flag-failed="currencyFlagFailed"
+      :reminders-summary="remindersSummary"
+      :automation-mode="automationMode"
+      :automation-mode-label-key="AUTOMATION_MODE_LABEL_KEYS[automationMode]"
+      :resolved-payee="resolvedPayee"
+      :has-resolved-tags="resolvedTags.length > 0"
+      :visible-tags="visibleTags"
+      :hidden-tags-count="hiddenTagsCount"
+      @edit="openSummaryEditor"
+      @currency-flag-error="currencyFlagFailed = true"
+    />
 
-      <!-- Mobile/tablet actions dropdown -->
-      <Popover v-model:open="isActionsOpen">
-        <PopoverTrigger as-child class="lg:hidden">
-          <Button type="button" variant="outline" size="icon-sm" :aria-label="$t('planned.subscriptions.actions.more')">
-            <EllipsisVerticalIcon class="size-4" aria-hidden="true" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" class="flex w-auto min-w-48 flex-col gap-1 p-1">
-          <Button
-            v-if="!isCompleted"
-            variant="ghost"
-            size="sm"
-            class="w-full justify-start"
-            @click="
-              isActionsOpen = false;
-              handleToggleActive();
-            "
-          >
-            <CirclePauseIcon v-if="subscription.isActive" class="size-4" />
-            <RepeatIcon v-else class="size-4" />
-            {{
-              subscription.isActive
-                ? $t('planned.subscriptions.pauseSubscription')
-                : $t('planned.subscriptions.resumeSubscription')
-            }}
-          </Button>
-          <Button
-            variant="ghost-destructive"
-            size="sm"
-            class="w-full justify-start"
-            @click="
-              isActionsOpen = false;
-              isDeleteDialogOpen = true;
-            "
-          >
-            <Trash2Icon class="size-4" />
-            {{ $t('planned.subscriptions.deleteSubscription') }}
-          </Button>
-        </PopoverContent>
-      </Popover>
-    </div>
-
-    <!-- Summary cards: each one is a read-only digest of the slice its editor owns. -->
-    <div class="@container mb-6">
-      <div class="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.basics.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.basics.edit')"
-              @activate="openSummaryEditor('basics', $event)"
-            />
-          </div>
-          <dl class="grid gap-1.5 text-sm">
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.amount') }}</dt>
-              <dd class="text-right font-medium" :class="getTransactionTypeStyles(subscription.transactionType, '')">
-                {{ formattedAmount ?? '–' }}
-              </dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.typeLabel') }}</dt>
-              <dd class="text-right font-medium">{{ $t(KIND_LABEL_KEYS[subscription.type]) }}</dd>
-            </div>
-            <div class="flex items-center justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.currencyLabel') }}</dt>
-              <dd class="flex items-center gap-1.5 text-right font-medium">
-                <template v-if="subscription.expectedCurrencyCode">
-                  <img
-                    v-if="!currencyFlagFailed"
-                    :src="getCurrencyIcon(subscription.expectedCurrencyCode)"
-                    :alt="subscription.expectedCurrencyCode"
-                    class="size-3.5 shrink-0 rounded-[2px]"
-                    loading="lazy"
-                    @error="currencyFlagFailed = true"
-                  />
-                  {{ subscription.expectedCurrencyCode }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.schedule.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.schedule.edit')"
-              @activate="openSummaryEditor('schedule', $event)"
-            />
-          </div>
-          <dl class="grid gap-1.5 text-sm">
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.frequencyLabel') }}</dt>
-              <dd class="text-right font-medium">{{ formatFrequency({ frequency: subscription.frequency, t }) }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.nextExpected') }}</dt>
-              <dd class="text-right font-medium">
-                {{
-                  subscription.nextExpectedDate ? format(parseISO(subscription.nextExpectedDate), 'MMM d, yyyy') : '–'
-                }}
-              </dd>
-            </div>
-            <div v-if="subscription.endDate" class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.endDateLabel') }}</dt>
-              <dd class="text-right font-medium">{{ format(parseISO(subscription.endDate), 'MMM d, yyyy') }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.remindBeforeLabel') }}</dt>
-              <dd class="text-right font-medium">{{ remindersSummary ?? '–' }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.notifyEmailLabel') }}</dt>
-              <dd class="text-right font-medium">
-                {{
-                  subscription.notifyEmail
-                    ? $t('planned.subscriptions.editors.schedule.emailOn')
-                    : $t('planned.subscriptions.editors.schedule.emailOff')
-                }}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.automation.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.automation.edit')"
-              @activate="openSummaryEditor('automation', $event)"
-            />
-          </div>
-          <p class="text-sm font-medium">{{ $t(AUTOMATION_MODE_LABEL_KEYS[automationMode]) }}</p>
-          <p class="text-muted-foreground mt-0.5 text-sm">
-            <template v-if="automationMode === AUTOMATION_MODES.match">
-              {{ $t('planned.subscriptions.form.rulesCount', { count: subscription.matchingRules.rules.length }) }}
-            </template>
-            <template v-else-if="automationMode === AUTOMATION_MODES.record">
-              {{
-                subscription.account
-                  ? $t('planned.subscriptions.editors.automation.summaryRecord', { account: subscription.account.name })
-                  : $t('planned.subscriptions.editors.automation.summaryRecordNoAccount')
-              }}
-            </template>
-            <template v-else>
-              {{ $t('planned.subscriptions.editors.automation.summaryManual') }}
-            </template>
-          </p>
-          <p v-if="subscription.account" class="text-muted-foreground mt-1.5 text-sm">
-            {{ $t('planned.subscriptions.form.accountLabel') }}:
-            <span class="text-foreground font-medium">
-              {{ subscription.account.name }} ({{ subscription.account.currencyCode }})
-            </span>
-          </p>
-        </div>
-
-        <div class="bg-card rounded-lg border p-4">
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <p class="text-muted-foreground text-xs font-medium uppercase">
-              {{ $t('planned.subscriptions.editors.organize.title') }}
-            </p>
-            <SubscriptionEditorTrigger
-              :label="$t('planned.subscriptions.editors.organize.edit')"
-              @activate="openSummaryEditor('organize', $event)"
-            />
-          </div>
-          <dl class="grid gap-1.5 text-sm">
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.categoryLabel') }}</dt>
-              <dd class="flex items-center gap-1.5 text-right font-medium">
-                <template v-if="subscription.category">
-                  <span
-                    class="inline-block size-2.5 shrink-0 rounded-full"
-                    :style="{ backgroundColor: subscription.category.color }"
-                  />
-                  {{ subscription.category.name }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-            <div v-if="subscription.payeeId" class="flex items-center justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.payeeLabel') }}</dt>
-              <dd class="flex items-center gap-1.5 text-right font-medium">
-                <template v-if="resolvedPayee">
-                  <BrandLogo
-                    v-bind="toEntityLogoDisplayProps(resolvedPayee)"
-                    :name="resolvedPayee.name"
-                    class="size-5 shrink-0"
-                  />
-                  {{ resolvedPayee.name }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.tagsLabel') }}</dt>
-              <dd class="flex flex-wrap justify-end gap-1 text-right font-medium">
-                <template v-if="resolvedTags.length">
-                  <span
-                    v-for="tag in visibleTags"
-                    :key="tag.id"
-                    class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium text-white/90"
-                    :style="{ backgroundColor: tag.color }"
-                  >
-                    {{ tag.name }}
-                  </span>
-                  <span
-                    v-if="hiddenTagsCount > 0"
-                    class="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
-                  >
-                    {{ $t('planned.subscriptions.editors.organize.tagsMore', { count: hiddenTagsCount }) }}
-                  </span>
-                </template>
-                <template v-else-if="subscription.tagIds?.length">
-                  {{ subscription.tagIds.length }}
-                </template>
-                <template v-else>–</template>
-              </dd>
-            </div>
-            <div v-if="subscription.notes" class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-foreground">{{ $t('planned.subscriptions.form.notesLabel') }}</dt>
-              <dd class="text-right font-medium">
-                {{ $t('planned.subscriptions.editors.organize.notesAdded') }}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-    </div>
-
-    <!-- Installment / capped-plan progress -->
-    <div v-if="installmentProgress" class="border-border mb-6 rounded-lg border p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-muted-foreground text-xs font-medium uppercase">
-          {{
-            isInstallment
-              ? $t('planned.subscriptions.progress.title')
-              : $t('planned.subscriptions.progress.titleGeneric')
-          }}
-        </p>
-        <p class="text-sm font-medium">
-          {{
-            $t('planned.subscriptions.progress.paidOfTotal', {
-              paid: installmentProgress.paid,
-              total: installmentProgress.total,
-            })
-          }}
-        </p>
-      </div>
-      <div class="bg-muted mt-2 h-2 w-full overflow-hidden rounded-full">
-        <div
-          class="h-full rounded-full transition-all"
-          :class="isCompleted ? 'bg-success-text' : 'bg-primary'"
-          :style="{ width: `${installmentProgress.percent}%` }"
-        />
-      </div>
-      <div class="text-muted-foreground mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span v-if="isCompleted">{{ $t('planned.subscriptions.progress.completedNote') }}</span>
-        <span v-else>{{
-          $t('planned.subscriptions.progress.remaining', { count: installmentProgress.remaining })
-        }}</span>
-        <span v-if="installmentProgress.remainingTotal && !isCompleted">
-          {{ $t('planned.subscriptions.progress.remainingTotal', { amount: installmentProgress.remainingTotal }) }}
-        </span>
-      </div>
-    </div>
-
-    <!-- Next Due (scheduled subscriptions only) -->
-    <div v-if="isScheduled && upcomingPeriod" class="bg-card mb-6 rounded-lg border p-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p class="text-muted-foreground text-xs font-medium uppercase">
-            {{ $t('planned.subscriptions.periods.nextDue') }}
-          </p>
-          <p class="mt-0.5 text-sm font-medium">
-            {{ format(parseISO(upcomingPeriod.dueDate), 'MMM d, yyyy') }}
-          </p>
-          <p
-            :class="[
-              'text-xs',
-              currentPeriodStatus === SUBSCRIPTION_PERIOD_STATUSES.overdue
-                ? 'text-destructive-text'
-                : 'text-muted-foreground',
-            ]"
-          >
-            <template v-if="currentPeriodStatus === SUBSCRIPTION_PERIOD_STATUSES.overdue">
-              {{ $t('planned.subscriptions.periods.overdueBadge') }}
-            </template>
-            <template v-else-if="getDaysUntilDue({ dueDate: upcomingPeriod.dueDate }) !== null">
-              {{
-                $t('planned.subscriptions.periods.inDays', {
-                  count: getDaysUntilDue({ dueDate: upcomingPeriod.dueDate })!,
-                })
-              }}
-            </template>
-          </p>
-        </div>
-        <div class="flex items-center gap-2">
-          <DesktopOnlyTooltip :content="$t('planned.subscriptions.periods.tooltips.skip')">
-            <Button
-              variant="ghost"
-              size="sm"
-              :disabled="isPeriodActionPending"
-              @click="skipMutation({ id: subscription.id, periodId: upcomingPeriod.id })"
-            >
-              <SkipForwardIcon class="size-4" />
-              {{ $t('planned.subscriptions.periods.actions.skip') }}
-            </Button>
-          </DesktopOnlyTooltip>
-          <Button
-            variant="soft-success"
-            size="sm"
-            :disabled="isPeriodActionPending"
-            @click="payPeriod({ periodId: upcomingPeriod.id })"
-          >
-            <CheckIcon class="size-4" />
-            {{ $t('planned.subscriptions.periods.actions.markPaid') }}
-          </Button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Payment History (scheduled subscriptions only) -->
-    <template v-if="isScheduled">
-      <div class="mb-4">
-        <h2 class="text-muted-foreground mb-3 text-sm font-medium tracking-wide uppercase">
-          {{ $t('planned.subscriptions.periods.paymentHistory') }}
-        </h2>
-
-        <div v-if="!periods.length" class="text-muted-foreground py-8 text-center text-sm">
-          {{ $t('planned.subscriptions.periods.noPaymentPeriods') }}
-        </div>
-
-        <div v-for="[monthKey, monthPeriods] in periodGroups" :key="monthKey" class="mb-4">
-          <h3 class="text-muted-foreground mb-2 text-xs font-medium">
-            {{ format(parseISO(monthKey + '-01'), 'MMMM yyyy') }}
-          </h3>
-          <div class="grid gap-2">
-            <div
-              v-for="period in monthPeriods"
-              :key="period.id"
-              class="bg-card flex items-center justify-between rounded-lg border p-3"
-            >
-              <div class="flex items-center gap-3">
-                <span
-                  :class="[
-                    'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
-                    getStatusBadge({ status: effectivePeriodStatus({ period }) }).class,
-                  ]"
-                >
-                  {{ getStatusBadge({ status: effectivePeriodStatus({ period }) }).label }}
-                </span>
-                <div>
-                  <p class="text-sm font-medium">
-                    {{ $t('planned.subscriptions.periods.dueOn', { date: period.dueDate }) }}
-                  </p>
-                  <p v-if="period.paidAt" class="text-muted-foreground text-xs">
-                    {{ $t('planned.subscriptions.periods.paidAt', { date: format(new Date(period.paidAt), 'PP') }) }}
-                  </p>
-                  <p
-                    v-if="period.transactionId && period.transactionInTrash"
-                    class="text-muted-foreground flex items-center gap-1 text-xs"
-                  >
-                    <Trash2Icon class="size-3" />
-                    {{ $t('planned.subscriptions.periods.paymentInTrash') }}
-                  </p>
-                  <Button
-                    v-else-if="period.transactionId"
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    class="h-auto p-0 text-xs"
-                    :disabled="isOpeningTransaction"
-                    @click="openTransaction({ transactionId: period.transactionId })"
-                  >
-                    <LinkIcon class="size-3" />
-                    {{ $t('planned.subscriptions.periods.viewTransaction') }}
-                  </Button>
-                  <p v-if="period.notes" class="text-muted-foreground text-xs italic">
-                    {{ period.notes }}
-                  </p>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-1">
-                <DesktopOnlyTooltip
-                  v-if="isStatusActionable({ status: period.status })"
-                  :content="$t('planned.subscriptions.periods.tooltips.markAsPaid')"
-                >
-                  <Button
-                    variant="soft-success"
-                    size="sm"
-                    :disabled="isPeriodActionPending"
-                    @click="payPeriod({ periodId: period.id })"
-                  >
-                    <CheckIcon class="size-4" />
-                  </Button>
-                </DesktopOnlyTooltip>
-                <DesktopOnlyTooltip
-                  v-if="isStatusActionable({ status: period.status })"
-                  :content="$t('planned.subscriptions.periods.tooltips.skip')"
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    :disabled="isPeriodActionPending"
-                    @click="skipMutation({ id: subscription.id, periodId: period.id })"
-                  >
-                    <SkipForwardIcon class="size-4" />
-                  </Button>
-                </DesktopOnlyTooltip>
-                <DesktopOnlyTooltip
-                  v-if="period.transactionId"
-                  :content="$t('planned.subscriptions.periods.tooltips.unlinkTransaction')"
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    :disabled="isPeriodActionPending"
-                    @click="unlinkPeriodMutation({ id: subscription.id, periodId: period.id })"
-                  >
-                    <UnlinkIcon class="size-4" />
-                  </Button>
-                </DesktopOnlyTooltip>
-                <DesktopOnlyTooltip
-                  v-if="isStatusRevertable({ status: period.status })"
-                  :content="$t('planned.subscriptions.periods.tooltips.revert')"
-                >
-                  <Button variant="ghost" size="sm" :disabled="isPeriodActionPending" @click="revertTarget = period">
-                    <UndoIcon class="size-4" />
-                  </Button>
-                </DesktopOnlyTooltip>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </template>
+    <SubscriptionPeriodTimeline
+      :view="{
+        installmentProgress,
+        isInstallment,
+        isCompleted,
+        isScheduled,
+        upcomingPeriod,
+        currentPeriodStatus,
+        hasPeriods: periods.length > 0,
+        periodGroups,
+      }"
+      :rules="periodRules"
+      :is-period-action-pending="isPeriodActionPending"
+      :is-opening-transaction="isOpeningTransaction"
+      @pay="(periodId) => payPeriod({ periodId })"
+      @skip="(periodId) => skipMutation({ id: subscription.id, periodId })"
+      @unlink="(periodId) => unlinkPeriodMutation({ id: subscription.id, periodId })"
+      @revert="(period) => (revertTarget = period)"
+      @open-transaction="(transactionId) => openTransaction({ transactionId })"
+    />
 
     <LinkedTransactionsSection
       :subscription="subscription"

@@ -14,8 +14,6 @@ import {
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const/vue-query';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import DemoRestricted from '@/components/demo/demo-restricted.vue';
-import InputField from '@/components/fields/input-field.vue';
-import SelectField from '@/components/fields/select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
 import { Separator } from '@/components/lib/ui/separator';
@@ -26,18 +24,20 @@ import { useUserStore } from '@/stores/user';
 import { useOnboardingStore } from '@/stores/onboarding';
 import {
   RESOURCE_TYPES,
-  SHARE_INVITATION_STATUSES,
   SHARE_PERMISSIONS,
   type SharePermission,
   type ShareInvitationModel,
   TRANSACTIONS_WRITE_SCOPES,
-  type TransactionsWriteScope,
 } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { CopyIcon, LogOutIcon, MailIcon, RotateCwIcon, UserMinusIcon, XIcon } from '@lucide/vue';
+import { LogOutIcon, UserMinusIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import HouseholdInviteForm, { type PermissionOption, type WriteScopeOption } from './household-invite-form.vue';
+import HouseholdPendingInvitationRow from './household-pending-invitation-row.vue';
+import { useHouseholdDirectory } from './use-household-directory';
 
 const { t } = useI18n();
 const { user, isDemo } = storeToRefs(useUserStore());
@@ -48,25 +48,6 @@ const onboardingStore = useOnboardingStore();
 
 // "My household" = the household I own. Identified by my own userId in the resource shape.
 const myHouseholdId = computed(() => user.value?.id ?? null);
-
-// Permissions are constrained to `read` / `write` for household members (DB CHECK enforces
-// this), but a stale row could still surface another value through the API. Use a typed
-// lookup with a safe fallback so the UI never renders a raw i18n key like
-// `pages.household.permissions.manage` to the user.
-const permissionLabel = (permission: string): string => {
-  if (permission === SHARE_PERMISSIONS.read) return t('pages.household.permissions.read');
-  if (permission === SHARE_PERMISSIONS.write) return t('pages.household.permissions.write');
-  return permission;
-};
-
-interface PermissionOption {
-  label: string;
-  value: SharePermission;
-}
-interface WriteScopeOption {
-  label: string;
-  value: TransactionsWriteScope;
-}
 
 // Household memberships never carry `manage` — DB CHECK constraints enforce this. The
 // owner is implicit (caller) and stays `manage` via the auth resolver, but we don't show
@@ -96,31 +77,26 @@ const sharedWithMeQuery = useQuery({
   queryFn: listSharedWithMe,
 });
 
-const householdsImIn = computed(() =>
-  (sharedWithMeQuery.data.value ?? []).filter((row) => row.resourceType === RESOURCE_TYPES.household),
-);
-
-// Recipient rows only — owner row is rendered separately at the top of the section.
-const recipientMembers = computed(() => (membersQuery.data.value?.members ?? []).filter((m) => m.role === 'recipient'));
-const ownerMember = computed(() => (membersQuery.data.value?.members ?? []).find((m) => m.role === 'owner') ?? null);
-
 const sentInvitationsQuery = useQuery({
   queryKey: VUE_QUERY_CACHE_KEYS.shareInvitationsSent,
   queryFn: listSentShareInvitations,
   enabled: computed(() => myHouseholdId.value !== null),
 });
 
-// Pending household invites the caller has sent. The list-sent endpoint already scopes
-// to the caller as owner, so we only need to narrow by resource shape + status.
-const pendingInvitations = computed(() => {
-  if (!sentInvitationsQuery.data.value || myHouseholdId.value === null) return [];
-  const householdResourceId = String(myHouseholdId.value);
-  return sentInvitationsQuery.data.value.filter(
-    (inv) =>
-      inv.resourceType === RESOURCE_TYPES.household &&
-      String(inv.resourceId) === householdResourceId &&
-      inv.status === SHARE_INVITATION_STATUSES.pending,
-  );
+const {
+  ownerMember,
+  recipientMembers,
+  householdsImIn,
+  pendingInvitations,
+  permissionLabel,
+  memberInitial,
+  joinedHouseholdName,
+} = useHouseholdDirectory({
+  householdId: myHouseholdId,
+  members: () => membersQuery.data.value?.members,
+  receivedShares: () => sharedWithMeQuery.data.value,
+  sentInvitations: () => sentInvitationsQuery.data.value,
+  t,
 });
 
 // ─── Invite form ─────────────────────────────────────────────────────────
@@ -313,37 +289,16 @@ watch(permissionOptions, (next) => {
           </p>
 
           <!-- Invite form -->
-          <form class="mb-6 grid gap-3 @sm/household:grid-cols-[1fr_auto_auto]" @submit.prevent="submitInvite">
-            <InputField
-              v-model="inviteEmail"
-              type="email"
-              :placeholder="$t('pages.household.invite.emailPlaceholder')"
-              :label="$t('pages.household.invite.emailLabel')"
-            />
-            <SelectField
-              v-model="invitePermission"
-              :values="permissionOptions"
-              :label="$t('pages.household.invite.permissionLabel')"
-              label-key="label"
-              value-key="value"
-            />
-            <SelectField
-              v-if="showsWriteScope"
-              v-model="inviteWriteScope"
-              :values="writeScopeOptions"
-              :label="$t('pages.household.invite.writeScopeLabel')"
-              label-key="label"
-              value-key="value"
-            />
-            <Button
-              type="submit"
-              :disabled="!isInviteEmailValid || inviteMutation.isPending.value || isDemo"
-              class="@sm/household:col-span-3"
-            >
-              <MailIcon class="mr-2 size-4" />
-              {{ $t('pages.household.invite.submit') }}
-            </Button>
-          </form>
+          <HouseholdInviteForm
+            v-model:email="inviteEmail"
+            v-model:permission="invitePermission"
+            v-model:write-scope="inviteWriteScope"
+            :permission-options="permissionOptions"
+            :write-scope-options="writeScopeOptions"
+            :shows-write-scope="showsWriteScope"
+            :submit-disabled="!isInviteEmailValid || inviteMutation.isPending.value || isDemo"
+            @submit="submitInvite"
+          />
 
           <!-- Member list -->
           <div v-if="membersQuery.isLoading.value" class="grid gap-2">
@@ -357,7 +312,7 @@ watch(permissionOptions, (next) => {
               <div
                 class="bg-primary/10 text-primary-text flex size-9 shrink-0 items-center justify-center rounded-full"
               >
-                {{ ownerMember.user.username.slice(0, 1).toUpperCase() }}
+                {{ memberInitial(ownerMember.user.username) }}
               </div>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-medium">@{{ ownerMember.user.username }}</p>
@@ -381,7 +336,7 @@ watch(permissionOptions, (next) => {
                   <div
                     class="bg-primary/10 text-primary-text flex size-9 shrink-0 items-center justify-center rounded-full"
                   >
-                    {{ member.user.username.slice(0, 1).toUpperCase() }}
+                    {{ memberInitial(member.user.username) }}
                   </div>
                   <div class="min-w-0">
                     <p class="truncate text-sm font-medium">@{{ member.user.username }}</p>
@@ -428,66 +383,19 @@ watch(permissionOptions, (next) => {
                   </DemoRestricted>
                 </div>
               </li>
-              <li
+              <HouseholdPendingInvitationRow
                 v-for="invitation in pendingInvitations"
                 :key="`invite-${invitation.id}`"
-                class="border-border bg-card flex flex-col gap-3 rounded-md border p-3 @sm/household:flex-row @sm/household:items-center"
-              >
-                <div class="flex min-w-0 flex-1 items-center gap-3">
-                  <div
-                    class="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full"
-                  >
-                    <MailIcon class="size-4" />
-                  </div>
-                  <div class="min-w-0">
-                    <p class="truncate text-sm font-medium">{{ invitation.inviteeEmail }}</p>
-                    <p class="text-muted-foreground text-xs">
-                      <span>{{ permissionLabel(invitation.permission) }}</span>
-                      <span
-                        class="bg-muted text-muted-foreground ml-2 rounded-full px-2 py-0.5 text-[10px] tracking-wide uppercase"
-                      >
-                        {{ $t('pages.household.pending.badge') }}
-                      </span>
-                    </p>
-                    <p v-if="!invitation.emailConfigured" class="text-warning text-xs">
-                      {{ $t('common.sharing.emailNotSent') }}
-                    </p>
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    @click="copyInviteLink({ token: invitation.token, resourceType: invitation.resourceType })"
-                  >
-                    <CopyIcon class="size-4" />
-                    {{ $t('common.actions.copyInviteLink') }}
-                  </Button>
-                  <DemoRestricted v-if="invitation.emailConfigured" feature="household_resend_invite">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      :loading="resendInviteMutation.isPending.value"
-                      :disabled="resendInviteMutation.isPending.value || isDemo"
-                      @click="resendInviteMutation.mutate(invitation.id)"
-                    >
-                      <RotateCwIcon class="mr-2 size-4" />
-                      {{ $t('pages.household.pending.resend') }}
-                    </Button>
-                  </DemoRestricted>
-                  <DemoRestricted feature="household_cancel_invite">
-                    <Button
-                      size="sm"
-                      variant="soft-destructive"
-                      :disabled="cancelInviteMutation.isPending.value || isDemo"
-                      @click="openCancelInvite(invitation)"
-                    >
-                      <XIcon class="mr-2 size-4" />
-                      {{ $t('pages.household.pending.cancel') }}
-                    </Button>
-                  </DemoRestricted>
-                </div>
-              </li>
+                :invitee-email="invitation.inviteeEmail"
+                :permission-label="permissionLabel(invitation.permission)"
+                :email-configured="invitation.emailConfigured"
+                :is-demo="isDemo"
+                :is-resend-pending="resendInviteMutation.isPending.value"
+                :is-cancel-pending="cancelInviteMutation.isPending.value"
+                @copy-link="copyInviteLink({ token: invitation.token, resourceType: invitation.resourceType })"
+                @resend="resendInviteMutation.mutate(invitation.id)"
+                @request-cancel="openCancelInvite(invitation)"
+              />
             </ul>
           </template>
         </section>
@@ -520,13 +428,11 @@ watch(permissionOptions, (next) => {
                 <div
                   class="bg-primary/10 text-primary-text flex size-9 shrink-0 items-center justify-center rounded-full"
                 >
-                  {{ row.owner.username.slice(0, 1).toUpperCase() }}
+                  {{ memberInitial(row.owner.username) }}
                 </div>
                 <div class="min-w-0">
                   <p class="truncate text-sm font-medium">
-                    {{
-                      row.resourceName ?? $t('pages.household.imIn.unnamedHousehold', { handle: row.owner.username })
-                    }}
+                    {{ joinedHouseholdName(row) }}
                   </p>
                   <p class="text-muted-foreground text-xs">
                     {{ permissionLabel(row.permission) }}

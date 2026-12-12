@@ -8,7 +8,6 @@ import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { Switch } from '@/components/lib/ui/switch';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
 import {
   useCreateAutomation,
@@ -27,23 +26,15 @@ import {
   type AutomationRefType,
   type RecordId,
 } from '@bt/shared/types';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  HistoryIcon,
-  ChevronDownIcon,
-  ListFilterIcon,
-  ListChecksIcon,
-} from '@lucide/vue';
+import { ListFilterIcon, ListChecksIcon } from '@lucide/vue';
 import { computed, reactive, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { type RouteLocationNormalized, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 
 import ActionsBuilder from './components/actions-builder.vue';
 import ApplyToHistoryDialog from './components/apply-to-history-dialog.vue';
-import AutomationChipTrack from './components/automation-chip-track.vue';
 import { buildAutomationChips } from './components/automation-chips';
-import AutomationGuide from './components/automation-guide.vue';
+import AutomationEditorHeader from './components/automation-editor-header.vue';
 import { provideAutomationRefs } from './components/automation-refs';
 import {
   type AutomationValidationError,
@@ -54,7 +45,7 @@ import {
 } from './components/automation-validation';
 import { ACTION_DEFAULTS, type AutomationActionDraft, CONDITION_REGISTRY } from './components/condition-registry';
 import ConditionsBuilder from './components/conditions-builder.vue';
-import PreviewPanel from './components/preview-panel.vue';
+import EditorRuleInspection from './components/editor-rule-inspection.vue';
 import RailSection from './components/rail-section.vue';
 
 const SKELETON_ROW_COUNT = 4;
@@ -177,7 +168,6 @@ const sentenceChips = computed(() =>
     },
   }),
 );
-const hasSentence = computed(() => sentenceChips.value.when.length > 0 && sentenceChips.value.then.length > 0);
 const previewOpen = ref(false);
 const previewId = useId();
 
@@ -262,52 +252,15 @@ const confirmLeave = () => {
 
 <template>
   <div class="mx-auto flex h-dvh min-h-0 w-full max-w-5xl flex-col overflow-hidden" :style="visibleEditorHeight">
-    <header
-      class="border-border @container/editor-head grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 border-b px-3 py-2 md:px-6"
-    >
-      <DesktopOnlyTooltip :content="backLabel">
-        <router-link :to="returnRoute" :replace="backToOptimizations" :aria-label="backLabel">
-          <Button as="span" variant="ghost" size="icon" class="size-11">
-            <ArrowLeftIcon class="size-4" aria-hidden="true" />
-          </Button>
-        </router-link>
-      </DesktopOnlyTooltip>
-      <div class="min-w-0">
-        <h1 class="text-lg leading-tight font-bold tracking-tight md:text-2xl">
-          {{ isCreate ? $t('automations.editor.titleNew') : $t('automations.editor.titleEdit') }}
-        </h1>
-      </div>
-
-      <div class="ml-auto flex shrink-0 items-center gap-1">
-        <DesktopOnlyTooltip
-          v-if="!isCreate && automation"
-          :disabled="!isDirty"
-          :content="$t('automations.applyToHistory.saveFirst')"
-        >
-          <span class="ml-auto inline-flex shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              :disabled="isDirty"
-              :aria-label="$t('automations.applyToHistory.trigger')"
-              @click="openApply"
-            >
-              <HistoryIcon class="size-4" />
-              <span class="hidden @md/editor-head:inline">{{ $t('automations.applyToHistory.trigger') }}</span>
-            </Button>
-          </span>
-        </DesktopOnlyTooltip>
-        <AutomationGuide compact-trigger />
-      </div>
-      <div class="col-start-2 col-end-4">
-        <p class="sr-only" role="status" aria-atomic="true">
-          {{ isDirty ? $t('automations.editor.dirtyStatus') : '' }}
-        </p>
-        <LayoutCollapse :open="isDirty" aria-hidden="true">
-          <p class="text-warning-text pb-1 text-xs wrap-anywhere">{{ $t('automations.editor.dirtyStatus') }}</p>
-        </LayoutCollapse>
-      </div>
-    </header>
+    <AutomationEditorHeader
+      :is-create="isCreate"
+      :is-dirty="isDirty"
+      :show-history-action="!isCreate && Boolean(automation)"
+      :back-label="backLabel"
+      :return-route="returnRoute"
+      :replace-back-navigation="backToOptimizations"
+      @apply-history="openApply"
+    />
 
     <Card v-if="!isCreate && !isFetched" class="flex flex-col gap-3 p-4">
       <div v-for="index in SKELETON_ROW_COUNT" :key="index" class="bg-muted h-14 animate-pulse rounded-md" />
@@ -385,57 +338,15 @@ const confirmLeave = () => {
           </RailSection>
         </div>
 
-        <LayoutCollapse :open="hasSentence">
-          <div
-            class="border-border bg-card flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-lg border px-3 py-2.5"
-          >
-            <h2 class="w-full text-sm font-semibold">{{ $t('automations.guide.summaryTitle') }}</h2>
-            <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-              {{ $t('automations.chips.when') }}
-            </span>
-            <AutomationChipTrack
-              :chips="sentenceChips.when"
-              variant="when"
-              density="comfortable"
-              :match="form.conditions.match"
-            />
-            <template v-if="sentenceChips.then.length">
-              <ArrowRightIcon class="text-muted-foreground size-3.5 shrink-0" />
-              <span class="text-primary-text text-xs font-semibold tracking-wider uppercase">
-                {{ $t('automations.chips.then') }}
-              </span>
-              <AutomationChipTrack :chips="sentenceChips.then" variant="then" density="comfortable" />
-            </template>
-          </div>
-        </LayoutCollapse>
-
-        <Card class="p-2">
-          <Button
-            type="button"
-            variant="ghost"
-            class="min-h-11 w-full justify-between text-left whitespace-normal"
-            :aria-expanded="previewOpen"
-            :aria-controls="previewId"
-            @click="previewOpen = !previewOpen"
-          >
-            {{ $t('automations.editor.steps.preview') }}
-            <ChevronDownIcon
-              class="size-4 shrink-0 motion-safe:transition-transform"
-              :class="previewOpen && 'rotate-180'"
-              aria-hidden="true"
-            />
-          </Button>
-          <LayoutCollapse :id="previewId" :open="previewOpen">
-            <div class="p-2">
-              <PreviewPanel
-                :conditions="normalizedConditions"
-                :actions="form.actions"
-                :action-chips="sentenceChips.then"
-                :disabled="!areConditionsValid"
-              />
-            </div>
-          </LayoutCollapse>
-        </Card>
+        <EditorRuleInspection
+          :chips="sentenceChips"
+          :conditions="normalizedConditions"
+          :actions="form.actions"
+          :conditions-valid="areConditionsValid"
+          :preview-open="previewOpen"
+          :preview-id="previewId"
+          @toggle-preview="previewOpen = !previewOpen"
+        />
 
         <LayoutCollapse :open="Boolean(showErrors && formError)">
           <p class="text-destructive-text text-sm" role="alert">{{ formError }}</p>

@@ -1,99 +1,18 @@
 <template>
   <div class="@container/detail space-y-4">
     <Card class="overflow-hidden">
-      <div class="flex items-center justify-between gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
-        <RouterLink
-          :to="{ name: ROUTES_NAMES.settingsPayees }"
-          class="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm font-medium transition-colors"
-        >
-          <ChevronLeftIcon class="size-4" />
-          {{ $t('payees.title') }}
-        </RouterLink>
-        <PayeeActionsDropdown
-          :disabled="!payeeData"
-          @rename="openRename"
-          @merge="openMerge"
-          @delete="openDelete"
-          @delete-and-ignore="openDeleteAndIgnore"
-        />
-      </div>
-
-      <div class="mt-3 flex items-center gap-3 px-5 sm:px-6">
-        <div class="group relative shrink-0">
-          <BrandLogo
-            v-bind="toEntityLogoDisplayProps(payeeData ?? {})"
-            :name="payeeData?.name ?? ''"
-            class="size-11 text-lg"
-          />
-          <DesktopOnlyTooltip :content="$t('payees.logo.change')">
-            <Button
-              variant="ghost"
-              size="icon"
-              class="bg-background/80 hover:bg-background absolute inset-0 size-full rounded-lg opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100"
-              :aria-label="$t('payees.logo.change')"
-              :disabled="!payeeData"
-              @click="logoPickerOpen = true"
-            >
-              <PencilIcon class="size-4" />
-            </Button>
-          </DesktopOnlyTooltip>
-        </div>
-        <h2 class="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight sm:text-2xl">
-          {{ payeeData?.name ?? '…' }}
-        </h2>
-      </div>
-
-      <div
-        v-if="payeeData?.stats"
-        class="divide-border border-border bg-muted/30 mx-5 mt-5 flex flex-col divide-y overflow-hidden rounded-lg border sm:mx-6 @[650px]/detail:grid @[650px]/detail:grid-cols-3 @[650px]/detail:divide-x @[650px]/detail:divide-y-0"
-      >
-        <button
-          type="button"
-          :disabled="payeeData.stats.transactionCount === 0"
-          class="enabled:hover:bg-muted/40 focus-visible:ring-ring flex flex-row items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none enabled:cursor-pointer disabled:cursor-default @[650px]/detail:flex-col @[650px]/detail:items-start @[650px]/detail:gap-1.5"
-          @click="openTransactionsDialog"
-        >
-          <span class="text-muted-foreground text-[11px] font-semibold tracking-[0.07em] uppercase">
-            {{ $t('payees.columns.transactionCount') }}
-          </span>
-          <span class="text-lg font-semibold tabular-nums @[650px]/detail:text-2xl">
-            {{ payeeData.stats.transactionCount }}
-          </span>
-        </button>
-
-        <div
-          class="flex flex-row items-center justify-between gap-3 px-4 py-3 @[650px]/detail:flex-col @[650px]/detail:items-start @[650px]/detail:gap-1.5"
-        >
-          <span class="text-muted-foreground text-[11px] font-semibold tracking-[0.07em] uppercase">
-            {{ $t('payees.columns.netFlow') }}
-          </span>
-          <span
-            class="text-lg font-semibold tabular-nums @[650px]/detail:text-2xl"
-            :class="netFlowToneClass(payeeData.stats.netFlowRef)"
-          >
-            {{ formatNetFlow(payeeData.stats.netFlowRef) }}
-          </span>
-        </div>
-
-        <div
-          class="flex flex-row items-center justify-between gap-3 px-4 py-3 @[650px]/detail:flex-col @[650px]/detail:items-start @[650px]/detail:gap-1.5"
-        >
-          <span
-            class="text-muted-foreground flex shrink-0 items-center gap-1.5 text-[11px] font-semibold tracking-[0.07em] uppercase"
-          >
-            {{ $t('payees.columns.topCategory') }}
-            <HintIcon :content="$t('payees.detail.topCategoryHint')" />
-          </span>
-          <span class="flex min-w-0 items-center gap-2 text-base font-semibold @[650px]/detail:text-lg">
-            <CategoryCircle
-              v-if="payeeData.stats.topCategoryId"
-              :category-id="payeeData.stats.topCategoryId"
-              class="size-5 shrink-0"
-            />
-            <span class="truncate">{{ categoryName(payeeData.stats.topCategoryId) || '–' }}</span>
-          </span>
-        </div>
-      </div>
+      <PayeeDetailSummary
+        :payee="payeeData"
+        :locale="locale"
+        :base-currency-code="baseCurrency?.currencyCode"
+        :top-category-name="topCategoryName"
+        @rename="openRename"
+        @merge="openMerge"
+        @delete="openDelete"
+        @delete-and-ignore="openDeleteAndIgnore"
+        @update-logo="logoPickerOpen = true"
+        @view-transactions="openTransactionsDialog"
+      />
 
       <div v-if="payeeData" class="border-border mt-6 border-t px-5 pt-5 pb-5 sm:px-6 sm:pt-6 sm:pb-6">
         <h3 class="mb-4 text-sm font-semibold">
@@ -154,60 +73,12 @@
       </div>
     </Card>
 
-    <Card class="px-5 py-5 sm:px-6 sm:py-6">
-      <div class="flex items-baseline justify-between gap-3">
-        <h3 class="flex items-center gap-2 text-sm font-semibold">
-          {{ $t('payees.detail.aliasesHeading') }}
-          <span
-            class="bg-muted text-muted-foreground inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium tabular-nums"
-          >
-            {{ payeeData?.aliases?.length ?? 0 }}
-          </span>
-        </h3>
-        <Button variant="outline" size="sm" :disabled="!payeeData" @click="openAddAlias">
-          <PlusIcon class="size-4" />
-          {{ $t('payees.detail.addAlias') }}
-        </Button>
-      </div>
-
-      <ul
-        v-if="payeeData?.aliases && payeeData.aliases.length > 0"
-        class="divide-border border-border mt-3 divide-y overflow-hidden rounded-md border"
-      >
-        <li
-          v-for="alias in payeeData.aliases"
-          :key="alias.id"
-          class="hover:bg-muted/30 flex items-center justify-between gap-2 px-3 py-2 text-sm transition-colors"
-        >
-          <span class="truncate font-medium">{{ alias.rawName }}</span>
-          <DesktopOnlyTooltip
-            :content="
-              alias.isCanonical
-                ? $t('payees.detail.cannotDeleteCanonicalAlias')
-                : $t('payees.detail.deleteAliasConfirm')
-            "
-          >
-            <Button
-              variant="ghost-destructive"
-              size="icon-sm"
-              :disabled="alias.isCanonical"
-              :aria-label="$t('payees.detail.deleteAliasConfirm')"
-              @click="confirmDeleteAlias(alias.id)"
-            >
-              <Trash2Icon class="size-4" />
-            </Button>
-          </DesktopOnlyTooltip>
-        </li>
-      </ul>
-
-      <div
-        v-else
-        class="border-border bg-muted/20 text-muted-foreground mt-3 flex flex-col items-center gap-1.5 rounded-md border border-dashed px-4 py-6 text-center"
-      >
-        <TagsIcon class="size-5" />
-        <p class="text-sm leading-snug">{{ $t('payees.detail.aliasesEmpty') }}</p>
-      </div>
-    </Card>
+    <PayeeDetailAliases
+      :is-loaded="!!payeeData"
+      :aliases="payeeData?.aliases"
+      @add="openAddAlias"
+      @delete-alias="confirmDeleteAlias"
+    />
 
     <PayeeLogoPicker
       v-if="payeeData"
@@ -247,57 +118,14 @@
       :payee-name="payeeData?.name ?? null"
     />
 
-    <ResponsiveDialog v-model:open="addAliasOpen">
-      <template #title>
-        <span class="text-lg font-semibold">{{ $t('payees.detail.addAliasTitle') }}</span>
-      </template>
-      <template #description>{{ $t('payees.detail.addAliasDescription') }}</template>
-      <template #default>
-        <div class="flex flex-col gap-4">
-          <div class="flex flex-col gap-1.5">
-            <InputField
-              v-model="aliasInput"
-              :label="$t('payees.detail.addAliasInputLabel')"
-              :placeholder="$t('payees.detail.addAliasPlaceholder')"
-              @update:model-value="aliasError = null"
-              @keydown.enter="handleAddAlias"
-            />
-            <p v-if="aliasError" class="text-destructive-text text-xs leading-snug">
-              <template v-if="aliasError.conflictingPayee">
-                <i18n-t keypath="payees.detail.aliasUsedByOtherPayee" tag="span">
-                  <template #name>
-                    <RouterLink
-                      :to="{
-                        name: ROUTES_NAMES.settingsPayeeDetail,
-                        params: { id: aliasError.conflictingPayee.id },
-                      }"
-                      class="font-medium underline underline-offset-2"
-                    >
-                      {{ aliasError.conflictingPayee.name }}
-                    </RouterLink>
-                  </template>
-                </i18n-t>
-              </template>
-              <template v-else>
-                {{ aliasError.message }}
-              </template>
-            </p>
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" :disabled="createAliasMut.isPending.value" @click="addAliasOpen = false">
-              {{ $t('common.actions.cancel') }}
-            </Button>
-            <Button
-              variant="default"
-              :disabled="!aliasInput.trim() || createAliasMut.isPending.value"
-              @click="handleAddAlias"
-            >
-              {{ $t('common.actions.save') }}
-            </Button>
-          </div>
-        </div>
-      </template>
-    </ResponsiveDialog>
+    <PayeeAddAliasDialog
+      v-model:open="addAliasOpen"
+      v-model:input="aliasInput"
+      :error="aliasError"
+      :pending="createAliasMut.isPending.value"
+      @update:input="aliasError = null"
+      @submit="handleAddAlias"
+    />
 
     <ResponsiveDialog v-model:open="mergeOpen">
       <template #default>
@@ -334,33 +162,27 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { useTagsStore } from '@/stores/tags';
 import { findFormattedCategoryById } from '@/stores/categories/helpers';
-import CategoryCircle from '@/components/common/category-circle.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
-import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import CategorySelectField from '@/components/fields/category-select-field.vue';
-import InputField from '@/components/fields/input-field.vue';
 import PayeeSelectField from '@/components/fields/payee-select-field.vue';
 import SelectField from '@/components/fields/select-field.vue';
 import TagSelectField from '@/components/fields/tag-select-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { API_ERROR_CODES, CATEGORIZATION_MODE, type PayeeNameConflictDetails } from '@bt/shared/types';
 import { ApiErrorResponseError, getPayeeNameConflict, isApiErrorWithCode } from '@/js/errors';
-import { ChevronLeftIcon, PencilIcon, PlusIcon, TagsIcon, Trash2Icon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
-import BrandLogo from '@/components/common/brand-logo.vue';
-import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
-
-import PayeeActionsDropdown from './components/payee-actions-dropdown.vue';
+import PayeeAddAliasDialog from './components/payee-add-alias-dialog.vue';
 import PayeeDefaultLocationField from './components/payee-default-location-field.vue';
+import PayeeDetailAliases from './components/payee-detail-aliases.vue';
+import PayeeDetailSummary from './components/payee-detail-summary.vue';
 import PayeeFormDialog from './components/payee-form-dialog.vue';
 import PayeeLogoPicker from './components/payee-logo-picker.vue';
 import PayeeTransactionsDialog from './components/payee-transactions-dialog.vue';
@@ -383,7 +205,10 @@ const { formattedCategories, categoriesMap } = storeToRefs(useCategoriesStore())
 // when the user lands on this page directly.
 useTagsStore().loadTags();
 
-const categoryName = (id: string | null) => (id ? (categoriesMap.value?.[id]?.name ?? '') : '');
+const topCategoryName = computed(() => {
+  const id = payeeData.value?.stats?.topCategoryId;
+  return id ? (categoriesMap.value?.[id]?.name ?? '') : '';
+});
 
 const updateMut = useUpdatePayee();
 const defaultCategoryProxy = computed({
@@ -470,21 +295,7 @@ async function handleApplyTagsToExisting() {
   }
 }
 
-const NET_FLOW_FALLBACK_CURRENCY = 'USD';
 const { data: baseCurrency } = useBaseCurrency();
-const formatNetFlow = (val: number) =>
-  new Intl.NumberFormat(locale.value, {
-    style: 'currency',
-    currency: baseCurrency.value?.currencyCode ?? NET_FLOW_FALLBACK_CURRENCY,
-    signDisplay: 'always',
-    maximumFractionDigits: 0,
-  }).format(val);
-
-const netFlowToneClass = (val: number) => {
-  if (val > 0) return 'text-app-income-color';
-  if (val < 0) return 'text-app-expense-color';
-  return '';
-};
 
 const logoPickerOpen = ref(false);
 

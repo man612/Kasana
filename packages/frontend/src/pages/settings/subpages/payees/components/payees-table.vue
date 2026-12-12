@@ -160,76 +160,12 @@
                 "
                 class="focus-visible:bg-muted/40 focus-visible:ring-ring block min-w-0 flex-1 px-3 py-2 focus-visible:ring-2 focus-visible:outline-none"
               >
-                <!-- Compact (two-line row) -->
-                <div class="flex items-center gap-2.5 @3xl/payees-table:hidden">
-                  <BrandLogo
-                    v-bind="toEntityLogoDisplayProps(list[virtualRow.index]!)"
-                    :name="list[virtualRow.index]!.name"
-                    class="size-7 shrink-0"
-                  />
-                  <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <div class="flex items-center gap-2">
-                      <span class="text-foreground truncate text-sm font-medium">
-                        {{ list[virtualRow.index]!.name }}
-                      </span>
-                      <span class="ml-auto flex shrink-0 flex-col items-end leading-tight">
-                        <span
-                          class="text-base font-medium tabular-nums"
-                          :class="netFlowClass(list[virtualRow.index]!.stats?.netFlowRef ?? 0)"
-                        >
-                          {{ formatNetFlow(list[virtualRow.index]!.stats?.netFlowRef ?? 0) }}
-                        </span>
-                        <span class="text-muted-foreground text-xs tabular-nums">
-                          {{ $t('payees.txCount', { count: list[virtualRow.index]!.stats?.transactionCount ?? 0 }) }}
-                        </span>
-                      </span>
-                    </div>
-                    <div class="flex min-w-0 items-center gap-2">
-                      <CategoryDisplay
-                        :category-id="
-                          list[virtualRow.index]!.defaultCategoryId ??
-                          list[virtualRow.index]!.stats?.topCategoryId ??
-                          null
-                        "
-                      />
-                      <TagsIndicator :tags="payeeTags({ ids: list[virtualRow.index]!.defaultTagIds })" />
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Wide (grid row) -->
-                <div :class="['hidden items-center gap-3 text-sm @3xl/payees-table:grid', DESKTOP_GRID]">
-                  <div class="flex min-w-0 items-center gap-2">
-                    <BrandLogo
-                      v-bind="toEntityLogoDisplayProps(list[virtualRow.index]!)"
-                      :name="list[virtualRow.index]!.name"
-                      class="size-7 shrink-0"
-                    />
-                    <span class="truncate font-medium">{{ list[virtualRow.index]!.name }}</span>
-                  </div>
-                  <span class="text-right tabular-nums">
-                    {{ list[virtualRow.index]!.stats?.transactionCount ?? 0 }}
-                  </span>
-                  <span
-                    class="text-right tabular-nums"
-                    :class="netFlowClass(list[virtualRow.index]!.stats?.netFlowRef ?? 0)"
-                  >
-                    {{ formatNetFlow(list[virtualRow.index]!.stats?.netFlowRef ?? 0) }}
-                  </span>
-                  <CategoryDisplay
-                    :category-id="
-                      list[virtualRow.index]!.defaultCategoryId ?? list[virtualRow.index]!.stats?.topCategoryId ?? null
-                    "
-                  />
-                  <span class="flex min-w-0 items-center">
-                    <TagsIndicator :tags="payeeTags({ ids: list[virtualRow.index]!.defaultTagIds })" />
-                    <span
-                      v-if="list[virtualRow.index]!.defaultTagIds.length === 0"
-                      class="text-muted-foreground text-sm"
-                      >—</span
-                    >
-                  </span>
-                </div>
+                <PayeesTableRowContent
+                  :payee="list[virtualRow.index]!"
+                  :tags="payeeTags({ ids: list[virtualRow.index]!.defaultTagIds })"
+                  :desktop-grid="DESKTOP_GRID"
+                  :format-net-flow="formatNetFlow"
+                />
               </component>
             </div>
             <div v-else class="text-muted-foreground border-b px-3 py-3 text-center text-xs">
@@ -280,11 +216,8 @@ import { computed, ref, shallowReactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
 
-import CategoryDisplay from './category-display.vue';
-import BrandLogo from '@/components/common/brand-logo.vue';
-import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
-import TagsIndicator from '@/components/common/tags-indicator.vue';
 import PayeeRowSkeleton from './payee-row-skeleton.vue';
+import PayeesTableRowContent from './payees-table-row-content.vue';
 import PayeesBulkActions from './payees-bulk-actions.vue';
 import SortHeaderButton from './sort-header-button.vue';
 
@@ -425,10 +358,4 @@ const formatNetFlow = (val: number) =>
     signDisplay: 'always',
     maximumFractionDigits: 0,
   }).format(val);
-
-const netFlowClass = (val: number) => {
-  if (val > 0) return 'text-app-income-color';
-  if (val < 0) return 'text-app-expense-color';
-  return '';
-};
 </script>

@@ -6,7 +6,7 @@ import { type MatchingTransactions, useBulkTransactionActions } from '@/composab
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { type TransactionTimeGrouping, TransactionModel } from '@bt/shared/types';
 import { useVirtualizer } from '@tanstack/vue-virtual';
-import { createReusableTemplate, useDocumentVisibility, useEventListener, useIntervalFn } from '@vueuse/core';
+import { createReusableTemplate, useEventListener } from '@vueuse/core';
 import { ListIcon } from '@lucide/vue';
 import {
   computed,
@@ -30,19 +30,18 @@ import { groupRevealOffset } from './group-reveal-offset';
 import PlannedRowsToggle from './planned-rows-toggle.vue';
 import TransactionDetailsModal from './transaction-details-modal.vue';
 import TransactionGroupRecord, { type GroupRowData } from './transaction-group-record.vue';
+import {
+  captureTimeGroupingAnchor,
+  projectStickyTimeSection,
+  TRANSACTION_LIST_TIME_HEADING_HEIGHT,
+} from './transaction-list-viewport';
 import TransactionRecord from './transaction-record.vue';
 import TransactionTimeHeading from './transaction-time-heading.vue';
-import {
-  buildTimeSectionRows,
-  isTimeSection,
-  isTransactionTimeInRange,
-  type TransactionTimeRange,
-  type TransactionTimeSection,
-} from './time-sections';
-import { startOfDay } from 'date-fns';
+import { isTimeSection, type TransactionTimeRange } from './time-sections';
 import { useManageTransactionDialog } from './use-manage-transaction-dialog';
-import { PLANNED_HEADER, useCollapsedPlanned } from './use-collapsed-planned';
-import { getDisplayItemKey, isGroupRow, useTransactionsDisplay } from './use-transactions-display';
+import { PLANNED_HEADER } from './use-collapsed-planned';
+import { useTransactionListRows, type TransactionListRow } from './use-transaction-list-rows';
+import { isGroupRow } from './use-transactions-display';
 
 const { t } = useI18n();
 
@@ -101,71 +100,23 @@ const props = withDefaults(
 );
 const emits = defineEmits(['fetch-next-page']);
 const [DefineRowTemplate, UseRowTemplate] = createReusableTemplate<{
-  item: TransactionModel | GroupRowData | TransactionTimeSection | typeof PLANNED_HEADER;
+  item: TransactionListRow;
   index: number;
 }>();
 const isMobile = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 
-// Transaction display (deduplication, grouping, transfer normalization)
-const { displayTransactions } = useTransactionsDisplay({
-  transactions: () => props.transactions,
-  contentFiltersActive: () => props.contentFiltersActive,
-  disableGrouping: () => props.disableGrouping,
-  maxDisplay: () => props.maxDisplay,
-});
-
-// Raw lists are narrow slices (e.g. the planned-overview widget), where collapsing would hide everything.
 const {
-  rows: collapsedRows,
+  displayTransactions,
   visibleItems,
+  rows,
   isPlannedExpanded,
   plannedCount,
-} = useCollapsedPlanned({
-  items: displayTransactions,
-  isPlanned: (item) => !isGroupRow(item) && item.isPlanned,
-  enabled: () => !props.rawList,
-});
-const today = ref(startOfDay(new Date()));
-const documentVisibility = useDocumentVisibility();
-const { resume: watchDayBoundary, pause: pauseDayBoundary } = useIntervalFn(
-  () => {
-    const localDay = startOfDay(new Date());
-    if (+localDay !== +today.value) today.value = localDay;
-  },
-  60_000,
-  { immediate: false, immediateCallback: true },
-);
-watch(
-  () => props.timeGrouping !== 'none' && documentVisibility.value === 'visible',
-  (active) => (active ? watchDayBoundary() : pauseDayBoundary()),
-  { immediate: true },
-);
-
-const rows = computed<(TransactionModel | GroupRowData | TransactionTimeSection | typeof PLANNED_HEADER)[]>(() => {
-  const mode = props.timeGrouping;
-  if (mode === 'none') return collapsedRows.value;
-  const sections = buildTimeSectionRows({
-    items: visibleItems.value,
-    mode,
-    ascending: props.timeAscending,
-    getTime: (item) => {
-      if (!isGroupRow(item)) return new Date(item.time);
-      const date = item.latestTime ? new Date(item.latestTime) : item.dateTo;
-      return props.timeGroupRange && !isTransactionTimeInRange(date, props.timeGroupRange) ? item.dateTo : date;
-    },
-  });
-  return collapsedRows.value.includes(PLANNED_HEADER) ? [PLANNED_HEADER, ...sections] : sections;
-});
-const keyForRow = ({ row, index }: { row: (typeof rows.value)[number] | undefined; index: number }) => {
-  if (row === PLANNED_HEADER) return 'planned-header';
-  if (isTimeSection(row)) return row.key;
-  return getDisplayItemKey(row, index);
-};
-const rowKey = (index: number) => keyForRow({ row: rows.value[index], index });
-const hasRowDivider = (index: number) => {
-  const nextRow = rows.value[index + 1];
-  return Boolean(nextRow && nextRow !== PLANNED_HEADER && !isTimeSection(nextRow) && !isGroupRow(nextRow));
-};
+  today,
+  keyForRow,
+  rowKey,
+  hasRowDivider,
+  sectionByRow,
+} = useTransactionListRows(props);
 
 // Transaction detail dialog (Dialog on desktop, Drawer on mobile). transfer_to_loan
 // pairs route to a separate, simpler loan dialog with its own visibility flag.
@@ -305,7 +256,7 @@ const virtualizer = useVirtualizer(
   computed(() => ({
     count: rows.value.length + (props.hasNextPage ? 1 : 0),
     getScrollElement: () => scrollElement.value,
-    estimateSize: (index) => (isTimeSection(rows.value[index]) ? 36 : 60),
+    estimateSize: (index) => (isTimeSection(rows.value[index]) ? TRANSACTION_LIST_TIME_HEADING_HEIGHT : 60),
     getItemKey: ((currentRows) => (index) => {
       return keyForRow({ row: currentRows[index], index });
     })(rows.value),
@@ -340,22 +291,13 @@ const stickySection = computed(() => {
   if (props.timeGrouping === 'none' || !virtualItems.length) return undefined;
   const offset = listScrollTop.value;
   if (offset <= scrollMargin.value) return undefined;
-  const firstVisible = virtualItems.find((item) => item.end > offset);
-  if (!firstVisible || (firstVisible.start >= offset && isTimeSection(rows.value[firstVisible.index])))
-    return undefined;
-  const section = sectionByRow.value[firstVisible.index];
-  if (!section) return undefined;
-  const nextHeading = virtualItems.find((item) => item.start > offset && isTimeSection(rows.value[item.index]));
-  return { section, push: nextHeading ? Math.min(0, nextHeading.start - offset - 36) : 0 };
-});
-const sectionByRow = computed(() => {
-  let section: TransactionTimeSection | undefined;
-  return rows.value.map((row) => {
-    if (isTimeSection(row)) section = row;
-    return section;
+  return projectStickyTimeSection({
+    virtualItems,
+    offset,
+    isHeading: (index) => isTimeSection(rows.value[index]),
+    sectionAt: (index) => sectionByRow.value[index],
   });
 });
-
 let layoutRevision = 0;
 watch(
   () => props.timeGrouping,
@@ -363,8 +305,7 @@ watch(
     const revision = ++layoutRevision;
     const instance = virtualizer.value;
     const offset = instance.scrollOffset ?? 0;
-    const first = instance.getVirtualItems().find((item) => item.end > offset && !String(item.key).startsWith('time-'));
-    const relativeTop = first ? first.start - offset : 0;
+    const anchor = captureTimeGroupingAnchor({ virtualItems: instance.getVirtualItems(), offset });
     const viewport = scrollElement.value?.getBoundingClientRect();
     const canAnimate = viewport && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const oldPositions = new Map<string, number>();
@@ -376,10 +317,10 @@ watch(
     }
     await nextTick();
     if (revision !== layoutRevision) return;
-    if (first && offset > scrollMargin.value) {
-      const index = rows.value.findIndex((_, candidate) => rowKey(candidate) === first.key);
+    if (anchor && offset > scrollMargin.value) {
+      const index = rows.value.findIndex((_, candidate) => rowKey(candidate) === anchor.key);
       const target = index >= 0 ? virtualizer.value.getOffsetForIndex(index, 'start') : undefined;
-      if (target) virtualizer.value.scrollToOffset(target[0] - relativeTop);
+      if (target) virtualizer.value.scrollToOffset(target[0] - anchor.relativeTop);
     }
     if (!oldPositions.size) return;
     requestAnimationFrame(() => {

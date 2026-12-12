@@ -1,9 +1,6 @@
 import type { AccountGroups } from '@/common/types/models';
 import { computeAccountDisplayBalances } from '@/common/utils/account-balance';
-import {
-  collectGroupAccounts,
-  sumAccountsBaseBalance,
-} from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { collectGroupAccounts, sumAccountsBaseBalance } from '@/common/utils/account-group-totals';
 import type { AccountModel } from '@bt/shared/types';
 
 export type AccountsSortKey = 'auto' | 'name' | 'balance';

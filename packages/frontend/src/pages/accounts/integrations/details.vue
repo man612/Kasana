@@ -112,97 +112,15 @@
           <span>{{ $t('pages.integrations.details.meta.connectedSince', { date: connectedSinceLabel }) }}</span>
         </div>
 
-        <Card class="@container/summary mt-4">
-          <div class="flex flex-col @2xl/summary:flex-row @2xl/summary:items-center">
-            <div
-              class="border-border/60 shrink-0 border-b p-4 @2xl/summary:border-b-0 @2xl/summary:p-5 @2xl/summary:pr-8"
-            >
-              <div class="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-                {{
-                  leadTotalLabel === null
-                    ? $t('pages.integrations.details.summary.accounts')
-                    : $t('pages.integrations.details.summary.totalBalance')
-                }}
-              </div>
-              <div class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
-                {{ leadTotalLabel ?? connectionDetails.accounts.length }}
-              </div>
-              <div class="text-muted-foreground mt-1 text-xs">{{ summarySubtitle }}</div>
-            </div>
-
-            <div
-              :class="
-                cn(
-                  'grid grid-cols-2',
-                  '@max-2xl/summary:[&>div]:border-border/60 @max-2xl/summary:[&>div]:p-4 @max-2xl/summary:[&>div:nth-child(n+3)]:border-t @max-2xl/summary:[&>div:nth-child(odd):last-child]:col-span-2 @max-2xl/summary:[&>div:nth-child(odd):not(:last-child)]:border-r',
-                  '@2xl/summary:border-border/60 @2xl/summary:flex-1 @2xl/summary:gap-x-6 @2xl/summary:border-l @2xl/summary:p-5',
-                  connectionDetails.consent ? '@2xl/summary:grid-cols-4' : '@2xl/summary:grid-cols-3',
-                )
-              "
-            >
-              <div>
-                <div class="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-                  {{ $t('pages.integrations.details.summary.accounts') }}
-                </div>
-                <div class="mt-1 text-base font-semibold tabular-nums">{{ accountsStatValue }}</div>
-              </div>
-              <div>
-                <div class="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-                  {{ $t('pages.integrations.details.connectionDetails.autoSync') }}
-                </div>
-                <div class="mt-1 text-base font-semibold tabular-nums">{{ autoSyncStatLabel }}</div>
-              </div>
-              <div>
-                <div class="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-                  {{ $t('pages.integrations.details.summary.lastSync') }}
-                </div>
-                <div class="mt-1 text-base font-semibold tabular-nums">{{ lastSyncLabel }}</div>
-                <div v-if="failedSyncCount" class="text-destructive-text mt-0.5 text-xs">
-                  {{ $t('pages.integrations.details.summary.accountsFailed', failedSyncCount) }}
-                </div>
-              </div>
-              <div v-if="connectionDetails.consent">
-                <div class="text-muted-foreground text-[11px] font-semibold tracking-[0.14em] uppercase">
-                  {{ $t('pages.integrations.details.summary.consent') }}
-                </div>
-                <div class="mt-1 text-base font-semibold tabular-nums" :class="consentStatClass">
-                  {{ consentStatLabel }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <div
-          v-if="
-            connectionDetails.consent &&
-            (connectionDetails.consent.isExpired || connectionDetails.consent.isExpiringSoon)
-          "
-          :class="
-            cn(
-              'mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2.5 text-sm',
-              connectionDetails.consent.isExpired
-                ? 'border-destructive/25 bg-destructive/5 text-destructive-text'
-                : 'border-warning/25 bg-warning/10 text-warning-text',
-            )
-          "
-        >
-          <TriangleAlertIcon class="size-4 shrink-0" />
-          <p class="min-w-40 flex-1 tabular-nums">
-            {{
-              connectionDetails.consent.isExpired
-                ? $t('pages.integrations.details.consentStrip.expired')
-                : $t(
-                    'pages.integrations.details.consentStrip.expiring',
-                    {
-                      days: connectionDetails.consent.daysRemaining ?? 0,
-                      date: consentValidUntilLabel,
-                    },
-                    connectionDetails.consent.daysRemaining ?? 0,
-                  )
-            }}
-          </p>
-        </div>
+        <IntegrationConnectionSummary
+          :account-count="connectionDetails.accounts.length"
+          :lead-total-label="leadTotalLabel"
+          :summary-subtitle="summarySubtitle"
+          :auto-sync-stat-label="autoSyncStatLabel"
+          :last-sync-label="lastSyncLabel"
+          :failed-sync-count="failedSyncCount"
+          :consent="consentReadout"
+        />
 
         <div class="mt-6 mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2 px-1">
           <div class="flex items-center gap-2">
@@ -213,7 +131,6 @@
               {{ connectionDetails.accounts.length }}
             </span>
           </div>
-
         </div>
 
         <ConnectionAccountsTable
@@ -222,7 +139,6 @@
           :total-label="leadTotalLabel"
         />
       </div>
-
     </template>
 
     <!-- Disconnect Dialog -->
@@ -258,7 +174,6 @@ import {
 import PageWrapper from '@/components/common/page-wrapper.vue';
 import ResourceNotFound from '@/components/common/resource-not-found.vue';
 import UiButton from '@/components/lib/ui/button/Button.vue';
-import { Card } from '@/components/lib/ui/card';
 import { StatusBadge } from '@/components/lib/ui/status-badge';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
@@ -268,18 +183,10 @@ import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { useSyncStatus } from '@/composable/use-sync-status';
 import { isNotFoundError } from '@/js/errors';
-import { cn } from '@/lib/utils';
 import { ROUTES_NAMES } from '@/routes';
 import { useAccountsStore } from '@/stores/accounts';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
-import {
-  ArrowLeftIcon,
-  EllipsisIcon,
-  PencilIcon,
-  SearchXIcon,
-  TriangleAlertIcon,
-  UnlinkIcon,
-} from '@lucide/vue';
+import { ArrowLeftIcon, EllipsisIcon, PencilIcon, SearchXIcon, UnlinkIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -288,6 +195,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ConnectionAccountsTable from './components/connection-accounts-table.vue';
 import DisconnectIntegrationDialog from './components/disconnect-integration-dialog.vue';
 import EditConnectionNameDialog from './components/edit-connection-name-dialog.vue';
+import IntegrationConnectionSummary from './components/integration-connection-summary.vue';
 import IntegrationDetailsSkeleton from './components/integration-details-skeleton.vue';
 
 const route = useRoute();
@@ -363,6 +271,19 @@ const consentStatClass = computed(() => {
   return 'text-success-text';
 });
 
+const consentReadout = computed(() => {
+  const consent = connectionDetails.value?.consent;
+  if (!consent) return null;
+  return {
+    isExpired: consent.isExpired,
+    isExpiringSoon: consent.isExpiringSoon,
+    daysRemaining: consent.daysRemaining,
+    statusClass: consentStatClass.value,
+    statusLabel: consentStatLabel.value,
+    validUntilLabel: !consent.isExpired && consent.isExpiringSoon ? consentValidUntilLabel.value : '',
+  };
+});
+
 const { accountsRecord } = storeToRefs(useAccountsStore());
 const { sumBaseBalance } = useBaseBalanceTotals();
 
@@ -390,7 +311,6 @@ const summarySubtitle = computed(() => {
   return codes.length > 1 ? `${codes.join(', ')} · ${countLabel}` : countLabel;
 });
 
-const accountsStatValue = computed(() => String(connectionDetails.value?.accounts.length ?? 0));
 const { accountStatuses } = useSyncStatus();
 
 const connectionAccountIds = computed(() => new Set((connectionDetails.value?.accounts ?? []).map((a) => a.id)));

@@ -40,7 +40,7 @@
   <!-- Reusable category list template -->
   <CategoryListTemplate>
     <div
-      v-if="!isSearching && expandableCategoryIds.length"
+      v-if="!isSearching && hasExpandableCategories"
       class="border-border bg-dialog sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 border-b px-3 py-2"
     >
       <span class="text-muted-foreground text-xs">{{ $t('fields.categorySelect.groupHint') }}</span>
@@ -59,54 +59,50 @@
       <!-- Search results should update immediately; animating every keystroke stacks
            exiting rows over incoming ones. Keep motion for tree expand/collapse. -->
       <TransitionGroup :name="isSearching ? undefined : 'lajur-category-items'" tag="div">
-        <!-- ListboxItem memoizes its attrs, so rows remount when search toggles to update the indent. -->
-        <template v-for="(item, index) in filteredItems" :key="`${item.id}:${isSearching}`">
-          <!-- Group separator (shown only when searching) -->
+        <template v-for="row in optionRows" :key="row.key">
+          <!-- Start of a visible root group. -->
           <div
-            v-if="shouldShowSeparator({ item, index })"
+            v-if="row.separator"
             class="text-muted-foreground flex items-center gap-2 px-2 pt-3 pb-1 text-xs font-medium"
-            :class="{ 'pt-1': index === 0 }"
+            :class="{ 'pt-1': row.separator.first }"
           >
-            <span class="shrink-0">{{ item.rootParentName }}</span>
+            <span class="shrink-0">{{ row.separator.label }}</span>
             <div class="bg-border h-px flex-1" />
           </div>
 
-          <div
-            class="flex w-full min-w-0 items-center gap-1"
-            :style="{ paddingLeft: Math.max(0, (isSearching ? 0 : item.depth) * 12) + 'px' }"
-          >
+          <div class="flex w-full min-w-0 items-center gap-1" :style="{ paddingLeft: row.indentPx + 'px' }">
             <ListboxItem
-              :value="item"
+              :value="row.item"
               class="text-popover-foreground data-highlighted:bg-popover-foreground/10 data-[state=checked]:bg-primary/15 data-[state=checked]:data-highlighted:bg-primary/20 relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md p-2 text-left text-sm leading-tight transition-colors duration-200 ease-out"
               @mousedown.prevent
-              @select.prevent="selectItem(item)"
+              @select.prevent="selectItem(row.item)"
             >
-              <CategoryCircle :category="item" :categories-map="categoriesMap" class="shrink-0" />
-              <span class="min-w-0 grow truncate">{{ item.name }}</span>
+              <CategoryCircle :category="row.item" :categories-map="categoriesMap" class="shrink-0" />
+              <span class="min-w-0 grow truncate">{{ row.item.name }}</span>
             </ListboxItem>
             <button
-              v-if="!isSearching && expandableCategoryIds.includes(item.id)"
+              v-if="row.expansion"
               type="button"
               class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md transition-colors"
-              :aria-expanded="!collapsedCategoryIds.has(item.id)"
+              :aria-expanded="row.expansion.expanded"
               :aria-label="
-                collapsedCategoryIds.has(item.id)
-                  ? $t('fields.categorySelect.expandGroup', { name: item.name })
-                  : $t('fields.categorySelect.collapseGroup', { name: item.name })
+                !row.expansion.expanded
+                  ? $t('fields.categorySelect.expandGroup', { name: row.item.name })
+                  : $t('fields.categorySelect.collapseGroup', { name: row.item.name })
               "
               @mousedown.stop.prevent
-              @click.stop="toggleCategory(item.id)"
+              @click.stop="toggleCategory(row.item.id)"
             >
               <ChevronDownIcon
                 class="size-4 transition-transform duration-200 motion-reduce:transition-none"
-                :class="collapsedCategoryIds.has(item.id) && '-rotate-90'"
+                :class="!row.expansion.expanded && '-rotate-90'"
                 aria-hidden="true"
               />
             </button>
           </div>
         </template>
       </TransitionGroup>
-      <div v-if="filteredItems.length === 0" class="text-muted-foreground p-4 text-center text-sm">
+      <div v-if="optionRows.length === 0" class="text-muted-foreground p-4 text-center text-sm">
         {{ $t('fields.categorySelect.noCategoriesFound') }}
       </div>
     </ListboxContent>
@@ -167,16 +163,7 @@
                   {{ $t('fields.categorySelect.selectCategoryLabel') }}
                 </Dialog.DialogTitle>
               </div>
-              <div
-                v-if="sharedOwnerHandle"
-                class="bg-muted/40 text-foreground flex items-center gap-2 border-b px-3 py-2 text-xs"
-                role="note"
-              >
-                <span>{{ $t('fields.categorySelect.sharedOwnerNotice', { owner: sharedOwnerHandle }) }}</span>
-                <HintIcon
-                  :content="$t('fields.categorySelect.sharedOwnerNoticeTooltip', { owner: sharedOwnerHandle })"
-                />
-              </div>
+              <CategoryScopeNotice v-if="sharedOwnerUsername" :owner-username="sharedOwnerUsername" />
               <ListboxRoot :model-value="selectedValue" by="id" highlight-on-hover>
                 <ListboxFilter
                   v-model="searchQuery"
@@ -261,14 +248,7 @@
           </DesktopOnlyTooltip>
         </Drawer.DrawerHeader>
 
-        <div
-          v-if="sharedOwnerHandle"
-          class="bg-muted/40 text-foreground mb-3 flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs"
-          role="note"
-        >
-          <span>{{ $t('fields.categorySelect.sharedOwnerNotice', { owner: sharedOwnerHandle }) }}</span>
-          <HintIcon :content="$t('fields.categorySelect.sharedOwnerNoticeTooltip', { owner: sharedOwnerHandle })" />
-        </div>
+        <CategoryScopeNotice v-if="sharedOwnerUsername" :owner-username="sharedOwnerUsername" drawer />
 
         <ListboxRoot :model-value="selectedValue" by="id" highlight-on-hover class="flex min-h-0 flex-1 flex-col">
           <div
@@ -308,11 +288,8 @@
 <script setup lang="ts">
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import HintIcon from '@/components/common/hint-icon.vue';
 import { type FormattedCategory } from '@/common/types';
-import { truncateOwnerUsername } from '@/common/utils/account-display';
 import CategoryCircle from '@/components/common/category-circle.vue';
-import { filterCategoriesByName, sortInternalLast } from '@/components/common/combobox-categories.helpers';
 import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
 import * as Drawer from '@/components/lib/ui/drawer';
@@ -326,18 +303,14 @@ import { ChevronDownIcon, ChevronRightIcon, SearchIcon, XIcon } from '@lucide/vu
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui';
 import { computed, ref, watch } from 'vue';
 
+import CategoryScopeNotice from './category-scope-notice.vue';
+import { useCategoryOptionTree, type FlatCategory } from './use-category-option-tree';
+
 defineOptions({ inheritAttrs: false });
 
 const [CategoryListTemplate, CategoryListContent] = createReusableTemplate();
 const [DefineCategoryValue, CategoryValueContent] = createReusableTemplate();
 const [DefineCategoryClear, CategoryClearContent] = createReusableTemplate();
-
-interface FlatCategory extends FormattedCategory {
-  depth: number;
-  rootParentId: string;
-  rootParentName: string;
-  ancestorIds: string[];
-}
 
 const props = withDefaults(
   defineProps<{
@@ -375,10 +348,6 @@ const props = withDefaults(
   },
 );
 
-const sharedOwnerHandle = computed(() =>
-  props.sharedOwnerUsername ? `@${truncateOwnerUsername(props.sharedOwnerUsername)}` : null,
-);
-
 const emit = defineEmits<{
   'update:model-value': [value: FormattedCategory | null];
 }>();
@@ -402,82 +371,8 @@ watch(
   { deep: true },
 );
 
-const flattenCategories = ({
-  categories,
-  depth = 0,
-  rootParent,
-  ancestorIds,
-}: {
-  categories: FormattedCategory[];
-  depth?: number;
-  rootParent?: { id: string; name: string };
-  ancestorIds?: string[];
-}): FlatCategory[] => {
-  const result: FlatCategory[] = [];
-
-  for (const category of categories) {
-    const currentRoot = rootParent ?? { id: category.id, name: category.name };
-
-    result.push({
-      ...category,
-      depth,
-      rootParentId: currentRoot.id,
-      rootParentName: currentRoot.name,
-      ancestorIds: ancestorIds ?? [],
-    });
-
-    if (category.subCategories?.length > 0) {
-      result.push(
-        ...flattenCategories({
-          categories: category.subCategories,
-          depth: depth + 1,
-          rootParent: currentRoot,
-          ancestorIds: [...(ancestorIds ?? []), category.id],
-        }),
-      );
-    }
-  }
-
-  return result;
-};
-
-const allFlatCategories = computed(() => flattenCategories({ categories: sortInternalLast({ roots: props.values }) }));
-
-const isSearching = computed(() => searchQuery.value.length > 0);
-const collapsedCategoryIds = ref<Set<string>>(new Set());
-const expandableCategoryIds = computed(() =>
-  allFlatCategories.value.filter((item) => item.subCategories?.length).map((item) => item.id),
-);
-const allCategoriesExpanded = computed(() =>
-  expandableCategoryIds.value.every((id) => !collapsedCategoryIds.value.has(id)),
-);
-const toggleCategory = (id: string) => {
-  const set = new Set(collapsedCategoryIds.value);
-  if (set.has(id)) set.delete(id);
-  else set.add(id);
-  collapsedCategoryIds.value = set;
-};
-const toggleAllCategories = () => {
-  collapsedCategoryIds.value = allCategoriesExpanded.value ? new Set(expandableCategoryIds.value) : new Set();
-};
-
-const filteredItems = computed(() => {
-  if (!searchQuery.value) {
-    return allFlatCategories.value.filter(
-      (category) =>
-        !props.unlistedIds?.has(category.id) && category.ancestorIds.every((id) => !collapsedCategoryIds.value.has(id)),
-    );
-  }
-
-  return filterCategoriesByName({ categories: allFlatCategories.value, query: searchQuery.value });
-});
-
-const shouldShowSeparator = ({ item, index }: { item: FlatCategory; index: number }): boolean => {
-  if (index === 0) return true;
-
-  const prevItem = filteredItems.value[index - 1];
-  return prevItem!.rootParentId !== item.rootParentId;
-};
+const { isSearching, hasExpandableCategories, allCategoriesExpanded, toggleCategory, toggleAllCategories, optionRows } =
+  useCategoryOptionTree(props, searchQuery);
 
 const mobileHeading = ref<HTMLElement | null>(null);
 const mobileSearchInput = ref<HTMLInputElement | null>(null);

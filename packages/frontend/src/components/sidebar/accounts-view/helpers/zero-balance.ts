@@ -1,8 +1,7 @@
 import type { AccountGroups } from '@/common/types/models';
 import { computeAccountDisplayBalances } from '@/common/utils/account-balance';
+import { collectGroupAccounts } from '@/common/utils/account-group-totals';
 import { AccountModel } from '@bt/shared/types';
-
-import { collectGroupAccounts } from './account-totals';
 
 /** The balance fields the zero check reads — kept minimal so any account-like shape satisfies it. */
 interface ZeroBalanceAccount {
