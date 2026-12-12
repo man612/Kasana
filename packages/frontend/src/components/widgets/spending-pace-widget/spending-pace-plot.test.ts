@@ -61,6 +61,8 @@ const i18n = createI18n({
             chart: { today: 'Today', ariaLabel: 'Spending pace chart' },
             spentIn: 'Spent in {month}',
             onTrackFor: 'On track for {amount}',
+            vsComparison: '{percent} vs {name}',
+            stats: { byToday: '{name} by today', total: '{name} total', daysLeft: 'Days left' },
             tooltip: { spent: 'Spent', forecast: 'Forecast', spikeFrom: 'Spike from {date}' },
             tabs: { average: 'Average', lastMonth: 'Last month' },
             hints: { noHistory: 'No previous period' },
@@ -101,6 +103,8 @@ function mountWidget() {
 
 const getPlot = (wrapper: ReturnType<typeof mountWidget>['wrapper']) => wrapper.get('.touch-pan-y');
 const getTooltip = (wrapper: ReturnType<typeof mountWidget>['wrapper']) => wrapper.find('.pointer-events-none.top-0');
+const getStats = (wrapper: ReturnType<typeof mountWidget>['wrapper']) =>
+  wrapper.findAll('dl > div').map((item) => [item.get('dt').text(), item.get('dd').text()]);
 const pointerAt = async (plot: ReturnType<typeof getPlot>, type: string, clientX: number) => {
   vi.spyOn(plot.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 0, width.value, height.value));
   plot.element.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
@@ -131,6 +135,14 @@ describe('spending pace mounted plot', () => {
       await vi.waitFor(() => expect(svg().findAll('path')).toHaveLength(4));
       expect(wrapper.text()).toContain('IDR 100.00');
       expect(wrapper.text()).toContain('~IDR 220');
+      expect(wrapper.text()).toContain('Spent in Jan');
+      expect(wrapper.text()).toContain('+38% vs Dec');
+      expect(wrapper.get('dl').classes()).toEqual(['hidden', 'gap-4.5', '@lg:flex']);
+      expect(getStats(wrapper)).toEqual([
+        ['Dec by today', 'IDR 40'],
+        ['Dec total', 'IDR 160'],
+        ['Days left', '21'],
+      ]);
       expect(api.getCashFlow).toHaveBeenCalledExactlyOnceWith({
         from: new Date(2025, 9, 5),
         to: new Date(2026, 1, 4, 23, 59, 59, 999),
@@ -207,6 +219,9 @@ describe('spending pace mounted plot', () => {
     try {
       await vi.waitFor(() => expect(wrapper.text()).toContain('No previous period'));
       const plot = getPlot(wrapper);
+      expect(wrapper.text()).toContain('IDR 100.00');
+      expect(wrapper.text()).not.toContain('On track for');
+      expect(wrapper.find('dl').exists()).toBe(false);
       expect(plot.findAll('path')).toHaveLength(2);
       expect(wrapper.get('button[data-value="last"]').attributes('disabled')).toBeDefined();
       expect(plot.findAll('circle')).toHaveLength(1);
@@ -216,6 +231,48 @@ describe('spending pace mounted plot', () => {
       await pointerAt(plot, 'pointerdown', 450);
       expect(getTooltip(wrapper).exists()).toBe(false);
       expect(api.loadTransactions).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('keeps ordered comparison totals on the actual final day without a forecast headline', async () => {
+    vi.setSystemTime(new Date(2026, 1, 4, 12));
+    const { wrapper, dispose } = mountWidget();
+    try {
+      await vi.waitFor(() => expect(wrapper.text()).toContain('-37% vs Dec'));
+      expect(wrapper.text()).toContain('Spent in Jan');
+      expect(wrapper.text()).toContain('IDR 100.00');
+      expect(wrapper.text()).not.toContain('On track for');
+      expect(getStats(wrapper)).toEqual([
+        ['Dec by today', 'IDR 160'],
+        ['Dec total', 'IDR 160'],
+        ['Days left', '0'],
+      ]);
+      expect(api.getCashFlow).toHaveBeenCalledTimes(1);
+      expect(api.loadTransactions).not.toHaveBeenCalled();
+      expect(api.saveConfig).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('retains a forecast and comparison stats but omits an undefined percent for zero prior spending', async () => {
+    api.getCashFlow.mockResolvedValue({
+      periods: [{ periodStart: '2025-12-05', income: 40, expenses: 0 }, ...actualPeriods.slice(2)],
+    });
+    const { wrapper, dispose } = mountWidget();
+    try {
+      await vi.waitFor(() => expect(wrapper.text()).toContain('On track for ~IDR 100'));
+      expect(wrapper.text()).not.toContain('% vs Dec');
+      expect(getStats(wrapper)).toEqual([
+        ['Dec by today', 'IDR 0'],
+        ['Dec total', 'IDR 0'],
+        ['Days left', '21'],
+      ]);
+      expect(api.getCashFlow).toHaveBeenCalledTimes(1);
+      expect(api.loadTransactions).not.toHaveBeenCalled();
+      expect(api.saveConfig).not.toHaveBeenCalled();
     } finally {
       dispose();
     }
