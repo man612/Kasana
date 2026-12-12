@@ -242,6 +242,42 @@ test('G2.1d mobile budget selection preserves group identity, IDR totals and dra
     await expect.poll(() => new URL(page.url()).searchParams.get('period')).toBe(period!.id);
     await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
 
+    // Resize the live page with selection active, but no modal open. One selection
+    // follows the actual mobile card → desktop panel → mobile card transition.
+    await selectLines.press('Space');
+    await rent.press('Space');
+    await expect(rent).toBeChecked();
+    await expect(summary).toBeHidden();
+
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const desktopPanel = main.getByRole('complementary').filter({
+      has: page.getByRole('separator', { name: 'Resize side panel', exact: true }),
+    });
+    await expect(desktopPanel.getByRole('heading', { name: 'Fixture Rent', exact: true })).toBeVisible();
+    await expect(selectLines).toHaveCount(0);
+    await expect(cancel).toHaveCount(0);
+    await expect(rent).toBeChecked();
+    await expect(power).not.toBeChecked();
+    await expect(other).not.toBeChecked();
+    await expect(summary).toBeHidden();
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(selectLines).toBeVisible();
+    await expect(desktopPanel).toHaveCount(0);
+    await expect(rent).toHaveCount(0);
+    await expect(rentRow).toHaveAttribute('aria-pressed', 'true');
+    await expect(powerRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(summary).toBeHidden();
+
+    // A different identity opens the narrow drawer, replacing the carried selection.
+    await powerRow.press('Enter');
+    await expect(summary.getByRole('heading', { name: 'Fixture Power', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeHidden();
+    await expect(powerRow).toBeFocused();
+    await expect(rentRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(powerRow).toHaveAttribute('aria-pressed', 'false');
+
     expect(await snapshot()).toEqual(expectedRows);
     expect(writes).toEqual([]);
   } finally {
