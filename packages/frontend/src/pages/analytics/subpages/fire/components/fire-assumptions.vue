@@ -123,33 +123,13 @@
         </SidePanelSectionTrigger>
         <SidePanelSectionContent>
           <div ref="counts" class="flex flex-col gap-2">
-            <div v-for="row in countRows" :key="row.key" class="flex items-center justify-between gap-3 text-sm">
-              <label class="flex items-center gap-2">
-                <Switch
-                  :model-value="row.setting === null || settings[row.setting]"
-                  :disabled="row.setting === null"
-                  @update:model-value="onCountToggle({ setting: row.setting, value: $event })"
-                />
-                {{ row.label }}
-              </label>
-              <span class="text-muted-foreground tabular-nums">{{ formatBaseCurrency(row.amount) }}</span>
-            </div>
-            <p class="text-muted-foreground text-xs">{{ $t('analytics.fire.assumptions.countsHint') }}</p>
-            <i18n-t
-              v-if="archivedHeld.count > 0"
-              keypath="analytics.fire.assumptions.archivedNote"
-              :plural="archivedHeld.count"
-              tag="p"
-              class="text-muted-foreground text-xs"
-            >
-              <template #count>{{ archivedHeld.count }}</template>
-              <template #amount>{{ formatBaseCurrency(archivedHeld.amount) }}</template>
-              <template #link>
-                <RouterLink :to="{ name: ROUTES_NAMES.accounts }" class="text-primary-text hover:underline">
-                  {{ $t('analytics.fire.assumptions.archivedNoteLink') }}
-                </RouterLink>
-              </template>
-            </i18n-t>
+            <FireAssumptionsCounts
+              :buckets="plan.inputs.buckets"
+              :accounts="accounts"
+              :source-settings="settings"
+              :format-base-currency="formatBaseCurrency"
+              @toggle-source="onCountToggle"
+            />
           </div>
         </SidePanelSectionContent>
       </SidePanelSection>
@@ -274,7 +254,6 @@ import {
   SidePanelSections,
 } from '@/components/lib/ui/side-panel';
 import { Slider } from '@/components/lib/ui/slider';
-import { Switch } from '@/components/lib/ui/switch';
 import { useFormatCurrency } from '@/composable';
 import type { FirePlan } from '@/composable/fire/build-fire-plan';
 import { FIRE_SEED_MIN_MONTHS } from '@/composable/fire/derive-fire-seed';
@@ -288,7 +267,6 @@ import { ROUTES_NAMES } from '@/routes/constants';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import {
-  ACCOUNT_STATUSES,
   FIRE_DEFAULTS,
   FIRE_MAX_EXCLUDED_CATEGORIES,
   type FireSettings,
@@ -301,6 +279,7 @@ import { useI18n } from 'vue-i18n';
 
 import { type AssumptionSection, useAssumptionSections } from '../composables/use-assumption-sections';
 
+import FireAssumptionsCounts, { type FireToggleSource } from './fire-assumptions-counts.vue';
 import {
   type FireAssumptionNumberKey,
   clampFireAssumptionLimit,
@@ -308,7 +287,7 @@ import {
 } from './use-fire-assumption-number-editor';
 
 export type FireFocusField = 'spending' | 'contribution' | 'counts' | 'return' | 'barista' | 'birthYear' | 'coastAge';
-export type FireToggleSource = 'includeVentures' | 'includeVehicles' | 'includeLoans';
+export type { FireToggleSource } from './fire-assumptions-counts.vue';
 
 const WITHDRAWAL_PRESETS = [3, 3.5, 4, 4.5];
 const CUSTOM_WITHDRAWAL = 'custom';
@@ -383,47 +362,8 @@ const onExcludedChange = ({ ids }: { ids: string[] }) => {
   });
 };
 
-const countRows = computed<{ key: string; label: string; amount: number; setting: FireToggleSource | null }[]>(() => {
-  const { buckets } = props.plan.inputs;
-  return [
-    { key: 'accounts', label: t('analytics.fire.assumptions.countsCash'), amount: buckets.accounts, setting: null },
-    {
-      key: 'portfolios',
-      label: t('analytics.fire.assumptions.countsPortfolios'),
-      amount: buckets.portfolios,
-      setting: null,
-    },
-    {
-      key: 'ventures',
-      label: t('analytics.fire.assumptions.countsVentures'),
-      amount: buckets.ventures,
-      setting: 'includeVentures',
-    },
-    {
-      key: 'vehicles',
-      label: t('analytics.fire.assumptions.countsVehicles'),
-      amount: buckets.vehicles,
-      setting: 'includeVehicles',
-    },
-    {
-      key: 'loans',
-      label: t('analytics.fire.assumptions.countsLoans'),
-      amount: buckets.loans,
-      setting: 'includeLoans',
-    },
-  ];
-});
-
-const archivedHeld = computed(() => {
-  const held = (accounts.value ?? []).filter(
-    (account) =>
-      account.status === ACCOUNT_STATUSES.archived && account.excludeFromStats && account.refCurrentBalance > 0,
-  );
-  return { count: held.length, amount: held.reduce((total, account) => total + account.refCurrentBalance, 0) };
-});
-
-const onCountToggle = ({ setting, value }: { setting: FireToggleSource | null; value: boolean }) => {
-  if (setting !== null) update({ patch: { [setting]: value } });
+const onCountToggle = ({ setting, value }: { setting: FireToggleSource; value: boolean }) => {
+  update({ patch: { [setting]: value } });
 };
 
 const isPresetReturn = computed(
