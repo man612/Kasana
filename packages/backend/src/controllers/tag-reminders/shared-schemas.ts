@@ -1,11 +1,4 @@
-import {
-  type CreateTagReminderPayload,
-  type Equals,
-  type Expect,
-  TAG_REMINDER_FREQUENCIES,
-  TAG_REMINDER_TYPES,
-  type UpdateTagReminderPayload,
-} from '@bt/shared/types';
+import { TAG_REMINDER_FREQUENCIES, TAG_REMINDER_TYPES } from '@bt/shared/types';
 import { z } from 'zod';
 
 /**
@@ -37,11 +30,3 @@ export const createReminderBodySchema = z.object({
 export const updateReminderBodySchema = createReminderBodySchema.extend({
   type: reminderTypeSchema.optional(),
 });
-
-// Catch a schema or caller contract change at typecheck, even when each still builds independently.
-export type CreateTagReminderSchemaIsInSync = Expect<
-  Equals<z.output<typeof createReminderBodySchema>, CreateTagReminderPayload>
->;
-export type UpdateTagReminderSchemaIsInSync = Expect<
-  Equals<z.output<typeof updateReminderBodySchema>, UpdateTagReminderPayload>
->;

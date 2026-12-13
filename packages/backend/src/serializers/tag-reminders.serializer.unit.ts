@@ -1,9 +1,16 @@
-import { TAG_REMINDER_FREQUENCIES, TAG_REMINDER_TYPES } from '@bt/shared/types';
+import {
+  type CreateTagReminderPayload,
+  type Equals,
+  TAG_REMINDER_FREQUENCIES,
+  TAG_REMINDER_TYPES,
+  type UpdateTagReminderPayload,
+} from '@bt/shared/types';
 import {
   createReminderBodySchema,
   reminderFrequencySchema,
   updateReminderBodySchema,
 } from '@controllers/tag-reminders/shared-schemas';
+import type { z } from 'zod';
 
 import {
   deserializeCreateTagReminder,
@@ -11,6 +18,10 @@ import {
   serializeTagReminder,
   serializeTagReminders,
 } from './tag-reminders.serializer';
+
+// The real parsed fixture fails to typecheck if its schema and shared wire shape drift, even on optional keys.
+type ExactSchemaPayload<Schema extends z.ZodType, Payload> =
+  Equals<z.output<Schema>, Payload> extends true ? Payload : never;
 
 const at = new Date('2026-08-31T00:15:00.000Z');
 
@@ -33,13 +44,14 @@ function reminderWith(settings: Parameters<typeof serializeTagReminder>[0]['sett
 
 describe('tag reminder wire boundary', () => {
   it('rounds an input decimal to stored cents once, then serializes it to a decimal', () => {
-    const parsed = createReminderBodySchema.parse({
-      type: TAG_REMINDER_TYPES.amountThreshold,
-      frequency: null,
-      dayOfMonth: null,
-      isEnabled: false,
-      settings: { amountThreshold: 12.345, ignoredInput: true },
-    });
+    const parsed: ExactSchemaPayload<typeof createReminderBodySchema, CreateTagReminderPayload> =
+      createReminderBodySchema.parse({
+        type: TAG_REMINDER_TYPES.amountThreshold,
+        frequency: null,
+        dayOfMonth: null,
+        isEnabled: false,
+        settings: { amountThreshold: 12.345, ignoredInput: true },
+      });
     const input = deserializeCreateTagReminder(parsed);
 
     expect(input).toEqual({
@@ -63,7 +75,8 @@ describe('tag reminder wire boundary', () => {
   });
 
   it('preserves omitted update settings, explicit null schedule and an explicit false enabled flag', () => {
-    const parsed = updateReminderBodySchema.parse({ frequency: null, dayOfMonth: null, isEnabled: false });
+    const parsed: ExactSchemaPayload<typeof updateReminderBodySchema, UpdateTagReminderPayload> =
+      updateReminderBodySchema.parse({ frequency: null, dayOfMonth: null, isEnabled: false });
     expect(deserializeUpdateTagReminder(parsed)).toStrictEqual({
       type: undefined,
       frequency: null,
