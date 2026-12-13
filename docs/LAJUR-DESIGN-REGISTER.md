@@ -58,7 +58,7 @@ Status definitions: OWNER_ACCEPTED_DIRECTION = explicit design direction recover
 
 | ID | Direction / domain | Status |
 | --- | --- | --- |
-| D-015 | Adaptive Bento Dashboard — asymmetric modular hierarchy, all widget types and personalization retained | OWNER_ACCEPTED_DIRECTION |
+| D-015 | Adaptive Bento Dashboard — refined by [R01.1 option B: Adaptive Intelligence Bento](LAJUR-DESIGN-R01-1-DASHBOARD.md); balance hero, paired spending/recurring insights, recent activity; all widget types and personalization retained | OWNER_ACCEPTED_DIRECTION |
 | D-016 | Bento Directory Mobile — secondary feature discovery, real menu hierarchy | OWNER_ACCEPTED_DIRECTION |
 | D-017 | Adaptive Dual Rail Desktop — primary rail and contextual navigation | OWNER_ACCEPTED_DIRECTION |
 | D-018 | Grouped Bento Journal — transaction grouping and clear amount/category/date hierarchy | OWNER_ACCEPTED_DIRECTION |
@@ -93,7 +93,7 @@ Review one real page or coherent interaction family at a time. First read exact 
 
 | Review | Actual navigation / scope | Prior direction | Preview status |
 | --- | --- | --- | --- |
-| R01 | Dasbor: all 18 real widgets, period, widget catalog and edit mode | D-015 | NEXT — begin with default dashboard composition |
+| R01 | Dasbor: all 18 real widgets, period, widget catalog and edit mode | D-015 | R01.1 option B accepted and [specified](LAJUR-DESIGN-R01-1-DASHBOARD.md); NEXT R01.2 individual widget design |
 | R02 | Akun: overview, account/group rows, bank connections only if retained, shared/vehicle sections, account detail | D-019 | Pending detailed review |
 | R03 | Transaksi: all records, list/table, filters, saved views, upcoming, receipt, editor, trash, groups | D-018–025 | Pending detailed review |
 | R04 | Terencana: Anggaran, Tujuan Keuangan, Pelacak Pengeluaran, Biaya Berulang and their detail/editor flows | D-028–032 | Pending |
@@ -131,7 +131,7 @@ Exactly 18 registry entries, 4 default widgets in source order: balance-trend (2
 | goals | 1×1, 1×2, 2×1 | No |
 | fire-progress | 1×1, 2×1 | No; ring/numbers |
 
-Preserve sticky pay-period selector, no-account onboarding, edit toolbar, add/remove/reorder/resize/config, existing per-user cache and API persistence, draft save/cancel, minimum one widget, mobile behavior (size controls hidden below md), existing compact/empty latest-records behavior and async loading/retry. Period input means registry needsPeriod flag, not absence of internal widget period logic. Widget-specific fields and controls still require reading individual components before their previews; this table is exact registry inventory, not a full widget contract. First preview default layout in normal mode; then catalog, edit mode and widget-specific details in coherent subsequent reviews. Avoid redoing D-015 layout choice; show how it applies to actual components.
+Preserve sticky pay-period selector, no-account onboarding, edit toolbar, add/remove/reorder/resize/config, existing per-user cache and API persistence, draft save/cancel, minimum one widget, mobile behavior (size controls hidden below md), existing compact/empty latest-records behavior and async loading/retry. Period input means registry needsPeriod flag, not absence of internal widget period logic. Widget-specific fields and controls still require reading individual components before their previews; this table is exact registry inventory, not a full widget contract. R01.1 normal-mode composition is accepted as option B; see [detailed specification](LAJUR-DESIGN-R01-1-DASHBOARD.md). Next review individual widget content, then catalog, edit mode and system states. Avoid redoing D-015 layout choice; show how it applies to actual components.
 
 ## 5. Acceptance and remaining work
 
