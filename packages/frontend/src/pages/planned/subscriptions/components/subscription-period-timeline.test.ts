@@ -65,7 +65,10 @@ const mountTimeline = ({ periods, inactive = false }: { periods: SubscriptionPer
     messages: {
       'en-US': {
         planned: {
-          subscriptions: { periods: { dueOn: 'Due {date}' }, progress: { paidOfTotal: '{paid}/{total} paid' } },
+          subscriptions: {
+            periods: { dueOn: 'Due {date}', inDays: 'In {count} days' },
+            progress: { paidOfTotal: '{paid}/{total} paid' },
+          },
         },
       },
     },
@@ -83,24 +86,26 @@ const mountTimeline = ({ periods, inactive = false }: { periods: SubscriptionPer
     tagIds: [],
     periods,
   });
+  const clock = ref(date);
   const presentation = useSubscriptionPeriodPresentation({
     subscription,
-    now: ref(date),
+    now: clock,
     t: i18n.global.t,
     formatAmountByCurrencyCode: (value, currency) => `${currency} ${value}`,
   });
-  return mount(SubscriptionPeriodTimeline, {
+  const readView = () => ({
+    installmentProgress: presentation.installmentProgress.value,
+    isInstallment: presentation.isInstallment.value,
+    isCompleted: presentation.isCompleted.value,
+    isScheduled: presentation.isScheduled.value,
+    currentPeriodStatus: presentation.currentPeriodStatus.value,
+    upcomingPeriod: presentation.upcomingPeriod.value,
+    hasPeriods: presentation.periods.value.length > 0,
+    periodGroups: presentation.periodGroups.value,
+  });
+  const wrapper = mount(SubscriptionPeriodTimeline, {
     props: {
-      view: {
-        installmentProgress: presentation.installmentProgress.value,
-        isInstallment: presentation.isInstallment.value,
-        isCompleted: presentation.isCompleted.value,
-        isScheduled: presentation.isScheduled.value,
-        currentPeriodStatus: presentation.currentPeriodStatus.value,
-        upcomingPeriod: presentation.upcomingPeriod.value,
-        hasPeriods: presentation.periods.value.length > 0,
-        periodGroups: presentation.periodGroups.value,
-      },
+      view: readView(),
       rules: presentation,
       isOpeningTransaction: false,
       isPeriodActionPending: false,
@@ -110,10 +115,11 @@ const mountTimeline = ({ periods, inactive = false }: { periods: SubscriptionPer
       stubs: { DesktopOnlyTooltip: { props: ['content'], template: '<slot />' } },
     },
   });
+  return { wrapper, clock, readView };
 };
 
 it('preserves overdue display vs stored action status, month order, exact period/transaction intents, and trash isolation', async () => {
-  const wrapper = mountTimeline({ periods: [linked, trashed, upcoming] });
+  const { wrapper } = mountTimeline({ periods: [linked, trashed, upcoming] });
   try {
     const buttons = () => wrapper.findAll('button');
     const history = wrapper.findAll('[class~="rounded-lg"][class~="p-3"]');
@@ -153,8 +159,8 @@ it('preserves overdue display vs stored action status, month order, exact period
 });
 
 it('does not expose next-due actions on paused plans or history for detection-only subscriptions', () => {
-  const paused = mountTimeline({ periods: [upcoming], inactive: true });
-  const detectionOnly = mountTimeline({ periods: [] });
+  const { wrapper: paused } = mountTimeline({ periods: [upcoming], inactive: true });
+  const { wrapper: detectionOnly } = mountTimeline({ periods: [] });
   try {
     expect(paused.text()).toContain('planned.subscriptions.periods.paymentHistory');
     expect(paused.text()).not.toContain('planned.subscriptions.periods.nextDue');
@@ -163,5 +169,34 @@ it('does not expose next-due actions on paused plans or history for detection-on
   } finally {
     paused.unmount();
     detectionOnly.unmount();
+  }
+});
+
+it('refreshes the same mounted due row as the local day rolls over without changing its actions', async () => {
+  const later = makePeriod({ value: 14, dueDate: '2027-02-16', status: SUBSCRIPTION_PERIOD_STATUSES.upcoming });
+  const { wrapper, clock, readView } = mountTimeline({ periods: [later] });
+  const history = () => wrapper.get('[class~="rounded-lg"][class~="p-3"]');
+  try {
+    const row = history().element;
+    expect(wrapper.text()).toContain('In 1 days');
+    expect(history().text()).toContain('planned.subscriptions.periods.status.upcoming');
+    expect(history().findAll('button')).toHaveLength(2);
+    expect(wrapper.emitted()).toEqual({});
+
+    clock.value = new Date(2027, 1, 17, 12);
+    await wrapper.setProps({ view: readView() });
+
+    expect(history().element).toBe(row);
+    expect(history().text()).toContain('planned.subscriptions.periods.status.overdue');
+    expect(wrapper.text()).toContain('planned.subscriptions.periods.overdueBadge');
+    expect(wrapper.text()).not.toContain('In 1 days');
+    expect(later.status).toBe(SUBSCRIPTION_PERIOD_STATUSES.upcoming);
+    expect(history().findAll('button')).toHaveLength(2);
+    await history().findAll('button')[0]!.trigger('click');
+    await history().findAll('button')[1]!.trigger('click');
+    expect(wrapper.emitted('pay')).toEqual([[later.id]]);
+    expect(wrapper.emitted('skip')).toEqual([[later.id]]);
+  } finally {
+    wrapper.unmount();
   }
 });
