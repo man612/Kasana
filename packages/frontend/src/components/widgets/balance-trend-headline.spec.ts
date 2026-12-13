@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildBalanceTrendHeadline } from './balance-trend-headline';
+import { buildBalanceTrendHeadline } from './balance-trend-metrics';
 import { compareBalancePeriods } from './compare-balance-periods';
 import { composeNetWorth } from './net-worth-composition';
 

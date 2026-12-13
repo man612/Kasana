@@ -25,7 +25,7 @@ import AccountGroupsList from './accounts-view/account-groups-list.vue';
 import AccountsList from './accounts-view/accounts-list.vue';
 import AccountsSkeleton from './accounts-view/accounts-skeleton.vue';
 import GroupTotal from './accounts-view/group-total.vue';
-import type { GroupBaseTotal } from './accounts-view/helpers/account-totals';
+import type { GroupBaseTotal } from '@/common/utils/account-group-totals';
 import { useActiveAccountGroups } from './accounts-view/helpers/use-active-account-groups';
 import { useSidebarSectionTotals } from './accounts-view/helpers/use-sidebar-section-totals';
 import LoansList from './accounts-view/loans-list.vue';

@@ -140,7 +140,7 @@ import {
   TAG_REMINDER_TYPES,
   TagModel,
   TagReminderFrequency,
-  TagReminderModel,
+  TagReminderApiResponse,
   TagReminderType,
 } from '@bt/shared/types';
 import { ChevronRightIcon, PlusIcon } from '@lucide/vue';
@@ -166,9 +166,9 @@ const activeTab = ref('details');
 
 // Reminder dialog state
 const isReminderDialogOpen = ref(false);
-const editingReminder = ref<TagReminderModel | undefined>(undefined);
+const editingReminder = ref<TagReminderApiResponse | undefined>(undefined);
 
-const openReminderDialog = ({ reminder }: { reminder?: TagReminderModel } = {}) => {
+const openReminderDialog = ({ reminder }: { reminder?: TagReminderApiResponse } = {}) => {
   editingReminder.value = reminder;
   isReminderDialogOpen.value = true;
 };
@@ -186,7 +186,7 @@ const { formatBaseCurrency } = useFormatCurrency();
 const isEditMode = computed(() => !!props.tag);
 
 // Reminders state
-const reminders = ref<TagReminderModel[]>([]);
+const reminders = ref<TagReminderApiResponse[]>([]);
 const isLoadingReminders = ref(false);
 
 const loadReminders = async () => {
@@ -202,7 +202,7 @@ const loadReminders = async () => {
   }
 };
 
-const handleReminderSaved = (reminder: TagReminderModel) => {
+const handleReminderSaved = (reminder: TagReminderApiResponse) => {
   const index = reminders.value.findIndex((r) => r.id === reminder.id);
   if (index !== -1) {
     reminders.value[index] = reminder;
@@ -228,7 +228,7 @@ const getReminderTypeLabel = (type: TagReminderType) => {
   }
 };
 
-const getReminderScheduleLabel = (reminder: TagReminderModel) => {
+const getReminderScheduleLabel = (reminder: TagReminderApiResponse) => {
   // Real-time reminder (no schedule)
   if (!reminder.frequency) {
     return t('settings.tags.reminders.frequencies.immediate');
@@ -255,8 +255,8 @@ const getFrequencyLabel = (frequency: TagReminderFrequency) => {
   }
 };
 
-const getAmountThreshold = (reminder: TagReminderModel): number | undefined => {
-  const settings = reminder.settings as { amountThreshold?: number } | undefined;
+const getAmountThreshold = (reminder: TagReminderApiResponse): number | undefined => {
+  const settings = reminder.settings;
   return settings?.amountThreshold;
 };
 

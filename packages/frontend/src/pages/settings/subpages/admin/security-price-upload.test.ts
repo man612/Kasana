@@ -45,10 +45,37 @@ function mountWizard() {
   const view = shallowMount(SecurityPriceUpload, {
     global: {
       plugins: [
-        createI18n({ legacy: false, locale: 'en', missing: (_locale, key) => key }),
+        createI18n({
+          legacy: false,
+          locale: 'en',
+          missing: (_locale, key) => key,
+          messages: {
+            en: {
+              settings: {
+                admin: {
+                  priceUpload: {
+                    result: {
+                      inserted: 'Inserted {count}',
+                      duplicates: 'Duplicates {count}, {action}',
+                      duplicatesUpdated: 'updated',
+                      duplicatesSkipped: 'skipped',
+                      filtered: 'Filtered {count}',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        }),
         [VueQueryPlugin, { queryClient: client }],
       ],
-      stubs: { ResponsiveDialog: Dialog, InputField: Input, Button },
+      stubs: {
+        ResponsiveDialog: Dialog,
+        InputField: Input,
+        Button,
+        Callout: { template: '<section><slot /></section>' },
+        SecurityPriceUploadFinalization: false,
+      },
     },
   });
   const button = (key: string) => view.findAll('button').find((b) => b.text() === prefix + key)!;
@@ -123,4 +150,51 @@ describe('manual security price upload wizard', () => {
     expect(client.getQueryData(['security-price-upload-info', 'IDR'])).toEqual(fx('IDR'));
     view.unmount();
   });
+});
+
+describe('manual price upload finalization controls', () => {
+  it.each([false, true])(
+    'retains native options during back and reports the chosen duplicate mode (override=%s)',
+    async (override) => {
+      mocks.searchSecurities.mockImplementation(async ({ query }: { query: string }) => [asset(query)]);
+      mocks.getPriceUploadInfo.mockImplementation(async (currency: string) => fx(currency));
+      const pending = Promise.withResolvers<unknown>();
+      mocks.bulkUploadPrices.mockReturnValueOnce(pending.promise);
+      const { view, button, client, prepare } = mountWizard();
+      const checkboxes = () => view.findAll<HTMLInputElement>('input[type="checkbox"]');
+      try {
+        await prepare('USD');
+        expect(checkboxes().map(({ element }) => element.checked)).toEqual([true, false]);
+        await checkboxes()[0]!.setValue(false);
+        await checkboxes()[1]!.setValue(override);
+        await button('options.backButton').trigger('click');
+        expect(checkboxes()).toHaveLength(0);
+        expect(mocks.bulkUploadPrices).not.toHaveBeenCalled();
+        await button('preview.continueButton').trigger('click');
+        expect(checkboxes().map(({ element }) => element.checked)).toEqual([false, override]);
+        await button('options.uploadButton').trigger('click');
+        expect(button('options.uploadingButton').attributes('disabled')).toBeDefined();
+        expect(button('options.backButton').attributes('disabled')).toBeDefined();
+        expect(mocks.bulkUploadPrices).toHaveBeenCalledExactlyOnceWith({
+          searchResult: asset('USD'),
+          prices: [{ price: 12.5, currency: 'USD', date: '2026-01-03' }],
+          autoFilter: false,
+          override,
+        });
+        pending.resolve({ summary: { inserted: 3, duplicates: 2, filtered: 1 } });
+        await flushPromises();
+        expect(view.text()).toContain('Inserted 3');
+        expect(view.text()).toContain(`Duplicates 2, ${override ? 'updated' : 'skipped'}`);
+        expect(view.text()).toContain('Filtered 1');
+        expect(checkboxes()).toHaveLength(0);
+        await button('result.uploadMoreButton').trigger('click');
+        expect(view.get<HTMLInputElement>('input').element.value).toBe('');
+        expect(view.text()).not.toContain('Inserted 3');
+        expect(mocks.bulkUploadPrices).toHaveBeenCalledTimes(1);
+      } finally {
+        view.unmount();
+        client.clear();
+      }
+    },
+  );
 });

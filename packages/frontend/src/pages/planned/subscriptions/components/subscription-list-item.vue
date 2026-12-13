@@ -19,7 +19,7 @@ import { useI18n } from 'vue-i18n';
 
 import LinkedTransactionsBadge from './linked-transactions-badge.vue';
 import SubscriptionTypeBadge from './subscription-type-badge.vue';
-import { daysUntilDue, isSubscriptionOverdue } from '../subscription-due-status';
+import { readSubscriptionDue } from '../subscription-due-status';
 import { formatFrequency, getTransactionTypePrefix, getTransactionTypeStyles } from '../utils';
 
 const props = defineProps<{
@@ -59,13 +59,9 @@ const installmentProgress = computed<{ paid: number; total: number } | null>(() 
 // Null when there is no due date or it cannot be parsed — the chip is then omitted
 // rather than rendered with a meaningless day count.
 const due = computed<{ label: string; chipClass: string } | null>(() => {
-  const { nextDueDate } = props.subscription;
-  if (!nextDueDate) return null;
-
-  const days = daysUntilDue({ dueDate: nextDueDate, now: props.now });
+  const { days, isOverdue } = readSubscriptionDue({ subscription: props.subscription, now: props.now });
   if (days === null) return null;
 
-  const isOverdue = isSubscriptionOverdue({ subscription: props.subscription, now: props.now });
   return {
     label: isOverdue
       ? t('planned.subscriptions.periods.overdueBadge')

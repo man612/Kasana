@@ -7,7 +7,7 @@ Read the [engineering conventions](docs/ENGINEERING.md) for architecture, financ
 ## Before submitting changes
 
 1. Check [issues](https://github.com/man612/Kasana/issues) and [pull requests](https://github.com/man612/Kasana/pulls) first.
-2. Base new work on the intended development branch. The historical repository default `main` may lag behind active feature work; do **not** mix unrelated cleanup with financial logic changes.
+2. Confirm the intended PR base before editing. Keep unrelated cleanup separate from financial logic changes.
 3. Keep changes scoped; add or update tests for behaviors you change. Do not delete unit tests, E2E tests, fixtures, migrations, or operational scripts just because their filenames are old.
 4. For money flows, check IDR formatting, negative balances, rounding, multi-account transfers, empty data, errors, accessibility, and narrow viewports.
 5. Use synthetic records only. Never commit secrets, `.env`, transaction exports, backups, or actual account information.
@@ -15,14 +15,26 @@ Read the [engineering conventions](docs/ENGINEERING.md) for architecture, financ
 
 Repository documentation is written in **English**; the product interface defaults to **Bahasa Indonesia**. Keep translations and fallback locales consistent.
 
-## Useful commands
+## Architecture in pull requests
 
-Use Node.js `24.22.1` (see `.nvmrc`/Volta), npm and Git. Local Windows source builds require PowerShell 7.2+, Podman and a Compose v2 provider (Docker is supported); see [runtime setup](docs/LOCAL-VPS-ID.md).
+Read [module placement](docs/ENGINEERING.md#module-placement) before adding, growing, or splitting a module. For meaningful changes to ownership or boundaries, use the [architecture review note](docs/ENGINEERING.md#architecture-review): show the actual caller and owner, what grows compared with the PR base, which contracts stay fixed, and the focused evidence. Keep the note short and omit it when it does not apply.
 
-From the repository root:
+## Clean checkout
+
+Use the Node.js version in [`.nvmrc`](.nvmrc), npm and Git. Before a clean workspace install or a Docker build from this checkout, stage the six lockfile inputs using [the pinned public archive recipe](patches/runtime-dependencies/README.md).
+
+From the repository root, with Bash, curl, Python 3 and GNU tar:
 
 ```bash
+bash patches/runtime-dependencies/stage-ci.sh
 npm ci
+```
+
+Keep npm lifecycle scripts enabled. For a synthetic development stack, follow the [developer setup guide](docs/application-setup.md); for private source deployment, see the [self-hosting guide](self-hosting/README.md).
+
+## Verification
+
+```bash
 node scripts/check-public-identity.mjs
 node scripts/check-doc-links.mjs
 npm run lint
@@ -30,7 +42,7 @@ npm run typecheck
 npm run format:check
 ```
 
-Relevant test runners reside in `packages/backend` and `packages/frontend`; choose targeted tests before expanding the scope. A build alone does not prove accounting correctness. See the [self-hosting guide](self-hosting/README.md), [branding guide](docs/BRANDING.md), and [repository hygiene policy](docs/REPOSITORY-HYGIENE.md).
+Use the [focused test commands](docs/application-setup.md#testing) before expanding the scope. A build alone does not prove accounting correctness. See the [branding guide](docs/BRANDING.md) and [repository hygiene policy](docs/REPOSITORY-HYGIENE.md).
 
 ## Legal and conduct
 

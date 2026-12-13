@@ -4,17 +4,16 @@ import {
   resolveTransactionDismiss,
   type TransactionDialogSession,
 } from '@/components/dialogs/manage-transaction/composables/transaction-dialog-close';
-import { loadTransactionById } from '@/api/transactions';
 import { ensureChunkLoaded } from '@/i18n';
-import { captureException } from '@/lib/sentry';
 import type { AccountModel, TransactionModel } from '@bt/shared/types';
 import { createReusableTemplate } from '@vueuse/core';
 import { useRoute } from 'vue-router';
-import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { defineAsyncComponent, ref, shallowRef, watch } from 'vue';
 import * as Dialog from '@/components/lib/ui/dialog';
 import * as Drawer from '@/components/lib/ui/drawer';
 
 import TransactionReadView from './transaction-read-view.vue';
+import { useTransactionDetailSession } from './use-transaction-detail-session';
 import { focusEnteredTransactionPanel, useTransactionDetailModeMotion } from './use-transaction-detail-mode-motion';
 
 const loadLoanPaymentForm = async () => {
@@ -49,40 +48,38 @@ const confirmOpen = ref(false);
 const hasChanges = () => (loanSession.value ?? props.session)?.hasUnsavedChanges() === true;
 const isSaving = () => refreshingCommit.value || (loanSession.value ?? props.session)?.isSaving() === true;
 const route = useRoute();
-const editing = ref(false);
-const showEditor = computed(() => props.creation || editing.value);
-const preparingEditor = ref(false);
-const refreshingCommit = ref(false);
 const body = ref<HTMLElement | null>(null);
 const { stopBodyMotion, prepareModeHeight, animateModeHeight } = useTransactionDetailModeMotion({ body, open });
-let detailLoad: Promise<void> | undefined;
 const loanSession = shallowRef<TransactionDialogSession | null>(null);
 const opener = shallowRef<HTMLElement | null>(null);
-const fresh = shallowRef<TransactionModel>();
-const freshOpposite = shallowRef<TransactionModel>();
-const selected = computed(() => fresh.value ?? props.transaction);
-const opposite = computed(() => freshOpposite.value ?? props.oppositeTransaction);
-let committed = false;
-let requestVersion = 0;
-// A route/component teardown may dispose this scope before the open watcher runs.
-onScopeDispose(() => {
-  requestVersion += 1;
+const {
+  selected,
+  opposite,
+  showEditor,
+  preparingEditor,
+  refreshingCommit,
+  returnToRead,
+  startEditing,
+  onCommit,
+  finishEditing,
+} = useTransactionDetailSession({
+  props,
+  open,
+  close,
+  prepareModeHeight,
+  stopBodyMotion,
+  resetConfirmation: () => (confirmOpen.value = false),
+  captureOpener: () => {
+    opener.value = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  },
+  loadEditor: () =>
+    props.loanAccount ? loadLoanPaymentForm() : import('@/components/dialogs/manage-transaction/dialog-content.vue'),
+  onCommitted: () => emit('committed'),
 });
 
-const close = () => {
+function close() {
   open.value = false;
-};
-
-const changeMode = ({ edit }: { edit: boolean }) => {
-  if (editing.value === edit) return;
-  prepareModeHeight();
-  editing.value = edit;
-};
-
-const returnToRead = () => {
-  if (props.creation) close();
-  else changeMode({ edit: false });
-};
+}
 
 const requestOpen = (value: boolean) => {
   if (value) {
@@ -104,85 +101,6 @@ const requestDismiss = (event: Event) => {
   event.preventDefault();
   requestOpen(false);
 };
-const refreshDetail = async ({ afterCommit = false }: { afterCommit?: boolean } = {}) => {
-  const current = selected.value;
-  if (!current) return;
-  const version = ++requestVersion;
-  try {
-    const otherId = opposite.value?.id;
-    const [updated, other] = await Promise.all([
-      loadTransactionById({ id: current.id }),
-      otherId ? loadTransactionById({ id: otherId }).catch(() => undefined) : undefined,
-    ]);
-    if (version !== requestVersion || !open.value) return;
-    if (updated) {
-      fresh.value = {
-        ...current,
-        ...updated,
-        hasAttachments: updated.hasAttachments ?? (afterCommit ? undefined : current.hasAttachments),
-      };
-    }
-    if (other) freshOpposite.value = other;
-  } catch (error) {
-    captureException({ error, context: { source: 'transaction-read-view', transactionId: current.id } });
-  }
-};
-const startEditing = async () => {
-  if (preparingEditor.value || !selected.value) return;
-  const version = requestVersion;
-  preparingEditor.value = true;
-  try {
-    await Promise.all([
-      detailLoad,
-      props.loanAccount ? loadLoanPaymentForm() : import('@/components/dialogs/manage-transaction/dialog-content.vue'),
-    ]);
-    if (open.value && requestVersion === version) changeMode({ edit: true });
-  } catch (error) {
-    captureException({ error, context: { source: 'transaction-editor', transactionId: selected.value?.id } });
-  } finally {
-    if (requestVersion === version) preparingEditor.value = false;
-  }
-};
-const onCommit = () => {
-  committed = true;
-  emit('committed');
-};
-const finishEditing = async () => {
-  if (!open.value) return;
-  if (props.creation) {
-    close();
-    return;
-  }
-  if (!committed) {
-    returnToRead();
-    return;
-  }
-  committed = false;
-  refreshingCommit.value = true;
-  const refresh = refreshDetail({ afterCommit: true });
-  const version = requestVersion;
-  await refresh;
-  if (requestVersion !== version || !open.value) return;
-  refreshingCommit.value = false;
-  changeMode({ edit: false });
-};
-watch(
-  () => [open.value, props.transaction?.id] as const,
-  ([visible], [wasVisible]) => {
-    requestVersion += 1;
-    confirmOpen.value = false;
-    preparingEditor.value = false;
-    refreshingCommit.value = false;
-    stopBodyMotion();
-    if (!visible) return;
-    if (!wasVisible) opener.value = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    committed = false;
-    editing.value = false;
-    fresh.value = undefined;
-    freshOpposite.value = undefined;
-    detailLoad = refreshDetail();
-  },
-);
 watch(() => route.fullPath, close);
 const setLeaving = (element: Element) => {
   if (element instanceof HTMLElement) element.inert = true;

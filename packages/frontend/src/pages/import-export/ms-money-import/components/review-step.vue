@@ -16,6 +16,8 @@ import { ChevronLeftIcon, ChevronRightIcon, LoaderCircleIcon } from '@lucide/vue
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { countMsMoneyReviewTransfers, projectMsMoneyTransactionCounts } from '../utils/review-counts';
+
 const { t } = useI18n();
 
 const store = useImportMsMoneyStore();
@@ -39,48 +41,30 @@ function warningLabel(warning: MsMoneyParseWarning): string {
   return t(WARNING_LABEL_KEYS[warning.code], { count: warning.count });
 }
 
-// ---- Derived counts for the stat cards ----
-
-/** Accounts the user chose to leave out; their rows never reach the import. */
 const skippedAccounts = computed(() => new Set(store.skippedAccountNames));
-
-const includedTransactions = computed(() =>
-  (store.parsedResult?.transactions ?? []).filter(
-    (transaction) =>
-      !skippedAccounts.value.has(transaction.accountName) && (store.includeVoidedTransactions || !transaction.isVoid),
-  ),
+const transactionCounts = computed(() =>
+  projectMsMoneyTransactionCounts({
+    transactions: store.parsedResult?.transactions ?? [],
+    skippedAccounts: skippedAccounts.value,
+    includeVoidedTransactions: store.includeVoidedTransactions,
+  }),
 );
-
-/** Voided rows that would actually land, i.e. excluding skipped accounts. Shown
- *  next to the opt-in so the number matches what the import writes. */
-const includedVoidedCount = computed(
-  () =>
-    (store.parsedResult?.transactions ?? []).filter(
-      (transaction) => transaction.isVoid && !skippedAccounts.value.has(transaction.accountName),
-    ).length,
+const includedTransfersCount = computed(() =>
+  countMsMoneyReviewTransfers({
+    transfers: store.parsedResult?.transfers ?? [],
+    skippedAccounts: skippedAccounts.value,
+  }),
 );
-
-/** A transfer needs both of its accounts imported to stay a transfer. */
-const includedTransfers = computed(() =>
-  (store.parsedResult?.transfers ?? []).filter(
-    (transfer) =>
-      !skippedAccounts.value.has(transfer.sourceAccountName) &&
-      !skippedAccounts.value.has(transfer.destinationAccountName),
-  ),
-);
-
-/** Transfer legs whose counterpart account is not part of this import. */
-const outOfWalletCount = computed(() => includedTransactions.value.filter((tx) => tx.outOfWallet).length);
 
 /** Detected duplicates the user left marked (will be skipped on import). */
 const duplicatesSkippedCount = computed(() => store.skipDuplicateIndices.length);
 
-/**
- * Rows that will actually be created: included transactions + transfers minus
- * the duplicates the user is skipping. Transfers count as one imported row each.
- */
+// Read the counts rather than projecting rows again whenever the duplicate choice changes.
 const willImportCount = computed(() =>
-  Math.max(0, includedTransactions.value.length + includedTransfers.value.length - duplicatesSkippedCount.value),
+  Math.max(
+    0,
+    transactionCounts.value.includedTransactionsCount + includedTransfersCount.value - duplicatesSkippedCount.value,
+  ),
 );
 
 /**
@@ -127,17 +111,17 @@ async function handleImport() {
         <div class="grid grid-cols-2 gap-3 @sm/stat-row:grid-cols-3 @lg/stat-row:grid-cols-5">
           <StatCard
             :label="$t('pages.importExport.msMoneyImport.review.transactions')"
-            :value="includedTransactions.length"
+            :value="transactionCounts.includedTransactionsCount"
             variant="neutral"
           />
           <StatCard
             :label="$t('pages.importExport.msMoneyImport.review.transfersDetected')"
-            :value="includedTransfers.length"
+            :value="includedTransfersCount"
             variant="neutral"
           />
           <StatCard
             :label="$t('pages.importExport.msMoneyImport.review.outOfWallet')"
-            :value="outOfWalletCount"
+            :value="transactionCounts.outOfWalletCount"
             variant="neutral"
           />
           <StatCard
@@ -158,7 +142,7 @@ async function handleImport() {
       </p>
 
       <!-- Voided rows: opt in to keep them as zero-amount records -->
-      <div v-if="includedVoidedCount > 0" class="border-border overflow-hidden rounded-md border">
+      <div v-if="transactionCounts.includedVoidedCount > 0" class="border-border overflow-hidden rounded-md border">
         <label class="hover:bg-muted/50 flex cursor-pointer items-start gap-3 p-4 transition-colors">
           <Checkbox
             :model-value="store.includeVoidedTransactions"
@@ -167,7 +151,11 @@ async function handleImport() {
           />
           <span class="grid gap-0.5">
             <span class="text-sm font-medium">
-              {{ $t('pages.importExport.msMoneyImport.review.includeVoided.label', { count: includedVoidedCount }) }}
+              {{
+                $t('pages.importExport.msMoneyImport.review.includeVoided.label', {
+                  count: transactionCounts.includedVoidedCount,
+                })
+              }}
             </span>
             <span class="text-muted-foreground text-xs">
               {{ $t('pages.importExport.msMoneyImport.review.includeVoided.hint') }}

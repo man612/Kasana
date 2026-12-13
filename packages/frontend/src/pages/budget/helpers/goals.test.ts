@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildGoalPayload,
-  type GoalEditorState,
   goalCaption,
-  goalEditorFields,
-  goalEditorStateFrom,
   goalPeekStats,
   goalPeriodUnit,
   goalStatusDisplay,
   goalSubtitle,
-  goalSummary,
   goalTitle,
+} from './goal-presentation';
+import {
+  buildGoalPayload,
+  type GoalEditorState,
+  goalEditorFields,
+  goalEditorStateFrom,
+  goalSummary,
   setGoalFrequency,
   validateGoalEditor,
-} from '../helpers';
+} from './goals';
 
 describe('goalStatusDisplay', () => {
   const goal = { frequency: 'every_period' as const, status: 'funded' as const, progress: 50, target: 100 };
@@ -137,6 +139,21 @@ describe('goalCaption', () => {
   it('says how far a partly funded biweekly goal reaches', () => {
     const biweekly = { ...goal, frequency: 'biweekly' as const, fundedThrough: '2026-09-12' };
     expect(goalCaption({ goal: biweekly, unit: 'month' }).part.key).toBe('budgetPlans.goals.fundedThrough');
+  });
+
+  it('prefers the funded-through date when a partly funded weekly goal also has a next needed date', () => {
+    const weekly = {
+      ...goal,
+      frequency: 'weekly' as const,
+      fundedThrough: '2026-09-14',
+      nextNeededDate: '2026-09-21',
+      progress: 71.43,
+      target: 100,
+    };
+    expect(goalCaption({ goal: weekly, unit: 'period' })).toEqual({
+      part: { key: 'budgetPlans.goals.fundedThrough', params: { date: { date: '2026-09-14', pattern: 'do' } } },
+      icon: null,
+    });
   });
 
   it('falls back to the generic ask for a weekly goal with no funded-through or next needed date', () => {

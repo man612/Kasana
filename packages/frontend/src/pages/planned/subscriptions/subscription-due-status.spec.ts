@@ -2,7 +2,7 @@ import type { SubscriptionListItem } from '@/api/subscriptions';
 import { SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 
-import { daysUntilDue, hasUpcomingDue, isSubscriptionOverdue } from './subscription-due-status';
+import { daysUntilDue, hasUpcomingDue, readSubscriptionDue } from './subscription-due-status';
 import { buildSubscription } from './subscription-fixtures';
 
 const NOW = new Date(2025, 5, 15, 13, 30);
@@ -47,13 +47,13 @@ describe('daysUntilDue', () => {
   });
 });
 
-describe('isSubscriptionOverdue', () => {
+describe('readSubscriptionDue overdue status', () => {
   it('is true for a stored overdue period even when the due date is in the future', () => {
     const subscription = scheduled({
       nextDueDate: '2025-06-18',
       periodStatus: SUBSCRIPTION_PERIOD_STATUSES.overdue,
     });
-    expect(isSubscriptionOverdue({ subscription, now: NOW })).toBe(true);
+    expect(readSubscriptionDue({ subscription, now: NOW }).isOverdue).toBe(true);
   });
 
   it('is true for a stored overdue period with an unparseable due date', () => {
@@ -61,7 +61,7 @@ describe('isSubscriptionOverdue', () => {
       nextDueDate: 'not-a-date',
       periodStatus: SUBSCRIPTION_PERIOD_STATUSES.overdue,
     });
-    expect(isSubscriptionOverdue({ subscription, now: NOW })).toBe(true);
+    expect(readSubscriptionDue({ subscription, now: NOW }).isOverdue).toBe(true);
   });
 
   it('is true for a past due date while the stored period is still upcoming', () => {
@@ -69,12 +69,16 @@ describe('isSubscriptionOverdue', () => {
       nextDueDate: '2025-06-12',
       periodStatus: SUBSCRIPTION_PERIOD_STATUSES.upcoming,
     });
-    expect(isSubscriptionOverdue({ subscription, now: NOW })).toBe(true);
+    expect(readSubscriptionDue({ subscription, now: NOW }).isOverdue).toBe(true);
   });
 
   it('is false for today and for future dates', () => {
-    expect(isSubscriptionOverdue({ subscription: scheduled({ nextDueDate: '2025-06-15' }), now: NOW })).toBe(false);
-    expect(isSubscriptionOverdue({ subscription: scheduled({ nextDueDate: '2025-06-24' }), now: NOW })).toBe(false);
+    expect(readSubscriptionDue({ subscription: scheduled({ nextDueDate: '2025-06-15' }), now: NOW }).isOverdue).toBe(
+      false,
+    );
+    expect(readSubscriptionDue({ subscription: scheduled({ nextDueDate: '2025-06-24' }), now: NOW }).isOverdue).toBe(
+      false,
+    );
   });
 
   it('is false for a stored overdue period when there is no next due date (paused or ended)', () => {
@@ -82,15 +86,17 @@ describe('isSubscriptionOverdue', () => {
       nextDueDate: null,
       currentPeriod: { id: 'period-1', dueDate: '2025-06-12', status: SUBSCRIPTION_PERIOD_STATUSES.overdue },
     });
-    expect(isSubscriptionOverdue({ subscription, now: NOW })).toBe(false);
+    expect(readSubscriptionDue({ subscription, now: NOW }).isOverdue).toBe(false);
   });
 
   it('is false without a due date', () => {
-    expect(isSubscriptionOverdue({ subscription: scheduled({ nextDueDate: null }), now: NOW })).toBe(false);
+    expect(readSubscriptionDue({ subscription: scheduled({ nextDueDate: null }), now: NOW }).isOverdue).toBe(false);
   });
 
   it('is false for an unparseable due date without a stored overdue period', () => {
-    expect(isSubscriptionOverdue({ subscription: scheduled({ nextDueDate: 'not-a-date' }), now: NOW })).toBe(false);
+    expect(readSubscriptionDue({ subscription: scheduled({ nextDueDate: 'not-a-date' }), now: NOW }).isOverdue).toBe(
+      false,
+    );
   });
 });
 

@@ -18,7 +18,7 @@ const PERSIST_DEBOUNCE_MS = 1_000;
 type PersistedField = 'visibleColumns' | 'columnOrder' | 'columnWidths';
 
 /**
- * Column visibility, order and widths for the transactions table, persisted in
+ * Column visibility, order, widths and locked-cell shading for the transactions table, persisted in
  * UserSettings under `ui.transactionsTable`. Unknown ids from settings are
  * dropped on read (a removed column must not break the table); known columns
  * missing from a stored order are appended in registry order so newly shipped
@@ -30,6 +30,7 @@ export function useTableColumns() {
   const localOrder = ref<TABLE_COLUMN[]>([...DEFAULT_COLUMN_ORDER]);
   const localVisible = ref<TABLE_COLUMN[]>([...DEFAULT_VISIBLE_COLUMNS]);
   const localWidths = ref<Partial<Record<TABLE_COLUMN, number>>>({});
+  const localAlwaysShowLockedCells = ref<boolean | null>(null);
   // Fields edited locally but not yet sent. Hydration skips them so a settings
   // refresh can't undo a pending edit, and the PATCH carries only these, so an
   // edit made before settings load can't overwrite the other stored fields.
@@ -124,6 +125,16 @@ export function useTableColumns() {
     markEditedAndPersist({ fields: ['visibleColumns', 'columnOrder', 'columnWidths'] });
   };
 
+  // This display switch is an immediate patch, independent of debounced column edits.
+  const alwaysShowLockedCells = computed(
+    () => localAlwaysShowLockedCells.value ?? userSettings.value?.ui?.transactionsTable?.alwaysShowLockedCells ?? false,
+  );
+
+  const setAlwaysShowLockedCells = (value: boolean) => {
+    localAlwaysShowLockedCells.value = value;
+    patchSettings({ ui: { transactionsTable: { alwaysShowLockedCells: value } } });
+  };
+
   return {
     visibleColumns,
     configurableColumns,
@@ -131,5 +142,7 @@ export function useTableColumns() {
     reorderColumns,
     setColumnWidth,
     resetToDefaults,
+    alwaysShowLockedCells,
+    setAlwaysShowLockedCells,
   };
 }

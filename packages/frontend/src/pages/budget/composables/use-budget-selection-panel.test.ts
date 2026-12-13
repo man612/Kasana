@@ -1,6 +1,7 @@
 import type { BudgetPlanPeriodView, BudgetPlanPeriodViewLine, RecordId } from '@bt/shared/types';
 import { effectScope, nextTick, ref } from 'vue';
 
+import { useBudgetPeriodRows } from './use-budget-period-rows';
 import { useBudgetSelectionPanel } from './use-budget-selection-panel';
 
 const line = (lineId: string, groupId: string | null, available: number): BudgetPlanPeriodViewLine => ({
@@ -38,14 +39,20 @@ function setup(narrow = true) {
   const view = ref<BudgetPlanPeriodView | undefined>(makeView());
   const isNarrow = ref(narrow);
   const panelOpen = ref(false);
-  const state = scope.run(() => useBudgetSelectionPanel({ view, isNarrow, panelOpen }))!;
-  return { state, view, isNarrow, panelOpen };
+  const { state, orderedLineIds } = scope.run(() => {
+    const rows = useBudgetPeriodRows({ view });
+    return {
+      state: useBudgetSelectionPanel({ view, orderedLineIds: rows.orderedLineIds, isNarrow, panelOpen }),
+      ...rows,
+    };
+  })!;
+  return { state, orderedLineIds, view, isNarrow, panelOpen };
 }
 
 describe('budget selection panel ownership', () => {
   it('keeps visible order and base-currency totals while opening the narrow drawer', () => {
-    const { state, panelOpen } = setup();
-    expect(state.orderedLineIds.value).toEqual(['misc', 'rent']);
+    const { state, orderedLineIds, panelOpen } = setup();
+    expect(orderedLineIds.value).toEqual(['misc', 'rent']);
     expect(state.panelTabAvailable.value).toBe(150000);
     state.toggleLine({ lineId: 'misc' });
     expect(state.isPanelSheetOpen.value).toBe(true);

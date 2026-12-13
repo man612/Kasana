@@ -1,39 +1,39 @@
-## End-to-End (E2E) Tests Setup
+# Backend end-to-end tests
 
-The e2e tests setup is designed to efficiently run tests in parallel using multiple databases. Below is a detailed description of the setup process and necessary configurations.
+Run the Docker E2E harness only on an isolated, disposable Docker engine or in a checkout with a confirmed unused test namespace on your local engine. Never run against a shared or hosted instance, a development database or any real data. The harness derives its Compose project name, `bt-test-…`, from the **normalized checkout directory basename**, not its full path. Use a distinct lowercase ASCII basename, even across independent clones and linked worktrees, and do not run two E2E invocations from the same checkout at once.
 
-### Overview
+Stage the [six pinned build inputs](../../../../patches/runtime-dependencies/README.md) before running the harness. Create a gitignored **`.env.test` at the repository root**. Do not copy `.env.development` or an existing installation’s configuration. Use plain `KEY=value` lines and synthetic values only:
 
-The current implementation of E2E tests uses multiple databases to facilitate parallel test execution. Since each test expects that it will work with the fresh empty DB, we need to empty it before each test suite. Without multiple DBs, it means we can run tests only sequentially.
-
-### Jest Configuration
-
-We use Jest as our testing framework and have defined `JEST_WORKERS_AMOUNT` workers to run the tests in parallel. Each worker requires a separate database instance.
-
-You can toggle logs displaying when runnin tests using `SHOW_LOGS_IN_TESTS` env variable (`true` or `false`).
-
-### Database Setup
-
-For each Jest worker, a corresponding database is created with the naming convention `{APPLICATION_DB_DATABASE}-{n}`, where `n` is the worker ID. This worker ID ranges exactly as `{1...JEST_WORKERS_AMOUNT}`.
-
-### Database Connection
-
-The database connection is specified in the src/models/index.ts file. Here, we dynamically assign the database name based on the Jest worker ID.
-
-```ts
-database: process.env.NODE_ENV === 'test'
-  ? `${DBConfig.database}-${process.env.JEST_WORKER_ID}`
-  : (DBConfig.database as string),
+```dotenv
+APPLICATION_HOST=127.0.0.1
+APPLICATION_PORT=8081
+APPLICATION_JWT_SECRET=synthetic-e2e-secret
+APPLICATION_DB_HOST=test-db
+APPLICATION_DB_PORT=5432
+APPLICATION_DB_USERNAME=test
+APPLICATION_DB_PASSWORD=synthetic-test-only
+APPLICATION_DB_DATABASE=lajur_test
+APPLICATION_DB_DIALECT=postgres
+APPLICATION_REDIS_HOST=test-redis
+JEST_WORKERS_AMOUNT=2
+SHOW_LOGS_IN_TESTS=false
+POLYGON_API_KEY=test
+ALPHA_VANTAGE_API_KEY=test
+FMP_API_KEY=test
+COINGECKO_API_KEY=test
+API_LAYER_API_KEYS=test,test
+LOGO_DEV_SECRET_KEY=test
+ADMIN_USERS=test1
 ```
 
-### Redis Connection
+Keep the database and Redis hostnames set to the [test Compose services](../../../../docker/test/backend/docker-compose.yml); they are not host service addresses. Pick the worker count in `.env.test` according to available memory. Keep CI-only environment overrides such as `TEST_RUNNER_IMAGE` and `CI` unset locally.
 
-To run tests correctly we also need to set keys per-worker and empty worker-related keys before each test. The key prefix for each worker is automatically managed by ioredis `keyPrefix` option in `src/redis-client.ts`, and cleanup logic is in `src/tests/setupIntegrationTests.ts`. Info is just FYI, no additional actions required.
+From the repository root:
 
-### Docker Integration
+```bash
+npm -w packages/backend run test:e2e -- --runTestsByPath packages/backend/src/controllers/accounts.controller.e2e.ts
+```
 
-To simplify the setup and avoid conflicts with the local environment, we use Docker to manage our databases and the application.
+Omit the path filter to run the full backend E2E suite in the same isolated environment. A successful exit with no tests is not a pass. Check the executed suite and test counts and report fixture-dependent skips separately; see the [CI workflow](../../../../.github/workflows/check-source-code.yml) for its environment and fixture setup.
 
-The application is also containerized. We run our tests from within this Docker container to ensure it can communicate with the database containers.
-
-All Docker configs for tests are stored under `./docker/test/` directory.
+The harness migrates a fresh template database, clones a database for each Jest worker, and scopes Redis keys per worker. Worker databases are created as `<APPLICATION_DB_DATABASE>-<worker ID>`. The local harness removes its own Compose volumes and image after the test runner exits, which makes namespace isolation essential. If startup fails before cleanup, inspect only the isolated project and do not delete volumes as a general troubleshooting step.

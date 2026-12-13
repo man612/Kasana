@@ -1,11 +1,19 @@
 import { getRefundsForTransaction } from '@/api/refunds';
 import { ApiErrorResponseError } from '@/js/errors';
-import { API_ERROR_CODES, type AccountModel, TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
+import {
+  API_ERROR_CODES,
+  type AccountModel,
+  type RecordId,
+  TRANSACTION_TYPES,
+  type TransactionModel,
+} from '@bt/shared/types';
+import { buildSystemExpenseTransaction, buildSystemIncomeTransaction } from '@tests/mocks';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Ref, defineComponent, nextTick, ref } from 'vue';
 
 import { FORM_TYPES, type UI_FORM_STRUCT } from '../types';
+import { prepareTxUpdationParams } from '../utils/prepare-tx-updation-params';
 import { getRefundInfo } from './refund-info';
 
 vi.mock('@/api/refunds', () => ({
@@ -348,6 +356,76 @@ describe('getRefundInfo override detection', () => {
       { transaction: makeTx('orig-2', TRANSACTION_TYPES.expense), amount: 10 },
     ];
     expect(getResult().isOriginalRefundsOverriden.value).toBe(true);
+  });
+
+  it('keeps read-only refund row changes out of the update delta while preserving split retarget and explicit clear', async () => {
+    const when = new Date('2026-04-03T09:00:00.000Z');
+    const refund = buildSystemIncomeTransaction({
+      id: '90000000-0000-4000-8000-000000000001' as RecordId,
+      amount: 40.25,
+      currencyCode: 'IDR',
+      time: when,
+    });
+    const original = buildSystemExpenseTransaction({
+      id: '90000000-0000-4000-8000-000000000002' as RecordId,
+      amount: 100,
+      currencyCode: 'IDR',
+      time: when,
+    });
+    const firstSplit = '90000000-0000-4000-8000-000000000003' as RecordId;
+    const secondSplit = '90000000-0000-4000-8000-000000000004' as RecordId;
+    vi.mocked(getRefundsForTransaction).mockClear();
+    vi.mocked(getRefundsForTransaction).mockResolvedValueOnce([
+      {
+        id: 'synthetic-relationship',
+        originalTxId: original.id,
+        refundTxId: refund.id,
+        splitId: firstSplit,
+        amount: 40.25,
+        originalTransaction: original,
+        refundTransaction: refund,
+      },
+    ]);
+    const form = ref(makeForm({ type: FORM_TYPES.income, amount: 40.25, time: when }));
+    const onRefundLinkCleared = vi.fn();
+    const getResult = setup({ form, initialTransaction: refund, onRefundLinkCleared });
+    await flushPromises();
+    expect(getResult().isInitialRefundsDataLoaded.value).toBe(true);
+    expect(getResult().hasInAppRefundLinks.value).toBe(true);
+    expect(getResult().savedRefundShares.value).toEqual({ [`${original.id}:${firstSplit}`]: 40.25 });
+
+    const prepare = () =>
+      prepareTxUpdationParams({
+        form: form.value,
+        transaction: refund,
+        isTransferTx: false,
+        isRecordExternal: false,
+        isCurrenciesDifferent: false,
+        isOriginalRefundsOverriden: getResult().isOriginalRefundsOverriden.value,
+      });
+    form.value.refundsTx = [
+      {
+        transaction: { ...original, note: 'Reloaded synthetic row label' },
+        amount: 40.25,
+        splitId: firstSplit,
+        isAdjusted: true,
+      },
+    ];
+    expect(getResult().isOriginalRefundsOverriden.value).toBe(false);
+    expect(prepare()).not.toHaveProperty('refundsTargets');
+    expect(prepare()).not.toHaveProperty('refundedByTxIds');
+
+    form.value.refundsTx[0]!.splitId = secondSplit;
+    expect(getResult().isOriginalRefundsOverriden.value).toBe(true);
+    expect(prepare().refundsTargets).toEqual([{ txId: original.id, splitId: secondSplit, amount: 40.25 }]);
+
+    form.value.type = FORM_TYPES.expense;
+    await nextTick();
+    expect(form.value.refundsTx).toBeNull();
+    expect(onRefundLinkCleared).toHaveBeenCalledTimes(1);
+    expect(prepare()).toHaveProperty('refundsTargets', null);
+    expect(prepare()).not.toHaveProperty('refundedByTxIds');
+    expect(getRefundsForTransaction).toHaveBeenCalledExactlyOnceWith({ transactionId: refund.id });
   });
 });
 

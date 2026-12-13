@@ -1174,6 +1174,44 @@ describe('useImportExportStore – per-step resolve validity', () => {
     expect(store.isResolveCategoriesStepValid).toBe(true);
   });
 
+  it('ignores stale decisions for inactive methods but still gates a tag-only resolve step', () => {
+    const store = useImportExportStore();
+    store.columnMapping.account = { option: AccountOptionValue.dataSourceColumn, columnName: 'account' };
+    store.columnMapping.category = { option: CategoryOptionValue.createNewCategories, columnName: 'category' };
+    store.uniqueAccountsInCSV = [{ name: 'Synthetic account', currency: 'IDR' }];
+    store.uniqueCategoriesInCSV = ['Synthetic category'];
+    store.uniqueTagsInCSV = ['Synthetic tag'];
+    store.accountMapping = { 'Synthetic account': { action: 'link-existing', accountId: '' } };
+    store.categoryMapping = { 'Synthetic category': { action: 'link-existing', categoryId: '' } };
+    store.tagMapping = { 'Synthetic tag': { action: 'skip' } };
+    store.extractError = 'Synthetic unresolved sources';
+
+    expect(store.isResolveAccountsStepValid).toBe(false);
+    expect(store.isResolveCategoriesStepValid).toBe(false);
+    store.columnMapping.account = null;
+    store.columnMapping.category = null;
+    expect(store.isResolveAccountsStepValid).toBe(true);
+    expect(store.isResolveCategoriesStepValid).toBe(true);
+
+    store.columnMapping.tags = { option: TagOptionValue.mapDataSourceColumn, columnName: 'tags' };
+    expect(store.visibleSteps.map(({ key }) => key)).toEqual([
+      'upload',
+      'map',
+      'resolve-categories',
+      'review',
+      'results',
+    ]);
+    expect(store.isResolveCategoriesStepValid).toBe(false);
+    store.extractError = null;
+    expect(store.isResolveCategoriesStepValid).toBe(true);
+
+    // Decisions for inactive methods are neither used by the active gate nor erased by it.
+    expect(store.accountMapping['Synthetic account']).toEqual({ action: 'link-existing', accountId: '' });
+    expect(store.categoryMapping['Synthetic category']).toEqual({ action: 'link-existing', categoryId: '' });
+    expect(store.tagMapping['Synthetic tag']).toEqual({ action: 'skip' });
+    expect(store.hasCurrentReview).toBe(false);
+  });
+
   it('the two steps gate independently: unresolved categories never block the accounts step', () => {
     const store = useImportExportStore();
     store.columnMapping.account = { option: AccountOptionValue.dataSourceColumn, columnName: 'account' };

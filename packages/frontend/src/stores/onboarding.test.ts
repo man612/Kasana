@@ -1,4 +1,6 @@
 import { getOnboardingState, updateOnboardingState } from '@/api/onboarding';
+import { ROUTES_NAMES } from '@/routes/constants';
+import { USER_ROLES } from '@bt/shared/types';
 import { USER } from '@tests/mocks';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,6 +47,52 @@ describe('Quick Start visibility saves', () => {
   afterEach(() => {
     useOnboardingStore().$dispose();
     vi.useRealTimers();
+  });
+
+  it('projects the ordered catalog and known progress without changing role-specific first-open behavior', async () => {
+    const store = useOnboardingStore();
+    const completed = ['create-account', 'add-transaction', 'create-category', 'legacy-removed-task'];
+    fetchState.mockResolvedValue(state({ completedTasks: completed }));
+    await store.fetchOnboardingState();
+
+    expect(store.categories.map(({ id, icon, tasks }) => [id, icon, tasks.length])).toEqual([
+      ['getting-started', 'rocket', 2],
+      ['advanced-transactions', 'layers', 5],
+      ['organization', 'folder', 6],
+      ['bank-import', 'link', 1],
+      ['analytics', 'chart', 2],
+      ['ai-settings', 'sparkles', 2],
+      ['sharing', 'users', 2],
+    ]);
+    expect(store.allTasks.map(({ id }) => id)).toEqual(
+      store.categories.flatMap(({ tasks }) => tasks.map(({ id }) => id)),
+    );
+    const tracker = store.categories
+      .find(({ id }) => id === 'organization')
+      ?.tasks.find(({ id }) => id === 'create-tracker');
+    expect(tracker).toEqual({
+      id: 'create-tracker',
+      route: ROUTES_NAMES.plannedTrackers,
+      title: 'dashboard.onboarding.quickStart.tasks.create-budget.title',
+      description: 'dashboard.onboarding.quickStart.tasks.create-budget.description',
+    });
+    expect(store.getCategoryProgress('organization')).toEqual({ completed: 1, total: 6 });
+    expect([store.completedCount, store.totalTasks, store.progressPercentage, store.remainingCount]).toEqual([
+      3, 20, 15, 17,
+    ]);
+    expect(store.completedTasks).toEqual(completed);
+    expect(store.isPanelOpen).toBe(true);
+    expect(store.expandedCategories).toEqual(['advanced-transactions']);
+
+    const categories = store.categories;
+    store.reset();
+    useUserStore().user = { ...USER, id: USER.id + 1, role: USER_ROLES.demo };
+    await store.fetchOnboardingState();
+    expect(store.categories).toEqual(categories);
+    expect(store.isPanelOpen).toBe(false);
+    expect(store.expandedCategories).toEqual([]);
+    expect(fetchState).toHaveBeenCalledTimes(2);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('retains the deadline fallback and closes the panel only after success', async () => {

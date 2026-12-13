@@ -1,15 +1,13 @@
 import type { ButtonVariantProps } from '@/components/lib/ui/button';
-import { formatUIAmount } from '@/js/helpers';
-import type { AccountModel, TransactionTemplateModel } from '@bt/shared/types';
+import type { TransactionTemplateModel } from '@bt/shared/types';
 import { PlusIcon } from '@lucide/vue';
 import { useTimeoutFn } from '@vueuse/core';
 import { type EmitFn, type ShortEmitsToObject, computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { TemplateFormSources } from '../../utils/template-to-form';
+import { formatPinnedTemplateAmount, resolvePinnedTemplateAccount } from './template-pinned-amount';
 import { getTemplateStaleReason } from './template-staleness';
-
-export const EMPTY_FIELD_LABEL = '—';
 
 export interface TemplateListProps {
   templates: TransactionTemplateModel[];
@@ -59,16 +57,14 @@ export const useTemplateList = ({
     return props.templates.filter((template) => template.name.toLowerCase().includes(search));
   });
 
-  const accountOf = ({ template }: { template: TransactionTemplateModel }): AccountModel | null =>
-    template.accountId ? (props.sources.sourceAccounts.find((item) => item.id === template.accountId) ?? null) : null;
-
-  // An amount is stored in its pinned account's currency, so without that account there is
-  // nothing to render it as — `formatUIAmount` would silently fall back to `$`.
-  const amountLabelOf = ({ template }: { template: TransactionTemplateModel }) => {
-    const currency = accountOf({ template })?.currencyCode;
-    if (template.amount == null || !currency) return EMPTY_FIELD_LABEL;
-    return formatUIAmount(template.amount, { currency });
-  };
+  const amountLabelOf = ({ template }: { template: TransactionTemplateModel }) =>
+    formatPinnedTemplateAmount({
+      amount: template.amount,
+      account: resolvePinnedTemplateAccount({
+        accountId: template.accountId,
+        sourceAccounts: props.sources.sourceAccounts,
+      }),
+    });
 
   const staleReasonOf = ({ template }: { template: TransactionTemplateModel }) =>
     getTemplateStaleReason({ template, sources: props.sources });

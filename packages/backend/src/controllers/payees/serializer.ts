@@ -1,7 +1,7 @@
-import { PayeeAliasModel, PayeeModel, PayeeStats, RecordId } from '@bt/shared/types';
-import { centsToApiDecimal } from '@common/types/money';
+import { PayeeAliasModel, PayeeModel, PayeeStats } from '@bt/shared/types';
 import Payees from '@models/payees.model';
 import { serializeLogoFields } from '@root/serializers/logo-fields.serializer';
+import { serializePayeeStats } from '@root/serializers/payee-stats.serializer';
 import type { PayeeStatsRow } from '@services/payees/payee-stats';
 
 export function serializePayee(payee: Payees): PayeeModel {
@@ -31,17 +31,6 @@ export function serializePayee(payee: Payees): PayeeModel {
   };
 }
 
-function serializeStats(stats: PayeeStatsRow): PayeeStats {
-  return {
-    payeeId: stats.payeeId as RecordId,
-    transactionCount: stats.transactionCount,
-    netFlowRef: centsToApiDecimal(stats.netFlowRefCents),
-    firstSeenAt: stats.firstSeenAt,
-    lastSeenAt: stats.lastSeenAt,
-    topCategoryId: stats.topCategoryId as RecordId | null,
-  };
-}
-
 export function serializePayeeWithStats({
   payee,
   stats,
@@ -51,6 +40,6 @@ export function serializePayeeWithStats({
 }): PayeeModel & { stats: PayeeStats | null } {
   return {
     ...serializePayee(payee),
-    stats: stats ? serializeStats(stats) : null,
+    stats: stats ? serializePayeeStats(stats) : null,
   };
 }

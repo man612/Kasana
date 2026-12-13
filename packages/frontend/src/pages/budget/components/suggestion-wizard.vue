@@ -8,39 +8,15 @@ import { Switch } from '@/components/lib/ui/switch';
 import { useFormatCurrency } from '@/composable';
 import WizardStepper from '@/components/common/wizard-stepper.vue';
 import { useCategoriesStore } from '@/stores/categories/categories';
-import {
-  BUDGET_SUGGESTION_DETAILS,
-  BUDGET_SUGGESTION_EATS_OUT,
-  BUDGET_SUGGESTION_HOUSING,
-  BUDGET_SUGGESTION_PETS,
-  BUDGET_SUGGESTION_SUBSCRIPTIONS,
-  BUDGET_SUGGESTION_TRANSPORT,
-  type BudgetSuggestionAnswers,
-} from '@bt/shared/types';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  LoaderCircleIcon,
-  BikeIcon,
-  BusIcon,
-  CarIcon,
-  CatIcon,
-  CreditCardIcon,
-  DogIcon,
-  FishIcon,
-  HouseIcon,
-  KeyRoundIcon,
-  LandmarkIcon,
-  RouteIcon,
-  UsersIcon,
-  UtensilsIcon,
-} from '@lucide/vue';
+import type { BudgetSuggestionAnswers } from '@bt/shared/types';
+import { ArrowLeftIcon, ArrowRightIcon, LoaderCircleIcon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import SuggestionTiles, { type SuggestionTile } from './suggestion-tiles.vue';
+import { useSuggestionOptionCatalog } from './use-suggestion-option-catalog';
 
 const props = defineProps<{
   accountIds: string[];
@@ -77,43 +53,9 @@ const contextQuery = useQuery({
 });
 const hasHistory = computed(() => contextQuery.data.value?.hasHistory ?? false);
 
-const HOUSING_ICONS = { mortgage: LandmarkIcon, rent: KeyRoundIcon, family: UsersIcon, owned: HouseIcon };
-const TRANSPORT_ICONS = { car: CarIcon, transit: BusIcon, bikeWalk: BikeIcon, multiple: RouteIcon };
-const PET_ICONS = { dog: DogIcon, cat: CatIcon, other: FishIcon };
+const { housingItems, transportItems, petKindItems, eatsOutItems, subscriptionItems, detailItems } =
+  useSuggestionOptionCatalog({ t });
 
-const housingItems = computed(() =>
-  BUDGET_SUGGESTION_HOUSING.map((value) => ({
-    value,
-    label: t(`budgetPlans.suggest.housing.${value}`),
-    icon: HOUSING_ICONS[value],
-  })),
-);
-const transportItems = computed(() =>
-  BUDGET_SUGGESTION_TRANSPORT.map((value) => ({
-    value,
-    label: t(`budgetPlans.suggest.transport.${value}`),
-    icon: TRANSPORT_ICONS[value],
-  })),
-);
-const petKindItems = computed(() =>
-  BUDGET_SUGGESTION_PETS.flatMap((value) =>
-    value === 'none' ? [] : [{ value, label: t(`budgetPlans.suggest.pets.${value}`), icon: PET_ICONS[value] }],
-  ),
-);
-const eatsOutItems = computed(() =>
-  BUDGET_SUGGESTION_EATS_OUT.map((value) => ({
-    value,
-    label: t(`budgetPlans.suggest.eatsOut.${value}`),
-    icon: UtensilsIcon,
-  })),
-);
-const subscriptionItems = computed(() =>
-  BUDGET_SUGGESTION_SUBSCRIPTIONS.map((value) => ({
-    value,
-    label: t(`budgetPlans.suggest.subscriptions.${value}`),
-    icon: CreditCardIcon,
-  })),
-);
 const focusItems = computed<SuggestionTile<string>[]>(() =>
   (contextQuery.data.value?.categories ?? []).flatMap(({ id, monthlyAvg }) => {
     const category = categoriesMap.value[id];
@@ -131,14 +73,6 @@ const focusItems = computed<SuggestionTile<string>[]>(() =>
     ];
   }),
 );
-const detailItems = computed(() =>
-  BUDGET_SUGGESTION_DETAILS.map((value) => ({
-    value,
-    label: t(`budgetPlans.suggest.detail.${value}`),
-    hint: t(`budgetPlans.suggest.detail.${value}Hint`),
-  })),
-);
-
 // Spending already shows how a user with history lives, so they only pick a focus and a detail level.
 const steps = computed(() => {
   const all: Step[] = hasHistory.value ? ['focus', 'detail'] : ['home', 'life', 'focus', 'detail'];

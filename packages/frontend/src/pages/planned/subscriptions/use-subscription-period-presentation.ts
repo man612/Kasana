@@ -73,26 +73,12 @@ export function useSubscriptionPeriodPresentation({
     return hasUpcomingDue({ subscription: subscription.value, dueDate: period.dueDate }) ? period : null;
   });
 
-  function getDaysUntilDue({ dueDate }: { dueDate: string }): number | null {
-    return daysUntilDue({ dueDate, now: now.value });
+  /** Bring upcoming labels up to date without changing the stored action status. */
+  function statusForDisplay(status: SubscriptionPeriodModel['status'], days: number | null) {
+    return status === SUBSCRIPTION_PERIOD_STATUSES.upcoming && days !== null && days < 0
+      ? SUBSCRIPTION_PERIOD_STATUSES.overdue
+      : status;
   }
-
-  /**
-   * Status to display for a period. An `upcoming` period whose due date has already
-   * passed is shown as `overdue` immediately, without waiting for the daily cron
-   * that flips the stored status — so a past due date never reads as "in -1 days".
-   */
-  function effectivePeriodStatus({ period }: { period: SubscriptionPeriodModel }): string {
-    const days = getDaysUntilDue({ dueDate: period.dueDate });
-    if (period.status === SUBSCRIPTION_PERIOD_STATUSES.upcoming && days !== null && days < 0) {
-      return SUBSCRIPTION_PERIOD_STATUSES.overdue;
-    }
-    return period.status;
-  }
-
-  const currentPeriodStatus = computed(() =>
-    currentPeriod.value ? effectivePeriodStatus({ period: currentPeriod.value }) : null,
-  );
 
   function groupPeriodsByMonth(periodsList: SubscriptionPeriodModel[]) {
     const groups: Record<string, SubscriptionPeriodModel[]> = {};
@@ -133,27 +119,46 @@ export function useSubscriptionPeriodPresentation({
     }
   }
 
-  function isStatusActionable({ status }: { status: string }): boolean {
-    return status === SUBSCRIPTION_PERIOD_STATUSES.upcoming || status === SUBSCRIPTION_PERIOD_STATUSES.overdue;
-  }
+  const nextDue = computed(() => {
+    const period = upcomingPeriod.value;
+    if (!period) return null;
+    const days = daysUntilDue({ dueDate: period.dueDate, now: now.value });
+    return {
+      period,
+      days,
+      isOverdue: statusForDisplay(period.status, days) === SUBSCRIPTION_PERIOD_STATUSES.overdue,
+    };
+  });
 
-  function isStatusRevertable({ status }: { status: string }): boolean {
-    return status === SUBSCRIPTION_PERIOD_STATUSES.paid || status === SUBSCRIPTION_PERIOD_STATUSES.skipped;
-  }
+  const history = computed(() =>
+    periodGroups.value.map(([monthKey, rows]) => ({
+      monthKey,
+      rows: rows.map((period) => {
+        const { status, dueDate } = period;
+        const days = daysUntilDue({ dueDate, now: now.value });
+        return {
+          period,
+          badge: getStatusBadge({ status: statusForDisplay(status, days) }),
+          // Action visibility follows the stored status, not the clock-adjusted label.
+          canPayOrSkip:
+            status === SUBSCRIPTION_PERIOD_STATUSES.upcoming || status === SUBSCRIPTION_PERIOD_STATUSES.overdue,
+          canRevert: status === SUBSCRIPTION_PERIOD_STATUSES.paid || status === SUBSCRIPTION_PERIOD_STATUSES.skipped,
+        };
+      }),
+    })),
+  );
 
-  return {
-    isScheduled,
-    periods,
-    isInstallment,
-    isCompleted,
-    installmentProgress,
-    upcomingPeriod,
-    getDaysUntilDue,
-    effectivePeriodStatus,
-    currentPeriodStatus,
-    periodGroups,
-    getStatusBadge,
-    isStatusActionable,
-    isStatusRevertable,
-  };
+  const timeline = computed(() => ({
+    installmentProgress: installmentProgress.value,
+    isCompleted: isCompleted.value,
+    isInstallment: isInstallment.value,
+    isScheduled: isScheduled.value,
+    hasPeriods: periods.value.length > 0,
+    nextDue: nextDue.value,
+    history: history.value,
+  }));
+
+  return { isCompleted, timeline };
 }
+
+export type SubscriptionPeriodTimelineView = ReturnType<typeof useSubscriptionPeriodPresentation>['timeline']['value'];

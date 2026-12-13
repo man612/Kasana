@@ -1,4 +1,4 @@
-import { collectGroupAccounts } from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { collectGroupAccounts } from '@/common/utils/account-group-totals';
 import { useAccountGroupsQuery } from '@/composable/data-queries/account-groups';
 import { useAccountsStore } from '@/stores/accounts';
 import { ACCOUNT_STATUSES, AccountModel, isDedicatedFlowAccountCategory } from '@bt/shared/types';

@@ -1,10 +1,9 @@
 import { api } from '@/api/_api';
 import {
   TagModel,
-  TagReminderFrequency,
-  TagReminderModel,
-  TagReminderSettings,
-  TagReminderType,
+  TagReminderApiResponse,
+  type CreateTagReminderPayload,
+  type UpdateTagReminderPayload,
 } from '@bt/shared/types';
 
 export interface CreateTagPayload {
@@ -59,24 +58,10 @@ export const removeTransactionsFromTag = async ({
 
 // Tag Reminders API
 
-export interface CreateTagReminderPayload {
-  type: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: TagReminderSettings;
-  isEnabled?: boolean;
-}
+export type { CreateTagReminderPayload };
 
-interface UpdateTagReminderPayload {
-  type?: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: TagReminderSettings;
-  isEnabled?: boolean;
-}
-
-export const loadRemindersForTag = async ({ tagId }: { tagId: string }): Promise<TagReminderModel[]> => {
-  return api.get<TagReminderModel[]>(`/tags/${tagId}/reminders`);
+export const loadRemindersForTag = async ({ tagId }: { tagId: string }): Promise<TagReminderApiResponse[]> => {
+  return api.get<TagReminderApiResponse[]>(`/tags/${tagId}/reminders`);
 };
 
 export const createReminder = async ({
@@ -85,7 +70,7 @@ export const createReminder = async ({
 }: {
   tagId: string;
   payload: CreateTagReminderPayload;
-}): Promise<TagReminderModel> => {
+}): Promise<TagReminderApiResponse> => {
   return api.post(`/tags/${tagId}/reminders`, payload);
 };
 
@@ -97,7 +82,7 @@ export const updateReminder = async ({
   tagId: string;
   id: string;
   payload: UpdateTagReminderPayload;
-}): Promise<TagReminderModel> => {
+}): Promise<TagReminderApiResponse> => {
   return api.put(`/tags/${tagId}/reminders/${id}`, payload);
 };
 

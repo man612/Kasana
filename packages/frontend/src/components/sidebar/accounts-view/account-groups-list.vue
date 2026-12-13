@@ -3,7 +3,7 @@ import type { AccountGroups } from '@/common/types/models';
 import { computed } from 'vue';
 
 import AccountGroup from './account-group.vue';
-import { collectGroupAccounts } from './helpers/account-totals';
+import { collectGroupAccounts } from '@/common/utils/account-group-totals';
 import { useHideZeroBalances } from './helpers/use-hide-zero-balances';
 
 const props = defineProps<{

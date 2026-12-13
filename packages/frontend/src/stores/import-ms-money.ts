@@ -6,20 +6,14 @@ import {
 } from '@/api/import-ms-money';
 import { refreshResourceLease } from '@/api/resource-leases';
 import { getErrorMessage } from '@/common/utils/error-message';
-import { useCategoryMappingPresets } from '@/composable/use-category-mapping-presets';
 import { useImportJobActivity } from '@/composable/use-import-job-activity';
 import { useImportJobProgress } from '@/composable/use-import-job-progress';
 import { useRecalculateBalanceToggle } from '@/composable/use-recalculate-balance-toggle';
-import { useResolveMapping } from '@/composable/use-resolve-mapping';
-import {
-  type WalletMoneyAccountFormMapping,
-  type WalletMoneyAccountFormValue,
-  useWalletMoneyRowMapping,
-} from '@/composable/use-wallet-money-row-mapping';
+import { useWalletMoneyResolveMapping } from '@/composable/use-wallet-money-resolve-mapping';
+import { type WalletMoneyAccountFormMapping } from '@/composable/use-wallet-money-row-mapping';
 import { useWizardSteps } from '@/composable/use-wizard-steps';
 import { i18n } from '@/i18n';
 import { captureException } from '@/lib/sentry';
-import { flattenCategories } from '@/pages/import-export/utils/flatten-categories';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { useCurrenciesStore } from '@/stores/currencies';
@@ -28,8 +22,6 @@ import {
   ResourceLeaseType,
   SSE_EVENT_TYPES,
   type CategoryMappingConfig,
-  type CategoryMappingPreset,
-  type CategoryMappingValue,
   type DuplicateMatch,
   type MsMoneyImportProgress,
   type MsMoneyParseResult,
@@ -221,45 +213,8 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
   /** Terminal watchdog error (lost contact / expired job) for the execute step. */
   const executeError = jobProgress.executeError;
 
-  // ---- Resolve helpers feeding the shared resolve engine ----
+  // ---- Account and category resolution ----
 
-  /** Detected currency for each source account, keyed by its original name. Rebuilt once per parse result. */
-  const accountCurrencyByName = computed<Map<string, string>>(() => {
-    const map = new Map<string, string>();
-    for (const account of parsedResult.value?.accounts ?? []) {
-      map.set(account.originalName, account.currency);
-    }
-    return map;
-  });
-
-  /** Builds a `create-new` account form value carrying the account's detected currency. */
-  const buildAccountCreateNew = ({ currency }: { currency: string | undefined }): WalletMoneyAccountFormValue => ({
-    action: 'create-new',
-    currencyCode: currency ?? '',
-    currentBalance: null,
-  });
-
-  /** Full category paths — what the resolve step renders and what the wire mapping is keyed by. */
-  const resolvableCategoryNames = computed<string[]>(() =>
-    (parsedResult.value?.categories ?? []).map((category) => category.fullName),
-  );
-
-  /** True once an account form decision is complete (create-new, skip, or linked with a chosen target). */
-  const isAccountResolved = (mapping: WalletMoneyAccountFormValue | undefined): boolean =>
-    mapping?.action === 'create-new' ||
-    mapping?.action === 'skip' ||
-    (mapping?.action === 'link-existing' && mapping.accountId !== undefined);
-
-  /** True once a category decision is complete (create-new, or linked with a chosen target). */
-  const isCategoryResolved = (mapping: CategoryMappingValue | undefined): boolean =>
-    mapping?.action === 'create-new' || (mapping?.action === 'link-existing' && !!mapping.categoryId);
-
-  /**
-   * Shared resolve engine (bulk actions, resolved counts, step validity,
-   * duplicate-unmark toggle). Account create-new entries carry the account's
-   * detected currency; the `link-existing` form value uses `undefined` for
-   * "no target chosen yet".
-   */
   const {
     autoMatchResolveValues,
     quickMapExactMatches,
@@ -273,64 +228,14 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
     accountResolvedCount,
     categoryResolvedCount,
     isResolveStepValid,
-  } = useResolveMapping<WalletMoneyAccountFormValue, CategoryMappingValue>({
-    accounts: {
-      isActive: () => true,
-      getSources: () =>
-        (parsedResult.value?.accounts ?? []).map((account) => ({
-          name: account.originalName,
-          currencyCode: account.currency || undefined,
-        })),
-      getTargets: () =>
-        useAccountsStore().importLinkableAccounts.map((account) => ({
-          id: String(account.id),
-          name: account.name,
-          currencyCode: account.currencyCode,
-        })),
-      mapping: accountMapping,
-      toLink: (id) => ({ action: 'link-existing', accountId: id }),
-      toCreate: (name) => buildAccountCreateNew({ currency: accountCurrencyByName.value.get(name) }),
-      isResolved: isAccountResolved,
-    },
-    categories: {
-      isActive: () => true,
-      getSources: () => (parsedResult.value?.categories ?? []).map((category) => ({ name: category.fullName })),
-      getTargets: () =>
-        flattenCategories({ categories: useCategoriesStore().formattedCategories }).map((category) => ({
-          id: category.id,
-          name: category.name,
-        })),
-      mapping: categoryMapping,
-      toLink: (id) => ({ action: 'link-existing', categoryId: id }),
-      toCreate: () => ({ action: 'create-new' }),
-      isResolved: isCategoryResolved,
-    },
-    unmarkedDuplicateIndices,
-  });
-
-  // ---- Remembered category mappings ----
-
-  const {
+    resolvableCategoryNames,
     matchingPreset: matchingCategoryPreset,
     namedPresets: namedCategoryPresets,
-    applyPreset,
+    applyCategoryPreset,
     persistPreset: persistCategoryPreset,
     renamePreset: renameCategoryPreset,
     deletePreset: deleteCategoryPreset,
-  } = useCategoryMappingPresets({ fingerprint: ref(CATEGORY_PRESET_FINGERPRINT) });
-
-  const applyCategoryPreset = ({ preset }: { preset: CategoryMappingPreset }) =>
-    applyPreset({ preset, categoryMapping, validSourceNames: resolvableCategoryNames.value });
-
-  /** True when at least one account is mapped to an existing app account.
-   *  Determines whether duplicate detection is meaningful. */
-  const hasAnyLinkExisting = computed(() =>
-    Object.values(accountMapping.value).some((m) => m.action === 'link-existing'),
-  );
-
-  // ---- Per-row mapping setters (consumed by the shared mapping tables) ----
-
-  const {
+    hasAnyLinkExisting,
     skippedAccountNames,
     setAccountAction,
     setAccountTarget,
@@ -338,10 +243,14 @@ export const useImportMsMoneyStore = defineStore('import-ms-money', () => {
     setCategoryAction,
     setCategoryTarget,
     toWireAccountMapping,
-  } = useWalletMoneyRowMapping({
+  } = useWalletMoneyResolveMapping({
     accountMapping,
     categoryMapping,
-    toCreateAccount: (name) => buildAccountCreateNew({ currency: accountCurrencyByName.value.get(name) }),
+    getSourceAccounts: () => parsedResult.value?.accounts ?? [],
+    // The UI and upload wire contract use full category paths.
+    getCategoryNames: () => (parsedResult.value?.categories ?? []).map((category) => category.fullName),
+    presetFingerprint: CATEGORY_PRESET_FINGERPRINT,
+    unmarkedDuplicateIndices,
   });
 
   /**

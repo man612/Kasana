@@ -37,6 +37,7 @@ import {
   TRANSACTION_DATE_PRESETS,
   TRANSACTION_OPTIONAL_FIELDS,
   TRANSACTION_SORT_FIELD,
+  TRANSACTIONS_VIEW_MODES,
   UNREALIZED_LOSS_ALERT_LIMITS,
   type UnrealizedLossAlertsSettings,
 } from '@bt/shared/types';
@@ -186,23 +187,29 @@ const ZodColumnWidthSchema = z.object({ id: z.string(), widthPx: z.number().int(
 // Column ids are plain strings (not an enum) on purpose: the column set is a
 // frontend concern and may grow without a backend deploy. Unknown ids are
 // dropped client-side on read, so stale entries are harmless.
-const ZodTransactionsTableSettingsSchema = z.object({
-  visibleColumns: z.array(z.string()).default([]),
-  columnOrder: z.array(z.string()).default([]),
-  mobileView: z.enum(['list', 'table']).optional(),
-  desktopView: z.enum(['list', 'table']).optional(),
+const ZodColumnIdsSchema = z.array(z.string());
+const ZodColumnLayoutPatchSchema = z.object({
+  visibleColumns: ZodColumnIdsSchema.optional(),
+  columnOrder: ZodColumnIdsSchema.optional(),
+});
+// Default only the full layout: an omitted PATCH array must keep its stored value.
+const ZodColumnLayoutSettingsSchema = ZodColumnLayoutPatchSchema.extend({
+  visibleColumns: ZodColumnIdsSchema.default([]),
+  columnOrder: ZodColumnIdsSchema.default([]),
+});
+
+const transactionsTablePreferences = {
+  mobileView: z.enum(TRANSACTIONS_VIEW_MODES).optional(),
+  desktopView: z.enum(TRANSACTIONS_VIEW_MODES).optional(),
   /** Filters added on top of the always-visible ones. Plain strings, like column ids. */
   extraFilters: z.array(z.string()).optional(),
   /** Shades non-editable cells on every row instead of only the hovered one. */
   alwaysShowLockedCells: z.boolean().optional(),
   /** User-resized column widths. An array, not a record: the PATCH deep merge replaces arrays, so dropped entries stay dropped. */
   columnWidths: z.array(ZodColumnWidthSchema).max(100).optional(),
-});
-
-const ZodInvestmentTransactionsTableSettingsSchema = z.object({
-  visibleColumns: z.array(z.string()).default([]),
-  columnOrder: z.array(z.string()).default([]),
-});
+};
+const ZodTransactionsTableSettingsSchema = ZodColumnLayoutSettingsSchema.extend(transactionsTablePreferences);
+const ZodTransactionsTablePatchSchema = ZodColumnLayoutPatchSchema.extend(transactionsTablePreferences);
 
 // List-view-only preferences for /records (the table view has its own schema).
 const ZodTransactionsListSettingsSchema = z.object({
@@ -229,7 +236,7 @@ const ZodUiSettingsSchema = z.object({
   transactionsTable: ZodTransactionsTableSettingsSchema.optional(),
   transactionsList: ZodTransactionsListSettingsSchema.optional(),
   transactionForm: ZodTransactionFormSettingsSchema.optional(),
-  investmentTransactionsTable: ZodInvestmentTransactionsTableSettingsSchema.optional(),
+  investmentTransactionsTable: ZodColumnLayoutSettingsSchema.optional(),
 });
 
 // A category mapping remembered from a finished import, keyed by a fingerprint of the source
@@ -351,6 +358,49 @@ const ZodUnrealizedLossAlertsSchema = z.object({
     .optional(),
 });
 
+/**
+ * Already-writable fields whose stored and PATCH validation is identical.
+ * Share these runtime limits/defaults, not the whole stored schema: PATCH still
+ * has its own allowlist, compound shapes and omission semantics.
+ */
+const commonStoredAndPatchFields = {
+  savedViews: {
+    savedPivotViews: z.array(ZodSavedPivotViewSchema).optional(),
+    savedTransactionViews: z.array(ZodSavedTransactionViewSchema).max(MAX_SAVED_TRANSACTION_VIEWS).optional(),
+  },
+  payee: {
+    // When true, Payee extraction falls back to the transaction description/note when the
+    // provider's merchant field is empty. Off by default because Monobank's `counterName` is
+    // empty for most card purchases, so it has to be an opt-in.
+    payeeExtractionUsesDescription: z.boolean().optional(),
+    // How many transactions must share a raw merchant name before a Payee is auto-created from it.
+    // Banks that embed reference numbers in the counterparty string would otherwise spawn one Payee
+    // per row at 1, so 2 is the default.
+    payeePromotionThreshold: z.number().int().min(1).max(3).optional(),
+  },
+  analyticsCategories: {
+    // Categories whose legs leave the cash-flow report entirely, so money moved into them counts as
+    // savings rather than spend. Descendants are expanded server-side. Plain z.uuid(), not
+    // recordId(): the branded RecordId output breaks the SettingsPatchSchemaIsInSync assertion below.
+    savingsCategoryIds: z.array(z.uuid()).optional(),
+    // Categories whose spend is a tax. Stored only: the frontend analytics decide how to present it.
+    taxCategoryIds: z.array(z.uuid()).optional(),
+    // Categories offered for income transactions; every other category is offered for expenses.
+    // Stored only: the frontend category picker applies it.
+    incomeCategoryIds: z.array(z.uuid()).optional(),
+  },
+  displayAndFire: {
+    currencyDisplay: z.enum(CURRENCY_DISPLAY_PREFERENCES).optional(),
+    accentTheme: z.enum(ACCENT_THEME_PREFERENCES).optional(),
+    colorTheme: z.enum(['light', 'dark', 'system']).optional(),
+    fire: ZodFireSettingsSchema.optional(),
+  },
+  periodAndAlerts: {
+    payday: ZodPaydaySchema.optional(),
+    unrealizedLossAlerts: ZodUnrealizedLossAlertsSchema.optional(),
+  },
+};
+
 export const ZodSettingsSchema = z.object({
   locale: z.enum(SUPPORTED_LOCALES).default(SUPPORTED_LOCALES.ENGLISH),
   ai: ZodAiSettingsSchema.optional(),
@@ -363,16 +413,8 @@ export const ZodSettingsSchema = z.object({
   ui: ZodUiSettingsSchema.optional(),
   import: ZodImportSettingsSchema.optional(),
   accounts: ZodAccountsSettingsSchema.optional(),
-  savedPivotViews: z.array(ZodSavedPivotViewSchema).optional(),
-  savedTransactionViews: z.array(ZodSavedTransactionViewSchema).max(MAX_SAVED_TRANSACTION_VIEWS).optional(),
-  // When true, Payee extraction falls back to the transaction description/note when the
-  // provider's merchant field is empty. Off by default because Monobank's `counterName` is
-  // empty for most card purchases, so it has to be an opt-in.
-  payeeExtractionUsesDescription: z.boolean().optional(),
-  // How many transactions must share a raw merchant name before a Payee is auto-created from it.
-  // Banks that embed reference numbers in the counterparty string would otherwise spawn one Payee
-  // per row at 1, so 2 is the default.
-  payeePromotionThreshold: z.number().int().min(1).max(3).optional(),
+  ...commonStoredAndPatchFields.savedViews,
+  ...commonStoredAndPatchFields.payee,
   // Header "Support" (donation) button. Visible when unset; users opt out in Appearance settings.
   showSupportButton: z.boolean().optional(),
   // When true, the sidebar Accounts panel hides accounts whose display balance is
@@ -390,26 +432,14 @@ export const ZodSettingsSchema = z.object({
   // UTC hours at which the bank-sync cron syncs this user; 06:00 and 18:00 when unset.
   // The same hour twice means one sync a day.
   bankSyncHoursUtc: z.array(z.number().int().min(0).max(23)).length(2).optional(),
-  // Categories whose legs leave the cash-flow report entirely, so money moved into them counts as
-  // savings rather than spend. Descendants are expanded server-side. Plain z.uuid(), not
-  // recordId(): the branded RecordId output breaks the SettingsPatchSchemaIsInSync assertion below.
-  savingsCategoryIds: z.array(z.uuid()).optional(),
-  // Categories whose spend is a tax. Stored only: the frontend analytics decide how to present it.
-  taxCategoryIds: z.array(z.uuid()).optional(),
-  // Categories offered for income transactions; every other category is offered for expenses.
-  // Stored only: the frontend category picker applies it.
-  incomeCategoryIds: z.array(z.uuid()).optional(),
+  ...commonStoredAndPatchFields.analyticsCategories,
   // Custom category order: parent id (or `CATEGORY_ORDER_ROOT_KEY`) → child ids in display order.
   // Stored only: the frontend sorts by it, falling back to alphabetical for unlisted categories.
   categoryOrder: z.record(ZodCategoryOrderKeySchema, z.array(z.uuid())).optional(),
-  currencyDisplay: z.enum(CURRENCY_DISPLAY_PREFERENCES).optional(),
-  accentTheme: z.enum(ACCENT_THEME_PREFERENCES).optional(),
-  colorTheme: z.enum(['light', 'dark', 'system']).optional(),
-  fire: ZodFireSettingsSchema.optional(),
+  ...commonStoredAndPatchFields.displayAndFire,
   // Server-owned, oldest first: written by the PATCH that changes `fire`.
   fireHistory: z.array(ZodFireSettingsSnapshotSchema).max(FIRE_HISTORY_MAX_ENTRIES).optional(),
-  payday: ZodPaydaySchema.optional(),
-  unrealizedLossAlerts: ZodUnrealizedLossAlertsSchema.optional(),
+  ...commonStoredAndPatchFields.periodAndAlerts,
 });
 
 export type SettingsSchema = z.infer<typeof ZodSettingsSchema>;
@@ -457,30 +487,10 @@ export const ZodSettingsPatchSchema = z.object({
   sidebarNav: ZodSidebarNavSchema.optional(),
   ui: z
     .object({
-      transactionsTable: z
-        .object({
-          visibleColumns: z.array(z.string()).optional(),
-          columnOrder: z.array(z.string()).optional(),
-          mobileView: z.enum(['list', 'table']).optional(),
-          desktopView: z.enum(['list', 'table']).optional(),
-          extraFilters: z.array(z.string()).optional(),
-          alwaysShowLockedCells: z.boolean().optional(),
-          columnWidths: z.array(ZodColumnWidthSchema).max(100).optional(),
-        })
-        .optional(),
-      transactionsList: z
-        .object({
-          hideUpcoming: z.boolean().optional(),
-          timeGrouping: z.enum(TRANSACTION_TIME_GROUPINGS).optional(),
-        })
-        .optional(),
+      transactionsTable: ZodTransactionsTablePatchSchema.optional(),
+      transactionsList: ZodTransactionsListSettingsSchema.optional(),
       transactionForm: ZodTransactionFormSettingsSchema.optional(),
-      investmentTransactionsTable: z
-        .object({
-          visibleColumns: z.array(z.string()).optional(),
-          columnOrder: z.array(z.string()).optional(),
-        })
-        .optional(),
+      investmentTransactionsTable: ZodColumnLayoutPatchSchema.optional(),
     })
     .optional(),
   import: z
@@ -491,27 +501,18 @@ export const ZodSettingsPatchSchema = z.object({
     })
     .optional(),
   accounts: ZodAccountsSettingsSchema.optional(),
-  // Same element schema as `ZodSettingsSchema`, defaults and all, so the two can't drift.
-  savedPivotViews: z.array(ZodSavedPivotViewSchema).optional(),
-  savedTransactionViews: z.array(ZodSavedTransactionViewSchema).max(MAX_SAVED_TRANSACTION_VIEWS).optional(),
-  payeeExtractionUsesDescription: z.boolean().optional(),
-  payeePromotionThreshold: z.number().int().min(1).max(3).optional(),
+  ...commonStoredAndPatchFields.savedViews,
+  ...commonStoredAndPatchFields.payee,
   showSupportButton: z.boolean().optional(),
   hideZeroBalances: z.boolean().optional(),
   hideSmartTrackingTip: z.boolean().optional(),
   matchTransfersWithManualAccounts: z.boolean().optional(),
   importPendingBankTransactions: z.boolean().optional(),
   bankSyncHoursUtc: z.array(z.number().int().min(0).max(23)).length(2).optional(),
-  savingsCategoryIds: z.array(z.uuid()).optional(),
-  taxCategoryIds: z.array(z.uuid()).optional(),
-  incomeCategoryIds: z.array(z.uuid()).optional(),
+  ...commonStoredAndPatchFields.analyticsCategories,
   categoryOrder: z.record(ZodCategoryOrderKeySchema, z.array(z.uuid()).optional()).optional(),
-  currencyDisplay: z.enum(CURRENCY_DISPLAY_PREFERENCES).optional(),
-  accentTheme: z.enum(ACCENT_THEME_PREFERENCES).optional(),
-  colorTheme: z.enum(['light', 'dark', 'system']).optional(),
-  fire: ZodFireSettingsSchema.optional(),
-  payday: ZodPaydaySchema.optional(),
-  unrealizedLossAlerts: ZodUnrealizedLossAlertsSchema.optional(),
+  ...commonStoredAndPatchFields.displayAndFire,
+  ...commonStoredAndPatchFields.periodAndAlerts,
 });
 
 export type SettingsPatchSchema = z.infer<typeof ZodSettingsPatchSchema>;

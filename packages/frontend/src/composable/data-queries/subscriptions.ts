@@ -1,5 +1,5 @@
 import { type SubscriptionListItem, loadSubscriptions, resetSubscriptionLogo } from '@/api/subscriptions';
-import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
+import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { type MaybeRefOrGetter, computed, toValue } from 'vue';
 
@@ -46,13 +46,23 @@ export const useSubscriptionsList = ({
   return { ...query, list };
 };
 
-/** Invalidates every query that renders subscription data (details, list, summary, dashboard widget). */
-export const useInvalidateSubscriptionQueries = () => {
+type SubscriptionRefreshScope = 'subscriptions' | 'subscriptions-and-transactions' | 'lists-and-summary';
+
+/**
+ * Refresh affected reads in the existing order without awaiting refetches.
+ * Detail delete skips the detail key because the caller is leaving the deleted resource.
+ */
+export const useInvalidateSubscriptionQueries = (scope: SubscriptionRefreshScope = 'subscriptions') => {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionDetails });
+    if (scope !== 'lists-and-summary') {
+      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionDetails });
+    }
     queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsList });
     queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsSummary });
+    if (scope === 'subscriptions-and-transactions') {
+      queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
+    }
   };
 };
 
@@ -62,13 +72,9 @@ export const useInvalidateSubscriptionQueries = () => {
  * logo fields would instead stamp the row as manual and pin the logo off forever.
  */
 export const useResetSubscriptionLogo = () => {
-  const queryClient = useQueryClient();
+  const invalidateSubscriptions = useInvalidateSubscriptionQueries();
   return useMutation({
     mutationFn: ({ id }: { id: string }) => resetSubscriptionLogo({ id }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionDetails });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsList });
-      queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsSummary });
-    },
+    onSuccess: invalidateSubscriptions,
   });
 };

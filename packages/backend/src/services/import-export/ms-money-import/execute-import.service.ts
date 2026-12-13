@@ -23,6 +23,7 @@ import { createPayeesIfNeeded } from '@services/import-export/core/resolve/creat
 import { createNamedTagsIfNeeded } from '@services/import-export/core/resolve/create-tags-if-needed';
 import { excludeSkippedAccounts } from '@services/import-export/core/resolve/exclude-skipped-accounts';
 import { signedRowContribution } from '@services/import-export/core/signed-row-contribution';
+import { writeAndTallyImportTransfer } from '@services/import-export/core/write-and-tally-import-transfer';
 import { createTransaction } from '@services/transactions';
 import { selectAccountsWithPlannedRows } from '@services/transactions/planned-matching';
 import { v4 as uuidv4 } from 'uuid';
@@ -429,70 +430,16 @@ async function executeMsMoneyImportImpl({
     await tick();
   }
 
-  // Phase 6: transfers. Money links both legs explicitly and records the exact
-  // amount on each side, so a cross-currency transfer carries a distinct source
-  // amount and destination amount (e.g. 100 USD leaving, 92 EUR arriving). Both
-  // values are passed straight through: `createTransaction` with
-  // `common_transfer` writes the source (expense) and destination (income) legs
-  // and links them via `transferId`.
+  // Phase 6: normalized pairs. Each source provides both account-currency amounts.
   for (const xfer of transfersToWrite) {
     try {
-      const sourceAccountId = accountIdByName.get(xfer.sourceAccountName);
-      const destinationAccountId = accountIdByName.get(xfer.destinationAccountName);
-      if (!sourceAccountId || !destinationAccountId) {
-        throw new ValidationError({
-          message: `Transfer references unknown account ("${xfer.sourceAccountName}" or "${xfer.destinationAccountName}").`,
-        });
-      }
-
-      // Money records one payee for the pair, so it lands on the source leg.
-      const payeeId = xfer.payeeName ? payeeNameToId.get(xfer.payeeName) : undefined;
-
-      const [, destinationLeg] = await createTransaction({
+      await writeAndTallyImportTransfer({
         userId,
-        accountId: sourceAccountId,
-        amount: Money.fromDecimal(xfer.sourceAmount),
-        commissionRate: Money.zero(),
-        note: xfer.note,
-        time: new Date(xfer.date),
-        transactionType: TRANSACTION_TYPES.expense,
-        accountType: ACCOUNT_TYPES.system,
-        transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
-        destinationAccountId,
-        destinationAmount: Money.fromDecimal(xfer.destinationAmount),
-        payeeId,
-        rawMerchantName: xfer.payeeName || null,
-        externalData: { importDetails },
-      });
-
-      // `createTransaction` types the destination leg optional for non-transfer
-      // calls; a `common_transfer` always writes and returns both legs. A missing
-      // destination leg means the destination account's balance moved without a
-      // matching tally entry — surface it instead of silently desyncing.
-      if (!destinationLeg) {
-        throw new ValidationError({
-          message: `Transfer destination leg missing for "${xfer.sourceAccountName}" → "${xfer.destinationAccountName}"; account balances may be incorrect.`,
-        });
-      }
-
-      // Each transfer leg lands on its own account, so each is recorded against
-      // that account's own boundary: source loses `sourceAmount` (expense),
-      // destination gains `destinationAmount` (income).
-      reconciler.recordRow({
-        accountId: sourceAccountId,
-        rowIso: xfer.date,
-        ...signedRowContribution({
-          isIncome: false,
-          amount: Money.fromDecimal(xfer.sourceAmount),
-        }),
-      });
-      reconciler.recordRow({
-        accountId: destinationAccountId,
-        rowIso: xfer.date,
-        ...signedRowContribution({
-          isIncome: true,
-          amount: Money.fromDecimal(xfer.destinationAmount),
-        }),
+        transfer: xfer,
+        accountIdByName,
+        importDetails,
+        reconciler,
+        sourcePayeeIds: payeeNameToId,
       });
 
       summary.transfersImported += 1;

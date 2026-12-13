@@ -1,7 +1,6 @@
 import {
   type BudgetBakersWalletAccountMapping,
   type BudgetBakersWalletImportProgress,
-  type BudgetBakersWalletImportSummary,
   type CategoryMappingConfig,
   SSE_EVENT_TYPES,
 } from '@bt/shared/types';
@@ -27,11 +26,7 @@ const {
   worker: budgetBakersWalletImportWorker,
   enqueue,
   getImportProgress,
-} = createImportJobQueue<
-  BudgetBakersWalletImportJobData,
-  BudgetBakersWalletImportSummary,
-  BudgetBakersWalletImportProgress
->({
+} = createImportJobQueue<BudgetBakersWalletImportJobData, typeof SSE_EVENT_TYPES.BUDGET_BAKERS_WALLET_IMPORT_PROGRESS>({
   baseName: 'budget-bakers-wallet-import',
   sseEventType: SSE_EVENT_TYPES.BUDGET_BAKERS_WALLET_IMPORT_PROGRESS,
   logLabel: 'Budget Bakers Wallet Import',

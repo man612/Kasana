@@ -1,6 +1,6 @@
 import { api } from '@/api/_api';
 import type { SupportedLocale } from '@bt/shared/i18n/locales';
-import type { TransactionTimeGrouping } from '@bt/shared/types';
+import type { TransactionsView, TransactionTimeGrouping } from '@bt/shared/types';
 import type {
   CategoryMappingPreset,
   CategoryOrder,
@@ -30,7 +30,7 @@ export interface SidebarNavConfig {
   venture?: boolean;
 }
 
-export type TransactionsView = 'list' | 'table';
+export type { TransactionsView } from '@bt/shared/types';
 
 interface TransactionsTableSettings {
   /** Ordered list of column ids the user wants visible. */

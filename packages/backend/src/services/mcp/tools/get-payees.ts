@@ -1,4 +1,4 @@
-import { centsToApiDecimal } from '@common/types/money';
+import { serializePayeeStats } from '@root/serializers/payee-stats.serializer';
 import { listPayees } from '@services/payees';
 import { z } from 'zod';
 
@@ -15,15 +15,18 @@ export const getPayeesTool = defineTool({
   },
   run: async ({ userId, args }) => {
     const rows = await listPayees({ userId, q: args.q });
-    return rows.map(({ payee, stats }) => ({
-      id: payee.id,
-      name: payee.name,
-      defaultCategoryId: payee.defaultCategoryId,
-      transactionCount: stats?.transactionCount ?? 0,
-      netFlowRef: stats ? centsToApiDecimal(stats.netFlowRefCents) : 0,
-      firstSeenAt: stats?.firstSeenAt ?? null,
-      lastSeenAt: stats?.lastSeenAt ?? null,
-      topCategoryId: stats?.topCategoryId ?? null,
-    }));
+    return rows.map(({ payee, stats }) => {
+      const publicStats = stats ? serializePayeeStats(stats) : null;
+      return {
+        id: payee.id,
+        name: payee.name,
+        defaultCategoryId: payee.defaultCategoryId,
+        transactionCount: publicStats?.transactionCount ?? 0,
+        netFlowRef: publicStats ? publicStats.netFlowRef : 0,
+        firstSeenAt: publicStats?.firstSeenAt ?? null,
+        lastSeenAt: publicStats?.lastSeenAt ?? null,
+        topCategoryId: publicStats?.topCategoryId ?? null,
+      };
+    });
   },
 });

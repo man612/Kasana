@@ -1,22 +1,19 @@
-import type { BudgetPlanPeriodView } from '@bt/shared/types';
 import { computed, type MaybeRefOrGetter, toValue } from 'vue';
 
-import { groupLines, sumLineTotals } from '../helpers';
+import { sumLineTotals } from '../helpers';
+import type { GroupedBudgetRows } from './use-budget-period-rows';
 import { useCollapsedGroups } from './use-collapsed-groups';
 
 /** Shared group presentation and collapse controls for table rows and mobile cards. */
 export const useBudgetGridSections = ({
-  view,
+  groupedRows,
   planId,
 }: {
-  view: MaybeRefOrGetter<BudgetPlanPeriodView>;
+  groupedRows: MaybeRefOrGetter<GroupedBudgetRows>;
   planId: MaybeRefOrGetter<string>;
 }) => {
   const sections = computed(() => {
-    const { ungrouped, groups } = groupLines({
-      lines: toValue(view).lines,
-      groups: toValue(view).groups,
-    });
+    const { ungrouped, groups } = toValue(groupedRows);
     return {
       ungrouped,
       groups: groups.map((section) => ({
@@ -29,12 +26,13 @@ export const useBudgetGridSections = ({
   const { collapsedIds, setCollapsed, toggleGroup } = useCollapsedGroups({
     planId,
   });
+  const groupIds = computed(() => toValue(groupedRows).groups.map(({ group }) => group.id));
   const areAllCollapsed = computed(
-    () => toValue(view).groups.length > 0 && toValue(view).groups.every((group) => collapsedIds.value.has(group.id)),
+    () => groupIds.value.length > 0 && groupIds.value.every((id) => collapsedIds.value.has(id)),
   );
   const toggleAllGroups = () =>
     setCollapsed({
-      groupIds: toValue(view).groups.map((group) => group.id),
+      groupIds: groupIds.value,
       collapsed: !areAllCollapsed.value,
     });
 

@@ -155,6 +155,75 @@ test.describe('Lajur. transaction sheet and calendar on mobile', () => {
     await expect(dateTrigger).toContainText('17:45:00');
   });
 
+  test('falls back to native text entry after a rejected time picker and preserves only the confirmed draft', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      // Emulate one embedded-browser failure, not a physical Safari/OS keyboard.
+      HTMLInputElement.prototype.showPicker = function () {
+        const html = document.documentElement;
+        html.dataset.testShowPickerAttempts = String(Number(html.dataset.testShowPickerAttempts ?? 0) + 1);
+        throw new DOMException('Synthetic browser time picker rejection', 'NotAllowedError');
+      };
+    });
+    await page.clock.install({ time: new Date('2026-11-23T05:11:00.000Z') });
+    await page.goto('/dashboard');
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await page.locator('.shadow-header').getByRole('button', { name: 'Tambah', exact: true }).first().tap();
+    const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('transaction-type-switcher') });
+    const dateTrigger = sheet.getByTestId('date-field-calendar-trigger');
+    const dialog = page.getByTestId('transaction-date-dialog');
+    const save = dialog.getByTestId('date-dialog-save');
+    const time = dialog.getByTestId('date-dialog-time-input');
+
+    await dateTrigger.tap();
+    await expect(dialog).toBeVisible();
+    await dialog.locator('.vc-day.id-2026-11-22.in-month .vc-day-content').tap();
+    await expect(time).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(dialog.locator('input[type="time"]')).toHaveAttribute('tabindex', '-1');
+    await time.tap();
+
+    const attempts = page.locator('html');
+    await expect(attempts).toHaveAttribute('data-test-show-picker-attempts', '1');
+    await expect(dialog.locator('input[type="time"]')).toHaveCount(0);
+    await expect(time).toBeFocused();
+    await expect(time).toHaveAttribute('type', 'text');
+    await expect(time).toHaveAttribute('inputmode', 'numeric');
+    await time.fill('');
+    await time.pressSequentially('2590');
+    await expect(time).toHaveValue('25:90');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(save).toBeDisabled();
+    await time.fill('');
+    await time.pressSequentially('1745');
+    await expect(time).toHaveValue('17:45');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(save).toBeEnabled();
+    await save.tap();
+
+    const confirmed = wibLabel(Date.parse('2026-11-22T10:45:00.000Z'));
+    await expect(dialog).toBeHidden();
+    await expect(dateTrigger).toBeFocused();
+    await expect(dateTrigger).toHaveText(confirmed);
+
+    await dateTrigger.tap();
+    await expect(time).toHaveValue('17:45');
+    await expect(save).toBeDisabled();
+    await time.fill('');
+    await time.pressSequentially('0115');
+    await expect(time).toHaveValue('01:15');
+    await expect(save).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Batal', exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(dateTrigger).toBeFocused();
+    await expect(dateTrigger).toHaveText(confirmed);
+
+    await dateTrigger.tap();
+    await expect(time).toHaveValue('17:45');
+    await expect(save).toBeDisabled();
+    await expect(attempts).toHaveAttribute('data-test-show-picker-attempts', '1');
+  });
+
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`returns keyboard focus after cancelling and confirming discard at 320px (${reducedMotion})`, async ({
       page,

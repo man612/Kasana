@@ -10,6 +10,7 @@ import { deleteTrashed } from '@services/transactions/trash/delete-trashed';
 import { Op } from 'sequelize';
 
 import { findSubscriptionOrThrow } from './helpers';
+import { CONSUMED_PERIOD_STATUSES, OPEN_PERIOD_STATUSES, isOpenPeriodStatus } from './period-status';
 
 interface RevertPeriodParams {
   userId: number;
@@ -39,10 +40,7 @@ export const revertPeriod = withTransaction(
       message: 'Subscription period not found.',
     });
 
-    if (
-      period.status === SUBSCRIPTION_PERIOD_STATUSES.upcoming ||
-      period.status === SUBSCRIPTION_PERIOD_STATUSES.overdue
-    ) {
+    if (isOpenPeriodStatus({ status: period.status })) {
       throw new ConflictError({ message: 'This period is already active.' });
     }
 
@@ -64,7 +62,7 @@ export const revertPeriod = withTransaction(
     const laterConsumedPeriod = await SubscriptionPeriods.findOne({
       where: {
         subscriptionId,
-        status: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped],
+        status: CONSUMED_PERIOD_STATUSES,
         dueDate: { [Op.gt]: period.dueDate },
       },
     });
@@ -73,7 +71,7 @@ export const revertPeriod = withTransaction(
       const newerOpenPeriod = await SubscriptionPeriods.findOne({
         where: {
           subscriptionId,
-          status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue] },
+          status: { [Op.in]: OPEN_PERIOD_STATUSES },
         },
         order: [['dueDate', 'DESC']],
       });

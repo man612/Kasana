@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import { useDateLocale } from '@/composable/use-date-locale';
 import HintIcon from '@/components/common/hint-icon.vue';
-import { ChartTooltipHeader, ChartTooltipRow } from '@/components/common/charts/chart-tooltip';
 import FitAmount from '@/components/common/fit-amount.vue';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import { buttonVariants } from '@/components/lib/ui/button';
@@ -21,6 +20,7 @@ import LoadingState from '../components/loading-state.vue';
 import WidgetWrapper from '../components/widget-wrapper.vue';
 import { type NetWorthComponentKey, excludedComponents } from './helpers';
 import NetWorthSettingsPopover from './net-worth-settings-popover.vue';
+import NetWorthWidgetTrend from './net-worth-widget-trend.vue';
 import { useNetWorthConfig } from './use-net-worth-config';
 import { useNetWorthData } from './use-net-worth-data';
 
@@ -36,7 +36,6 @@ const COMPONENT_LABEL_KEYS: Record<NetWorthComponentKey, string> = {
   loans: 'dashboard.widgets.netWorth.components.loans',
 };
 
-const MIN_TREND_BAR_HEIGHT_PERCENT = 4;
 const NO_VALUE_LABEL = '—';
 
 const { t } = useI18n();
@@ -91,34 +90,6 @@ const formattedGrowth = computed(() => {
   const percent = growthPercent.value;
   if (percent === null) return NO_VALUE_LABEL;
   return `${percent > 0 ? '+' : ''}${percent.toFixed(1)}%`;
-});
-
-const trendBars = computed(() => {
-  const maxAbs = Math.max(...trendWindows.value.map((bar) => (bar.hasData ? Math.abs(bar.delta) : 0)), 1);
-
-  return trendWindows.value.map((bar) => {
-    if (!bar.hasData) {
-      return {
-        label: bar.label,
-        shortLabel: bar.shortLabel,
-        hasData: false,
-        isPositive: false,
-        heightPercent: MIN_TREND_BAR_HEIGHT_PERCENT,
-        formattedDelta: '',
-        formattedNetWorth: '',
-      };
-    }
-
-    return {
-      label: bar.label,
-      shortLabel: bar.shortLabel,
-      hasData: true,
-      isPositive: bar.delta >= 0,
-      heightPercent: Math.max((Math.abs(bar.delta) / maxAbs) * 100, MIN_TREND_BAR_HEIGHT_PERCENT),
-      formattedDelta: `${bar.delta > 0 ? '+' : ''}${formatBaseCurrency(bar.delta)}`,
-      formattedNetWorth: formatBaseCurrency(bar.endNetWorth),
-    };
-  });
 });
 </script>
 
@@ -258,49 +229,7 @@ const trendBars = computed(() => {
           </div>
         </div>
 
-        <div class="mt-auto flex flex-col gap-1.5">
-          <div class="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">
-            {{ $t('dashboard.widgets.netWorth.previousPeriodsTrend') }}
-          </div>
-          <div class="flex h-25 items-end gap-2.5">
-            <ResponsiveTooltip v-for="(bar, index) in trendBars" :key="index" variant="chart" :delay-duration="100">
-              <div class="flex flex-1 flex-col items-center gap-1">
-                <div class="flex h-22 w-full max-w-10 items-end justify-center">
-                  <div
-                    class="min-h-1 w-full rounded-xs transition-all duration-500"
-                    :class="{
-                      'bg-muted': !bar.hasData,
-                      'bg-app-income-color/90': bar.hasData && bar.isPositive,
-                      'bg-app-expense-color/90': bar.hasData && !bar.isPositive,
-                    }"
-                    :style="{ height: `${bar.heightPercent}%` }"
-                  />
-                </div>
-                <span class="text-muted-foreground text-[9px] leading-none">{{ bar.shortLabel }}</span>
-              </div>
-              <template #content>
-                <ChartTooltipHeader>{{ bar.label }}</ChartTooltipHeader>
-
-                <div v-if="!bar.hasData" class="text-card-tooltip-muted">
-                  {{ $t('dashboard.widgets.netWorth.trendTooltip.noData') }}
-                </div>
-
-                <template v-else>
-                  <ChartTooltipRow
-                    :label="$t('dashboard.widgets.netWorth.trendTooltip.change')"
-                    :value="bar.formattedDelta"
-                    :value-class="bar.isPositive ? 'text-app-income-color' : 'text-app-expense-color'"
-                  />
-                  <ChartTooltipRow
-                    total
-                    :label="$t('dashboard.widgets.netWorth.trendTooltip.netWorth')"
-                    :value="bar.formattedNetWorth"
-                  />
-                </template>
-              </template>
-            </ResponsiveTooltip>
-          </div>
-        </div>
+        <NetWorthWidgetTrend :windows="trendWindows" :format-base-currency="formatBaseCurrency" />
       </div>
     </template>
   </WidgetWrapper>

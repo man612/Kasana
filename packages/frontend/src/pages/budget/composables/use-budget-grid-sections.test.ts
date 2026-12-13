@@ -1,9 +1,23 @@
 import type { BudgetPlanPeriodView, BudgetPlanPeriodViewLine, RecordId } from '@bt/shared/types';
-import { effectScope, nextTick, ref } from 'vue';
+import { effectScope, type MaybeRefOrGetter, nextTick, ref } from 'vue';
 
 import { useBudgetGridSections } from './use-budget-grid-sections';
+import { useBudgetPeriodRows } from './use-budget-period-rows';
 
-const line = (lineId: string, groupId: string | null, assigned: number, activity: number): BudgetPlanPeriodViewLine => ({
+const useSectionsForView = ({
+  view,
+  planId,
+}: {
+  view: MaybeRefOrGetter<BudgetPlanPeriodView>;
+  planId: MaybeRefOrGetter<string>;
+}) => useBudgetGridSections({ groupedRows: useBudgetPeriodRows({ view }).groupedRows, planId });
+
+const line = (
+  lineId: string,
+  groupId: string | null,
+  assigned: number,
+  activity: number,
+): BudgetPlanPeriodViewLine => ({
   lineId,
   name: lineId,
   sortOrder: 0,
@@ -47,7 +61,7 @@ afterEach(() => scope.stop());
 
 describe('budget grid section ownership', () => {
   it('preserves row order, unknown group fallback, empty groups and base-currency totals', () => {
-    const state = scope.run(() => useBudgetGridSections({ view: makeView(), planId: 'sections' }))!;
+    const state = scope.run(() => useSectionsForView({ view: makeView(), planId: 'sections' }))!;
     expect(state.sections.value.ungrouped.map((row) => row.lineId)).toEqual(['misc', 'orphan']);
     expect(state.sections.value.groups.map(({ group, lines }) => [group.id, lines.map((row) => row.lineId)])).toEqual([
       ['bills', ['rent', 'power']],
@@ -61,7 +75,7 @@ describe('budget grid section ownership', () => {
 
   it('recomputes on view replacement without rewriting assignment or goal values', () => {
     const view = ref(makeView());
-    const state = scope.run(() => useBudgetGridSections({ view, planId: 'reactive' }))!;
+    const state = scope.run(() => useSectionsForView({ view, planId: 'reactive' }))!;
     const newLine = line('new', 'bills', 20000, -30000);
     view.value = { ...makeView(), lines: [newLine] };
     expect(state.sections.value.groups[0]!.totals.available).toBe(-10000);
@@ -72,7 +86,7 @@ describe('budget grid section ownership', () => {
 
   it('shares collapse-all and single-group controls and scopes storage to the current plan', async () => {
     const planId = ref('first');
-    const state = scope.run(() => useBudgetGridSections({ view: makeView(), planId }))!;
+    const state = scope.run(() => useSectionsForView({ view: makeView(), planId }))!;
     expect(state.areAllCollapsed.value).toBe(false);
     state.toggleGroup({ groupId: 'bills' });
     expect(state.areAllCollapsed.value).toBe(false);
@@ -92,9 +106,7 @@ describe('budget grid section ownership', () => {
   });
 
   it('does not report every group collapsed when there are no groups', () => {
-    const state = scope.run(() =>
-      useBudgetGridSections({ view: { ...makeView(), groups: [] }, planId: 'none' }),
-    )!;
+    const state = scope.run(() => useSectionsForView({ view: { ...makeView(), groups: [] }, planId: 'none' }))!;
     expect(state.areAllCollapsed.value).toBe(false);
     state.toggleAllGroups();
     expect(state.collapsedIds.value.size).toBe(0);

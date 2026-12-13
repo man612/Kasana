@@ -1,6 +1,6 @@
-import { SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
+import { SUBSCRIPTION_PERIOD_STATUSES, type SubscriptionPeriodStatus } from '@bt/shared/types';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { NotFoundError } from '@js/errors';
+import { ConflictError, NotFoundError } from '@js/errors';
 
 // ── Mocks (hoisted before importing the module under test) ──────────────────
 
@@ -37,6 +37,7 @@ import { isBankLinkedAccount } from '@models/accounts.model';
 import SubscriptionPeriods from '@models/subscription-periods.model';
 import Transactions from '@models/transactions.model';
 import { deleteTransaction } from '@services/transactions/delete-transaction';
+import { Op } from 'sequelize';
 
 import { findSubscriptionOrThrow } from './helpers';
 import { revertPeriod } from './revert-period';
@@ -53,11 +54,15 @@ const bankLinked = jest.mocked(isBankLinkedAccount);
 const removeTransaction = jest.mocked(deleteTransaction);
 const findSubscription = jest.mocked(findSubscriptionOrThrow);
 
-const makePeriod = ({ transactionAutoCreated = true, transactionId = TX_ID as string | null } = {}) => {
+const makePeriod = ({
+  status = SUBSCRIPTION_PERIOD_STATUSES.paid,
+  transactionAutoCreated = true,
+  transactionId = TX_ID,
+}: { status?: SubscriptionPeriodStatus; transactionAutoCreated?: boolean; transactionId?: string | null } = {}) => {
   const period = {
     id: PERIOD_ID,
     dueDate: '2026-09-01',
-    status: SUBSCRIPTION_PERIOD_STATUSES.paid,
+    status,
     transactionId,
     transactionAutoCreated,
     update: jest.fn(async (_fields: Partial<{ transactionId: string | null }>) => period),
@@ -89,6 +94,42 @@ describe('revertPeriod', () => {
     expect(findPeriod.mock.calls[0]![0]).toMatchObject({
       where: { id: PERIOD_ID, subscriptionId: SUBSCRIPTION_ID },
       lock: true,
+    });
+  });
+
+  it.each([SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue])(
+    'rejects an already-open %s period without examining siblings or deleting a payment',
+    async (status) => {
+      givenPeriod({ period: makePeriod({ status }) });
+
+      await expect(
+        revertPeriod({ userId: USER_ID, subscriptionId: SUBSCRIPTION_ID, periodId: PERIOD_ID }),
+      ).rejects.toEqual(new ConflictError({ message: 'This period is already active.' }));
+      expect(findPeriod).toHaveBeenCalledTimes(1);
+      expect(findTx).not.toHaveBeenCalled();
+      expect(removeTransaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('checks for later consumed history before looking for the newest open successor', async () => {
+    const period = makePeriod({ transactionAutoCreated: false });
+    givenPeriod({ period });
+
+    await revertPeriod({ userId: USER_ID, subscriptionId: SUBSCRIPTION_ID, periodId: PERIOD_ID });
+
+    expect(findPeriod).toHaveBeenNthCalledWith(2, {
+      where: {
+        subscriptionId: SUBSCRIPTION_ID,
+        status: ['paid', 'skipped'],
+        dueDate: { [Op.gt]: period.dueDate },
+      },
+    });
+    expect(findPeriod).toHaveBeenNthCalledWith(3, {
+      where: {
+        subscriptionId: SUBSCRIPTION_ID,
+        status: { [Op.in]: ['upcoming', 'overdue'] },
+      },
+      order: [['dueDate', 'DESC']],
     });
   });
 

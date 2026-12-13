@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils';
 import { computed } from 'vue';
 
 import type { RowBarMode } from '../composables/use-grid-display-options';
-import { type LineAmounts, type goalStatusDisplay, lineBarsOf } from '../helpers';
+import { type LineAmounts, lineBarsOf } from '../helpers';
+import { type goalStatusDisplay } from '../helpers/goal-presentation';
 
 const props = defineProps<{
   line: LineAmounts;

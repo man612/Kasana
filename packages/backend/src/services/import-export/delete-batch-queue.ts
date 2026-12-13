@@ -1,9 +1,4 @@
-import {
-  API_ERROR_CODES,
-  type ImportBatchDeleteActiveStatus,
-  type ImportBatchDeleteProgress,
-  SSE_EVENT_TYPES,
-} from '@bt/shared/types';
+import { API_ERROR_CODES, type ImportBatchDeleteActiveStatus, SSE_EVENT_TYPES } from '@bt/shared/types';
 import { t } from '@i18n/index';
 import { LockedError } from '@js/errors';
 import { logger } from '@js/utils/logger';
@@ -42,7 +37,7 @@ const {
   worker: importBatchDeleteWorker,
   enqueue,
   getImportProgress,
-} = createImportJobQueue<ImportBatchDeleteJobData, { deletedCount: number }, ImportBatchDeleteProgress>({
+} = createImportJobQueue<ImportBatchDeleteJobData, typeof SSE_EVENT_TYPES.IMPORT_BATCH_DELETE_PROGRESS>({
   baseName: 'import-batch-delete',
   sseEventType: SSE_EVENT_TYPES.IMPORT_BATCH_DELETE_PROGRESS,
   logLabel: 'Import Batch Delete',

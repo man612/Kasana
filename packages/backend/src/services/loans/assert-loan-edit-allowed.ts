@@ -57,7 +57,7 @@ export const assertLoanEditAllowed = async ({
 
   // Loan invariants for edits that can move a loan's balance — keyed off the
   // destination account's *category*, not the nature label (mirrors
-  // createOppositeTransaction).
+  // the guard when pairing a new opposite leg).
   const effectiveNature = newData.transferNature ?? prevData.transferNature;
   if (
     isTwoLegTransfer(prevData.transferNature) &&

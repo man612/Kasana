@@ -7,6 +7,8 @@ import { computed, type Ref } from 'vue';
 import type { UI_FORM_STRUCT } from '../types';
 import { canSuggestOriginalAmount, resolveSuggestedOriginalAmount } from '../utils/suggest-original-amount';
 
+const ratePairKeyPrefix = VUE_QUERY_CACHE_KEYS.exchangeRatePair;
+
 export function useOriginalAmountSuggestion({
   form,
   isFormFieldsDisabled,
@@ -31,20 +33,23 @@ export function useOriginalAmountSuggestion({
   // Uses the pair endpoint, not `useExchangeRates().convert`: convert only knows the
   // user's linked currencies, and the original currency can be any ISO code.
   const suggestionRateQuery = useQuery({
-    queryKey: computed(() => [
-      ...VUE_QUERY_CACHE_KEYS.exchangeRatePair,
-      form.value.account?.currencyCode,
-      form.value.originalCurrency?.code,
-      suggestionRateDateStr.value,
-    ]),
-    // `enabled` guarantees both currency codes are set
-    queryFn: () =>
-      getExchangeRatePair({
-        from: form.value.account!.currencyCode,
-        to: form.value.originalCurrency!.code,
-        date: suggestionRateDateStr.value,
-        silent: true,
-      }),
+    queryKey: computed(
+      () =>
+        [
+          ...ratePairKeyPrefix,
+          form.value.account?.currencyCode,
+          form.value.originalCurrency?.code,
+          suggestionRateDateStr.value,
+        ] as const,
+    ),
+    queryFn: ({ queryKey }) => {
+      // The key identifies this request even if the form has moved on.
+      const [from, to, date] = queryKey.slice(ratePairKeyPrefix.length);
+      if (from == null || to == null || date == null) {
+        throw new Error('Original amount suggestion requires a currency pair and date');
+      }
+      return getExchangeRatePair({ from, to, date, silent: true });
+    },
     enabled: isOriginalAmountSuggestVisible,
     // Historical rates for a fixed date never change
     staleTime: Infinity,

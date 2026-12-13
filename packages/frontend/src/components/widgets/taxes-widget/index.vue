@@ -10,7 +10,6 @@ import { Button, buttonVariants } from '@/components/lib/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
-import { AVERAGE_LINE_COLOR } from '@/composable/charts/render-average-line';
 import { ApiErrorResponseError } from '@/js/errors';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { useFormatCurrency } from '@/composable/formatters';
@@ -20,7 +19,7 @@ import { useCategoriesStore } from '@/stores/categories/categories';
 import { useRootStore } from '@/stores/root';
 import { ArrowLeftIcon, ArrowUpRightIcon, CheckIcon, ChevronRightIcon, LandmarkIcon, SettingsIcon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { endOfMonth, format, parseISO, startOfMonth, subMonths } from 'date-fns';
+import { endOfMonth, format, startOfMonth, subMonths } from 'date-fns';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { type Ref, computed, inject, ref, watch } from 'vue';
@@ -30,6 +29,7 @@ import ErrorState from '../components/error-state.vue';
 import LoadingState from '../components/loading-state.vue';
 import WidgetWrapper from '../components/widget-wrapper.vue';
 import { OTHER_SEGMENT_ID, buildTaxSummary, withDirectChildren } from './build-tax-summary';
+import TaxesMonthlyTrend from './taxes-monthly-trend.vue';
 
 defineOptions({ name: 'taxes-widget' });
 
@@ -72,7 +72,6 @@ const onWindowChange = async ({ months }: { months: string }) => {
     }
   }
 };
-const MIN_BAR_HEIGHT_PERCENT = 3;
 
 const { isAppInitialized } = storeToRefs(useRootStore());
 const { categories } = storeToRefs(useCategoriesStore());
@@ -154,25 +153,6 @@ const rateDelta = computed(() => {
   const points = (current.rate - trailing.rate) * 100;
   return `${points > 0 ? '+' : ''}${points.toFixed(1)}`;
 });
-
-// Floored at 1 so a range without any payment doesn't divide by zero.
-const scale = computed(() => Math.max(summary.value?.maxTaxes ?? 0, 1));
-
-const bars = computed(() =>
-  (summary.value?.months ?? []).map((month) => {
-    const date = parseISO(month.periodStart);
-    return {
-      ...month,
-      label: format(date, 'MMM yyyy'),
-      shortLabel: format(date, 'MMM'),
-      heightPercent: (Math.max(0, month.taxes) / scale.value) * 100,
-    };
-  }),
-);
-
-const averagePercent = computed(() => ((summary.value?.averageTaxes ?? 0) / scale.value) * 100);
-// Share of the bar row taken by the months outside the averaging window.
-const averageLineOffset = computed(() => 1 - windowMonths.value / (bars.value.length || 1));
 </script>
 
 <template>
@@ -327,80 +307,27 @@ const averageLineOffset = computed(() => 1 - windowMonths.value / (bars.value.le
         </DesktopOnlyTooltip>
       </div>
 
-      <div class="text-muted-foreground flex items-center justify-between gap-2 text-xs tabular-nums">
-        <span class="font-medium tracking-tight uppercase">
-          {{ $t(`dashboard.widgets.taxes.lastMonths.m${windowMonths}`) }}
-        </span>
-
-        <span class="inline-flex items-center gap-1.5" :style="{ color: AVERAGE_LINE_COLOR }">
-          <span class="w-4 border-t-2 border-dashed border-current" />
-          {{
-            $t('dashboard.widgets.taxes.average', {
-              amount: formatCompactBaseCurrency({ amount: summary.averageTaxes }),
-            })
-          }}
-        </span>
-      </div>
-
-      <p v-if="windowMonths < TREND_MONTHS && rateDelta !== null" class="text-muted-foreground text-xs tabular-nums">
-        {{
-          $t('dashboard.widgets.taxes.vsTrailingRate', {
-            delta: rateDelta,
-            rate: formatRate({ rate: summary.trailing.rate }),
-          })
-        }}
-      </p>
-
-      <div class="relative flex min-h-16 flex-1 items-end gap-1">
-        <div
-          class="pointer-events-none absolute right-0 border-t-2 border-dashed"
-          :style="{
-            bottom: `${averagePercent}%`,
-            // The 0.25rem term is the bar gap, which the percentage alone leaves out.
-            left: `calc(${averageLineOffset * 100}% + ${averageLineOffset * 0.25}rem)`,
-            borderColor: AVERAGE_LINE_COLOR,
-          }"
-        />
-
-        <!-- The bar's pseudo-element stretches the hover area over the whole column while the tooltip stays anchored to the bar. -->
-        <div v-for="bar in bars" :key="bar.periodStart" class="relative flex h-full flex-1 items-end">
-          <ResponsiveTooltip variant="chart" content-class-name="min-w-40" :delay-duration="100">
-            <div
-              :class="
-                cn(
-                  'w-full rounded-t-xs transition-all duration-500 before:absolute before:inset-0',
-                  bar.isCurrent ? 'bg-primary' : 'bg-primary/25',
-                )
-              "
-              :style="{
-                height: `${Math.max(bar.heightPercent, MIN_BAR_HEIGHT_PERCENT)}%`,
-              }"
-            />
-            <template #content>
-              <ChartTooltipHeader>{{ bar.label }}</ChartTooltipHeader>
-              <ChartTooltipRow
-                color="var(--primary)"
-                :label="$t('dashboard.widgets.taxes.amount')"
-                :value="formatBaseCurrency(bar.taxes)"
-              />
-              <ChartTooltipRow
-                :label="$t('dashboard.widgets.taxes.shareOfIncome')"
-                :value="formatRate({ rate: bar.rate })"
-              />
-            </template>
-          </ResponsiveTooltip>
-        </div>
-      </div>
-
-      <div class="text-muted-foreground flex gap-1 text-[9px] leading-none">
-        <span
-          v-for="bar in bars"
-          :key="bar.periodStart"
-          :class="cn('flex-1 text-center', bar.isCurrent && 'text-foreground font-bold')"
-        >
-          {{ bar.shortLabel }}
-        </span>
-      </div>
+      <TaxesMonthlyTrend
+        :summary="summary"
+        :window-months="windowMonths"
+        :format-rate="formatRate"
+        :format-base-currency="formatBaseCurrency"
+        :format-compact-base-currency="formatCompactBaseCurrency"
+      >
+        <template #window-comparison>
+          <p
+            v-if="windowMonths < TREND_MONTHS && rateDelta !== null"
+            class="text-muted-foreground text-xs tabular-nums"
+          >
+            {{
+              $t('dashboard.widgets.taxes.vsTrailingRate', {
+                delta: rateDelta,
+                rate: formatRate({ rate: summary.trailing.rate }),
+              })
+            }}
+          </p>
+        </template>
+      </TaxesMonthlyTrend>
 
       <template v-if="summary.segments.length">
         <div class="flex h-2 gap-0.5 overflow-hidden rounded-full">

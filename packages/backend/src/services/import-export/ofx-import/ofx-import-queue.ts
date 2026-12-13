@@ -1,4 +1,4 @@
-import type { ExecuteOfxRequest, OfxImportProgress, OfxImportSummary } from '@bt/shared/types';
+import type { ExecuteOfxRequest, OfxImportProgress } from '@bt/shared/types';
 import { SSE_EVENT_TYPES } from '@bt/shared/types';
 import { SentryTraceData } from '@js/utils/sentry';
 import { createImportJobQueue } from '@services/import-export/core/queue/create-import-job-queue';
@@ -32,8 +32,7 @@ async function serializeOfxUpload<T>({ key, operation }: { key: string; operatio
 
 const { queue, worker, enqueue, getImportProgress } = createImportJobQueue<
   OfxImportJobData,
-  OfxImportSummary,
-  OfxImportProgress
+  typeof SSE_EVENT_TYPES.OFX_IMPORT_PROGRESS
 >({
   baseName: 'ofx-import',
   sseEventType: SSE_EVENT_TYPES.OFX_IMPORT_PROGRESS,

@@ -2,10 +2,9 @@ import {
   TAG_REMINDER_FREQUENCIES,
   TAG_REMINDER_TYPES,
   TagModel,
-  TagReminderFrequency,
-  TagReminderModel,
-  TagReminderSettings,
-  TagReminderType,
+  TagReminderApiResponse,
+  type CreateTagReminderPayload,
+  type UpdateTagReminderPayload,
 } from '@bt/shared/types';
 
 import { makeRequest } from './common';
@@ -122,21 +121,7 @@ export async function removeTransactionsFromTag<R extends boolean | undefined = 
 
 // Tag Reminders
 
-export interface CreateTagReminderPayload {
-  type: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: TagReminderSettings;
-  isEnabled?: boolean;
-}
-
-export interface UpdateTagReminderPayload {
-  type?: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: TagReminderSettings;
-  isEnabled?: boolean;
-}
+export type { CreateTagReminderPayload, UpdateTagReminderPayload };
 
 export async function createTagReminder<R extends boolean | undefined = undefined>({
   tagId,
@@ -147,7 +132,7 @@ export async function createTagReminder<R extends boolean | undefined = undefine
   payload: CreateTagReminderPayload;
   raw?: R;
 }) {
-  return makeRequest<TagReminderModel, R>({
+  return makeRequest<TagReminderApiResponse, R>({
     method: 'post',
     url: `/tags/${tagId}/reminders`,
     payload,
@@ -162,7 +147,7 @@ export async function getRemindersForTag<R extends boolean | undefined = undefin
   tagId: string;
   raw?: R;
 }) {
-  return makeRequest<TagReminderModel[], R>({
+  return makeRequest<TagReminderApiResponse[], R>({
     method: 'get',
     url: `/tags/${tagId}/reminders`,
     raw,
@@ -174,7 +159,7 @@ export async function getAllReminders<R extends boolean | undefined = undefined>
 }: {
   raw?: R;
 } = {}) {
-  return makeRequest<TagReminderModel[], R>({
+  return makeRequest<TagReminderApiResponse[], R>({
     method: 'get',
     url: '/tag-reminders',
     raw,
@@ -190,7 +175,7 @@ export async function getReminderById<R extends boolean | undefined = undefined>
   id: string;
   raw?: R;
 }) {
-  return makeRequest<TagReminderModel, R>({
+  return makeRequest<TagReminderApiResponse, R>({
     method: 'get',
     url: `/tags/${tagId}/reminders/${id}`,
     raw,
@@ -208,7 +193,7 @@ export async function updateTagReminder<R extends boolean | undefined = undefine
   payload: UpdateTagReminderPayload;
   raw?: R;
 }) {
-  return makeRequest<TagReminderModel, R>({
+  return makeRequest<TagReminderApiResponse, R>({
     method: 'put',
     url: `/tags/${tagId}/reminders/${id}`,
     payload,

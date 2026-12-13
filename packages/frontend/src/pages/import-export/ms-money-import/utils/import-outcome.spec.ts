@@ -1,7 +1,7 @@
 import type { MsMoneyImportError, MsMoneyImportSummary } from '@bt/shared/types';
 import { describe, expect, it } from 'vitest';
 
-import { deriveImportOutcome } from './import-outcome';
+import { projectMsMoneyImportResult } from './import-outcome';
 
 const rowError = (): MsMoneyImportError => ({ rowIndex: 3, error: 'Row could not be created' });
 
@@ -25,51 +25,47 @@ const aSummary = (overrides: Partial<MsMoneyImportSummary> = {}): MsMoneyImportS
   ...overrides,
 });
 
-describe('deriveImportOutcome', () => {
+const readOutcome = (summary: MsMoneyImportSummary) => projectMsMoneyImportResult({ summary }).outcome;
+
+describe('MS Money completed-result outcome', () => {
   it('is a success when rows landed and nothing failed', () => {
-    expect(deriveImportOutcome({ summary: aSummary({ transactionsImported: 12 }) })).toBe('success');
+    expect(readOutcome(aSummary({ transactionsImported: 12 }))).toBe('success');
   });
 
   it('counts transfers, out-of-wallet legs and voided rows as imported', () => {
-    expect(deriveImportOutcome({ summary: aSummary({ transfersImported: 1 }) })).toBe('success');
-    expect(deriveImportOutcome({ summary: aSummary({ outOfWalletImported: 1 }) })).toBe('success');
-    expect(deriveImportOutcome({ summary: aSummary({ voidedImported: 1 }) })).toBe('success');
+    expect(readOutcome(aSummary({ transfersImported: 1 }))).toBe('success');
+    expect(readOutcome(aSummary({ outOfWalletImported: 1 }))).toBe('success');
+    expect(readOutcome(aSummary({ voidedImported: 1 }))).toBe('success');
   });
 
   it('is a success when every row merged into a planned transaction', () => {
-    expect(deriveImportOutcome({ summary: aSummary({ merged: 8 }) })).toBe('success');
+    expect(readOutcome(aSummary({ merged: 8 }))).toBe('success');
   });
 
   it('is partial when merged rows landed alongside errors', () => {
-    expect(deriveImportOutcome({ summary: aSummary({ merged: 8, errors: [rowError()] }) })).toBe('partial');
+    expect(readOutcome(aSummary({ merged: 8, errors: [rowError()] }))).toBe('partial');
   });
 
   it('is partial when rows landed alongside errors', () => {
-    expect(deriveImportOutcome({ summary: aSummary({ transactionsImported: 5, errors: [rowError()] }) })).toBe(
-      'partial',
-    );
+    expect(readOutcome(aSummary({ transactionsImported: 5, errors: [rowError()] }))).toBe('partial');
   });
 
   it('is partial when the only failure is a balance desync', () => {
-    expect(
-      deriveImportOutcome({
-        summary: aSummary({ transactionsImported: 5, errors: [balanceDesyncError()] }),
-      }),
-    ).toBe('partial');
+    expect(readOutcome(aSummary({ transactionsImported: 5, errors: [balanceDesyncError()] }))).toBe('partial');
   });
 
   it('is empty when every row was skipped and nothing failed', () => {
     // Regression guard: an import whose rows were all detected duplicates used to
     // render the "nothing could be created, see the errors" banner over an empty
     // error list.
-    expect(deriveImportOutcome({ summary: aSummary({ duplicatesSkipped: 40 }) })).toBe('empty');
+    expect(readOutcome(aSummary({ duplicatesSkipped: 40 }))).toBe('empty');
   });
 
   it('is empty for a file that held no importable rows at all', () => {
-    expect(deriveImportOutcome({ summary: aSummary() })).toBe('empty');
+    expect(readOutcome(aSummary())).toBe('empty');
   });
 
   it('is a failure only when nothing landed and something failed', () => {
-    expect(deriveImportOutcome({ summary: aSummary({ errors: [rowError(), balanceDesyncError()] }) })).toBe('failure');
+    expect(readOutcome(aSummary({ errors: [rowError(), balanceDesyncError()] }))).toBe('failure');
   });
 });

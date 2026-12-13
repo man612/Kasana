@@ -1,4 +1,4 @@
-import { ImportJobFailure, SSEEventPayload, SSEEventType } from '@bt/shared/types';
+import type { ImportJobFailure, SSEEventPayloadMap } from '@bt/shared/types';
 import { t } from '@i18n/index';
 import { logger } from '@js/utils/logger';
 import { SentryTraceData, withQueueProcessSpan, withQueuePublishSpan } from '@js/utils/sentry';
@@ -36,109 +36,52 @@ interface ImportJobResult<TSummary> {
  *  committed transaction/transfer ticks it with the cumulative count. */
 type ImportProgressCallback = (processedCount: number, totalCount: number) => void | Promise<void>;
 
-/** Builds the three SSE payload variants for an importer. Each is optional in
- *  the factory params: when omitted, the factory falls back to defaults that
- *  emit the standard `{ jobId, status, processedCount, totalCount }` shape (plus
- *  `summary` on completed, `error` on failed). */
-interface ImportPayloadBuilders<TSummary, TProgress extends SSEEventPayload> {
-  /** Build the `running` SSE payload. Called for the initial tick and each
-   *  throttled progress emit; the discriminated payload type stays importer-owned. */
-  buildRunningPayload: (params: { jobId: string; processedCount: number; totalCount: number }) => TProgress;
-  /** Build the terminal `completed` SSE payload from the stored job result. */
-  buildCompletedPayload: (params: { jobId: string; totalCount: number; summary: TSummary }) => TProgress;
-  /** Build the `failed` SSE payload, carrying the partial progress reached. */
-  buildFailedPayload: (params: {
-    jobId: string;
-    processedCount: number;
-    totalCount: number;
-    error: string;
-    failure?: ImportJobFailure;
-  }) => TProgress;
-}
+type ProgressCounts = { jobId: string; processedCount: number; totalCount: number };
+type InFlightProgress = ProgressCounts & { status: 'queued' | 'running' };
+type FailedProgress = ProgressCounts & { status: 'failed'; error: string; failure?: ImportJobFailure };
+type StandardProgress<TSummary> =
+  | InFlightProgress
+  | (ProgressCounts & { status: 'completed'; summary: TSummary })
+  | FailedProgress;
 
-/** Default payload builders emitting the standard import-progress shape shared by
- *  every importer. Providers whose `TProgress` is the conventional
- *  `{ jobId, status, processedCount, totalCount }`-derived discriminated union
- *  can rely on these instead of hand-writing identical callbacks.
- *
- *  Each builder constructs a plain object literal in the exact shape of the
- *  corresponding union member and casts it to `TProgress`: a generic `TProgress`
- *  cannot prove a constructed literal matches the caller's discriminated union,
- *  so the cast bridges back to the declared type — the same technique the
- *  `enqueue` span and `getImportProgress` `queued` path use below. The runtime
- *  values are byte-identical to the per-importer callbacks they replace. */
-function makeDefaultImportPayloadBuilders<TSummary, TProgress extends SSEEventPayload>(): ImportPayloadBuilders<
-  TSummary,
-  TProgress
-> {
-  return {
-    buildRunningPayload: ({ jobId, processedCount, totalCount }) =>
-      ({
-        jobId,
-        status: 'running',
-        processedCount,
-        totalCount,
-      }) as unknown as TProgress,
-    buildCompletedPayload: ({ jobId, totalCount, summary }) =>
-      ({
-        jobId,
-        status: 'completed',
-        processedCount: totalCount,
-        totalCount,
-        summary,
-      }) as unknown as TProgress,
-    buildFailedPayload: ({ jobId, processedCount, totalCount, error, failure }) =>
-      ({
-        jobId,
-        status: 'failed',
-        processedCount,
-        totalCount,
-        error,
-        ...(failure && { failure }),
-      }) as unknown as TProgress,
-  };
-}
+type CompletedSummary<Progress> = Extract<Progress, { status: 'completed'; summary: unknown }>['summary'];
+type UsesStandardProgress<Progress> = [Progress] extends [StandardProgress<unknown>]
+  ? StandardProgress<CompletedSummary<Progress>> extends Progress
+    ? true
+    : false
+  : false;
 
-interface CreateImportJobQueueParams<
-  TJobData extends SentryTraceData,
-  TSummary,
-  TProgress extends SSEEventPayload,
-> extends Partial<ImportPayloadBuilders<TSummary, TProgress>> {
+// The existing API event map, not a caller-chosen DTO, determines the summary
+// and SSE/status shapes. Require the whole envelope in both directions.
+type ImportQueueEvent = {
+  [Event in keyof SSEEventPayloadMap]: UsesStandardProgress<SSEEventPayloadMap[Event]> extends true ? Event : never;
+}[keyof SSEEventPayloadMap];
+type ImportSummary<Event extends ImportQueueEvent> = CompletedSummary<SSEEventPayloadMap[Event]>;
+
+interface CreateImportJobQueueParams<TJobData extends SentryTraceData, Event extends ImportQueueEvent> {
   /** Stable queue base name (e.g. `csv-import`). Namespaced by Jest worker id
    *  in tests so parallel runs don't cross-fire jobs into each other's workers. */
   baseName: string;
-  /** SSE event name the frontend listens on for this importer's progress. */
-  sseEventType: SSEEventType;
+  /** SSE event name carrying the same progress as GET /status. */
+  sseEventType: Event;
   /** Human label used in log lines (e.g. `CSV Import`). */
   logLabel: string;
   /** Importer body: parse + write rows, ticking `onProgress` per committed row.
    *  Resolves to the summary the worker stores as the job result. */
-  processJob: (params: { job: Job<TJobData>; onProgress: ImportProgressCallback }) => Promise<TSummary>;
+  processJob: (params: { job: Job<TJobData>; onProgress: ImportProgressCallback }) => Promise<ImportSummary<Event>>;
   /** i18n key of the error shown when a server restart kills the job mid-run.
    *  The default tells the user to undo the partial import before retrying, so a
    *  job that rolls back as a whole must pass its own key. */
   interruptedMessageKey?: string;
 }
 
-interface ImportJobQueueBundle<TJobData extends SentryTraceData, TSummary, TProgress extends SSEEventPayload> {
-  queue: Queue<TJobData, ImportJobResult<TSummary>>;
-  worker: Worker<TJobData, ImportJobResult<TSummary>>;
-  /** Resolved queue name (test-namespaced). Reused by the enqueue span. */
-  queueName: string;
-  /** Push a progress payload to the job owner over SSE. */
-  sendProgress: (params: { userId: number; payload: TProgress }) => void;
-  /** Pull the throttled `{processedCount, totalCount}` blob the worker persists
-   *  via `job.updateProgress`. Zeros when nothing has been recorded yet. */
-  readJobProgress: (job: Job<TJobData>) => { processedCount: number; totalCount: number; failure?: ImportJobFailure };
-  /** Enqueue a job and emit the initial `queued` SSE event. The `queued` payload
-   *  is built from the factory's `queued`-shape default. */
+interface ImportJobQueueBundle<TJobData extends SentryTraceData, Event extends ImportQueueEvent> {
+  queue: Queue<TJobData, ImportJobResult<ImportSummary<Event>>>;
+  worker: Worker<TJobData, ImportJobResult<ImportSummary<Event>>>;
+  /** Enqueue a job and emit the initial `queued` SSE event. */
   enqueue: (params: { userId: number; jobId: string; data: TJobData }) => Promise<void>;
-  /** Fallback polling path: build the current `TProgress` for a job, scoped to its
-   *  owner. Returns `null` when the job is missing or belongs to another user. */
-  getImportProgress: (params: { userId: number; jobId: string }) => Promise<TProgress | null>;
-  /** Map BullMQ's stalled-job `failedReason` to the translated interrupted
-   *  message. Any other reason, an empty one included, passes through unchanged. */
-  describeFailure: <TReason extends string | undefined>(params: { reason: TReason }) => TReason | string;
+  /** Fallback polling, scoped to the owner. Missing or foreign jobs return null. */
+  getImportProgress: (params: { userId: number; jobId: string }) => Promise<SSEEventPayloadMap[Event] | null>;
 }
 
 /** ioredis raises a bare `new Error('Connection is closed.')` (no `code`) when a
@@ -172,27 +115,37 @@ function readJobProgress(job: Job): { processedCount: number; totalCount: number
   };
 }
 
+const failureOf = ({ reason, failure }: { reason: string | undefined; failure?: ImportJobFailure }) =>
+  isStalledPastLimitFailure({ reason }) ? ({ code: 'interrupted' } satisfies ImportJobFailure) : failure;
+
 export function createImportJobQueue<
   TJobData extends SentryTraceData & { userId: number },
-  TSummary,
-  TProgress extends SSEEventPayload,
+  Event extends ImportQueueEvent,
 >({
   baseName,
   sseEventType,
   logLabel,
   processJob,
   interruptedMessageKey = 'importExport.importInterruptedByServerUpdate',
-  buildRunningPayload: providedBuildRunningPayload,
-  buildCompletedPayload: providedBuildCompletedPayload,
-  buildFailedPayload: providedBuildFailedPayload,
-}: CreateImportJobQueueParams<TJobData, TSummary, TProgress>): ImportJobQueueBundle<TJobData, TSummary, TProgress> {
-  // Fall back to the standard payload shape for any builder the importer didn't
-  // override. Every shipping importer uses the conventional shape and overrides
-  // none, so these defaults drive the SSE payloads emitted below.
-  const defaultBuilders = makeDefaultImportPayloadBuilders<TSummary, TProgress>();
-  const buildRunningPayload = providedBuildRunningPayload ?? defaultBuilders.buildRunningPayload;
-  const buildCompletedPayload = providedBuildCompletedPayload ?? defaultBuilders.buildCompletedPayload;
-  const buildFailedPayload = providedBuildFailedPayload ?? defaultBuilders.buildFailedPayload;
+}: CreateImportJobQueueParams<TJobData, Event>): ImportJobQueueBundle<TJobData, Event> {
+  type Summary = ImportSummary<Event>;
+  // All accepted event DTOs share the wire envelope; the indexed Event/summary
+  // correlation isn't narrowed by TypeScript while Event is generic.
+  const toWire = (payload: StandardProgress<Summary>): SSEEventPayloadMap[Event] =>
+    payload as SSEEventPayloadMap[Event];
+  const buildInFlightPayload = ({ jobId, status, processedCount, totalCount }: InFlightProgress) =>
+    toWire({ jobId, status, processedCount, totalCount });
+  const buildCompletedPayload = ({
+    jobId,
+    totalCount,
+    summary,
+  }: {
+    jobId: string;
+    totalCount: number;
+    summary: Summary;
+  }) => toWire({ jobId, status: 'completed', processedCount: totalCount, totalCount, summary });
+  const buildFailedPayload = ({ jobId, processedCount, totalCount, error, failure }: Omit<FailedProgress, 'status'>) =>
+    toWire({ jobId, status: 'failed', processedCount, totalCount, error, ...(failure && { failure }) });
 
   const connection = {
     host: process.env.APPLICATION_REDIS_HOST,
@@ -209,7 +162,7 @@ export function createImportJobQueue<
       ? `${baseName}-${process.env.JEST_WORKER_ID}`
       : baseName;
 
-  const queue = new Queue<TJobData, ImportJobResult<TSummary>>(queueName, {
+  const queue = new Queue<TJobData, ImportJobResult<Summary>>(queueName, {
     connection,
     defaultJobOptions: {
       attempts: 1, // Single-shot user-triggered import; do not auto-retry partial commits.
@@ -224,11 +177,11 @@ export function createImportJobQueue<
     }
   });
 
-  function sendProgress({ userId, payload }: { userId: number; payload: TProgress }) {
+  function sendProgress({ userId, payload }: { userId: number; payload: SSEEventPayloadMap[Event] }) {
     sseManager.sendToUser({ userId, event: sseEventType, data: payload });
   }
 
-  const worker = new Worker<TJobData, ImportJobResult<TSummary>>(
+  const worker = new Worker<TJobData, ImportJobResult<Summary>>(
     queueName,
     async (job: Job<TJobData>) => {
       try {
@@ -253,7 +206,7 @@ export function createImportJobQueue<
 
             sendProgress({
               userId,
-              payload: buildRunningPayload({ jobId: job.id!, processedCount: 0, totalCount: 0 }),
+              payload: buildInFlightPayload({ jobId: job.id!, status: 'running', processedCount: 0, totalCount: 0 }),
             });
 
             let lastEmittedAt = 0;
@@ -275,7 +228,12 @@ export function createImportJobQueue<
                       lastEmittedAt = processedCount;
                       sendProgress({
                         userId,
-                        payload: buildRunningPayload({ jobId: job.id!, processedCount, totalCount }),
+                        payload: buildInFlightPayload({
+                          jobId: job.id!,
+                          status: 'running',
+                          processedCount,
+                          totalCount,
+                        }),
                       });
                     }
                   } catch (err) {
@@ -321,9 +279,6 @@ export function createImportJobQueue<
 
   const describeFailure = <TReason extends string | undefined>({ reason }: { reason: TReason }): TReason | string =>
     isStalledPastLimitFailure({ reason }) ? t({ key: interruptedMessageKey }) : reason;
-
-  const failureOf = ({ reason, failure }: { reason: string | undefined; failure?: ImportJobFailure }) =>
-    isStalledPastLimitFailure({ reason }) ? ({ code: 'interrupted' } satisfies ImportJobFailure) : failure;
 
   worker.on('failed', (job, err) => {
     // Every deploy that restarts the process mid-job ends here, so it is not an error.
@@ -371,19 +326,12 @@ export function createImportJobQueue<
         // the job-name argument (always a string here) won't type-check. Viewing
         // the data as the concrete `SentryTraceData` constraint resolves the name
         // type to `string`; the spread payload satisfies it structurally.
-        const namedQueue = queue as unknown as Queue<SentryTraceData, ImportJobResult<TSummary>>;
+        const namedQueue = queue as unknown as Queue<SentryTraceData, ImportJobResult<Summary>>;
         await namedQueue.add(jobId, { ...data, ...traceData }, { jobId });
       },
     });
 
-    // The `queued` payload carries the same counters as `running` and lives in
-    // the same `queued | running` union member, so build it from the running
-    // default and flip the discriminant — the same technique the
-    // waiting/delayed branch of `getImportProgress` uses below.
-    const queuedPayload = {
-      ...buildRunningPayload({ jobId, processedCount: 0, totalCount: 0 }),
-      status: 'queued',
-    } as TProgress;
+    const queuedPayload = buildInFlightPayload({ jobId, status: 'queued', processedCount: 0, totalCount: 0 });
     // The job is already committed to the queue, so a failed initial notification
     // must not surface as an enqueue failure — callers roll back their tracking
     // pointer on throw, which would orphan the committed job.
@@ -396,7 +344,13 @@ export function createImportJobQueue<
     }
   }
 
-  async function getImportProgress({ userId, jobId }: { userId: number; jobId: string }): Promise<TProgress | null> {
+  async function getImportProgress({
+    userId,
+    jobId,
+  }: {
+    userId: number;
+    jobId: string;
+  }): Promise<SSEEventPayloadMap[Event] | null> {
     const job = await queue.getJob(jobId);
     if (!job) return null;
     if (job.data.userId !== userId) return null;
@@ -410,7 +364,7 @@ export function createImportJobQueue<
         // BullMQ marked the job completed but the returnvalue blob has not
         // surfaced yet (rare write-vs-read race right after the handler resolves).
         // Treat as still-running so the next poll picks up the real result.
-        return buildRunningPayload({ jobId, processedCount, totalCount });
+        return buildInFlightPayload({ jobId, status: 'running', processedCount, totalCount });
       }
       return buildCompletedPayload({ jobId, totalCount: result.totalCount, summary: result.summary });
     }
@@ -433,15 +387,10 @@ export function createImportJobQueue<
       });
     }
     if (state === 'waiting' || state === 'delayed') {
-      // Not yet picked up by a worker: surface as `queued`. The running payload
-      // carries the same counters and lives in the same `queued | running` union
-      // member, so flip its discriminant. The cast bridges the generic
-      // `TProgress` (which can't prove the narrowing) back to the bundle's
-      // declared return type, the same technique the enqueue span uses above.
-      return { ...buildRunningPayload({ jobId, processedCount, totalCount }), status: 'queued' } as TProgress;
+      return buildInFlightPayload({ jobId, status: 'queued', processedCount, totalCount });
     }
-    return buildRunningPayload({ jobId, processedCount, totalCount });
+    return buildInFlightPayload({ jobId, status: 'running', processedCount, totalCount });
   }
 
-  return { queue, worker, queueName, sendProgress, readJobProgress, enqueue, getImportProgress, describeFailure };
+  return { queue, worker, enqueue, getImportProgress };
 }

@@ -241,14 +241,14 @@
 
 <script setup lang="ts">
 import HintIcon from '@/components/common/hint-icon.vue';
-import { ThemePreference, setThemePreference, themePreference } from '@/common/utils/color-theme';
+import { ThemePreference, themePreference } from '@/common/utils/color-theme';
 import { mobilePageSwipeEnabled, setMobilePageSwipeEnabled } from '@/common/utils/mobile-navigation-gesture';
 import {
   getMobileInteractionSoundEnabled,
   previewInteractionSound,
   setMobileInteractionSoundEnabled,
 } from '@/common/utils/mobile-interaction-sound';
-import { ACCENT_OPTIONS, accentTheme, setAccentTheme, type AccentTheme } from '@/common/utils/accent-theme';
+import { ACCENT_OPTIONS, accentTheme } from '@/common/utils/accent-theme';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
@@ -257,10 +257,11 @@ import { TOGGLEABLE_ACCOUNTS_NAV_CHILDREN } from '@/components/sidebar/nav-items
 import { Switch } from '@/components/lib/ui/switch';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { TOGGLEABLE_SIDEBAR_SECTIONS, useSidebarSections } from '@/composable/use-sidebar-sections';
-import { useUserStore } from '@/stores/user';
 import { useSupportButton } from '@/composable/use-support-button';
 import { CheckIcon, CoinsIcon, HeartIcon, LayersIcon, MonitorIcon, MoonStarIcon, SunIcon } from '@lucide/vue';
 import { ref, type Component } from 'vue';
+
+import { useAppearanceThemeSettings } from './use-appearance-theme-settings';
 
 const interactionSoundEnabled = ref(getMobileInteractionSoundEnabled());
 const updateInteractionSound = (enabled: boolean) => {
@@ -277,38 +278,7 @@ const {
 } = useSupportButton();
 const { data: userSettings, patch, isPatching } = useUserSettings();
 
-const userStore = useUserStore();
-
-function updateAccentTheme(value: AccentTheme): void {
-  if (isPatching.value || value === accentTheme.value) return;
-  const accountId = userStore.user?.id;
-  const previous = accentTheme.value;
-  setAccentTheme(value);
-  patch(
-    { accentTheme: value },
-    {
-      onError: () => {
-        if (accountId === userStore.user?.id) setAccentTheme(previous);
-      },
-    },
-  );
-}
-
-function updateColorTheme(value: ThemePreference): void {
-  // Keep the focused button in the tab order while saving; guard both keyboard and pointer activation.
-  if (isPatching.value || value === themePreference.value) return;
-  const accountId = userStore.user?.id;
-  const previous = themePreference.value;
-  setThemePreference(value);
-  patch(
-    { colorTheme: value },
-    {
-      onError: () => {
-        if (accountId === userStore.user?.id) setThemePreference(previous);
-      },
-    },
-  );
-}
+const { updateAccentTheme, updateColorTheme } = useAppearanceThemeSettings({ isPatching, patch });
 
 interface ThemeOption {
   value: ThemePreference;

@@ -15,7 +15,7 @@ import Transactions, { type TransactionsAttributes } from '@models/transactions.
 import { applyCachedLogos, enqueueLogoResolution } from '@services/brand-logos';
 import { col, fn, literal, Op } from 'sequelize';
 
-import { OPEN_STATUSES } from './ensure-next-period';
+import { OPEN_PERIOD_STATUSES, isOpenPeriodStatus } from './period-status';
 import { sortSubscriptions, type SubscriptionSortBy } from './sort-subscriptions';
 import { resolveNextExpectedDate } from './subscription-date.utils';
 import { getSubscriptionTagIds, loadSubscriptionTagIds } from './subscription-tags';
@@ -230,7 +230,7 @@ export const getSubscriptions = async ({
   const openPeriods = await SubscriptionPeriods.findAll({
     where: {
       subscriptionId: { [Op.in]: subscriptionIds },
-      status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue] },
+      status: { [Op.in]: OPEN_PERIOD_STATUSES },
     },
     attributes: ['id', 'subscriptionId', 'dueDate', 'status'],
     order: [['dueDate', 'ASC']],
@@ -357,7 +357,7 @@ export const getSubscriptionById = async ({
     transactionInTrash: Boolean(transaction?.deletedAt),
   }));
   // `periods` arrive ordered by dueDate ASC, so the first open one is the earliest.
-  const openPeriod = periods.find((p) => OPEN_STATUSES.some((status) => status === p.status));
+  const openPeriod = periods.find((p) => isOpenPeriodStatus({ status: p.status }));
 
   const nextExpectedDate = resolveNextExpectedDate({
     startDate: raw.startDate,

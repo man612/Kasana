@@ -1,37 +1,66 @@
 import type { MsMoneyImportSummary } from '@bt/shared/types';
 
-/**
- * How the done step reads a finished import:
- * - `success` — rows landed and nothing failed
- * - `partial` — rows landed but some failed
- * - `empty`   — nothing failed and nothing landed (every row was skipped or already existed)
- * - `failure` — nothing landed and something failed
- */
+/** Completed jobs can land rows, report errors, do both, or do neither. */
 type MsMoneyImportOutcome = 'success' | 'partial' | 'empty' | 'failure';
 
-/** Rows the import landed. Voided rows (zero-amount transactions) and rows that
- *  confirmed an existing planned transaction are counted separately from
- *  `transactionsImported`, but both landed. */
-function countImported({ summary }: { summary: MsMoneyImportSummary }): number {
-  return (
-    summary.transactionsImported +
-    summary.transfersImported +
-    summary.outOfWalletImported +
-    (summary.voidedImported ?? 0) +
-    (summary.merged ?? 0)
-  );
-}
+type ResultStat = {
+  labelKey: string;
+  count: number;
+  showZero?: true;
+};
 
-/**
- * Derives the done step's banner from the summary counts rather than the job
- * status: a job that completes with every row skipped as a duplicate is not a
- * failure, and one that writes some rows while erroring on others is not a
- * plain success. `summary.errors` already includes balance-desync errors.
- */
-export function deriveImportOutcome({ summary }: { summary: MsMoneyImportSummary }): MsMoneyImportOutcome {
-  const importedCount = countImported({ summary });
+/** Presentation of a finished Money result, not a restatement of the job status.
+ * A landed row contributes to the outcome and to the ordered result grid from
+ * the same entry. Optional retained-summary fields were absent in older jobs.
+ * Account changes and skipped duplicates are shown but do not count as landed rows. */
+export function projectMsMoneyImportResult({ summary }: { summary: MsMoneyImportSummary }) {
+  const landed: ResultStat[] = [
+    {
+      labelKey: 'pages.importExport.msMoneyImport.done.transactionsImported',
+      count: summary.transactionsImported,
+      showZero: true,
+    },
+    {
+      labelKey: 'pages.importExport.msMoneyImport.done.transfersImported',
+      count: summary.transfersImported,
+      showZero: true,
+    },
+    { labelKey: 'pages.importExport.msMoneyImport.done.outOfWalletImported', count: summary.outOfWalletImported },
+    { labelKey: 'pages.importExport.msMoneyImport.done.voidedImported', count: summary.voidedImported ?? 0 },
+    { labelKey: 'pages.importExport.msMoneyImport.done.mergedIntoPlanned', count: summary.merged ?? 0 },
+  ];
+  const stats: ResultStat[] = [
+    {
+      labelKey: 'pages.importExport.msMoneyImport.done.accountsCreated',
+      count: summary.accountsCreated,
+      showZero: true,
+    },
+    { labelKey: 'pages.importExport.msMoneyImport.done.accountsLinked', count: summary.accountsLinked, showZero: true },
+    { labelKey: 'pages.importExport.msMoneyImport.done.accountsSkipped', count: summary.accountsSkipped },
+    {
+      labelKey: 'pages.importExport.msMoneyImport.done.categoriesCreated',
+      count: summary.categoriesCreated,
+      showZero: true,
+    },
+    { labelKey: 'pages.importExport.msMoneyImport.done.payeesCreated', count: summary.payeesCreated, showZero: true },
+    ...landed,
+    { labelKey: 'pages.importExport.msMoneyImport.done.duplicatesSkipped', count: summary.duplicatesSkipped },
+  ];
+
+  const hasImported = landed.reduce((total, stat) => total + stat.count, 0) > 0;
   const hasErrors = summary.errors.length > 0;
+  const outcome: MsMoneyImportOutcome = hasImported
+    ? hasErrors
+      ? 'partial'
+      : 'success'
+    : hasErrors
+      ? 'failure'
+      : 'empty';
 
-  if (importedCount > 0) return hasErrors ? 'partial' : 'success';
-  return hasErrors ? 'failure' : 'empty';
+  return {
+    outcome,
+    stats: stats
+      .filter(({ count, showZero }) => showZero || count > 0)
+      .map(({ labelKey, count }) => ({ labelKey, count })),
+  };
 }

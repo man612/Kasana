@@ -109,6 +109,10 @@ export function useDashboardLayout() {
     exitEditMode({ resetDraft: true });
   };
 
+  const reorderWidgets = (widgets: DashboardWidgetConfig[]) => {
+    if (isEditMode.value) draftWidgets.value = widgets;
+  };
+
   const removeWidget = ({ widgetId }: { widgetId: string }) => {
     draftWidgets.value = draftWidgets.value.filter((w) => w.widgetId !== widgetId);
   };
@@ -152,7 +156,7 @@ export function useDashboardLayout() {
     isEditMode,
     activeWidgets,
     layoutReady,
-    draftWidgets,
+    reorderWidgets,
     displayWidgets,
     availableWidgets,
     enterEditMode,

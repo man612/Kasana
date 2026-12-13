@@ -5,7 +5,6 @@ import {
   CategoryOptionValue,
   type ColumnMappingConfig,
   type CsvImportProgress,
-  type CsvImportSummary,
   SSE_EVENT_TYPES,
   type TagMappingConfig,
 } from '@bt/shared/types';
@@ -41,7 +40,7 @@ const {
   worker: csvImportWorker,
   enqueue,
   getImportProgress,
-} = createImportJobQueue<CsvImportJobData, CsvImportSummary, CsvImportProgress>({
+} = createImportJobQueue<CsvImportJobData, typeof SSE_EVENT_TYPES.CSV_IMPORT_PROGRESS>({
   baseName: 'csv-import',
   sseEventType: SSE_EVENT_TYPES.CSV_IMPORT_PROGRESS,
   logLabel: 'CSV Import',

@@ -2,8 +2,11 @@ import { RESET_PASSWORD_PATH } from '@/lib/reset-password-token';
 import type { RouteRecordRaw } from 'vue-router';
 import { createRouter, createWebHistory } from 'vue-router';
 
+import { analyticsRoute } from './analytics-route';
 import { ROUTES_NAMES } from './constants';
 import { authPageGuard, baseCurrencyExists, billingPageGuard, redirectRouteGuard } from './guards';
+import { settingsDataManagementRoutes } from './settings-data-management-routes';
+import { transactionsRoutes } from './transactions-routes';
 
 export { ROUTES_NAMES } from './constants';
 
@@ -122,54 +125,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/pages/venture/deal-detail.vue'),
         meta: { navSection: 'accounts', i18nChunks: ['pages/venture', 'pages/transactions'] },
       },
-      {
-        path: '/analytics',
-        name: ROUTES_NAMES.analytics,
-        component: () => import('@/pages/analytics/index.vue'),
-        meta: { i18nChunks: ['pages/analytics', 'pages/transactions'] },
-        children: [
-          {
-            path: 'trends-comparison',
-            name: ROUTES_NAMES.analyticsTrendsComparison,
-            component: () => import('@/pages/analytics/subpages/annual-overview/index.vue'),
-          },
-          {
-            path: 'cash-flow',
-            name: ROUTES_NAMES.analyticsCashFlow,
-            component: () => import('@/pages/analytics/subpages/cash-flow/index.vue'),
-          },
-          {
-            path: 'net-worth-history',
-            name: ROUTES_NAMES.analyticsNetWorthHistory,
-            component: () => import('@/pages/analytics/subpages/net-worth-history/index.vue'),
-          },
-          {
-            path: 'fire',
-            name: ROUTES_NAMES.analyticsFire,
-            component: () => import('@/pages/analytics/subpages/fire/index.vue'),
-          },
-          {
-            path: 'net-worth-drivers',
-            name: ROUTES_NAMES.analyticsNetWorthDrivers,
-            component: () => import('@/pages/analytics/subpages/net-worth-drivers/index.vue'),
-          },
-          {
-            path: 'investment-contributions',
-            name: ROUTES_NAMES.analyticsInvestmentContributions,
-            component: () => import('@/pages/analytics/subpages/investment-contributions/index.vue'),
-          },
-          {
-            path: 'pivot-report',
-            name: ROUTES_NAMES.analyticsPivotReport,
-            component: () => import('@/pages/analytics/subpages/pivot-report/index.vue'),
-          },
-          {
-            path: 'investment-calculator',
-            name: ROUTES_NAMES.analyticsInvestmentCalculator,
-            component: () => import('@/pages/analytics/subpages/investment-calculator/index.vue'),
-          },
-        ],
-      },
+      analyticsRoute,
       // The "Budget" (budget plans). Trackers live under /planned.
       {
         path: '/budget',
@@ -245,60 +201,7 @@ const routes: RouteRecordRaw[] = [
           params: { id: to.params.id },
         }),
       },
-      {
-        path: '/transactions',
-        name: ROUTES_NAMES.transactions,
-        component: () => import('@/pages/records/root.vue'),
-        meta: { navSection: 'transactions', i18nChunks: ['pages/transactions'] },
-      },
-      {
-        path: '/transactions/trash',
-        name: ROUTES_NAMES.transactionsTrash,
-        component: () => import('@/pages/transactions-trash/index.vue'),
-        meta: { navSection: 'transactions', i18nChunks: ['pages/transactions'] },
-      },
-      {
-        path: '/transaction-groups',
-        name: ROUTES_NAMES.transactionGroups,
-        component: () => import('@/pages/transaction-groups/index.vue'),
-        meta: { navSection: 'transactions', i18nChunks: ['pages/transactions'] },
-      },
-      {
-        path: '/transactions/optimizations',
-        name: ROUTES_NAMES.optimizations,
-        component: () => import('@/pages/optimizations/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/automations', 'pages/transactions'],
-        },
-      },
-      {
-        path: '/transactions/optimizations/transfers',
-        name: ROUTES_NAMES.optimizationsTransfers,
-        component: () => import('@/pages/optimizations/transfers/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/transactions'],
-        },
-      },
-      {
-        path: '/transactions/optimizations/ai-categorization',
-        name: ROUTES_NAMES.optimizationsAiCategorization,
-        component: () => import('@/pages/optimizations/ai-categorization/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/transactions'],
-        },
-      },
-      {
-        path: '/transactions/optimizations/reconciliation',
-        name: ROUTES_NAMES.optimizationsReconciliation,
-        component: () => import('@/pages/optimizations/reconciliation/index.vue'),
-        meta: {
-          navSection: 'transactions',
-          i18nChunks: ['pages/optimizations', 'pages/transactions'],
-        },
-      },
+      ...transactionsRoutes,
       {
         path: '/transactions/automations',
         name: ROUTES_NAMES.automations,
@@ -396,83 +299,7 @@ const routes: RouteRecordRaw[] = [
             component: () => import('@/pages/settings/subpages/accounts-groups/index.vue'),
             meta: { i18nChunks: ['settings/accounts-groups'] },
           },
-          {
-            path: 'data-management',
-            name: ROUTES_NAMES.settingsDataManagement,
-            component: () => import('@/pages/settings/subpages/data-management/index.vue'),
-            redirect: { name: ROUTES_NAMES.settingsDataManagementImport },
-            meta: { i18nChunks: ['settings/data-management'] },
-            children: [
-              {
-                path: 'import',
-                name: ROUTES_NAMES.settingsDataManagementImport,
-                component: () => import('@/pages/settings/subpages/data-management/pages/import.vue'),
-              },
-              {
-                path: 'export',
-                name: ROUTES_NAMES.settingsDataManagementExport,
-                component: () => import('@/pages/settings/subpages/data-management/pages/export.vue'),
-              },
-            ],
-          },
-          {
-            path: 'data-management/export/configure',
-            name: ROUTES_NAMES.settingsDataManagementExportConfigure,
-            component: () => import('@/pages/settings/subpages/data-management/pages/export-configure.vue'),
-            meta: { i18nChunks: ['settings/data-management'] },
-          },
-          {
-            path: 'data-management/import/csv',
-            name: ROUTES_NAMES.importCsv,
-            component: () => import('@/pages/import-export/csv-import.vue'),
-            meta: {
-              i18nChunks: ['pages/import-csv', 'pages/import-shared', 'settings/data-management'],
-            },
-          },
-          {
-            path: 'data-management/import/text-source',
-            name: ROUTES_NAMES.importStatement,
-            component: () => import('@/pages/import-export/statement-parser/index.vue'),
-            meta: { i18nChunks: ['pages/import-statement', 'pages/import-shared', 'settings/data-management'] },
-          },
-          {
-            path: 'data-management/import/ynab',
-            name: ROUTES_NAMES.importYnab,
-            component: () => import('@/pages/import-export/ynab-import/index.vue'),
-            meta: {
-              i18nChunks: ['pages/import-ynab', 'pages/import-shared', 'settings/data-management'],
-            },
-          },
-          {
-            path: 'data-management/import/budget-bakers-wallet',
-            name: ROUTES_NAMES.importBudgetBakersWallet,
-            component: () => import('@/pages/import-export/budget-bakers-wallet-import/index.vue'),
-            meta: {
-              i18nChunks: ['pages/import-budget-bakers-wallet', 'pages/import-shared', 'settings/data-management'],
-            },
-          },
-          {
-            path: 'data-management/import/ms-money',
-            name: ROUTES_NAMES.importMsMoney,
-            component: () => import('@/pages/import-export/ms-money-import/index.vue'),
-            meta: {
-              i18nChunks: ['pages/import-ms-money', 'pages/import-shared', 'settings/data-management'],
-            },
-          },
-          {
-            path: 'data-management/import/ofx',
-            name: ROUTES_NAMES.importOfx,
-            component: () => import('@/pages/import-export/ofx-import/index.vue'),
-            meta: {
-              i18nChunks: ['pages/import-ofx', 'pages/import-shared', 'settings/data-management'],
-            },
-          },
-          {
-            path: 'data-management/import/history',
-            name: ROUTES_NAMES.importHistory,
-            component: () => import('@/pages/import-export/import-history/index.vue'),
-            meta: { i18nChunks: ['pages/import-history', 'settings/data-management'] },
-          },
+          ...settingsDataManagementRoutes,
           {
             path: 'appearance',
             name: ROUTES_NAMES.settingsAppearance,

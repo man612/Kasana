@@ -14,6 +14,13 @@ import { DatePicker } from 'v-calendar';
 import { computed, nextTick, onMounted, ref, useId, useSlots, watch } from 'vue';
 
 import { isVCalendarSlot } from '../calendar';
+import {
+  YEAR_PAGE_SIZE,
+  calendarPickerIndicatorStyle,
+  calendarPickerYears,
+  centerCalendarYearWindow,
+  offsetCalendarYearWindow,
+} from './calendar-picker-layout';
 
 /* Extracted from v-calendar */
 interface SimpleDateParts {
@@ -84,7 +91,6 @@ const choosingYear = ref(false);
 const yearGrid = ref<HTMLElement | null>(null);
 const prefersReducedMotion = usePreferredReducedMotion();
 const yearWindowStart = ref(1);
-const YEAR_PAGE_SIZE = 48;
 const yearPickerId = useId();
 const yearLabelId = useId();
 const firstPage = computed(() => calendarRef.value?.pages[0]);
@@ -103,15 +109,14 @@ useResizeObserver(monthLabel, ([entry]) => {
 const monthTitle = computed(() => format(dateInMonth(displayedMonth.value), 'MMMM yyyy'));
 const minYear = computed(() => (props.minDate && isValid(props.minDate) ? getYear(props.minDate) : 1));
 const maxYear = computed(() => (props.maxDate && isValid(props.maxDate) ? getYear(props.maxDate) : 9999));
-const years = computed(() => {
-  const count = Math.min(YEAR_PAGE_SIZE, maxYear.value - yearWindowStart.value + 1);
-  return Array.from({ length: count }, (_, index) => yearWindowStart.value + index);
-});
+const years = computed(() => calendarPickerYears({ startYear: yearWindowStart.value, maxYear: maxYear.value }));
 const changeYearPage = (direction: number) => {
-  yearWindowStart.value = Math.max(
-    minYear.value,
-    Math.min(maxYear.value, yearWindowStart.value + direction * YEAR_PAGE_SIZE),
-  );
+  yearWindowStart.value = offsetCalendarYearWindow({
+    startYear: yearWindowStart.value,
+    direction,
+    minYear: minYear.value,
+    maxYear: maxYear.value,
+  });
 };
 const revealSelectedYear = async () => {
   await nextTick();
@@ -130,10 +135,7 @@ const shiftYear = ({ offset }: { offset: -1 | 1 }) => {
   void revealSelectedYear();
 };
 const centerYearWindow = ({ year }: { year: number }) => {
-  yearWindowStart.value = Math.max(
-    minYear.value,
-    Math.min(year - YEAR_PAGE_SIZE / 2, maxYear.value - YEAR_PAGE_SIZE + 1),
-  );
+  yearWindowStart.value = centerCalendarYearWindow({ year, minYear: minYear.value, maxYear: maxYear.value });
 };
 const revealNavigationYear = () => {
   const year = navigationYear.value;
@@ -148,14 +150,8 @@ const toggleYearPicker = () => {
 const selectedYearIndex = computed(() =>
   typeof navigationYear.value === 'number' ? years.value.indexOf(navigationYear.value) : -1,
 );
-const yearIndicatorStyle = computed(() => ({
-  '--pick-column': selectedYearIndex.value % 4,
-  '--pick-row': Math.floor(selectedYearIndex.value / 4),
-}));
-const monthIndicatorStyle = computed(() => ({
-  '--pick-column': navigationMonth.value % 3,
-  '--pick-row': Math.floor(navigationMonth.value / 3),
-}));
+const yearIndicatorStyle = computed(() => calendarPickerIndicatorStyle({ index: selectedYearIndex.value, columns: 4 }));
+const monthIndicatorStyle = computed(() => calendarPickerIndicatorStyle({ index: navigationMonth.value, columns: 3 }));
 const months = Array.from({ length: 12 }, (_, month) => month);
 const monthNumber = ({ year, month }: { year: number; month: number }) => year * 12 + month;
 const boundaryMonth = (date: Date | undefined, fallback: number) =>

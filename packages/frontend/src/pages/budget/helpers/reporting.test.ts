@@ -12,10 +12,9 @@ import {
   periodProgress,
   periodSpend,
   spendingPace,
-  trendPaddingStarts,
-  trendBars,
   sumOverspent,
 } from '../helpers';
+import { trendBars, trendPaddingStarts } from './reporting-trends';
 
 describe('periodSpend', () => {
   it('measures spent against spent plus what is left', () => {

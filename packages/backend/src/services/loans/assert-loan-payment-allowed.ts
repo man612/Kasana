@@ -8,7 +8,7 @@ import { lockLoanAccountRow, projectLoanOverpay } from '@services/loans/project-
 
 /**
  * Single home for the "institutional loans can't go into credit" invariant —
- * both `createOppositeTransaction` and `updateTransaction` delegate here.
+ * both new opposite-leg pairing and `updateTransaction` delegate here.
  * SELECT ... FOR UPDATE on the loan account row: concurrent payment writes
  * would otherwise each read the same pre-payment balance and jointly overpay.
  * Loan balances are negative cents (liability); income legs add toward zero,

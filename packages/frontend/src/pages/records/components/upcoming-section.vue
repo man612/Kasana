@@ -3,9 +3,7 @@ import { type SubscriptionListItem } from '@/api/subscriptions';
 import { editTransaction } from '@/api/transactions';
 import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { isPlanMatchWindowExpired, planExpiredDays } from '@/common/utils/planned-transactions';
-import BrandLogo from '@/components/common/brand-logo.vue';
 import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
-import CategoryCircle from '@/components/common/category-circle.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
@@ -16,16 +14,19 @@ import { PENDING_PLANNED_LIMIT, usePendingPlannedTransactions } from '@/composab
 import { useSubscriptionsList } from '@/composable/data-queries/subscriptions';
 import { useDateLocale } from '@/composable/use-date-locale';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
-import { formatUIAmount, toLocalCurrencyNumber } from '@/js/helpers';
+import { formatUIAmount } from '@/js/helpers';
 import SubscriptionMarkPaidDialog from '@/pages/planned/subscriptions/components/subscription-mark-paid-dialog.vue';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { ACCOUNT_TYPES, TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { addDays, isBefore, isFuture, parseISO, startOfDay } from 'date-fns';
-import { AlertCircleIcon, CalendarClockIcon, CircleCheckIcon, EyeOffIcon, PencilIcon, Trash2Icon } from '@lucide/vue';
+import { AlertCircleIcon, CalendarClockIcon, EyeOffIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, defineAsyncComponent, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import UpcomingPlanRow from './upcoming-plan-row.vue';
+import UpcomingSubscriptionRow from './upcoming-subscription-row.vue';
 
 /** Payments due within this many days (inclusive) count as upcoming. */
 const UPCOMING_DAYS_WINDOW = 3;
@@ -124,11 +125,8 @@ function planAmount({ plan }: { plan: TransactionModel }): string {
   return formatUIAmount(signed, { currency: plan.currencyCode });
 }
 
-function isPlanUnconfirmed({ plan }: { plan: TransactionModel }): boolean {
-  return isPlanMatchWindowExpired({ time: plan.time });
-}
-
-function planUnconfirmedTooltip({ plan }: { plan: TransactionModel }): string {
+function planUnconfirmedTooltip({ plan }: { plan: TransactionModel }): string | null {
+  if (!isPlanMatchWindowExpired({ time: plan.time })) return null;
   return t('transactions.planned.expiredTooltip', {
     days: planExpiredDays({ time: plan.time }),
   });
@@ -227,36 +225,16 @@ function confirmDeletePlan() {
       </div>
 
       <!-- One row per actionable subscription (overdue first, then upcoming by dueDate ASC) -->
-      <div v-for="sub in relevantSubscriptions" :key="sub.id" class="flex min-w-0 items-center gap-3">
-        <BrandLogo v-bind="toEntityLogoDisplayProps(sub)" :name="sub.name" class="size-7 shrink-0" />
-
-        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="truncate text-sm leading-tight font-medium">{{ sub.name }}</span>
-          <div class="flex items-center gap-1.5">
-            <span
-              v-if="sub.currentPeriod && isOverdue(sub.currentPeriod.dueDate)"
-              class="bg-destructive/10 text-destructive-text inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-medium"
-            >
-              <AlertCircleIcon class="size-3" />
-              {{ $t('records.upcomingSection.overdueBadge') }}
-            </span>
-            <span
-              v-else
-              class="text-muted-foreground bg-muted inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-medium"
-            >
-              {{ $t('records.upcomingSection.scheduledBadge') }}
-            </span>
-            <span v-if="sub.expectedAmount != null" class="text-muted-foreground text-xs">
-              {{ sub.expectedCurrencyCode }}
-              {{ toLocalCurrencyNumber(sub.expectedAmount, { currency: sub.expectedCurrencyCode ?? undefined }) }}
-            </span>
-          </div>
-        </div>
-
-        <Button variant="outline" size="sm" class="shrink-0" @click="handleMarkPaid(sub)">
-          {{ $t('records.upcomingSection.payAction') }}
-        </Button>
-      </div>
+      <UpcomingSubscriptionRow
+        v-for="sub in relevantSubscriptions"
+        :key="sub.id"
+        :logo="toEntityLogoDisplayProps(sub)"
+        :name="sub.name"
+        :overdue="Boolean(sub.currentPeriod && isOverdue(sub.currentPeriod.dueDate))"
+        :expected-amount="sub.expectedAmount"
+        :expected-currency-code="sub.expectedCurrencyCode"
+        @mark-paid="handleMarkPaid(sub)"
+      />
 
       <div v-if="isPlansError" class="flex min-w-0 items-center justify-between gap-3">
         <span class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
@@ -269,73 +247,20 @@ function confirmDeletePlan() {
       </div>
 
       <!-- Pending plans: money the user expects to move, not a bill to pay -->
-      <div v-for="plan in visiblePlans" :key="plan.id" class="flex min-w-0 items-center gap-3">
-        <CategoryCircle :category-id="plan.categoryId" />
-
-        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="truncate text-sm leading-tight font-medium">{{ planTitle({ plan }) }}</span>
-          <div class="flex items-center gap-1.5">
-            <DesktopOnlyTooltip v-if="isPlanUnconfirmed({ plan })" :content="planUnconfirmedTooltip({ plan })">
-              <span
-                class="text-warning-text bg-warning/10 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-medium"
-              >
-                <AlertCircleIcon class="size-3" />
-                {{ $t('records.upcomingSection.unconfirmedBadge') }}
-              </span>
-            </DesktopOnlyTooltip>
-            <span
-              v-else
-              class="text-muted-foreground bg-muted inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-none font-medium"
-            >
-              {{ $t('records.upcomingSection.expectedBadge') }}
-            </span>
-            <span class="text-muted-foreground text-xs">{{ planDate({ plan }) }}</span>
-          </div>
-        </div>
-
-        <span
-          :class="[
-            'text-amount shrink-0 text-sm',
-            plan.transactionType === TRANSACTION_TYPES.income ? 'text-app-income-color' : 'text-app-expense-color',
-          ]"
-        >
-          {{ planAmount({ plan }) }}
-        </span>
-
-        <div class="flex shrink-0 items-center gap-1">
-          <DesktopOnlyTooltip v-if="canConfirmPlan({ plan })" :content="$t('records.upcomingSection.confirmTooltip')">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              :aria-label="$t('records.upcomingSection.confirmAction')"
-              :disabled="confirmPlanMutation.isPending.value"
-              @click="confirmPlanMutation.mutate({ plan })"
-            >
-              <CircleCheckIcon class="text-app-income-color size-3.5" />
-            </Button>
-          </DesktopOnlyTooltip>
-          <DesktopOnlyTooltip :content="$t('common.actions.edit')">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              :aria-label="$t('common.actions.edit')"
-              @click="handleEditPlan({ plan })"
-            >
-              <PencilIcon class="size-3.5" />
-            </Button>
-          </DesktopOnlyTooltip>
-          <DesktopOnlyTooltip :content="$t('common.actions.delete')">
-            <Button
-              variant="ghost-destructive"
-              size="icon-sm"
-              :aria-label="$t('common.actions.delete')"
-              @click="handleDeletePlan({ plan })"
-            >
-              <Trash2Icon class="size-3.5" />
-            </Button>
-          </DesktopOnlyTooltip>
-        </div>
-      </div>
+      <UpcomingPlanRow
+        v-for="plan in visiblePlans"
+        :key="plan.id"
+        :category-id="plan.categoryId"
+        :title="planTitle({ plan })"
+        :expiry-tooltip="planUnconfirmedTooltip({ plan })"
+        :date="planDate({ plan })"
+        :income="plan.transactionType === TRANSACTION_TYPES.income"
+        :amount="planAmount({ plan })"
+        :confirmation="canConfirmPlan({ plan }) ? { pending: confirmPlanMutation.isPending.value } : null"
+        @confirm="confirmPlanMutation.mutate({ plan })"
+        @edit="handleEditPlan({ plan })"
+        @delete="handleDeletePlan({ plan })"
+      />
 
       <span v-if="hiddenPlansCount > 0" class="text-muted-foreground text-xs">
         {{

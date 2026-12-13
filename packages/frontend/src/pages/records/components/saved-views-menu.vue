@@ -29,84 +29,17 @@
 
     <PopoverContent align="start" class="w-80 max-w-[calc(100vw-1.5rem)] p-1">
       <slot name="list-settings" :close="close" />
-      <ScrollArea class="max-h-72" viewport-class="max-h-72">
-        <p v-if="views.length === 0" class="text-muted-foreground px-2 py-3 text-center text-sm">
-          {{ $t('transactions.savedViews.empty') }}
-        </p>
-        <div v-for="(view, index) in views" :key="view.id" class="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            :class="
-              cn(
-                'h-auto min-w-0 flex-1 justify-start gap-2 px-2 py-1.5 font-normal',
-                view.id === activeView?.id && 'bg-accent',
-              )
-            "
-            @click="applyView({ view })"
-          >
-            <CheckIcon :class="cn('size-4 shrink-0', view.id === activeView?.id ? 'opacity-100' : 'opacity-0')" />
-            <span class="flex min-w-0 flex-1 flex-col text-left">
-              <span class="truncate">{{ view.name }}</span>
-              <span class="text-muted-foreground truncate text-xs">{{ summaries[index] }}</span>
-            </span>
-            <span v-if="counts[index]?.isLoading" class="bg-muted h-4 w-7 shrink-0 animate-pulse rounded-full" />
-            <span
-              v-else-if="counts[index]?.data"
-              class="bg-muted text-muted-foreground shrink-0 rounded-full px-2 text-xs tabular-nums"
-            >
-              {{ counts[index]?.data?.count }}
-            </span>
-          </Button>
-
-          <DesktopOnlyTooltip :content="$t('transactions.savedViews.actions')">
-            <span class="inline-flex">
-              <Popover>
-                <PopoverTrigger as-child>
-                  <Button variant="ghost" size="icon-sm" :aria-label="$t('transactions.savedViews.actions')">
-                    <EllipsisIcon class="size-4" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" class="flex w-44 flex-col p-1">
-                  <Button variant="ghost" size="sm" class="justify-start font-normal" @click="openNameDialog({ view })">
-                    <PencilIcon class="size-4" />
-                    {{ $t('transactions.savedViews.rename') }}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    class="justify-start font-normal"
-                    :disabled="index === 0 || isPatching"
-                    @click="moveView({ index, offset: -1 })"
-                  >
-                    <ArrowUpIcon class="size-4" />
-                    {{ $t('transactions.savedViews.moveUp') }}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    class="justify-start font-normal"
-                    :disabled="index === views.length - 1 || isPatching"
-                    @click="moveView({ index, offset: 1 })"
-                  >
-                    <ArrowDownIcon class="size-4" />
-                    {{ $t('transactions.savedViews.moveDown') }}
-                  </Button>
-                  <Button
-                    variant="ghost-destructive"
-                    size="sm"
-                    class="justify-start font-normal"
-                    @click="openDeleteDialog({ view })"
-                  >
-                    <Trash2Icon class="size-4" />
-                    {{ $t('common.actions.delete') }}
-                  </Button>
-                </PopoverContent>
-              </Popover>
-            </span>
-          </DesktopOnlyTooltip>
-        </div>
-      </ScrollArea>
+      <SavedViewsList
+        :views="views"
+        :resolved-views="resolvedViews"
+        :counts="counts"
+        :active-id="activeView?.id"
+        :is-patching="isPatching"
+        @apply="applyView({ view: $event })"
+        @rename="openNameDialog({ view: $event })"
+        @move="moveView"
+        @delete="openDeleteDialog({ view: $event })"
+      />
 
       <div class="border-border mt-1 flex flex-col gap-1 border-t pt-1">
         <Button
@@ -198,38 +131,20 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import InputField from '@/components/fields/input-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/lib/ui/popover';
-import { ScrollArea } from '@/components/lib/ui/scroll-area';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useNotificationCenter } from '@/components/notification-center';
-import { DEFAULT_FILTERS, type FiltersStruct } from '@/components/records-filters/const';
-import { FILTER_REGISTRY, type FilterKey } from '@/components/records-filters/filter-registry';
-import {
-  buildViewConfig,
-  holdsPresetRange,
-  resolveView,
-  useActiveView,
-} from '@/components/records-filters/saved-views';
+import type { FiltersStruct } from '@/components/records-filters/const';
 import { buildFilterParams } from '@/components/records-filters/transactions-with-filters';
-import { DEFAULT_SORTING, type TableSorting } from '@/components/transactions-table/columns';
+import type { TableSorting } from '@/components/transactions-table/columns';
 import { useUserSettings } from '@/composable/data-queries/user-settings';
 import { cn } from '@/lib/utils';
-import { MAX_SAVED_TRANSACTION_VIEWS, type SavedTransactionView } from '@bt/shared/types';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  BookmarkIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  EllipsisIcon,
-  PencilIcon,
-  PlusIcon,
-  RotateCcwIcon,
-  Trash2Icon,
-} from '@lucide/vue';
+import type { SavedTransactionView } from '@bt/shared/types';
+import { BookmarkIcon, ChevronDownIcon, PlusIcon, RotateCcwIcon } from '@lucide/vue';
 import { useQueries } from '@tanstack/vue-query';
-import { isEqual } from 'lodash-es';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import SavedViewsList from './saved-views-list.vue';
+import { useRecordsSavedViewState } from './use-records-saved-view-state';
 
 const COUNT_STALE_TIME_MS = 24 * 60 * 60 * 1_000;
 // Tighter than the server's limit: the name has to fit the toolbar button and the popover row.
@@ -256,52 +171,26 @@ const close = () => {
   isOpen.value = false;
 };
 const views = computed<SavedTransactionView[]>(() => settings.value?.savedTransactionViews ?? []);
-const resolvedViews = computed(() => views.value.map((view) => resolveView({ view })));
-
-const active = useActiveView();
-const activeView = computed(() => views.value.find((view) => view.id === active.value?.id));
-const appliedOn = computed(() => (active.value ? new Date(active.value.appliedOn) : undefined));
-const setActive = ({ id }: { id: string }) => {
-  active.value = { id, appliedOn: new Date().toISOString() };
-};
-// `batchId` is never saved, so it must not make the page state differ from a view either.
-const current = computed(() => ({ filters: { ...filters.value, batchId: null }, sorting: sorting.value }));
-const isModified = computed(
-  () => !!activeView.value && !isEqual(resolveView({ view: activeView.value, now: appliedOn.value }), current.value),
-);
-
-// Nothing to save without filters, and a second view with the same filters is only a duplicate.
-const canSaveNew = computed(
-  () =>
-    views.value.length < MAX_SAVED_TRANSACTION_VIEWS &&
-    !isEqual(current.value.filters, DEFAULT_FILTERS) &&
-    !(activeView.value && !isModified.value) &&
-    !resolvedViews.value.some((resolved) => isEqual(resolved, current.value)),
-);
-
-const presetLabels = computed(() => ({
-  thisMonth: t('transactions.filters.dateRange.presets.thisMonth'),
-  last3Months: t('transactions.filters.dateRange.presets.last3Months'),
-  last6Months: t('transactions.filters.dateRange.presets.last6Months'),
-  last12Months: t('transactions.filters.dateRange.presets.last12Months'),
-}));
-
-const summaries = computed(() =>
-  views.value.map((view, index) => {
-    // A preset range is named on its own, so it is not counted as a filter.
-    const filtersCount = (Object.keys(FILTER_REGISTRY) as FilterKey[]).filter(
-      (key) =>
-        !(key === 'date' && view.datePreset) && FILTER_REGISTRY[key].isActive(resolvedViews.value[index]!.filters),
-    ).length;
-
-    return [
-      view.datePreset && presetLabels.value[view.datePreset],
-      filtersCount > 0 && t('transactions.savedViews.filtersCount', filtersCount),
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }),
-);
+const {
+  resolvedViews,
+  activeView,
+  setActive,
+  isModified,
+  canSaveNew,
+  applyView,
+  resetView,
+  revert,
+  buildCurrentView,
+  prepareActiveViewUpdate,
+} = useRecordsSavedViewState({
+  views,
+  filters,
+  sorting,
+  onApplied: () => {
+    isOpen.value = false;
+    emit('applied');
+  },
+});
 
 const counts = useQueries({
   queries: computed(() =>
@@ -318,28 +207,6 @@ const counts = useQueries({
   ),
 });
 
-const applyView = ({ view }: { view: SavedTransactionView }) => {
-  const resolved = resolveView({ view });
-
-  filters.value = resolved.filters;
-  sorting.value = resolved.sorting;
-  setActive({ id: view.id });
-  isOpen.value = false;
-  emit('applied');
-};
-
-const resetView = () => {
-  filters.value = { ...DEFAULT_FILTERS };
-  sorting.value = { ...DEFAULT_SORTING };
-  active.value = null;
-  isOpen.value = false;
-  emit('applied');
-};
-
-const revert = () => {
-  if (activeView.value) applyView({ view: activeView.value });
-};
-
 const saveViews = async ({ next, toast }: { next: SavedTransactionView[]; toast: string }) => {
   try {
     await patchAsync({ savedTransactionViews: next });
@@ -352,19 +219,10 @@ const saveViews = async ({ next, toast }: { next: SavedTransactionView[]; toast:
 };
 
 const updateActiveView = async () => {
-  const view = activeView.value;
-  if (!view || !appliedOn.value) return;
-
-  const config = buildViewConfig(current.value);
-  const keepsRolling = holdsPresetRange({ view, filters: filters.value, appliedOn: appliedOn.value });
-  const datePreset = config.datePreset ?? (keepsRolling ? view.datePreset : undefined);
-
-  const saved = await saveViews({
-    next: views.value.map((item) => (item.id === view.id ? { ...item, ...config, datePreset } : item)),
-    toast: t('transactions.savedViews.updatedToast'),
-  });
-  // A range detected as a preset today is today's range, so the view now counts as applied today.
-  if (saved && config.datePreset) setActive({ id: view.id });
+  const update = prepareActiveViewUpdate();
+  if (!update) return;
+  const saved = await saveViews({ next: update.next, toast: t('transactions.savedViews.updatedToast') });
+  if (saved) update.markSaved();
 };
 
 const moveView = ({ index, offset }: { index: number; offset: number }) => {
@@ -397,7 +255,7 @@ const submitName = async () => {
     });
     if (!saved) return;
   } else {
-    const created: SavedTransactionView = { id: randomId(), name, ...buildViewConfig(current.value) };
+    const created: SavedTransactionView = { id: randomId(), name, ...buildCurrentView() };
     const saved = await saveViews({ next: [...views.value, created], toast: t('transactions.savedViews.savedToast') });
     if (!saved) return;
     setActive({ id: created.id });

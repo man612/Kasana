@@ -157,30 +157,11 @@
         <AiUsageBadge :feature="AI_FEATURE.statementParsing" />
       </div>
 
-      <!-- Extraction Progress -->
-      <div v-if="store.isExtracting" class="space-y-3">
-        <div class="flex items-center gap-3">
-          <div class="bg-muted h-2 flex-1 overflow-hidden rounded-full">
-            <div
-              class="bg-primary h-full rounded-full transition-all duration-300 ease-out"
-              :style="{ width: `${extractionProgress}%` }"
-            />
-          </div>
-          <span class="text-muted-foreground w-10 text-right text-sm font-medium"> {{ extractionProgress }}% </span>
-        </div>
-        <p class="text-muted-foreground text-center text-xs">
-          <template v-if="extractingPosition">
-            {{
-              $t('pages.statementParser.uploadExtract.progressFile', {
-                name: extractingPosition.name,
-                current: extractingPosition.current,
-                total: extractingPosition.total,
-              })
-            }}
-          </template>
-          <template v-else>{{ $t('pages.statementParser.uploadExtract.progressMessage') }}</template>
-        </p>
-      </div>
+      <UploadExtractRunStatus
+        v-if="store.isExtracting"
+        :extraction-progress="extractionProgress"
+        :extracting-position="extractingPosition"
+      />
     </div>
 
     <Callout v-if="store.extractionFailures.length" variant="destructive">
@@ -280,7 +261,7 @@ import {
   Loader2Icon,
   SparklesIcon,
 } from '@lucide/vue';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import {
@@ -292,6 +273,8 @@ import {
 } from '../utils/file-validation';
 import { fitImageForUpload } from '../utils/fit-image-for-upload';
 import CostEstimateWarnings from './cost-estimate-warnings.vue';
+import { useUploadExtractRunStatus } from './upload-extract-run-status-model';
+import UploadExtractRunStatus from './upload-extract-run-status.vue';
 
 const { t } = useI18n();
 const store = useStatementParserStore();
@@ -301,9 +284,6 @@ const { isReached } = useAiAllowance();
 const dropzoneError = ref('');
 const fileError = ref('');
 const passwords = ref<Record<string, string>>({});
-const extractionStatus = ref('');
-/** Progress within the file currently being extracted, 0-100. */
-const fileProgress = ref(0);
 const isIngesting = ref(false);
 
 const dropzoneFiles = computed(() => store.fileEntries.map((entry) => entry.file));
@@ -344,89 +324,18 @@ const fileRows = computed(() =>
   }),
 );
 
-/** Files that take part in the current extraction run (estimated, or already settled by it). */
-const extractionRunEntries = computed(() =>
-  store.fileEntries.filter((entry) => ['estimated', 'extracted', 'extractionFailed'].includes(entryStatus({ entry }))),
-);
-
-/** Position of the file being extracted, for the "3 of 5" progress caption. */
-const extractingPosition = computed(() => {
-  const index = extractionRunEntries.value.findIndex((entry) => entry.id === store.extractingFileId);
-  if (index === -1) return null;
-  return {
-    name: extractionRunEntries.value[index]!.file.name,
-    current: index + 1,
-    total: extractionRunEntries.value.length,
-  };
+const { extractionStatus, extractionProgress, extractingPosition } = useUploadExtractRunStatus({
+  entries: computed(() =>
+    store.fileEntries.map((entry) => ({
+      id: entry.id,
+      name: entry.file.name,
+      state: entryStatus({ entry }),
+      settled: !!(entry.extraction || entry.extractionError),
+    })),
+  ),
+  extractingFileId: computed(() => store.extractingFileId),
+  isExtracting: computed(() => store.isExtracting),
 });
-
-/** Settled files count as a whole slice each; the in-flight file adds its animated fraction. */
-const extractionProgress = computed(() => {
-  const total = extractionRunEntries.value.length;
-  if (!total) return 0;
-  const settled = extractionRunEntries.value.filter((entry) => entry.extraction || entry.extractionError).length;
-  const inFlight = store.isExtracting ? fileProgress.value / 100 : 0;
-  return Math.min(100, Math.round(((settled + inFlight) / total) * 100));
-});
-
-let progressInterval: ReturnType<typeof setInterval> | null = null;
-let statusTimeouts: ReturnType<typeof setTimeout>[] = [];
-
-watch(
-  () => store.extractingFileId,
-  (fileId) => {
-    cleanupProgressAnimation();
-    fileProgress.value = 0;
-    if (!fileId) return;
-    extractionStatus.value = t('pages.statementParser.uploadExtract.status.sendingFile');
-    startProgressAnimation();
-    scheduleStatusMessages();
-  },
-);
-
-onUnmounted(() => {
-  cleanupProgressAnimation();
-});
-
-function cleanupProgressAnimation() {
-  if (progressInterval) {
-    clearInterval(progressInterval);
-    progressInterval = null;
-  }
-  statusTimeouts.forEach(clearTimeout);
-  statusTimeouts = [];
-}
-
-function startProgressAnimation() {
-  fileProgress.value = 0;
-  const startTime = Date.now();
-
-  progressInterval = setInterval(() => {
-    const elapsed = (Date.now() - startTime) / 1000;
-
-    // Logarithmic progress curve that slows down over time.
-    // Caps at 95% so we never claim done before the server says so.
-    fileProgress.value = Math.min(95, 100 * (1 - Math.exp(-elapsed / 25)));
-  }, 200);
-}
-
-function scheduleStatusMessages() {
-  // AI extraction typically takes 20-60 seconds per file — show progressive status messages.
-  const statusUpdates = [
-    { delay: 3000, message: t('pages.statementParser.uploadExtract.status.readingDocument') },
-    { delay: 8000, message: t('pages.statementParser.uploadExtract.status.analyzingStructure') },
-    { delay: 15000, message: t('pages.statementParser.uploadExtract.status.extractingData') },
-    { delay: 25000, message: t('pages.statementParser.uploadExtract.status.processingTransactions') },
-    { delay: 40000, message: t('pages.statementParser.uploadExtract.status.finalizing') },
-    { delay: 55000, message: t('pages.statementParser.uploadExtract.status.almostDone') },
-  ];
-
-  statusTimeouts = statusUpdates.map(({ delay, message }) =>
-    setTimeout(() => {
-      if (store.isExtracting) extractionStatus.value = message;
-    }, delay),
-  );
-}
 
 /** Sync size and extension gate for the dropzone; the async magic-byte check runs in `handleSelectionChange`. */
 function validateSizeAndExtension(file: File): string | null {

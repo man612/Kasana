@@ -5,8 +5,8 @@ import type { UI_FORM_STRUCT } from '../types';
 import { buildFormFingerprint } from '../utils/build-form-fingerprint';
 import type { TransferDestinationType } from './transfer-form';
 
-/** Owns only the fingerprint baseline and derived dismissal/save state.
- * The host owns commit, prepopulation and the deliberate pristine type reset. */
+/** Owns when the editor draft is considered clean, including a pristine creation type change.
+ * Hydration owns external data mapping; submission owns commit. */
 export function useTransactionDraftState({
   form,
   transferDestinationType,
@@ -17,6 +17,7 @@ export function useTransactionDraftState({
   isReadOnly,
   hasPersisted,
   isLoading,
+  detachAppliedTemplate,
 }: {
   form: Readonly<Ref<UI_FORM_STRUCT>>;
   transferDestinationType: Readonly<Ref<TransferDestinationType>>;
@@ -27,6 +28,7 @@ export function useTransactionDraftState({
   isReadOnly: Readonly<Ref<boolean>>;
   hasPersisted: Readonly<Ref<boolean>>;
   isLoading: Readonly<Ref<boolean>>;
+  detachAppliedTemplate: () => void;
 }) {
   const trackedFormFingerprint = () =>
     buildFormFingerprint({
@@ -36,6 +38,9 @@ export function useTransactionDraftState({
       pendingAttachments: pendingAttachments.value,
     });
   const initialFormFingerprint = ref('');
+  const captureBaseline = () => {
+    initialFormFingerprint.value = trackedFormFingerprint();
+  };
   let disposed = false;
   onScopeDispose(() => {
     disposed = true;
@@ -47,10 +52,19 @@ export function useTransactionDraftState({
     async (ready) => {
       if (!ready) return;
       await nextTick();
-      if (!disposed) initialFormFingerprint.value = trackedFormFingerprint();
+      if (!disposed) captureBaseline();
     },
     { immediate: true },
   );
+  const selectTransactionType = (type: UI_FORM_STRUCT['type'], disabled = false) => {
+    if (disabled || type === form.value.type) return;
+    const pristineCreation = isFormCreation.value && initialFormFingerprint.value === trackedFormFingerprint();
+    detachAppliedTemplate();
+    form.value.type = type;
+    // Type-derived watchers update other draft fields; capture only after they settle.
+    if (pristineCreation) void nextTick(captureBaseline);
+  };
+
   const isEditUnchanged = computed(
     () =>
       !isFormCreation.value &&
@@ -63,5 +77,5 @@ export function useTransactionDraftState({
     Boolean(initialFormFingerprint.value) &&
     trackedFormFingerprint() !== initialFormFingerprint.value;
   const isSaving = () => isLoading.value && !hasPersisted.value;
-  return { trackedFormFingerprint, initialFormFingerprint, isEditUnchanged, hasUnsavedChanges, isSaving };
+  return { selectTransactionType, isEditUnchanged, hasUnsavedChanges, isSaving };
 }

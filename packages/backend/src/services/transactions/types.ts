@@ -96,7 +96,7 @@ interface UpdateTransferParams {
   transferNature?: TRANSACTION_TRANSFER_NATURE;
   transferId?: string;
   /**
-   * Skip the per-leg loan overpay guard in `createOppositeTransaction`. Set
+   * Skip the per-leg loan overpay guard when pairing a new opposite leg. Set
    * only by `linkLoanPayments`, which row-locks the loan and runs one aggregate
    * overpay check for the batch. No Zod schema accepts it, so an HTTP client
    * cannot set it.

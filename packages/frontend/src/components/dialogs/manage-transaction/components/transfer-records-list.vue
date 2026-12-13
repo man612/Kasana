@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { loadTransactions, loadTransferRecommendations } from '@/api/transactions';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
-import DateField from '@/components/fields/date-field.vue';
-import InputField from '@/components/fields/input-field.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import TransactionRecordSkeleton from '@/components/transactions-list/transaction-record-skeleton.vue';
@@ -12,11 +9,14 @@ import { useVirtualizedInfiniteScroll } from '@/composable/virtualized-infinite-
 import { TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query';
 import { isDate } from 'date-fns';
-import { isEqual, isNil, omitBy } from 'lodash-es';
+import { isNil, omitBy } from 'lodash-es';
 import { CircleAlertIcon, ListFilterIcon, SparklesIcon } from '@lucide/vue';
 import { useResizeObserver } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+
+import { useRelatedRecordFilters } from '../composables/use-related-record-filters';
+import RelatedRecordFiltersDialog from './related-record-filters-dialog.vue';
 
 interface TransferRecordsListProps {
   transactionType: TRANSACTION_TYPES;
@@ -36,34 +36,16 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const DEFAULT_FILTERS: {
-  start: Date | undefined;
-  end: Date | undefined;
-  amountGte: number | null;
-  amountLte: number | null;
-} = {
-  start: undefined,
-  end: undefined,
-  amountGte: null,
-  amountLte: null,
-};
-
-const isFiltersDialogOpen = ref(false);
-const filters = ref({ ...DEFAULT_FILTERS });
-const appliedFilters = ref({ ...DEFAULT_FILTERS });
-
-const isResetButtonDisabled = computed(() => isEqual(filters.value, DEFAULT_FILTERS));
-const isAnyFiltersApplied = computed(() => !isEqual(appliedFilters.value, DEFAULT_FILTERS));
-const isFiltersOutOfSync = computed(() => !isEqual(filters.value, appliedFilters.value));
-const resetFilters = () => {
-  filters.value = { ...DEFAULT_FILTERS };
-  appliedFilters.value = { ...DEFAULT_FILTERS };
-  isFiltersDialogOpen.value = false;
-};
-const applyFilters = () => {
-  appliedFilters.value = { ...filters.value };
-  isFiltersDialogOpen.value = false;
-};
+const {
+  isFiltersDialogOpen,
+  filters,
+  appliedFilters,
+  isResetButtonDisabled,
+  isAnyFiltersApplied,
+  isFiltersOutOfSync,
+  resetFilters,
+  applyFilters,
+} = useRelatedRecordFilters();
 
 // Check if we can fetch recommendations
 // Either: have transactionId (editing) OR have form data (creating)
@@ -203,7 +185,18 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll({
 <template>
   <div class="flex min-h-0 grow flex-col gap-2">
     <div class="flex">
-      <ResponsiveDialog v-model:open="isFiltersDialogOpen" dialog-content-class="max-w-[350px]">
+      <RelatedRecordFiltersDialog
+        v-model:open="isFiltersDialogOpen"
+        v-model:start="filters.start"
+        v-model:end="filters.end"
+        v-model:minimum="filters.amountGte"
+        v-model:maximum="filters.amountLte"
+        variant="transfer"
+        :reset-disabled="isResetButtonDisabled"
+        :has-draft-changes="isFiltersOutOfSync"
+        @reset="resetFilters"
+        @apply="applyFilters"
+      >
         <template #trigger>
           <Button variant="ghost" size="icon" class="ml-auto">
             <div class="relative">
@@ -215,51 +208,7 @@ const { virtualRows, totalSize } = useVirtualizedInfiniteScroll({
             </div>
           </Button>
         </template>
-
-        <template #title>{{ t('dialogs.manageTransaction.transferRecordsList.filtersDialogTitle') }}</template>
-
-        <div class="grid gap-4">
-          <DateField
-            v-model="filters.start"
-            :calendar-options="{
-              maxDate: filters.end,
-            }"
-            :label="t('dialogs.manageTransaction.transferRecordsList.fromDateLabel')"
-          />
-          <DateField
-            v-model="filters.end"
-            :calendar-options="{
-              minDate: filters.start,
-            }"
-            :label="t('dialogs.manageTransaction.transferRecordsList.toDateLabel')"
-          />
-
-          <div class="flex gap-2">
-            <InputField
-              v-model="filters.amountGte"
-              :label="t('dialogs.manageTransaction.transferRecordsList.amountFromLabel')"
-              :placeholder="t('dialogs.manageTransaction.transferRecordsList.amountFromPlaceholder')"
-            />
-            <InputField
-              v-model="filters.amountLte"
-              :label="t('dialogs.manageTransaction.transferRecordsList.amountToLabel')"
-              :placeholder="t('dialogs.manageTransaction.transferRecordsList.amountToPlaceholder')"
-            />
-          </div>
-
-          <div class="flex gap-2">
-            <Button variant="secondary" :disabled="isResetButtonDisabled" class="w-full shrink" @click="resetFilters">
-              {{ t('dialogs.manageTransaction.transferRecordsList.resetButton') }}
-            </Button>
-
-            <template v-if="isFiltersOutOfSync">
-              <Button variant="default" class="w-full shrink" @click="applyFilters">
-                {{ t('dialogs.manageTransaction.transferRecordsList.applyButton') }}
-              </Button>
-            </template>
-          </div>
-        </div>
-      </ResponsiveDialog>
+      </RelatedRecordFiltersDialog>
     </div>
 
     <ScrollArea ref="scrollAreaRef" class="min-h-0 flex-1" viewport-class="h-full">

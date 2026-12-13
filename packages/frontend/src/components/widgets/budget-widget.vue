@@ -17,11 +17,11 @@ import { useGridDisplayOptions } from '@/pages/budget/composables/use-grid-displ
 import {
   availablePillClass,
   formatPeriodShortLabel,
-  goalStatusDisplay,
   groupLines,
   periodProgress,
   periodSpend,
 } from '@/pages/budget/helpers';
+import { goalStatusDisplay } from '@/pages/budget/helpers/goal-presentation';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useRootStore } from '@/stores/root';
 import type { BudgetPlanPeriodViewLine } from '@bt/shared/types';

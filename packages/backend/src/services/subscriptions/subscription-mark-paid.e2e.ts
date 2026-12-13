@@ -825,7 +825,7 @@ describe('GET /subscriptions/:id/pay-preview?periodId – linked payments alread
     expect(candidate.amount).toBe(12.5);
     expect(candidate.accountId).toBe(account.id);
     expect(candidate.currencyCode).toBe(global.BASE_CURRENCY.code);
-    expect(new Date(candidate.time).toISOString()).toBe(new Date(tx.time).toISOString());
+    expect(candidate.time).toBe(new Date(tx.time).toISOString());
 
     // Without a periodId there is nothing to match against.
     const noPeriod = await helpers.getSubscriptionPayPreview({ id: sub.id, raw: true });

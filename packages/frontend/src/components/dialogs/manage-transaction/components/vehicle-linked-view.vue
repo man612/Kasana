@@ -7,9 +7,10 @@ import { useAccountsStore } from '@/stores/accounts';
 import type { TransactionModel } from '@bt/shared/types';
 import { useQuery } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
-import { DialogClose, DialogTitle } from 'reka-ui';
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
+
+import LinkedTransactionDetailShell from './linked-transaction-detail-shell.vue';
 
 const props = defineProps<{
   transaction: TransactionModel;
@@ -39,37 +40,23 @@ const ctaRoute = computed(() =>
 </script>
 
 <template>
-  <div class="rounded-t-xl">
-    <div class="bg-app-transfer-color h-3 rounded-t-lg" />
-    <div class="mb-4 flex items-center justify-between px-6 py-3">
-      <DialogTitle>
-        <span class="text-2xl">
-          {{ $t('dialogs.manageTransaction.vehicleLinked.title') }}
-        </span>
-      </DialogTitle>
-
-      <DialogClose>
-        <Button variant="ghost" @click="emit('close-modal')">
-          {{ $t('dialogs.manageTransaction.form.closeButton') }}
-        </Button>
-      </DialogClose>
+  <LinkedTransactionDetailShell
+    title-key="dialogs.manageTransaction.vehicleLinked.title"
+    @close-modal="emit('close-modal')"
+  >
+    <div class="bg-muted/30 border-border rounded-lg border p-4">
+      <p class="text-sm">
+        {{ $t('dialogs.manageTransaction.vehicleLinked.description', { name: accountName }) }}
+      </p>
+      <p class="text-muted-foreground mt-2 text-sm">
+        {{ $t('dialogs.manageTransaction.vehicleLinked.editHint') }}
+      </p>
     </div>
 
-    <div class="px-6 pb-6">
-      <div class="bg-muted/30 border-border rounded-lg border p-4">
-        <p class="text-sm">
-          {{ $t('dialogs.manageTransaction.vehicleLinked.description', { name: accountName }) }}
-        </p>
-        <p class="text-muted-foreground mt-2 text-sm">
-          {{ $t('dialogs.manageTransaction.vehicleLinked.editHint') }}
-        </p>
-      </div>
-
-      <RouterLink :to="ctaRoute" class="block" @click="emit('close-modal')">
-        <Button variant="outline" class="mt-4 w-full">
-          {{ $t('dialogs.manageTransaction.vehicleLinked.openVehicle', { name: accountName }) }}
-        </Button>
-      </RouterLink>
-    </div>
-  </div>
+    <RouterLink :to="ctaRoute" class="block" @click="emit('close-modal')">
+      <Button variant="outline" class="mt-4 w-full">
+        {{ $t('dialogs.manageTransaction.vehicleLinked.openVehicle', { name: accountName }) }}
+      </Button>
+    </RouterLink>
+  </LinkedTransactionDetailShell>
 </template>

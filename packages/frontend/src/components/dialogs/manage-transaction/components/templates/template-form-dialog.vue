@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import { VERBOSE_PAYMENT_TYPES, type VerbosePaymentType } from '@/common/const';
-import type { FormattedCategory } from '@/common/types';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import AccountSelectField from '@/components/fields/account-select-field.vue';
@@ -26,12 +24,9 @@ import { useFormValidation } from '@/composable/form-validator';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { isApiErrorWithCode } from '@/js/errors';
 import { useCategoriesStore } from '@/stores/categories/categories';
-import { findFormattedCategoryById } from '@/stores/categories/helpers';
 import {
   API_ERROR_CODES,
-  type AccountModel,
   type RecordId,
-  TRANSACTION_TYPES,
   type TransactionTemplateModel,
   type CreateTransactionTemplateBody,
 } from '@bt/shared/types';
@@ -43,11 +38,7 @@ import { useI18n } from 'vue-i18n';
 import type { TemplateFormMode } from '../../composables/use-transaction-templating';
 import type { TemplateFormSources } from '../../utils/template-to-form';
 import { TEMPLATE_STALE_REASON_KEYS, getTemplateStaleReason } from './template-staleness';
-
-/** Mirrors the backend's `name` schema, so a seeded name never fails validation on arrival. */
-const NAME_MAX_LENGTH = 100;
-// Leaves room for the " 2"-style suffix `buildUniqueName` appends.
-const SEEDED_NAME_MAX_LENGTH = NAME_MAX_LENGTH - 4;
+import { NAME_MAX_LENGTH, editsExistingTemplate, useTemplateFormDraft } from './use-template-form-draft';
 
 const props = defineProps<{
   open: boolean;
@@ -74,13 +65,13 @@ const createMutation = useCreateTransactionTemplate();
 const updateMutation = useUpdateTransactionTemplate();
 const deleteMutation = useDeleteTransactionTemplate();
 
-const initialFormSnapshot = ref('');
+const { form, resetDraft, buildPayload, clearBaseline, captureBaseline, hasUnsavedChanges } = useTemplateFormDraft();
 const isDiscardConfirmationOpen = ref(false);
 const isOpen = computed({
   get: () => props.open,
   set: (value: boolean) => {
     if (!value && isPending.value) return;
-    if (!value && initialFormSnapshot.value && JSON.stringify(buildPayload()) !== initialFormSnapshot.value) {
+    if (!value && hasUnsavedChanges()) {
       isDiscardConfirmationOpen.value = true;
       return;
     }
@@ -92,7 +83,7 @@ const confirmDiscard = () => {
   emit('update:open', false);
 };
 
-const isEditingExisting = computed(() => props.mode === 'edit' || props.mode === 'update');
+const isEditingExisting = computed(() => editsExistingTemplate(props.mode));
 const fromCurrentForm = computed(() => props.mode === 'save-current' || props.mode === 'update');
 
 const title = computed(() => {
@@ -100,23 +91,6 @@ const title = computed(() => {
   if (props.mode === 'new') return t('dialogs.manageTransaction.templates.form.titleNew');
   return t('dialogs.manageTransaction.templates.form.titleEdit');
 });
-
-const emptyTemplateForm = () => ({
-  name: '',
-  transactionType: TRANSACTION_TYPES.expense,
-  account: null as AccountModel | null,
-  keepAccount: true,
-  amount: null as number | null,
-  noAmount: true,
-  category: null as FormattedCategory | null,
-  payeeId: null as string | null,
-  tagIds: [] as string[],
-  paymentType: null as VerbosePaymentType | null,
-  note: '',
-  originalCurrencyCode: null as string | null,
-});
-
-const form = ref(emptyTemplateForm());
 
 const nameFieldRef = ref<InstanceType<typeof InputField> | null>(null);
 const nameConflictError = ref<string | null>(null);
@@ -131,60 +105,28 @@ const { isFormValid, getFieldErrorMessage, touchField, resetValidation } = useFo
 
 const nameErrorMessage = computed(() => nameConflictError.value ?? getFieldErrorMessage('form.name'));
 
-const buildUniqueName = ({ base }: { base: string }) => {
-  const seed = base.slice(0, SEEDED_NAME_MAX_LENGTH).trim();
-  if (!seed) return '';
-  const taken = new Set(props.existingNames.map((name) => name.toLowerCase()));
-  if (!taken.has(seed.toLowerCase())) return seed;
-  let suffix = 2;
-  while (taken.has(`${seed} ${suffix}`.toLowerCase())) suffix += 1;
-  return `${seed} ${suffix}`;
-};
-
-const seedFrom = ({ source }: { source: Omit<CreateTransactionTemplateBody, 'name'> }) => {
-  const account = source.accountId
-    ? (props.sources.sourceAccounts.find((item) => item.id === source.accountId) ?? null)
-    : null;
-
-  form.value.transactionType = source.transactionType;
-  form.value.account = account;
-  form.value.keepAccount = source.accountId == null;
-  form.value.amount = source.amount ?? null;
-  form.value.noAmount = source.amount == null;
-  form.value.category = source.categoryId
-    ? findFormattedCategoryById(formattedCategories.value, source.categoryId)
-    : null;
-  form.value.payeeId = source.payeeId ?? null;
-  form.value.tagIds = [...(source.tagIds ?? [])];
-  form.value.paymentType = VERBOSE_PAYMENT_TYPES.find((item) => item.value === source.paymentType) ?? null;
-  form.value.note = source.note ?? '';
-  form.value.originalCurrencyCode = source.originalCurrencyCode ?? null;
-};
-
-const seedName = () => {
-  if (isEditingExisting.value) return props.template?.name ?? '';
-  if (props.mode === 'new') return '';
-  const payeeName = props.initial?.payeeId ? payeeNameById.value[props.initial.payeeId] : null;
-  return buildUniqueName({ base: (payeeName ?? props.initial?.note ?? '').trim() });
-};
-
 watch(
   () => props.open,
   (open) => {
-    initialFormSnapshot.value = '';
+    clearBaseline();
     isDiscardConfirmationOpen.value = false;
     if (!open) return;
 
     nameConflictError.value = null;
     resetValidation();
 
-    const source = props.initial ?? props.template ?? null;
-    form.value = emptyTemplateForm();
-    if (source) seedFrom({ source });
-    form.value.name = seedName();
+    resetDraft({
+      mode: props.mode,
+      template: props.template,
+      initial: props.initial,
+      existingNames: props.existingNames,
+      sourceAccounts: props.sources.sourceAccounts,
+      categories: formattedCategories.value,
+      lookupPayeeName: (id) => payeeNameById.value[id],
+    });
     // Compare the normalized payload, not Vue object identity, before discarding edits.
     void nextTick(() => {
-      if (props.open) initialFormSnapshot.value = JSON.stringify(buildPayload());
+      if (props.open) captureBaseline();
     });
 
     // No autofocus on mobile: a selected input blocks vaul's swipe-to-close and pops the keyboard.
@@ -242,24 +184,6 @@ const canSave = computed(() => {
     (keepAccount ? noAmount : !!account && (noAmount || (amount != null && Number.isFinite(amount) && amount >= 0)))
   );
 });
-
-const buildPayload = (): CreateTransactionTemplateBody => {
-  const accountId = form.value.keepAccount ? null : (form.value.account?.id ?? null);
-  const note = form.value.note.trim();
-
-  return {
-    name: form.value.name.trim(),
-    transactionType: form.value.transactionType,
-    accountId,
-    amount: accountId === null || form.value.noAmount ? null : form.value.amount,
-    categoryId: form.value.category?.id ?? null,
-    payeeId: (form.value.payeeId as RecordId | null) ?? null,
-    paymentType: form.value.paymentType?.value ?? null,
-    note: note || null,
-    originalCurrencyCode: form.value.originalCurrencyCode,
-    tagIds: [...form.value.tagIds].sort() as RecordId[],
-  };
-};
 
 const save = async () => {
   touchField('form.name');

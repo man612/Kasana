@@ -13,10 +13,9 @@ import { logger } from '@js/utils';
 import Securities from '@models/investments/securities.model';
 import UsersCurrencies from '@models/users-currencies.model';
 import { withTransaction } from '@services/common/with-transaction';
-import { buildUsdRateLookup } from '@services/stats/build-usd-rate-lookup';
 import { getAggregatedBalanceHistory, toBalanceDateKey } from '@services/stats/get-balance-history';
 import { fetchSavingsTransactions, generatePeriodBuckets, getScopedEnabledPortfolios } from '@services/stats/utils';
-import { format, parseISO, subDays } from 'date-fns';
+import { format } from 'date-fns';
 import { Op } from 'sequelize';
 
 // The holdings/cash replays and their price + FX lookups are shared with
@@ -24,21 +23,13 @@ import { Op } from 'sequelize';
 // must agree with the net-worth chart the user reads them next to, and forking
 // the replay would let the two drift apart on every future fix.
 import { buildUnpricedSecurityLabels, buildValuationDegraded } from '../build-valuation-degraded';
-import {
-  buildUserRatesMap,
-  createFindLatestUsdRate,
-  createGetExchangeRate,
-} from '../get-combined-balance-history/exchange-rate-lookup';
 import { computeHoldingsValueByDate } from '../get-combined-balance-history/holdings-replay';
 import {
   accumulateCashDeltas,
   computePortfolioCashByDate,
 } from '../get-combined-balance-history/portfolio-cash-replay';
-import { collectPortfolioValuationCurrencyCodes } from '../get-combined-balance-history/portfolio-valuation-currencies';
-import { buildPriceLookupWithPreWindowAnchors } from '../get-combined-balance-history/security-price-anchors';
-import { createFindPriceForDate } from '../get-combined-balance-history/security-price-lookup';
 import type { SecurityRow } from '../get-combined-balance-history/types';
-import { loadPortfolioReplayInputs, loadPortfolioValuationMarketInputs } from '../portfolio-valuation-inputs';
+import { loadPortfolioMarketLookups, loadPortfolioReplayInputs } from '../portfolio-valuation-inputs';
 import { buildBoundaryDates, buildDenseDateRange } from './date-range';
 import {
   type InvestmentGrowthCents,
@@ -175,16 +166,10 @@ const calculateInvestmentSlice = async ({
 
   const portfolioIds = portfolios.map((portfolio) => portfolio.id);
 
-  // Cash rows must reach through end-of-TODAY even when the window ends earlier:
-  // `computePortfolioCashByDate` anchors on stored cash and back-subtracts every
-  // delta through today (see its doc), so a narrower fetch offsets every day.
-  const todayKey = format(new Date(), 'yyyy-MM-dd');
-  const cashFetchMaxDate = maxDate > todayKey ? maxDate : todayKey;
-
-  const [transactions, portfolioTransfers, currentBalances] = await loadPortfolioReplayInputs({
+  const { transactions, portfolioTransfers, currentBalances, todayKey } = await loadPortfolioReplayInputs({
     userId,
     portfolioIds,
-    cashFetchMaxDate,
+    maxDate,
     includeFees: true,
   });
 
@@ -209,50 +194,14 @@ const calculateInvestmentSlice = async ({
     securities.map((security) => [security.id, { symbol: security.symbol, name: security.name }]),
   );
 
-  const currencyCodes = collectPortfolioValuationCurrencyCodes({
-    securities,
-    transactions,
-    portfolioTransfers,
-    currentBalances,
-  });
-
-  // Reach back a week so a snapshot landing on a weekend or holiday still finds
-  // the prior trading day's price and rate.
-  const dataFetchMinDate = format(subDays(parseISO(minDate), 7), 'yyyy-MM-dd');
-
-  const [securityPrices, userCustomExchangeRates, systemExchangeRates, usdRateQuoteCodes] =
-    await loadPortfolioValuationMarketInputs({
-      securityIds,
-      userId,
-      currencyCodes,
-      userBaseCurrencyCode: userBaseCurrency.currencyCode,
-      dataFetchMinDate,
-      maxDate,
-    });
-
-  // Seed the lookup with one pre-window anchor per security so a holding whose
-  // last stored price predates the fetched window still values at that price
-  // instead of collapsing to cost basis and fabricating a price move.
-  const findPriceForDate = createFindPriceForDate(
-    await buildPriceLookupWithPreWindowAnchors({
-      windowPrices: securityPrices,
-      securityIds,
-      windowStart: dataFetchMinDate,
-    }),
-  );
-  const userRatesMap = buildUserRatesMap(userCustomExchangeRates);
-
-  const { usdRatesMap, usdRateDatesByQuote } = await buildUsdRateLookup({
-    systemRates: systemExchangeRates,
-    quoteCodes: usdRateQuoteCodes,
-    windowStart: dataFetchMinDate,
-  });
-
   const missingRateCurrencies = new Set<string>();
-  const getExchangeRate = createGetExchangeRate({
+  const { findPriceForDate, getExchangeRate } = await loadPortfolioMarketLookups({
+    userId,
     userBaseCurrencyCode: userBaseCurrency.currencyCode,
-    userRatesMap,
-    findLatestUsdRate: createFindLatestUsdRate({ usdRatesMap, usdRateDatesByQuote }),
+    securityIds,
+    rows: { securities, transactions, portfolioTransfers, currentBalances },
+    minDate,
+    maxDate,
     onMissingRate: ({ currencyCode }) => missingRateCurrencies.add(currencyCode),
   });
 

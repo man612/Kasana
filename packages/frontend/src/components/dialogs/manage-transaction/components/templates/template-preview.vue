@@ -9,7 +9,6 @@ import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { usePayeeLookup } from '@/composable/data-queries/payees';
-import { formatUIAmount } from '@/js/helpers';
 import { useTagsStore } from '@/stores/tags';
 import { TRANSACTION_TYPES, type TransactionTemplateModel } from '@bt/shared/types';
 import { PencilIcon } from '@lucide/vue';
@@ -18,8 +17,8 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { TemplateFormSources } from '../../utils/template-to-form';
+import { EMPTY_FIELD_LABEL, formatPinnedTemplateAmount, resolvePinnedTemplateAccount } from './template-pinned-amount';
 import { TEMPLATE_STALE_REASON_KEYS, type TemplateStaleReason } from './template-staleness';
-import { EMPTY_FIELD_LABEL } from './use-template-list';
 
 const props = defineProps<{
   template: TransactionTemplateModel;
@@ -36,18 +35,14 @@ const { byId: payeeById } = usePayeeLookup();
 const isIncome = computed(() => props.template.transactionType === TRANSACTION_TYPES.income);
 
 const pinnedAccount = computed(() =>
-  props.template.accountId
-    ? (props.sources.sourceAccounts.find((account) => account.id === props.template.accountId) ?? null)
-    : null,
+  resolvePinnedTemplateAccount({ accountId: props.template.accountId, sourceAccounts: props.sources.sourceAccounts }),
 );
 
-const amountLabel = computed(() => {
-  if (props.template.amount == null) return t('dialogs.manageTransaction.templates.noAmount');
-  // The amount is stored in the pinned account's currency; without it `formatUIAmount` would
-  // silently fall back to `$`.
-  const currency = pinnedAccount.value?.currencyCode;
-  return currency ? formatUIAmount(props.template.amount, { currency }) : EMPTY_FIELD_LABEL;
-});
+const amountLabel = computed(() =>
+  props.template.amount == null
+    ? t('dialogs.manageTransaction.templates.noAmount')
+    : formatPinnedTemplateAmount({ amount: props.template.amount, account: pinnedAccount.value }),
+);
 
 const isAccountUnavailable = computed(() => Boolean(props.template.accountId) && !pinnedAccount.value);
 

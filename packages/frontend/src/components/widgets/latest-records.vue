@@ -1,18 +1,14 @@
 <script lang="ts" setup>
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
-import { isGroupRow, useTransactionsDisplay } from '@/components/transactions-list/use-transactions-display';
-import { createReusableTemplate, useResizeObserver } from '@vueuse/core';
+import { useResizeObserver } from '@vueuse/core';
 import { type SubscriptionListItem } from '@/api/subscriptions';
 import { loadTransactions as apiLoadTransactions } from '@/api/transactions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import { useDateLocale } from '@/composable/use-date-locale';
 import { useSubscriptionsList } from '@/composable/data-queries/subscriptions';
 import { useFormatCurrency } from '@/composable/formatters';
 import { buttonVariants } from '@/components/lib/ui/button';
 import UiButton from '@/components/lib/ui/button/Button.vue';
-import BrandLogo from '@/components/common/brand-logo.vue';
-import { toEntityLogoDisplayProps } from '@/components/common/logo-selection';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { SCROLL_AREA_IDS } from '@/components/lib/ui/scroll-area/types';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
@@ -23,14 +19,13 @@ import { useCurrenciesStore } from '@/stores/currencies';
 import { useRootStore } from '@/stores/root';
 import { useQuery } from '@tanstack/vue-query';
 import { ArrowUpRightIcon, ChevronDownIcon, ListIcon } from '@lucide/vue';
-import { differenceInCalendarDays, isAfter, parseISO } from 'date-fns';
-import { SUBSCRIPTION_PERIOD_STATUSES, TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, inject, nextTick, ref, useId, watch } from 'vue';
 
 import EmptyState from './components/empty-state.vue';
 import WidgetUnavailable from './components/widget-unavailable.vue';
+import LatestRecordsScheduledRow from './components/latest-records-scheduled-row.vue';
 import LatestRecordsSettingsPopover from './components/latest-records-settings-popover.vue';
 import LoadingState from './components/loading-state.vue';
 import WidgetWrapper from './components/widget-wrapper.vue';
@@ -42,13 +37,10 @@ import {
 } from './latest-records-config';
 import { useIncludePlannedConfig, useWidgetConfigFlag } from './use-include-planned-config';
 import { getLatestRecordsState } from './latest-records-state';
-
-// Days ahead threshold for "upcoming" payments shown in the widget.
-const UPCOMING_DAYS_WINDOW = 3;
-const MAX_DISPLAY = 20;
+import { useLatestRecordsProjection } from './use-latest-records-projection';
 
 const { isAppInitialized } = storeToRefs(useRootStore());
-const { formatAmountByCurrencyCode, formatBaseCurrency } = useFormatCurrency();
+const { formatBaseCurrency } = useFormatCurrency();
 const widgetConfigRef = inject<Ref<DashboardWidgetConfig> | null>('dashboard-widget-config', null);
 
 const includeScheduled = computed(() => readLatestRecordsIncludeScheduled({ widgetConfig: widgetConfigRef?.value }));
@@ -101,89 +93,17 @@ const {
   enabled: computed(() => isAppInitialized.value && includeScheduled.value),
 });
 
-// Subscriptions whose current period is overdue or due within the next UPCOMING_DAYS_WINDOW days.
-const scheduledItems = computed<SubscriptionListItem[]>(() => {
-  if (!includeScheduled.value || !subscriptions.value) return [];
-  const today = new Date();
-  return subscriptions.value.filter((sub) => {
-    const period = sub.currentPeriod;
-    if (!period) return false;
-    if (period.status === SUBSCRIPTION_PERIOD_STATUSES.overdue) return true;
-    if (period.status === SUBSCRIPTION_PERIOD_STATUSES.upcoming) {
-      const daysUntilDue = differenceInCalendarDays(parseISO(period.dueDate), today);
-      return daysUntilDue >= 0 && daysUntilDue <= UPCOMING_DAYS_WINDOW;
-    }
-    return false;
-  });
-});
-
-// Scheduled items sorted: overdue first, then upcoming ascending by dueDate.
-const sortedScheduledItems = computed<SubscriptionListItem[]>(() => {
-  return [...scheduledItems.value].sort((a, b) => {
-    const aOverdue = a.currentPeriod?.status === SUBSCRIPTION_PERIOD_STATUSES.overdue;
-    const bOverdue = b.currentPeriod?.status === SUBSCRIPTION_PERIOD_STATUSES.overdue;
-    if (aOverdue !== bOverdue) return aOverdue ? -1 : 1;
-    const aDate = a.currentPeriod?.dueDate ?? '';
-    const bDate = b.currentPeriod?.dueDate ?? '';
-    return aDate < bDate ? -1 : aDate > bDate ? 1 : 0;
-  });
-});
-
-// Planned rows can carry a future date, which would otherwise put money that hasn't
-// moved yet at the top of "latest records".
-const pastTransactions = computed(() => {
-  const now = new Date();
-  return (transactions.value ?? []).filter((tx) => !isAfter(new Date(tx.time), now));
-});
-
-// Scheduled rows consume slots first; transactions fill whatever remains up to MAX_DISPLAY.
-const scheduledRows = computed(() => sortedScheduledItems.value.slice(0, MAX_DISPLAY));
-const txMaxDisplay = computed(() => Math.max(0, MAX_DISPLAY - scheduledRows.value.length));
-
 const { isOn: compact, setFlag: setCompact } = useWidgetConfigFlag({
   key: 'compact',
   saveErrorKey: 'widgets.latestRecords.compactSaveError',
   defaultValue: false,
   optimistic: true,
 });
-const { displayTransactions } = useTransactionsDisplay({
-  transactions: pastTransactions,
-  maxDisplay: txMaxDisplay,
-});
 const { baseCurrency } = storeToRefs(useCurrenciesStore());
-const compactCashFlow = computed(() => {
-  const code = baseCurrency.value?.currency?.code;
-  if (!code || txMaxDisplay.value <= 0) return null;
-  const items = displayTransactions.value.flatMap((item) => (isGroupRow(item) ? item.members.slice(0, 3) : [item]));
-  const eligible = items.filter(
-    (record) =>
-      !record.isPlanned &&
-      !record.isPending &&
-      !record.isBalanceAdjustment &&
-      !record.paymentParentId &&
-      record.transferNature === TRANSACTION_TRANSFER_NATURE.not_transfer,
-  );
-  if (!eligible.length) return null;
-  let income = 0;
-  let expense = 0;
-  for (const record of eligible) {
-    const amount =
-      record.currencyCode === code
-        ? (record.paymentTotal ?? record.amount)
-        : record.refCurrencyCode === code && record.paymentTotal == null
-          ? record.refAmount
-          : undefined;
-    if (amount === undefined || !Number.isFinite(amount)) return null;
-    if (record.transactionType === TRANSACTION_TYPES.income) income += amount;
-    else expense += amount;
-  }
-  return { income, expense };
-});
-const visibleTransactionRows = computed(() => (txMaxDisplay.value > 0 ? displayTransactions.value.length : 0));
+const { scheduledItems, scheduledRows, pastTransactions, txMaxDisplay, compactCashFlow, visibleTransactionRows } =
+  useLatestRecordsProjection({ transactions, subscriptions, includeScheduled, baseCurrency });
 const listId = useId();
-const [DefineScheduledRow, UseScheduledRow] = createReusableTemplate<{ sub: SubscriptionListItem }>();
 
-const { format: formatDate } = useDateLocale();
 const hasQueryError = computed(() => txError.value || (includeScheduled.value && scheduledError.value));
 function retryQueries() {
   if (txError.value) void refetchTx();
@@ -236,10 +156,6 @@ function handleMarkPaid({ subscription }: { subscription: SubscriptionListItem }
   });
 }
 
-function formatDueDate({ dueDate }: { dueDate: string }): string {
-  return formatDate(parseISO(dueDate), 'd MMM');
-}
-
 const isFetching = computed(() => isTxFetching.value || (includeScheduled.value && isScheduledFetching.value));
 // Upcoming/overdue scheduled payments count as content even if there are no
 // recorded transactions. Wait until both requests settle before showing empty.
@@ -258,45 +174,6 @@ watch(isDataEmpty, (isEmpty) => reportDashboardEmpty?.(isEmpty), { immediate: tr
 </script>
 
 <template>
-  <DefineScheduledRow v-slot="{ sub }">
-    <div class="bg-muted/40 mb-1.5 flex items-center gap-2.5 rounded-md px-3 py-2">
-      <BrandLogo v-bind="toEntityLogoDisplayProps(sub)" :name="sub.name" class="size-5 shrink-0" />
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm leading-tight font-medium">
-          {{ sub.name }}
-        </p>
-        <p class="text-muted-foreground overflow-hidden text-xs text-ellipsis whitespace-nowrap">
-          <span v-if="sub.currentPeriod?.status === 'overdue'" class="text-app-expense-color font-medium">
-            {{ $t('widgets.latestRecords.overdueBadge') }}
-          </span>
-          <span v-else class="text-warning-text font-medium">
-            {{ $t('widgets.latestRecords.scheduledBadge') }}
-          </span>
-          <span v-if="sub.currentPeriod">
-            &nbsp;&middot;&nbsp;{{ formatDueDate({ dueDate: sub.currentPeriod.dueDate }) }}
-          </span>
-        </p>
-      </div>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <span class="text-sm font-medium">
-          <template v-if="sub.expectedCurrencyCode && sub.expectedAmount != null">
-            {{ formatAmountByCurrencyCode(sub.expectedAmount, sub.expectedCurrencyCode) }}
-          </template>
-          <template v-else-if="sub.expectedAmount != null">
-            {{ formatBaseCurrency(sub.expectedAmount) }}
-          </template>
-        </span>
-        <UiButton
-          size="sm"
-          variant="outline"
-          class="h-7 shrink-0 px-2 text-xs"
-          @click="handleMarkPaid({ subscription: sub })"
-        >
-          {{ $t('widgets.latestRecords.payAction') }}
-        </UiButton>
-      </div>
-    </div>
-  </DefineScheduledRow>
   <WidgetWrapper class="max-h-[min(65dvh,26rem)]" :is-fetching="isFetching" fit-content>
     <template #title>
       {{ $t('dashboard.widgets.latestTransactions.title') }}
@@ -415,7 +292,12 @@ watch(isDataEmpty, (isEmpty) => reportDashboardEmpty?.(isEmpty), { immediate: tr
             <div ref="listContent">
               <!-- Scheduled payment rows: one row per item, overdue first, sorted by dueDate -->
               <template v-if="includeScheduled && scheduledRows.length > 0">
-                <UseScheduledRow v-for="sub in scheduledRows" :key="sub.id" :sub="sub" />
+                <LatestRecordsScheduledRow
+                  v-for="sub in scheduledRows"
+                  :key="sub.id"
+                  :sub="sub"
+                  @pay="handleMarkPaid({ subscription: sub })"
+                />
               </template>
 
               <TransactionsList

@@ -8,7 +8,7 @@ import * as Transactions from '@models/transactions.model';
 import { deriveImpliedDestinationAmount } from '@services/loans/implied-destination-amount';
 import { assertTxWriteAccess } from '@services/sharing/auth/authorize-account-write.service';
 
-import { calcTransferTransactionRefAmount, createOppositeTransaction } from '../create-transaction';
+import { pairTransferWithNewOppositeLeg, reconcileTransferReferenceAmounts } from '../pair-transfer-opposite';
 import { linkTransactions } from '../transactions-linking';
 import type { UpdateTransactionParams } from '../types';
 import { isTransferMetadataOnlyUpdate } from './transfer-metadata-only';
@@ -163,7 +163,7 @@ const updateTransferTransaction = async (params: HelperFunctionsArgs) => {
     // Other edits may omit destinationAmount (for example, a date edit).
     const effectiveDestinationAmount = updateOppositeTxParams.amount ?? oppositeTx.amount;
 
-    const { oppositeRefAmount, baseTransaction: updatedBaseTransaction } = await calcTransferTransactionRefAmount({
+    const { oppositeRefAmount, baseTransaction: updatedBaseTransaction } = await reconcileTransferReferenceAmounts({
       userId,
       baseTransaction,
       destinationAmount: effectiveDestinationAmount,
@@ -276,16 +276,16 @@ export const mutateTransferPair = async ({
 
       updatedTransactions = [baseTx, oppositeTx];
     } else {
-      const { baseTx, oppositeTx } = await createOppositeTransaction([
-        // When updating existing tx we usually don't pass transactionType, so
-        // it will be `undefined`, that's why we derive it from prevData
-        {
-          ...payload,
-          time: payload.time ?? new Date(),
-          transactionType: payload.transactionType ?? prevData.transactionType,
-        },
+      const { baseTx, oppositeTx } = await pairTransferWithNewOppositeLeg({
         baseTransaction,
-      ]);
+        destinationAccountId: payload.destinationAccountId,
+        destinationAmount: payload.destinationAmount,
+        userId: payload.userId,
+        // Edits usually omit the direction; the previous leg supplies it.
+        transactionType: payload.transactionType ?? prevData.transactionType,
+        transferNature: payload.transferNature,
+        skipLoanOverpayAssert: payload.skipLoanOverpayAssert,
+      });
       updatedTransactions = [baseTx, oppositeTx];
     }
   } else if (isDiscardingTransfer(payload, prevData)) {

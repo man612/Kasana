@@ -61,7 +61,7 @@ import UiButton from '@/components/lib/ui/button/Button.vue';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/lib/ui/collapsible';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import GroupTotal from '@/components/sidebar/accounts-view/group-total.vue';
-import { collectGroupAccounts } from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { collectGroupAccounts } from '@/common/utils/account-group-totals';
 import { useBaseBalanceTotals } from '@/composable/use-base-balance-totals';
 import { useSyncStatus } from '@/composable/use-sync-status';
 import { goToConnectionDetails } from '@/routes/navigation';

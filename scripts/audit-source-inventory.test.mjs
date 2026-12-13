@@ -1,11 +1,18 @@
-import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { isSourceCandidate, parseGitTree, readInventory, summarizeInventory } from './audit-source-inventory.mjs';
+import {
+  compareInventory,
+  isSourceCandidate,
+  parseGitTree,
+  readInventory,
+  summarizeInventory,
+} from './audit-source-inventory.mjs';
 
 const file = (path, sha = 'a', size = 120) => ({ path, sha, size });
 
@@ -55,4 +62,137 @@ test('reads the committed tree, not untracked files or working-tree changes', ()
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+const inventoryScript = fileURLToPath(new URL('./audit-source-inventory.mjs', import.meta.url));
+
+function withHistory(run) {
+  const cwd = mkdtempSync(join(tmpdir(), 'lajur-source-compare-'));
+  try {
+    const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    const write = (path, content) => {
+      const absolute = join(cwd, path);
+      mkdirSync(dirname(absolute), { recursive: true });
+      writeFileSync(absolute, content);
+    };
+    const commit = (message) => {
+      git('add', '-A');
+      git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', message);
+      return git('rev-parse', 'HEAD');
+    };
+    git('init', '-q');
+    run({ cwd, write, commit, remove: (path) => rmSync(join(cwd, path)) });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+test('reports signed production deltas at explicit committed endpoints and ignores workspace changes', () => {
+  withHistory(({ cwd, write, commit, remove }) => {
+    const changed = 'packages/backend/src/net\t\nflow.ts';
+    const removed = 'packages/backend/src/removed.ts';
+    const binary = 'packages/frontend/src/binary.css';
+    const added = 'packages/frontend/src/added.vue';
+    const testFile = 'packages/backend/src/import.unit.ts';
+    const migration = 'packages/backend/src/migrations/change.ts';
+    const docs = 'docs/notes.ts';
+    write(changed, 'a\n');
+    write(removed, 'a\nb');
+    write(binary, Buffer.from([0, 3]));
+    write(testFile, 'original test');
+    write(migration, 'original migration');
+    write(docs, 'original docs');
+    const base = commit('base');
+    write(changed, 'a\nβ');
+    write(binary, Buffer.from([0, 4, 5]));
+    write(added, 'first\nsecond\n');
+    remove(removed);
+    write(testFile, 'new test');
+    write(migration, 'new migration');
+    write(docs, 'new docs');
+    const head = commit('head');
+    write(added, 'working tree only');
+    write('packages/shared/src/untracked.ts', 'never a comparison input');
+
+    const actual = compareInventory('HEAD^', 'HEAD', join(cwd, 'packages/backend/src'));
+    assert.deepEqual(actual, {
+      base,
+      head,
+      changes: [
+        { path: changed, status: 'modified', beforeBytes: 2, afterBytes: 4, byteDelta: 2, physicalLineDelta: 1 },
+        { path: removed, status: 'removed', beforeBytes: 3, afterBytes: 0, byteDelta: -3, physicalLineDelta: -2 },
+        { path: added, status: 'added', beforeBytes: 0, afterBytes: 13, byteDelta: 13, physicalLineDelta: 2 },
+        { path: binary, status: 'modified', beforeBytes: 2, afterBytes: 3, byteDelta: 1, physicalLineDelta: null },
+      ],
+    });
+    assert.deepEqual(compareInventory(head, head, cwd), { base: head, head, changes: [] });
+    const cli = (...args) =>
+      JSON.parse(execFileSync(process.execPath, [inventoryScript, ...args], { cwd, encoding: 'utf8' }));
+    assert.deepEqual(cli('--compare', base, 'HEAD'), actual);
+    assert.deepEqual(cli('HEAD'), readInventory('HEAD', cwd));
+  });
+});
+
+test('recognizes only unique exact-blob moves without calling copies or edited files renames', () => {
+  withHistory(({ cwd, write, commit, remove }) => {
+    const from = 'packages/frontend/src/from.ts';
+    const moved = 'packages/shared/src/moved.ts';
+    const copy = 'packages/frontend/src/copy.ts';
+    const staying = 'packages/backend/src/staying.ts';
+    const twins = 'packages/frontend/src/twins.ts';
+    const ambiguous = 'packages/frontend/src/ambiguous.ts';
+    const editedBefore = 'packages/backend/src/edited-before.ts';
+    const editedAfter = 'packages/backend/src/edited-after.ts';
+    write(from, 'move once');
+    write(staying, 'same content');
+    write(twins, 'same content');
+    write(editedBefore, 'will change');
+    const base = commit('base');
+    remove(from);
+    remove(twins);
+    remove(editedBefore);
+    write(moved, 'move once');
+    write(copy, 'same content');
+    write(ambiguous, 'same content');
+    write(editedAfter, 'changed');
+    const head = commit('head');
+
+    const { changes } = compareInventory(base, head, cwd);
+    assert.deepEqual(
+      changes.find(({ path }) => path === moved),
+      {
+        path: moved,
+        previousPath: from,
+        status: 'renamed',
+        beforeBytes: 9,
+        afterBytes: 9,
+        byteDelta: 0,
+        physicalLineDelta: 0,
+      },
+    );
+    assert.deepEqual(
+      Object.fromEntries(changes.filter(({ path }) => path !== moved).map(({ path, status }) => [path, status])),
+      {
+        [editedAfter]: 'added',
+        [editedBefore]: 'removed',
+        [ambiguous]: 'added',
+        [copy]: 'added',
+        [twins]: 'removed',
+      },
+    );
+  });
+});
+
+test('rejects incomplete comparisons and unknown Git refs instead of returning a zero delta', () => {
+  withHistory(({ cwd, write, commit }) => {
+    write('packages/shared/src/a.ts', 'export {};');
+    commit('base');
+    const run = (...args) => spawnSync(process.execPath, [inventoryScript, ...args], { cwd, encoding: 'utf8' });
+    const missingHead = run('--compare', 'HEAD');
+    assert.notEqual(missingHead.status, 0);
+    assert.match(missingHead.stderr, /Usage:/);
+    const invalidRef = run('--compare', 'no-such-ref', 'HEAD');
+    assert.notEqual(invalidRef.status, 0);
+    assert.equal(invalidRef.stdout, '');
+  });
 });

@@ -15,6 +15,8 @@ This project is not represented as original software and must preserve upstream 
 - Other currencies, investments, historical exchange rates and multicurrency features remain untouched.
 - This is an app UI default only; no claim of automatic sync support for Indonesian banks.
 
+For a source build from the current checkout rather than the historical branch below, stage the [six pinned public npm inputs](../patches/runtime-dependencies/README.md) on the host before building.
+
 ## Windows: runtime and provider preflight
 
 Use **PowerShell 7.2+** (`pwsh`), not Windows PowerShell 5.1. The setup script uses modern .NET cryptographic APIs.

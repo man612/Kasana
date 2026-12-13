@@ -4,18 +4,16 @@ import FormFieldHelp from '@/components/common/form-field-help.vue';
 import DateField from '@/components/fields/date-field.vue';
 import InputField from '@/components/fields/input-field.vue';
 import OptionPickerDialog from '@/components/fields/option-picker-dialog.vue';
-import UiButton from '@/components/lib/ui/button/Button.vue';
-import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { useFormatCurrency } from '@/composable';
 import { useFormValidation } from '@/composable/form-validator';
 import { LOAN_TYPE, SUPPORTED_LOAN_TYPES } from '@bt/shared/types';
 import { between, helpers, integer, maxLength, required } from '@vuelidate/validators';
 import { differenceInCalendarMonths, format, isValid, parseISO } from 'date-fns';
-import { InfoIcon } from '@lucide/vue';
 import { computed, reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
+import LoanBalanceFields from './loan-balance-fields.vue';
+import LoanRepaymentAmountFields from './loan-repayment-amount-fields.vue';
 import TermMonthsField from './term-months-field.vue';
 import { getLoanTypeIcon, getLoanTypeTintedChipClass } from '../loan-type-presentation';
 
@@ -329,44 +327,26 @@ const submit = () => {
       </OptionPickerDialog>
     </div>
 
-    <div class="grid grid-cols-1 items-start gap-3 @sm/loan-form:grid-cols-2">
-      <FormattedAmountField
-        v-if="!isEdit"
-        v-model="form.originalPrincipal"
-        :currency-code="form.currencyCode"
-        :label="$t('forms.loan.originalPrincipalLabel')"
-        :placeholder="$t('forms.loan.originalPrincipalPlaceholder')"
-        :error-message="getFieldErrorMessage('form.originalPrincipal')"
-        @blur="touchField('form.originalPrincipal')"
-      >
-        <template #label-right><FormFieldHelp topic="loanPrincipal" /></template>
-      </FormattedAmountField>
-      <FormattedAmountField
-        v-model="form.balance"
-        :class="isEdit && '@sm/loan-form:col-span-2'"
-        :currency-code="form.currencyCode"
-        :label="isEdit ? $t('forms.loan.currentBalanceLabel') : $t('forms.loan.initialBalanceLabel')"
-        :placeholder="$t('forms.loan.initialBalancePlaceholder')"
-        :error-message="getFieldErrorMessage('form.balance')"
-        @blur="touchField('form.balance')"
-      >
-        <template #label-right><FormFieldHelp topic="loanBalance" /></template>
-      </FormattedAmountField>
-      <p v-if="balanceExceedsPrincipal" class="text-warning-text -mt-2 text-xs @sm/loan-form:col-span-2">
-        {{ $t('forms.loan.balanceExceedsPrincipalWarning') }}
-      </p>
-    </div>
-
-    <DateField
-      v-if="isBalanceChanged"
-      v-model="balanceAsOfDate"
-      :label="$t('forms.loan.balanceAsOfLabel')"
-      :placeholder="$t('forms.loan.balanceAsOfPlaceholder')"
-      :calendar-options="{ minDate: form.startDate, maxDate: new Date() }"
-      :error-message="getFieldErrorMessage('form.balanceAsOf')"
-    >
-      <template #label-right><FormFieldHelp topic="loanBalanceDate" /></template>
-    </DateField>
+    <LoanBalanceFields
+      v-model:original-principal="form.originalPrincipal"
+      v-model:balance="form.balance"
+      :is-edit="isEdit"
+      :currency-code="form.currencyCode"
+      :original-principal-error="isEdit ? '' : getFieldErrorMessage('form.originalPrincipal')"
+      :balance-error="getFieldErrorMessage('form.balance')"
+      :balance-exceeds-principal="balanceExceedsPrincipal"
+      :correction="
+        isBalanceChanged
+          ? {
+              date: balanceAsOfDate,
+              calendarOptions: { minDate: form.startDate, maxDate: new Date() },
+              errorMessage: getFieldErrorMessage('form.balanceAsOf'),
+            }
+          : null
+      "
+      @update:balance-as-of-date="balanceAsOfDate = $event"
+      @blur="touchField(`form.${$event}`)"
+    />
 
     <div class="grid grid-cols-1 items-start gap-3 @sm/loan-form:grid-cols-2">
       <InputField
@@ -412,47 +392,16 @@ const submit = () => {
       </InputField>
     </div>
 
-    <div class="grid grid-cols-1 items-start gap-3 @sm/loan-form:grid-cols-2">
-      <FormattedAmountField
-        v-model="form.plannedPayment"
-        :currency-code="form.currencyCode"
-        :label="$t('forms.loan.plannedPaymentLabel')"
-        :placeholder="$t('forms.loan.plannedPaymentPlaceholder')"
-        :error-message="getFieldErrorMessage('form.plannedPayment')"
-        @blur="touchField('form.plannedPayment')"
-      >
-        <template #label-right><FormFieldHelp topic="loanPlanned" /></template>
-      </FormattedAmountField>
-      <FormattedAmountField
-        v-model="form.minPayment"
-        :currency-code="form.currencyCode"
-        :label="$t('forms.loan.minPaymentLabel')"
-        :placeholder="$t('forms.loan.minPaymentPlaceholder')"
-        :error-message="getFieldErrorMessage('form.minPayment')"
-        @blur="touchField('form.minPayment')"
-      >
-        <template #label-right>
-          <div class="flex items-center gap-1">
-            <FormFieldHelp topic="loanMinimum" />
-            <template v-if="estimatedMinPaymentLabel">
-              <DesktopOnlyTooltip :content="$t('forms.loan.minPaymentEstimateTooltip')" side="top">
-                <UiButton
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  class="text-muted-foreground inline-flex h-auto max-w-full items-center gap-1 p-0 text-xs font-normal whitespace-nowrap no-underline"
-                  :aria-label="$t('forms.loan.minPaymentApplyEstimateAriaLabel')"
-                  @click="applyEstimatedMinPayment"
-                >
-                  <InfoIcon class="size-3 shrink-0" />
-                  <span class="truncate hover:underline">{{ estimatedMinPaymentLabel }}</span>
-                </UiButton>
-              </DesktopOnlyTooltip>
-            </template>
-          </div>
-        </template>
-      </FormattedAmountField>
-    </div>
+    <LoanRepaymentAmountFields
+      v-model:planned-payment="form.plannedPayment"
+      v-model:min-payment="form.minPayment"
+      :currency-code="form.currencyCode"
+      :planned-payment-error="getFieldErrorMessage('form.plannedPayment')"
+      :min-payment-error="getFieldErrorMessage('form.minPayment')"
+      :estimate-label="estimatedMinPaymentLabel"
+      @blur="touchField(`form.${$event}`)"
+      @apply-estimate="applyEstimatedMinPayment"
+    />
 
     <div class="grid grid-cols-1 items-start gap-3 @sm/loan-form:grid-cols-2">
       <InputField

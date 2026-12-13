@@ -446,6 +446,55 @@ describe('buildFirePlan history', () => {
     );
   });
 
+  it('uses the same included buckets for activity, a flat net prefix, and the projection start', () => {
+    const points = [
+      point({ date: '2026-05-01', ventures: 250_000 }),
+      point({ date: '2026-06-01', cash: 50_000, creditCard: -10_000, loan: -20_000, ventures: 5_000 }),
+      point({ date: '2026-07-01', cash: 40_000, loan: -20_000, ventures: 5_000 }),
+      point({
+        cash: 60_000,
+        creditCard: -12_000,
+        overdraft: -3_000,
+        investments: 25_000,
+        loan: -10_000,
+        ventures: 12_000,
+        vehicles: 80_000,
+      }),
+    ];
+    const fire: FireSettings = {
+      ...READY,
+      returnIndicatorId: 'custom',
+      customReturnPct: 8,
+      inflationPct: 0,
+      includeLoans: true,
+      includeVehicles: false,
+    };
+    const withoutVenture = build({ fire: { ...fire, includeVentures: false }, points });
+    expect(withoutVenture.inputs.buckets).toEqual({
+      accounts: 45_000,
+      portfolios: 25_000,
+      ventures: 12_000,
+      vehicles: 80_000,
+      loans: -10_000,
+    });
+    expect(withoutVenture.inputs.balance).toBe(60_000);
+    expect(withoutVenture.chart!.projection[0]).toEqual({ date: NOW, value: 60_000 });
+    expect(withoutVenture.chart!.history).toEqual([
+      { date: parseISO('2026-07-01'), value: 20_000 },
+      { date: NOW, value: 60_000 },
+    ]);
+
+    const withVenture = build({ fire: { ...fire, includeVentures: true }, points });
+    expect(withVenture.inputs.balance).toBe(72_000);
+    expect(withVenture.chart!.projection[0]).toEqual({ date: NOW, value: 72_000 });
+    expect(withVenture.chart!.history).toEqual([
+      { date: parseISO('2026-05-01'), value: 250_000 },
+      { date: parseISO('2026-06-01'), value: 25_000 },
+      { date: parseISO('2026-07-01'), value: 25_000 },
+      { date: NOW, value: 72_000 },
+    ]);
+  });
+
   it('keeps only the latest point when the whole history is flat', () => {
     const plan = build({
       fire: READY,

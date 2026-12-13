@@ -1,7 +1,7 @@
 import type { SubscriptionListItem } from '@/api/subscriptions';
-import { isSameMonth, parseISO } from 'date-fns';
+import { isSameMonth } from 'date-fns';
 
-import { daysUntilDue, isSubscriptionOverdue } from './subscription-due-status';
+import { readSubscriptionDue } from './subscription-due-status';
 import { SUBSCRIPTION_SORT_KEYS, type SubscriptionSortKey } from './utils';
 
 export const SUBSCRIPTION_GROUP_KEYS = {
@@ -52,13 +52,11 @@ const dueDateGroupKey = ({
   subscription: SubscriptionListItem;
   now: Date;
 }): SubscriptionGroupKey => {
-  if (isSubscriptionOverdue({ subscription, now })) return SUBSCRIPTION_GROUP_KEYS.overdue;
-  if (!subscription.nextDueDate) return SUBSCRIPTION_GROUP_KEYS.noSchedule;
-
-  const days = daysUntilDue({ dueDate: subscription.nextDueDate, now });
-  if (days === null) return SUBSCRIPTION_GROUP_KEYS.noSchedule;
+  const { date, days, isOverdue } = readSubscriptionDue({ subscription, now });
+  if (isOverdue) return SUBSCRIPTION_GROUP_KEYS.overdue;
+  if (date === null || days === null) return SUBSCRIPTION_GROUP_KEYS.noSchedule;
   if (days <= DUE_SOON_MAX_DAYS) return SUBSCRIPTION_GROUP_KEYS.dueSoon;
-  if (isSameMonth(parseISO(subscription.nextDueDate), now)) return SUBSCRIPTION_GROUP_KEYS.thisMonth;
+  if (isSameMonth(date, now)) return SUBSCRIPTION_GROUP_KEYS.thisMonth;
   return SUBSCRIPTION_GROUP_KEYS.later;
 };
 
@@ -87,11 +85,16 @@ export const groupSubscriptions = ({
 }): SubscriptionGroup[] => {
   const order = sortBy === SUBSCRIPTION_SORT_KEYS.dueDate ? DUE_DATE_GROUP_ORDER : FLAT_GROUP_ORDER;
 
-  return order
-    .map((key) => ({
-      key,
-      labelKey: GROUP_LABEL_KEYS[key],
-      items: subscriptions.filter((subscription) => groupKeyFor({ subscription, sortBy, now }) === key),
-    }))
-    .filter((group) => group.items.length > 0);
+  const buckets = new Map<SubscriptionGroupKey, SubscriptionListItem[]>();
+  subscriptions.forEach((subscription) => {
+    const key = groupKeyFor({ subscription, sortBy, now });
+    const items = buckets.get(key);
+    if (items) items.push(subscription);
+    else buckets.set(key, [subscription]);
+  });
+
+  return order.flatMap((key) => {
+    const items = buckets.get(key);
+    return items ? [{ key, labelKey: GROUP_LABEL_KEYS[key], items }] : [];
+  });
 };

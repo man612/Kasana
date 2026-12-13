@@ -1,0 +1,52 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`tag reminder wire boundary preserves preset order and exact rejection details 1`] = `
+[
+  {
+    "code": "invalid_value",
+    "message": "Invalid option: expected one of "amount_threshold"|"existence_check"",
+    "path": [
+      "type",
+    ],
+    "values": [
+      "amount_threshold",
+      "existence_check",
+    ],
+  },
+  {
+    "code": "invalid_value",
+    "message": "Invalid option: expected one of "daily"|"weekly"|"monthly"|"quarterly"|"yearly"",
+    "path": [
+      "frequency",
+    ],
+    "values": [
+      "daily",
+      "weekly",
+      "monthly",
+      "quarterly",
+      "yearly",
+    ],
+  },
+  {
+    "code": "too_big",
+    "inclusive": true,
+    "maximum": 31,
+    "message": "Too big: expected number to be <=31",
+    "origin": "number",
+    "path": [
+      "dayOfMonth",
+    ],
+  },
+  {
+    "code": "too_small",
+    "inclusive": true,
+    "message": "Too small: expected number to be >=0.01",
+    "minimum": 0.01,
+    "origin": "number",
+    "path": [
+      "settings",
+      "amountThreshold",
+    ],
+  },
+]
+`;

@@ -4,7 +4,6 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import SecurityLogo from '@/components/common/security-logo.vue';
 import InputField from '@/components/fields/input-field.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
-import { Callout } from '@/components/lib/ui/callout';
 import * as Tooltip from '@/components/lib/ui/tooltip';
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import { useIsAdmin } from '@/composable';
@@ -18,9 +17,11 @@ import { useI18n } from 'vue-i18n';
 import type { ExistingPrice } from './composables/use-price-comparison';
 import type { PreviewRow } from './composables/use-price-comparison';
 import { usePriceUploadSubmission } from './composables/use-price-upload-submission';
-import DataPreviewTable from './data-preview-table.vue';
 import FieldMapper from './field-mapper.vue';
 import FileUpload from './file-upload.vue';
+import SecurityPriceUploadFileSummary from './security-price-upload-file-summary.vue';
+import SecurityPriceUploadFinalization from './security-price-upload-finalization.vue';
+import SecurityPriceUploadPreview from './security-price-upload-preview.vue';
 
 const { isAdmin } = useIsAdmin();
 const { addNotification } = useNotificationCenter();
@@ -121,116 +122,8 @@ async function proceedToPreview() {
   const success = transformData();
   if (!success) return;
 
-  // Fetch existing prices if security exists
-  // await fetchExistingPrices();
-
   currentStep.value = 'preview';
 }
-
-// const existingSecurityPrices = useQuery({
-//   queryKey: ['existing-security-prices', selectedSecurity],
-//   queryFn: () => {
-//     try {
-//     // Get date range from preview data
-//     const dates = previewData.value.map((row) => new Date(row.date));
-//     const oldestDate = new Date(Math.min(...dates.map((d) => d.getTime())));
-//     const newestDate = new Date(Math.max(...dates.map((d) => d.getTime())));
-
-//     // Fetch existing prices for the date range
-//     const prices = await getSecurityPrices({
-//       securityId: selectedSecurity.value,
-//       startDate: oldestDate.toISOString(),
-//       endDate: newestDate.toISOString(),
-//     });
-
-//     console.log(
-//       'prices',
-//       {
-//         securityId: selectedSecurity.value.,
-//         startDate: oldestDate.toISOString(),
-//         endDate: newestDate.toISOString(),
-//       },
-//       prices,
-//     );
-
-//     console.log(`Fetched ${prices.length} existing prices`);
-
-//     // Transform to ExistingPrice format (priceClose is a string, convert to number)
-//     existingPrices.value = prices.map((p) => ({
-//       date: p.date,
-//       price: parseFloat(p.priceClose),
-//     }));
-//   } catch (error) {
-//     // Log error for debugging but don't block the UI
-//     console.error('Failed to fetch existing prices:', error);
-//     addNotification({
-//       text: 'Failed to load existing prices for comparison. Continuing without comparison data.',
-//       type: NotificationType.warning,
-//     });
-//   } finally {
-//     isLoadingExistingPrices.value = false;
-//   }
-//   },
-//   enabled: () => !!selectedSecurity.value && previewData.value.length > 0 && currentStep.value === 'preview',
-// });
-
-// async function fetchExistingPrices() {
-//   if (!selectedSecurity.value || previewData.value.length === 0) return;
-
-//   isLoadingExistingPrices.value = true;
-//   existingPrices.value = [];
-
-//   try {
-//     // Get date range from preview data
-//     const dates = previewData.value.map((row) => new Date(row.date));
-//     const oldestDate = new Date(Math.min(...dates.map((d) => d.getTime())));
-//     const newestDate = new Date(Math.max(...dates.map((d) => d.getTime())));
-
-//     // Try to find the security in our database by fetching all securities
-//     // This is admin-only so performance is acceptable
-//     interface SecurityRecord {
-//       id: number;
-//       symbol: string;
-//       exchangeMic?: string;
-//     }
-
-//     console.log('Found existing security:', existingSecurity.id);
-
-//     // Fetch existing prices for the date range
-//     const prices = await getSecurityPrices({
-//       securityId: existingSecurity.id,
-//       startDate: oldestDate.toISOString(),
-//       endDate: newestDate.toISOString(),
-//     });
-
-//     console.log(
-//       'prices',
-//       {
-//         securityId: selectedSecurity.value.,
-//         startDate: oldestDate.toISOString(),
-//         endDate: newestDate.toISOString(),
-//       },
-//       prices,
-//     );
-
-//     console.log(`Fetched ${prices.length} existing prices`);
-
-//     // Transform to ExistingPrice format (priceClose is a string, convert to number)
-//     existingPrices.value = prices.map((p) => ({
-//       date: p.date,
-//       price: parseFloat(p.priceClose),
-//     }));
-//   } catch (error) {
-//     // Log error for debugging but don't block the UI
-//     console.error('Failed to fetch existing prices:', error);
-//     addNotification({
-//       text: 'Failed to load existing prices for comparison. Continuing without comparison data.',
-//       type: NotificationType.warning,
-//     });
-//   } finally {
-//     isLoadingExistingPrices.value = false;
-//   }
-// }
 
 // Step 5: Data Preview
 const previewData = ref<PreviewRow[]>([]);
@@ -466,20 +359,11 @@ if (!isAdmin.value) {
 
           <!-- Step 3: Field Mapping -->
           <div v-if="currentStep === 'map'">
-            <div class="bg-muted/30 border-border mb-4 flex items-center justify-between rounded border p-3 text-xs">
-              <div>
-                <strong>{{ $t('settings.admin.priceUpload.fieldMapper.fileInfo') }}</strong> {{ fileName }} ({{
-                  $t('settings.admin.priceUpload.fieldMapper.records', { count: fileData!.length })
-                }})
-              </div>
-              <button
-                type="button"
-                class="text-muted-foreground hover:text-foreground text-xs underline"
-                @click="currentStep = 'upload'"
-              >
-                {{ $t('settings.admin.priceUpload.fieldMapper.changeFileButton') }}
-              </button>
-            </div>
+            <SecurityPriceUploadFileSummary
+              :file-name="fileName"
+              :record-count="fileData!.length"
+              @change-file="currentStep = 'upload'"
+            />
             <FieldMapper
               :file-fields="fileFields"
               :required-fields="['price', 'date']"
@@ -495,26 +379,14 @@ if (!isAdmin.value) {
 
           <!-- Step 4: Data Preview -->
           <div v-if="currentStep === 'preview'">
-            <div class="bg-muted/30 border-border mb-4 flex items-center justify-between rounded border p-3 text-xs">
-              <div>
-                <strong>{{ $t('settings.admin.priceUpload.fieldMapper.fileInfo') }}</strong> {{ fileName }} ({{
-                  $t('settings.admin.priceUpload.fieldMapper.records', { count: fileData!.length })
-                }})
-              </div>
-              <button
-                type="button"
-                class="text-muted-foreground hover:text-foreground text-xs underline"
-                @click="currentStep = 'upload'"
-              >
-                {{ $t('settings.admin.priceUpload.fieldMapper.changeFileButton') }}
-              </button>
-            </div>
-
-            <div v-if="isLoadingExistingPrices" class="text-muted-foreground mb-4 text-center text-sm">
-              {{ $t('settings.admin.priceUpload.preview.loadingExisting') }}
-            </div>
-
-            <DataPreviewTable :data="previewData" :existing-prices="existingPrices" />
+            <SecurityPriceUploadPreview
+              :file-name="fileName"
+              :record-count="fileData!.length"
+              :data="previewData"
+              :existing-prices="existingPrices"
+              :is-loading-existing-prices="isLoadingExistingPrices"
+              @change-file="currentStep = 'upload'"
+            />
 
             <div class="mt-4 flex justify-end gap-2">
               <Button variant="outline" @click="currentStep = 'map'">{{
@@ -524,82 +396,18 @@ if (!isAdmin.value) {
             </div>
           </div>
 
-          <!-- Step 5: Upload Options -->
-          <div v-if="currentStep === 'options'" class="space-y-4">
-            <h3 class="text-sm font-medium">{{ $t('settings.admin.priceUpload.options.title') }}</h3>
-
-            <label class="flex items-start gap-3">
-              <input v-model="autoFilter" type="checkbox" class="mt-1" />
-              <div>
-                <div class="text-sm font-medium">{{ $t('settings.admin.priceUpload.options.autoFilter.title') }}</div>
-                <div class="text-muted-foreground text-xs">
-                  {{ $t('settings.admin.priceUpload.options.autoFilter.description') }}
-                </div>
-              </div>
-            </label>
-
-            <label class="flex items-start gap-3">
-              <input v-model="override" type="checkbox" class="mt-1" />
-              <div>
-                <div class="text-sm font-medium">{{ $t('settings.admin.priceUpload.options.override.title') }}</div>
-                <div class="text-muted-foreground text-xs">
-                  {{ $t('settings.admin.priceUpload.options.override.description') }}
-                </div>
-              </div>
-            </label>
-
-            <div class="mt-6 flex justify-end gap-2">
-              <Button variant="outline" :disabled="isUploading" @click="currentStep = 'preview'">{{
-                $t('settings.admin.priceUpload.options.backButton')
-              }}</Button>
-              <Button :disabled="isUploading" @click="submitUpload">
-                {{
-                  isUploading
-                    ? $t('settings.admin.priceUpload.options.uploadingButton')
-                    : $t('settings.admin.priceUpload.options.uploadButton')
-                }}
-              </Button>
-            </div>
-          </div>
-
-          <!-- Step 6: Result -->
-          <div v-if="currentStep === 'result'" class="space-y-4">
-            <Callout variant="success" :title="$t('settings.admin.priceUpload.result.title')">
-              <div class="space-y-1 text-sm">
-                <div>
-                  {{
-                    $t('settings.admin.priceUpload.result.inserted', {
-                      count: uploadResult!.inserted,
-                    })
-                  }}
-                </div>
-                <div v-if="uploadResult!.duplicates > 0">
-                  {{
-                    $t('settings.admin.priceUpload.result.duplicates', {
-                      count: uploadResult!.duplicates,
-                      action: override
-                        ? $t('settings.admin.priceUpload.result.duplicatesUpdated')
-                        : $t('settings.admin.priceUpload.result.duplicatesSkipped'),
-                    })
-                  }}
-                </div>
-                <div v-if="uploadResult!.filtered > 0">
-                  {{
-                    $t('settings.admin.priceUpload.result.filtered', {
-                      count: uploadResult!.filtered,
-                    })
-                  }}
-                </div>
-              </div>
-            </Callout>
-
-            <div class="flex justify-end gap-2">
-              <Button variant="outline" @click="isOpen = false">{{
-                $t('settings.admin.priceUpload.result.closeButton')
-              }}</Button>
-              <Button @click="startOver">{{ $t('settings.admin.priceUpload.result.uploadMoreButton') }}</Button>
-            </div>
-          </div>
+          <SecurityPriceUploadFinalization
+            v-if="currentStep === 'options' || currentStep === 'result'"
+            v-model:auto-filter="autoFilter"
+            v-model:override="override"
+            :step="currentStep"
+            :upload-result="uploadResult"
+            :is-uploading="isUploading"
+            @back="currentStep = 'preview'"
+            @submit="submitUpload"
+            @close="isOpen = false"
+            @restart="startOver"
+          />
         </div>
       </div>
     </template>

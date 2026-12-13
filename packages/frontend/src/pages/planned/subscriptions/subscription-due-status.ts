@@ -2,12 +2,15 @@ import type { SubscriptionListItem } from '@/api/subscriptions';
 import { SUBSCRIPTION_PERIOD_STATUSES } from '@bt/shared/types';
 import { differenceInCalendarDays, isValid, parseISO, startOfDay } from 'date-fns';
 
+function readDueDate(dueDate: string | null, now: Date) {
+  const parsed = dueDate ? parseISO(dueDate) : null;
+  const date = parsed && isValid(parsed) ? parsed : null;
+  return { date, days: date ? differenceInCalendarDays(date, startOfDay(now)) : null };
+}
+
 /** Null for an unparseable date, so callers branch explicitly instead of comparing NaN. */
-export const daysUntilDue = ({ dueDate, now }: { dueDate: string; now: Date }): number | null => {
-  const parsed = parseISO(dueDate);
-  if (!isValid(parsed)) return null;
-  return differenceInCalendarDays(parsed, startOfDay(now));
-};
+export const daysUntilDue = ({ dueDate, now }: { dueDate: string; now: Date }): number | null =>
+  readDueDate(dueDate, now).days;
 
 /** False when the subscription is paused or the due date falls after its end date. */
 export const hasUpcomingDue = ({
@@ -21,21 +24,20 @@ export const hasUpcomingDue = ({
   return !subscription.endDate || dueDate.slice(0, 10) <= subscription.endDate.slice(0, 10);
 };
 
-// Overdue when the open period is stored overdue, or when the effective next date has
-// already passed — the latter covers an `upcoming` period whose due date slipped before
-// the daily cron flips the stored status, so a past date never shows "in -1 days".
-export const isSubscriptionOverdue = ({
+// Preserve an explicitly overdue period even if its nonempty next date is
+// malformed. Callers that display a day label still require a parseable date.
+export const readSubscriptionDue = ({
   subscription,
   now,
 }: {
-  subscription: SubscriptionListItem;
+  subscription: Pick<SubscriptionListItem, 'nextDueDate' | 'currentPeriod'>;
   now: Date;
-}): boolean => {
-  if (!subscription.nextDueDate) return false;
-  if (subscription.currentPeriod?.status === SUBSCRIPTION_PERIOD_STATUSES.overdue) return true;
-  const days = daysUntilDue({ dueDate: subscription.nextDueDate, now });
-  if (days === null) return false;
-  return days < 0;
+}) => {
+  const { nextDueDate, currentPeriod } = subscription;
+  const { date, days } = readDueDate(nextDueDate, now);
+  const isOverdue =
+    !!nextDueDate && (currentPeriod?.status === SUBSCRIPTION_PERIOD_STATUSES.overdue || (days !== null && days < 0));
+  return { date, days, isOverdue };
 };
 
 const DUE_SOON_DAYS = 3;
@@ -49,8 +51,7 @@ export const getSubscriptionDueStatus = ({
   subscription: SubscriptionListItem;
   now: Date;
 }): SubscriptionDueStatus => {
-  if (isSubscriptionOverdue({ subscription, now })) return 'overdue';
-  if (!subscription.nextDueDate) return null;
-  const days = daysUntilDue({ dueDate: subscription.nextDueDate, now });
+  const { days, isOverdue } = readSubscriptionDue({ subscription, now });
+  if (isOverdue) return 'overdue';
   return days !== null && days <= DUE_SOON_DAYS ? 'dueSoon' : null;
 };

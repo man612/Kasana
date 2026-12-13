@@ -43,30 +43,55 @@ export interface TagModel {
   remindersCount?: number;
 }
 
-/**
- * Type-specific settings for amount threshold reminders
- */
-export interface AmountThresholdSettings {
-  /** Threshold amount in cents */
-  amountThreshold: number;
+/** Decimal threshold in the user's base currency. Writes are converted to cents before storage. */
+type TagReminderDecimalSettings = {
+  amountThreshold?: number;
+};
+
+export interface CreateTagReminderPayload {
+  type: TagReminderType;
+  /** Null or omitted on create means a real-time reminder. Null on update clears the schedule. */
+  frequency?: TagReminderFrequency | null;
+  /** Day of month (1–31) for monthly, quarterly or yearly schedules. */
+  dayOfMonth?: number | null;
+  settings?: TagReminderDecimalSettings;
+  isEnabled?: boolean;
 }
 
-export type TagReminderSettings = AmountThresholdSettings | Record<string, unknown>;
+export type UpdateTagReminderPayload = Partial<CreateTagReminderPayload>;
 
-export interface TagReminderModel {
+/** Reminder response. The serializer retains Date objects until the JSON boundary. */
+export interface TagReminderApiResponse<Timestamp extends string | Date = string> {
   id: RecordId;
   userId: number;
   tagId: RecordId;
   type: TagReminderType;
-  /** Frequency preset. Null means real-time trigger (immediate when tagged) */
+  /** Frequency preset. Null means real-time trigger (immediate when tagged). */
   frequency: TagReminderFrequency | null;
-  /** Day of month to check (1-31). Only used for monthly/quarterly/yearly. Null = 1st */
+  /** Only used for monthly, quarterly and yearly reminders. Null = 1st. */
   dayOfMonth: number | null;
-  /** Type-specific settings (e.g., amountThreshold for amount_threshold type) */
-  settings: TagReminderSettings;
+  /** Existing settings without a threshold are returned unchanged, including extra stored keys. */
+  settings: TagReminderDecimalSettings & Record<string, unknown>;
   isEnabled: boolean;
-  lastCheckedAt: Date | null;
-  lastTriggeredAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
+  lastCheckedAt: Timestamp | null;
+  lastTriggeredAt: Timestamp | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** Stored threshold in integer cents, not the decimal API value. */
+export interface StoredAmountThresholdSettings {
+  amountThreshold: number;
+}
+
+/** The JSON column can also contain additional settings. */
+export type StoredTagReminderSettings = StoredAmountThresholdSettings | Record<string, unknown>;
+
+/** @deprecated Use StoredAmountThresholdSettings for database values. */
+export type AmountThresholdSettings = StoredAmountThresholdSettings;
+/** @deprecated Use StoredTagReminderSettings for database values or a request/response type for API decimals. */
+export type TagReminderSettings = StoredTagReminderSettings;
+/** @deprecated Use TagReminderApiResponse for a JSON response. */
+export interface TagReminderModel extends Omit<TagReminderApiResponse<Date>, 'settings'> {
+  settings: TagReminderSettings;
 }

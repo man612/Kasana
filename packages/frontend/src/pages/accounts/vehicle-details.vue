@@ -138,91 +138,11 @@
           </TabsList>
         </template>
         <TabsContent value="summary" class="min-w-0">
-          <section class="bg-card divide-border/60 divide-y rounded-xl border">
-            <dl
-              class="divide-border/60 grid divide-y px-4 @lg/vehicle:auto-cols-fr @lg/vehicle:grid-flow-col @lg/vehicle:divide-x @lg/vehicle:divide-y-0 @lg/vehicle:px-0"
-            >
-              <div class="vehicle-summary-row">
-                <dt>
-                  {{ $t('pages.vehicleDetails.purchasePrice') }}
-                  <span>{{ formatDisplayDate(vehicle.purchaseDate) }}</span>
-                </dt>
-                <dd>
-                  <VehicleAmount
-                    data-testid="vehicle-kpi-money"
-                    :formatted="formatAmountByCurrencyCode(vehicle.purchasePrice, currencyCode)"
-                  />
-                  <div v-if="showRefValue" class="text-muted-foreground text-xs font-normal">
-                    ≈ <VehicleAmount :formatted="formatAmountByCurrencyCode(refPurchasePrice, baseCurrencyCode)" />
-                  </div>
-                </dd>
-              </div>
-
-              <div class="vehicle-summary-row">
-                <dt>
-                  {{ $t('pages.vehicleDetails.totalDepreciation') }}
-                  <span>{{ $t('pages.vehicleDetails.depreciationCadence', { years: ownedYears.toFixed(1) }) }}</span>
-                </dt>
-                <dd>
-                  <VehicleAmount
-                    data-testid="vehicle-kpi-money"
-                    :formatted="formatAmountByCurrencyCode(Math.abs(depreciationAmount), currencyCode)"
-                    :class="depreciationDirection === 'down' ? 'text-app-expense-color' : 'text-app-income-color'"
-                  />
-                  <span
-                    data-testid="vehicle-kpi-percentage"
-                    class="text-muted-foreground block text-xs font-normal wrap-normal [word-break:normal] whitespace-nowrap"
-                  >
-                    {{ Math.abs(depreciationPercent).toFixed(1) }}%
-                  </span>
-                  <div v-if="showRefValue" class="text-muted-foreground text-xs font-normal">
-                    ≈
-                    <VehicleAmount
-                      :formatted="formatAmountByCurrencyCode(Math.abs(refDepreciationAmount), baseCurrencyCode)"
-                    />
-                  </div>
-                </dd>
-              </div>
-
-              <div v-if="vehicle.depreciationPreset !== DEPRECIATION_PRESET.manual" class="vehicle-summary-row">
-                <dt>
-                  {{ $t('pages.vehicleDetails.projectedFiveYear') }}
-                  <span>{{
-                    $t('pages.vehicleDetails.projectedExplain', { pct: projectedFiveYearLossPct.toFixed(1) })
-                  }}</span>
-                </dt>
-                <dd>
-                  <VehicleAmount
-                    data-testid="vehicle-kpi-money"
-                    :formatted="formatAmountByCurrencyCode(projectedFiveYearValue, currencyCode)"
-                  />
-                  <div v-if="showRefValue" class="text-muted-foreground text-xs font-normal">
-                    ≈
-                    <VehicleAmount
-                      :formatted="formatAmountByCurrencyCode(refProjectedFiveYearValue, baseCurrencyCode)"
-                    />
-                  </div>
-                </dd>
-              </div>
-            </dl>
-
-            <section
-              v-if="vehicle.depreciationPreset !== DEPRECIATION_PRESET.manual || vehicle.valuationSegments?.length"
-              data-no-nav-swipe
-              class="@container/chart-card min-w-0 p-4 @md/vehicle:p-6"
-            >
-              <h2 class="text-base font-semibold tracking-tight">{{ $t('pages.vehicleDetails.chart.title') }}</h2>
-              <p class="text-muted-foreground mt-1 mb-4 text-sm">{{ $t('pages.vehicleDetails.chart.subtitle') }}</p>
-              <DepreciationChart
-                :timeline="showRefValue ? refDepreciationTimeline : depreciationTimeline"
-                :purchase-date="purchaseDateAsDate"
-                :override="showRefValue ? refOverrideAnchor : overrideAnchor"
-                :today-date="todayDate"
-                :salvage-floor="showRefValue ? refSalvageFloorValue : salvageFloorValue"
-                :currency-code="showRefValue ? baseCurrencyCode : currencyCode"
-              />
-            </section>
-          </section>
+          <VehicleDetailsSummary
+            :model="summary"
+            :purchase-date-label="formatDisplayDate(vehicle.purchaseDate)"
+            :format-amount-by-currency-code="formatAmountByCurrencyCode"
+          />
         </TabsContent>
         <TabsContent value="activity">
           <OverrideHistoryCard
@@ -336,27 +256,24 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { captureException } from '@/lib/sentry';
 import AccountLogoPicker from '@/pages/account/components/account-logo-picker.vue';
 import BalanceAdjustmentDialog from '@/pages/account/components/balance-adjustment-dialog.vue';
-import DepreciationChart from '@/pages/accounts/components/vehicle-details/depreciation-chart.vue';
 import DetailRow from '@/pages/accounts/components/vehicle-details/detail-row.vue';
 import DetailsCard from '@/pages/accounts/components/vehicle-details/details-card.vue';
 import OverrideHistoryCard from '@/pages/accounts/components/vehicle-details/override-history-card.vue';
 import VehicleAmount from '@/pages/accounts/components/vehicle-details/vehicle-amount.vue';
-import { buildDepreciationTimeline, getSalvageFloorValue } from '@/pages/accounts/utils/depreciation-math';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { DEPRECIATION_PRESET } from '@bt/shared/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { ArrowDownRightIcon, ArrowUpRightIcon, CarIcon, Trash2Icon, TrendingDownIcon } from '@lucide/vue';
-import { addMonths, differenceInCalendarDays, parseISO } from 'date-fns';
+import { parseISO } from 'date-fns';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
-const PROJECTION_HORIZON_MONTHS = 144;
-const FIVE_YEAR_PROJECTION_MONTHS = 60;
-const DAYS_PER_YEAR = 365;
+import VehicleDetailsSummary from './vehicle-details-summary.vue';
+import { useVehicleDetailsValuation } from './vehicle-details-valuation';
 
 const router = useRouter();
 const { t } = useI18n();
@@ -388,108 +305,17 @@ const currencyCode = computed(() => vehicle.value?.account?.currencyCode ?? '');
 const { baseCurrency } = storeToRefs(useCurrenciesStore());
 const baseCurrencyCode = computed(() => baseCurrency.value?.currency?.code ?? '');
 
-/**
- * Today's account→base FX rate, derived from the account's own current/ref balance pair.
- * Returns `null` when the rate can't be derived reliably (account missing, or current
- * balance has fully depreciated to zero) — callers gate ref-value display on that null
- * rather than silently rendering 1:1 across currencies. Historically-accurate ref values
- * would require per-date rates; today's rate is good enough for at-a-glance display.
- */
-const fxRatio = computed<number | null>(() => {
-  const account = vehicle.value?.account;
-  if (!account || account.currentBalance === 0) return null;
-  return account.refCurrentBalance / account.currentBalance;
-});
-
-const showRefValue = computed(
-  () => baseCurrencyCode.value !== '' && baseCurrencyCode.value !== currencyCode.value && fxRatio.value !== null,
-);
-
-const refCurrentBalance = computed(() => vehicle.value?.account?.refCurrentBalance ?? 0);
-const refPurchasePrice = computed(() => (vehicle.value?.purchasePrice ?? 0) * (fxRatio.value ?? 1));
-const refValueAnchor = computed(() =>
-  vehicle.value?.valueAnchor != null ? vehicle.value.valueAnchor * (fxRatio.value ?? 1) : null,
-);
-
-const depreciationAmount = computed(() => {
-  if (!vehicle.value?.account) return 0;
-  return vehicle.value.purchasePrice - vehicle.value.account.currentBalance;
-});
-
-const refDepreciationAmount = computed(() => refPurchasePrice.value - refCurrentBalance.value);
-
-const depreciationPercent = computed(() => {
-  if (!vehicle.value?.account || vehicle.value.purchasePrice === 0) return 0;
-  return (depreciationAmount.value / vehicle.value.purchasePrice) * 100;
-});
-
-const depreciationDirection = computed<'up' | 'down'>(() => (depreciationAmount.value >= 0 ? 'down' : 'up'));
-
-const todayDate = ref(new Date());
-
-const purchaseDateAsDate = computed(() => (vehicle.value ? parseISO(vehicle.value.purchaseDate) : new Date()));
-
-const overrideAnchor = computed<{ value: number; date: Date } | null>(() => {
-  if (!vehicle.value || vehicle.value.valueAnchor === null || vehicle.value.valueAnchorDate === null) {
-    return null;
-  }
-  return { value: vehicle.value.valueAnchor, date: parseISO(vehicle.value.valueAnchorDate) };
-});
-
-const salvageFloorValue = computed(() =>
-  vehicle.value
-    ? getSalvageFloorValue({
-        anchorValue: vehicle.value.valuationSegments?.at(-1)?.value ?? vehicle.value.purchasePrice,
-        salvageFloorPct: vehicle.value.salvageFloorPct,
-      })
-    : 0,
-);
-
-const depreciationTimeline = computed(() => {
-  if (!vehicle.value) return [];
-  return buildDepreciationTimeline({
-    purchase: { value: vehicle.value.purchasePrice, date: purchaseDateAsDate.value },
-    override: overrideAnchor.value,
-    vehicleClass: vehicle.value.vehicleClass,
-    preset: vehicle.value.depreciationPreset,
-    customAnnualRatePct: vehicle.value.customAnnualRatePct,
-    salvageFloorPct: vehicle.value.salvageFloorPct,
-    monthsHorizon: PROJECTION_HORIZON_MONTHS,
-    valuationSegments: vehicle.value.valuationSegments,
-  });
-});
-
-const ownedYears = computed(() => {
-  if (!vehicle.value) return 0;
-  const days = differenceInCalendarDays(todayDate.value, parseISO(vehicle.value.purchaseDate));
-  return Math.max(0, days / DAYS_PER_YEAR);
-});
-
-const projectedFiveYearValue = computed(() => {
-  const tl = depreciationTimeline.value;
-  if (tl.length === 0) return 0;
-  const targetMs = addMonths(todayDate.value, FIVE_YEAR_PROJECTION_MONTHS).getTime();
-  const future = tl.find((p) => p.date.getTime() >= targetMs);
-  return future ? future.value : tl[tl.length - 1]!.value;
-});
-
-const projectedFiveYearLossPct = computed(() => {
-  if (!vehicle.value?.account || vehicle.value.account.currentBalance === 0) return 0;
-  const current = vehicle.value.account.currentBalance;
-  return ((current - projectedFiveYearValue.value) / current) * 100;
-});
-
-const refSalvageFloorValue = computed(() => salvageFloorValue.value * (fxRatio.value ?? 1));
-const refProjectedFiveYearValue = computed(() => projectedFiveYearValue.value * (fxRatio.value ?? 1));
-
-const refDepreciationTimeline = computed(() =>
-  depreciationTimeline.value.map((p) => ({ ...p, value: p.value * (fxRatio.value ?? 1) })),
-);
-const refOverrideAnchor = computed<{ value: number; date: Date } | null>(() =>
-  overrideAnchor.value
-    ? { value: overrideAnchor.value.value * (fxRatio.value ?? 1), date: overrideAnchor.value.date }
-    : null,
-);
+const {
+  showRefValue,
+  refCurrentBalance,
+  refValueAnchor,
+  depreciationAmount,
+  depreciationDirection,
+  depreciationPercent,
+  salvageFloorValue,
+  refSalvageFloorValue,
+  summary,
+} = useVehicleDetailsValuation({ vehicle, currencyCode, baseCurrencyCode });
 
 const { format } = useDateLocale();
 const formatDisplayDate = (iso: string) => format(parseISO(iso), 'PPP');
@@ -552,23 +378,3 @@ const handleDelete = async () => {
   }
 };
 </script>
-
-<style scoped>
-@reference "../../styles/global.css";
-
-.vehicle-summary-row {
-  @apply grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-start gap-2 py-3 wrap-anywhere @lg/vehicle:grid-cols-1 @lg/vehicle:gap-1 @lg/vehicle:p-4;
-}
-
-.vehicle-summary-row dt {
-  @apply min-w-0 text-sm font-medium;
-}
-
-.vehicle-summary-row dt span {
-  @apply text-muted-foreground mt-0.5 block text-xs font-normal;
-}
-
-.vehicle-summary-row dd {
-  @apply min-w-0 text-right text-base font-semibold tabular-nums @lg/vehicle:text-left;
-}
-</style>

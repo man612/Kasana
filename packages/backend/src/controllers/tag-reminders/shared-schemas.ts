@@ -5,20 +5,14 @@ import { z } from 'zod';
  * The tag reminder request fields, shared by the REST controllers and the MCP tools so both
  * paths accept exactly the same values.
  */
-export const reminderTypeSchema = z.enum([TAG_REMINDER_TYPES.amountThreshold, TAG_REMINDER_TYPES.existenceCheck]);
+export const reminderTypeSchema = z.enum(Object.values(TAG_REMINDER_TYPES));
 
 /** `null` (or omitted) is a real-time reminder: it fires when a tagged transaction is saved. */
-export const reminderFrequencySchema = z.enum([
-  TAG_REMINDER_FREQUENCIES.daily,
-  TAG_REMINDER_FREQUENCIES.weekly,
-  TAG_REMINDER_FREQUENCIES.monthly,
-  TAG_REMINDER_FREQUENCIES.quarterly,
-  TAG_REMINDER_FREQUENCIES.yearly,
-]);
+export const reminderFrequencySchema = z.enum(Object.values(TAG_REMINDER_FREQUENCIES));
 
 export const reminderDayOfMonthSchema = z.number().int().min(1).max(31);
 
-/** A decimal in the user's base currency, stored as sent. */
+/** A decimal in the user's base currency; the deserializer converts it to stored cents. */
 export const reminderAmountThresholdSchema = z.number().min(0.01);
 
 const reminderSettingsSchema = z.object({

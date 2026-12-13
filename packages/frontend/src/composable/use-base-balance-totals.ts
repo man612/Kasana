@@ -1,8 +1,4 @@
-import {
-  type BalanceAccount,
-  type GroupBaseTotal,
-  sumAccountsBaseBalance,
-} from '@/components/sidebar/accounts-view/helpers/account-totals';
+import { type BalanceAccount, type GroupBaseTotal, sumAccountsBaseBalance } from '@/common/utils/account-group-totals';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';

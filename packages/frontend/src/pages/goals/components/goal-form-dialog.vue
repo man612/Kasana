@@ -7,7 +7,6 @@ import {
   toLogoSelection,
   toOptionalLogoPayload,
 } from '@/components/common/logo-selection';
-import AccountLogo from '@/components/common/account-logo.vue';
 import LogoSquareField from '@/components/common/logo-square-field.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import FieldError from '@/components/fields/components/field-error.vue';
@@ -20,11 +19,9 @@ import { Switch } from '@/components/lib/ui/switch';
 import { useFormatCurrency } from '@/composable';
 import { useCreateGoal, useGoals, useUpdateGoal } from '@/composable/data-queries/goals';
 import { useDateLocale } from '@/composable/use-date-locale';
-import { cn } from '@/lib/utils';
 import { useAccountsStore } from '@/stores/accounts';
 import { useCurrenciesStore } from '@/stores/currencies';
 import { API_ERROR_CODES, GOAL_NAME_MAX_LENGTH, GOAL_REACHED_HOLD_DAYS_MAX, type GoalModel } from '@bt/shared/types';
-import { PencilIcon, PlusIcon } from '@lucide/vue';
 import { startOfTomorrow } from 'date-fns';
 import { storeToRefs } from 'pinia';
 import { computed, ref, useId, watch } from 'vue';
@@ -43,8 +40,9 @@ import {
   sumCountedAmount,
   validateGoalForm,
 } from '../form-helpers';
-import { formatGoalLinkLabel, getAccountFixedHolders } from '../helpers';
+import { getAccountFixedHolders } from '../helpers';
 import GoalAccountsDialog from './goal-accounts-dialog.vue';
+import GoalFormAccountsReadout from './goal-form-accounts-readout.vue';
 import GoalLogo from './goal-logo.vue';
 
 const SILENT_ERROR_CODES = [
@@ -142,7 +140,6 @@ const selectedShares = computed(() =>
     account: accountsRecord.value[share.accountId],
   })),
 );
-const missingAccountsCount = computed(() => selectedShares.value.filter((share) => !share.account).length);
 
 const countedBase = computed(() => {
   const otherGoals = goals.value;
@@ -154,13 +151,6 @@ const countedBase = computed(() => {
       getAccountFixedHolders({ goals: otherGoals, accountId, editingGoalId: props.goal?.id }),
   });
 });
-
-const shareLabel = ({ share }: { share: GoalFormState['accounts'][number] }) =>
-  formatGoalLinkLabel({
-    share,
-    currencyCode: accountsRecord.value[share.accountId]?.currencyCode,
-    formatAmount: ({ amount, currencyCode }) => formatAmountByCurrencyCode(amount, currencyCode),
-  });
 
 const rateToBase = computed(() => {
   if (state.value.currencyCode === baseCurrencyCode.value) return 1;
@@ -292,64 +282,15 @@ const submit = async () => {
         <p class="text-muted-foreground text-xs">{{ $t('goals.form.targetDateHint') }}</p>
       </div>
 
-      <div class="grid gap-1.5">
-        <span class="text-sm font-medium">{{ $t('goals.form.accountsLabel') }}</span>
-        <div
-          :class="
-            cn(
-              'border-input bg-input-background grid gap-3 rounded-md border p-3',
-              accountsError && 'border-destructive',
-            )
-          "
-        >
-          <div v-if="selectedShares.length" class="flex flex-wrap gap-1.5">
-            <span
-              v-for="share in selectedShares"
-              :key="share.accountId"
-              class="bg-muted inline-flex max-w-full items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 text-sm"
-            >
-              <AccountLogo v-if="share.account" :account="share.account" class="size-5 shrink-0 rounded-full" />
-              <span v-if="share.account" class="truncate">{{ share.account.name }}</span>
-              <span v-else class="text-warning-text truncate">{{ $t('goals.form.unavailableAccount') }}</span>
-              <span class="text-muted-foreground tabular-nums">{{ shareLabel({ share }) }}</span>
-            </span>
-          </div>
-          <p v-else class="text-muted-foreground text-sm">{{ $t('goals.form.noAccounts') }}</p>
-
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <i18n-t
-              v-if="selectedShares.length"
-              keypath="goals.form.countsNow"
-              tag="span"
-              class="text-muted-foreground text-sm"
-            >
-              <template #amount>
-                <span class="text-foreground font-medium tabular-nums">
-                  {{ countedBase === null ? '—' : formatBaseCurrency(countedBase) }}
-                </span>
-              </template>
-            </i18n-t>
-            <span v-if="missingAccountsCount" class="text-warning-text text-sm">
-              {{ $t('goals.form.accountsMissing', { count: missingAccountsCount }, missingAccountsCount) }}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              class="ml-auto"
-              aria-haspopup="dialog"
-              :disabled="isPending"
-              @click="isAccountsOpen = true"
-            >
-              <PencilIcon v-if="selectedShares.length" class="size-4" />
-              <PlusIcon v-else class="size-4" />
-              {{ selectedShares.length ? $t('goals.form.manageAccounts') : $t('goals.form.addAccounts') }}
-            </Button>
-          </div>
-        </div>
-        <FieldError :error-message="accountsError" />
-        <p class="text-muted-foreground text-xs">{{ $t('goals.form.accountsHint') }}</p>
-      </div>
+      <GoalFormAccountsReadout
+        :selected-shares="selectedShares"
+        :counted-base="countedBase"
+        :error="accountsError"
+        :pending="isPending"
+        :format-base-currency="formatBaseCurrency"
+        :format-amount-by-currency-code="formatAmountByCurrencyCode"
+        @manage="isAccountsOpen = true"
+      />
 
       <div class="grid gap-3">
         <div class="flex items-start justify-between gap-3">

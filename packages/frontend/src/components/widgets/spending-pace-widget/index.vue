@@ -3,13 +3,6 @@ import { getCashFlow } from '@/api/stats';
 import { loadTransactions } from '@/api/transactions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
 import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
-import {
-  ChartTooltip,
-  ChartTooltipDivider,
-  ChartTooltipHeader,
-  ChartTooltipRow,
-  ChartTooltipSection,
-} from '@/components/common/charts/chart-tooltip';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
 import { useNotificationCenter } from '@/components/notification-center';
 import { usePayeeLookup } from '@/composable/data-queries/payees';
@@ -23,11 +16,9 @@ import { useRootStore } from '@/stores/root';
 import { SORT_DIRECTIONS, TRANSACTION_SORT_FIELD, TRANSACTION_TYPES } from '@bt/shared/types';
 import { GaugeIcon } from '@lucide/vue';
 import { useQuery } from '@tanstack/vue-query';
-import { useElementSize } from '@vueuse/core';
-import { area, line, scaleLinear } from 'd3';
 import { addDays, format, subMonths } from 'date-fns';
 import { storeToRefs } from 'pinia';
-import { type Ref, computed, inject, ref, useTemplateRef, watch } from 'vue';
+import { type Ref, computed, inject, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import EmptyState from '../components/empty-state.vue';
@@ -43,24 +34,19 @@ import {
   parseCompareMode,
   type PaceTone,
   computeSpendingPace,
-  formatPacePercent,
   parseSpikePercent,
   spikeContributorsCount,
   spikeDays,
   splitDailyExpenses,
   upcomingPlannedExpenses,
 } from './helpers';
+import SpendingPacePlot from './spending-pace-plot.vue';
+import SpendingPaceReadout from './spending-pace-readout.vue';
 import SpendingPaceSettingsPopover from './spending-pace-settings-popover.vue';
 
 defineOptions({ name: 'spending-pace-widget' });
 
 const SENTRY_SCOPE = 'spending-pace-widget';
-const Y_HEADROOM = 1.08;
-const PLOT_TOP_PX = 4;
-const Y_TICK_COUNT = 3;
-const AXIS_DAYS = [1, 8, 15, 22, 29];
-const AXIS_TODAY_GAP_DAYS = 2;
-const TOOLTIP_OFFSET_PX = 10;
 const SPIKE_TOP_TRANSACTIONS = 3;
 
 const TONES: Record<PaceTone, { stroke: string; fill: string; border: string; pill: string }> = {
@@ -88,7 +74,7 @@ const { locale, t } = useI18n();
 const { addErrorNotification, addSuccessNotification } = useNotificationCenter();
 const { format: formatLocal } = useDateLocale();
 const shortDateFormatter = computed(() => new Intl.DateTimeFormat(locale.value, { day: 'numeric', month: 'short' }));
-const { formatBaseCurrency, formatWholeBaseCurrency, formatCompactBaseCurrency } = useFormatCurrency();
+const { formatBaseCurrency, formatWholeBaseCurrency } = useFormatCurrency();
 const { isAppInitialized } = storeToRefs(useRootStore());
 const { categoriesMap } = storeToRefs(useCategoriesStore());
 const { byId: payeesById } = usePayeeLookup();
@@ -221,28 +207,6 @@ const compareTabs = computed<{ value: CompareMode; label: string }[]>(() => [
   { value: 'avg', label: t('dashboard.widgets.spendingPace.tabs.average') },
 ]);
 
-const stats = computed(() => {
-  const value = comparison.value;
-  if (!value) return [];
-  return [
-    {
-      key: 'byToday',
-      label: t('dashboard.widgets.spendingPace.stats.byToday', { name: comparisonName.value }),
-      value: formatWholeBaseCurrency(value.byToday),
-    },
-    {
-      key: 'total',
-      label: t('dashboard.widgets.spendingPace.stats.total', { name: comparisonName.value }),
-      value: formatWholeBaseCurrency(value.total),
-    },
-    {
-      key: 'daysLeft',
-      label: t('dashboard.widgets.spendingPace.stats.daysLeft'),
-      value: String(payMonth.value.daysLeft),
-    },
-  ];
-});
-
 const footHint = computed(() => {
   if (includePlanned.value && plannedError.value) return t('dashboard.widgets.spendingPace.hints.plannedFailed');
   if (!hasHistory.value) return t('dashboard.widgets.spendingPace.hints.noHistory');
@@ -252,76 +216,7 @@ const footHint = computed(() => {
   return null;
 });
 
-const plotRef = useTemplateRef<HTMLElement>('plotRef');
-const { width, height } = useElementSize(plotRef);
-
-const geometry = computed(() => {
-  if (width.value <= 0 || height.value <= PLOT_TOP_PX) return null;
-  const { spent, spentCumulative } = pace.value;
-  const { daysInMonth, todayIndex } = payMonth.value;
-  const cmp = comparison.value;
-  const top = Math.max(spent, cmp?.forecast ?? 0, cmp?.total ?? 0) * Y_HEADROOM || 1;
-  const x = scaleLinear()
-    .domain([0, daysInMonth - 1])
-    .range([0, width.value]);
-  const y = scaleLinear().domain([0, top]).range([height.value, PLOT_TOP_PX]);
-  const toLine = line<number | null>()
-    .defined((value) => value !== null)
-    .x((_, day) => x(day))
-    .y((value) => y(value ?? 0));
-
-  return {
-    x,
-    ticks: y
-      .ticks(Y_TICK_COUNT)
-      .filter((value) => value > 0 && value < top)
-      .map((value) => ({ value, y: y(value) })),
-    spentArea: area<number>()
-      .x((_, day) => x(day))
-      .y0(y(0))
-      .y1((value) => y(value))(spentCumulative),
-    spentLine: toLine(spentCumulative),
-    comparisonLine: cmp ? toLine(cmp.cumulative) : null,
-    forecastLine: cmp && hasForecast.value ? toLine(cmp.forecastCumulative) : null,
-    todayDot: { x: x(todayIndex), y: y(spent) },
-    forecastDot: cmp && hasForecast.value ? { x: width.value, y: y(cmp.forecast) } : null,
-    spikeMarks: forecastSpikeDays.value.map((day) => ({
-      day,
-      x: x(day),
-      y: y(cmp?.forecastCumulative[day] ?? 0),
-    })),
-  };
-});
-
-const axisTicks = computed(() => {
-  const { start, daysInMonth, todayIndex } = payMonth.value;
-  const left = ({ day }: { day: number }) => `${((day - 1) / (daysInMonth - 1)) * 100}%`;
-  const shift = ({ day }: { day: number }) => {
-    if (day === 1) return 'translate-x-0';
-    return day === daysInMonth ? '-translate-x-full' : '-translate-x-1/2';
-  };
-  const todayDay = todayIndex + 1;
-  const days = AXIS_DAYS.filter((day) => day <= daysInMonth && Math.abs(day - todayDay) > AXIS_TODAY_GAP_DAYS);
-  return [...days, todayDay].map((day) => {
-    const isToday = day === todayDay;
-    return {
-      key: isToday ? 'today' : String(day),
-      label: isToday
-        ? t('dashboard.widgets.spendingPace.chart.today')
-        : shortDateFormatter.value.format(addDays(start, day - 1)),
-      left: left({ day }),
-      shift: shift({ day }),
-      isToday,
-    };
-  });
-});
-
 const hoverIndex = ref<number | null>(null);
-const onPointer = (event: PointerEvent) => {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-  hoverIndex.value = Math.round(ratio * (payMonth.value.daysInMonth - 1));
-};
 
 const spikeDate = computed<string | null>(() => {
   const day = hoverIndex.value;
@@ -371,30 +266,6 @@ const spikeBreakdown = computed(() => {
   };
 });
 
-const hover = computed(() => {
-  const day = hoverIndex.value;
-  const chart = geometry.value;
-  if (day === null || !chart) return null;
-  const cmp = comparison.value;
-  const { start, todayIndex } = payMonth.value;
-  const isPast = day <= todayIndex;
-  if (!isPast && !cmp) return null;
-
-  const x = chart.x(day);
-  return {
-    x,
-    date: shortDateFormatter.value.format(addDays(start, day)),
-    isToday: day === todayIndex,
-    spent: isPast ? pace.value.spentCumulative[day]! : null,
-    forecast: isPast ? null : (cmp?.forecastCumulative[day] ?? null),
-    comparison: cmp?.cumulative[day] ?? null,
-    style:
-      x > width.value / 2
-        ? { right: `${width.value - x + TOOLTIP_OFFSET_PX}px` }
-        : { left: `${x + TOOLTIP_OFFSET_PX}px` },
-  };
-});
-
 const isInitialLoading = computed(() => !data.value && (isFetching.value || !isReady.value));
 const isEmpty = computed(() => !hasHistory.value && pace.value.spent === 0);
 </script>
@@ -435,173 +306,29 @@ const isEmpty = computed(() => !hasHistory.value && pace.value.spent === 0);
     </template>
 
     <div v-else class="flex min-h-0 flex-1 flex-col gap-3">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p class="text-muted-foreground text-xs">
-            {{ $t('dashboard.widgets.spendingPace.spentIn', { month: formatLocal(payMonth.start, 'LLL') }) }}
-          </p>
-          <p class="text-2xl font-bold tracking-tight tabular-nums">{{ formatBaseCurrency(pace.spent) }}</p>
-          <div v-if="comparison" class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <i18n-t v-if="hasForecast" keypath="dashboard.widgets.spendingPace.onTrackFor" tag="span">
-              <template #amount>
-                <b class="font-semibold tabular-nums">~{{ formatWholeBaseCurrency(comparison.forecast) }}</b>
-              </template>
-            </i18n-t>
-            <span
-              v-if="comparison.diffPercent !== null"
-              :class="cn('rounded-full px-2 py-px text-[11px] font-bold whitespace-nowrap', tone.pill)"
-            >
-              {{
-                $t('dashboard.widgets.spendingPace.vsComparison', {
-                  percent: formatPacePercent({ percent: comparison.diffPercent }),
-                  name: comparisonName,
-                })
-              }}
-            </span>
-          </div>
-        </div>
+      <SpendingPaceReadout
+        :month-label="formatLocal(payMonth.start, 'LLL')"
+        :spent="pace.spent"
+        :comparison="comparison"
+        :comparison-name="comparisonName"
+        :comparison-pill-class="tone.pill"
+        :has-forecast="hasForecast"
+        :days-left="payMonth.daysLeft"
+        :format-base-currency="formatBaseCurrency"
+        :format-whole-base-currency="formatWholeBaseCurrency"
+      />
 
-        <dl v-if="stats.length" class="hidden gap-4.5 @lg:flex">
-          <div v-for="stat in stats" :key="stat.key" class="flex flex-col items-end">
-            <dt class="text-muted-foreground text-[11px]">{{ stat.label }}</dt>
-            <dd class="text-[15px] font-bold tabular-nums">{{ stat.value }}</dd>
-          </div>
-        </dl>
-      </div>
-
-      <div class="flex min-h-32 flex-1 flex-col">
-        <div
-          ref="plotRef"
-          class="relative min-h-0 flex-1 touch-pan-y"
-          @pointermove="onPointer"
-          @pointerdown="onPointer"
-          @pointerleave="hoverIndex = null"
-        >
-          <svg
-            v-if="geometry"
-            :width="width"
-            :height="height"
-            class="absolute inset-0 overflow-visible"
-            role="img"
-            :aria-label="$t('dashboard.widgets.spendingPace.chart.ariaLabel')"
-          >
-            <g v-for="tick in geometry.ticks" :key="tick.value">
-              <line x1="0" :x2="width" :y1="tick.y" :y2="tick.y" class="stroke-border" stroke-dasharray="2 4" />
-              <text x="0" :y="tick.y - 3" class="fill-muted-foreground text-[9px]">
-                {{ formatCompactBaseCurrency({ amount: tick.value }) }}
-              </text>
-            </g>
-            <path
-              v-if="geometry.comparisonLine"
-              :d="geometry.comparisonLine"
-              fill="none"
-              class="stroke-muted-foreground"
-              stroke-opacity="0.4"
-              stroke-width="1.5"
-            />
-            <path v-if="geometry.spentArea" :d="geometry.spentArea" class="fill-primary" fill-opacity="0.08" />
-            <path
-              v-if="geometry.spentLine"
-              :d="geometry.spentLine"
-              fill="none"
-              class="stroke-primary"
-              stroke-width="2.25"
-              stroke-linejoin="round"
-            />
-            <path
-              v-if="geometry.forecastLine"
-              :d="geometry.forecastLine"
-              fill="none"
-              :class="tone.stroke"
-              stroke-width="2.25"
-              stroke-dasharray="0.5 5"
-              stroke-linecap="round"
-            />
-            <line v-if="hover" :x1="hover.x" :x2="hover.x" y1="0" :y2="height" class="stroke-muted-foreground" />
-            <circle
-              v-for="mark in geometry.spikeMarks"
-              :key="mark.day"
-              :cx="mark.x"
-              :cy="mark.y"
-              r="3.5"
-              :class="cn(tone.stroke, 'fill-card')"
-              stroke-width="2"
-            />
-            <circle
-              :cx="geometry.todayDot.x"
-              :cy="geometry.todayDot.y"
-              r="4.5"
-              class="fill-primary stroke-card"
-              stroke-width="2"
-            />
-            <circle
-              v-if="geometry.forecastDot"
-              :cx="geometry.forecastDot.x"
-              :cy="geometry.forecastDot.y"
-              r="4.5"
-              :class="cn(tone.fill, 'stroke-card')"
-              stroke-width="2"
-            />
-          </svg>
-
-          <ChartTooltip
-            v-if="hover"
-            class="[&_.text-card-tooltip-muted]:text-card-tooltip-foreground pointer-events-none absolute top-0 z-10"
-            :style="hover.style"
-          >
-            <ChartTooltipHeader>
-              {{ hover.date
-              }}<template v-if="hover.isToday"> · {{ $t('dashboard.widgets.spendingPace.chart.today') }}</template>
-            </ChartTooltipHeader>
-            <ChartTooltipRow
-              v-if="hover.spent !== null"
-              :label="$t('dashboard.widgets.spendingPace.tooltip.spent')"
-              :value="formatWholeBaseCurrency(hover.spent)"
-            />
-            <ChartTooltipRow
-              v-else-if="hover.forecast !== null"
-              :label="$t('dashboard.widgets.spendingPace.tooltip.forecast')"
-              :value="`~${formatWholeBaseCurrency(hover.forecast)}`"
-            />
-            <ChartTooltipRow
-              v-if="hover.comparison !== null"
-              :label="comparisonName"
-              :value="formatWholeBaseCurrency(hover.comparison)"
-            />
-            <template v-if="spikeBreakdown">
-              <ChartTooltipDivider />
-              <ChartTooltipSection :label="spikeBreakdown.title" />
-              <template v-if="spikeBreakdown.rows">
-                <ChartTooltipRow
-                  v-for="row in spikeBreakdown.rows"
-                  :key="row.id"
-                  :label="row.label"
-                  :value="row.value"
-                  value-class="text-app-expense-color"
-                  class="max-w-64"
-                />
-              </template>
-              <template v-else>
-                <div v-for="i in 2" :key="i" class="flex justify-between gap-6 py-1.5">
-                  <div class="bg-card-tooltip-border h-3 w-28 animate-pulse rounded" />
-                  <div class="bg-card-tooltip-border h-3 w-10 animate-pulse rounded" />
-                </div>
-              </template>
-            </template>
-          </ChartTooltip>
-        </div>
-
-        <div class="text-muted-foreground relative h-3.5 text-[10px]">
-          <span
-            v-for="tick in axisTicks"
-            :key="tick.key"
-            :class="cn('absolute whitespace-nowrap', tick.shift, tick.isToday && 'text-foreground font-bold')"
-            :style="{ left: tick.left }"
-          >
-            {{ tick.label }}
-          </span>
-        </div>
-      </div>
+      <SpendingPacePlot
+        v-model:hover-index="hoverIndex"
+        :pace="pace"
+        :pay-month="payMonth"
+        :has-forecast="hasForecast"
+        :forecast-spike-days="forecastSpikeDays"
+        :forecast-stroke="tone.stroke"
+        :forecast-fill="tone.fill"
+        :comparison-name="comparisonName"
+        :spike-breakdown="spikeBreakdown"
+      />
 
       <p v-if="footHint" class="bg-muted text-muted-foreground rounded-lg px-2.5 py-1.5 text-[11px]">{{ footHint }}</p>
       <div v-else class="text-muted-foreground flex flex-wrap gap-x-3.5 gap-y-1 text-[11px]">

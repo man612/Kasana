@@ -1,22 +1,22 @@
 <template>
-  <div v-if="summary" class="@container/ms-money-done space-y-6">
+  <div v-if="summary && result" class="@container/ms-money-done space-y-6">
     <!-- Banner variant driven by import outcome, not just job status -->
     <Callout
-      v-if="importOutcome === 'success'"
+      v-if="result.outcome === 'success'"
       variant="success"
       :title="$t('pages.importExport.msMoneyImport.done.successTitle')"
     >
       <p class="text-sm opacity-80">{{ $t('pages.importExport.msMoneyImport.done.successDescription') }}</p>
     </Callout>
     <Callout
-      v-else-if="importOutcome === 'partial'"
+      v-else-if="result.outcome === 'partial'"
       variant="warning"
       :title="$t('pages.importExport.msMoneyImport.done.partialTitle', { count: summary.errors.length })"
     >
       <p class="text-sm opacity-80">{{ $t('pages.importExport.msMoneyImport.done.partialDescription') }}</p>
     </Callout>
     <Callout
-      v-else-if="importOutcome === 'empty'"
+      v-else-if="result.outcome === 'empty'"
       variant="info"
       :title="$t('pages.importExport.msMoneyImport.done.emptyTitle')"
     >
@@ -27,46 +27,7 @@
     </Callout>
 
     <div class="grid grid-cols-2 gap-3 @sm/ms-money-done:grid-cols-3 @lg/ms-money-done:grid-cols-4">
-      <StatCard :label="$t('pages.importExport.msMoneyImport.done.accountsCreated')" :value="summary.accountsCreated" />
-      <StatCard :label="$t('pages.importExport.msMoneyImport.done.accountsLinked')" :value="summary.accountsLinked" />
-      <StatCard
-        v-if="summary.accountsSkipped > 0"
-        :label="$t('pages.importExport.msMoneyImport.done.accountsSkipped')"
-        :value="summary.accountsSkipped"
-      />
-      <StatCard
-        :label="$t('pages.importExport.msMoneyImport.done.categoriesCreated')"
-        :value="summary.categoriesCreated"
-      />
-      <StatCard :label="$t('pages.importExport.msMoneyImport.done.payeesCreated')" :value="summary.payeesCreated" />
-      <StatCard
-        :label="$t('pages.importExport.msMoneyImport.done.transactionsImported')"
-        :value="summary.transactionsImported"
-      />
-      <StatCard
-        :label="$t('pages.importExport.msMoneyImport.done.transfersImported')"
-        :value="summary.transfersImported"
-      />
-      <StatCard
-        v-if="summary.outOfWalletImported > 0"
-        :label="$t('pages.importExport.msMoneyImport.done.outOfWalletImported')"
-        :value="summary.outOfWalletImported"
-      />
-      <StatCard
-        v-if="(summary.voidedImported ?? 0) > 0"
-        :label="$t('pages.importExport.msMoneyImport.done.voidedImported')"
-        :value="summary.voidedImported ?? 0"
-      />
-      <StatCard
-        v-if="(summary.merged ?? 0) > 0"
-        :label="$t('pages.importExport.msMoneyImport.done.mergedIntoPlanned')"
-        :value="summary.merged ?? 0"
-      />
-      <StatCard
-        v-if="summary.duplicatesSkipped > 0"
-        :label="$t('pages.importExport.msMoneyImport.done.duplicatesSkipped')"
-        :value="summary.duplicatesSkipped"
-      />
+      <StatCard v-for="{ labelKey, count } in result.stats" :key="labelKey" :label="$t(labelKey)" :value="count" />
     </div>
 
     <!-- Per-account balance changes (only present when the import touched balances) -->
@@ -124,7 +85,7 @@ import { Callout } from '@/components/lib/ui/callout';
 import { StatCard } from '@/components/lib/ui/stat-card';
 import AccountBalanceChangesTable from '@/pages/import-export/components/account-balance-changes-table.vue';
 import BalanceDesyncCallout from '@/pages/import-export/components/balance-desync-callout.vue';
-import { deriveImportOutcome } from '@/pages/import-export/ms-money-import/utils/import-outcome';
+import { projectMsMoneyImportResult } from '@/pages/import-export/ms-money-import/utils/import-outcome';
 import { ROUTES_NAMES } from '@/routes';
 import { useImportMsMoneyStore } from '@/stores/import-ms-money';
 import type { MsMoneyImportError } from '@bt/shared/types';
@@ -142,7 +103,7 @@ const { progress } = storeToRefs(store);
 
 const summary = computed(() => (progress.value?.status === 'completed' ? progress.value.summary : null));
 
-const importOutcome = computed(() => (summary.value ? deriveImportOutcome({ summary: summary.value }) : null));
+const result = computed(() => (summary.value ? projectMsMoneyImportResult({ summary: summary.value }) : null));
 
 function errorText(e: MsMoneyImportError): string {
   const prefix = 'pages.importExport.msMoneyImport.done.errors';

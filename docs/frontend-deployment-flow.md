@@ -26,6 +26,8 @@ Static Files (built application)
 
 **Dockerfile location:** `self-hosting/frontend/Dockerfile`
 
+Before building from source, stage the [six pinned public npm inputs](../patches/runtime-dependencies/README.md) on the host.
+
 1. **Base image:** `node:24.22.1`
 2. **Install dependencies:** `npm ci` (clean install from package-lock.json)
 3. **Copy source code:** All frontend source files and shared packages

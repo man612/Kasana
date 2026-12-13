@@ -375,6 +375,11 @@ export async function markSubscriptionPeriodPaid<R extends boolean | undefined =
   });
 }
 
+// The service returns a Date; this helper reads the JSON response after Express serializes it.
+type SubscriptionPayPreviewResponse = Omit<SubscriptionPayPreview, 'linkedPayments'> & {
+  linkedPayments: Array<Omit<SubscriptionPayPreview['linkedPayments'][number], 'time'> & { time: string }>;
+};
+
 export async function getSubscriptionPayPreview<R extends boolean | undefined = undefined>({
   id,
   periodId,
@@ -384,7 +389,7 @@ export async function getSubscriptionPayPreview<R extends boolean | undefined = 
   periodId?: string;
   raw?: R;
 }) {
-  return makeRequest<SubscriptionPayPreview, R>({
+  return makeRequest<SubscriptionPayPreviewResponse, R>({
     method: 'get',
     url: `/subscriptions/${id}/pay-preview`,
     payload: periodId ? { periodId } : undefined,

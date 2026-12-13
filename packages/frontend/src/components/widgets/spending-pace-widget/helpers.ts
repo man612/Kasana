@@ -29,7 +29,7 @@ interface PaceComparison {
   monthsCount: number;
 }
 
-interface SpendingPace {
+export interface SpendingPace {
   spentCumulative: number[];
   spent: number;
   comparison: PaceComparison | null;

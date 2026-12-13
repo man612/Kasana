@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
 
 import { FORM_TYPES, type UI_FORM_STRUCT } from '../types';
@@ -31,6 +31,7 @@ function setup() {
     isReadOnly: ref(false),
     hasPersisted: ref(false),
     isLoading: ref(false),
+    detachAppliedTemplate: vi.fn(),
   };
   const state = scope.run(() => useTransactionDraftState(inputs))!;
   return { scope, ...inputs, ...state };
@@ -46,7 +47,7 @@ describe('transaction draft lifecycle', () => {
   it('waits for prepopulation, captures a settled baseline, and detects zero and attachment changes', async () => {
     const s = setup();
     s.form.value.amount = 12500;
-    expect(s.initialFormFingerprint.value).toBe('');
+    expect(s.isEditUnchanged.value).toBe(false);
     expect(s.hasUnsavedChanges()).toBe(false);
     await ready(s);
     expect(s.isEditUnchanged.value).toBe(true);
@@ -78,15 +79,29 @@ describe('transaction draft lifecycle', () => {
     expect(s.hasUnsavedChanges()).toBe(false);
   });
 
-  it('keeps creation distinct and allows the existing explicit pristine-type baseline reset', async () => {
+  it('owns the existing pristine creation baseline reset without clearing real edits', async () => {
     const s = setup();
     s.isFormCreation.value = true;
     await ready(s);
     expect(s.isEditUnchanged.value).toBe(false);
-    s.form.value.type = FORM_TYPES.income;
-    expect(s.hasUnsavedChanges()).toBe(true);
-    s.initialFormFingerprint.value = s.trackedFormFingerprint();
+    s.selectTransactionType(FORM_TYPES.expense);
+    s.selectTransactionType(FORM_TYPES.income, true);
+    expect(s.detachAppliedTemplate).not.toHaveBeenCalled();
+    expect(s.form.value.type).toBe(FORM_TYPES.expense);
+
+    s.detachAppliedTemplate.mockImplementation(() => expect(s.form.value.type).toBe(FORM_TYPES.expense));
+    s.selectTransactionType(FORM_TYPES.income);
+    await nextTick();
+    expect(s.detachAppliedTemplate).toHaveBeenCalledOnce();
+    expect(s.form.value.type).toBe(FORM_TYPES.income);
     expect(s.hasUnsavedChanges()).toBe(false);
+
+    s.form.value.amount = 0;
+    s.detachAppliedTemplate.mockImplementation(() => expect(s.form.value.type).toBe(FORM_TYPES.income));
+    s.selectTransactionType(FORM_TYPES.expense);
+    await nextTick();
+    expect(s.form.value.amount).toBe(0);
+    expect(s.hasUnsavedChanges()).toBe(true);
   });
 
   it('does not capture a baseline after the entry scope has been disposed', async () => {
@@ -95,6 +110,8 @@ describe('transaction draft lifecycle', () => {
     await nextTick();
     s.scope.stop();
     await nextTick();
-    expect(s.initialFormFingerprint.value).toBe('');
+    expect(s.isEditUnchanged.value).toBe(false);
+    s.form.value.amount = 0;
+    expect(s.hasUnsavedChanges()).toBe(false);
   });
 });

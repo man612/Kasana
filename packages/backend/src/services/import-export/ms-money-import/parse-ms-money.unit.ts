@@ -22,7 +22,8 @@ import {
 } from '@tests/fixtures/ms-money-fixtures';
 
 import type { AcctRow } from './parse-ms-money.service';
-import { buildAccountIndex, describeSchemaGaps, parseMsMoneyFile, readAmount } from './parse-ms-money.service';
+import { buildAccountIndex, describeSchemaGaps, parseMsMoneyFile } from './parse-ms-money.service';
+import { readAmount } from './project-ms-money-ledger';
 
 beforeAll(async () => {
   await i18nextReady;
