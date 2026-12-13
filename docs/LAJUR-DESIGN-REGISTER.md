@@ -8,7 +8,7 @@ This index consolidates owner-approved direction, recovered historical decisions
 - Repository main at inspection: 86d901d39f03668ab4f02100f0aa4dfbcd6d1d56.
 - Source reference: [draft PR #163](https://github.com/man612/Kasana/pull/163), head 6a4bafbab3010d8ee624496f66064d20f59d6e20, open/unmerged. This is remote source, not proof of local successor or runtime design.
 - Existing exact decision documents: [D-039](LAJUR-OWNER-DESIGN-D039.md), [D-040](LAJUR-OWNER-DESIGN-D040.md). Preserve them as historical evidence. D-040 supersedes D-039's pending navigation line.
-- D-001–013 recovered from dated 13 Dec owner design records and addenda; D-014–029 from recovered owner mandate/register; D-038–040 from direct current owner selections. D-030–037 historical assistant exploration labels are NOT equivalent to recovered owner approvals.
+- D-001–013 recovered from dated 13 Dec owner design records and addenda; D-014–029 from recovered owner mandate/register; D-038–040 from direct current owner selections. D-030–034 recovered from explicit owner selections in the 13 Dec conversation at 23:36–23:44 WIB; D-035–037 remain incomplete. Historical assistant exploration labels alone are NOT equivalent to recovered owner approvals.
 - This file contains only product design requirements safe for public repository publication, not private conversations, personal data, local artifacts or credentials. Original visual assets/receipts have not been copied into the public repository. D-008 original left-wallet artwork remains an external owner reference, not a licensed production asset claim.
 
 ## 1. Foundation — owner-approved direction
@@ -73,11 +73,11 @@ Status definitions: OWNER_ACCEPTED_DIRECTION = explicit design direction recover
 | D-027 | Adaptive Analysis Workspace — retain all actual reports and controls | OWNER_ACCEPTED_DIRECTION |
 | D-028 | Adaptive Planning Workspace — actual planned finance features | OWNER_ACCEPTED_DIRECTION |
 | D-029 | Adaptive Budget Blocks — budget grouping, progress and numeric alignment | OWNER_ACCEPTED_DIRECTION |
-| D-030 | Adaptive Goal Bento | HISTORICAL_EXPLORATION |
-| D-031 | Adaptive Monitoring Bento | HISTORICAL_EXPLORATION |
-| D-032 | Adaptive Recurring Bento | HISTORICAL_EXPLORATION |
-| D-033 | Adaptive Portfolio Bento | HISTORICAL_EXPLORATION |
-| D-034 | Adaptive Debt Bento | HISTORICAL_EXPLORATION |
+| D-030 | Adaptive Goal Bento | OWNER_ACCEPTED_DIRECTION (13 Dec 23:36:56 WIB) |
+| D-031 | Adaptive Monitoring Bento | OWNER_ACCEPTED_DIRECTION (13 Dec 23:38:25 WIB) |
+| D-032 | Adaptive Recurring Bento | OWNER_ACCEPTED_DIRECTION (13 Dec 23:40:00 WIB) |
+| D-033 | B — Adaptive Portfolio Bento | OWNER_ACCEPTED_DIRECTION (13 Dec 23:42:04 WIB) |
+| D-034 | B — Adaptive Debt Bento | OWNER_ACCEPTED_DIRECTION (13 Dec 23:44:05 WIB) |
 | D-035 | Adaptive Asset Garage — existing vehicle-linked inventory only | HISTORICAL_EXPLORATION |
 | D-036 | Transaction Automation & Rule Builder — historical topic, not final selection | HISTORICAL_EXPLORATION |
 | D-037 | Not recovered | UNKNOWN |
@@ -85,7 +85,7 @@ Status definitions: OWNER_ACCEPTED_DIRECTION = explicit design direction recover
 | D-039 | Balanced Chromatic / materials / curved charts / hero | OWNER_ACCEPTED_DIRECTION |
 | D-040 | A — Floating Adaptive Capsule | OWNER_ACCEPTED_DIRECTION |
 
-Do not renumber or reuse D-030–037. Recover missing explicit owner selections or revisit them only when their natural menu review arrives. Do not claim previously generated galleries are original approved screenshots or complete functional coverage.
+Do not renumber or reuse D-035–037. D-030–034 are already accepted and must not be put back to a choice vote. Recover missing explicit owner selections or revisit them only when their natural menu review arrives. Do not claim previously generated galleries are original approved screenshots or complete functional coverage.
 
 ## 3. Sequential visual review — proposed order, not new design approvals
 
@@ -96,9 +96,9 @@ Review one real page or coherent interaction family at a time. First read exact 
 | R01 | Dasbor: all 18 real widgets, period, widget catalog and edit mode | D-015 | NEXT — begin with default dashboard composition |
 | R02 | Akun: overview, account/group rows, bank connections only if retained, shared/vehicle sections, account detail | D-019 | Pending detailed review |
 | R03 | Transaksi: all records, list/table, filters, saved views, upcoming, receipt, editor, trash, groups | D-018–025 | Pending detailed review |
-| R04 | Terencana: Anggaran, Tujuan Keuangan, Pelacak Pengeluaran, Biaya Berulang and their detail/editor flows | D-028/029; D-030–032 unconfirmed | Pending |
+| R04 | Terencana: Anggaran, Tujuan Keuangan, Pelacak Pengeluaran, Biaya Berulang and their detail/editor flows | D-028–032 | Pending |
 | R05 | Analitik: Perbandingan Tren, Arus Kas, Riwayat Kekayaan Bersih, Pivot, Pendorong Kekayaan Bersih, Kontribusi, Kalkulator Investasi, FIRE | D-026/027 | Pending |
-| R06 | Akun secondary: Pinjaman, Inventaris, Investasi, Ventura (opt-in), actual detail/import flows | D-033–035 unconfirmed | Pending |
+| R06 | Akun secondary: Pinjaman, Inventaris, Investasi, Ventura (opt-in), actual detail/import flows | D-033/034; D-035 unconfirmed | Pending |
 | R07 | Transaksi secondary: Optimasi and Otomatisasi, actual review/conditions/actions/preview | D-036 unconfirmed | Pending |
 | R08 | Pengaturan: Pribadi (Tampilan, Bahasa, Statistik, Keamanan, conditional Plan & billing); Ruang Kerja (Mata Uang, Kategori, Tag, Penerima, Grup akun, Impor/Ekspor, AI, Dibagikan dengan saya, Rumah Tangga, conditional Admin) | D-038/039 plus foundations | Pending |
 | R09 | Auth, onboarding, contextual guidance, loading/empty/error, sharing/access and remaining real routes | D-003/010–012 | Pending |
