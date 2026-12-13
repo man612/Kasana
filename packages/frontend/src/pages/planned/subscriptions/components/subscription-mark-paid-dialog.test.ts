@@ -1,5 +1,5 @@
 import type { LinkedPaymentCandidate, SubscriptionPayPreview } from '@/api/subscriptions';
-import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
+import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import AccountSelectField from '@/components/fields/account-select-field.vue';
 import {
   ACCOUNT_CATEGORIES,
@@ -20,7 +20,6 @@ import SubscriptionMarkPaidDialog from './subscription-mark-paid-dialog.vue';
 const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
   pay: vi.fn(),
-  invalidateSubscriptions: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
   capture: vi.fn(),
@@ -31,9 +30,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/api/subscriptions', () => ({
   getSubscriptionPayPreview: mocks.preview,
   markSubscriptionPeriodPaid: mocks.pay,
-}));
-vi.mock('@/composable/data-queries/subscriptions', () => ({
-  useInvalidateSubscriptionQueries: () => mocks.invalidateSubscriptions,
 }));
 vi.mock('@/components/notification-center', () => ({
   useNotificationCenter: () => ({ addSuccessNotification: mocks.success, addErrorNotification: mocks.error }),
@@ -221,12 +217,17 @@ describe('subscription mark-paid dialog: linked candidate intent remains read-on
       { id: sub.id, periodId, transactionId: byNote.id },
     ]);
 
+    expect(invalidations).not.toHaveBeenCalled();
     pending.resolve({});
     await flushPromises();
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(wrapper.emitted('paid')).toEqual([[]]);
-    expect(mocks.invalidateSubscriptions).toHaveBeenCalledTimes(1);
-    expect(invalidations).toHaveBeenCalledWith({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
+    expect(invalidations.mock.calls).toEqual([
+      [{ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionDetails }],
+      [{ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsList }],
+      [{ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsSummary }],
+      [{ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] }],
+    ]);
   });
 
   it('retains cross-currency booking preview, custom date and exact linked-account request; an expired read never pays', async () => {

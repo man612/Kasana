@@ -1,5 +1,5 @@
 import { type SubscriptionDetail, unlinkTransactionsFromSubscription } from '@/api/subscriptions';
-import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
+import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { type RecordId, SUBSCRIPTION_MATCH_SOURCE } from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { buildSystemExpenseTransaction, buildSystemIncomeTransaction } from '@tests/mocks';
@@ -13,16 +13,12 @@ import LinkedTransactionsSection from './linked-transactions-section.vue';
 const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
-  invalidateSubscriptions: vi.fn(),
   scroll: vi.fn(),
   route: vi.fn(),
 }));
 vi.mock('@/api/subscriptions', () => ({ unlinkTransactionsFromSubscription: vi.fn() }));
 vi.mock('@/components/notification-center', () => ({
   useNotificationCenter: () => ({ addSuccessNotification: mocks.success, addErrorNotification: mocks.error }),
-}));
-vi.mock('@/composable/data-queries/subscriptions', () => ({
-  useInvalidateSubscriptionQueries: () => mocks.invalidateSubscriptions,
 }));
 vi.mock('@/composable/formatters', () => ({
   useFormatCurrency: () => ({ formatAmountByCurrencyCode: (value: number, code: string) => `${code}:${value}` }),
@@ -218,13 +214,17 @@ describe('linked subscription ledger presentation boundary', () => {
       transactionIds: [dollar2.id],
     });
     expect(s.row(native.note).get('button').element).toHaveProperty('disabled', true);
-    expect(mocks.invalidateSubscriptions).not.toHaveBeenCalled();
+    expect(s.invalidations).not.toHaveBeenCalled();
 
     pending.resolve({ unlinked: 1 });
-    await vi.waitFor(() => expect(mocks.invalidateSubscriptions).toHaveBeenCalledTimes(1));
-    expect(s.invalidations).toHaveBeenCalledExactlyOnceWith({
-      queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange],
-    });
+    await vi.waitFor(() =>
+      expect(s.invalidations.mock.calls).toEqual([
+        [{ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionDetails }],
+        [{ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsList }],
+        [{ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsSummary }],
+        [{ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] }],
+      ]),
+    );
     await vi.waitFor(() => expect(s.row(native.note).get('button').element).toHaveProperty('disabled', false));
   });
 

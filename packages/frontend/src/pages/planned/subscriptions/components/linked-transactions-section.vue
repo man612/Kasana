@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { type SubscriptionDetail, unlinkTransactionsFromSubscription } from '@/api/subscriptions';
-import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import Button from '@/components/lib/ui/button/Button.vue';
@@ -9,7 +8,7 @@ import { useNotificationCenter } from '@/components/notification-center';
 import { useInvalidateSubscriptionQueries } from '@/composable/data-queries/subscriptions';
 import { useFormatCurrency } from '@/composable/formatters';
 import { SUBSCRIPTION_MATCH_SOURCE, TRANSACTION_TYPES } from '@bt/shared/types';
-import { useMutation, useQueryClient } from '@tanstack/vue-query';
+import { useMutation } from '@tanstack/vue-query';
 import { format } from 'date-fns';
 import { LinkIcon, SearchIcon, SettingsIcon, UnlinkIcon } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
@@ -37,8 +36,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const queryClient = useQueryClient();
-const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
+const invalidateSubscriptionActivity = useInvalidateSubscriptionQueries('subscriptions-and-transactions');
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 
@@ -54,8 +52,7 @@ const hasMatchingRules = computed(() => (props.subscription.matchingRules?.rules
 const { mutate: unlinkTransaction, isPending: isUnlinking } = useMutation({
   mutationFn: unlinkTransactionsFromSubscription,
   onSuccess: () => {
-    invalidateSubscriptionQueries();
-    queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
+    invalidateSubscriptionActivity();
     addSuccessNotification(t('planned.subscriptions.unlinkSuccess'));
   },
   onError: () => addErrorNotification(t('planned.subscriptions.unlinkError')),

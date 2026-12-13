@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { loadSubscriptionById } from '@/api/subscriptions';
-import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
+import { VUE_QUERY_CACHE_KEYS } from '@/common/const';
 import ResourceNotFound from '@/components/common/resource-not-found.vue';
 import ResponsiveAlertDialog from '@/components/common/responsive-alert-dialog.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
@@ -17,7 +17,7 @@ import { isNotFoundError } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
 import { useTagsStore } from '@/stores/tags';
-import { useQuery, useQueryClient } from '@tanstack/vue-query';
+import { useQuery } from '@tanstack/vue-query';
 import { useNow } from '@vueuse/core';
 import { LinkIcon, SettingsIcon } from '@lucide/vue';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
@@ -47,7 +47,6 @@ const ManageTransactionDialogContent = defineAsyncComponent(
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const queryClient = useQueryClient();
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 
@@ -96,13 +95,9 @@ const {
   resetSummaryEditors,
 } = useSubscriptionSummaryEditors();
 
-const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
-
 // Period actions create/delete/link transactions, so transaction views refresh too.
-const invalidateQueries = () => {
-  invalidateSubscriptionQueries();
-  queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
-};
+const invalidateQueries = useInvalidateSubscriptionQueries('subscriptions-and-transactions');
+const invalidateAfterDelete = useInvalidateSubscriptionQueries('lists-and-summary');
 
 const {
   isSuggestDialogOpen,
@@ -188,10 +183,7 @@ const {
   subscriptionId,
   subscription,
   invalidateQueries,
-  invalidateAfterDelete: () => {
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsList });
-    queryClient.invalidateQueries({ queryKey: VUE_QUERY_CACHE_KEYS.subscriptionsSummary });
-  },
+  invalidateAfterDelete,
   navigateAfterDelete: () => {
     router.push({ name: ROUTES_NAMES.plannedSubscriptions });
   },

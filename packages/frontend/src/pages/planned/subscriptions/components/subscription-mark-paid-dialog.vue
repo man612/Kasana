@@ -5,7 +5,6 @@ import {
   markSubscriptionPeriodPaid,
   type SubscriptionPayPreview,
 } from '@/api/subscriptions';
-import { VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const';
 import { getAccountDisplayLabel } from '@/common/utils/account-display';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { isConnectedAccount } from '@/components/dialogs/manage-transaction/helpers';
@@ -23,7 +22,7 @@ import { useAccountsStore } from '@/stores/accounts';
 import { useAuthStore } from '@/stores/auth';
 import { useUserStore } from '@/stores/user';
 import type { AccountModel } from '@bt/shared/types';
-import { useMutation, useQueryClient } from '@tanstack/vue-query';
+import { useMutation } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -51,8 +50,7 @@ interface PayableSubscription {
 type RecordMode = 'existing' | 'mark' | 'transaction';
 
 const { t } = useI18n();
-const queryClient = useQueryClient();
-const invalidateSubscriptionQueries = useInvalidateSubscriptionQueries();
+const invalidateSubscriptionActivity = useInvalidateSubscriptionQueries('subscriptions-and-transactions');
 const { addSuccessNotification, addErrorNotification } = useNotificationCenter();
 const { formatAmountByCurrencyCode } = useFormatCurrency();
 const accountsStore = useAccountsStore();
@@ -66,9 +64,7 @@ const emit = defineEmits<{
 const { mutate: markPaid, isPending: isMarkPending } = useMutation({
   mutationFn: markSubscriptionPeriodPaid,
   onSuccess: () => {
-    invalidateSubscriptionQueries();
-    // Booking an expense creates a transaction, so refresh all transaction-aware queries.
-    queryClient.invalidateQueries({ queryKey: [VUE_QUERY_GLOBAL_PREFIXES.transactionChange] });
+    invalidateSubscriptionActivity();
     addSuccessNotification(t('dialogs.subscriptionMarkPaid.notifications.markedAsPaid'));
     isDialogOpen.value = false;
     emit('paid');
