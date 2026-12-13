@@ -93,7 +93,7 @@ Review one real page or coherent interaction family at a time. First read exact 
 
 | Review | Actual navigation / scope | Prior direction | Preview status |
 | --- | --- | --- | --- |
-| R01 | Dasbor: all 18 real widgets, period, widget catalog and edit mode | D-015 | R01.1 option B accepted and [specified](LAJUR-DESIGN-R01-1-DASHBOARD.md); NEXT R01.2 individual widget design |
+| R01 | Dasbor: all 18 real widgets, period, widget catalog and edit mode | D-015 | R01.1 option B accepted and [specified](LAJUR-DESIGN-R01-1-DASHBOARD.md); [R01.2.01 B — Immersive Balance Explorer](LAJUR-DESIGN-R01-2-01-BALANCE-TREND.md) accepted; NEXT R01.2.02 Struktur Pengeluaran |
 | R02 | Akun: overview, account/group rows, bank connections only if retained, shared/vehicle sections, account detail | D-019 | Pending detailed review |
 | R03 | Transaksi: all records, list/table, filters, saved views, upcoming, receipt, editor, trash, groups | D-018–025 | Pending detailed review |
 | R04 | Terencana: Anggaran, Tujuan Keuangan, Pelacak Pengeluaran, Biaya Berulang and their detail/editor flows | D-028–032 | Pending |
@@ -131,7 +131,7 @@ Exactly 18 registry entries, 4 default widgets in source order: balance-trend (2
 | goals | 1×1, 1×2, 2×1 | No |
 | fire-progress | 1×1, 2×1 | No; ring/numbers |
 
-Preserve sticky pay-period selector, no-account onboarding, edit toolbar, add/remove/reorder/resize/config, existing per-user cache and API persistence, draft save/cancel, minimum one widget, mobile behavior (size controls hidden below md), existing compact/empty latest-records behavior and async loading/retry. Period input means registry needsPeriod flag, not absence of internal widget period logic. Widget-specific fields and controls still require reading individual components before their previews; this table is exact registry inventory, not a full widget contract. R01.1 normal-mode composition is accepted as option B; see [detailed specification](LAJUR-DESIGN-R01-1-DASHBOARD.md). Next review individual widget content, then catalog, edit mode and system states. Avoid redoing D-015 layout choice; show how it applies to actual components.
+Preserve sticky pay-period selector, no-account onboarding, edit toolbar, add/remove/reorder/resize/config, existing per-user cache and API persistence, draft save/cancel, minimum one widget, mobile behavior (size controls hidden below md), existing compact/empty latest-records behavior and async loading/retry. Period input means registry needsPeriod flag, not absence of internal widget period logic. Widget-specific fields and controls still require reading individual components before their previews; this table is exact registry inventory, not a full widget contract. R01.1 normal-mode composition is accepted as option B; see [detailed specification](LAJUR-DESIGN-R01-1-DASHBOARD.md). R01.2.01 balance-trend detail direction B accepted: [Immersive Balance Explorer](LAJUR-DESIGN-R01-2-01-BALANCE-TREND.md). Next R01.2.02 spending-categories; then remaining individual widgets, edit mode, catalog and system states. Avoid redoing D-015 layout choice; show how it applies to actual components.
 
 ## 5. Acceptance and remaining work
 
