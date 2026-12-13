@@ -122,8 +122,8 @@
       v-model:open="addAliasOpen"
       v-model:input="aliasInput"
       :error="aliasError"
-      :pending="createAliasMut.isPending.value"
-      @update:input="aliasError = null"
+      :pending="isAliasPending"
+      :can-submit="canAddAlias"
       @submit="handleAddAlias"
     />
 
@@ -149,9 +149,7 @@
 import HintIcon from '@/components/common/hint-icon.vue';
 import {
   useApplyPayeeTagsToExisting,
-  useCreatePayeeAlias,
   useDeletePayee,
-  useDeletePayeeAlias,
   useDeletePayeeAndIgnore,
   useMergePayees,
   usePayee,
@@ -172,8 +170,8 @@ import { Button } from '@/components/lib/ui/button';
 import { Card } from '@/components/lib/ui/card';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes/constants';
-import { API_ERROR_CODES, CATEGORIZATION_MODE, type PayeeNameConflictDetails } from '@bt/shared/types';
-import { ApiErrorResponseError, getPayeeNameConflict, isApiErrorWithCode } from '@/js/errors';
+import { CATEGORIZATION_MODE } from '@bt/shared/types';
+import { ApiErrorResponseError } from '@/js/errors';
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -187,6 +185,7 @@ import PayeeFormDialog from './components/payee-form-dialog.vue';
 import PayeeLogoPicker from './components/payee-logo-picker.vue';
 import PayeeTransactionsDialog from './components/payee-transactions-dialog.vue';
 import { buildCategorizationModeOptions, type CategorizationModeOption } from './categorization-mode-options';
+import { usePayeeAliasInteractions } from './use-payee-alias-interactions';
 
 defineOptions({ name: 'settings-payee-detail' });
 
@@ -364,69 +363,14 @@ async function handleDeleteAndIgnore() {
   }
 }
 
-interface AliasError {
-  message?: string;
-  conflictingPayee?: PayeeNameConflictDetails['conflictingPayee'];
-}
-
-const addAliasOpen = ref(false);
-const aliasInput = ref('');
-const aliasError = ref<AliasError | null>(null);
-const openAddAlias = () => {
-  aliasInput.value = '';
-  aliasError.value = null;
-  addAliasOpen.value = true;
-};
-
-const createAliasMut = useCreatePayeeAlias();
-async function handleAddAlias() {
-  if (!payeeData.value) return;
-  const rawName = aliasInput.value.trim();
-  if (!rawName || createAliasMut.isPending.value) return;
-  aliasError.value = null;
-  try {
-    await createAliasMut.mutateAsync({ payeeId: payeeData.value.id, rawName });
-    addSuccessNotification(t('payees.toasts.aliasAdded'));
-    addAliasOpen.value = false;
-  } catch (error) {
-    // Cross-payee collisions carry the other Payee in `details` so the UI
-    // can render a link instead of a name string. Same-payee duplicates
-    // don't include `details` – fall back to the message the server sent.
-    const conflicting = getPayeeNameConflict(error);
-    if (conflicting) {
-      aliasError.value = { conflictingPayee: conflicting };
-      return;
-    }
-    if (isApiErrorWithCode(error, API_ERROR_CODES.conflict)) {
-      aliasError.value = { message: error.data.message ?? t('payees.detail.aliasDuplicate') };
-      return;
-    }
-    if (error instanceof ApiErrorResponseError) {
-      aliasError.value = { message: error.data.message ?? t('payees.errors.generic') };
-      return;
-    }
-    // Non-API failure (network layer, client-side bug) – report it so the
-    // generic toast isn't the only trace.
-    captureException({ error, context: { flow: 'createPayeeAlias' } });
-    addErrorNotification(t('payees.errors.generic'));
-  }
-}
-
-const deleteAliasMut = useDeletePayeeAlias();
-async function confirmDeleteAlias(aliasId: string) {
-  if (!payeeData.value) return;
-  try {
-    await deleteAliasMut.mutateAsync({ payeeId: payeeData.value.id, aliasId });
-    addSuccessNotification(t('payees.toasts.aliasDeleted'));
-  } catch (error) {
-    // The button is disabled for the canonical-name alias under normal
-    // conditions, but the backend validation still fires on race or stale UI
-    // state. Surface the specific reason instead of a generic message.
-    if (isApiErrorWithCode(error, API_ERROR_CODES.validationError)) {
-      addErrorNotification(t('payees.detail.cannotDeleteCanonicalAlias'));
-    } else {
-      addErrorNotification(t('payees.errors.generic'));
-    }
-  }
-}
+const {
+  addAliasOpen,
+  aliasInput,
+  aliasError,
+  isAliasPending,
+  canAddAlias,
+  openAddAlias,
+  handleAddAlias,
+  confirmDeleteAlias,
+} = usePayeeAliasInteractions({ getPayeeId: () => payeeData.value?.id });
 </script>

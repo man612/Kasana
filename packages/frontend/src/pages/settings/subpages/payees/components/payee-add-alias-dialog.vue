@@ -15,7 +15,7 @@
             @keydown.enter="emit('submit')"
           />
           <p v-if="error" class="text-destructive-text text-xs leading-snug">
-            <template v-if="error.conflictingPayee">
+            <template v-if="'conflictingPayee' in error">
               <i18n-t keypath="payees.detail.aliasUsedByOtherPayee" tag="span">
                 <template #name>
                   <RouterLink
@@ -39,7 +39,7 @@
           <Button variant="ghost" :disabled="pending" @click="open = false">
             {{ $t('common.actions.cancel') }}
           </Button>
-          <Button variant="default" :disabled="!input.trim() || pending" @click="emit('submit')">
+          <Button variant="default" :disabled="!canSubmit" @click="emit('submit')">
             {{ $t('common.actions.save') }}
           </Button>
         </div>
@@ -53,11 +53,12 @@ import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import InputField from '@/components/fields/input-field.vue';
 import { Button } from '@/components/lib/ui/button';
 import { ROUTES_NAMES } from '@/routes/constants';
-import type { PayeeNameConflictDetails } from '@bt/shared/types';
+import type { PayeeAliasError } from '../use-payee-alias-interactions';
 
 defineProps<{
   pending: boolean;
-  error: { message?: string; conflictingPayee?: PayeeNameConflictDetails['conflictingPayee'] } | null;
+  canSubmit: boolean;
+  error: PayeeAliasError | null;
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
