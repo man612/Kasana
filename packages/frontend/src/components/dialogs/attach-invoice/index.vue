@@ -5,7 +5,7 @@ import PlanRestricted from '@/components/billing/plan-restricted.vue';
 import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import type { TransactionPrefill } from '@/components/dialogs/manage-transaction/types';
 import PickTransactionDialog from '@/components/dialogs/pick-transaction-dialog.vue';
-import { NotificationType, useNotificationCenter } from '@/components/notification-center';
+import { useNotificationCenter } from '@/components/notification-center';
 import TransactionDetailsModal from '@/components/transactions-list/transaction-details-modal.vue';
 import { useExchangeRates } from '@/composable/data-queries/currencies';
 import { useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
@@ -40,8 +40,6 @@ import { type InvoiceWork, bindInvoiceCreation, createInvoiceReadback, createInv
 import { buildInvoiceTransactionPrefill } from './invoice-transaction-prefill';
 import { MATCH_ERROR_TOAST_ID, useInvoiceRequests } from './use-invoice-requests';
 
-const LINKED_TOAST_ID = 'attach-invoice-linked';
-
 const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
 );
@@ -50,7 +48,8 @@ const editSession = ref<InstanceType<typeof ManageTransactionDialogContent> | nu
 const open = defineModel<boolean>('open', { default: false });
 
 const { t } = useI18n();
-const { addNotification, addErrorNotification, addWarningNotification, removeNotification } = useNotificationCenter();
+const notifications = useNotificationCenter();
+const { addErrorNotification, removeNotification } = notifications;
 const isMobile = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 const isExitPage = useIsAiUsageExitPage();
 const { isReached } = useAiAllowance();
@@ -100,7 +99,13 @@ type CreateIntent = {
 const createIntent = shallowRef<CreateIntent | null>(null);
 let createKey = 0;
 
-const { matchMutation, rematchMutation, linkMutation } = useInvoiceRequests();
+const { matchMutation, rematchMutation, linkInvoice, onTransactionCreated } = useInvoiceRequests({
+  session,
+  notifications,
+  t,
+  closeReceipt: () => setReceiptOpen(false),
+  reviewTransaction: (event) => reviewTransaction(event),
+});
 
 const showResult = ({ matched }: { matched: InvoiceMatchResult }) => {
   result.value = matched;
@@ -262,56 +267,9 @@ const startCreate = () => {
   createIntent.value = intent;
 };
 
-const notifyLinked = ({
-  transaction,
-  text,
-  closeReceipt,
-}: {
-  transaction: TransactionModel;
-  text: string;
-  closeReceipt: boolean;
-}) => {
-  if (closeReceipt) setReceiptOpen(false);
-  addNotification({
-    id: LINKED_TOAST_ID,
-    text,
-    type: NotificationType.success,
-    persistent: true,
-    action: {
-      label: t('dialogs.attachInvoice.openTransaction'),
-      onClick: () => reviewTransaction({ transaction }),
-    },
-  });
-};
-
 const link = ({ transaction }: { transaction: TransactionModel }) => {
   if (!file.value || !result.value) return;
-  return session.link({
-    intent: { file: file.value, invoice: { ...result.value.invoice }, transaction: { ...transaction } },
-    commit: (intent) => linkMutation.mutateAsync(intent),
-    success: (current, intent) => {
-      trackAnalyticsEvent({ event: 'invoice_attached', properties: { method: 'link' } });
-      notifyLinked({
-        transaction: intent.transaction,
-        text: t('dialogs.attachInvoice.linked'),
-        closeReceipt: current(),
-      });
-    },
-  });
-};
-
-const onTransactionCreated = ({
-  transaction,
-  attachmentsFailed,
-  closeReceipt,
-}: CreatedEvent & { closeReceipt: boolean }) => {
-  // A transfer answers with no row and a failed upload leaves the row bare; either way the dialog
-  // stays open for the user to pick the transaction and attach it.
-  if (!transaction || attachmentsFailed) {
-    return addWarningNotification(t('dialogs.attachInvoice.errors.createdNotAttached'));
-  }
-  trackAnalyticsEvent({ event: 'invoice_attached', properties: { method: 'create' } });
-  notifyLinked({ transaction, text: t('dialogs.attachInvoice.created'), closeReceipt });
+  return linkInvoice({ file: file.value, invoice: result.value.invoice, transaction });
 };
 
 const confirmLink = () => {

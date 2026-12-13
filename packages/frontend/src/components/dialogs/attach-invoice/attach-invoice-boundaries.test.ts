@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   removeNotification: vi.fn(),
   addNotification: vi.fn<({ id }: { id?: string; text: string; action?: { onClick: () => void } }) => string>(),
   isPaused: vi.fn<() => boolean>(),
+  loadUser: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('@/api/attachments', () => ({ uploadTransactionAttachment: mocks.upload }));
@@ -53,8 +54,16 @@ vi.mock('@/stores/accounts', () => ({
   useAccountsStore: () => reactive({ txTargetableSourceAccountsActiveFirst: ref([]) }),
 }));
 vi.mock('@/stores/currencies', () => ({ useCurrenciesStore: () => reactive({ systemCurrencies: ref([]) }) }));
+const userState = reactive({ id: null as string | null, triesLeft: null as number | null });
 vi.mock('@/stores/user', () => ({
-  useUserStore: () => ({ isFeatureGated: () => false, featureTriesLeft: () => null, user: null }),
+  useUserStore: () => ({
+    isFeatureGated: () => false,
+    featureTriesLeft: () => userState.triesLeft,
+    get user() {
+      return userState.id === null ? null : { id: userState.id };
+    },
+    loadUser: mocks.loadUser,
+  }),
 }));
 vi.mock('@/js/helpers', () => ({
   formatUIAmount: (amount: number, { currency }: { currency: string }) => `${currency} ${amount}`,
@@ -120,7 +129,22 @@ vi.mock('@/components/transactions-list/transaction-record.vue', () => ({
   default: { props: ['tx'], template: '<div>{{ tx.id }}</div>' },
 }));
 vi.mock('@/components/transactions-list/transaction-details-modal.vue', () => ({
-  default: { name: 'TransactionModal', props: ['open', 'transaction', 'creation'], template: '<i />' },
+  default: {
+    name: 'TransactionModal',
+    props: ['open', 'transaction', 'creation', 'session', 'mobile'],
+    emits: ['update:open'],
+    template: '<div v-if="open"><slot :transaction="transaction" /></div>',
+  },
+}));
+vi.mock('@/components/dialogs/manage-transaction/dialog-content.vue', () => ({
+  // Vue's async loader must unwrap the module before VTU inspects component flags.
+  __esModule: true,
+  default: {
+    name: 'SyntheticTransactionEditor',
+    props: ['transaction', 'prefill', 'initialAttachments'],
+    emits: ['request-close', 'committed', 'deleted', 'close-modal', 'created'],
+    template: '<i data-synthetic-transaction-editor />',
+  },
 }));
 
 const t = (key: string, args?: Record<string, unknown>) => (args ? `${key}: ${Object.values(args).join(' ')}` : key);
@@ -202,6 +226,9 @@ const reopen = async ({ wrapper }: { wrapper: ReturnType<typeof fixture>['wrappe
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.isPaused.mockReturnValue(false);
+  userState.id = null;
+  userState.triesLeft = null;
+  mocks.loadUser.mockResolvedValue(undefined);
   mocks.compressImages.mockImplementation(async ({ files }) => files);
   mocks.addNotification.mockReturnValue('notice');
   mocks.upload.mockResolvedValue(undefined);
@@ -576,6 +603,220 @@ describe('attach invoice view and request ownership boundaries', () => {
         expect(mocks.upload).toHaveBeenCalledTimes(2);
         expect(mocks.edit.mock.calls).toEqual([...oldEdits, [{ txId: secondId, externalReference: 'SYN-NEW' }]]);
         expect(wrapper.emitted('update:open')).toEqual([[false], [false]]);
+      } finally {
+        wrapper.unmount();
+      }
+    },
+  );
+
+  it('resets ranked selection on rematch and consumes only a confirmed manual selection', async () => {
+    const { wrapper } = fixture();
+    const selected = file('manual-selection.pdf');
+    const first = candidate({ id: firstId, score: 80, gap: 0 });
+    const second = candidate({ id: secondId, score: 79, gap: 1 });
+    const corrected = { ...invoice, transactionType: TRANSACTION_TYPES.expense, vendorName: 'Corrected vendor' };
+    mocks.match.mockResolvedValueOnce({ invoice, candidates: [first, second] });
+    mocks.rematch.mockResolvedValueOnce({ invoice: corrected, candidates: [first, second] });
+
+    try {
+      wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', selected);
+      await flushPromises();
+      await wrapper.get('[role="radiogroup"]').findAll('[role="radio"]')[1]!.trigger('click');
+      await press({ wrapper, label: 'dialogs.attachInvoice.fixDetails' });
+      wrapper.findComponent({ name: 'DetailsForm' }).vm.$emit('submit', corrected);
+      await flushPromises();
+
+      const rows = wrapper.get('[role="radiogroup"]').findAll('[role="radio"]');
+      expect(rows.map((row) => row.attributes('aria-checked'))).toEqual(['true', 'false']);
+      expect(wrapper.text()).toContain('Corrected vendor');
+      expect(wrapper.text()).toContain(selected.name);
+
+      const picker = wrapper.findComponent({ name: 'SyntheticTransactionPicker' });
+      const confirmation = wrapper.findComponent({ name: 'ConfirmationDialog' });
+      expect(picker.props('transactionType')).toBe(TRANSACTION_TYPES.expense);
+      picker.vm.$emit('select', second.transaction);
+      await flushPromises();
+      expect(confirmation.props('open')).toBe(false);
+
+      await press({ wrapper, label: 'dialogs.attachInvoice.searchManually' });
+      expect(picker.props('open')).toBe(true);
+      picker.vm.$emit('select', second.transaction);
+      picker.vm.$emit('update:open', false);
+      await flushPromises();
+      expect(confirmation.props('open')).toBe(true);
+      expect(mocks.upload).not.toHaveBeenCalled();
+
+      confirmation.vm.$emit('update:open', false);
+      confirmation.vm.$emit('confirm');
+      await flushPromises();
+      expect(confirmation.props('open')).toBe(false);
+      expect(mocks.upload).not.toHaveBeenCalled();
+
+      await press({ wrapper, label: 'dialogs.attachInvoice.searchManually' });
+      picker.vm.$emit('select', second.transaction);
+      picker.vm.$emit('update:open', false);
+      await flushPromises();
+      confirmation.vm.$emit('confirm');
+      confirmation.vm.$emit('confirm');
+      await flushPromises();
+
+      expect(mocks.match).toHaveBeenCalledExactlyOnceWith({
+        file: selected,
+        transactionType: TRANSACTION_TYPES.expense,
+      });
+      expect(mocks.rematch).toHaveBeenCalledExactlyOnceWith({ invoice: corrected });
+      expect(mocks.upload).toHaveBeenCalledExactlyOnceWith({ transactionId: secondId, file: selected });
+      expect(mocks.edit).not.toHaveBeenCalled();
+      expect(wrapper.emitted('update:open')).toEqual([[false]]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('serializes accepted trial refreshes across receipt generations and retains the last free result', async () => {
+    userState.id = 'synthetic-trial-user';
+    userState.triesLeft = 1;
+    const { wrapper, invalidate } = fixture();
+    const former = Promise.withResolvers<InvoiceMatchResult>();
+    const latest = Promise.withResolvers<InvoiceMatchResult>();
+    const refresh = Promise.withResolvers<void>();
+    const formerResult = { invoice: { ...invoice, customerName: 'Retired trial result' }, candidates: [] };
+    const latestResult = { invoice: { ...invoice, customerName: 'Current trial result' }, candidates: [] };
+    const failure = new Error('synthetic trial refresh failure');
+    mocks.match.mockReturnValueOnce(former.promise).mockReturnValueOnce(latest.promise);
+    mocks.loadUser.mockReturnValueOnce(refresh.promise).mockImplementationOnce(async () => {
+      userState.triesLeft = 0;
+    });
+
+    try {
+      wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', file('former-trial.pdf'));
+      await flushPromises();
+      expect(mocks.match).toHaveBeenCalledTimes(1);
+      await reopen({ wrapper });
+      wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', file('current-trial.pdf'));
+      await flushPromises();
+      expect(mocks.match).toHaveBeenCalledTimes(2);
+
+      former.resolve(formerResult);
+      await flushPromises();
+      expect(mocks.loadUser).toHaveBeenCalledTimes(1);
+      expect(wrapper.text()).toContain('dialogs.attachInvoice.analyzing');
+      expect(wrapper.text()).not.toContain('Retired trial result');
+
+      latest.resolve(latestResult);
+      await flushPromises();
+      expect(mocks.loadUser).toHaveBeenCalledTimes(1);
+      expect(wrapper.text()).toContain('Current trial result');
+      expect(wrapper.text()).not.toContain('dialogs.attachInvoice.analyzing');
+
+      refresh.reject(failure);
+      await flushPromises();
+      expect(mocks.capture).toHaveBeenCalledExactlyOnceWith({
+        error: failure,
+        context: { scope: 'attach-invoice:tries-refresh' },
+      });
+      expect(mocks.loadUser).toHaveBeenCalledTimes(2);
+      expect(invalidate.mock.calls).toEqual([
+        [{ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }],
+        [{ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus }],
+      ]);
+      expect(wrapper.text()).toContain('Current trial result');
+      expect(wrapper.text()).not.toContain('Retired trial result');
+
+      await reopen({ wrapper });
+      expect(wrapper.findComponent({ name: 'SyntheticDropzone' }).exists()).toBe(false);
+      expect(wrapper.text()).not.toContain('Current trial result');
+      expect(mocks.match).toHaveBeenCalledTimes(2);
+      expect(mocks.upload).not.toHaveBeenCalled();
+      expect(mocks.edit).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      former.resolve(formerResult);
+      latest.resolve(latestResult);
+      refresh.resolve();
+      await flushPromises();
+    }
+  });
+
+  it('does not refresh a replacement user for a successful retired trial', async () => {
+    userState.id = 'synthetic-former-user';
+    userState.triesLeft = 1;
+    const { wrapper, invalidate } = fixture();
+    const pending = Promise.withResolvers<InvoiceMatchResult>();
+    const matched = { invoice: { ...invoice, customerName: 'Retired user receipt' }, candidates: [] };
+    mocks.match.mockReturnValueOnce(pending.promise);
+
+    try {
+      wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', file('retired-user.pdf'));
+      await flushPromises();
+      expect(mocks.match).toHaveBeenCalledTimes(1);
+      await reopen({ wrapper });
+      userState.id = 'synthetic-current-user';
+      pending.resolve(matched);
+      await flushPromises();
+
+      expect(mocks.loadUser).not.toHaveBeenCalled();
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: VUE_QUERY_CACHE_KEYS.aiFeaturesStatus });
+      expect(wrapper.text()).not.toContain('Retired user receipt');
+      expect(wrapper.findComponent({ name: 'SyntheticDropzone' }).exists()).toBe(true);
+      expect(mocks.upload).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      pending.resolve(matched);
+      await flushPromises();
+    }
+  });
+
+  it.each(['missing-row', 'attachment-failed', 'attached'] as const)(
+    'settles a nested creation with the %s outcome without issuing another upload',
+    async (outcome) => {
+      const { wrapper } = fixture();
+      const selected = file('create-receipt.pdf');
+      const transaction = candidate({ id: firstId, score: 80, gap: 0 }).transaction;
+      mocks.match.mockResolvedValueOnce({ invoice, candidates: [] });
+      mocks.load.mockResolvedValueOnce(transaction);
+
+      try {
+        wrapper.findComponent({ name: 'SyntheticDropzone' }).vm.$emit('update:modelValue', selected);
+        await flushPromises();
+        await press({ wrapper, label: 'dialogs.attachInvoice.createTransaction' });
+        await flushPromises();
+
+        const editor = wrapper.getComponent({ name: 'SyntheticTransactionEditor' });
+        expect(wrapper.get('[data-synthetic-transaction-editor]').element).toBe(editor.element);
+        expect(editor.props('initialAttachments')).toEqual([selected]);
+        expect(editor.props('prefill')).toMatchObject({ note: 'Synthetic billed party', amount: null });
+        expect(mocks.upload).not.toHaveBeenCalled();
+        editor.vm.$emit('created', {
+          transaction: outcome === 'missing-row' ? undefined : transaction,
+          attachmentsFailed: outcome === 'attachment-failed',
+        });
+        await flushPromises();
+
+        const linked = mocks.addNotification.mock.calls.find(([note]) => note.id === 'attach-invoice-linked')?.[0];
+        if (outcome === 'attached') {
+          expect(wrapper.emitted('update:open')).toEqual([[false]]);
+          expect(mocks.warning).not.toHaveBeenCalled();
+          expect(mocks.analytics).toHaveBeenCalledWith({ event: 'invoice_attached', properties: { method: 'create' } });
+          expect(linked?.text).toBe('dialogs.attachInvoice.created');
+          expect(linked?.action).toBeDefined();
+          linked?.action?.onClick();
+          await flushPromises();
+          expect(mocks.load).toHaveBeenCalledExactlyOnceWith({ id: firstId });
+          expect(wrapper.findComponent({ name: 'TransactionModal' }).props('transaction')).toEqual(transaction);
+        } else {
+          expect(wrapper.emitted('update:open')).toBeUndefined();
+          expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('dialogs.attachInvoice.errors.createdNotAttached');
+          expect(linked).toBeUndefined();
+          expect(mocks.analytics).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'invoice_attached' }));
+          editor.vm.$emit('close-modal');
+          await flushPromises();
+          expect(wrapper.findComponent({ name: 'TransactionModal' }).props('open')).toBe(false);
+          expect(wrapper.text()).toContain(selected.name);
+          expect(mocks.load).not.toHaveBeenCalled();
+        }
+        expect(mocks.upload).not.toHaveBeenCalled();
+        expect(mocks.edit).not.toHaveBeenCalled();
       } finally {
         wrapper.unmount();
       }

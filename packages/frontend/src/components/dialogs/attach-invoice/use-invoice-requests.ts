@@ -5,17 +5,38 @@ import { VUE_QUERY_CACHE_KEYS, VUE_QUERY_GLOBAL_PREFIXES } from '@/common/const'
 import { NotificationType, useNotificationCenter } from '@/components/notification-center';
 import { useInvalidatingMutation } from '@/composable/data-queries/use-invalidating-mutation';
 import { extractApiErrorMessage, isHandledByApiClient } from '@/js/errors';
+import { trackAnalyticsEvent } from '@/lib/posthog';
 import { captureException } from '@/lib/sentry';
 import { type ExtractedInvoice, type TransactionModel } from '@bt/shared/types';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { useI18n } from 'vue-i18n';
 
-import { runInvoiceRead } from './invoice-session';
+import { type createInvoiceSession, runInvoiceRead } from './invoice-session';
 import { buildInvoiceTransactionPatch } from './invoice-transaction-patch';
 
 export const MATCH_ERROR_TOAST_ID = 'attach-invoice-match-error';
 
-export function useInvoiceRequests() {
+const LINKED_TOAST_ID = 'attach-invoice-linked';
+
+export function useInvoiceRequests({
+  session,
+  notifications,
+  t: translateSettlement,
+  closeReceipt,
+  reviewTransaction,
+}: {
+  session: Pick<ReturnType<typeof createInvoiceSession>, 'link'>;
+  notifications: Pick<ReturnType<typeof useNotificationCenter>, 'addNotification' | 'addWarningNotification'>;
+  t: (
+    key:
+      | 'dialogs.attachInvoice.linked'
+      | 'dialogs.attachInvoice.created'
+      | 'dialogs.attachInvoice.openTransaction'
+      | 'dialogs.attachInvoice.errors.createdNotAttached',
+  ) => string;
+  closeReceipt: () => void;
+  reviewTransaction: (event: { transaction: TransactionModel }) => void;
+}) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const { addNotification, addWarningNotification } = useNotificationCenter();
@@ -95,5 +116,68 @@ export function useInvoiceRequests() {
       }),
   });
 
-  return { matchMutation, linkMutation, rematchMutation };
+  const { addNotification: notifySettlement, addWarningNotification: warnSettlement } = notifications;
+  const notifyLinked = ({
+    transaction,
+    text,
+    shouldClose,
+  }: {
+    transaction: TransactionModel;
+    text: string;
+    shouldClose: boolean;
+  }) => {
+    if (shouldClose) closeReceipt();
+    notifySettlement({
+      id: LINKED_TOAST_ID,
+      text,
+      type: NotificationType.success,
+      persistent: true,
+      action: {
+        label: translateSettlement('dialogs.attachInvoice.openTransaction'),
+        onClick: () => reviewTransaction({ transaction }),
+      },
+    });
+  };
+
+  const linkInvoice = ({
+    file,
+    invoice,
+    transaction,
+  }: {
+    file: File;
+    invoice: ExtractedInvoice;
+    transaction: TransactionModel;
+  }) =>
+    session.link({
+      intent: { file, invoice: { ...invoice }, transaction: { ...transaction } },
+      commit: (intent) => linkMutation.mutateAsync(intent),
+      success: (current, intent) => {
+        trackAnalyticsEvent({ event: 'invoice_attached', properties: { method: 'link' } });
+        notifyLinked({
+          transaction: intent.transaction,
+          text: translateSettlement('dialogs.attachInvoice.linked'),
+          shouldClose: current(),
+        });
+      },
+    });
+
+  const onTransactionCreated = ({
+    transaction,
+    attachmentsFailed,
+    closeReceipt: shouldClose,
+  }: {
+    transaction: TransactionModel | undefined;
+    attachmentsFailed: boolean;
+    closeReceipt: boolean;
+  }) => {
+    // A transfer answers with no row and a failed upload leaves the row bare; either way the dialog
+    // stays open for the user to pick the transaction and attach it.
+    if (!transaction || attachmentsFailed) {
+      return warnSettlement(translateSettlement('dialogs.attachInvoice.errors.createdNotAttached'));
+    }
+    trackAnalyticsEvent({ event: 'invoice_attached', properties: { method: 'create' } });
+    notifyLinked({ transaction, text: translateSettlement('dialogs.attachInvoice.created'), shouldClose });
+  };
+
+  return { matchMutation, rematchMutation, linkInvoice, onTransactionCreated };
 }
