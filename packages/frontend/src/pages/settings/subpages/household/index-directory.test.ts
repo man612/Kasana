@@ -481,9 +481,9 @@ it('retains cancellation identity through a failed response and invalidates only
 
   await s.rowAction(email.inviteeEmail, 'pages.household.pending.cancel').trigger('click');
   expect(mutate).not.toHaveBeenCalled();
-  const alert = () => s.wrapper.get('[role="alertdialog"]');
+  const alert = s.wrapper.get('[role="alertdialog"]').element;
   const confirm = () => s.button('pages.household.pending.cancelConfirm');
-  expect(alert().text()).toContain('pages.household.pending.cancelDescription');
+  expect(alert.textContent).toContain('pages.household.pending.cancelDescription');
   await confirm().trigger('click');
   await vi.waitFor(() => expect(confirm().element).toHaveProperty('disabled', true));
   await confirm().trigger('click');
@@ -493,7 +493,7 @@ it('retains cancellation identity through a failed response and invalidates only
   pending.reject(new Error('Synthetic cancellation failure'));
   await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
   await vi.waitFor(() => expect(confirm().element).toHaveProperty('disabled', false));
-  expect(alert().exists()).toBe(true);
+  expect(s.wrapper.get('[role="alertdialog"]').element).toBe(alert);
   expect(invalidate).not.toHaveBeenCalled();
 
   vi.mocked(listSentShareInvitations).mockResolvedValueOnce(sent.filter((item) => item.id !== email.id));
