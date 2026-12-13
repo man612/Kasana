@@ -330,15 +330,21 @@ const {
   matching,
 } = useTransactionsWithFilters({ sorting, withSummary: true });
 
-const { visibleColumns, configurableColumns, toggleColumn, reorderColumns, setColumnWidth, resetToDefaults } =
-  useTableColumns();
+const {
+  visibleColumns,
+  configurableColumns,
+  toggleColumn,
+  reorderColumns,
+  setColumnWidth,
+  resetToDefaults,
+  alwaysShowLockedCells,
+  setAlwaysShowLockedCells,
+} = useTableColumns();
 
 const {
   pageContentRef,
   isMobileMode,
   desktopView,
-  alwaysShowLockedCells,
-  setAlwaysShowLockedCells,
   activeView,
   setActiveView,
   showMobileLayout,

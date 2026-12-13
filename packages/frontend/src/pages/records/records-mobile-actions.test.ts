@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { UserSettingsSchema } from '@/api/user-settings';
+import { TABLE_COLUMN } from '@/components/transactions-table/columns';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
@@ -48,23 +49,23 @@ vi.mock('./components/use-records-filter-session', () => ({
     selectionScopeKey: ref('fixture'),
   }),
 }));
-vi.mock('@/components/transactions-table/use-table-columns', () => ({
-  useTableColumns: () => ({ visibleColumns: ref([]), configurableColumns: ref([]) }),
-}));
 
 const ColumnSettingsBoundary = defineComponent({
   props: { open: Boolean, anchor: HTMLElement },
   emits: ['update:open'],
   setup:
-    (props, { emit }) =>
+    (props, { emit, slots }) =>
     () =>
-      h('button', {
-        type: 'button',
-        'data-test': 'settings-boundary',
-        'aria-expanded': props.open,
-        'data-anchor-has-control': props.anchor?.querySelector('button')?.getAttribute('aria-label'),
-        onClick: () => emit('update:open', false),
-      }),
+      h('div', [
+        h('button', {
+          type: 'button',
+          'data-test': 'settings-boundary',
+          'aria-expanded': props.open,
+          'data-anchor-has-control': props.anchor?.querySelector('button')?.getAttribute('aria-label'),
+          onClick: () => emit('update:open', false),
+        }),
+        ...(props.open ? (slots.settings?.() ?? []) : []),
+      ]),
 });
 
 const cleanup: (() => void)[] = [];
@@ -115,8 +116,12 @@ function setup() {
         UpcomingSection: true,
         RecordsListSurface: true,
         RecordsTableSurface: {
-          props: { isFullscreen: Boolean },
-          template: '<div><slot v-if="isFullscreen" name="focus-tools" /></div>',
+          props: { isFullscreen: Boolean, alwaysShowLockedCells: Boolean, visibleColumns: Array },
+          template: `<div data-test="table-pref"
+            :data-locked="alwaysShowLockedCells"
+            :data-columns="visibleColumns.map(({ id }) => id).join(',')">
+            <slot v-if="isFullscreen" name="focus-tools" />
+          </div>`,
         },
         RecordsFocusToolbar: { template: '<div><slot name="table-settings" /></div>' },
         ColumnConfigPopover: ColumnSettingsBoundary,
@@ -182,4 +187,38 @@ it('opens the settings for the chosen compact table only after the menu closes a
   expect(patch).toHaveBeenCalledTimes(1);
   expect(routerPush).not.toHaveBeenCalled();
   expect(notify).not.toHaveBeenCalled();
+});
+
+it('keeps the locked-cell preference with the selected table and patches only that field on explicit change', async () => {
+  const storedTable = {
+    // A removed id from older preferences is ignored without replacing the chosen column order.
+    visibleColumns: ['retired-fixture-column', TABLE_COLUMN.date, TABLE_COLUMN.amount],
+    columnOrder: ['retired-fixture-column', TABLE_COLUMN.amount, TABLE_COLUMN.date],
+    mobileView: 'table',
+    desktopView: 'list',
+  } satisfies NonNullable<NonNullable<UserSettingsSchema['ui']>['transactionsTable']>;
+  settings.value = { ui: { transactionsTable: storedTable } };
+  const { view, menuItem, openMenu } = setup();
+  const table = () => view.get('[data-test="table-pref"]');
+  expect(table().attributes('data-locked')).toBe('false');
+  expect(table().attributes('data-columns')).toBe('amount,date');
+  expect(patch).not.toHaveBeenCalled();
+
+  // A later authoritative value hydrates only until the local user chooses an override.
+  settings.value = { ui: { transactionsTable: { ...storedTable, alwaysShowLockedCells: true } } };
+  await vi.waitFor(() => expect(table().attributes('data-locked')).toBe('true'));
+  await openMenu();
+  expect(menuItem('menuitemradio', 'Table').getAttribute('aria-checked')).toBe('true');
+  menuItem('menuitem', 'Table settings').click();
+  const toggle = () => view.get<HTMLButtonElement>('button[role="switch"]');
+  await vi.waitFor(() => expect(toggle().attributes('aria-checked')).toBe('true'));
+  await toggle().trigger('click');
+  expect(table().attributes('data-locked')).toBe('false');
+  expect(patch).toHaveBeenCalledExactlyOnceWith({ ui: { transactionsTable: { alwaysShowLockedCells: false } } });
+
+  settings.value = { ui: { transactionsTable: { ...storedTable, alwaysShowLockedCells: true } } };
+  await vi.waitFor(() => expect(toggle().attributes('aria-checked')).toBe('false'));
+  expect(table().attributes('data-locked')).toBe('false');
+  expect(table().attributes('data-columns')).toBe('amount,date');
+  expect(routerPush).not.toHaveBeenCalled();
 });

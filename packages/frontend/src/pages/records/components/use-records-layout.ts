@@ -15,8 +15,7 @@ export function useRecordsLayout() {
   // so the page doesn't flash the mobile layout on wide screens.
   const isMobileMode = computed(() => pageContentWidth.value > 0 && pageContentWidth.value < MOBILE_MODE_MAX_WIDTH_PX);
 
-  const { mobileView, setMobileView, desktopView, setDesktopView, alwaysShowLockedCells, setAlwaysShowLockedCells } =
-    useTransactionsView();
+  const { mobileView, setMobileView, desktopView, setDesktopView } = useTransactionsView();
 
   // User's preferred view for the current screen-size class. Drives both the
   // active layout and which setting the toggle writes back to.
@@ -98,8 +97,6 @@ export function useRecordsLayout() {
     pageContentRef,
     isMobileMode,
     desktopView,
-    alwaysShowLockedCells,
-    setAlwaysShowLockedCells,
     activeView,
     setActiveView,
     showMobileLayout,

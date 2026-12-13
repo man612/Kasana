@@ -57,9 +57,7 @@ it('does not flash mobile before measurement and routes each view choice to its 
     layout.setActiveView('list');
     expect(patch).toHaveBeenLastCalledWith({ ui: { transactionsTable: { desktopView: 'list' } } });
     expect(layout.showDesktopListLayout.value).toBe(true);
-    layout.setAlwaysShowLockedCells(true);
-    expect(layout.alwaysShowLockedCells.value).toBe(true);
-    expect(patch).toHaveBeenLastCalledWith({ ui: { transactionsTable: { alwaysShowLockedCells: true } } });
+    expect(patch).toHaveBeenCalledTimes(2);
   } finally {
     wrapper.unmount();
   }
