@@ -50,4 +50,51 @@ describe('useDashboardLayout.saveWidgetConfigDirect', () => {
     settings.value = null;
     expect(layout.activeWidgets.value).toEqual([]);
   });
+
+  it('accepts reorder only in edit mode and saves the captured draft order', async () => {
+    const initial = DEFAULT_DASHBOARD_LAYOUT.slice(0, 2).map((widget) => ({
+      ...widget,
+      config: { marker: 'initial' },
+    }));
+    settings.value = { dashboard: { widgets: initial } };
+    const layout = useDashboardLayout();
+    const ids = initial.map((widget) => widget.widgetId);
+    const reversed = [...ids].reverse();
+    const order = () => layout.displayWidgets.value.map((widget) => widget.widgetId);
+
+    expect(ids).toHaveLength(2);
+    layout.reorderWidgets([...initial].reverse());
+    expect(order()).toEqual(ids);
+    layout.enterEditMode();
+    const firstDraftWidget = layout.displayWidgets.value[0]!;
+    layout.reorderWidgets([...layout.displayWidgets.value].reverse());
+    expect(order()).toEqual(reversed);
+    expect(layout.displayWidgets.value[1]).toBe(firstDraftWidget);
+    layout.updateWidgetConfig({ widgetId: ids[0]!, key: 'marker', value: 'edited' });
+    expect(initial[0]!.config.marker).toBe('initial');
+    expect(layout.activeWidgets.value.map((widget) => widget.widgetId)).toEqual(ids);
+    expect(patchAsync).not.toHaveBeenCalled();
+
+    const save = layout.saveLayout();
+    layout.reorderWidgets([...layout.displayWidgets.value].reverse());
+    await save;
+    expect(patchAsync).toHaveBeenCalledExactlyOnceWith({
+      dashboard: { widgets: [{ ...initial[1] }, { ...initial[0], config: { marker: 'edited' } }] },
+    });
+  });
+
+  it('restores the published order on cancel and ignores a late reorder', () => {
+    const initial = DEFAULT_DASHBOARD_LAYOUT.slice(0, 2);
+    settings.value = { dashboard: { widgets: initial } };
+    const layout = useDashboardLayout();
+    layout.enterEditMode();
+    const reordered = [...layout.displayWidgets.value].reverse();
+    layout.reorderWidgets(reordered);
+    layout.cancelEdit();
+    layout.reorderWidgets(reordered);
+    expect(layout.displayWidgets.value).toEqual(initial);
+    expect(patchAsync).not.toHaveBeenCalled();
+    layout.enterEditMode();
+    expect(layout.displayWidgets.value).toEqual(initial);
+  });
 });

@@ -17,7 +17,7 @@ const isMobile = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 const {
   isEditMode,
   layoutReady,
-  draftWidgets,
+  reorderWidgets,
   displayWidgets,
   availableWidgets,
   enterEditMode,
@@ -34,9 +34,7 @@ const {
 // the whole grid made charts and cards flash on every Save/Cancel action.
 const editableWidgets = computed({
   get: () => displayWidgets.value,
-  set: (value: typeof draftWidgets.value) => {
-    if (isEditMode.value) draftWidgets.value = value;
-  },
+  set: reorderWidgets,
 });
 provide('dashboard-save-widget-config', saveWidgetConfigDirect);
 
@@ -105,7 +103,7 @@ const GRID_CLASSES =
         :class="!isEditMode && 'lajur-dashboard-scroll-widget'"
         :widget-config="widget"
         :is-edit-mode="isEditMode"
-        :can-remove="isEditMode && draftWidgets.length > 1"
+        :can-remove="isEditMode && displayWidgets.length > 1"
         :current-period="currentPeriod"
         @remove="removeWidgetAnimated"
         @resize="resizeWidgetAnimated"
