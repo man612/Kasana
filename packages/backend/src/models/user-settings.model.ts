@@ -37,6 +37,7 @@ import {
   TRANSACTION_DATE_PRESETS,
   TRANSACTION_OPTIONAL_FIELDS,
   TRANSACTION_SORT_FIELD,
+  TRANSACTIONS_VIEW_MODES,
   UNREALIZED_LOSS_ALERT_LIMITS,
   type UnrealizedLossAlertsSettings,
 } from '@bt/shared/types';
@@ -186,23 +187,29 @@ const ZodColumnWidthSchema = z.object({ id: z.string(), widthPx: z.number().int(
 // Column ids are plain strings (not an enum) on purpose: the column set is a
 // frontend concern and may grow without a backend deploy. Unknown ids are
 // dropped client-side on read, so stale entries are harmless.
-const ZodTransactionsTableSettingsSchema = z.object({
-  visibleColumns: z.array(z.string()).default([]),
-  columnOrder: z.array(z.string()).default([]),
-  mobileView: z.enum(['list', 'table']).optional(),
-  desktopView: z.enum(['list', 'table']).optional(),
+const ZodColumnIdsSchema = z.array(z.string());
+const ZodColumnLayoutPatchSchema = z.object({
+  visibleColumns: ZodColumnIdsSchema.optional(),
+  columnOrder: ZodColumnIdsSchema.optional(),
+});
+// Default only the full layout: an omitted PATCH array must keep its stored value.
+const ZodColumnLayoutSettingsSchema = ZodColumnLayoutPatchSchema.extend({
+  visibleColumns: ZodColumnIdsSchema.default([]),
+  columnOrder: ZodColumnIdsSchema.default([]),
+});
+
+const transactionsTablePreferences = {
+  mobileView: z.enum(TRANSACTIONS_VIEW_MODES).optional(),
+  desktopView: z.enum(TRANSACTIONS_VIEW_MODES).optional(),
   /** Filters added on top of the always-visible ones. Plain strings, like column ids. */
   extraFilters: z.array(z.string()).optional(),
   /** Shades non-editable cells on every row instead of only the hovered one. */
   alwaysShowLockedCells: z.boolean().optional(),
   /** User-resized column widths. An array, not a record: the PATCH deep merge replaces arrays, so dropped entries stay dropped. */
   columnWidths: z.array(ZodColumnWidthSchema).max(100).optional(),
-});
-
-const ZodInvestmentTransactionsTableSettingsSchema = z.object({
-  visibleColumns: z.array(z.string()).default([]),
-  columnOrder: z.array(z.string()).default([]),
-});
+};
+const ZodTransactionsTableSettingsSchema = ZodColumnLayoutSettingsSchema.extend(transactionsTablePreferences);
+const ZodTransactionsTablePatchSchema = ZodColumnLayoutPatchSchema.extend(transactionsTablePreferences);
 
 // List-view-only preferences for /records (the table view has its own schema).
 const ZodTransactionsListSettingsSchema = z.object({
@@ -229,7 +236,7 @@ const ZodUiSettingsSchema = z.object({
   transactionsTable: ZodTransactionsTableSettingsSchema.optional(),
   transactionsList: ZodTransactionsListSettingsSchema.optional(),
   transactionForm: ZodTransactionFormSettingsSchema.optional(),
-  investmentTransactionsTable: ZodInvestmentTransactionsTableSettingsSchema.optional(),
+  investmentTransactionsTable: ZodColumnLayoutSettingsSchema.optional(),
 });
 
 // A category mapping remembered from a finished import, keyed by a fingerprint of the source
@@ -457,30 +464,10 @@ export const ZodSettingsPatchSchema = z.object({
   sidebarNav: ZodSidebarNavSchema.optional(),
   ui: z
     .object({
-      transactionsTable: z
-        .object({
-          visibleColumns: z.array(z.string()).optional(),
-          columnOrder: z.array(z.string()).optional(),
-          mobileView: z.enum(['list', 'table']).optional(),
-          desktopView: z.enum(['list', 'table']).optional(),
-          extraFilters: z.array(z.string()).optional(),
-          alwaysShowLockedCells: z.boolean().optional(),
-          columnWidths: z.array(ZodColumnWidthSchema).max(100).optional(),
-        })
-        .optional(),
-      transactionsList: z
-        .object({
-          hideUpcoming: z.boolean().optional(),
-          timeGrouping: z.enum(TRANSACTION_TIME_GROUPINGS).optional(),
-        })
-        .optional(),
+      transactionsTable: ZodTransactionsTablePatchSchema.optional(),
+      transactionsList: ZodTransactionsListSettingsSchema.optional(),
       transactionForm: ZodTransactionFormSettingsSchema.optional(),
-      investmentTransactionsTable: z
-        .object({
-          visibleColumns: z.array(z.string()).optional(),
-          columnOrder: z.array(z.string()).optional(),
-        })
-        .optional(),
+      investmentTransactionsTable: ZodColumnLayoutPatchSchema.optional(),
     })
     .optional(),
   import: z

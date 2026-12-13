@@ -93,3 +93,48 @@ describe.each([
     expect(schema.safeParse({ ui: { transactionForm } }).success).toBe(false);
   });
 });
+
+describe('settings column layouts: shared validation without PATCH defaults', () => {
+  it('fills omitted column arrays only in full settings, not in an incoming patch', () => {
+    const ui = { transactionsTable: { desktopView: 'table' }, investmentTransactionsTable: {} };
+
+    expect(ZodSettingsSchema.parse({ ui }).ui).toStrictEqual({
+      transactionsTable: { visibleColumns: [], columnOrder: [], desktopView: 'table' },
+      investmentTransactionsTable: { visibleColumns: [], columnOrder: [] },
+    });
+    expect(ZodSettingsPatchSchema.parse({ ui }).ui).toStrictEqual(ui);
+  });
+
+  it('preserves explicit clearing, false, and Records-owned column ids in both schemas', () => {
+    const ui = {
+      transactionsTable: {
+        visibleColumns: [],
+        columnOrder: ['future-column-id'],
+        mobileView: 'list',
+        desktopView: 'table',
+        extraFilters: [],
+        alwaysShowLockedCells: false,
+        columnWidths: [{ id: 'future-column-id', widthPx: 5000 }],
+      },
+      investmentTransactionsTable: { visibleColumns: [], columnOrder: [] },
+      transactionsList: { hideUpcoming: false },
+    };
+
+    expect(ZodSettingsSchema.parse({ ui }).ui).toStrictEqual(ui);
+    expect(ZodSettingsPatchSchema.parse({ ui }).ui).toStrictEqual(ui);
+  });
+
+  it.each([
+    { mobileView: 'grid' },
+    { desktopView: 'grid' },
+    { columnWidths: [{ id: 'date', widthPx: 0 }] },
+    { columnWidths: [{ id: 'date', widthPx: 5001 }] },
+    { columnWidths: Array.from({ length: 101 }, (_, i) => ({ id: `column-${i}`, widthPx: 10 })) },
+  ])('enforces the same Records field validation in both schemas (%#)', (transactionsTable) => {
+    const input = { ui: { transactionsTable } };
+    const full = ZodSettingsSchema.safeParse(input);
+    const patch = ZodSettingsPatchSchema.safeParse(input);
+    if (full.success || patch.success) throw new Error('Expected both column layout validators to reject');
+    expect(patch.error.issues).toStrictEqual(full.error.issues);
+  });
+});

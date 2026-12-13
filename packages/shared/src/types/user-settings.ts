@@ -41,6 +41,10 @@ export interface SavedPivotView {
 export const SAVED_TRANSACTION_VIEW_NAME_MAX_LENGTH = 120;
 export const MAX_SAVED_TRANSACTION_VIEWS = 50;
 
+// Persisted Records layout preference. The client chooses its own mobile/desktop defaults.
+export const TRANSACTIONS_VIEW_MODES = ['list', 'table'] as const;
+export type TransactionsView = (typeof TRANSACTIONS_VIEW_MODES)[number];
+
 // Date ranges a saved Transactions view keeps rolling instead of pinning to fixed dates.
 export const TRANSACTION_DATE_PRESETS = ['thisMonth', 'last3Months', 'last6Months', 'last12Months'] as const;
 export type TransactionDatePreset = (typeof TRANSACTION_DATE_PRESETS)[number];
