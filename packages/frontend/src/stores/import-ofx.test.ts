@@ -59,7 +59,13 @@ vi.mock('@tanstack/vue-query', async (importOriginal) => {
 });
 
 import * as ofxApi from '@/api/import-ofx';
-import { type OfxParseResult, type OfxUploadResponse, type ResourceLease } from '@bt/shared/types';
+import {
+  type Cents,
+  type DuplicateMatch,
+  type OfxParseResult,
+  type OfxUploadResponse,
+  type ResourceLease,
+} from '@bt/shared/types';
 
 const mockUpload = vi.mocked(ofxApi.uploadOfxFile);
 const mockDetect = vi.mocked(ofxApi.detectOfxDuplicates);
@@ -110,6 +116,28 @@ async function uploadedStore() {
   await store.uploadFile({ file: new File(['ofx'], 'statement.ofx') });
   return store;
 }
+
+const buildDuplicate = (rowIndex: number, matchType: DuplicateMatch['matchType']): DuplicateMatch => ({
+  rowIndex,
+  importedTransaction: {
+    rowIndex,
+    date: '2026-04-02T00:00:00.000Z',
+    amount: -700 as Cents,
+    description: 'Synthetic note',
+    accountName: 'Checking',
+    currencyCode: 'USD',
+    transactionType: 'expense',
+  },
+  existingTransaction: {
+    id: `synthetic-row-${rowIndex}`,
+    date: '2026-04-02T00:00:00.000Z',
+    amount: -700 as Cents,
+    note: 'Synthetic note',
+    accountId: '42',
+  },
+  matchType,
+  confidence: 100,
+});
 
 describe('useImportOfxStore', () => {
   beforeEach(() => {
@@ -218,6 +246,56 @@ describe('useImportOfxStore', () => {
       accountMapping: expect.objectContaining({ 'opaque-checking': { action: 'link-existing', accountId: '42' } }),
     });
     expect(store.currentStepKey).toBe('review');
+  });
+
+  it.each(['local', 'remote'] as const)(
+    'replaces previous duplicate decisions and completes resolve on the %s review path',
+    async (path) => {
+      const store = await uploadedStore();
+      const previousDuplicates = [buildDuplicate(3, 'exact')];
+      const detectedDuplicates = [buildDuplicate(7, 'originalId')];
+      store.duplicates = previousDuplicates;
+      store.toggleDuplicateUnmark({ rowIndex: 3 });
+      if (path === 'local') {
+        store.setAccountAction({ name: 'opaque-checking', action: 'skip' });
+      } else {
+        mockDetect.mockResolvedValueOnce({ duplicates: detectedDuplicates });
+      }
+
+      expect(store.currentStepKey).toBe('resolve');
+      expect(store.completedStepKeys.has('resolve')).toBe(false);
+      expect(store.unmarkedDuplicateIndices.has(3)).toBe(true);
+
+      await store.detectDuplicates();
+
+      expect(store.currentStepKey).toBe('review');
+      expect(store.completedStepKeys.has('resolve')).toBe(true);
+      expect(store.duplicates).toEqual(path === 'local' ? [] : detectedDuplicates);
+      expect(store.unmarkedDuplicateIndices.size).toBe(0);
+      expect(store.skipDuplicateIndices).toEqual(path === 'local' ? [] : [7]);
+      expect(store.isDetectingDuplicates).toBe(false);
+      expect(mockDetect).toHaveBeenCalledTimes(path === 'local' ? 0 : 1);
+      expect(mockExecute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps previous duplicate decisions and resolve incomplete when detection fails', async () => {
+    const store = await uploadedStore();
+    const previousDuplicates = [buildDuplicate(3, 'exact')];
+    store.duplicates = previousDuplicates;
+    store.toggleDuplicateUnmark({ rowIndex: 3 });
+    mockDetect.mockRejectedValueOnce(new Error('Synthetic detection failure'));
+
+    await expect(store.detectDuplicates()).rejects.toThrow('Synthetic detection failure');
+
+    expect(store.currentStepKey).toBe('resolve');
+    expect(store.completedStepKeys.has('resolve')).toBe(false);
+    expect(store.duplicates).toEqual(previousDuplicates);
+    expect(store.unmarkedDuplicateIndices.has(3)).toBe(true);
+    expect(store.skipDuplicateIndices).toEqual([]);
+    expect(store.isDetectingDuplicates).toBe(false);
+    expect(store.detectError).toBeTruthy();
+    expect(mockExecute).not.toHaveBeenCalled();
   });
 
   it('blocks an unresolved link before it reaches the API', async () => {

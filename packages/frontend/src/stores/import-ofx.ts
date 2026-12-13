@@ -283,6 +283,13 @@ export const useImportOfxStore = defineStore('import-ofx', () => {
     return next;
   }
 
+  function completeResolve({ detectedDuplicates }: { detectedDuplicates: DuplicateMatch[] }) {
+    duplicates.value = detectedDuplicates;
+    unmarkedDuplicateIndices.value = new Set();
+    markStepCompleted('resolve');
+    goToStep('review');
+  }
+
   async function detectDuplicates(): Promise<void> {
     if (!uploadId.value) {
       detectError.value = i18n.global.t('pages.importExport.ofxImport.errors.uploadUnavailable');
@@ -290,10 +297,7 @@ export const useImportOfxStore = defineStore('import-ofx', () => {
       return;
     }
     if (!hasAnyLinkExisting.value) {
-      duplicates.value = [];
-      unmarkedDuplicateIndices.value = new Set();
-      markStepCompleted('resolve');
-      goToStep('review');
+      completeResolve({ detectedDuplicates: [] });
       return;
     }
     isDetectingDuplicates.value = true;
@@ -303,10 +307,7 @@ export const useImportOfxStore = defineStore('import-ofx', () => {
         uploadId: uploadId.value,
         accountMapping: toWireAccountMapping(),
       });
-      duplicates.value = response.duplicates;
-      unmarkedDuplicateIndices.value = new Set();
-      markStepCompleted('resolve');
-      goToStep('review');
+      completeResolve({ detectedDuplicates: response.duplicates });
     } catch (error) {
       detectError.value = getErrorMessage(error, i18n.global.t('errors.api.unexpectedError'));
       throw error;
