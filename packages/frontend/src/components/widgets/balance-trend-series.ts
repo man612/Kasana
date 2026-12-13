@@ -1,8 +1,10 @@
 import * as d3 from 'd3';
 import { parseISO, startOfDay } from 'date-fns';
 
+import { type BalanceTypeValue, readBalanceTrendSeriesValue } from './balance-trend-metrics';
 import type { NetWorthComponentBalances } from './net-worth-composition';
-export type BalanceTypeValue = 'total' | 'accounts' | 'portfolios' | 'ventures' | 'vehicles' | 'loans';
+
+export type { BalanceTypeValue };
 export function buildBalanceTrendSeries({
   history,
   balanceType,
@@ -18,26 +20,7 @@ export function buildBalanceTrendSeries({
     .map((point) => {
       const effectiveTotal = getEffectiveTotal(point);
 
-      let value: number;
-      switch (balanceType) {
-        case 'accounts':
-          value = point.accountsBalance;
-          break;
-        case 'portfolios':
-          value = point.portfoliosBalance;
-          break;
-        case 'ventures':
-          value = point.venturesBalance;
-          break;
-        case 'vehicles':
-          value = point.vehiclesBalance;
-          break;
-        case 'loans':
-          value = -point.loansBalance;
-          break;
-        default:
-          value = effectiveTotal;
-      }
+      const value = readBalanceTrendSeriesValue({ point, balanceType, effectiveTotal });
 
       return {
         date: startOfDay(parseISO(point.date)).getTime(),

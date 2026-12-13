@@ -252,45 +252,24 @@ export const useStatementParserStore = defineStore('statementParser', () => {
 
   const duplicateIndices = computed(() => new Set(duplicates.value.map((d) => d.transactionIndex)));
 
-  /**
-   * Transactions that will be imported (excluding duplicates and manually excluded)
-   */
-  const transactionsToImport = computed(() =>
-    mergedTransactions.value.filter((_, index) => {
-      // Exclude if manually excluded
-      if (excludedTransactionIndices.value.has(index)) return false;
-
-      // Include if duplicate but overridden
-      if (duplicateIndices.value.has(index) && overriddenDuplicateIndices.value.has(index)) return true;
-
-      // Exclude if duplicate and not overridden
-      if (duplicateIndices.value.has(index)) return false;
-
-      return true;
-    }),
-  );
-
-  /**
-   * Get indices of transactions to skip during import
-   */
-  const skipIndices = computed(() => {
-    const indices: number[] = [];
-
-    mergedTransactions.value.forEach((_, index) => {
-      // Skip if manually excluded
-      if (excludedTransactionIndices.value.has(index)) {
-        indices.push(index);
-        return;
-      }
-
-      // Skip if duplicate and not overridden
-      if (duplicateIndices.value.has(index) && !overriddenDuplicateIndices.value.has(index)) {
-        indices.push(index);
+  // Preview and execute share one selection over the full merged index space.
+  const reviewSelection = computed(() => {
+    const transactionsToImport: ExtractedTransaction[] = [];
+    const skipIndices: number[] = [];
+    mergedTransactions.value.forEach((transaction, index) => {
+      const shouldSkip =
+        excludedTransactionIndices.value.has(index) ||
+        (duplicateIndices.value.has(index) && !overriddenDuplicateIndices.value.has(index));
+      if (shouldSkip) {
+        skipIndices.push(index);
+      } else {
+        transactionsToImport.push(transaction);
       }
     });
-
-    return indices;
+    return { transactionsToImport, skipIndices };
   });
+  const transactionsToImport = computed(() => reviewSelection.value.transactionsToImport);
+  const skipIndices = computed(() => reviewSelection.value.skipIndices);
 
   const importSummary = computed(() => ({
     total: mergedTransactions.value.length,

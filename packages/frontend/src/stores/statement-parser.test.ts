@@ -544,6 +544,46 @@ describe('useStatementParserStore', () => {
       expect(payload.transactions).toHaveLength(3);
       expect(payload.skipIndices).toEqual([1, 2]);
     });
+
+    it('keeps the review selection aligned with final merged-index skips when decisions overlap', async () => {
+      const store = useStatementParserStore();
+      mockExtract
+        .mockResolvedValueOnce(extractionWith({ count: 2 }))
+        .mockResolvedValueOnce(extractionWith({ count: 2 }));
+      mockDetectDuplicates.mockResolvedValue({
+        duplicates: [1, 2].map((transactionIndex) => ({
+          transactionIndex,
+          extractedTransaction: EXTRACTION_RESULT.transactions[0]!,
+          existingTransaction: { id: `existing-${transactionIndex}`, date: '2026-01-01', amount: 3.5, note: 'Coffee' },
+        })),
+      });
+      mockLoadTransactions.mockResolvedValue([]);
+      mockExecuteImport.mockResolvedValue({ jobId: 'review-selection-fixture' });
+      await importFiles({ store, files: [aPdf('a.pdf'), aPdf('b.pdf')] });
+      store.selectAccount({ account: ACCOUNT });
+      await store.proceedFromAccountSelection();
+
+      expect(store.skipIndices).toEqual([1, 2]);
+      expect(store.transactionsToImport).toEqual([store.mergedTransactions[0], store.mergedTransactions[3]]);
+      expect(store.importSummary).toMatchObject({ total: 4, toImport: 2, files: 2 });
+
+      store.toggleDuplicateOverride({ transactionIndex: 1 });
+      store.toggleDuplicateOverride({ transactionIndex: 2 });
+      store.toggleTransactionExclusion({ transactionIndex: 2 });
+      store.toggleTransactionExclusion({ transactionIndex: 0 });
+      expect(store.skipIndices).toEqual([0, 2]);
+      expect(store.transactionsToImport).toEqual([store.mergedTransactions[1], store.mergedTransactions[3]]);
+      expect(store.importSummary).toMatchObject({ total: 4, toImport: 2, duplicates: 2, excluded: 2, overridden: 2 });
+
+      await store.executeImport();
+      expect(mockExecuteImport).toHaveBeenCalledTimes(1);
+      expect(mockExecuteImport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          transactions: store.mergedTransactions,
+          skipIndices: [0, 2],
+        }),
+      );
+    });
   });
 
   describe('import job state', () => {

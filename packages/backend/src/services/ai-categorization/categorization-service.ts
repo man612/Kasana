@@ -1,7 +1,7 @@
 import {
   AI_FEATURE,
   AI_PROVIDER,
-  CATEGORIZATION_SKIP_REASON,
+  type CATEGORIZATION_SKIP_REASON,
   CATEGORIZATION_SOURCE,
   type CATEGORIZATION_TRIGGER,
   SSE_EVENT_TYPES,
@@ -20,7 +20,6 @@ import {
   classifyAiCallFailure,
   createAIClient,
   describeMissingAiConfiguration,
-  hitOutputCeiling,
   markConnectionRejected,
   markCustomEndpointUnreachable,
   markModelNotServed,
@@ -46,7 +45,7 @@ import {
 } from './types';
 import { assignShortIds } from './utils/assign-short-ids';
 import { buildCategoryList } from './utils/build-category-list';
-import { parseCategorizationResponse } from './utils/parse-response';
+import { interpretCategorizationReply } from './utils/parse-response';
 
 const CUSTOM_ENDPOINT_ADDRESS_BLOCKED_ERROR_MESSAGE =
   'Your custom AI endpoint address was rejected. Please point it at a publicly reachable address in AI settings.';
@@ -157,48 +156,13 @@ async function categorizeBatch({
       tokensPerTransaction,
     });
 
-    const parsed = parseCategorizationResponse({
-      response: text,
-      validCategoryIds: new Set(shortIds.categoryIdByAlias.keys()),
-      validTransactionIds: new Set(shortIds.transactionIdByAlias.keys()),
+    const { completedWithoutVerdicts, ...disposition } = interpretCategorizationReply({
+      reply: { text, finishReason, usage },
+      transactions,
+      aliases: shortIds,
     });
 
-    const results = parsed.categorized.map((result) => ({
-      transactionId: shortIds.transactionIdByAlias.get(result.transactionId)!,
-      categoryId: shortIds.categoryIdByAlias.get(result.categoryId)!,
-    }));
-
-    const successfulIds = new Set(results.map((r) => r.transactionId));
-
-    // A category line and a skip line for the same row: the category wins.
-    const skipReasonById = new Map<string, CATEGORIZATION_SKIP_REASON>();
-    for (const skip of parsed.skipped) {
-      const transactionId = shortIds.transactionIdByAlias.get(skip.transactionId)!;
-      if (!successfulIds.has(transactionId)) skipReasonById.set(transactionId, skip.reason);
-    }
-
-    // Rows with no verdict at all: on a cleanly finished answer the model implicitly
-    // declined them (prose refusals land here wholesale). Any other finish — truncation,
-    // content filter, provider error, empty text — proves nothing about those rows, and
-    // the skip stamp is permanent, so they stay candidates for the next run instead.
-    //
-    // `finishReason` alone would miss the truncation case: a gateway that cuts a reply
-    // off at the output ceiling can still report `stop`, and that answer would then
-    // stamp every unanswered row as a permanent skip. `hitOutputCeiling` also treats
-    // spending the whole allowance as being cut off at it.
-    const completedNormally =
-      finishReason === 'stop' && text.trim().length > 0 && !hitOutputCeiling({ finishReason, usage });
-    const failed: string[] = [];
-    for (const transaction of transactions) {
-      if (successfulIds.has(transaction.id) || skipReasonById.has(transaction.id)) continue;
-      if (completedNormally) {
-        skipReasonById.set(transaction.id, CATEGORIZATION_SKIP_REASON.unspecified);
-      } else {
-        failed.push(transaction.id);
-      }
-    }
-
-    if (completedNormally && results.length === 0 && parsed.skipped.length === 0) {
+    if (completedWithoutVerdicts) {
       // Either a wholesale prose refusal or a model that ignores the answer format;
       // the preview is the only way to tell which from logs.
       logger.info('[AI Categorization] Batch finished with zero parseable verdicts', {
@@ -209,9 +173,7 @@ async function categorizeBatch({
     }
 
     return {
-      successful: results,
-      skipped: Array.from(skipReasonById, ([transactionId, reason]) => ({ transactionId, reason })),
-      failed,
+      ...disposition,
       tokenUsage: {
         inputTokens,
         outputTokens,

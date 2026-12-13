@@ -1,5 +1,12 @@
 import { SUPPORTED_LOCALES } from '@bt/shared/i18n/locales';
-import { PAYMENT_TYPES } from '@bt/shared/types';
+import {
+  FIRE_HISTORY_BASELINE_MONTH,
+  MAX_SAVED_TRANSACTION_VIEWS,
+  PAYMENT_TYPES,
+  PIVOT_GRANULARITIES,
+  PIVOT_MEASURES,
+  PIVOT_ROW_DIMENSIONS,
+} from '@bt/shared/types';
 import { describe, expect, it } from '@jest/globals';
 
 import { ZodSettingsPatchSchema, ZodSettingsSchema } from './user-settings.model';
@@ -136,5 +143,72 @@ describe('settings column layouts: shared validation without PATCH defaults', ()
     const patch = ZodSettingsPatchSchema.safeParse(input);
     if (full.success || patch.success) throw new Error('Expected both column layout validators to reject');
     expect(patch.error.issues).toStrictEqual(full.error.issues);
+  });
+});
+
+describe('stored and PATCH financial presentation preferences', () => {
+  it('retains view defaults and honors empty lists, explicit false and null without inserting absent root fields', () => {
+    const config = {
+      rowDimension: PIVOT_ROW_DIMENSIONS[0],
+      granularity: PIVOT_GRANULARITIES[0],
+      measure: PIVOT_MEASURES[0],
+      from: '2026-05-01',
+      to: '2026-05-17',
+    };
+    const incoming = {
+      savedPivotViews: [{ id: 'view', name: 'Synthetic report', config }],
+      savedTransactionViews: [],
+      payeeExtractionUsesDescription: false,
+      payeePromotionThreshold: 3,
+      savingsCategoryIds: [],
+      colorTheme: 'system',
+      fire: { annualSpendingOverride: null, includeVentures: false },
+      payday: 28,
+      unrealizedLossAlerts: { enabled: false },
+    };
+    const expected = {
+      ...incoming,
+      savedPivotViews: [
+        { id: 'view', name: 'Synthetic report', config: { ...config, heatmap: false, showDelta: true } },
+      ],
+    };
+
+    expect(ZodSettingsPatchSchema.parse(incoming)).toStrictEqual(expected);
+    expect(ZodSettingsSchema.parse(incoming)).toStrictEqual({ locale: SUPPORTED_LOCALES.ENGLISH, ...expected });
+    expect(ZodSettingsPatchSchema.parse({})).toStrictEqual({});
+  });
+
+  it('keeps original ordered validation paths across different malformed fields', () => {
+    const incoming = {
+      payday: 29,
+      incomeCategoryIds: ['not-a-record-id'],
+      payeePromotionThreshold: 4,
+      savedTransactionViews: Array.from({ length: MAX_SAVED_TRANSACTION_VIEWS + 1 }, (_, index) => ({
+        id: `view-${index}`,
+        name: 'Synthetic view',
+        filters: {},
+      })),
+      fire: { annualSpendingOverride: -1 },
+      colorTheme: 'sepia',
+    };
+    const stored = ZodSettingsSchema.safeParse(incoming);
+    const patch = ZodSettingsPatchSchema.safeParse(incoming);
+    if (stored.success || patch.success) throw new Error('Expected both validators to reject');
+
+    expect(patch.error.issues).toStrictEqual(stored.error.issues);
+    expect(patch.error.issues.map(({ path }) => path)).toStrictEqual([
+      ['savedTransactionViews'],
+      ['payeePromotionThreshold'],
+      ['incomeCategoryIds', 0],
+      ['colorTheme'],
+      ['fire', 'annualSpendingOverride'],
+      ['payday'],
+    ]);
+  });
+
+  it('preserves a stored FIRE snapshot but leaves it out of writable PATCH fields', () => {
+    const fireHistory = [{ month: FIRE_HISTORY_BASELINE_MONTH, fire: { includeVentures: false } }];
+    expect(ZodSettingsSchema.parse({ fireHistory }).fireHistory).toStrictEqual(fireHistory);
+    expect(ZodSettingsPatchSchema.parse({ fireHistory })).toStrictEqual({});
   });
 });

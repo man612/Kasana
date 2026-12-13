@@ -28,6 +28,8 @@ For example, to trace the totals in the Records saved-view menu, start at the [R
 - Maintain Indonesian and English keys together for new user-facing strings. Preserve other supported translations and check fallback behavior. Do not delegate correctness to any external translation service.
 - Use the existing formatting, dates and currency helpers. Verify IDR, other currencies, negative balances, rounding and accessibility.
 
+For Dashboard Balance Trend, the [widget registry](../packages/frontend/src/components/widgets/widget-registry.ts) loads the [widget](../packages/frontend/src/components/widgets/balance-trend.vue). Change which balance a metric reads, or how selected debt is signed, in the [metric owner](../packages/frontend/src/components/widgets/balance-trend-metrics.ts). The headline still reads the last raw row, the chart filters invalid points, and the tooltip breakdown shows signed contributions. Use the [mounted widget test](../packages/frontend/src/components/widgets/balance-trend-planned-projection.test.ts) to verify a user-facing selection without changing query, gesture or drawing ownership.
+
 ## Verification and maintenance
 
 - Reproduce defects with focused regression tests when feasible. Test backend endpoints through HTTP helpers and cover authorization, happy path, empty and error cases. Run existing unit, E2E, lint, typecheck, documentation and identity checks using package scripts. Do not weaken tests to pass CI.

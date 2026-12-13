@@ -266,7 +266,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { currentTheme } from '@/common/utils/color-theme';
 import { compareBalancePeriods } from './compare-balance-periods';
 import BalanceTrendHeadline from './balance-trend-headline.vue';
-import { buildBalanceTrendHeadline } from './balance-trend-headline';
+import { buildBalanceTrendHeadline } from './balance-trend-metrics';
 import { useBalanceTrendSpikePanel } from './use-balance-trend-spike-panel';
 import { useBalanceTrendMiniAnimation } from './use-balance-trend-mini-animation';
 import { useBalanceTrendHistory } from './use-balance-trend-history';

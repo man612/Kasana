@@ -4,27 +4,42 @@ import PortfolioBalances from '@models/investments/portfolio-balances.model';
 import PortfolioTransfers from '@models/investments/portfolio-transfers.model';
 import UserExchangeRates from '@models/user-exchange-rates.model';
 import { API_LAYER_BASE_CURRENCY_CODE } from '@services/exchange-rates/constants';
-import { endOfDay, parseISO, startOfDay } from 'date-fns';
+import { endOfDay, format, parseISO, startOfDay, subDays } from 'date-fns';
 import { Op } from 'sequelize';
 
-import { loadDailySecurityPrices } from './get-combined-balance-history/security-price-anchors';
+import { buildUsdRateLookup } from './build-usd-rate-lookup';
+import {
+  buildUserRatesMap,
+  createFindLatestUsdRate,
+  createGetExchangeRate,
+} from './get-combined-balance-history/exchange-rate-lookup';
+import { collectPortfolioValuationCurrencyCodes } from './get-combined-balance-history/portfolio-valuation-currencies';
+import {
+  buildPriceLookupWithPreWindowAnchors,
+  loadDailySecurityPrices,
+} from './get-combined-balance-history/security-price-anchors';
+import { createFindPriceForDate } from './get-combined-balance-history/security-price-lookup';
 import type { TransactionRow } from './get-combined-balance-history/types';
 
 /** Read inputs for replay; every caller first resolves the user's enabled portfolio scope. */
-export const loadPortfolioReplayInputs = <IncludeFees extends boolean>({
+export const loadPortfolioReplayInputs = async <IncludeFees extends boolean>({
   userId,
   portfolioIds,
-  cashFetchMaxDate,
+  maxDate,
   includeFees,
 }: {
   userId: number;
   portfolioIds: string[];
-  cashFetchMaxDate: string;
+  maxDate: string;
   includeFees: IncludeFees;
 }) => {
   type ReplayRow = IncludeFees extends true ? TransactionRow & { refFees: string } : TransactionRow;
 
-  return Promise.all([
+  // Stored cash anchors the replay today. Fetch through that day even for a
+  // historical window and return the same key to the replay, including across midnight.
+  const todayKey = format(new Date(), 'yyyy-MM-dd');
+  const cashFetchMaxDate = maxDate > todayKey ? maxDate : todayKey;
+  const [transactions, portfolioTransfers, currentBalances] = await Promise.all([
     // Opening positions require pre-window trades. The forward replay depends on ordered raw
     // DECIMAL strings; materializing a Money object per column across the full history is costly.
     InvestmentTransaction.findAll({
@@ -67,9 +82,10 @@ export const loadPortfolioReplayInputs = <IncludeFees extends boolean>({
       attributes: ['portfolioId', 'currencyCode', 'totalCash', 'refTotalCash'],
     }),
   ]);
+  return { transactions, portfolioTransfers, currentBalances, todayKey };
 };
 
-export const loadPortfolioValuationMarketInputs = ({
+const loadPortfolioValuationMarketInputs = ({
   securityIds,
   userId,
   currencyCodes,
@@ -114,4 +130,67 @@ export const loadPortfolioValuationMarketInputs = ({
     }),
     usdRateQuoteCodes,
   ]);
+};
+
+/**
+ * Assemble the market lookups shared by the three portfolio reports. The
+ * caller owns portfolio scope, its projection of security metadata, and how
+ * to report an FX fallback. Preserve load order on the ambient connection:
+ * market window reads, then price anchors, then USD anchors.
+ */
+export const loadPortfolioMarketLookups = async ({
+  userId,
+  userBaseCurrencyCode,
+  securityIds,
+  rows,
+  minDate,
+  maxDate,
+  onMissingRate,
+}: {
+  userId: number;
+  userBaseCurrencyCode: string;
+  securityIds: string[];
+  rows: Parameters<typeof collectPortfolioValuationCurrencyCodes>[0];
+  minDate: string;
+  maxDate: string;
+  onMissingRate: Parameters<typeof createGetExchangeRate>[0]['onMissingRate'];
+}) => {
+  const currencyCodes = collectPortfolioValuationCurrencyCodes(rows);
+  // Include the prior trading week so weekends and holidays have a recent
+  // price/rate; truly earlier values use the pre-window anchors below.
+  const windowStart = format(subDays(parseISO(minDate), 7), 'yyyy-MM-dd');
+
+  const [securityPrices, userCustomExchangeRates, systemExchangeRates, usdRateQuoteCodes] =
+    await loadPortfolioValuationMarketInputs({
+      securityIds,
+      userId,
+      currencyCodes,
+      userBaseCurrencyCode,
+      dataFetchMinDate: windowStart,
+      maxDate,
+    });
+
+  const findPriceForDate = createFindPriceForDate(
+    await buildPriceLookupWithPreWindowAnchors({
+      windowPrices: securityPrices,
+      securityIds,
+      windowStart,
+    }),
+  );
+  const userRatesMap = buildUserRatesMap(userCustomExchangeRates);
+  const { usdRatesMap, usdRateDatesByQuote } = await buildUsdRateLookup({
+    systemRates: systemExchangeRates,
+    quoteCodes: usdRateQuoteCodes,
+    windowStart,
+  });
+
+  return {
+    findPriceForDate,
+    getExchangeRate: createGetExchangeRate({
+      userBaseCurrencyCode,
+      userRatesMap,
+      findLatestUsdRate: createFindLatestUsdRate({ usdRatesMap, usdRateDatesByQuote }),
+      onMissingRate,
+    }),
+  };
 };

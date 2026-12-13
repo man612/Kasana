@@ -10,6 +10,7 @@ import { defineComponent, nextTick, ref as vueRef } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
+import BalanceTrendHeadline from './balance-trend-headline.vue';
 import BalanceTrend from './balance-trend.vue';
 
 const api = vi.hoisted(() => ({ history: vi.fn(), plans: vi.fn(), save: vi.fn() }));
@@ -446,6 +447,8 @@ describe('balance trend details period summary', () => {
       await f.choose('loans');
       expect(detail.text()).toContain('Amount still owed. A decrease means less debt remains.');
       expect(amounts()).toEqual(['IDR 300.00', 'IDR -50.00']);
+      expect(f.wrapper.getComponent(BalanceTrendHeadline).props('balanceTarget')).toBe(250);
+      expect(f.wrapper.get('table tbody tr:last-child td:nth-child(2)').text()).toBe('IDR 250.00');
       expect(f.summary().exists()).toBe(false);
       expect(localStorage.getItem(balancePreferenceKey)).toBe('loans');
 
