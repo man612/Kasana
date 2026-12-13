@@ -2,7 +2,12 @@
 import { createTransactionTemplate, updateTransactionTemplate } from '@/api/transaction-templates';
 import AccountSelectField from '@/components/fields/account-select-field.vue';
 import FormattedAmountField from '@/components/fields/formatted-amount-field.vue';
-import { TRANSACTION_TYPES, type RecordId, type TransactionTemplateModel } from '@bt/shared/types';
+import {
+  TRANSACTION_TYPES,
+  type CreateTransactionTemplateBody,
+  type RecordId,
+  type TransactionTemplateModel,
+} from '@bt/shared/types';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { ACCOUNTS } from '@tests/mocks';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -10,6 +15,7 @@ import { createPinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createI18n } from 'vue-i18n';
 
+import type { TemplateFormMode } from '../../composables/use-transaction-templating';
 import TemplateFormDialog from './template-form-dialog.vue';
 
 vi.mock('@/api/transaction-templates', () => ({
@@ -62,7 +68,14 @@ afterEach(() => {
 const formKey = 'dialogs.manageTransaction.templates.form';
 const closeButtonLabel = 'common.actions.cancel';
 
-async function open() {
+async function open(
+  overrides: {
+    mode?: TemplateFormMode;
+    template?: TransactionTemplateModel | null;
+    initial?: Omit<CreateTransactionTemplateBody, 'name'> | null;
+    existingNames?: string[];
+  } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: 0 } } });
   const wrapper = mount(TemplateFormDialog, {
     attachTo: document.body,
@@ -72,6 +85,7 @@ async function open() {
       template,
       existingNames: [template.name],
       sources: { sourceAccounts: [account], categoriesMap: {}, knownTagIds: new Set(template.tagIds), currencies: [] },
+      ...overrides,
     },
     global: {
       plugins: [
@@ -188,3 +202,51 @@ it('clears pinned amount with account opt-out, preserves payload, and prevents d
   expect(wrapper.emitted('saved')).toEqual([[{ template: saved, fromCurrentForm: false }]]);
   expect(wrapper.emitted('update:open')).toEqual([[false]]);
 });
+
+it.each(['save-current', 'update'] as const)(
+  'keeps seeded name policy and the initial pinned zero in the %s mode',
+  async (mode) => {
+    const seed = 'a'.repeat(96);
+    const source = {
+      transactionType: TRANSACTION_TYPES.income,
+      accountId: account.id,
+      amount: 0,
+      note: `  ${seed} extra characters  `,
+      originalCurrencyCode: 'USD',
+      tagIds: [id(54), id(53)],
+    } satisfies Omit<CreateTransactionTemplateBody, 'name'>;
+    const existingNames = [seed.toUpperCase(), `${seed} 2`];
+    const expectedName = mode === 'update' ? template.name : `${seed} 3`;
+    const { wrapper, name, byText } = await open({ mode, initial: source, existingNames });
+    expect(name.element.value).toBe(expectedName);
+    expect(name.attributes('maxlength')).toBe('100');
+    expect(name.element.selectionEnd).toBe(expectedName.length);
+    expect(wrapper.getComponent(FormattedAmountField).props('modelValue')).toBe(0);
+    expect(wrapper.getComponent(FormattedAmountField).props('disabled')).toBe(false);
+    expect(wrapper.emitted('update:open')).toBeUndefined();
+
+    const saved = { ...template, name: expectedName };
+    const mutate = mode === 'update' ? vi.mocked(updateTransactionTemplate) : vi.mocked(createTransactionTemplate);
+    mutate.mockResolvedValueOnce(saved);
+    await byText(`${formKey}.save`).trigger('click');
+    await flushPromises();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate.mock.calls[0]?.[0]).toEqual({
+      ...(mode === 'update' ? { id: template.id } : {}),
+      payload: {
+        name: expectedName,
+        transactionType: TRANSACTION_TYPES.income,
+        accountId: account.id,
+        amount: 0,
+        note: source.note.trim(),
+        originalCurrencyCode: 'USD',
+        categoryId: null,
+        payeeId: null,
+        paymentType: null,
+        tagIds: [id(53), id(54)],
+      },
+    });
+    expect(wrapper.emitted('saved')).toEqual([[{ template: saved, fromCurrentForm: true }]]);
+    expect(wrapper.emitted('update:open')).toEqual([[false]]);
+  },
+);
