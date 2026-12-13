@@ -1,4 +1,4 @@
-import { TagReminderFrequency, TagReminderSettings, TagReminderType, RecordId } from '@bt/shared/types';
+import { TagReminderFrequency, StoredTagReminderSettings, TagReminderType, RecordId } from '@bt/shared/types';
 import { IdColumn } from '@common/types/id-column';
 import Tags from '@models/tags.model';
 import Users from '@models/users.model';
@@ -33,7 +33,7 @@ export default class TagReminders extends Model {
 
   /** Type-specific settings (e.g., amountThreshold for amount_threshold type) */
   @Column({ allowNull: false, type: DataType.JSONB, defaultValue: {} })
-  settings!: TagReminderSettings;
+  settings!: StoredTagReminderSettings;
 
   @Column({ allowNull: false, type: DataType.BOOLEAN, defaultValue: true })
   isEnabled!: boolean;

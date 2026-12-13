@@ -1,9 +1,4 @@
-import {
-  type ExtractedTransaction,
-  SSE_EVENT_TYPES,
-  type StatementImportProgress,
-  type StatementImportSummary,
-} from '@bt/shared/types';
+import { type ExtractedTransaction, SSE_EVENT_TYPES, type StatementImportProgress } from '@bt/shared/types';
 import { t } from '@i18n/index';
 import { ConflictError, ValidationError } from '@js/errors';
 import { SentryTraceData } from '@js/utils/sentry';
@@ -27,7 +22,7 @@ const {
   worker: statementImportWorker,
   enqueue,
   getImportProgress,
-} = createImportJobQueue<StatementImportJobData, StatementImportSummary, StatementImportProgress>({
+} = createImportJobQueue<StatementImportJobData, typeof SSE_EVENT_TYPES.STATEMENT_IMPORT_PROGRESS>({
   baseName: 'statement-import',
   sseEventType: SSE_EVENT_TYPES.STATEMENT_IMPORT_PROGRESS,
   logLabel: 'Statement Import',

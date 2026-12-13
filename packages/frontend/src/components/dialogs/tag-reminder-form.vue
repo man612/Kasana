@@ -137,7 +137,7 @@ import {
   TAG_REMINDER_TYPES,
   TagReminderFrequency,
   TagReminderFrequencyOrImmediate,
-  TagReminderModel,
+  TagReminderApiResponse,
   TagReminderType,
 } from '@bt/shared/types';
 import { computed, reactive, ref, watch } from 'vue';
@@ -145,11 +145,11 @@ import { useI18n } from 'vue-i18n';
 
 const props = defineProps<{
   tagId: string;
-  reminder?: TagReminderModel;
+  reminder?: TagReminderApiResponse;
 }>();
 
 const emit = defineEmits<{
-  saved: [reminder: TagReminderModel];
+  saved: [reminder: TagReminderApiResponse];
   deleted: [];
 }>();
 
@@ -265,7 +265,7 @@ const resetForm = () => {
 const initializeForm = () => {
   if (props.reminder) {
     form.type = props.reminder.type;
-    const settings = props.reminder.settings as { amountThreshold?: number } | undefined;
+    const settings = props.reminder.settings;
     const displayAmount = settings?.amountThreshold?.toString() || '';
     form.amountThreshold = displayAmount;
     form.frequency = props.reminder.frequency || TAG_REMINDER_IMMEDIATE;

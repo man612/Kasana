@@ -5,110 +5,36 @@
  * amountThreshold is stored as cents in a JSON column (not a @MoneyField column),
  * so explicit conversion is still needed.
  */
-import { type TagReminderFrequency, type TagReminderSettings, type TagReminderType } from '@bt/shared/types';
+import type {
+  CreateTagReminderPayload,
+  StoredTagReminderSettings,
+  TagReminderApiResponse,
+  UpdateTagReminderPayload,
+} from '@bt/shared/types';
 import { Money, centsToApiDecimal } from '@common/types/money';
 import type TagReminders from '@models/tag-reminders.model';
-
-// ============================================================================
-// Response Types (API format with DecimalAmount)
-// ============================================================================
-
-interface TagReminderSettingsApiResponse {
-  amountThreshold?: number;
-  [key: string]: unknown;
-}
-
-interface TagReminderApiResponse {
-  id: string;
-  userId: number;
-  tagId: string;
-  type: string;
-  frequency: string | null;
-  dayOfMonth: number | null;
-  settings: TagReminderSettingsApiResponse;
-  isEnabled: boolean;
-  lastCheckedAt: Date | null;
-  lastTriggeredAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// ============================================================================
-// Request Types (API format with decimal input)
-// ============================================================================
-
-interface CreateTagReminderRequest {
-  type: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: {
-    amountThreshold?: number; // decimal from API
-    [key: string]: unknown;
-  };
-  isEnabled?: boolean;
-}
-
-interface UpdateTagReminderRequest {
-  type?: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: {
-    amountThreshold?: number; // decimal from API
-    [key: string]: unknown;
-  };
-  isEnabled?: boolean;
-}
-
-// ============================================================================
-// Internal Types (DB format with CentsAmount)
-// ============================================================================
-
-interface TagReminderSettingsInternal {
-  amountThreshold?: number; // cents for JSONB storage
-  [key: string]: unknown;
-}
-
-interface CreateTagReminderInternal {
-  type: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: TagReminderSettingsInternal;
-  isEnabled?: boolean;
-}
-
-interface UpdateTagReminderInternal {
-  type?: TagReminderType;
-  frequency?: TagReminderFrequency | null;
-  dayOfMonth?: number | null;
-  settings?: TagReminderSettingsInternal;
-  isEnabled?: boolean;
-}
-
-// ============================================================================
-// Serializers (DB → API)
-// ============================================================================
 
 /**
  * Serialize settings, converting amountThreshold from cents to decimal.
  * amountThreshold is stored as cents in JSON, so we use Money.fromCents().
  */
-function serializeSettings(settings: TagReminderSettings): TagReminderSettingsApiResponse {
+function serializeSettings(settings: StoredTagReminderSettings): TagReminderApiResponse['settings'] {
   const settingsObj = settings as { amountThreshold?: number; [key: string]: unknown };
 
   if (settingsObj.amountThreshold !== undefined) {
     return {
       ...settingsObj,
       amountThreshold: centsToApiDecimal(settingsObj.amountThreshold),
-    } as TagReminderSettingsApiResponse;
+    };
   }
 
-  return settingsObj as TagReminderSettingsApiResponse;
+  return settingsObj;
 }
 
 /**
  * Serialize a tag reminder from DB format to API response
  */
-export function serializeTagReminder(reminder: TagReminders): TagReminderApiResponse {
+export function serializeTagReminder(reminder: TagReminders): TagReminderApiResponse<Date> {
   return {
     id: reminder.id,
     userId: reminder.userId,
@@ -128,7 +54,7 @@ export function serializeTagReminder(reminder: TagReminders): TagReminderApiResp
 /**
  * Serialize multiple tag reminders
  */
-export function serializeTagReminders(reminders: TagReminders[]): TagReminderApiResponse[] {
+export function serializeTagReminders(reminders: TagReminders[]): TagReminderApiResponse<Date>[] {
   return reminders.map(serializeTagReminder);
 }
 
@@ -139,7 +65,7 @@ export function serializeTagReminders(reminders: TagReminders[]): TagReminderApi
 /**
  * Deserialize settings, converting amountThreshold from decimal to Money
  */
-function deserializeSettings(settings?: CreateTagReminderRequest['settings']): TagReminderSettingsInternal | undefined {
+function deserializeSettings(settings?: CreateTagReminderPayload['settings']): StoredTagReminderSettings | undefined {
   if (!settings) return undefined;
 
   const { amountThreshold, ...rest } = settings;
@@ -148,16 +74,16 @@ function deserializeSettings(settings?: CreateTagReminderRequest['settings']): T
     return {
       ...rest,
       amountThreshold: Money.fromDecimal(amountThreshold).toCents(),
-    } as TagReminderSettingsInternal;
+    };
   }
 
-  return settings as TagReminderSettingsInternal;
+  return settings;
 }
 
 /**
  * Deserialize a create tag reminder request from API decimal format to internal cents format
  */
-export function deserializeCreateTagReminder(req: CreateTagReminderRequest): CreateTagReminderInternal {
+export function deserializeCreateTagReminder(req: CreateTagReminderPayload) {
   return {
     type: req.type,
     frequency: req.frequency,
@@ -170,7 +96,7 @@ export function deserializeCreateTagReminder(req: CreateTagReminderRequest): Cre
 /**
  * Deserialize an update tag reminder request from API decimal format to internal cents format
  */
-export function deserializeUpdateTagReminder(req: UpdateTagReminderRequest): UpdateTagReminderInternal {
+export function deserializeUpdateTagReminder(req: UpdateTagReminderPayload) {
   return {
     type: req.type,
     frequency: req.frequency,

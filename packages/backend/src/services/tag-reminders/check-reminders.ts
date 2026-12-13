@@ -1,5 +1,5 @@
 import {
-  AmountThresholdSettings,
+  StoredAmountThresholdSettings,
   NOTIFICATION_TYPES,
   TAG_REMINDER_FREQUENCIES,
   TAG_REMINDER_TYPES,
@@ -211,7 +211,7 @@ async function checkReminder({
       result.transactionIds = transactionIds;
 
       // Trigger if total amount exceeds threshold
-      const amountThreshold = (reminder.settings as AmountThresholdSettings)?.amountThreshold;
+      const amountThreshold = (reminder.settings as StoredAmountThresholdSettings)?.amountThreshold;
       if (amountThreshold && totalAmount > amountThreshold) {
         result.triggered = true;
         result.reason = `Total amount (${totalAmount}) exceeds threshold (${amountThreshold})`;
@@ -253,7 +253,7 @@ async function createReminderNotification({
   }
 
   // Amount threshold is stored in cents, convert to decimal for display
-  const amountThresholdCents = (reminder.settings as AmountThresholdSettings)?.amountThreshold;
+  const amountThresholdCents = (reminder.settings as StoredAmountThresholdSettings)?.amountThreshold;
   const amountThreshold = amountThresholdCents ? Money.fromCents(amountThresholdCents).toNumber() : undefined;
 
   // Total amount from transactions is in cents, convert to decimal for display

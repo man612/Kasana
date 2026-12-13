@@ -14,6 +14,7 @@ import { logger } from '@js/utils/logger';
 import { trackImportCompleted } from '@js/utils/posthog';
 import * as Accounts from '@models/accounts.model';
 import { addUserCurrencies } from '@services/currencies/add-user-currency';
+import { applyImportedRowPayeeDefaultTags } from '@services/import-export/core/apply-imported-row-payee-default-tags';
 import { type OpenImportBatch, withImportBatchRecord } from '@services/import-export/core/import-batch-record';
 import { partitionReconcileAccounts } from '@services/import-export/core/partition-reconcile-accounts';
 import { ImportJobError } from '@services/import-export/core/queue/import-job-error';
@@ -25,7 +26,6 @@ import { createTagsIfNeeded } from '@services/import-export/core/resolve/create-
 import { excludeSkippedAccounts } from '@services/import-export/core/resolve/exclude-skipped-accounts';
 import { resolveRowTagIds } from '@services/import-export/core/resolve/resolve-row-tag-ids';
 import { signedRowContribution } from '@services/import-export/core/signed-row-contribution';
-import { applyPayeeDefaultTags } from '@services/payees/apply-default-tags';
 import { createTransaction } from '@services/transactions';
 import { selectAccountsWithPlannedRows } from '@services/transactions/planned-matching';
 import { v4 as uuidv4 } from 'uuid';
@@ -369,33 +369,16 @@ async function executeImportImpl({
         } else {
           newTransactionIds.push(transaction.id);
 
-          // Union step: when the row supplied its own tags, createTransaction did
-          // not apply the payee's default tags (the explicit tagIds short-circuit
-          // that). Add them here on top of the imported set — `applyPayeeDefaultTags`
-          // is add-only and skips duplicates, so imported tags and payee defaults
-          // coexist. The payeeId was resolved by createTransaction (caller-supplied
-          // or extracted from `rawMerchantName`). The transaction is already
-          // committed, so a failure here loses only the default tags and is
-          // reported as its own error — reporting it as a failed row would invite
-          // a re-import that duplicates the transaction.
+          // Imported tags win the create-time write; add payee defaults after commit.
           if (hasImportedTags && transaction.payeeId) {
-            try {
-              await applyPayeeDefaultTags({
-                accountOwnerUserId: userId,
-                transactionId: transaction.id,
-                payeeId: transaction.payeeId,
-              });
-            } catch (err) {
-              logger.error({
-                message: `[CSV import] Failed to apply default payee tags (row ${row.rowIndex})`,
-                error: err as Error,
-              });
-              errors.push({
-                rowIndex: row.rowIndex,
-                code: 'payee-default-tags-failed',
-                error: 'Transaction was imported, but the payee default tags could not be applied',
-              });
-            }
+            const warning = await applyImportedRowPayeeDefaultTags({
+              userId,
+              transactionId: transaction.id,
+              payeeId: transaction.payeeId,
+              rowIndex: row.rowIndex,
+              failureLogMessage: `[CSV import] Failed to apply default payee tags (row ${row.rowIndex})`,
+            });
+            if (warning) errors.push(warning);
           }
         }
       } else {

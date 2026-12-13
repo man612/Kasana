@@ -1,9 +1,4 @@
-import {
-  type ExecuteMsMoneyRequest,
-  type MsMoneyImportProgress,
-  type MsMoneyImportSummary,
-  SSE_EVENT_TYPES,
-} from '@bt/shared/types';
+import { type ExecuteMsMoneyRequest, type MsMoneyImportProgress, SSE_EVENT_TYPES } from '@bt/shared/types';
 import { SentryTraceData } from '@js/utils/sentry';
 import { createImportJobQueue } from '@services/import-export/core/queue/create-import-job-queue';
 import { randomUUID } from 'node:crypto';
@@ -24,7 +19,7 @@ const {
   worker: msMoneyImportWorker,
   enqueue,
   getImportProgress,
-} = createImportJobQueue<MsMoneyImportJobData, MsMoneyImportSummary, MsMoneyImportProgress>({
+} = createImportJobQueue<MsMoneyImportJobData, typeof SSE_EVENT_TYPES.MS_MONEY_IMPORT_PROGRESS>({
   baseName: 'ms-money-import',
   sseEventType: SSE_EVENT_TYPES.MS_MONEY_IMPORT_PROGRESS,
   logLabel: 'MS Money Import',

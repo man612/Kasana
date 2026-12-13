@@ -1,4 +1,4 @@
-import { TAG_REMINDER_TYPES, TagReminderFrequency, TagReminderSettings, TagReminderType } from '@bt/shared/types';
+import { TAG_REMINDER_TYPES, TagReminderFrequency, StoredTagReminderSettings, TagReminderType } from '@bt/shared/types';
 import { findOrThrowNotFound } from '@common/utils/find-or-throw-not-found';
 import { t } from '@i18n/index';
 import { ConflictError, ValidationError } from '@js/errors';
@@ -16,7 +16,7 @@ interface CreateReminderPayload {
   type: TagReminderType;
   frequency?: TagReminderFrequency | null; // `null` for realtime
   dayOfMonth?: number | null;
-  settings?: TagReminderSettings;
+  settings?: StoredTagReminderSettings;
   isEnabled?: boolean;
 }
 
@@ -134,7 +134,7 @@ interface UpdateReminderPayload {
   type?: TagReminderType;
   frequency?: TagReminderFrequency | null;
   dayOfMonth?: number | null;
-  settings?: TagReminderSettings;
+  settings?: StoredTagReminderSettings;
   isEnabled?: boolean;
 }
 

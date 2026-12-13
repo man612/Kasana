@@ -1,9 +1,4 @@
-import {
-  SSE_EVENT_TYPES,
-  type YnabAccountMapping,
-  type YnabImportProgress,
-  type YnabImportSummary,
-} from '@bt/shared/types';
+import { SSE_EVENT_TYPES, type YnabAccountMapping, type YnabImportProgress } from '@bt/shared/types';
 import { t } from '@i18n/index';
 import { LockedError } from '@js/errors';
 import { SentryTraceData } from '@js/utils/sentry';
@@ -24,7 +19,7 @@ const {
   worker: ynabImportWorker,
   enqueue,
   getImportProgress,
-} = createImportJobQueue<YnabImportJobData, YnabImportSummary, YnabImportProgress>({
+} = createImportJobQueue<YnabImportJobData, typeof SSE_EVENT_TYPES.YNAB_IMPORT_PROGRESS>({
   baseName: 'ynab-import',
   sseEventType: SSE_EVENT_TYPES.YNAB_IMPORT_PROGRESS,
   logLabel: 'YNAB Import',

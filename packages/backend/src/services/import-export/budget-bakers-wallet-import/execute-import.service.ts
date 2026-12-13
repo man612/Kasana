@@ -16,6 +16,7 @@ import { ValidationError } from '@js/errors';
 import { logger } from '@js/utils/logger';
 import * as Accounts from '@models/accounts.model';
 import { addUserCurrencies } from '@services/currencies/add-user-currency';
+import { applyImportedRowPayeeDefaultTags } from '@services/import-export/core/apply-imported-row-payee-default-tags';
 import { type OpenImportBatch, withImportBatchRecord } from '@services/import-export/core/import-batch-record';
 import { partitionReconcileAccounts } from '@services/import-export/core/partition-reconcile-accounts';
 import { ImportJobError } from '@services/import-export/core/queue/import-job-error';
@@ -26,7 +27,7 @@ import { createPayeesIfNeeded } from '@services/import-export/core/resolve/creat
 import { createNamedTagsIfNeeded } from '@services/import-export/core/resolve/create-tags-if-needed';
 import { excludeSkippedAccounts } from '@services/import-export/core/resolve/exclude-skipped-accounts';
 import { signedRowContribution } from '@services/import-export/core/signed-row-contribution';
-import { applyPayeeDefaultTags } from '@services/payees/apply-default-tags';
+import { writeAndTallyImportTransfer } from '@services/import-export/core/write-and-tally-import-transfer';
 import { createTransaction } from '@services/transactions';
 import { selectAccountsWithPlannedRows } from '@services/transactions/planned-matching';
 import { v4 as uuidv4 } from 'uuid';
@@ -388,30 +389,16 @@ async function executeBudgetBakersWalletImportImpl({
           summary.transactionsImported += 1;
         }
 
-        // Union step: explicit `tagIds` made createTransaction skip the payee's
-        // default tags, so re-apply them here on top of the imported set.
-        // `applyPayeeDefaultTags` is add-only and dedupes, so both sets coexist.
-        // The transaction is already committed, so a failure here loses only the
-        // default tags and is reported as its own error — reporting it as a
-        // failed row would invite a re-import that duplicates the transaction.
+        // Imported tags win the create-time write; add payee defaults after commit.
         if (transaction && hasImportedTags && transaction.payeeId) {
-          try {
-            await applyPayeeDefaultTags({
-              accountOwnerUserId: userId,
-              transactionId: transaction.id,
-              payeeId: transaction.payeeId,
-            });
-          } catch (err) {
-            logger.error({
-              message: `[Budget Bakers Wallet import] Failed to apply default payee tags (row ${tx.rowIndex}, account "${tx.accountName}")`,
-              error: err as Error,
-            });
-            summary.errors.push({
-              rowIndex: tx.rowIndex,
-              code: 'payee-default-tags-failed',
-              error: 'Transaction was imported, but the payee default tags could not be applied',
-            });
-          }
+          const warning = await applyImportedRowPayeeDefaultTags({
+            userId,
+            transactionId: transaction.id,
+            payeeId: transaction.payeeId,
+            rowIndex: tx.rowIndex,
+            failureLogMessage: `[Budget Bakers Wallet import] Failed to apply default payee tags (row ${tx.rowIndex}, account "${tx.accountName}")`,
+          });
+          if (warning) summary.errors.push(warning);
         }
       }
     } catch (err) {
@@ -430,65 +417,15 @@ async function executeBudgetBakersWalletImportImpl({
     await tick();
   }
 
-  // Phase 6: transfers. A Wallet export records the exact amount on each side of
-  // a transfer, so a cross-currency transfer carries a distinct source amount and
-  // destination amount (e.g. 100 USD leaving, 92 EUR arriving). Both values are
-  // passed straight through: `createTransaction` with `common_transfer` writes
-  // the source (expense) and destination (income) legs and links them via
-  // `transferId`.
+  // Phase 6: normalized pairs. Each source provides both account-currency amounts.
   for (const xfer of transfersToWrite) {
     try {
-      const sourceAccountId = accountIdByName.get(xfer.sourceAccountName);
-      const destinationAccountId = accountIdByName.get(xfer.destinationAccountName);
-      if (!sourceAccountId || !destinationAccountId) {
-        throw new ValidationError({
-          message: `Transfer references unknown account ("${xfer.sourceAccountName}" or "${xfer.destinationAccountName}").`,
-        });
-      }
-
-      const [, destinationLeg] = await createTransaction({
+      await writeAndTallyImportTransfer({
         userId,
-        accountId: sourceAccountId,
-        amount: Money.fromDecimal(xfer.sourceAmount),
-        commissionRate: Money.zero(),
-        note: xfer.note,
-        time: new Date(xfer.date),
-        transactionType: TRANSACTION_TYPES.expense,
-        accountType: ACCOUNT_TYPES.system,
-        transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
-        destinationAccountId,
-        destinationAmount: Money.fromDecimal(xfer.destinationAmount),
-        externalData: { importDetails },
-      });
-
-      // `createTransaction` types the destination leg optional for non-transfer
-      // calls; a `common_transfer` always writes and returns both legs. A missing
-      // destination leg means the destination account's balance moved without a
-      // matching tally entry — surface it instead of silently desyncing.
-      if (!destinationLeg) {
-        throw new ValidationError({
-          message: `Transfer destination leg missing for "${xfer.sourceAccountName}" → "${xfer.destinationAccountName}"; account balances may be incorrect.`,
-        });
-      }
-
-      // Each transfer leg lands on its own account, so each is recorded against
-      // that account's own boundary: source loses `sourceAmount` (expense),
-      // destination gains `destinationAmount` (income).
-      reconciler.recordRow({
-        accountId: sourceAccountId,
-        rowIso: xfer.date,
-        ...signedRowContribution({
-          isIncome: false,
-          amount: Money.fromDecimal(xfer.sourceAmount),
-        }),
-      });
-      reconciler.recordRow({
-        accountId: destinationAccountId,
-        rowIso: xfer.date,
-        ...signedRowContribution({
-          isIncome: true,
-          amount: Money.fromDecimal(xfer.destinationAmount),
-        }),
+        transfer: xfer,
+        accountIdByName,
+        importDetails,
+        reconciler,
       });
 
       summary.transfersImported += 1;
