@@ -278,6 +278,58 @@ describe('automation editor', () => {
     });
   });
 
+  it('shares one canonical interpretation between a clean hydrated rule and the next persisted edit', async () => {
+    const condition = { field: 'note', operator: 'contains_any', value: ['  payroll  '] } as const;
+    const saved: TransactionAutomationModel = {
+      ...RULE,
+      conditions: { match: 'any', items: [{ ...condition, value: [...condition.value] }] },
+    };
+    const sourceBefore = JSON.stringify(saved);
+    loadMock.mockResolvedValue([saved]);
+    const { wrapper, router } = await mountEditor({ path: `/transactions/automations/${saved.id}` });
+
+    try {
+      const save = () => wrapper.get<HTMLButtonElement>('button[type="submit"]');
+      const history = () => wrapper.get<HTMLButtonElement>('button[aria-label="automations.applyToHistory.trigger"]');
+
+      expect(save().element.disabled).toBe(true);
+      expect(history().element.disabled).toBe(false);
+      await nameInput({ wrapper }).setValue('  Salary  ');
+      wrapper.getComponent(ConditionsBuilder).vm.$emit('update:modelValue', {
+        match: 'all',
+        items: [{ ...condition, value: ['payroll'] }],
+      });
+      await flushPromises();
+      expect(save().element.disabled).toBe(true);
+      expect(history().element.disabled).toBe(false);
+      await wrapper.get('form').trigger('submit');
+      expect(updateMock).not.toHaveBeenCalled();
+
+      await nameInput({ wrapper }).setValue('  Updated salary  ');
+      expect(save().element.disabled).toBe(false);
+      expect(history().element.disabled).toBe(true);
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(updateMock).toHaveBeenCalledTimes(1);
+      expect(updateMock.mock.calls[0]?.[0]).toEqual({
+        id: saved.id,
+        payload: {
+          name: 'Updated salary',
+          isEnabled: saved.isEnabled,
+          conditions: { match: 'all', items: [{ ...condition, value: ['payroll'] }] },
+          actions: saved.actions,
+        },
+      });
+      expect(router.currentRoute.value.name).toBe(ROUTES_NAMES.automations);
+      expect(JSON.stringify(saved)).toBe(sourceBefore);
+      expect(createMock).not.toHaveBeenCalled();
+      expect(previewMock).not.toHaveBeenCalled();
+      expect(applyMock).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it('create: an invalid form shows errors and never calls the API', async () => {
     const { wrapper } = await mountEditor({ path: '/transactions/automations/new' });
 

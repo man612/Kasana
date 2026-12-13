@@ -20,14 +20,9 @@ import { extractApiErrorMessage } from '@/js/errors';
 import { captureException } from '@/lib/sentry';
 import { ROUTES_NAMES } from '@/routes';
 import { useTagsStore } from '@/stores/tags';
-import {
-  type AutomationAction,
-  type AutomationConditions,
-  type AutomationRefType,
-  type RecordId,
-} from '@bt/shared/types';
+import { type AutomationRefType, type RecordId } from '@bt/shared/types';
 import { ListFilterIcon, ListChecksIcon } from '@lucide/vue';
-import { computed, reactive, ref, useId, watch } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { type RouteLocationNormalized, onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 
@@ -41,12 +36,11 @@ import {
   actionError,
   conditionError,
   nameError,
-  trimKeywords,
 } from './components/automation-validation';
-import { ACTION_DEFAULTS, type AutomationActionDraft, CONDITION_REGISTRY } from './components/condition-registry';
 import ConditionsBuilder from './components/conditions-builder.vue';
 import EditorRuleInspection from './components/editor-rule-inspection.vue';
 import RailSection from './components/rail-section.vue';
+import { finalizeAutomationActions, useAutomationEditorDraft } from './use-automation-editor-draft';
 
 const SKELETON_ROW_COUNT = 4;
 
@@ -75,47 +69,11 @@ const ruleId = computed(() => props.id);
 const isCreate = computed(() => !ruleId.value);
 const { automation, isFetched, isError } = useTransactionAutomation({ id: ruleId });
 
-const form = reactive({
-  name: '',
-  isEnabled: true,
-  conditions: { match: 'all', items: [CONDITION_REGISTRY.note.defaultValue()] } as AutomationConditions,
-  actions: [ACTION_DEFAULTS.set_category()] as AutomationActionDraft[],
+const { form, normalizedConditions, isDirty, buildSavePayload, markClean } = useAutomationEditorDraft({
+  isCreate,
+  isFetched,
+  automation,
 });
-
-const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
-
-const normalizedConditions = computed<AutomationConditions>(() => ({
-  match: form.conditions.items.length === 1 ? 'all' : form.conditions.match,
-  items: form.conditions.items.map((item) =>
-    item.field === 'note' || item.field === 'merchant' ? { ...item, value: trimKeywords({ value: item.value }) } : item,
-  ),
-}));
-const serializeDraft = () =>
-  JSON.stringify({
-    ...form,
-    name: form.name.trim(),
-    conditions: normalizedConditions.value,
-  });
-const snapshot = ref('');
-const isLoaded = ref(false);
-
-watch(
-  [isFetched, automation],
-  () => {
-    if (isLoaded.value) return;
-    const rule = automation.value;
-    if (!isCreate.value) {
-      if (!rule) return;
-      form.name = rule.name;
-      form.isEnabled = rule.isEnabled;
-      form.conditions = clone(rule.conditions);
-      form.actions = clone(rule.actions);
-    }
-    snapshot.value = serializeDraft();
-    isLoaded.value = true;
-  },
-  { immediate: true },
-);
 
 const { refVisual, isReady: isRefsReady } = provideAutomationRefs();
 
@@ -145,13 +103,6 @@ const matchTabs = computed(() => [
   { value: 'any', label: t('automations.editor.matchAny') },
 ]);
 
-const finalizeActions = ({ actions }: { actions: AutomationActionDraft[] }): AutomationAction[] =>
-  actions.map((action): AutomationAction => {
-    if (action.type === 'set_category') return { ...action, categoryId: action.categoryId! };
-    if (action.type === 'set_payee') return { ...action, payeeId: action.payeeId! };
-    return action;
-  });
-
 /** Live plain-words recap of the rule, built only from the parts that are already valid. */
 const sentenceChips = computed(() =>
   buildAutomationChips({
@@ -162,7 +113,7 @@ const sentenceChips = computed(() =>
           (_, index) => !conditionError({ items: form.conditions.items, index, hasMissingRef }),
         ),
       },
-      actions: finalizeActions({
+      actions: finalizeAutomationActions({
         actions: form.actions.filter((action) => !actionError({ action, hasMissingRef })),
       }),
     },
@@ -201,16 +152,11 @@ const handleSave = () => {
   showErrors.value = true;
   if (!isValid.value || isSaving.value || (!isCreate.value && !isDirty.value)) return;
 
-  const payload = {
-    name: form.name.trim(),
-    isEnabled: form.isEnabled,
-    conditions: normalizedConditions.value,
-    actions: finalizeActions({ actions: form.actions }),
-  };
+  const payload = buildSavePayload();
 
   const handlers = {
     onSuccess: () => {
-      snapshot.value = serializeDraft();
+      markClean();
       addSuccessNotification(t('automations.editor.saveSuccess'));
       goToList();
     },
@@ -222,7 +168,6 @@ const handleSave = () => {
   else updateMutation.mutate({ id: ruleId.value!, payload }, handlers);
 };
 
-const isDirty = computed(() => isLoaded.value && serializeDraft() !== snapshot.value);
 const pendingPath = ref<string | null>(null);
 const isLeaveDialogOpen = ref(false);
 
@@ -245,7 +190,7 @@ const openApply = () => {
 const confirmLeave = () => {
   const path = pendingPath.value;
   pendingPath.value = null;
-  snapshot.value = serializeDraft();
+  markClean();
   if (path) router.push(path);
 };
 </script>
