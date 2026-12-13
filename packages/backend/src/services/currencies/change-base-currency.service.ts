@@ -16,7 +16,6 @@ import { CacheClient } from '@js/utils/cache';
 import { logger } from '@js/utils/logger';
 import { captureException } from '@js/utils/sentry';
 import Accounts from '@models/accounts.model';
-import Balances from '@models/balances.model';
 import BudgetPlans from '@models/budget-plans.model';
 import Holdings from '@models/investments/holdings.model';
 import InvestmentTransaction from '@models/investments/investment-transaction.model';
@@ -29,11 +28,12 @@ import { findTransactions } from '@models/transactions-query';
 import Transactions from '@models/transactions.model';
 import UserSettings from '@models/user-settings.model';
 import { getBaseCurrency, updateCurrencies } from '@models/users-currencies.model';
-import { isRevaluedAccount, revalueBalanceHistory } from '@services/balances/revalue-balance-history.service';
 import { calculateRefAmountFromParams } from '@services/calculate-ref-amount.service';
-import { buildDailyPairRateResolver, toDayKey } from '@services/exchange-rates/build-daily-pair-rate-resolver';
 import * as userExchangeRateService from '@services/user-exchange-rate';
 import { Op, QueryTypes, Transaction as SequelizeTransaction } from 'sequelize';
+
+import { calculateBaseCurrencyChangeRefAmount } from './calculate-base-currency-change-ref-amount';
+import { stageBaseCurrencyBalanceHistory } from './stage-base-currency-balance-history';
 
 /**
  * What is covered:
@@ -241,7 +241,7 @@ export async function changeBaseCurrencyImpl({
     });
 
     await onProgress?.({ step: 'balances' });
-    const { totalBalancesRecalculated: balancesRebuilt, revaluedAccountIds } = await rebuildBalances({
+    const balanceHistory = await stageBaseCurrencyBalanceHistory({
       userId,
       oldCurrencyCode: oldBaseCurrency.currencyCode,
       newCurrencyCode,
@@ -317,40 +317,20 @@ export async function changeBaseCurrencyImpl({
       transactionsUpdated,
       accountsUpdated,
       loanDetailsUpdated,
-      balancesRebuilt,
+      balancesRebuilt: balanceHistory.totalBalancesRecalculated,
       investmentTransactionsUpdated,
       portfolioTransfersUpdated,
       holdingsUpdated,
       portfolioBalancesUpdated,
-      revaluedAccountIds,
+      rebuildDeferredHistories: balanceHistory.rebuildDeferredHistories,
     };
   });
 
-  const { revaluedAccountIds, ...counts } = result;
-  await revalueForeignAccountHistories({ accountIds: revaluedAccountIds });
+  const { rebuildDeferredHistories, ...counts } = result;
+  await rebuildDeferredHistories();
 
   return counts;
 }
-
-const localCalculateRefAmount = async ({
-  amount,
-  useFloorAbs,
-  ...exchangeRateParams
-}: {
-  userId: number;
-  date: string | Date;
-  baseCode: string;
-  quoteCode: string;
-  amount: Money;
-  useFloorAbs?: boolean;
-}) => {
-  const { rate } = await userExchangeRateService.getExchangeRate({
-    ...exchangeRateParams,
-    date: new Date(exchangeRateParams.date),
-  });
-
-  return calculateRefAmountFromParams({ amount, rate, useFloorAbs });
-};
 
 /**
  * Recalculates all ref-amounts using historical exchange rates based on transaction dates.
@@ -379,7 +359,7 @@ async function rebuildTransactions(params: {
 
   for (const tx of transactions) {
     // Calculate new refAmount using the transaction's original date
-    const newRefAmount = await localCalculateRefAmount({
+    const newRefAmount = await calculateBaseCurrencyChangeRefAmount({
       amount: tx.amount,
       userId,
       baseCode: tx.currencyCode,
@@ -390,7 +370,7 @@ async function rebuildTransactions(params: {
     // Calculate new refCommissionRate if commission exists
     let newRefCommissionRate: Money = Money.zero();
     if (!tx.commissionRate.isZero()) {
-      newRefCommissionRate = await localCalculateRefAmount({
+      newRefCommissionRate = await calculateBaseCurrencyChangeRefAmount({
         amount: tx.commissionRate,
         userId,
         baseCode: tx.currencyCode,
@@ -458,7 +438,7 @@ async function recalculateAccounts(params: {
       account.accountCategory !== ACCOUNT_CATEGORIES.vehicle;
     const initialBalanceDate = isBoundaryStamped ? (boundaryByAccountId.get(account.id) ?? today) : today;
 
-    const newRefInitialBalance = await localCalculateRefAmount({
+    const newRefInitialBalance = await calculateBaseCurrencyChangeRefAmount({
       amount: account.initialBalance,
       userId,
       baseCode: account.currencyCode,
@@ -467,7 +447,7 @@ async function recalculateAccounts(params: {
     });
 
     // Recalculate credit limit (use today's rate)
-    const newRefCreditLimit = await localCalculateRefAmount({
+    const newRefCreditLimit = await calculateBaseCurrencyChangeRefAmount({
       amount: account.creditLimit,
       userId,
       baseCode: account.currencyCode,
@@ -478,7 +458,7 @@ async function recalculateAccounts(params: {
     // `refCurrentBalance` is a spot measure for every account type: the native
     // balance at today's rate in the new base currency. Reconstructing it from
     // recalculated tx refAmounts would re-derive a blend of historical rates.
-    const newRefCurrentBalance = await localCalculateRefAmount({
+    const newRefCurrentBalance = await calculateBaseCurrencyChangeRefAmount({
       amount: account.currentBalance,
       userId,
       baseCode: account.currencyCode,
@@ -524,7 +504,7 @@ async function recalculateLoanDetails(params: {
   for (const loan of loans) {
     const currencyCode = loan.account.currencyCode;
 
-    loan.refOriginalPrincipal = await localCalculateRefAmount({
+    loan.refOriginalPrincipal = await calculateBaseCurrencyChangeRefAmount({
       amount: loan.originalPrincipal,
       userId,
       baseCode: currencyCode,
@@ -533,7 +513,7 @@ async function recalculateLoanDetails(params: {
     });
 
     if (loan.minPayment !== null) {
-      loan.refMinPayment = await localCalculateRefAmount({
+      loan.refMinPayment = await calculateBaseCurrencyChangeRefAmount({
         amount: loan.minPayment,
         userId,
         baseCode: currencyCode,
@@ -543,7 +523,7 @@ async function recalculateLoanDetails(params: {
     }
 
     if (loan.plannedPayment !== null) {
-      loan.refPlannedPayment = await localCalculateRefAmount({
+      loan.refPlannedPayment = await calculateBaseCurrencyChangeRefAmount({
         amount: loan.plannedPayment,
         userId,
         baseCode: currencyCode,
@@ -556,134 +536,6 @@ async function recalculateLoanDetails(params: {
   }
 
   return loans.length;
-}
-
-const ROWS_PER_UPDATE = 500;
-
-async function writeBalanceAmounts({
-  rows,
-  transaction,
-}: {
-  rows: { id: string; amountCents: number }[];
-  transaction: SequelizeTransaction;
-}): Promise<void> {
-  for (let offset = 0; offset < rows.length; offset += ROWS_PER_UPDATE) {
-    const chunk = rows.slice(offset, offset + ROWS_PER_UPDATE);
-    const replacements: Record<string, unknown> = {};
-    const values = chunk.map((row, index) => {
-      replacements[`id${index}`] = row.id;
-      replacements[`amount${index}`] = row.amountCents;
-      return `(:id${index}::uuid, :amount${index}::bigint)`;
-    });
-
-    await Transactions.sequelize!.query(
-      `UPDATE "Balances" AS b
-          SET "amount" = v.amount, "updatedAt" = NOW()
-         FROM (VALUES ${values.join(', ')}) AS v(id, amount)
-        WHERE b."id" = v.id`,
-      { replacements, transaction },
-    );
-  }
-}
-
-/**
- * Re-values every stored `Balances` row into the new base currency.
- *
- * A row is always denominated in the owner's base currency, so an account whose
- * currency will EQUAL the new base converts row by row at each row's own date.
- *
- * An account whose currency DIFFERS from the new base is returned to the caller
- * instead, to be rebuilt with `revalueBalanceHistory` once this transaction commits.
- * Converting its rows one by one would re-derive a blend of historical rates.
- */
-async function rebuildBalances(params: {
-  userId: number;
-  oldCurrencyCode: string;
-  newCurrencyCode: string;
-  transaction: SequelizeTransaction;
-}): Promise<{ totalBalancesRecalculated: number; revaluedAccountIds: string[] }> {
-  const { userId, oldCurrencyCode, newCurrencyCode, transaction } = params;
-
-  const accounts = await Accounts.findAll({
-    where: { userId },
-    transaction,
-  });
-
-  logger.info(`Recalculating balances for ${accounts.length} accounts for user ${userId}`);
-
-  const convertedAccounts: Accounts[] = [];
-  const revaluedAccountIds: string[] = [];
-  let totalBalancesRecalculated = 0;
-
-  for (const account of accounts) {
-    if (isRevaluedAccount({ account, baseCurrencyCode: newCurrencyCode })) {
-      revaluedAccountIds.push(account.id);
-      continue;
-    }
-
-    convertedAccounts.push(account);
-  }
-
-  if (!convertedAccounts.length) return { totalBalancesRecalculated, revaluedAccountIds };
-
-  const balances: Balances[] = [];
-  for (const account of convertedAccounts) {
-    balances.push(...(await Balances.findAll({ where: { accountId: account.id }, transaction })));
-  }
-
-  const times = balances.map((balance) => +new Date(balance.date));
-  if (!times.length) return { totalBalancesRecalculated, revaluedAccountIds };
-
-  // A user's manual rate can't apply to this pair: it only fires when the quote is the
-  // user's CURRENT base, and the flip to `newCurrencyCode` happens after this sweep.
-  const resolveRate = await buildDailyPairRateResolver({
-    baseCode: oldCurrencyCode,
-    quoteCode: newCurrencyCode,
-    from: new Date(Math.min(...times)),
-    to: new Date(Math.max(...times)),
-    transaction,
-  });
-
-  const updates: { id: string; amountCents: number }[] = [];
-
-  for (const balance of balances) {
-    const rate = resolveRate?.(toDayKey(balance.date)) ?? null;
-    const newAmount =
-      rate === null
-        ? await localCalculateRefAmount({
-            amount: balance.amount,
-            userId,
-            baseCode: oldCurrencyCode,
-            quoteCode: newCurrencyCode,
-            date: balance.date,
-          })
-        : calculateRefAmountFromParams({ amount: balance.amount, rate });
-
-    updates.push({ id: balance.id, amountCents: newAmount.toCents() });
-    totalBalancesRecalculated++;
-  }
-
-  await writeBalanceAmounts({ rows: updates, transaction });
-
-  return { totalBalancesRecalculated, revaluedAccountIds };
-}
-
-/** One account failing must not abandon the rest: the nightly sweep rebuilds whatever
- *  is left stale. */
-async function revalueForeignAccountHistories({ accountIds }: { accountIds: string[] }): Promise<void> {
-  for (const accountId of accountIds) {
-    try {
-      await revalueBalanceHistory({ accountId });
-    } catch (error) {
-      logger.error(
-        {
-          message: `Balance history rebuild failed after base currency change for account ${accountId}`,
-          error: error as Error,
-        },
-        { code: 'BASE_CURRENCY_CHANGE_REVALUE_FAILED', accountId },
-      );
-    }
-  }
 }
 
 /**
@@ -712,7 +564,7 @@ async function recalculateInvestmentTransactions(params: {
 
   for (const tx of investmentTxs) {
     // Calculate new refAmount
-    const newRefAmount = await localCalculateRefAmount({
+    const newRefAmount = await calculateBaseCurrencyChangeRefAmount({
       amount: tx.amount,
       userId,
       baseCode: tx.currencyCode,
@@ -722,7 +574,7 @@ async function recalculateInvestmentTransactions(params: {
     });
 
     // Calculate new refFees
-    const newRefFees = await localCalculateRefAmount({
+    const newRefFees = await calculateBaseCurrencyChangeRefAmount({
       amount: tx.fees,
       userId,
       baseCode: tx.currencyCode,
@@ -732,7 +584,7 @@ async function recalculateInvestmentTransactions(params: {
     });
 
     // Calculate new refPrice
-    const newRefPrice = await localCalculateRefAmount({
+    const newRefPrice = await calculateBaseCurrencyChangeRefAmount({
       amount: tx.price,
       userId,
       baseCode: tx.currencyCode,
@@ -768,7 +620,7 @@ async function recalculatePortfolioTransfers(params: {
   logger.info(`Recalculating ${transfers.length} portfolio transfers for user ${userId}`);
 
   for (const transfer of transfers) {
-    const newRefAmount = await localCalculateRefAmount({
+    const newRefAmount = await calculateBaseCurrencyChangeRefAmount({
       amount: Money.fromDecimal(transfer.amount),
       userId,
       baseCode: transfer.currencyCode,
@@ -810,7 +662,7 @@ async function recalculateHoldings(params: {
 
   for (const holding of holdings) {
     // Calculate new refCostBasis (use today's rate - historical cost basis date unknown)
-    const newRefCostBasis = await localCalculateRefAmount({
+    const newRefCostBasis = await calculateBaseCurrencyChangeRefAmount({
       amount: holding.costBasis,
       userId,
       baseCode: holding.currencyCode,
@@ -852,7 +704,7 @@ async function recalculatePortfolioBalances(params: {
 
   for (const balance of portfolioBalances) {
     // Calculate new refAvailableCash
-    const newRefAvailableCash = await localCalculateRefAmount({
+    const newRefAvailableCash = await calculateBaseCurrencyChangeRefAmount({
       amount: balance.availableCash,
       userId,
       baseCode: balance.currencyCode,
@@ -861,7 +713,7 @@ async function recalculatePortfolioBalances(params: {
     });
 
     // Calculate new refTotalCash
-    const newRefTotalCash = await localCalculateRefAmount({
+    const newRefTotalCash = await calculateBaseCurrencyChangeRefAmount({
       amount: balance.totalCash,
       userId,
       baseCode: balance.currencyCode,

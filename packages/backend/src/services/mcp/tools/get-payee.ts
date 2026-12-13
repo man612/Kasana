@@ -1,4 +1,4 @@
-import { centsToApiDecimal } from '@common/types/money';
+import { serializePayeeStats } from '@root/serializers/payee-stats.serializer';
 import { getPayee } from '@services/payees';
 import { z } from 'zod';
 
@@ -25,16 +25,7 @@ export const getPayeeTool = defineTool({
           rawName: a.rawName,
           normalizedName: a.normalizedName,
         })) ?? [],
-      stats: stats
-        ? {
-            payeeId: stats.payeeId,
-            transactionCount: stats.transactionCount,
-            netFlowRef: centsToApiDecimal(stats.netFlowRefCents),
-            firstSeenAt: stats.firstSeenAt,
-            lastSeenAt: stats.lastSeenAt,
-            topCategoryId: stats.topCategoryId,
-          }
-        : null,
+      stats: stats ? serializePayeeStats(stats) : null,
     };
   },
 });
