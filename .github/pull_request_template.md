@@ -8,6 +8,14 @@
 - **Known limitations or trade-offs:**
 - **Impact on existing data or deployments:**
 
+## Architecture review (if applicable)
+
+<!-- Keep this section for added/moved responsibilities, changed dependency/data boundaries, or material production growth. Remove it otherwise. See the architecture review guide in docs/ENGINEERING.md. -->
+
+- **Placement:** Real caller path, owner, and why this work extends it or needs a separate module.
+- **Growth and boundaries:** Production modules, interfaces or dependencies added or grown relative to the PR base.
+- **Preserved contracts:** Relevant money, security, data or lifecycle rules, and the focused checks that cover them.
+
 ## Verification
 
 - [ ] Relevant lint/typecheck checks ran, or blockers are documented.

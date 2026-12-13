@@ -13,6 +13,12 @@
 - Verify with `git diff --check`, `node scripts/check-public-identity.mjs`, `node scripts/check-compose-boundaries.mjs`, `node scripts/check-doc-links.mjs`, targeted `npx oxfmt --check <files>`, `npm run lint`, and `npm run typecheck`. Local PowerShell checks: `pwsh -NoProfile -File scripts/tests/local-container-engine.tests.ps1`.
 - Use package npm scripts for tests; report executed results separately from skips. Read-only Compose validation uses all three source/private files with a synthetic env. Never print resolved secret-bearing Compose configuration.
 
+## Architecture changes
+
+- Before adding or moving a responsibility, follow an actual entry point to its callers, existing owner, dependencies and tests. Identify who owns state, writes and lifecycle; preserve the caller contract.
+- Extend a cohesive owner when the rule changes with it. Extract an independent responsibility only when a small interface hides its details and makes a representative change easier to place. Do not duplicate an owner, add pass-through layers, or split to meet a line count.
+- Follow the [module placement and review guide](docs/ENGINEERING.md#module-placement). For relevant PRs, show placement, growth against the intended base, boundaries, preserved contracts and focused checks at the changed entry point.
+
 ## Continuous execution
 
 - Complete the assigned outcome, not merely its first patch. Continue through implementation, relevant tests, failure recovery, and remaining in-scope requirements.

@@ -7,13 +7,17 @@ Read the [engineering conventions](docs/ENGINEERING.md) for architecture, financ
 ## Before submitting changes
 
 1. Check [issues](https://github.com/man612/Kasana/issues) and [pull requests](https://github.com/man612/Kasana/pulls) first.
-2. Base new work on the intended development branch. The historical repository default `main` may lag behind active feature work; do **not** mix unrelated cleanup with financial logic changes.
+2. Confirm the intended PR base before editing. Keep unrelated cleanup separate from financial logic changes.
 3. Keep changes scoped; add or update tests for behaviors you change. Do not delete unit tests, E2E tests, fixtures, migrations, or operational scripts just because their filenames are old.
 4. For money flows, check IDR formatting, negative balances, rounding, multi-account transfers, empty data, errors, accessibility, and narrow viewports.
 5. Use synthetic records only. Never commit secrets, `.env`, transaction exports, backups, or actual account information.
 6. In the PR, report **which checks actually ran**, which failed or were skipped, remaining risks, and any required migration. Unexecuted checks are not passing checks.
 
 Repository documentation is written in **English**; the product interface defaults to **Bahasa Indonesia**. Keep translations and fallback locales consistent.
+
+## Architecture in pull requests
+
+Read [module placement](docs/ENGINEERING.md#module-placement) before adding, growing, or splitting a module. For meaningful changes to ownership or boundaries, use the [architecture review note](docs/ENGINEERING.md#architecture-review): show the actual caller and owner, what grows compared with the PR base, which contracts stay fixed, and the focused evidence. Keep the note short and omit it when it does not apply.
 
 ## Clean checkout
 
