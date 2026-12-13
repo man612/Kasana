@@ -423,3 +423,62 @@ describe('payee identity summary and alias projection preserve route authority',
     for (const mutate of mutations.filter((m) => m !== mocks.createAlias)) expect(mutate).not.toHaveBeenCalled();
   });
 });
+
+it('uses one in-flight alias submission across Enter and Save, without changing inner whitespace or alias case', async () => {
+  const { wrapper, button, aliasPending } = fixture();
+  let finish!: () => void;
+  mocks.createAlias.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+
+  await button('payees.detail.addAlias').trigger('click');
+  const input = wrapper.get<HTMLInputElement>('input[placeholder="payees.detail.addAliasPlaceholder"]');
+  await input.setValue('   ');
+  expect(button('common.actions.save').attributes('disabled')).toBeDefined();
+  await input.trigger('keydown.enter');
+  expect(mocks.createAlias).not.toHaveBeenCalled();
+
+  await input.setValue('  Synthetic  Alias É  ');
+  await input.trigger('keydown.enter');
+  expect(aliasPending.value).toBe(true);
+  expect(button('common.actions.save').attributes('disabled')).toBeDefined();
+  expect(button('common.actions.cancel').attributes('disabled')).toBeDefined();
+  await input.trigger('keydown.enter');
+  await button('common.actions.save').trigger('click');
+  expect(mocks.createAlias).toHaveBeenCalledExactlyOnceWith({ payeeId, rawName: 'Synthetic  Alias É' });
+  expect(wrapper.find('input[placeholder="payees.detail.addAliasPlaceholder"]').exists()).toBe(true);
+  expect(mocks.notifySuccess).not.toHaveBeenCalled();
+
+  finish();
+  await flushPromises();
+  expect(mocks.notifySuccess).toHaveBeenCalledExactlyOnceWith('payees.toasts.aliasAdded');
+  expect(wrapper.find('input[placeholder="payees.detail.addAliasPlaceholder"]').exists()).toBe(false);
+  expect(mocks.deleteAlias).not.toHaveBeenCalled();
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+
+it('keeps a stale canonical deletion rejection distinct from a generic alias-delete failure', async () => {
+  const { wrapper } = fixture();
+  const deleteAlternate = wrapper.findAll('li')[1]!.get('button');
+
+  mocks.deleteAlias.mockRejectedValueOnce(
+    new ApiErrorResponseError('validation error', { code: API_ERROR_CODES.validationError }),
+  );
+  await deleteAlternate.trigger('click');
+  await flushPromises();
+  expect(mocks.notifyError).toHaveBeenCalledExactlyOnceWith('payees.detail.cannotDeleteCanonicalAlias');
+  expect(wrapper.findAll('li').map((row) => row.text())).toEqual(['Synthetic canonical', 'Synthetic alternate']);
+
+  mocks.deleteAlias.mockRejectedValueOnce(new Error('Synthetic connection failure'));
+  await deleteAlternate.trigger('click');
+  await flushPromises();
+  expect(mocks.notifyError.mock.calls).toEqual([
+    ['payees.detail.cannotDeleteCanonicalAlias'],
+    ['payees.errors.generic'],
+  ]);
+  expect(mocks.deleteAlias.mock.calls).toEqual([
+    [{ payeeId, aliasId: alternate.id }],
+    [{ payeeId, aliasId: alternate.id }],
+  ]);
+  expect(mocks.notifySuccess).not.toHaveBeenCalled();
+  expect(mocks.delete).not.toHaveBeenCalled();
+  expect(mocks.push).not.toHaveBeenCalled();
+});
