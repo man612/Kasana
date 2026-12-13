@@ -6,10 +6,10 @@ import SubscriptionTransactions from '@models/subscription-transactions.model';
 import Subscriptions from '@models/subscriptions.model';
 import { Op } from 'sequelize';
 
-import { OPEN_STATUSES } from './ensure-next-period';
 import { markPeriodPaid } from './mark-period-paid';
 import { pickNearestOpenPeriod } from './period-match-window';
 import { isPeriodSettlementSuppressed } from './period-settlement-context';
+import { OPEN_PERIOD_STATUSES } from './period-status';
 
 /**
  * After a rule match links a real (non-planned) transaction to a subscription, marks the
@@ -32,7 +32,7 @@ export const settleNearestOpenPeriod = async ({
   const openPeriods = await SubscriptionPeriods.findAll({
     where: {
       subscriptionId: subscription.id,
-      status: { [Op.in]: OPEN_STATUSES },
+      status: { [Op.in]: OPEN_PERIOD_STATUSES },
     },
     order: [['dueDate', 'ASC']],
   });

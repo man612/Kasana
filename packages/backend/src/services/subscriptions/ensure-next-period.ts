@@ -1,14 +1,11 @@
-import { SUBSCRIPTION_PERIOD_STATUSES, SUBSCRIPTION_TYPES } from '@bt/shared/types';
+import { SUBSCRIPTION_TYPES } from '@bt/shared/types';
 import SubscriptionPeriods from '@models/subscription-periods.model';
 import Subscriptions from '@models/subscriptions.model';
 import { Op } from 'sequelize';
 
 import { calculateNextDueDate } from './calculate-next-due-date';
 import { finalizeInstallmentCompletion, isSubscriptionInstallmentCapReached } from './installments';
-import { resolveOpenPeriodStatus } from './resolve-period-status';
-
-/** Statuses that count as a live, un-consumed period (one is allowed at a time). */
-export const OPEN_STATUSES = [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue];
+import { CONSUMED_PERIOD_STATUSES, OPEN_PERIOD_STATUSES, resolveOpenPeriodStatus } from './period-status';
 
 /**
  * After a period is marked paid or skipped, ensures the next open period
@@ -25,7 +22,7 @@ export async function ensureNextPeriodExists({ subscription }: { subscription: S
   const openPeriod = await SubscriptionPeriods.findOne({
     where: {
       subscriptionId: subscription.id,
-      status: { [Op.in]: OPEN_STATUSES },
+      status: { [Op.in]: OPEN_PERIOD_STATUSES },
     },
   });
 
@@ -90,7 +87,7 @@ export async function reconcileInstallmentCompletion({ subscription }: { subscri
   const consumedCount = await SubscriptionPeriods.count({
     where: {
       subscriptionId: subscription.id,
-      status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped] },
+      status: { [Op.in]: CONSUMED_PERIOD_STATUSES },
     },
   });
 
@@ -98,7 +95,7 @@ export async function reconcileInstallmentCompletion({ subscription }: { subscri
     await SubscriptionPeriods.destroy({
       where: {
         subscriptionId: subscription.id,
-        status: { [Op.in]: OPEN_STATUSES },
+        status: { [Op.in]: OPEN_PERIOD_STATUSES },
       },
     });
     await finalizeInstallmentCompletion({ subscription });

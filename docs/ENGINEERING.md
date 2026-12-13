@@ -19,6 +19,8 @@ change required checks or treat removed scope as passing.
 - Preserve the Money abstraction and model decorators. Database cent integers and investment decimal strings are not API units. Return decimal amounts from APIs and use decimals in the frontend. Do not bypass model money getters with raw queries without an explicit, tested conversion.
 - Keep shared types grouped by domain in packages/shared. Use existing API envelopes and error types. Avoid duplicate services and speculative abstractions.
 
+For example, to trace the totals in the Records saved-view menu, start at the [Records page](../packages/frontend/src/pages/records/root.vue) and its [saved-view menu](../packages/frontend/src/pages/records/components/saved-views-menu.vue). The menu uses `loadTransactionsSummary` from the [frontend API](../packages/frontend/src/api/transactions.ts) and receives the [shared `TransactionsSummaryResponse`](../packages/shared/src/types/transactions/transactions.ts). The [backend route](../packages/backend/src/routes/transactions.route.ts) dispatches to the [controller](../packages/backend/src/controllers/transactions.controller/get-transactions-summary.ts), which passes the authenticated user and validated filters to the [matching-transactions service](../packages/backend/src/services/transactions/matching-transactions.ts).
+
 ## Frontend and localization
 
 - Use Vue script setup with TypeScript, shared components and the API layer. Use route constants and existing design tokens rather than copying UI patterns or hard-coding colors.

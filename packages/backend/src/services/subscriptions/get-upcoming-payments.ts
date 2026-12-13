@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_LINK_STATUS, SUBSCRIPTION_PERIOD_STATUSES, SUBSCRIPTION_TYPES } from '@bt/shared/types';
+import { SUBSCRIPTION_LINK_STATUS, SUBSCRIPTION_TYPES } from '@bt/shared/types';
 import { centsToApiDecimalOrNull } from '@common/types/money';
 import Categories from '@models/categories.model';
 import SubscriptionPeriods from '@models/subscription-periods.model';
@@ -8,6 +8,7 @@ import { serializeLogoFields } from '@root/serializers/logo-fields.serializer';
 import { Includeable, Op } from 'sequelize';
 
 import { calculateNextDueDate } from './calculate-next-due-date';
+import { OPEN_PERIOD_STATUSES } from './period-status';
 import { resolveNextExpectedDate } from './subscription-date.utils';
 
 /** What `nextPaymentDate` reads: linked real payments and the earliest open period. */
@@ -25,7 +26,7 @@ export const scheduleInclude: Includeable[] = [
   {
     model: SubscriptionPeriods,
     where: {
-      status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue] },
+      status: { [Op.in]: OPEN_PERIOD_STATUSES },
     },
     required: false,
     separate: true,

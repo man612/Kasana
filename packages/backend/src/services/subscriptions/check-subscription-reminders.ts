@@ -12,6 +12,7 @@ import Subscriptions from '@models/subscriptions.model';
 import * as notificationsService from '@services/notifications';
 import { Op } from 'sequelize';
 
+import { OPEN_PERIOD_STATUSES } from './period-status';
 import { queueSubscriptionReminderEmail } from './reminder-email-queue';
 
 interface CheckResult {
@@ -93,7 +94,7 @@ async function sendRemindBeforeNotifications({ today }: { today: string }): Prom
         model: SubscriptionPeriods,
         as: 'periods',
         where: {
-          status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue] },
+          status: { [Op.in]: OPEN_PERIOD_STATUSES },
         },
         required: false,
       },

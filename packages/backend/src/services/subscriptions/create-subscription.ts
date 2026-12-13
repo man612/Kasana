@@ -23,7 +23,7 @@ import {
   validateTagsOwnership,
 } from './helpers';
 import { assertInstallmentScheduleComplete } from './installments';
-import { resolveOpenPeriodStatus } from './resolve-period-status';
+import { resolveOpenPeriodStatus } from './period-status';
 
 interface CreateSubscriptionParams extends EntityLogoPayload {
   userId: number;

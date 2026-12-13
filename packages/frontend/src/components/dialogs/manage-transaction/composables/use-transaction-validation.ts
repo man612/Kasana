@@ -50,8 +50,8 @@ export function useTransactionValidation({
     () =>
       isTargetFieldVisible.value &&
       !isTargetAmountFieldDisabled.value &&
-      // When currencies match, the watcher above mirrors the missing side, so requiring
-      // both would surface a redundant error before the mirror has a chance to run.
+      // useTransactionTransferTransitions mirrors the missing side once both transfer accounts
+      // are known and their currencies match. Do not require a second independently entered amount.
       isCurrenciesDifferent.value,
   );
 

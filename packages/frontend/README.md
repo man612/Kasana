@@ -6,10 +6,9 @@ The frontend requires the backend and a database for authentication and real fin
 
 ## Development
 
-Start with the [root README](../../README.md) and [self-hosting guide](../../self-hosting/README.md). Once the backend and environment configuration are available, run from the repository root:
+Start with the [root README](../../README.md) and [self-hosting guide](../../self-hosting/README.md). Follow the [root workspace install](../../CONTRIBUTING.md#clean-checkout). Once the backend and environment configuration are available, run from the repository root:
 
 ```bash
-npm ci
 npm -w packages/frontend run dev
 npm -w packages/frontend run lint
 npm -w packages/frontend run typecheck

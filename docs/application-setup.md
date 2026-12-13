@@ -1,8 +1,6 @@
-# Developer Setup Guide — Upstream-Derived Reference
+# Developer setup
 
-**For Lajur.:** clone `https://github.com/man612/Kasana.git` and follow the [Lajur. setup notes](LOCAL-VPS-ID.md) to build the application from this repository's source. The remaining developer instructions originate from MoneyMatter and may still contain upstream-specific examples. Never use development credentials or a test database for production.
-
-This guide will walk you through setting up the inherited MoneyMatter codebase on your local machine.
+For development, use the setup below with a synthetic environment. For self-hosting rather than development, use the [Lajur. setup notes](LOCAL-VPS-ID.md). Never use development credentials or a test database for production.
 
 ## Table of Contents
 
@@ -19,19 +17,20 @@ This guide will walk you through setting up the inherited MoneyMatter codebase o
 
 ### Required Software
 
-- **Node.js**: v24.22.1
-- **npm**: Comes with Node.js
-- **Docker & Docker Compose**: For containerized development (essencial)
+- **Node.js and npm**: Use the repository version in [`.nvmrc`](../.nvmrc).
+- **Bash, curl, Python 3 and GNU tar**: Stage pinned workspace dependencies.
+- **Docker and Docker Compose v2**: For containerized development.
 
 ## Project Architecture
 
-MoneyMatter is a monorepo with the following structure:
+Lajur. is a monorepo with the following structure:
 
 ```
-moneymatter/
+Kasana/
 ├── packages/
 │   ├── backend/          # Node.js / Express.js / Sequelize / PostgreSQL / Redis backend
-│   └── frontend/         # Vue 3 + Vite frontend
+│   ├── frontend/         # Vue 3 + Vite frontend
+│   └── shared/           # Shared API contracts and utilities
 ├── docker/
 │   ├── dev/              # Development Docker configurations
 │   ├── test/             # Test environment configurations
@@ -56,11 +55,7 @@ cd Kasana
 
 ### 2. Install Dependencies
 
-```bash
-npm install
-```
-
-This will install all workspace dependencies for both frontend and backend packages.
+Follow the [clean checkout instructions](../CONTRIBUTING.md#clean-checkout) from the repository root. The six verified inputs must be staged before the workspace install or a development container build.
 
 ### 3. Generate SSL Certificates
 
@@ -74,20 +69,17 @@ This creates certificates in `docker/dev/certs/`.
 
 ### 4. Configure Environment Variables
 
-The project comes with a `.env.template` file. See #Environment Variables to get information about each key and how to fill/obtain it.
+If the repository root does not already contain `.env.development`, copy [`.env.template`](../.env.template) to that name. Edit it locally for a synthetic development stack. See [Environment variables](#environment-variables).
 
 ### 5. Start Docker Services
+
+On an engine already hosting a development stack, check [checkout isolation](#running-from-multiple-git-worktrees) before starting.
 
 ```bash
 npm run docker:dev
 ```
 
-This will:
-
-- Build and start all Docker containers (backend, frontend, PostgreSQL, Redis, currency-rates-api, pgAdmin)
-- Backend will be available at `https://localhost:8081`
-- Frontend will be available at `https://localhost:8100`
-- pgAdmin will be available at `http://localhost:8001`
+The wrapper starts the development services and prints the frontend and backend URLs for the selected checkout. pgAdmin uses its configured port (default 8001).
 
 ### 6. Run Database Migrations
 
@@ -99,9 +91,8 @@ npm run docker:dev:migrate
 
 ### 7. Access the Application
 
-- **Frontend**: https://localhost:8100
-- **Backend API**: https://localhost:8081
-- **pgAdmin**: http://localhost:8001
+- **Frontend and backend API**: use the URLs printed by the wrapper.
+- **pgAdmin**: use the configured port (default http://localhost:8001).
   - Email: `PGADMIN_DEFAULT_EMAIL` (env variable)
   - Password: `PGADMIN_DEFAULT_PASSWORD` (env variable)
 
@@ -109,10 +100,10 @@ npm run docker:dev:migrate
 
 ### Running From Multiple Git Worktrees
 
-`npm run docker:dev` goes through `scripts/docker-dev.sh`, which isolates each git worktree into its own Docker Compose project (separate containers, volumes/database, and host ports), so several worktrees can run dev stacks simultaneously.
+`npm run docker:dev` uses [the development wrapper](../scripts/docker-dev.sh). An ordinary clone uses the historical Compose project `dev`, so a second independent clone on the same engine can reuse the first clone’s containers and volumes. Changing ports alone does not change that namespace.
 
-- The **main checkout** keeps the default ports above and its existing volumes.
-- A **linked worktree** gets free ports auto-assigned on first run (in the 18000+ range) and written to `.env.development.local` (gitignored), together with the derived URLs (`VITE_APP_API_HTTP`, `ALLOWED_ORIGINS`, etc.). The exact URLs are printed on every run.
+- Use a **linked worktree** with a unique directory basename for another stack on the same engine. Choose a distinct lowercase ASCII name after normalization, and verify that the wrapper’s `bt-…` project does not collide before starting.
+- The wrapper assigns free ports on first run (in the 18000+ range) and saves them and the derived URLs in the gitignored `.env.development.local`. It prints the frontend and backend URLs on every run.
 - To pick ports yourself: `FRONTEND_PORT=9100 BACKEND_PORT=9081 npm run docker:dev` (also supported: `DB_PORT`, `REDIS_PORT`, `CURRENCY_RATES_PORT`, `PGADMIN_PORT`). Explicit values regenerate `.env.development.local`.
 - To re-roll auto-assigned ports, delete `.env.development.local` and run again.
 
@@ -154,6 +145,7 @@ Key environment variables in `.env.development`:
 - `FMP_API_KEY`: Financial Data API. Can be obtained at https://site.financialmodelingprep.com/
 - `API_LAYER_API_KEYS`: Currency exchange rates (comma-separated for multiple keys). Can be obtained at https://marketplace.apilayer.com/fixer-api. Better define several keys
 - `CURRENCY_RATES_API_URL`: Base URL for the self-hosted currency rates service (default `http://currency-rates-api:8080`). It supplies ECB + NBU rates for ~38 currencies, with `API_LAYER_API_KEYS` covering the exotic long tail.
+
 **Bank connections:**
 
 - Do not configure provider credentials or OAuth callbacks for Monobank, Enable Banking, SimpleFIN, Akahu, or Walutomat. The current backend rejects their provider registration; Lunch Flow is inactive.
@@ -185,11 +177,9 @@ Most of the time the only command you will need is: `npm run docker:dev`. It wil
 
 ### Development Commands
 
-Below is a quick walk-throught for all development-related commands.
-
 ```bash
 npm run lint # Run linting (both packages)
-npm run test # Run all tests
+npm run typecheck # Type-check both packages
 ```
 
 #### Backend-Specific Commands
@@ -206,11 +196,6 @@ npm run build
 # Run production server
 npm run prod
 
-# Run tests
-npm run test
-npm run test:unit
-npm run test:e2e
-
 # Database migrations
 npm run migrate:dev           # Apply migrations to the isolated development DB
 npm run migrate:generate      # Generate a migration for reviewed schema work
@@ -226,66 +211,24 @@ npm run dev
 
 # Build for production
 npm run build
-
-# Run tests
-npm run test
-npm run test:unit
 ```
 
 ## Testing
 
-Running tests requires creating `.env.test` file which should mostly looks the same as the `.env.development` with a few critical changes. Use following values for tests:
-
-```yml
-APPLICATION_DB_HOST=test-db
-APPLICATION_REDIS_HOST=test-redis
-
-# define how many Jest workers should be used for parallel tests execution
-# min: 1, max: <whatever>, but better about 70-80% of your CPU cores
-JEST_WORKERS_AMOUNT=6
-# define if you wanna see logger. logs in tests. Useful for debugging
-SHOW_LOGS_IN_TESTS=false
-
-# Better use `test` values to avoid calling external APIs with real credentials.
-# It might drain your usage limits.
-# It shouldn't happen tho
-POLYGON_API_KEY=test
-ALPHA_VANTAGE_API_KEY=test
-FMP_API_KEY=test
-API_LAYER_API_KEYS=test
-```
-
-### Running All Tests
+Run these focused examples from the repository root after the [workspace install](../CONTRIBUTING.md#clean-checkout). Replace the sample paths with suites that cover your change:
 
 ```bash
-npm run test
+npm -w packages/frontend run test:unit -- --run src/common/utils/category-tree.test.ts
+npm -w packages/backend run test:unit -- --runTestsByPath src/tests/utils/close-e2e-server.unit.ts
 ```
 
-### Backend Tests
+For backend integration, first follow the [isolated E2E setup](../packages/backend/src/tests/README.md). The example below uses a container-relative path:
 
 ```bash
-cd packages/backend
-
-# All tests
-npm run test
-
-# Unit tests only
-npm run test:unit
-
-# E2E tests only
-npm run test:e2e
+npm -w packages/backend run test:e2e -- --runTestsByPath packages/backend/src/controllers/accounts.controller.e2e.ts
 ```
 
-**Note**: E2E tests automatically set up test databases and run migrations. The number of test workers is configured via `JEST_WORKERS_AMOUNT` in `.env.development`.
-
-### Frontend Tests
-
-```bash
-cd packages/frontend
-
-# Run unit tests
-npm run test:unit
-```
+Check that the intended suites ran and that a nonzero number of relevant tests passed. The backend scripts use Jest’s `--passWithNoTests`; a zero-match run can exit successfully but is **not** a pass. Report skips, including fixture-dependent skips, separately. Use [the CI workflow](../.github/workflows/check-source-code.yml) to identify the broader required checks.
 
 ## Troubleshooting
 

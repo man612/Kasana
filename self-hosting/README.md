@@ -16,6 +16,8 @@ Use all three files together. The `pull_policy: never` guard for Lajur. frontend
 
 For bundled HTTPS via Traefik, append `-f docker-compose.traefik.yml` after these three files, and set both `LETSENCRYPT_EMAIL` and `SELFHOST_FRONTEND_DOMAIN`. Leave `MCP_BASE_URL` unset unless you intend to publish an MCP/OAuth endpoint; configuring just the application's login URL must not advertise an untested MCP service. The Traefik proxy uses the historical Docker network `moneymatter-private-net`; do not rename that network on an existing installation without a migration.
 
+For source builds from the current checkout, stage the [six pinned public npm inputs](../patches/runtime-dependencies/README.md) in the checkout before assembling the build context. Older pinned examples should use their own revision’s instructions.
+
 ## Linux / VPS quickstart
 
 Install Docker Engine with the Compose v2 plugin. The example checks out the **temporary integration-rehearsal branch**, not a released `main` version. Review its CI before use, then:

@@ -1,8 +1,10 @@
-import { SUBSCRIPTION_PERIOD_STATUSES, SUBSCRIPTION_TYPES } from '@bt/shared/types';
+import { SUBSCRIPTION_TYPES } from '@bt/shared/types';
 import { ValidationError } from '@js/errors';
 import SubscriptionPeriods from '@models/subscription-periods.model';
 import Subscriptions from '@models/subscriptions.model';
 import { Op } from 'sequelize';
+
+import { CONSUMED_PERIOD_STATUSES } from './period-status';
 
 /**
  * Guards the installment invariant: a finite plan must carry a payment count
@@ -50,7 +52,7 @@ export async function assertMaxOccurrencesNotBelowConsumed({
   const consumedCount = await SubscriptionPeriods.count({
     where: {
       subscriptionId,
-      status: { [Op.in]: [SUBSCRIPTION_PERIOD_STATUSES.paid, SUBSCRIPTION_PERIOD_STATUSES.skipped] },
+      status: { [Op.in]: CONSUMED_PERIOD_STATUSES },
     },
   });
 

@@ -15,14 +15,22 @@ Read the [engineering conventions](docs/ENGINEERING.md) for architecture, financ
 
 Repository documentation is written in **English**; the product interface defaults to **Bahasa Indonesia**. Keep translations and fallback locales consistent.
 
-## Useful commands
+## Clean checkout
 
-Use Node.js `24.22.1` (see `.nvmrc`/Volta), npm and Git. Local Windows source builds require PowerShell 7.2+, Podman and a Compose v2 provider (Docker is supported); see [runtime setup](docs/LOCAL-VPS-ID.md).
+Use the Node.js version in [`.nvmrc`](.nvmrc), npm and Git. Before a clean workspace install or a Docker build from this checkout, stage the six lockfile inputs using [the pinned public archive recipe](patches/runtime-dependencies/README.md).
 
-From the repository root:
+From the repository root, with Bash, curl, Python 3 and GNU tar:
 
 ```bash
+bash patches/runtime-dependencies/stage-ci.sh
 npm ci
+```
+
+Keep npm lifecycle scripts enabled. For a synthetic development stack, follow the [developer setup guide](docs/application-setup.md); for private source deployment, see the [self-hosting guide](self-hosting/README.md).
+
+## Verification
+
+```bash
 node scripts/check-public-identity.mjs
 node scripts/check-doc-links.mjs
 npm run lint
@@ -30,7 +38,7 @@ npm run typecheck
 npm run format:check
 ```
 
-Relevant test runners reside in `packages/backend` and `packages/frontend`; choose targeted tests before expanding the scope. A build alone does not prove accounting correctness. See the [self-hosting guide](self-hosting/README.md), [branding guide](docs/BRANDING.md), and [repository hygiene policy](docs/REPOSITORY-HYGIENE.md).
+Use the [focused test commands](docs/application-setup.md#testing) before expanding the scope. A build alone does not prove accounting correctness. See the [branding guide](docs/BRANDING.md) and [repository hygiene policy](docs/REPOSITORY-HYGIENE.md).
 
 ## Legal and conduct
 

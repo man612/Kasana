@@ -13,8 +13,9 @@ This directory contains the Docker configuration for local development with hot 
 
 ## Quick Start (Online Mode)
 
-1. Ensure you have `.env.development` file in the project root
-2. Build and start services:
+1. From the repository root, stage the [pinned public npm inputs](../../patches/runtime-dependencies/README.md) before any development Compose build.
+2. Prepare a synthetic root `.env.development` and confirm the [checkout isolation rules](../../docs/application-setup.md#running-from-multiple-git-worktrees).
+3. Build and start services:
    ```bash
    npm run docker:dev
    ```
@@ -27,7 +28,7 @@ If you need to work without internet connection (e.g., on a plane, train, or wit
 
 ### First Time Setup (While Online)
 
-Prepare everything for offline use:
+Stage the same six inputs while online, then prepare the images for offline use. Keep the staged files and existing image layers available in this checkout:
 
 ```bash
 npm run docker:dev:prepare-offline
@@ -56,7 +57,7 @@ This skips npm install/ci steps and uses the cached dependency layers from your 
 
 ## Rebuilding Dependencies
 
-If you need to update dependencies (requires internet):
+Restage the six inputs before rebuilding dependencies (requires internet for a fresh image build):
 
 ```bash
 npm run docker:dev:rebuild
@@ -97,12 +98,8 @@ npm run docker:dev:logs
 # Rebuild all images from scratch (clears cache)
 npm run docker:dev:rebuild
 
-# Remove all data (fresh start, removes volumes)
-npm run docker:dev:clean
-
-# Database migrations
+# Apply migrations to the isolated development database
 npm run docker:dev:migrate
-npm run docker:dev:migrate-undo
 ```
 
 ## Troubleshooting
@@ -117,12 +114,7 @@ lsof -i :3000  # or your configured port
 
 ### Database Issues
 
-To reset the database:
-
-```bash
-npm run docker:dev:clean  # Removes volumes and stops services
-npm run docker:dev        # Start fresh
-```
+Start with `npm run docker:dev:logs` and verify the development project, database host and migration status. If a fresh schema is required, use a new, isolated, disposable stack with synthetic data. Do not remove volumes or reset an existing stack to troubleshoot. See the [pre-release data policy](../../docs/PRE-RELEASE-DATA-POLICY.md).
 
 ### Offline Mode Not Working
 

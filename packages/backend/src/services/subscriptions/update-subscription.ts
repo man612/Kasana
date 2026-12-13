@@ -2,7 +2,6 @@ import {
   type EntityLogoPayload,
   RemindBeforePreset,
   SUBSCRIPTION_FREQUENCIES,
-  SUBSCRIPTION_PERIOD_STATUSES,
   SUBSCRIPTION_TYPES,
   SubscriptionMatchingRules,
 } from '@bt/shared/types';
@@ -26,11 +25,8 @@ import {
   validateTagsOwnership,
 } from './helpers';
 import { assertInstallmentScheduleComplete, assertMaxOccurrencesNotBelowConsumed } from './installments';
-import { resolveOpenPeriodStatus } from './resolve-period-status';
+import { OPEN_PERIOD_STATUSES, resolveOpenPeriodStatus } from './period-status';
 import { getSubscriptionTagIds } from './subscription-tags';
-
-/** Statuses that count as a live, un-consumed period. */
-const OPEN_PERIOD_STATUSES = [SUBSCRIPTION_PERIOD_STATUSES.upcoming, SUBSCRIPTION_PERIOD_STATUSES.overdue];
 
 interface UpdateSubscriptionParams extends EntityLogoPayload {
   id: string;
