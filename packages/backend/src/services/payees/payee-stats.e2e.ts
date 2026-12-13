@@ -266,3 +266,62 @@ describe('Payee stats — rows that must not be counted', () => {
     });
   });
 });
+
+describe('Payee stats — explicit sorting and pagination', () => {
+  it('orders net flow and last seen across tied pages, excluding trashed rows', async () => {
+    const alpha = await makePayee({ name: 'Page Alpha' });
+    const beta = await makePayee({ name: 'Page Beta' });
+    const gamma = await makePayee({ name: 'Page Gamma' });
+    const unused = await makePayee({ name: 'Page Unused' });
+    const account = await helpers.createAccount({ raw: true });
+
+    await createExpense({
+      accountId: account.id,
+      payeeId: alpha.id,
+      amount: 300,
+      time: '2024-02-03T12:00:00.000Z',
+    });
+    for (const payee of [beta, gamma]) {
+      await createExpense({
+        accountId: account.id,
+        payeeId: payee.id,
+        amount: 100,
+        time: '2024-02-01T12:00:00.000Z',
+      });
+    }
+    const trashed = await createExpense({
+      accountId: account.id,
+      payeeId: beta.id,
+      amount: 900,
+      time: '2024-02-10T12:00:00.000Z',
+    });
+    expect((await helpers.deleteTransaction({ id: trashed.id })).statusCode).toBe(200);
+    const trash = await helpers.getTrash({ raw: true });
+    expect(trash.flatMap((entry) => entry.transactions)).toContainEqual(
+      expect.objectContaining({ id: trashed.id, payeeId: beta.id }),
+    );
+
+    const expectedBetaStats = { transactionCount: 1, netFlowRef: -100, lastSeenAt: '2024-02-01T12:00:00.000Z' };
+    const detail = await helpers.getPayeeById({ id: beta.id, raw: true });
+    expect(detail.stats).toMatchObject(expectedBetaStats);
+
+    const tiedIds = [beta.id, gamma.id].toSorted();
+    for (const [sortBy, sortDir, expected] of [
+      ['netFlow', 'asc', [alpha.id, ...tiedIds, unused.id]],
+      ['netFlow', 'desc', [...tiedIds, alpha.id, unused.id]],
+      ['lastSeen', 'asc', [...tiedIds, alpha.id, unused.id]],
+      ['lastSeen', 'desc', [alpha.id, ...tiedIds, unused.id]],
+    ] as const) {
+      for (const offset of [0, 2]) {
+        const page = await helpers.makeRequest<Awaited<ReturnType<typeof helpers.listPayees<true>>>, true>({
+          method: 'get',
+          url: `/payees?sortBy=${sortBy}&sortDir=${sortDir}&limit=2&offset=${offset}`,
+          raw: true,
+        });
+        expect(page.map((row) => row.id)).toEqual(expected.slice(offset, offset + 2));
+        const listedBeta = page.find((row) => row.id === beta.id);
+        if (listedBeta) expect(listedBeta.stats).toMatchObject(expectedBetaStats);
+      }
+    }
+  }, 40000);
+});
