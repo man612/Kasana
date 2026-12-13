@@ -93,20 +93,10 @@ const mountTimeline = ({ periods, inactive = false }: { periods: SubscriptionPer
     t: i18n.global.t,
     formatAmountByCurrencyCode: (value, currency) => `${currency} ${value}`,
   });
-  const readView = () => ({
-    installmentProgress: presentation.installmentProgress.value,
-    isInstallment: presentation.isInstallment.value,
-    isCompleted: presentation.isCompleted.value,
-    isScheduled: presentation.isScheduled.value,
-    currentPeriodStatus: presentation.currentPeriodStatus.value,
-    upcomingPeriod: presentation.upcomingPeriod.value,
-    hasPeriods: presentation.periods.value.length > 0,
-    periodGroups: presentation.periodGroups.value,
-  });
+  const readView = () => presentation.timeline.value;
   const wrapper = mount(SubscriptionPeriodTimeline, {
     props: {
       view: readView(),
-      rules: presentation,
       isOpeningTransaction: false,
       isPeriodActionPending: false,
     },
@@ -147,7 +137,7 @@ it('preserves overdue display vs stored action status, month order, exact period
     await revert!.trigger('click');
     expect(wrapper.emitted('open-transaction')).toEqual([[linked.transactionId]]);
     expect(wrapper.emitted('unlink')).toEqual([[linked.id]]);
-    const renderedPeriod = wrapper.props('view').periodGroups[1]![1][0]!;
+    const renderedPeriod = wrapper.props('view').history[1]!.rows[0]!.period;
     expect(renderedPeriod.id).toBe(linked.id);
     expect(wrapper.emitted('revert')?.[0]?.[0]).toBe(renderedPeriod);
 

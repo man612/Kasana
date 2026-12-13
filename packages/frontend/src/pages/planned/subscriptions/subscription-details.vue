@@ -141,28 +141,12 @@ const {
   formatAmountByCurrencyCode,
 });
 
-const {
-  isScheduled,
-  periods,
-  isInstallment,
-  isCompleted,
-  installmentProgress,
-  upcomingPeriod,
-  getDaysUntilDue,
-  effectivePeriodStatus,
-  currentPeriodStatus,
-  periodGroups,
-  getStatusBadge,
-  isStatusActionable,
-  isStatusRevertable,
-} = useSubscriptionPeriodPresentation({
+const { isCompleted, timeline } = useSubscriptionPeriodPresentation({
   subscription,
   now,
   t,
   formatAmountByCurrencyCode,
 });
-
-const periodRules = { getDaysUntilDue, effectivePeriodStatus, getStatusBadge, isStatusActionable, isStatusRevertable };
 
 // Mark paid dialog
 const markPaidRef = ref<InstanceType<typeof SubscriptionMarkPaidDialog>>();
@@ -273,17 +257,7 @@ watch(
     />
 
     <SubscriptionPeriodTimeline
-      :view="{
-        installmentProgress,
-        isInstallment,
-        isCompleted,
-        isScheduled,
-        upcomingPeriod,
-        currentPeriodStatus,
-        hasPeriods: periods.length > 0,
-        periodGroups,
-      }"
-      :rules="periodRules"
+      :view="timeline"
       :is-period-action-pending="isPeriodActionPending"
       :is-opening-transaction="isOpeningTransaction"
       @pay="(periodId) => payPeriod({ periodId })"

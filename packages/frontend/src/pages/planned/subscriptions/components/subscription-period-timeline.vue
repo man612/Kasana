@@ -1,30 +1,14 @@
 <script setup lang="ts">
 import Button from '@/components/lib/ui/button/Button.vue';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
-import { SUBSCRIPTION_PERIOD_STATUSES, type SubscriptionPeriodModel } from '@bt/shared/types';
+import type { SubscriptionPeriodModel } from '@bt/shared/types';
 import { CheckIcon, LinkIcon, SkipForwardIcon, Trash2Icon, UndoIcon, UnlinkIcon } from '@lucide/vue';
 import { format, parseISO } from 'date-fns';
 
-import type { useSubscriptionPeriodPresentation } from '../use-subscription-period-presentation';
-
-type PeriodPresentation = ReturnType<typeof useSubscriptionPeriodPresentation>;
-type PeriodRules = Pick<
-  PeriodPresentation,
-  'getDaysUntilDue' | 'effectivePeriodStatus' | 'getStatusBadge' | 'isStatusActionable' | 'isStatusRevertable'
->;
+import type { SubscriptionPeriodTimelineView } from '../use-subscription-period-presentation';
 
 defineProps<{
-  view: {
-    installmentProgress: PeriodPresentation['installmentProgress']['value'];
-    currentPeriodStatus: PeriodPresentation['currentPeriodStatus']['value'];
-    periodGroups: PeriodPresentation['periodGroups']['value'];
-    upcomingPeriod: SubscriptionPeriodModel | null;
-    hasPeriods: boolean;
-    isScheduled: boolean;
-    isInstallment: boolean;
-    isCompleted: boolean;
-  };
-  rules: PeriodRules;
+  view: SubscriptionPeriodTimelineView;
   isPeriodActionPending: boolean;
   isOpeningTransaction: boolean;
 }>();
@@ -78,30 +62,23 @@ const emit = defineEmits<{
   </div>
 
   <!-- Next Due (scheduled subscriptions only) -->
-  <div v-if="view.isScheduled && view.upcomingPeriod" class="bg-card mb-6 rounded-lg border p-4">
+  <div v-if="view.isScheduled && view.nextDue" class="bg-card mb-6 rounded-lg border p-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <p class="text-muted-foreground text-xs font-medium uppercase">
           {{ $t('planned.subscriptions.periods.nextDue') }}
         </p>
         <p class="mt-0.5 text-sm font-medium">
-          {{ format(parseISO(view.upcomingPeriod.dueDate), 'MMM d, yyyy') }}
+          {{ format(parseISO(view.nextDue.period.dueDate), 'MMM d, yyyy') }}
         </p>
-        <p
-          :class="[
-            'text-xs',
-            view.currentPeriodStatus === SUBSCRIPTION_PERIOD_STATUSES.overdue
-              ? 'text-destructive-text'
-              : 'text-muted-foreground',
-          ]"
-        >
-          <template v-if="view.currentPeriodStatus === SUBSCRIPTION_PERIOD_STATUSES.overdue">
+        <p :class="['text-xs', view.nextDue.isOverdue ? 'text-destructive-text' : 'text-muted-foreground']">
+          <template v-if="view.nextDue.isOverdue">
             {{ $t('planned.subscriptions.periods.overdueBadge') }}
           </template>
-          <template v-else-if="rules.getDaysUntilDue({ dueDate: view.upcomingPeriod.dueDate }) !== null">
+          <template v-else-if="view.nextDue.days !== null">
             {{
               $t('planned.subscriptions.periods.inDays', {
-                count: rules.getDaysUntilDue({ dueDate: view.upcomingPeriod.dueDate })!,
+                count: view.nextDue.days,
               })
             }}
           </template>
@@ -113,7 +90,7 @@ const emit = defineEmits<{
             variant="ghost"
             size="sm"
             :disabled="isPeriodActionPending"
-            @click="emit('skip', view.upcomingPeriod.id)"
+            @click="emit('skip', view.nextDue.period.id)"
           >
             <SkipForwardIcon class="size-4" />
             {{ $t('planned.subscriptions.periods.actions.skip') }}
@@ -123,7 +100,7 @@ const emit = defineEmits<{
           variant="soft-success"
           size="sm"
           :disabled="isPeriodActionPending"
-          @click="emit('pay', view.upcomingPeriod.id)"
+          @click="emit('pay', view.nextDue.period.id)"
         >
           <CheckIcon class="size-4" />
           {{ $t('planned.subscriptions.periods.actions.markPaid') }}
@@ -143,24 +120,19 @@ const emit = defineEmits<{
         {{ $t('planned.subscriptions.periods.noPaymentPeriods') }}
       </div>
 
-      <div v-for="[monthKey, monthPeriods] in view.periodGroups" :key="monthKey" class="mb-4">
+      <div v-for="{ monthKey, rows } in view.history" :key="monthKey" class="mb-4">
         <h3 class="text-muted-foreground mb-2 text-xs font-medium">
           {{ format(parseISO(monthKey + '-01'), 'MMMM yyyy') }}
         </h3>
         <div class="grid gap-2">
           <div
-            v-for="period in monthPeriods"
+            v-for="{ period, badge, canPayOrSkip, canRevert } in rows"
             :key="period.id"
             class="bg-card flex items-center justify-between rounded-lg border p-3"
           >
             <div class="flex items-center gap-3">
-              <span
-                :class="[
-                  'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
-                  rules.getStatusBadge({ status: rules.effectivePeriodStatus({ period }) }).class,
-                ]"
-              >
-                {{ rules.getStatusBadge({ status: rules.effectivePeriodStatus({ period }) }).label }}
+              <span :class="['inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium', badge.class]">
+                {{ badge.label }}
               </span>
               <div>
                 <p class="text-sm font-medium">
@@ -196,7 +168,7 @@ const emit = defineEmits<{
 
             <div class="flex items-center gap-1">
               <DesktopOnlyTooltip
-                v-if="rules.isStatusActionable({ status: period.status })"
+                v-if="canPayOrSkip"
                 :content="$t('planned.subscriptions.periods.tooltips.markAsPaid')"
               >
                 <Button
@@ -208,10 +180,7 @@ const emit = defineEmits<{
                   <CheckIcon class="size-4" />
                 </Button>
               </DesktopOnlyTooltip>
-              <DesktopOnlyTooltip
-                v-if="rules.isStatusActionable({ status: period.status })"
-                :content="$t('planned.subscriptions.periods.tooltips.skip')"
-              >
+              <DesktopOnlyTooltip v-if="canPayOrSkip" :content="$t('planned.subscriptions.periods.tooltips.skip')">
                 <Button variant="ghost" size="sm" :disabled="isPeriodActionPending" @click="emit('skip', period.id)">
                   <SkipForwardIcon class="size-4" />
                 </Button>
@@ -224,10 +193,7 @@ const emit = defineEmits<{
                   <UnlinkIcon class="size-4" />
                 </Button>
               </DesktopOnlyTooltip>
-              <DesktopOnlyTooltip
-                v-if="rules.isStatusRevertable({ status: period.status })"
-                :content="$t('planned.subscriptions.periods.tooltips.revert')"
-              >
+              <DesktopOnlyTooltip v-if="canRevert" :content="$t('planned.subscriptions.periods.tooltips.revert')">
                 <Button variant="ghost" size="sm" :disabled="isPeriodActionPending" @click="emit('revert', period)">
                   <UndoIcon class="size-4" />
                 </Button>
