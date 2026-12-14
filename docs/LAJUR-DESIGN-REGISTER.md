@@ -7,6 +7,7 @@ This index consolidates owner-approved direction, recovered historical decisions
 
 - Repository main at inspection: 86d901d39f03668ab4f02100f0aa4dfbcd6d1d56.
 - Source reference: [draft PR #163](https://github.com/man612/Kasana/pull/163), head 6a4bafbab3010d8ee624496f66064d20f59d6e20, open/unmerged. This is remote source, not proof of local successor or runtime design.
+- [Owner Worthful visual reference (14 December)](LAJUR-WORTHFUL-VISUAL-REFERENCE.md): five screenshot observations, original image hashes, Lajur-specific design translation and UI technology uncertainty; no new feature or library approval.
 - Existing exact decision documents: [D-039](LAJUR-OWNER-DESIGN-D039.md), [D-040](LAJUR-OWNER-DESIGN-D040.md). Preserve them as historical evidence. D-040 supersedes D-039's pending navigation line.
 - D-001–013 recovered from dated 13 Dec owner design records and addenda; D-014–029 from recovered owner mandate/register; D-038–040 from direct current owner selections. D-030–034 recovered from explicit owner selections in the 13 Dec conversation at 23:36–23:44 WIB; D-035–037 remain incomplete. Historical assistant exploration labels alone are NOT equivalent to recovered owner approvals.
 - This file contains only product design requirements safe for public repository publication, not private conversations, personal data, local artifacts or credentials. Original visual assets/receipts have not been copied into the public repository. D-008 original left-wallet artwork remains an external owner reference, not a licensed production asset claim.
