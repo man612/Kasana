@@ -45,5 +45,6 @@ is the only intended writing branch. No copied historical patch was reapplied.
   source scopes; lead integration. Model assignment is not acceptance.
 - [First verified Android APK and preview receipt](ANDROID-HOSTED-RECEIPT.md).
 - [Physical phone test and performance evidence](PHONE-PERFORMANCE-CHECK.md).
+- [Verified release-like Android Profile APK receipt](ANDROID-PROFILE-RECEIPT.md).
 - [Feature parity and integration gates](FEATURE-PARITY.md) track what the lab
   must not imply. Main remains protected; no public tag, release, or deploy.
