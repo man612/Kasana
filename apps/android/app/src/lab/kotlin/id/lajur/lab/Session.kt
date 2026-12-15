@@ -11,7 +11,27 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 internal enum class Tab { Dashboard, Accounts, Journal, Analysis }
-internal enum class Panel { Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment, Discard, Lab, Trial }
+internal enum class Panel {
+    Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
+    Discard, Lab, Trial, DatePicker, Payee, Tags, Delete, Filters, Planned,
+    Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail
+}
+
+internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
+    val payeeId: String? = null, val tagId: String? = null, val kind: Kind? = null,
+    val monthOnly: Boolean = false) {
+    val active get() = this != JournalFilter()
+    fun accepts(entry: Entry, month: java.time.YearMonth): Boolean =
+        (accountId == null || entry.account.id == accountId) &&
+        (categoryId == null || entry.category.id == categoryId) &&
+        (payeeId == null || entry.payeeId == payeeId) &&
+        (tagId == null || tagId in entry.tagIds) &&
+        (kind == null || when (kind) {
+            Kind.Transfer -> entry.transfer != null
+            Kind.Income -> entry.transfer == null && entry.signed > 0
+            Kind.Expense -> entry.transfer == null && entry.signed < 0
+        }) && (!monthOnly || java.time.YearMonth.from(entry.date) == month)
+}
 internal data class Tuning(val opacity: Int = 92, val radius: Int = 28, val blur: Int = 4, val solid: Boolean = false) {
     init { require(opacity in 86..100 && radius in 20..32 && blur in 0..6) }
     fun encode() = """{"version":1,"opacity":$opacity,"radius":$radius,"blur":$blur,"solid":$solid}"""
@@ -32,17 +52,25 @@ internal data class Session(
     val panel: Panel? = null, val draft: Draft? = null, val original: Draft? = null,
     val receipt: Entry? = null, val filter: String = "", val offset: Int = 0,
     val dark: Boolean? = null, val tuning: Tuning = Tuning(), val saving: Boolean = false,
-    val saveFailed: Boolean = false, val saved: Boolean = false
+    val saveFailed: Boolean = false, val saved: Boolean = false,
+    val createMore: Boolean = false, val undoLedger: Ledger? = null, val receiptOrigin: Panel? = null,
+    val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
+    val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null
 ) {
     fun back(): Session = when {
         saving -> this
         panel == Panel.Editor && draft != original -> copy(panel = Panel.Discard)
-        panel == Panel.Editor -> copy(panel = null, draft = null, original = null)
+        panel == Panel.Editor -> cancelDraft()
         draft != null -> copy(panel = Panel.Editor)
-        panel != null -> copy(panel = null, receipt = null)
+        panel == Panel.Delete -> copy(panel = Panel.Receipt)
+        panel == Panel.Receipt -> copy(panel = receiptOrigin, receipt = null, receiptOrigin = null)
+        panel == Panel.WidgetLayout -> copy(panel = null, widgetDraft = null)
+        panel != null -> copy(panel = null, receipt = null, receiptOrigin = null)
         tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
         else -> this
     }
+    fun cancelDraft() = copy(panel = if (draft?.editingId != null && receipt != null) Panel.Receipt else null,
+        draft = null, original = null, saveFailed = false, createMore = false)
 }
 
 // One disposable synthetic session. Draft survives activity recreation, never written to disk.
@@ -71,21 +99,52 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this
         val new = ledger.begin()
-        copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false)
+        copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false)
+    }
+    fun editReceipt() = update {
+        if (panel != Panel.Receipt || ledger == null || receipt == null) return@update this
+        val new = ledger.edit(receipt)
+        copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false)
+    }
+    fun deleteReceipt() {
+        val current = mutable.value
+        val id = current.receipt?.id ?: return
+        val ledger = current.ledger ?: return
+        if (current.panel != Panel.Delete || current.saving) return
+        val ticket = generation
+        mutable.value = current.copy(saving = true)
+        viewModelScope.launch {
+            val next = withContext(Dispatchers.Default) { runCatching { ledger.erase(id) }.getOrNull() }
+            if (generation != ticket || mutable.value.receipt?.id != id) return@launch
+            mutable.value = if (next == null) current.copy(saveFailed = true) else current.copy(
+                ledger = next, undoLedger = ledger, panel = null, receipt = null, receiptOrigin = null,
+                tab = Tab.Journal, offset = 0, saved = true, saveFailed = false)
+        }
+    }
+    fun undo() = update {
+        val previous = undoLedger ?: return@update this
+        if (panel != null) this else copy(ledger = previous, undoLedger = null, saved = false, offset = 0)
     }
     fun save() {
         val current = mutable.value
         val draft = current.draft ?: return
-        if (current.panel != Panel.Editor || !draft.valid || current.saving) return
+        if (current.panel != Panel.Editor || current.saving) return
         val ledger = current.ledger ?: return
+        if (!ledger.accepts(draft)) return
         val ticket = generation
         mutable.value = current.copy(saving = true, saveFailed = false)
         viewModelScope.launch {
             val next = withContext(Dispatchers.Default) { runCatching { ledger.simulate(draft) }.getOrNull() }
             if (generation != ticket || mutable.value.draft?.key != draft.key) return@launch
-            mutable.value = if (next == null) current.copy(saveFailed = true) else
-                current.copy(ledger = next, panel = null, draft = null, original = null, saved = true,
-                    tab = Tab.Journal, offset = 0, filter = "", saveFailed = false)
+            mutable.value = if (next == null) current.copy(saveFailed = true) else {
+                val base = current.copy(ledger = next, undoLedger = ledger, panel = null,
+                    draft = null, original = null, receipt = null, receiptOrigin = null, saved = true,
+                    tab = Tab.Journal, offset = 0, filter = "", filters = JournalFilter(), saveFailed = false)
+                if (current.createMore && draft.editingId == null) {
+                    val fresh = next.createMore(draft)
+                    base.copy(panel = Panel.Editor, draft = fresh, original = fresh)
+                } else base.copy(panel = Panel.Planned.takeIf { draft.isPlanned }, createMore = false)
+            }
         }
     }
 }

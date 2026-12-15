@@ -20,7 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 // This one coordinate owns visuals only. Destination and accessibility selection are immediate.
-private const val DockDamping = .90f
-private const val DockStiffness = 360f
+private const val DockDamping = Motion.TravelDamping
+private const val DockStiffness = Motion.TravelStiffness
 private const val SmallCell = 48f
 private const val Tabs = 4
 
@@ -75,33 +75,31 @@ internal fun animationsDisabled(): Boolean {
 @Composable
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier) {
     val s = style
-    val face = s.card.copy(alpha = if (opaque) 1f else .92f)
+    val source = LocalGlassSource.current.takeUnless { opaque }
+    val face = s.card.copy(alpha = if (opaque) 1f else if (source != null) .86f else .92f)
     val large = LocalDensity.current.fontScale > 1.2f
     val target = active.ordinal.toFloat()
-    val reduce = animationsDisabled()
+    val reduce = LocalReducedMotion.current
     val position = if (reduce) rememberUpdatedState(target) else animateFloatAsState(
         target, spring(dampingRatio = DockDamping, stiffness = DockStiffness, visibilityThreshold = .01f),
         label = "Dock rail"
     )
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).clip(CircleShape).background(face).drawWithCache {
-            val edge = if (s.dark) Color.White.copy(.24f) else Color.White.copy(.9f)
-            val rim = Stroke(.8.dp.toPx())
-            val r = size.height / 2
-            val brush = Brush.linearGradient(listOf(edge, Color.Transparent), end = Offset(size.width * .78f, size.height))
-            onDrawWithContent {
-                drawContent()
-                if (!opaque) drawRoundRect(brush, cornerRadius = CornerRadius(r), style = rim)
-            }
-        }.padding(4.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
+            .clip(CircleShape).lensedGlass(source).background(face).glassRim(s.dark, opaque).padding(4.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
-            val slotHeight = if (compact) 57.dp else 48.dp
+            val slotHeight = if (compact) 56.dp else 52.dp
             Layout(
                 modifier = Modifier.fillMaxWidth().height(slotHeight).selectableGroup().testTag("dock-tabs"),
                 content = {
-                    Box(Modifier.background(s.text, CircleShape).testTag("dock-indicator"))
+                    Box(Modifier.testTag("dock-indicator").graphicsLayer {
+                        // Stretch the island subtly during travel without changing hit geometry.
+                        val transition = 1f - abs(position.value - position.value.roundToInt())
+                        val moving = 1f - transition.coerceIn(0f, 1f)
+                        scaleY = 1f - .055f * moving
+                    }.background(s.text, CircleShape))
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
@@ -120,8 +118,9 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                 .semantics { contentDescription = name },
                             content = {
                                 Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.canvas)
-                                if (selected && !large) {
-                                    // The selectable supplies its full label; this is visual only.
+                                if (!large) {
+                                    // Keep both old/new captions measured so the label continuously
+                                    // follows the island rather than popping at a selected threshold.
                                     Label(name, if (compact) 11 else 12, true, s.canvas,
                                         Modifier.clearAndSetSemantics { })
                                 }
@@ -131,22 +130,29 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                             val width = constraints.maxWidth
                             val height = constraints.maxHeight
                             val icon = items[0].measure(Constraints.fixed(24.dp.roundToPx(), 24.dp.roundToPx()))
-                            val showLabel = items.size == 2 && geometry.phase(index) >= .92f && width >= 76.dp.roundToPx()
-                            val labelConstraints = Constraints(maxWidth = (width - if (compact) 0 else icon.width + 5.dp.roundToPx()).coerceAtLeast(0),
-                                maxHeight = (height - if (compact) icon.height else 0).coerceAtLeast(0))
-                            val caption = if (showLabel) items[1].measure(labelConstraints) else null
+                            val caption = if (items.size == 2) items[1].measure(Constraints(
+                                maxWidth = trackWidth.dp.roundToPx().coerceAtLeast(1),
+                                maxHeight = height)) else null
+                            val gap = 5.dp.roundToPx()
+                            val needed = if (caption == null) Int.MAX_VALUE else
+                                caption.width + if (compact) 12.dp.roundToPx() else icon.width + gap + 12.dp.roundToPx()
+                            val room = if (caption == null) 0f else Motion.smooth((width - needed + 8.dp.toPx()) / 8.dp.toPx())
+                            val phase = Motion.smooth((geometry.phase(index) - .35f) / .65f) * room
                             layout(width, height) {
+                                val centeredX = (width - icon.width) / 2f
+                                val centeredY = (height - icon.height) / 2f
                                 if (caption == null) {
-                                    icon.placeRelative((width - icon.width) / 2, (height - icon.height) / 2)
+                                    icon.placeRelative(centeredX.roundToInt(), centeredY.roundToInt())
                                 } else if (compact) {
-                                    val top = (height - icon.height - caption.height) / 2
-                                    icon.placeRelative((width - icon.width) / 2, top)
-                                    caption.placeRelative((width - caption.width) / 2, top + icon.height)
+                                    val top = centeredY - caption.height * phase / 2f
+                                    icon.placeRelative(centeredX.roundToInt(), top.roundToInt())
+                                    caption.placeRelativeWithLayer((width - caption.width) / 2,
+                                        (top + icon.height).roundToInt()) { alpha = phase }
                                 } else {
-                                    val gap = 5.dp.roundToPx()
-                                    val left = (width - icon.width - gap - caption.width) / 2
-                                    icon.placeRelative(left, (height - icon.height) / 2)
-                                    caption.placeRelative(left + icon.width + gap, (height - caption.height) / 2)
+                                    val left = centeredX - (gap + caption.width) * phase / 2f
+                                    icon.placeRelative(left.roundToInt(), centeredY.roundToInt())
+                                    caption.placeRelativeWithLayer((left + icon.width + gap).roundToInt(),
+                                        (height - caption.height) / 2) { alpha = phase }
                                 }
                             }
                         }
@@ -170,8 +176,8 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(55.dp).clip(CircleShape).background(s.text).testTag("add")
-            .clickable(role = Role.Button, onClick = model::openEditor).semantics { contentDescription = add },
+        Box(Modifier.size(61.dp).testTag("add").motionClick(onClick = model::openEditor)
+            .clip(CircleShape).background(s.text).semantics { contentDescription = add },
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {
                 drawLine(s.canvas, Offset(0f, center.y), Offset(size.width, center.y), 1.6.dp.toPx(), StrokeCap.Round)
@@ -185,14 +191,19 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
 private fun Glyph(tab: Tab, position: State<Float>, trackWidth: Float, press: State<Float>, foreground: Color, inverse: Color) {
     Canvas(Modifier.size(24.dp).graphicsLayer { scaleX = press.value; scaleY = press.value }) {
         val geometry = DockGeometry(trackWidth, position.value)
-        val phase = geometry.phase(tab.ordinal)
+        val phase = Motion.smooth(geometry.phase(tab.ordinal))
         val tone = if (geometry.highlightedCenter(tab.ordinal)) inverse else foreground
         val edge = Stroke(1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         scale(size.width / 24, pivot = Offset.Zero) {
             fun frame(x: Float, y: Float, w: Float, h: Float) =
                 drawRoundRect(tone, Offset(x, y), Size(w, h), CornerRadius(2f), style = edge)
             when (tab) {
-                Tab.Dashboard -> for (i in 0..3) frame(3f + i % 2 * 10, 3f + i / 2 * 10 + (1 - phase) * (i % 2), 7.5f, 7.5f)
+                Tab.Dashboard -> for (i in 0..3) {
+                    val x = 3f + i % 2 * 10
+                    val y = 3f + i / 2 * 10
+                    val nudge = (1f - phase) * if (i % 2 == 0) -.65f else .65f
+                    frame(x, y + nudge, 7.5f, 7.5f)
+                }
                 Tab.Accounts -> { frame(2f, 5f, 19f, 15f); frame(14f - phase, 10f, 8f, 5f); drawCircle(tone, 1f, Offset(17f, 12.5f)) }
                 Tab.Journal -> {
                     frame(4f, 2f, 16f, 20f)

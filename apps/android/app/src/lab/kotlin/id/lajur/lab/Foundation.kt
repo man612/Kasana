@@ -1,12 +1,8 @@
 package id.lajur.lab
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
@@ -89,14 +86,11 @@ internal fun Action(
     onClick: () -> Unit
 ) {
     val s = style
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val zoom by animateFloatAsState(if (pressed) .96f else 1f, spring(.85f, 700f), label = "Press")
-    Box(modifier.graphicsLayer { scaleX = zoom; scaleY = zoom }
-        .heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+    Box(modifier.heightIn(min = 48.dp)
+        .motionClick(enabled = enabled, onClick = onClick)
+        .clip(RoundedCornerShape(24.dp))
         .background(if (primary && enabled) s.text else s.field)
-        .clickable(interactionSource = interaction, indication = null, enabled = enabled,
-            role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center) {
         Label(title, 14, true, if (!enabled) s.muted else if (primary) s.canvas else s.text)
     }
@@ -110,8 +104,11 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
         return
     }
     val size = 15
+    var focused by remember { mutableStateOf(false) }
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = hint }
-        .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
+        .onFocusChanged { focused = it.isFocused }
+        .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(17.dp))
+        .border(1.dp, if (focused) s.text.copy(.40f) else Color.Transparent, RoundedCornerShape(17.dp)).padding(14.dp),
         textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
         cursorBrush = SolidColor(s.text), singleLine = true,
         decorationBox = { editor ->

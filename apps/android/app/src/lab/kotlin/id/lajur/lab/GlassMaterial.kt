@@ -1,0 +1,102 @@
+package id.lajur.lab
+
+import android.os.Build
+import android.graphics.RuntimeShader
+import android.graphics.RenderEffect as PlatformEffect
+import androidx.annotation.RequiresApi
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
+
+// Android-only experiment: one in-memory GPU display list, one small dock lens.
+// No bitmap readback, screenshot, network, third-party dependency or refraction
+// on financial content. Older/software rendering keeps the existing solid rim.
+internal class GlassSource(val layer: GraphicsLayer) {
+    var origin by mutableStateOf(Offset.Zero)
+}
+
+internal val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
+
+@Composable
+internal fun rememberGlassSource(enabled: Boolean): GlassSource? {
+    if (!enabled || Build.VERSION.SDK_INT < 33 || !LocalView.current.isHardwareAccelerated) return null
+    val layer = rememberGraphicsLayer()
+    return remember(layer) { GlassSource(layer) }
+}
+
+internal fun Modifier.captureGlass(source: GlassSource?): Modifier {
+    if (source == null) return this
+    return onGloballyPositioned { source.origin = it.positionInRoot() }.drawWithContent {
+        if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawContent()
+        else {
+            source.layer.record { this@drawWithContent.drawContent() }
+            drawLayer(source.layer)
+        }
+    }
+}
+
+// A capsule-shaped optical gradient bends samples inward only near its edge.
+// The UI above it is not the input texture and remains sharp. Use three taps,
+// clamped sample coordinates, no temporal readback or per-pixel loops.
+private const val LensShader = """
+uniform shader content;
+uniform float2 bounds;
+uniform float depth;
+half4 main(float2 p) {
+    float r = bounds.y * 0.5;
+    float2 nearest = float2(clamp(p.x, r, max(r, bounds.x - r)), r);
+    float2 delta = p - nearest;
+    float lengthN = max(length(delta), 0.001);
+    float2 normal = delta / lengthN;
+    float inside = max(r - lengthN, 0.0);
+    float rim = 1.0 - smoothstep(0.0, max(1.0, depth * 1.6), inside);
+    float2 sampleP = clamp(p - normal * depth * rim * rim,
+        float2(0.5), max(float2(0.5), bounds - float2(0.5)));
+    float2 tangent = float2(-normal.y, normal.x) * (0.8 + 1.3 * rim);
+    half4 c0 = content.eval(sampleP);
+    half4 c1 = content.eval(clamp(sampleP + tangent, float2(0.5), max(float2(0.5), bounds - float2(0.5))));
+    half4 c2 = content.eval(clamp(sampleP - tangent, float2(0.5), max(float2(0.5), bounds - float2(0.5))));
+    return c0 * 0.6 + c1 * 0.2 + c2 * 0.2;
+}
+"""
+
+@RequiresApi(33)
+private fun lensEffect(width: Float, height: Float, depth: Float): androidx.compose.ui.graphics.RenderEffect? =
+    runCatching {
+        val shader = RuntimeShader(LensShader)
+        shader.setFloatUniform("bounds", width, height)
+        shader.setFloatUniform("depth", depth)
+        PlatformEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+    }.getOrNull()
+
+@Composable
+internal fun Modifier.lensedGlass(source: GlassSource?): Modifier {
+    if (source == null || Build.VERSION.SDK_INT < 33) return this
+    val lens = rememberGraphicsLayer()
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
+        val effect = if (Build.VERSION.SDK_INT >= 33 && size.width >= size.height && size.height > 0f)
+            lensEffect(size.width, size.height, 5f * density) else null
+        onDrawWithContent {
+            if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
+                source.layer.size.width > 0 && source.layer.size.height > 0) {
+                val delta = source.origin - origin
+                lens.record { translate(delta.x, delta.y) { drawLayer(source.layer) } }
+                lens.renderEffect = effect
+                drawLayer(lens)
+            }
+            drawContent()
+        }
+    }
+}

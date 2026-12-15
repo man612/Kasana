@@ -102,6 +102,36 @@ class LabRenderTest {
         assertTrue(tabs.last().right < bounds("add").left)
     }
 
+    @Test fun dashboardPairUsesEqualWidthHeightAndGutter() {
+        animationScale(0f)
+        start()
+        try {
+            val spend = bounds("insight-spending")
+            val bills = bounds("insight-bills")
+            assertEquals(spend.width, bills.width, 1f)
+            assertEquals(spend.height, bills.height, 1f)
+            assertEquals(spend.top, bills.top, 1f)
+            assertEquals(spend.bottom, bills.bottom, 1f)
+            assertEquals(12f, bills.left - spend.right, 1f)
+        } finally {
+            animationScale(1f)
+        }
+    }
+
+    @Test fun closingCleanEditorRetainsNoActionableDraft() {
+        animationScale(1f)
+        start()
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").assertExists()
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithTag("sheet").assertDoesNotExist()
+        assertNull(ui.activity.model.state.value.panel)
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").assertExists()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+    }
+
     @Test fun actualDockRetargetsBeforeFirstTravelSettles() {
         animationScale(1f)
         start()

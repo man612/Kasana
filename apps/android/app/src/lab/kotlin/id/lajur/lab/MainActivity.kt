@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
@@ -48,7 +49,8 @@ private fun LabApp(model: LabModel) {
     val theme = remember(dark, english) { Style(dark, english) }
     val ledger = shell.ledger
     BackHandler(!shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
-    CompositionLocalProvider(LocalStyle provides theme) {
+    val reduced = animationsDisabled()
+    CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced) {
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             if (ledger == null) {
                 if (shell.failed) Action(theme("Gagal memuat. Coba lagi", "Could not load. Retry"), onClick = model::load)
@@ -56,12 +58,15 @@ private fun LabApp(model: LabModel) {
             } else {
                 val scrolls = Tab.entries.map { rememberLazyListState() }
                 val blur = if (Build.VERSION.SDK_INT >= 31) shell.backdropBlur else 0
-                val canvas by animateColorAsState(theme.canvas, label = "Theme")
-                Box(Modifier.fillMaxSize().background(canvas).blur(blur.dp).safeDrawingPadding()
+                val canvas = animateColorAsState(theme.canvas, animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "Theme")
+                val glass = rememberGlassSource(!shell.opaqueDock && !reduced)
+                CompositionLocalProvider(LocalGlassSource provides glass) {
+                Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.blur(blur.dp).safeDrawingPadding()
                     .testTag("main"), contentAlignment = Alignment.TopCenter) {
                     val scroll = scrolls[shell.tab.ordinal]
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
+                        .background(theme.canvas).padding(horizontal = 16.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
                             Label("Lajur.", 22, true)
                             Spacer(Modifier.width(7.dp))
                             Label("LAB", 9, true, theme.muted, Modifier.clip(CircleShape)
@@ -69,7 +74,7 @@ private fun LabApp(model: LabModel) {
                             Spacer(Modifier.weight(1f))
                             Box(Modifier.size(48.dp).clip(CircleShape)
                                 .background(theme.card).testTag("directory")
-                                .clickable(role = Role.Button) { model.update { copy(panel = Panel.Directory) } }
+                                .motionClick { model.update { copy(panel = Panel.Directory) } }
                                 .semantics { contentDescription = theme("Menu", "Menu") }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(18.dp)) {
                                     for (i in 0..2) drawLine(theme.text, Offset(0f, size.height * (.22f + .28f * i)),
@@ -82,7 +87,8 @@ private fun LabApp(model: LabModel) {
                     }
                     Dock(shell.tab, model, shell.opaqueDock, Modifier.align(Alignment.BottomCenter))
                 }
-                if (shell.hasPanel) ActivePanel(session, ledger, model)
+                }
+                ActivePanel(session, ledger, model)
             }
         }
     }
@@ -100,5 +106,20 @@ internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed,
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {
     val session = source.value
-    if (session.panel != null) Overlay(session, ledger, model)
+    val reduced = LocalReducedMotion.current
+    // Retain only the last visual snapshot for the closing transition. All real
+    // sheet state, draft decisions and writes still belong to LabModel.
+    var exitingSnapshot by remember { mutableStateOf<Session?>(null) }
+    if (session.panel != null) {
+        SideEffect { exitingSnapshot = session }
+    }
+    val shown = session.takeIf { it.panel != null } ?: exitingSnapshot.takeUnless { reduced }
+    if (shown != null) {
+        Overlay(shown, ledger, model, closing = session.panel == null) {
+            if (source.value.panel == null) exitingSnapshot = null
+        }
+    }
+    LaunchedEffect(reduced, session.panel) {
+        if (reduced && session.panel == null) exitingSnapshot = null
+    }
 }

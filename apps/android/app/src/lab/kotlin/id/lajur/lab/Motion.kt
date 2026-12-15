@@ -1,0 +1,172 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+
+// One motion vocabulary. Domain state and touch targets never wait for motion.
+internal object Motion {
+    const val PressDamping = .73f
+    const val PressStiffness = 690f
+    const val TravelDamping = .79f
+    const val TravelStiffness = 380f
+    const val RevealDuration = 360
+    const val MaximumStagger = 5
+
+    fun smooth(value: Float): Float {
+        val x = value.coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+
+    // One page clock, bounded stagger. Rows created while scrolling do not start
+    // a new animation or hide content indefinitely.
+    fun reveal(progress: Float, index: Int): Float {
+        val delay = index.coerceIn(0, MaximumStagger) * .065f
+        return smooth((progress - delay) / (1f - delay))
+    }
+}
+
+internal val LocalReducedMotion = staticCompositionLocalOf { false }
+internal val LocalReveal = staticCompositionLocalOf<State<Float>?> { null }
+
+@Composable
+internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuration): State<Float> {
+    val reduced = LocalReducedMotion.current
+    val progress = remember(identity) { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(identity, reduced, duration) {
+        if (reduced) progress.snapTo(1f)
+        else progress.animateTo(1f, tween(duration, easing = LinearEasing))
+    }
+    return progress.asState()
+}
+
+internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float = 14f): Modifier =
+    graphicsLayer {
+        val p = Motion.reveal(progress.value, index)
+        alpha = .20f + .80f * p
+        translationY = (travel.dp.toPx()) * (1f - p)
+        scaleX = .987f + .013f * p
+        scaleY = scaleX
+    }
+
+@Composable
+internal fun RevealItem(index: Int, content: @Composable () -> Unit) {
+    val progress = LocalReveal.current
+    Box(if (progress == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().revealAt(progress, index)) {
+        content()
+    }
+}
+
+// Actual click happens on release; outer hit region and accessibility are not
+// scaled. The inner layer responds to press/cancel and retargets on rapid taps.
+internal fun Modifier.motionClick(
+    enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit
+): Modifier = composed {
+    val reduced = LocalReducedMotion.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        if (pressed && enabled && !reduced) .965f else 1f,
+        if (reduced) snap() else spring(Motion.PressDamping, Motion.PressStiffness),
+        label = "Press feedback"
+    )
+    clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+// Preserve RadioButton selection semantics while adding the same spring response.
+internal fun Modifier.motionSelect(
+    selected: Boolean, enabled: Boolean = true, role: Role = Role.RadioButton,
+    onClick: () -> Unit
+): Modifier = composed {
+    val reduced = LocalReducedMotion.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        if (pressed && enabled && !reduced) .965f else 1f,
+        if (reduced) snap() else spring(Motion.PressDamping, Motion.PressStiffness),
+        label = "Selection press"
+    )
+    selectable(selected, interactionSource = source, indication = null, enabled = enabled,
+        role = role, onClick = onClick).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: () -> Unit): Modifier = composed {
+    val reduced = LocalReducedMotion.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed && enabled && !reduced) .94f else 1f,
+        if (reduced) snap() else spring(Motion.PressDamping, Motion.PressStiffness), label = "Toggle press")
+    toggleable(value, source, indication = null, enabled = enabled, role = Role.Switch,
+        onValueChange = { onClick() }).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+// A real amount rolls as one clipped run. Do not interpolate ledger values or
+// animate editable text/caret. Display the exact old and new formatted numbers.
+@Composable
+internal fun RollingMoney(
+    value: Long, size: Int, color: Color = style.text, signed: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val s = style
+    if (LocalReducedMotion.current) {
+        Label(s.money(value, signed), size, true, color, modifier)
+        return
+    }
+    AnimatedContent(value, modifier = modifier.clearAndSetSemantics {
+        text = AnnotatedString(s.money(value, signed))
+    }, transitionSpec = {
+        val direction = if (targetState >= initialState) 1 else -1
+        (slideInVertically(tween(245, easing = FastOutSlowInEasing)) { direction * it / 2 } +
+            fadeIn(tween(180))) togetherWith
+            (slideOutVertically(tween(190, easing = FastOutSlowInEasing)) { -direction * it / 2 } +
+                fadeOut(tween(150)))
+    }, label = "Exact money roll") { amount ->
+        Label(s.money(amount, signed), size, true, color)
+    }
+}
+
+internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =
+    if (opaque) this else this.then(Modifier.drawWithCache {
+        val rimWidth = .85.dp.toPx()
+        val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
+        val top = Color.White.copy(alpha = if (dark) .34f else .95f)
+        val low = if (dark) Color.White.copy(.08f) else Color.Black.copy(.09f)
+        val brush = Brush.linearGradient(
+            0f to top, .38f to Color.White.copy(if (dark) .10f else .36f),
+            .72f to low, 1f to Color.White.copy(if (dark) .14f else .70f),
+            start = Offset.Zero, end = Offset(size.width, size.height)
+        )
+        onDrawWithContent {
+            drawContent()
+            drawRoundRect(brush, cornerRadius = CornerRadius(shapeRadius),
+                style = Stroke(rimWidth))
+        }
+    })

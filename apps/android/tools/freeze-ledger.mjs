@@ -25,6 +25,12 @@ for (const [file, digest] of Object.entries(sources)) {
     const anchor = 'const now=new Date();';
     assert.equal(text.split(anchor).length, 2);
     text = text.replace(anchor, 'const now=new Date(' + JSON.stringify(asOf) + ');');
+    // Read the same frozen planning inputs the Vue fixture uses. Instrument only
+    // the verified scratch copy; neither the web generator nor its data changes.
+    const planningAnchor = 'budgetPlan:planning.plan},null,2)';
+    assert.equal(text.split(planningAnchor).length, 2);
+    text = text.replace(planningAnchor,
+      'budgetPlan:planning.plan,budgetView:planning.budgetView(planning.periods.find(p=>p.isCurrent))},null,2)');
   }
   mkdirSync(dirname(join(scratch, file)), { recursive: true });
   writeFileSync(join(scratch, file), text);
@@ -51,6 +57,42 @@ const ledger = {
 };
 const text = JSON.stringify(ledger);
 assert.equal(sha(text), 'a395191ea0e5834bce023ebae8f8e861043bdac5eacc508836fbab9f6b32d0f9');
-console.log('Lajur. Lab projection SHA-256:', sha(text));
+console.log('Lajur. Lab core projection SHA-256:', sha(text));
+// Preserve the exact core projection above, then extend with fixture-backed
+// metadata. Store only mapped fields and checked IDs, never a mock session.
+const details = {
+  schema: 1,
+  accounts: select(data.accounts, ['id', 'accountCategory', 'creditLimit']),
+  payees: select(data.payees, ['id', 'name', 'logoColor', 'logoInitials', 'defaultCategoryId']),
+  tags: select(data.tags, ['id', 'name', 'color']),
+  records: [...data.transactions, ...data.planned].map(row => ({
+    id: row.id, payeeId: row.payeeId, tagIds: row.tags.map(tag => tag.id),
+    externalReference: row.externalReference, externalUrl: row.externalUrl
+  })),
+  groups: data.groups.map(row => ({id: row.id, name: row.name, note: row.note,
+    transactionIds: row.transactions.map(tx => tx.id)})),
+  budget: {name: data.budgetPlan.name, start: data.budgetView.period.startDate,
+    end: data.budgetView.period.endDate,
+    lines: select(data.budgetView.lines, ['lineId', 'name', 'categoryIds', 'assigned'])},
+  goals: data.goals.map(row => ({id: row.id, name: row.name, target: row.targetAmount,
+    due: row.targetDate, color: row.logoColor, current: row.insights.currentValue,
+    // The fixture uses percent-only account allocation. Keep it explicit.
+    shares: row.accounts.map(a => ({accountId: a.accountId, percent: a.sharePercent}))})),
+  trackers: select(data.trackers, ['id', 'name', 'startDate', 'endDate', 'limitAmount', 'categoryIds', 'logoColor']),
+};
+assert.equal(details.records.length, 575);
+assert.equal(details.payees.length, 14);
+assert.equal(details.tags.length, 5);
+assert.equal(details.groups.length, 2);
+assert.equal(details.budget.lines.length, 8);
+assert.equal(details.goals.length, 3);
+assert.equal(details.trackers.length, 3);
+for (const row of details.goals) {
+  assert.ok(Number.isSafeInteger(row.target) && Number.isSafeInteger(row.current));
+  for (const share of row.shares) assert.ok(Number.isSafeInteger(share.percent));
+}
+const extended = JSON.stringify({...ledger, details});
+assert.equal(sha(extended), 'c46dffaa77aa9a0d6255a7fdc47b547d496c12d6dd57fe30445f181b49f54a08');
+console.log('Lajur. Lab expanded SHA-256:', sha(extended));
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, 'ledger.json'), text);
+writeFileSync(join(out, 'ledger.json'), extended);

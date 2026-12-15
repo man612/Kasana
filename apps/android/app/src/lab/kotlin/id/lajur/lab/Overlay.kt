@@ -3,6 +3,7 @@ package id.lajur.lab
 import id.lajur.mobile.BalanceTrial
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
@@ -27,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.window.Dialog
@@ -49,35 +53,63 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Discard -> invoke("Buang draf?", "Discard draft?")
     Panel.Lab -> "Design Lab"
     Panel.Trial -> invoke("Simulasi saldo", "Balance trial")
+    Panel.DatePicker -> invoke("Tanggal transaksi", "Transaction date")
+    Panel.Payee -> invoke("Penerima / pengirim", "Payee / payer")
+    Panel.Tags -> invoke("Pilih tag", "Select tags")
+    Panel.Delete -> invoke("Hapus transaksi?", "Delete transaction?")
+    Panel.Filters -> invoke("Filter jurnal", "Journal filters")
+    Panel.Planned -> invoke("Transaksi terencana", "Planned records")
+    Panel.Budget -> invoke("Anggaran", "Budget")
+    Panel.Goals -> invoke("Tujuan", "Goals")
+    Panel.Trackers -> invoke("Tracker", "Trackers")
+    Panel.Groups -> invoke("Grup transaksi", "Transaction groups")
+    Panel.PayeeDirectory -> invoke("Penerima / pengirim", "Payees")
+    Panel.TagDirectory -> invoke("Tag transaksi", "Transaction tags")
+    Panel.WidgetLayout -> invoke("Atur dashboard", "Customize dashboard")
+    Panel.WidgetDetail -> invoke("Detail widget", "Widget details")
 }
 
 @Composable
-internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
+internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}) {
     val s = style
     val panel = requireNotNull(session.panel)
     val settings = session.tuning
-    val exit = { model.update { if (this.panel == panel) back() else this } }
+    val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid || Build.VERSION.SDK_INT < 31
-    val title = s.title(panel)
-    val reduced = animationsDisabled()
-    val picker = panel == Panel.Source || panel == Panel.Destination ||
-        panel == Panel.Category || panel == Panel.Payment
+    val title = when {
+        panel == Panel.Editor && session.draft?.editingId != null -> s("Ubah transaksi", "Edit transaction")
+        panel == Panel.WidgetDetail && session.widgetDetail != null -> s.widgetName(session.widgetDetail)
+        else -> s.title(panel)
+    }
+    val reduced = LocalReducedMotion.current
+    val internalPicker = panel in listOf(Panel.Source, Panel.Destination, Panel.Category, Panel.Payment)
+    val picker = internalPicker || panel in listOf(Panel.DatePicker, Panel.Payee, Panel.Tags)
     val editorScroll = rememberScrollState()
     var opener by remember { mutableStateOf<Panel?>(null) }
     val returning = remember(panel) { if (panel == Panel.Editor) opener else null }
-    // Keep gesture, presentation and model lifecycles separate. No animation of measured
-    // content/keyboard heights and no frame reads above the layer.
+    // Keep gesture, presentation and model lifecycles separate. Keyboard insets
+    // are platform-owned; visual clocks are read inside layer/draw callbacks.
     val reveal = remember(panel) { Animatable(if (reduced) 1f else 0f) }
     val recoil = remember(panel) { Animatable(0f) }
     var drag by remember(panel) { mutableFloatStateOf(0f) }
-    LaunchedEffect(panel, reduced) {
-        if (reduced) reveal.snapTo(1f)
-        else reveal.animateTo(1f, spring(dampingRatio = .95f, stiffness = 560f))
+    val contentReveal = rememberReveal(panel, 360)
+    val dim = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(closing, reduced) {
+        val target = if (closing) 0f else 1f
+        if (reduced) dim.snapTo(target) else dim.animateTo(target, spring(.95f, 600f))
+    }
+    val closed by rememberUpdatedState(onClosed)
+    LaunchedEffect(panel, reduced, closing) {
+        val target = if (closing) 0f else 1f
+        if (reduced) reveal.snapTo(target)
+        else reveal.animateTo(target, spring(dampingRatio = if (closing) .95f else .81f,
+            stiffness = if (closing) 680f else 430f, visibilityThreshold = .01f))
+        if (closing) closed()
     }
     // Restrict dismissal to the header. A list scroll, slider scrub or text selection
     // must never move the window. Cancellation springs home, not through a dirty guard.
-    val handle = Modifier.testTag("sheet-handle").pointerInput(panel, session.saving, reduced) {
-        if (session.saving) return@pointerInput
+    val handle = Modifier.testTag("sheet-handle").pointerInput(panel, session.saving, reduced, closing) {
+        if (session.saving || closing) return@pointerInput
         coroutineScope {
             fun restore() {
                 val distance = drag
@@ -104,7 +136,20 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
     )) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)).testTag("backdrop"),
+        val focus = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
+        val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        // Retarget measured sheet height only when the keyboard is not moving.
+        // IME and safety insets remain controlled by the platform.
+        val heightMotion = if (reduced || imeVisible || panel == Panel.Discard) Modifier else
+            Modifier.animateContentSize(spring(.90f, 460f), alignment = Alignment.BottomCenter)
+        LaunchedEffect(closing) {
+            if (closing) { focus.clearFocus(force = true); keyboard?.hide() }
+        }
+        Box(Modifier.fillMaxSize().drawWithContent {
+            drawRect(Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
+            drawContent()
+        }.testTag("backdrop"),
             contentAlignment = if (panel == Panel.Discard) Alignment.Center else Alignment.BottomCenter) {
             Box(Modifier.matchParentSize()
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
@@ -113,17 +158,20 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                 .graphicsLayer {
                     val remaining = (1f - reveal.value).coerceIn(0f, 1f)
                     val direction = when { picker -> 1; returning != null -> -1; else -> 0 }
-                    translationX = direction * 18.dp.toPx() * remaining
-                    translationY = drag + recoil.value + if (direction == 0) remaining * 14.dp.toPx() else 0f
+                    val travel = if (closing) 28.dp.toPx() else 24.dp.toPx()
+                    alpha = if (closing) reveal.value.coerceIn(0f, 1f) else .62f + .38f * (1f - remaining)
+                    translationX = if (closing) 0f else direction * 18.dp.toPx() * remaining
+                    translationY = drag + recoil.value + if (direction == 0 || closing) remaining * travel else 0f
+                    val compression = (drag / 124.dp.toPx()).coerceIn(0f, 1f)
+                    scaleX = 1f - .022f * remaining - .018f * compression
+                    scaleY = 1f - .018f * remaining
                 }
+                .then(heightMotion)
                 .clip(RoundedCornerShape(settings.radius.dp))
                 .background(s.popup.copy(alpha = if (opaque) 1f else settings.opacity / 100f))
-                .drawWithContent {
-                    drawContent()
-                    if (!opaque) drawLine(Color.White.copy(.28f), Offset(0f, .5f), Offset(size.width * .72f, .5f), 1.dp.toPx())
-                }
+                .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-                .testTag("sheet").semantics { paneTitle = title }
+                .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
                 .padding(horizontal = 16.dp).padding(bottom = 14.dp)
             ) {
                 if (panel != Panel.Discard) {
@@ -134,7 +182,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                             Label(title, 17, true, modifier = Modifier.weight(1f).semantics { heading() })
                             val close = s("Tutup", "Close")
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
-                                .clickable(enabled = !session.saving, role = Role.Button, onClick = exit)
+                                .motionClick(enabled = !session.saving && !closing, onClick = exit)
                                 .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(32.dp).background(s.field, CircleShape)) {
                                     val arm = size.width * .16f
@@ -148,9 +196,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                     }
                     Spacer(Modifier.height(6.dp))
                 }
+                CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        picker || panel == Panel.Trial -> Modifier
+                        internalPicker || panel == Panel.Trial -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -158,23 +207,37 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (panel) {
                             Panel.Directory -> {
-                                Label(s("Data simulasi · tanpa koneksi", "Synthetic data · offline"), color = s.muted)
-                                Tab.entries.forEach { tab ->
-                                    Action(s.tab(tab), Modifier.fillMaxWidth(), tab == session.tab) {
-                                        model.update { copy(tab = tab, panel = null, saved = false) }
+                                RevealItem(0) { Label(s("Data simulasi · tanpa koneksi", "Synthetic data · offline"), color = s.muted) }
+                                Tab.entries.forEachIndexed { i, tab ->
+                                    RevealItem(i + 1) {
+                                        Action(s.tab(tab), Modifier.fillMaxWidth(), tab == session.tab) {
+                                            model.update { copy(tab = tab, panel = null, saved = false) }
+                                        }
                                     }
                                 }
-                                Action(s("Ganti tema", "Switch theme"), Modifier.fillMaxWidth().testTag("theme")) {
+                                RevealItem(4) { Action(s("Ganti tema", "Switch theme"), Modifier.fillMaxWidth().testTag("theme")) {
                                     model.update { copy(dark = !s.dark) }
-                                }
-                                Action("Design Lab", Modifier.fillMaxWidth().testTag("lab")) {
+                                } }
+                                RevealItem(5) { Action("Design Lab", Modifier.fillMaxWidth().testTag("lab")) {
                                     model.update { copy(panel = Panel.Lab) }
-                                }
-                                Action(s.title(Panel.Trial), Modifier.fillMaxWidth().testTag("trial")) {
+                                } }
+                                RevealItem(5) { Action(s.title(Panel.Trial), Modifier.fillMaxWidth().testTag("trial")) {
                                     model.update { copy(panel = Panel.Trial) }
+                                } }
+                                RevealItem(3) {
+                                    CatalogGroup {
+                                        CatalogRow(s.title(Panel.WidgetLayout), modifier = Modifier.testTag("customize-dashboard"),
+                                            open = { model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) } })
+                                        for (target in listOf(Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers,
+                                            Panel.Groups, Panel.PayeeDirectory, Panel.TagDirectory)) {
+                                            SheetRule()
+                                            CatalogRow(s.title(target), modifier = Modifier.testTag("menu-" + target.name),
+                                                open = { model.update { copy(panel = target) } })
+                                        }
+                                    }
                                 }
                             }
-                            Panel.Trial -> BalanceTrial(s.dark, s.english)
+                            Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning) { target ->
                                 opener = target
@@ -183,13 +246,13 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                             Panel.Discard -> Discard(title, exit) {
                                 model.update {
                                     if (this.panel == Panel.Discard)
-                                        copy(panel = null, draft = null, original = null) else this
+                                        cancelDraft() else this
                                 }
                             }
                             Panel.Trend -> Explorer(ledger, session.offset)
                             Panel.Bills -> ledger.bills.forEachIndexed { index, bill ->
                                 if (index > 0) Hairline()
-                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                RevealItem(index) { Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Label(bill.name, 15, true)
@@ -197,21 +260,53 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                                     }
                                     Label(s.money(bill.amount), 15, true,
                                         modifier = Modifier.weight(1f), align = TextAlign.End)
-                                }
+                                } }
                             }
-                            Panel.Receipt -> Receipt(requireNotNull(session.receipt))
+                            Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model)
                             Panel.Lab -> Lab(settings, model)
-                            else -> Picker(panel, requireNotNull(session.draft), ledger, model)
+                            Panel.DatePicker -> CalendarPanel(requireNotNull(session.draft), ledger, model)
+                            Panel.Payee -> PayeePicker(requireNotNull(session.draft), ledger, model)
+                            Panel.Tags -> TagPicker(requireNotNull(session.draft), ledger, model)
+                            Panel.Delete -> {
+                                Label(s("Transaksi akan dihapus dari sesi simulasi. Transfer menghapus kedua sisi.",
+                                    "Delete from this simulation. Transfers remove both legs."), 14, color = s.muted)
+                                if (session.saveFailed) Label(s("Gagal menghapus", "Delete failed"), color = s.red)
+                                Action(s("Hapus transaksi", "Delete transaction"), Modifier.fillMaxWidth().testTag("confirm-delete"),
+                                    primary = true, enabled = !session.saving && !closing, onClick = model::deleteReceipt)
+                                Action(s("Batal", "Cancel"), Modifier.fillMaxWidth(), onClick = exit)
+                            }
+                            Panel.Filters -> FilterPanel(session, ledger, model)
+                            Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers, Panel.Groups,
+                            Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
+                            Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
+                            Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
+                            Panel.Source, Panel.Destination, Panel.Category, Panel.Payment ->
+                                Picker(panel, requireNotNull(session.draft), ledger, model)
                         }
                     }
                 }
                 if (panel == Panel.Editor) {
+                    if (session.draft?.editingId == null) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Label(s("Buat lagi", "Create another"), 13, color = s.muted, modifier = Modifier.weight(1f))
+                        SmallToggle(session.createMore, !session.saving && !closing, "create-more") {
+                            model.update { if (panel == Panel.Editor) copy(createMore = !createMore) else this }
+                        }
+                    }
                     if (session.saveFailed) Label(s("Gagal menyimpan. Draf tetap ada.", "Save failed. Draft kept."), color = s.red)
-                    Action(if (session.saving) s("Menyimpan…", "Saving…") else s("Simpan simulasi", "Save simulation"),
-                        Modifier.fillMaxWidth().testTag("save"), true, session.draft?.valid == true && !session.saving,
-                        model::save)
+                    RevealItem(5) {
+                        Action(if (session.saving) s("Menyimpan…", "Saving…") else s("Simpan simulasi", "Save simulation"),
+                            Modifier.fillMaxWidth().testTag("save"), true, session.draft?.let(ledger::accepts) == true && !session.saving && !closing,
+                            model::save)
+                    }
+                }
                 }
             }
+            if (closing) Box(Modifier.matchParentSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                }
+            }.clearAndSetSemantics { })
         }
     }
 }
@@ -220,7 +315,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
 private fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
     val s = style
     val large = LocalDensity.current.fontScale > 1.2f
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    val reveal = LocalReveal.current
+    Column(Modifier.fillMaxWidth().then(if (reveal != null) Modifier.revealAt(reveal, 1) else Modifier).padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Canvas(Modifier.size(64.dp).background(s.red.copy(.06f), RoundedCornerShape(20.dp)).padding(15.dp)) {
             fun line(x: Int, y: Int, x2: Int, y2: Int) = drawLine(s.red,
@@ -239,7 +335,7 @@ private fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
         }
         @Composable fun Remove(modifier: Modifier) {
             Box(modifier.heightIn(min = 48.dp).testTag("discard").clip(RoundedCornerShape(24.dp))
-                .background(s.red).clickable(role = Role.Button, onClick = confirm)
+                .background(s.red).motionClick(onClick = confirm)
                 .padding(8.dp), contentAlignment = Alignment.Center) {
                 Label(s("Buang draf", "Discard draft"), 14, true, s.canvas, align = TextAlign.Center)
             }
@@ -255,17 +351,17 @@ private fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
 }
 
 @Composable
-private fun Receipt(entry: Entry) {
+private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
     val s = style
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+    RevealItem(0) { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Entity(entry.category)
         Label(entry.note.ifEmpty { entry.category.name }, 16, true, align = TextAlign.Center)
         Label(s.money(entry.signed, true), 27, true, align = TextAlign.Center)
         Label(s.day(entry.date) + " " + entry.date.year, 13, color = s.muted)
         Spacer(Modifier.height(8.dp))
-    }
-    Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
+    } }
+    RevealItem(2) { Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         @Composable fun Detail(label: String, value: String) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,7 +373,25 @@ private fun Receipt(entry: Entry) {
         Hairline()
         Detail(s("Kategori", "Category"), entry.category.name)
         Hairline()
-        Detail(s("Pembayaran", "Payment"), s.payment(entry.payment))
+        if (entry.transfer == null) Detail(s("Pembayaran", "Payment"), s.payment(entry.payment))
+        else {
+            val other = (ledger.entries + ledger.planned).firstOrNull { it.transfer == entry.transfer && it.id != entry.id }
+            if (other != null) Detail(s("Akun lawan", "Other account"), other.account.name)
+        }
+        ledger.catalog.payee(entry.payeeId)?.let { Hairline(); Detail(s("Penerima / pengirim", "Payee / payer"), it.name) }
+        val tags = ledger.catalog.tags(entry.tagIds)
+        if (tags.isNotEmpty()) { Hairline(); Detail(s("Tag", "Tags"), tags.joinToString(", ") { it.name }) }
+        entry.reference?.let { Hairline(); Detail(s("Referensi", "Reference"), it) }
+        entry.url?.let { Hairline(); Detail("URL", it) }
+        if (entry.isPlanned) { Hairline(); Detail(s("Status", "Status"), s("Terencana", "Planned")) }
+    } }
+    RevealItem(4) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Action(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete")) {
+                model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }
+            }
+            Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
+        }
     }
 }
 
@@ -287,9 +401,11 @@ private fun Explorer(ledger: Ledger, offset: Int) {
     val month = ledger.months[offset]
     var selected by remember { mutableIntStateOf(month.points.lastIndex) }
     val point = month.points[selected]
-    Label(s("Saldo akun · ", "Account balance · ") + s.day(point.date), color = s.muted)
-    Label(s.money(point.value), 27, true)
-    Trend(month, Modifier.fillMaxWidth().height(180.dp), selected)
+    RevealItem(0) { Column {
+        Label(s("Saldo akun · ", "Account balance · ") + s.day(point.date), color = s.muted)
+        RollingMoney(point.value, 27)
+    } }
+    RevealItem(1) { Trend(month, Modifier.fillMaxWidth().height(180.dp), selected) }
     if (month.points.size > 1) Slider(selected.toFloat(), { selected = it.roundToInt() },
         valueRange = 0f..month.points.lastIndex.toFloat(), steps = month.points.size - 2,
         modifier = Modifier.semantics { contentDescription = s.day(point.date) })
@@ -300,7 +416,7 @@ private fun Explorer(ledger: Ledger, offset: Int) {
     Label(s("Awal bulan: ", "Opening balance: ") + s.money(month.opening))
     Label(s("Perubahan: ", "Change: ") + s.money(month.closing - month.opening, true))
     month.points.forEachIndexed { index, day ->
-        Action(s.day(day.date) + "    " + s.money(day.value), Modifier.fillMaxWidth(), selected == index) { selected = index }
+        RevealItem(index + 3) { Action(s.day(day.date) + "    " + s.money(day.value), Modifier.fillMaxWidth(), selected == index) { selected = index } }
     }
 }
 

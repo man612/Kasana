@@ -15,12 +15,17 @@ internal data class Category(val id: String, val name: String, val color: String
 internal data class Bill(val name: String, val due: LocalDate, val amount: Long)
 internal data class Entry(
     val id: String, val date: LocalDate, val account: Account, val category: Category,
-    val note: String, val signed: Long, val payment: String, val transfer: String?
+    val note: String, val signed: Long, val payment: String, val transfer: String?,
+    val payeeId: String? = null, val tagIds: Set<String> = emptySet(),
+    val reference: String? = null, val url: String? = null, val isPlanned: Boolean = false
 )
 internal enum class Kind { Expense, Income, Transfer }
 internal data class Draft(
     val key: String, val kind: Kind = Kind.Expense, val digits: String = "", val note: String = "",
-    val from: Account, val to: Account? = null, val category: Category, val payment: String = "bankTransfer"
+    val from: Account, val to: Account? = null, val category: Category, val payment: String = "bankTransfer",
+    val date: LocalDate? = null, val isPlanned: Boolean = false, val payeeId: String? = null,
+    val tagIds: Set<String> = emptySet(), val reference: String? = null, val editingId: String? = null,
+    val url: String? = null
 ) {
     val amount get() = parseLabAmount(digits)
     val valid get() = amount != null && (kind != Kind.Transfer || (to != null && to != from))
@@ -40,13 +45,15 @@ internal data class MonthView(
 }
 internal data class Ledger(
     val asOf: LocalDate, val accounts: List<Account>, val categories: List<Category>,
-    val entries: List<Entry>, val planned: List<Entry>, val bills: List<Bill>
+    val entries: List<Entry>, val planned: List<Entry>, val bills: List<Bill>,
+    val catalog: Catalog = Catalog(), val appliedDrafts: Set<String> = emptySet()
 ) {
     val journal = JournalIndex(entries)
     val balances = accounts.associateWith { account ->
         entries.filter { it.account == account }.signedSum(account.opening)
     }
-    val months = entries.map { YearMonth.from(it.date) }.distinct().sortedDescending().map { month ->
+    // Preserve all twelve periods even if a session deletion empties a month.
+    val months = generateSequence(YearMonth.from(asOf)) { it.minusMonths(1) }.take(12).map { month ->
         val start = month.atDay(1)
         val rows = entries.filter { YearMonth.from(it.date) == month }
         val initial = accounts.fold(0L) { value, account -> checkedSum(value, account.opening) }
@@ -59,25 +66,71 @@ internal data class Ledger(
             DayPoint(day, value)
         }
         MonthView(month, opening, points, rows)
+    }.toList()
+    fun begin() = Draft(java.util.UUID.randomUUID().toString(), from = accounts.first(), category = categories[2], date = asOf)
+
+    fun createMore(previous: Draft) = begin().copy(kind = previous.kind, from = previous.from,
+        to = previous.to.takeIf { previous.kind == Kind.Transfer }, payment = previous.payment,
+        date = minOf(previous.date ?: asOf, asOf))
+
+    fun accepts(draft: Draft): Boolean {
+        val day = draft.date ?: asOf
+        val earliest = months.lastOrNull()?.month?.atDay(1) ?: asOf
+        return draft.valid && !(draft.isPlanned && draft.kind == Kind.Transfer) &&
+            (draft.kind == Kind.Transfer || !draft.category.icon.startsWith("arrow-swap")) && day >= earliest && day <= asOf.plusYears(1) &&
+            (if (draft.isPlanned) day > asOf else day <= asOf) &&
+            draft.from in accounts && draft.category in categories &&
+            (draft.kind != Kind.Transfer || draft.to in accounts) &&
+            draft.payment in payments && draft.note.length <= 160 &&
+            (draft.payeeId == null || catalog.payee(draft.payeeId) != null) &&
+            draft.tagIds.all { id -> catalog.tags.any { it.id == id } } &&
+            (draft.reference?.length ?: 0) <= 160
     }
-    fun begin() = Draft(java.util.UUID.randomUUID().toString(), from = accounts.first(), category = categories[2])
+
+    fun edit(entry: Entry): Draft {
+        val all = entries + planned
+        require(all.any { it.id == entry.id })
+        val source = if (entry.transfer != null) all.single { it.transfer == entry.transfer && it.signed < 0 } else entry
+        val destination = if (source.transfer != null) all.single { it.transfer == source.transfer && it.signed > 0 }.account else null
+        return begin().copy(kind = if (destination != null) Kind.Transfer else if (source.signed > 0) Kind.Income else Kind.Expense,
+            digits = kotlin.math.abs(source.signed).toString(), note = source.note, from = source.account,
+            to = destination, category = source.category, payment = source.payment, date = source.date,
+            isPlanned = source.isPlanned, payeeId = source.payeeId, tagIds = source.tagIds,
+            reference = source.reference, editingId = source.id, url = source.url)
+    }
+
+    fun erase(id: String): Ledger {
+        val row = (entries + planned).single { it.id == id }
+        fun retain(entry: Entry) = entry.id != row.id && (row.transfer == null || entry.transfer != row.transfer)
+        return copy(entries = entries.filter(::retain), planned = planned.filter(::retain))
+    }
 
     // Both transfer legs are published together, or neither. A replay of the same draft is a no-op.
     fun simulate(draft: Draft): Ledger {
-        require(draft.valid && draft.from in accounts && draft.category in categories)
-        require(draft.payment in payments && draft.note.length <= 160)
-        if (entries.any { it.id == draft.key }) return this
+        if (draft.key in appliedDrafts || entries.any { it.id == draft.key } || planned.any { it.id == draft.key }) return this
+        require(accepts(draft))
+        val prior = draft.editingId?.let { id -> (entries + planned).single { it.id == id } }
+        val base = prior?.let { erase(it.id) } ?: this
         val value = requireNotNull(draft.amount)
         val pair = draft.kind == Kind.Transfer
         val category = if (pair) categories.single { it.icon == "arrow-swap-20-filled" } else draft.category
-        val primary = Entry(draft.key, asOf, draft.from, category, draft.note.trim(),
-            if (draft.kind == Kind.Income) value else -value, draft.payment, draft.key.takeIf { pair })
+        val rootId = prior?.id ?: draft.key
+        val transferId = if (pair) prior?.transfer ?: rootId else null
+        val primary = Entry(rootId, draft.date ?: asOf, draft.from, category, draft.note.trim(),
+            if (draft.kind == Kind.Income) value else -value, draft.payment, transferId,
+            draft.payeeId.takeUnless { pair }, draft.tagIds, draft.reference?.trim()?.takeIf { it.isNotEmpty() },
+            draft.url, draft.isPlanned)
         val next = if (pair) {
             val target = requireNotNull(draft.to)
             require(target in accounts)
-            listOf(primary, primary.copy(id = draft.key + ":in", account = target, signed = value))
+            val oldDestination = prior?.transfer?.let { id -> (entries + planned).firstOrNull { it.transfer == id && it.signed > 0 }?.id }
+            listOf(primary, primary.copy(id = oldDestination ?: rootId + ":in", account = target, signed = value))
         } else listOf(primary)
-        return copy(entries = next + entries)
+        // Stable date sort: new same-day rows retain insertion order and both transfer legs.
+        return if (draft.isPlanned) base.copy(planned = (next + base.planned).sortedBy { it.date },
+            appliedDrafts = appliedDrafts + draft.key)
+        else base.copy(entries = (next + base.entries).sortedByDescending { it.date },
+            appliedDrafts = appliedDrafts + draft.key)
     }
 }
 
@@ -88,6 +141,7 @@ private fun date(value: String) = OffsetDateTime.parse(value).atZoneSameInstant(
 
 internal fun parseLedger(text: String): Ledger {
     val json = JSONObject(text)
+    val catalog = parseCatalog(json)
     val accountRows = json.getJSONArray("accounts")
     val accounts = accountRows.read {
         Account(it.getString("id"), it.getString("name"), it.getString("logoColor"),
@@ -104,16 +158,24 @@ internal fun parseLedger(text: String): Ledger {
             "expense" -> -amount
             else -> error("Unknown direction")
         }
-        Entry(it.getString("id"), date(it.getString("time")), accounts.getValue(it.getString("accountId")),
+        val id = it.getString("id")
+        val details = catalog.records[id]
+        Entry(id, date(it.getString("time")), accounts.getValue(it.getString("accountId")),
             categories.getValue(it.getString("categoryId")), it.getString("note"), signed,
-            it.getString("paymentType"), if (it.isNull("transferId")) null else it.getString("transferId"))
+            it.getString("paymentType"), if (it.isNull("transferId")) null else it.getString("transferId"),
+            details?.payeeId, details?.tagIds.orEmpty(), details?.reference, details?.url, key == "planned")
     }
     val bills = json.getJSONArray("subscriptions").read {
         Bill(it.getString("name"), LocalDate.parse(it.getString("dueDate")), it.getLong("expectedAmount"))
     }.sortedBy { it.due }
     val ledger = Ledger(date(json.getString("asOf")), accounts.values.toList(), categories.values.toList(),
-        rows("transactions"), rows("planned"), bills)
+        rows("transactions"), rows("planned"), bills, catalog)
     require(ledger.accounts.size == 6 && ledger.entries.size == 572 && ledger.entries.distinctBy { it.id }.size == 572)
+    if (catalog.records.isNotEmpty()) {
+        require(catalog.records.keys == (ledger.entries + ledger.planned).map { it.id }.toSet())
+        require(catalog.accounts.keys == ledger.accounts.map { it.id }.toSet())
+        catalog.goals.forEach { require(ledger.goalValue(it) == it.initialValue) }
+    }
     require(ledger.entries.all { it.date <= ledger.asOf } && ledger.planned.all { it.date > ledger.asOf })
     ledger.entries.filter { it.transfer != null }.groupBy { it.transfer }.values.forEach { legs ->
         require(legs.size == 2 && legs[0].account != legs[1].account && legs.signedSum() == 0L)
