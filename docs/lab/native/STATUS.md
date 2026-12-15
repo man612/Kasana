@@ -35,3 +35,17 @@ test, iOS simulator test and iOS framework link tasks. This verifies source
 and configuration only. The Apple lane must still execute both Native tests
 and XCUITest against the same remote commit as the Android lab before I-R1
 can pass. Apple distribution and the existing Vue fallback are out of scope.
+
+### First hosted Android run
+
+The [d513a4df Android job](https://github.com/man612/Kasana/actions/runs/49591385974/job/152709444883)
+built the APK, ran the app test task and ran lint successfully in the same
+Gradle invocation (3m36s, 54 actionable tasks, 52 executed and 2 from cache).
+Its separate artifact collector exited 1, so the overall job failed and no
+APK, PNG, exact JUnit totals or certificate digest were published.
+Source diagnosis: the collector assumed a single minimum-SDK label, while
+AAPT2 has used two spellings. The follow-up parser accepts both documented
+spellings while requiring one exact numeric value; it retains exact lab ID,
+target SDK, debuggable, permissions, signature and screenshot gates. Five
+parser regression test groups ran locally. The fixed collector still needs
+hosted readback and is not a backdated pass for the first job.

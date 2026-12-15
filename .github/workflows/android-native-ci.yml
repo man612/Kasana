@@ -64,6 +64,7 @@ jobs:
         run: |
           bash scripts/lab/native/preflight.sh --require-sdk
           git diff --check
+          python3 scripts/lab/native/test-check-apk-badging.py -v
       - name: Validate the wrapper and configure Gradle cache
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:

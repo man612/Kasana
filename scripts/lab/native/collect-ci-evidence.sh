@@ -24,22 +24,24 @@ mapfile -d '' shared_results < <(find "$shared_results_dir" -maxdepth 1 -type f 
   exit 1
 }
 mkdir -p "$output/previews"
-"$build_tools/aapt2" dump badging "$apk" >"$output/apk-badging.txt"
-grep -Eq '^package: name=.id[.]lajur[.]lab. versionCode=.[1-9][0-9]*. versionName=.' "$output/apk-badging.txt"
-grep -Fx "sdkVersion:'26'" "$output/apk-badging.txt"
-grep -Fx "targetSdkVersion:'35'" "$output/apk-badging.txt"
-grep -Fx 'application-debuggable' "$output/apk-badging.txt"
-# The only allowed permission is AndroidX's app-private receiver permission.
-if grep -E '^uses-permission[^:]*:' "$output/apk-badging.txt" | grep -Ev "name='id[.]lajur[.]lab[.]DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"; then
-  echo 'Unexpected permission in the synthetic-only APK. Do not distribute.' >&2
+"$build_tools/aapt2" dump badging "$apk" >"$output/apk-badging.txt" || {
+  echo 'Could not decode Android APK metadata with aapt2.' >&2
   exit 1
-fi
-if unzip -Z1 "$apk" | grep -Ei '(^|/)([.]env[^/]*|[^/]+[.](pem|key|jks|p12|keystore))$' >/dev/null; then
+}
+python3 "$repo/scripts/lab/native/check-apk-badging.py" "$output/apk-badging.txt"
+apk_entries=$(unzip -Z1 "$apk") || { echo 'APK ZIP entries could not be read.' >&2; exit 1; }
+if grep -Ei '(^|/)([.]env[^/]*|[^/]+[.](pem|key|jks|p12|keystore))$' <<< "$apk_entries" >/dev/null; then
   echo 'Unexpected credential-shaped entry in Lab APK. Do not distribute.' >&2
   exit 1
 fi
-"$build_tools/apksigner" verify --verbose --print-certs "$apk" > "$output/apk-signature.txt"
-grep -F 'certificate SHA-256 digest:' "$output/apk-signature.txt"
+"$build_tools/apksigner" verify --verbose --print-certs "$apk" > "$output/apk-signature.txt" || {
+  echo 'APK signature verification failed.' >&2
+  exit 1
+}
+grep -E '^Signer #[0-9]+ certificate SHA-256 digest: [[:xdigit:]]{64}$' "$output/apk-signature.txt" || {
+  echo 'No verified APK signing certificate SHA-256 reported.' >&2
+  exit 1
+}
 python3 - "$output" "${results[@]}" --shared "${shared_results[@]}" --png "${previews[@]}" <<'PY'
 import html
 import pathlib
