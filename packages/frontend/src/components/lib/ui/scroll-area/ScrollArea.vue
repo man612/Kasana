@@ -4,6 +4,7 @@ import { ScrollAreaCorner, ScrollAreaRoot, type ScrollAreaRootProps, ScrollAreaV
 import { provide, ref } from 'vue';
 
 import ScrollBar from './ScrollBar.vue';
+import NativeScrollViewport from './NativeScrollViewport.vue';
 import { SCROLL_AREA_IDS } from './types';
 
 const props = withDefaults(
@@ -16,6 +17,7 @@ const props = withDefaults(
       scrollAreaId?: SCROLL_AREA_IDS;
       /** Renders a horizontal scrollbar in addition to the vertical one (wide tables). */
       withHorizontalScrollbar?: boolean;
+      native?: boolean;
     }
   >(),
   {
@@ -28,7 +30,7 @@ const props = withDefaults(
   },
 );
 
-const viewportRef = ref<typeof ScrollAreaViewport | null>(null);
+const viewportRef = ref<InstanceType<typeof ScrollAreaViewport> | InstanceType<typeof NativeScrollViewport> | null>(null);
 
 // Provide the viewport ref using the scrollAreaId as the key, so that
 // children can inject it and refer to it. For example virtualized lists.
@@ -40,7 +42,12 @@ defineExpose({ viewportRef });
 </script>
 
 <template>
-  <ScrollAreaRoot :type="type" :class="cn('relative overflow-hidden', props.class)">
+  <div v-if="native && !withHorizontalScrollbar" :class="cn('relative overflow-hidden', props.class)">
+    <NativeScrollViewport ref="viewportRef" :class="cn('h-full w-full rounded-[inherit]', props.viewportClass)" @scroll="scrollY">
+      <slot />
+    </NativeScrollViewport>
+  </div>
+  <ScrollAreaRoot v-else :type="type" :class="cn('relative overflow-hidden', props.class)">
     <ScrollAreaViewport
       ref="viewportRef"
       :class="cn('h-full w-full rounded-[inherit]', props.viewportClass)"

@@ -1,6 +1,17 @@
 <template>
+  <main
+    v-if="mobileLabOnly && !isMobileView"
+    data-testid="mobile-lab-desktop-paused"
+    class="bg-background text-foreground grid min-h-dvh place-items-center p-6"
+  >
+    <div class="max-w-sm space-y-3">
+      <h1 class="text-xl font-semibold">Lajur. Mobile Lab</h1>
+      <p class="text-muted-foreground text-sm">Mode desktop sementara dinonaktifkan untuk pengujian mobile. Buka di HP atau kecilkan viewport ke lebar maksimum 767 px.</p>
+      <p class="text-muted-foreground text-xs">Desktop reguler tidak dihapus. Data dan fitur bisnis tetap sama.</p>
+    </div>
+  </main>
   <div
-    class="nx-shell nx-mobile-system bg-background flex h-dvh max-md:flex-col" :data-dock-visible="isMobileView && !isFocusPage && !hideBottomNavigation"
+    v-else class="nx-shell nx-mobile-system bg-background flex h-dvh max-md:flex-col" :data-dock-visible="isMobileView && !isFocusPage && !hideBottomNavigation"
     @touchstart.passive="onDashboardTouchStart"
     @touchend="onDashboardTouchEnd"
     @touchcancel="clearDashboardTouch"
@@ -20,7 +31,7 @@
     </div>
 
     <div class="nx-app-viewport [container-type:size] min-h-0 min-w-0 flex-1">
-      <ScrollArea ref="scrollAreaRef" class="h-full nx-app-scroll" scrollbar-class="z-40" :scroll-area-id="SCROLL_AREA_IDS.dashboard">
+      <ScrollArea ref="scrollAreaRef" :native="nativeMobileScroll && isMobileView" class="h-full nx-app-scroll" scrollbar-class="z-40" :scroll-area-id="SCROLL_AREA_IDS.dashboard">
         <div v-show="!isFocusPage" class="nx-shell-header bg-card dark:bg-background sticky top-0 z-30"><ui-header /></div>
 
         <template v-if="isAppInitialized">
@@ -83,10 +94,11 @@ import ShareInvitationDialog from '@/components/dialogs/share-invitation-dialog.
 import { Button } from '@/components/lib/ui/button';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { SCROLL_AREA_IDS } from '@/components/lib/ui/scroll-area/types';
-import { QuickStartPanel, QuickStartSidebar, QuickStartTrigger } from '@/components/quick-start';
-import Sidebar from '@/components/sidebar/index.vue';
-import LajurPrimaryRail from '@/components/sidebar/lajur-primary-rail.vue';
-import SidebarRail from '@/components/sidebar/sidebar-rail.vue';
+import QuickStartPanel from '@/components/quick-start/quick-start-panel.vue';
+import QuickStartTrigger from '@/components/quick-start/quick-start-trigger.vue';
+
+
+
 import { useSidebarCollapsed } from '@/components/sidebar/use-sidebar-collapsed';
 import { isMobileSheetOpen } from '@/composable/global-state/mobile-sheet';
 import { mobilePageSwipeEnabled } from '@/common/utils/mobile-navigation-gesture';
@@ -98,13 +110,25 @@ import { useCurrenciesStore } from '@/stores/currencies';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { useRootStore } from '@/stores/root';
 import { storeToRefs } from 'pinia';
-import { computed, nextTick, ref, watch, onScopeDispose } from 'vue';
+import { computed, defineAsyncComponent, nextTick, ref, watch, onScopeDispose } from 'vue';
 import {i18n,loadChunks} from '@/i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 useHead({
   meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 });
+
+// Desktop suspension is restricted to the synthetic lab modes, not a
+// device/UA spoof or a removal of desktop routes. Set VITE_LAJUR_DESKTOP=1
+// at server launch to opt in to the desktop comparison profile.
+const mobileLabOnly = ['native-lab', 'native-lab-production'].includes(import.meta.env.MODE)
+  && import.meta.env.VITE_LAJUR_DESKTOP !== '1';
+const nativeMobileScroll = mobileLabOnly && import.meta.env.VITE_LAJUR_NATIVE_SCROLL !== '0';
+// Avoid evaluating desktop-only components in the mobile startup graph.
+const Sidebar = defineAsyncComponent(() => import('@/components/sidebar/index.vue'));
+const LajurPrimaryRail = defineAsyncComponent(() => import('@/components/sidebar/lajur-primary-rail.vue'));
+const SidebarRail = defineAsyncComponent(() => import('@/components/sidebar/sidebar-rail.vue'));
+const QuickStartSidebar = defineAsyncComponent(() => import('@/components/quick-start/quick-start-sidebar.vue'));
 
 const router = useRouter();
 const route = useRoute();
