@@ -101,3 +101,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 - [Editor disabled autofocus and measurement correction](evidence/r04-editor-focus-2026-12-15.md): four A/B disabled focus calls 11-22ms eliminated; editor focus and dirty confirmation PASS; scoped Journal readiness; strict 120 gate unsupported at 59.88Hz. Audio unchanged; next cold lifecycle work.
 
 - [Frame attribution and 120Hz research](evidence/r04-frame-attribution-research-2026-12-15.md): guarded production build stopped safely, 20-phase normal/reduced-motion LoAF diagnostic complete; cold route/data flush and editor mount remain primary, next isolate production artifact and staged critical UI. No runtime source change or acceptance.
+
+- [Deferred Upcoming rows](evidence/r04-upcoming-deferred-rows-2026-12-15.md): initial collapsed panel 107 -> 19 descendants, six expanded contents equal, lifecycle and Journal regressions PASS. Diagnostic first-ready median 243 -> 218ms; 120Hz and production still open.

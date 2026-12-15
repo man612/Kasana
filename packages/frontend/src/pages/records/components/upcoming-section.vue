@@ -24,7 +24,7 @@ import { ACCOUNT_TYPES, TRANSACTION_TYPES, TransactionModel } from '@bt/shared/t
 import { addDays, isBefore, isFuture, parseISO, startOfDay } from 'date-fns';
 import { AlertCircleIcon, CalendarClockIcon, ChevronDownIcon, CircleCheckIcon, EyeOffIcon, PencilIcon, Trash2Icon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 /** Payments due within this many days (inclusive) count as upcoming. */
@@ -67,6 +67,12 @@ const {
 } = usePendingPlannedTransactions({ enabled: () => props.active !== false });
 
 const isLoading = computed(() => isLoadingSubscriptions.value || isPlansPending.value);
+// Do not mount hidden rows or their dialog infrastructure before the first
+// expansion. Retain them afterwards to preserve existing dialog/exit lifetimes.
+const rowsVisited = ref(false);
+watch(showRows, (visible) => {
+  if (visible) rowsVisited.value = true;
+}, { immediate: true, flush: 'sync' });
 
 /**
  * Returns all actionable subscriptions sorted overdue-first, then by dueDate ASC.
@@ -236,7 +242,7 @@ function confirmDeletePlan() {
         </DesktopOnlyTooltip>
       </div>
 
-      <div v-show="showRows" class="nx-upcoming-rows">
+      <div v-if="rowsVisited" v-show="showRows" class="nx-upcoming-rows">
       <!-- One row per actionable subscription (overdue first, then upcoming by dueDate ASC) -->
       <div v-for="sub in relevantSubscriptions" :key="sub.id" class="flex min-w-0 items-center gap-3">
         <BrandLogo v-bind="toEntityLogoDisplayProps(sub)" :name="sub.name" class="size-7 shrink-0" />
@@ -358,6 +364,7 @@ function confirmDeletePlan() {
       </div>
     </div>
 
+    <template v-if="rowsVisited">
     <!-- Mark-paid dialog instance owned here; avoids duplicating it per list row. -->
     <SubscriptionMarkPaidDialog ref="markPaidDialogRef" />
 
@@ -388,6 +395,7 @@ function confirmDeletePlan() {
       <template #title>{{ $t('records.upcomingSection.deletePlanTitle') }}</template>
       <template #description>{{ $t('records.upcomingSection.deletePlanDescription') }}</template>
     </ResponsiveAlertDialog>
+    </template>
   </div>
 </template>
 
