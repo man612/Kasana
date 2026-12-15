@@ -21,6 +21,8 @@ const props = defineProps<
     dimBackdrop?: boolean;
     appBlocking?: boolean;
     adaptiveHeight?: boolean;
+    animateHeight?: boolean;
+    externalKeyboardResize?: boolean;
     intrinsicHeightMotion?: boolean;
   }
 >();
@@ -34,6 +36,8 @@ const delegatedProps = computed(() => {
     dimBackdrop: _dimBackdrop,
     appBlocking: _appBlocking,
     adaptiveHeight: _adaptiveHeight,
+    animateHeight: _animateHeight,
+    externalKeyboardResize: _externalKeyboardResize,
     intrinsicHeightMotion: _intrinsicHeightMotion,
     ...delegated
   } = props;
@@ -42,14 +46,14 @@ const delegatedProps = computed(() => {
 });
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
-const keyboard = useKeyboardViewport(computed(() => Boolean(props.adaptiveHeight)));
+const dialog = injectDialogRootContext();
+const keyboard = useKeyboardViewport(computed(() => Boolean(props.adaptiveHeight && dialog.open.value)));
 const sheetStyle = computed(() =>
   props.adaptiveHeight && keyboard.value
     ? { bottom: `${keyboard.value.bottomInset}px`, maxHeight: `calc(${keyboard.value.height}px - 1rem)` }
     : undefined,
 );
 const describedByAttrs = useDescribedByAttrs();
-const dialog = injectDialogRootContext();
 
 // Focus the frame when Vaul suppresses autofocus to avoid summoning the keyboard.
 const focusDrawer = async () => {
@@ -70,10 +74,10 @@ const focusDrawer = async () => {
         :inert="!dialog.open.value"
         :aria-modal="dialog.modal.value || undefined"
         @open-auto-focus="focusDrawer"
-        v-animate-dialog-height="Boolean(adaptiveHeight && !intrinsicHeightMotion)"
+        v-animate-dialog-height="Boolean((adaptiveHeight || animateHeight) && !intrinsicHeightMotion)"
         v-bind="{ ...forwarded, ...describedByAttrs, ...$attrs }"
         :style="sheetStyle"
-        :data-keyboard-resize="keyboard ? '' : undefined"
+        :data-keyboard-resize="keyboard || externalKeyboardResize ? '' : undefined"
         :class="
           cn(
             'lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto max-h-[95vh] flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none!',

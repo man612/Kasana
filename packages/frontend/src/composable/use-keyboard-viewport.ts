@@ -18,11 +18,14 @@ export function useKeyboardViewport(enabled: Ref<boolean>) {
         bounds.value = undefined;
         return;
       }
-      bounds.value = {
+      const next = {
         top: viewport.offsetTop,
         height: viewport.height,
         bottomInset: Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height),
       };
+      const current = bounds.value;
+      if (current && current.top === next.top && current.height === next.height && current.bottomInset === next.bottomInset) return;
+      bounds.value = next;
     });
   };
 

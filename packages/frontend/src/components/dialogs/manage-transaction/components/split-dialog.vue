@@ -172,7 +172,7 @@ const handleClearAll = () => {
 </script>
 
 <template>
-  <ResponsiveDialog
+  <ResponsiveDialog intrinsic-height-motion
     v-model:open="isOpen"
     custom-close
     dialog-content-class="max-h-[85dvh] overflow-hidden sm:max-w-lg"

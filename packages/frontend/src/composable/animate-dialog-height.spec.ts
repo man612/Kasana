@@ -61,7 +61,7 @@ describe('dialog height transitions', () => {
     expect(animate).toHaveBeenCalledOnce();
     expect(animate).toHaveBeenCalledWith(
       [{ height: '302px' }, { height: '380px' }],
-      expect.objectContaining({ duration: 190 }),
+      expect.objectContaining({ duration: 260 }),
     );
     cleanup();
     expect(disconnect).toHaveBeenCalledOnce();
@@ -86,7 +86,7 @@ describe('dialog height transitions', () => {
     notify(700);
     expect(animate).toHaveBeenCalledWith(
       [{ height: '270px' }, { height: '700px' }],
-      expect.objectContaining({ duration: 190 }),
+      expect.objectContaining({ duration: 260 }),
     );
     cleanup();
   });
@@ -116,7 +116,7 @@ describe('dialog height transitions', () => {
     notify(390);
     expect(animate).toHaveBeenCalledWith(
       [{ height: '330px' }, { height: '390px' }],
-      expect.objectContaining({ duration: 190 }),
+      expect.objectContaining({ duration: 260 }),
     );
     cleanup();
   });

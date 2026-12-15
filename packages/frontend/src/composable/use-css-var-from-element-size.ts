@@ -33,7 +33,10 @@ export const useCssVarFromElementSize = ({ cssVars }: { cssVars: CssVarConfig[] 
       cssVars.forEach(({ cssVarName, sizeSource = 'borderBoxSize' }) => {
         const height = sizeSource === 'borderBoxSize' ? entry.borderBoxSize[0]!.blockSize : entry.contentRect.height;
 
-        document.documentElement.style.setProperty(cssVarName, `${height}px`);
+        if (!Number.isFinite(height)) return;
+        const rootStyle = document.documentElement.style;
+        const value = `${height}px`;
+        if (rootStyle.getPropertyValue(cssVarName) !== value) rootStyle.setProperty(cssVarName, value);
       });
     }
   });

@@ -108,6 +108,9 @@ useCloseDialogWhen({ when: () => !!props.closeWhen, close });
 
       <Drawer.DrawerContent
         :custom-indicator="props.drawerCustomIndicator"
+        :animate-height="!props.noInternalScroll"
+        :intrinsic-height-motion="props.intrinsicHeightMotion"
+        :external-keyboard-resize="Boolean(keyboard)"
         :dim-backdrop="props.raised"
         :app-blocking="!props.dismissible"
         :style="drawerKeyboardStyle"
