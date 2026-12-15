@@ -1297,6 +1297,20 @@ const templateVisited=ref(false);
 watch(isSplitDialogOpen,open=>{if(open)splitVisited.value=true});
 watch(templating.editor.isOpen,open=>{if(open)templateVisited.value=true});
 
+// Keep each confirmation's first-open authority in the existing state.
+// Once opened, leave its primitive mounted through exit and subsequent opens.
+const mountOnFirstOpen = (open: Readonly<{ value: boolean }>) => {
+  const visited = ref(open.value);
+  watch(() => open.value, (value) => {
+    if (value) visited.value = true;
+  }, { flush: 'sync' });
+  return visited;
+};
+const templateApplyVisited = mountOnFirstOpen(templating.isApplyConfirmOpen);
+const duplicateConfirmVisited = mountOnFirstOpen(isDuplicateConfirmOpen);
+const multiAccountConfirmVisited = mountOnFirstOpen(confirmDisableMultiAccountOpen);
+const optionalRemovalConfirmVisited = mountOnFirstOpen(isOptionalRemovalConfirmOpen);
+
 defineExpose({
   focusAmount: () => (isAmountFieldDisabled.value ? targetAmountFieldRef.value : editableAmountFieldRef.value)?.focus(),
   hasUnsavedChanges,
@@ -2119,6 +2133,7 @@ onUnmounted(() => {
               />
 
               <ResponsiveAlertDialog
+                v-if="templateApplyVisited"
                 v-model:open="templating.isApplyConfirmOpen.value"
                 :confirm-label="$t('dialogs.manageTransaction.templates.use')"
                 @confirm="templating.confirmApply"
@@ -2144,6 +2159,7 @@ onUnmounted(() => {
         <template #description>{{ $t('dialogs.manageTransaction.form.deleteConfirmDescription') }}</template>
       </ResponsiveAlertDialog>
       <ResponsiveAlertDialog
+        v-if="duplicateConfirmVisited"
         v-model:open="isDuplicateConfirmOpen"
         :confirm-label="$t('dialogs.manageTransaction.form.duplicateConfirmAction')"
         @confirm="duplicate"
@@ -2152,6 +2168,7 @@ onUnmounted(() => {
         <template #description>{{ $t('dialogs.manageTransaction.form.duplicateConfirmDescription') }}</template>
       </ResponsiveAlertDialog>
       <ResponsiveAlertDialog
+        v-if="multiAccountConfirmVisited"
         v-model:open="confirmDisableMultiAccountOpen"
         :confirm-label="$t('dialogs.manageTransaction.form.paymentLegs.disableConfirmAction')"
         confirm-variant="destructive"
@@ -2163,6 +2180,7 @@ onUnmounted(() => {
         }}</template>
       </ResponsiveAlertDialog>
       <ResponsiveAlertDialog
+        v-if="optionalRemovalConfirmVisited"
         v-model:open="isOptionalRemovalConfirmOpen"
         :confirm-label="$t('kasana.optionalFields.remove')"
         confirm-variant="destructive"
