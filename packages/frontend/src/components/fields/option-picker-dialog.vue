@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ImmediateSectionTransition from '@/components/common/immediate-section-transition.vue';
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import DialogHeaderActions from '@/components/common/dialog-header-actions.vue';
 import { Button } from '@/components/lib/ui/button';
@@ -136,14 +137,14 @@ const pick = (value: string) => {
         :error-message="errorMessage"
         field-class="border-input bg-input-background hover:bg-muted/60 focus-visible:ring-ring flex h-10 w-full min-w-0 items-center gap-2 rounded-md border px-3 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50 md:h-9"
       >
-        <Transition name="lajur-info-reveal" mode="out-in">
+        <ImmediateSectionTransition :duration="180" :distance="-5" :initial-opacity="0.85">
           <span :key="selected?.value ?? 'empty-option'" class="flex min-w-0 flex-1 items-center gap-2">
             <component :is="selected.icon" v-if="selected?.icon" class="size-4 shrink-0" :class="selected.iconClass" />
             <span class="min-w-0 flex-1 truncate" :class="!selected && 'text-muted-foreground'">
               {{ selected?.label ?? placeholder ?? label }}
             </span>
           </span>
-        </Transition>
+        </ImmediateSectionTransition>
       </PickerDialogTrigger>
       <Dialog.DialogContent
         blur-overlay

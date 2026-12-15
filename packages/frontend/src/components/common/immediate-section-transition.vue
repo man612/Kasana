@@ -1,4 +1,9 @@
 <script setup lang="ts">
+const props = withDefaults(defineProps<{ duration?: number; distance?: number; initialOpacity?: number }>(), {
+  duration: 260,
+  distance: 4,
+  initialOpacity: 0.9,
+});
 // No DOM wrapper or CSS leave-frame scheduling. Old route authority and
 // geometry disappear in the same patch; the incoming route stays readable.
 const running = new WeakMap<Element, () => void>();
@@ -16,8 +21,8 @@ const enter = (element: Element, done: () => void) => {
   let motion: Animation;
   try {
     motion = element.animate(
-      [{ opacity: 0.9, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }],
-      { duration: 260, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' },
+      [{ opacity: props.initialOpacity, transform: 	ranslateY(px) }, { opacity: 1, transform: 'translateY(0)' }],
+      { duration: props.duration, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' },
     );
   } catch {
     done();

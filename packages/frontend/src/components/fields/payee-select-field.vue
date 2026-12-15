@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ImmediateSectionTransition from '@/components/common/immediate-section-transition.vue';
 import { useAccountPayees, useDeletePayee, usePayeeLookup, usePayees } from '@/composable/data-queries/payees';
 import * as Popover from '@/components/lib/ui/popover';
 import * as Dialog from '@/components/lib/ui/dialog';
@@ -249,7 +250,7 @@ async function removePayee() {
             "
             data-test="payee-select-field"
           >
-            <Transition name="lajur-payee-value" mode="out-in">
+            <ImmediateSectionTransition :duration="160" :distance="3" :initial-opacity="0.85">
               <span :key="modelValue || selectedLabel" class="flex min-w-0 flex-1 items-center gap-2">
                 <BrandLogo
                   v-if="selectedPayee"
@@ -264,7 +265,7 @@ async function removePayee() {
                   {{ selectedLabel || placeholderResolved }}
                 </span>
               </span>
-            </Transition>
+            </ImmediateSectionTransition>
           </button>
         </component>
         <Transition name="lajur-payee-clear">

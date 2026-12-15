@@ -1,7 +1,7 @@
 <!-- eslint-disable vuejs-accessibility/aria-role -->
 <template>
   <DefineCategoryValue>
-    <Transition name="lajur-info-reveal" mode="out-in">
+    <ImmediateSectionTransition :duration="180" :distance="-5" :initial-opacity="0.85">
       <span
         :key="selectedValue?.id ?? 'empty-category'"
         class="flex min-w-0 flex-1 items-center gap-2"
@@ -20,7 +20,7 @@
           {{ selectedValue?.name || placeholder }}
         </span>
       </span>
-    </Transition>
+    </ImmediateSectionTransition>
   </DefineCategoryValue>
 
   <DefineCategoryClear>
@@ -231,7 +231,7 @@
     <FieldError :animated="animateError" :error-message="errorMessage" />
 
     <!-- Mobile: Drawer -->
-    <Drawer.Drawer v-if="isMobile" :open="isOpen" fixed @update:open="handleDrawerOpenChange">
+    <Drawer.Drawer v-if="isMobile && (mobileDrawerVisited || isOpen)" :open="isOpen" fixed @update:open="handleDrawerOpenChange">
       <Drawer.DrawerContent
         custom-indicator
         class="h-[88dvh] max-h-[92dvh] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] motion-safe:transition-[max-height,bottom] motion-safe:duration-150"
@@ -306,6 +306,7 @@
 </template>
 
 <script setup lang="ts">
+import ImmediateSectionTransition from '@/components/common/immediate-section-transition.vue';
 import { Button } from '@/components/lib/ui/button';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import HintIcon from '@/components/common/hint-icon.vue';
@@ -389,6 +390,12 @@ const selectedValue = ref<FormattedCategory | null>(props.modelValue ?? null);
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const searchQuery = ref('');
 const isOpen = ref(false);
+// The mobile trigger is outside Vaul's root. Do not allocate its viewport
+// listeners and nested drawer context until the picker is actually used.
+const mobileDrawerVisited = ref(false);
+watch([isMobile, isOpen], ([mobile, open]) => {
+  if (mobile && open) mobileDrawerVisited.value = true;
+}, { flush: 'sync' });
 
 watch(
   () => props.modelValue,
