@@ -36,7 +36,7 @@ const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
 );
 
-const props=defineProps<{journal?:boolean}>();
+const props=defineProps<{journal?:boolean;active?:boolean}>();
 const expanded=ref<boolean|null>(null);
 const emit = defineEmits<{
   'toggle-hide': [];
@@ -55,6 +55,7 @@ const markPaidDialogRef = ref<InstanceType<typeof SubscriptionMarkPaidDialog> | 
 // requires. Client-side filtering mirrors what the upcoming endpoint would return.
 const { data: allSubscriptions, isLoading: isLoadingSubscriptions } = useSubscriptionsList({
   filter: { isActive: true },
+  enabled: () => props.active !== false,
   staleTime: 60_000,
 });
 
@@ -63,7 +64,7 @@ const {
   isPending: isPlansPending,
   isError: isPlansError,
   refetch: refetchPlans,
-} = usePendingPlannedTransactions();
+} = usePendingPlannedTransactions({ enabled: () => props.active !== false });
 
 const isLoading = computed(() => isLoadingSubscriptions.value || isPlansPending.value);
 

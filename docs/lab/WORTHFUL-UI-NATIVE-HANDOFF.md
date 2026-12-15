@@ -89,3 +89,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 ## 8. Recovery update (15 December 2026)
 - Exact UI source checkpoint 8065e99cd591821962f80f820ce758894176b559: 126 changed files, 4357 insertions, 1292 deletions. No merge/deploy. Main confirmed unchanged.
 - Selected synthetic QA and portable fixture generator now included under scripts/lab/worthful. See its README. Legacy machine-specific preview configs, compose experiment, generated fixture JSON, TLS pairing artifacts and cache/build outputs are intentionally not published. The actual local PWA remains the earlier R03 typography preview.
+
+- Subsequent recovery: [R04 portable recovery evidence](evidence/r04-portable-recovery-2026-12-15.md). Startup recovered; auxiliary query gating and same-route filters corrected; strict scroll restoration still fails by 6px. Continue from this experimental checkpoint, not the old login failure. No acceptance or PWA switch.

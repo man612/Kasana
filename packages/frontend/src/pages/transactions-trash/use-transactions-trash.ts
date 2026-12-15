@@ -15,14 +15,16 @@ import {
 } from '@bt/shared/types';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { storeToRefs } from 'pinia';
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { getOtherLeg, getPrimaryTransaction, getSignedAmount } from './helpers';
 
-export const useTransactionsTrash = () =>
+export const useTransactionsTrash = ({ enabled = true }: { enabled?: MaybeRefOrGetter<boolean> } = {}) =>
   useQuery({
     queryKey: VUE_QUERY_CACHE_KEYS.transactionsTrash,
     queryFn: loadTrash,
+    enabled: computed(() => toValue(enabled)),
   });
 
 export const useTrashActions = () => {

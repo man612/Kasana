@@ -135,7 +135,7 @@
      </Teleport>
     </header>
     <template v-if="!isFullscreenMode&&activeView==='list'">
-     <UpcomingSection journal v-if="showUpcomingSection" @toggle-hide="toggleHideUpcoming"/>
+     <UpcomingSection journal v-if="showUpcomingSection" :active="journalRouteActive" @toggle-hide="toggleHideUpcoming"/>
           <div class="nx-journal-list min-h-0 flex-1 overflow-hidden" data-nx-stage="3" style="view-transition-name: lajur-transactions-content">
             <TransactionsList
               v-if="isFetched"
@@ -323,7 +323,7 @@ import {
 } from '@lucide/vue';
 import { createReusableTemplate, useDebounceFn, useElementSize, useEventListener, useMediaQuery } from '@vueuse/core';
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, useTemplateRef, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 
 import type { TransactionsView } from '@/api/user-settings';
 
@@ -402,7 +402,7 @@ const [DefineTableSettings, TableSettings] = createReusableTemplate<{ anchor?: H
 const [DefineTrashLink, TrashLink] = createReusableTemplate();
 
 const { data: userSettings, patch: patchSettings } = useUserSettings();
-const { data: trashEntries, isFetched: isTrashFetched, isError: isTrashError } = useTransactionsTrash();
+const { data: trashEntries, isFetched: isTrashFetched, isError: isTrashError } = useTransactionsTrash({ enabled: journalRouteActive });
 const isTrashEmpty = computed(() => isTrashFetched.value && !isTrashError.value && trashEntries.value?.length === 0);
 const { addWarningNotification } = useNotificationCenter();
 const { t } = useI18n();
@@ -573,20 +573,59 @@ onMounted(() => {
   }
 });
 
-let activatedOnce=false;
-onActivated(()=>{
- if(!activatedOnce){activatedOnce=true;return;}
- const incoming=parseFiltersFromQuery({query:route.query});
- if(incoming){
-  resetFilters();
-  const merged={...filters.value,...incoming};
-  filters.value=merged;appliedFilters.value=merged;sorting.value={...DEFAULT_SORTING};
-  activeSavedView.value=null;
-  sessionStorage.setItem(STORED_FILTERS_KEY,JSON.stringify({filters:appliedFilters.value,sorting:sorting.value}));
-  void router.replace({query:{}});
-  void nextTick(()=>transactionsListRef.value?.scrollToIndex(0));
- }
+let retainedScrollOffset = 0;
+let scrollRestoreRevision = 0;
+// Capture while connected; a detached scroll viewport can report zero.
+onBeforeRouteLeave(() => {
+  retainedScrollOffset = transactionsListRef.value?.getScrollOffset?.() ?? 0;
+  scrollRestoreRevision += 1;
 });
+
+const applyIncomingJournalQuery = () => {
+  if (!journalRouteActive.value) return;
+  const incoming = parseFiltersFromQuery({ query: route.query });
+  if (!incoming) return false;
+  retainedScrollOffset = 0;
+  scrollRestoreRevision += 1;
+  resetFilters();
+  const merged = { ...filters.value, ...incoming };
+  filters.value = merged;
+  appliedFilters.value = merged;
+  sorting.value = { ...DEFAULT_SORTING };
+  activeSavedView.value = null;
+  sessionStorage.setItem(STORED_FILTERS_KEY, JSON.stringify({ filters: appliedFilters.value, sorting: sorting.value }));
+  void router.replace({ query: {} });
+  void nextTick(() => {
+    if (journalRouteActive.value) transactionsListRef.value?.scrollToIndex(0);
+  });
+  return true;
+};
+
+let activatedOnce = false;
+onActivated(() => {
+  if (!activatedOnce) {
+    activatedOnce = true;
+    return;
+  }
+  if (applyIncomingJournalQuery()) return;
+  const revision = ++scrollRestoreRevision;
+  void nextTick(() => {
+    if (journalRouteActive.value && revision === scrollRestoreRevision) {
+      transactionsListRef.value?.scrollToOffset?.(retainedScrollOffset);
+    }
+  });
+});
+
+// A same-route deep link does not remount or reactivate a retained Journal.
+// Consume it once, without treating the query-clearing replace as a reset.
+watch(
+  () => [route.name, route.query] as const,
+  ([name], [previousName]) => {
+    if (name === ROUTES_NAMES.transactions && previousName === ROUTES_NAMES.transactions) {
+      applyIncomingJournalQuery();
+    }
+  },
+);
 onDeactivated(()=>{
  isFiltersDialogOpen.value=false;isTableSettingsOpen.value=false;mobileSelection.value=false;
  // Discard unapplied transient input on exit, just as an unmounted page did.

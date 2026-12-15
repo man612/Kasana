@@ -116,7 +116,11 @@ export const useTransactionsWithFilters = ({
   const filters = ref<FiltersStruct>({ ...defaultWithStatic, ...initialFilters });
   const appliedFilters = ref<FiltersStruct>({ ...defaultWithStatic, ...initialFilters });
 
-  const transactionsListRef = ref<{ scrollToIndex: (index: number) => void } | null>(null);
+  const transactionsListRef = ref<{
+    scrollToIndex: (index: number) => void;
+    scrollToOffset?: (offset: number) => void;
+    getScrollOffset?: () => number;
+  } | null>(null);
 
   const isResetButtonDisabled = computed(() => isEqual(filters.value, defaultWithStatic));
   const isAnyFiltersApplied = computed(() => !isEqual(appliedFilters.value, defaultWithStatic));

@@ -328,6 +328,7 @@ defineExpose({
   virtualizer,
   scrollToIndex: (index: number) => virtualizer.value.scrollToIndex(index),
   scrollToOffset: (offset: number) => virtualizer.value.scrollToOffset(offset),
+  getScrollOffset: () => scrollElement.value?.scrollTop ?? 0,
 });
 
 const virtualRows = computed(() => virtualizer.value.getVirtualItems());
