@@ -1,0 +1,71 @@
+"""LabProfile packaging invariants (not a performance benchmark)."""
+
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+PACKAGE = {"sample": "id.lajur.lab.profile.sample", "stable": "id.lajur.lab.profile"}
+
+
+def verify_manifest(root, track, code):
+    if root.tag != "manifest" or root.get("package") != PACKAGE[track]:
+        raise ValueError("wrong synthetic Profile package")
+    if root.get(ANDROID + "versionCode") != str(code) or root.get(ANDROID + "versionName") != f"0.1.{code}":
+        raise ValueError("APK version does not match the requested build version")
+    sdk = root.findall("uses-sdk")
+    if len(sdk) != 1 or sdk[0].get(ANDROID + "minSdkVersion") != "26" or sdk[0].get(ANDROID + "targetSdkVersion") != "35":
+        raise ValueError("APK does not carry the admitted min/target SDKs")
+    expected_private = PACKAGE[track] + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    for permission in root:
+        if permission.tag.startswith("uses-permission") and permission.get(ANDROID + "name") != expected_private:
+            raise ValueError("unexpected requested permission in synthetic Profile APK")
+    apps = root.findall("application")
+    if len(apps) != 1:
+        raise ValueError("expected one APK application")
+    app = apps[0]
+    for attr in ("debuggable", "allowBackup", "usesCleartextTraffic"):
+        if app.get(ANDROID + attr) != "false":
+            raise ValueError(f"APK application must declare {attr}=false")
+    profiles = app.findall("profileable")
+    if len(profiles) != 1 or profiles[0].get(ANDROID + "shell") != "true" or profiles[0].get(ANDROID + "enabled", "true") != "true":
+        raise ValueError("Profile APK must explicitly permit shell profiling")
+    return PACKAGE[track]
+
+
+def verify_debug_is_not_profileable(root):
+    if root.tag != "manifest" or root.get("package") != "id.lajur.lab":
+        raise ValueError("unexpected Debug comparison package")
+    if list(root.iter("profileable")):
+        raise ValueError("shell-profileable manifest overlay escaped the Profile variant")
+
+
+def verify_r8_mapping(path):
+    header = False
+    renamed = 0
+    with path.open(encoding="utf-8") as mapping:
+        for line in mapping:
+            if line.rstrip() == "# compiler: R8":
+                header = True
+            match = re.fullmatch(r"(id[.]lajur[.]lab[.]\S+) -> (\S+):\s*", line)
+            if match and match[1] != match[2]:
+                renamed += 1
+    if not header or not renamed:
+        raise ValueError("R8 mapping does not prove actual optimization of a Lab class")
+    return renamed
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 6 or sys.argv[1] not in PACKAGE:
+        raise SystemExit("usage: check-profile-apk.py sample|stable VERSION PROFILE_XML DEBUG_XML R8_MAPPING")
+    track, code, profile, debug, mapping = sys.argv[1:]
+    try:
+        pkg = verify_manifest(ET.parse(profile).getroot(), track, int(code))
+        verify_debug_is_not_profileable(ET.parse(debug).getroot())
+        renamed = verify_r8_mapping(Path(mapping))
+    except (OSError, ValueError, ET.ParseError) as error:
+        raise SystemExit(f"Profile APK verification failed: {error}") from error
+    print(f"package={pkg}\nversion_code={code}\nversion_name=0.1.{code}")
+    print("debuggable=false\nshell_profileable=true\ninternet=false\nbackup=false")
+    print(f"r8=true\nobfuscated_lab_class_count={renamed}")

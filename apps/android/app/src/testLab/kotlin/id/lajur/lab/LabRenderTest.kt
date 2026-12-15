@@ -64,6 +64,21 @@ class LabRenderTest {
         }
     }
 
+    @Test fun dashboardReadingOrderPreservesPeriodTrendAndJournal() {
+        start()
+        ui.onNodeWithText("This month").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Previous month").performClick()
+        ui.onNodeWithText("Nov 2026").assertIsDisplayed()
+        ui.onNodeWithTag("balance").performClick()
+        ui.onNodeWithText("Explore trend", substring = false).assertIsDisplayed()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithText("Nov 2026").assertIsDisplayed()
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("all-transactions"))
+        ui.onNodeWithTag("all-transactions").performClick()
+        ui.onNodeWithTag("Journal").assertIsSelected()
+        ui.onNodeWithText("572 entries · all months").assertIsDisplayed()
+    }
+
     private fun bounds(tag: String): Rect = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
     private fun tap(tag: String) = ui.onNodeWithTag(tag).performTouchInput { click() }
     private fun animationScale(value: Float) {

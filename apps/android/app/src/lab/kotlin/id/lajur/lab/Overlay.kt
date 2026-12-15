@@ -3,7 +3,7 @@ package id.lajur.lab
 import id.lajur.mobile.BalanceTrial
 import android.os.Build
 import android.view.WindowManager
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -51,6 +52,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
     val exit = { model.update { back() } }
     val opaque = settings.solid || Build.VERSION.SDK_INT < 31
     val title = s.title(panel)
+    // Only panel changes nudge the visual layer; typing and IME layout never start a resize spring.
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(panel) {
+        reveal.snapTo(0f)
+        reveal.animateTo(1f, spring(dampingRatio = .95f, stiffness = 560f))
+    }
     // One platform dialog owns IME, focus and Back. Pickers replace content, never nest windows.
     Dialog(onDismissRequest = exit, properties = DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.SecureOn
@@ -63,6 +70,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
             Column(Modifier.safeDrawingPadding().imePadding().padding(8.dp).widthIn(max = 560.dp).fillMaxWidth()
+                .graphicsLayer {
+                    translationY = (1f - reveal.value).coerceIn(0f, 1f) * 10.dp.toPx()
+                }
                 .clip(RoundedCornerShape(settings.radius.dp))
                 .background(s.popup.copy(alpha = if (opaque) 1f else settings.opacity / 100f))
                 .drawWithContent {
@@ -71,7 +81,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                 }
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .testTag("sheet").semantics { paneTitle = title }
-                .animateContentSize(spring(.93f, 500f)).padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Label(title, 19, true, modifier = Modifier.weight(1f).semantics { heading() })

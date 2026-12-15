@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:debuggable="false"
+        android:label="Lajur. Lab Profile">
+        <profileable android:shell="true" />
+    </application>
+</manifest>

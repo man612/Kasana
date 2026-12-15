@@ -44,5 +44,6 @@ is the only intended writing branch. No copied historical patch was reapplied.
   implementation and technical decisions. One isolated checkout; disjoint
   source scopes; lead integration. Model assignment is not acceptance.
 - [First verified Android APK and preview receipt](ANDROID-HOSTED-RECEIPT.md).
+- [Physical phone test and performance evidence](PHONE-PERFORMANCE-CHECK.md).
 - [Feature parity and integration gates](FEATURE-PARITY.md) track what the lab
   must not imply. Main remains protected; no public tag, release, or deploy.

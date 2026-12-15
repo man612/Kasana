@@ -6,6 +6,8 @@ plugins {
 
 val labVersion = providers.gradleProperty("labVersionCode").orElse("1").get().toInt()
 require(labVersion in 1..2_100_000_000)
+val profileTrack = providers.gradleProperty("labProfileTrack").orElse("sample").get()
+require(profileTrack in setOf("sample", "stable"))
 val ledgerAssets = layout.buildDirectory.dir("generated/fixtures/lab")
 val previews = layout.buildDirectory.dir("previews")
 
@@ -23,6 +25,19 @@ android {
     productFlavors {
         create("lab") { dimension = "channel" }
     }
+    buildTypes {
+        // Optimized local measurement fixture, not a production Android release.
+        create("profile") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = null
+            matchingFallbacks += "release"
+            applicationIdSuffix = if (profileTrack == "stable") ".profile" else ".profile.sample"
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     sourceSets["lab"].assets.srcDir(ledgerAssets)
     buildFeatures { compose = true }
     compileOptions {
@@ -39,6 +54,11 @@ android {
             it.maxHeapSize = "2g"
         }
     }
+}
+
+// Only Debug and the explicitly synthetic Profile build types produce app variants.
+androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
+    it.enable = false
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

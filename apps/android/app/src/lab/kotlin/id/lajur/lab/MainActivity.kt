@@ -1,6 +1,7 @@
 package id.lajur.lab
 
 import android.os.Bundle
+import android.os.Build
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -38,23 +39,27 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LabApp(model: LabModel) {
-    val session by model.state.collectAsStateWithLifecycle()
-    val dark = session.dark ?: isSystemInDarkTheme()
+    val session = model.state.collectAsStateWithLifecycle()
+    val shell by remember(session) {
+        derivedStateOf(structuralEqualityPolicy()) { session.value.shell() }
+    }
+    val dark = shell.dark ?: isSystemInDarkTheme()
     val english = LocalConfiguration.current.locales[0].language == "en"
     val theme = remember(dark, english) { Style(dark, english) }
-    val ledger = session.ledger
-    BackHandler(session.panel == null && session.tab != Tab.Dashboard) { model.update { back() } }
+    val ledger = shell.ledger
+    BackHandler(!shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     CompositionLocalProvider(LocalStyle provides theme) {
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
             if (ledger == null) {
-                if (session.failed) Action(theme("Gagal memuat. Coba lagi", "Could not load. Retry"), onClick = model::load)
+                if (shell.failed) Action(theme("Gagal memuat. Coba lagi", "Could not load. Retry"), onClick = model::load)
                 else CircularProgressIndicator(color = theme.text)
             } else {
                 val scrolls = Tab.entries.map { rememberLazyListState() }
-                val blur = if (session.panel != null && !session.tuning.solid) session.tuning.blur else 0
+                val blur = if (Build.VERSION.SDK_INT >= 31) shell.backdropBlur else 0
                 val canvas by animateColorAsState(theme.canvas, label = "Theme")
                 Box(Modifier.fillMaxSize().background(canvas).blur(blur.dp).safeDrawingPadding()
                     .testTag("main"), contentAlignment = Alignment.TopCenter) {
+                    val scroll = scrolls[shell.tab.ordinal]
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp)) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                             Label("Lajur.", 24, true)
@@ -70,12 +75,27 @@ private fun LabApp(model: LabModel) {
                                 }
                             }
                         }
-                        Workspace(session, ledger, scrolls[session.tab.ordinal], model)
+                        Workspace(session, ledger, scroll, model)
                     }
-                    Dock(session.tab, model, session.tuning.solid || session.panel != null, Modifier.align(Alignment.BottomCenter))
+                    Dock(shell.tab, model, shell.opaqueDock, Modifier.align(Alignment.BottomCenter))
                 }
-                if (session.panel != null) Overlay(session, ledger, model)
+                if (shell.hasPanel) ActivePanel(session, ledger, model)
             }
         }
     }
+}
+
+
+internal data class ShellState(
+    val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
+    val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean
+)
+
+internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
+    if (panel != null && !tuning.solid) tuning.blur else 0, tuning.solid || panel != null)
+
+@Composable
+private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {
+    val session = source.value
+    if (session.panel != null) Overlay(session, ledger, model)
 }

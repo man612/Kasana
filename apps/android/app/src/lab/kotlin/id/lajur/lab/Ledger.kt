@@ -42,6 +42,7 @@ internal data class Ledger(
     val asOf: LocalDate, val accounts: List<Account>, val categories: List<Category>,
     val entries: List<Entry>, val planned: List<Entry>, val bills: List<Bill>
 ) {
+    val journal = JournalIndex(entries)
     val balances = accounts.associateWith { account ->
         entries.filter { it.account == account }.signedSum(account.opening)
     }
@@ -119,4 +120,19 @@ internal fun parseLedger(text: String): Ledger {
     }
     accountRows.read { require(ledger.balances.getValue(accounts.getValue(it.getString("id"))) == it.getLong("currentBalance")) }
     return ledger
+}
+
+
+// Built with the new immutable ledger on its existing worker. Blank/default journal
+// reuses groups; searching no longer builds a temporary list for each transaction.
+internal class JournalIndex(private val entries: List<Entry>) {
+    private val defaultGroups = entries.groupBy { it.date }
+
+    fun groups(filter: String): Map<LocalDate, List<Entry>> {
+        val term = filter.trim()
+        if (term.isEmpty()) return defaultGroups
+        return entries.asSequence().filter {
+            it.note.contains(term, true) || it.account.name.contains(term, true) || it.category.name.contains(term, true)
+        }.groupBy { it.date }
+    }
 }

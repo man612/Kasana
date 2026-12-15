@@ -1,0 +1,70 @@
+"""Text-level Profile metadata regressions. These are not APK or device tests."""
+
+import runpy
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+checks = runpy.run_path(str(Path(__file__).with_name("check-profile-apk.py")))
+
+VALID = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+package="id.lajur.lab.profile.sample" android:versionCode="17" android:versionName="0.1.17">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+  <uses-permission android:name="id.lajur.lab.profile.sample.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+  <application android:debuggable="false" android:allowBackup="false" android:usesCleartextTraffic="false">
+    <profileable android:shell="true" />
+  </application>
+</manifest>"""
+
+
+class ProfileChecks(unittest.TestCase):
+    def test_sample_and_stable_separate_ids(self):
+        manifest = checks["verify_manifest"]
+        self.assertEqual(manifest(ET.fromstring(VALID), "sample", 17), checks["PACKAGE"]["sample"])
+        stable = VALID.replace(".profile.sample", ".profile")
+        self.assertEqual(manifest(ET.fromstring(stable), "stable", 17), checks["PACKAGE"]["stable"])
+        with self.assertRaisesRegex(ValueError, "package"):
+            manifest(ET.fromstring(VALID), "stable", 17)
+
+    def test_reject_manifest_unsafe_flags(self):
+        for name in ("debuggable", "allowBackup", "usesCleartextTraffic"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                modified = VALID.replace(f'android:{name}="false"', f'android:{name}="true"')
+                checks["verify_manifest"](ET.fromstring(modified), "sample", 17)
+
+    def test_reject_permissions_wrong_channel_sdk_or_version(self):
+        for text in (
+            VALID.replace(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", ".INTERNET"),
+            VALID.replace("<uses-sdk", '<uses-permission-sdk-23 android:name="android.permission.INTERNET" /><uses-sdk'),
+            VALID.replace('android:shell="true"', 'android:shell="false"'),
+            VALID.replace('android:minSdkVersion="26"', 'android:minSdkVersion="25"'),
+            VALID.replace('android:versionCode="17"', 'android:versionCode="18"'),
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                checks["verify_manifest"](ET.fromstring(text), "sample", 17)
+
+    def test_debug_cannot_enable_profile_overlay(self):
+        leaked = VALID.replace(".profile.sample", "")
+        with self.assertRaisesRegex(ValueError, "escaped"):
+            checks["verify_debug_is_not_profileable"](ET.fromstring(leaked))
+        clean = leaked.replace('<profileable android:shell="true" />', "")
+        checks["verify_debug_is_not_profileable"](ET.fromstring(clean))
+
+    def test_r8_requires_real_mapping_for_lab_class(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "mapping.txt")
+            path.write_text("# compiler: R8\nid.lajur.lab.Ledger -> a.a:\n")
+            self.assertEqual(checks["verify_r8_mapping"](path), 1)
+            for text in (
+                "id.lajur.lab.Ledger -> a.a:\n",
+                "# compiler: R8\nsome.library.Value -> a.a:\n",
+                "# compiler: R8\nid.lajur.lab.Ledger -> id.lajur.lab.Ledger:\n",
+            ):
+                with self.subTest(text=text), self.assertRaisesRegex(ValueError, "optimization"):
+                    path.write_text(text)
+                    checks["verify_r8_mapping"](path)
+
+
+if __name__ == "__main__":
+    unittest.main()

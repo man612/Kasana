@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -18,15 +19,16 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Workspace(session: Session, ledger: Ledger, scroll: LazyListState, model: LabModel) {
+internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel) {
+    val session by remember(source) {
+        derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() }
+    }
     val s = style
     val month = ledger.months[session.offset]
     val tab = session.tab
     val filter = session.filter
     val filtered = remember(ledger, filter, tab) {
-        if (tab != Tab.Journal) emptyMap() else ledger.entries.filter { e ->
-            filter.isBlank() || listOf(e.note, e.account.name, e.category.name).any { it.contains(filter.trim(), true) }
-        }.groupBy { it.date }
+        if (tab == Tab.Journal) ledger.journal.groups(filter) else emptyMap()
     }
     LaunchedEffect(filter) { if (tab == Tab.Journal) scroll.scrollToItem(0) }
     LaunchedEffect(session.saved) { if (session.saved) scroll.scrollToItem(0) }
@@ -34,7 +36,7 @@ internal fun Workspace(session: Session, ledger: Ledger, scroll: LazyListState, 
         contentPadding = PaddingValues(bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item("heading") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Label(s.tab(tab), 20, true, modifier = Modifier.weight(1f).semantics { heading() })
+                Label(s.tab(tab), 23, true, modifier = Modifier.weight(1f).semantics { heading() })
                 if (tab == Tab.Dashboard || tab == Tab.Analysis) {
                     val prev = s("Bulan sebelumnya", "Previous month")
                     val next = s("Bulan berikutnya", "Next month")
@@ -51,22 +53,17 @@ internal fun Workspace(session: Session, ledger: Ledger, scroll: LazyListState, 
         when (tab) {
             Tab.Dashboard -> {
                 item("balance") {
-                    Card(Modifier.testTag("balance").clickable(role = Role.Button) { model.update { copy(panel = Panel.Trend) } }) {
-                        Label(s("Saldo akun", "Account balance"), 14, true)
-                        Label(s.money(month.closing), 30, true)
-                        val delta = month.closing - month.opening
-                        Label(s.money(delta, true) + s(" sejak awal bulan", " since month start"), 13,
-                            color = if (delta < 0) s.red else s.green)
-                        Trend(month, Modifier.fillMaxWidth().height(74.dp))
-                        Label(s("Detail tren  ›", "Explore trend  ›"), 13, true)
-                    }
+                    BalanceHero(month) { model.update { copy(panel = Panel.Trend) } }
+                }
+                item("insights-section") {
+                    Label(s("Bulan ini", "This month"), 19, true, modifier = Modifier.semantics { heading() })
                 }
                 item("insights") {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        if (maxWidth >= 318.dp && LocalDensity.current.fontScale <= 1.1f) {
-                            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Spending(month, model, Modifier.weight(1f).fillMaxHeight())
-                                Bills(ledger, model, Modifier.weight(1f).fillMaxHeight())
+                        if (maxWidth >= 326.dp && LocalDensity.current.fontScale <= 1.1f) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Spending(month, model, Modifier.weight(1f))
+                                Bills(ledger, model, Modifier.weight(1f))
                             }
                         } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Spending(month, model, Modifier)
@@ -75,19 +72,22 @@ internal fun Workspace(session: Session, ledger: Ledger, scroll: LazyListState, 
                     }
                 }
                 item("recent") {
-                    Card {
-                        Label(s("Transaksi terbaru", "Recent activity"), 16, true)
-                        month.entries.take(3).forEach { EntryLine(it, model) }
-                        Action(s("Semua transaksi", "All transactions"), Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Label(s("Transaksi terbaru", "Recent activity"), 19, true,
+                            modifier = Modifier.weight(1f).semantics { heading() })
+                        Action(s("Semua", "See all"), Modifier.testTag("all-transactions")) {
                             model.update { copy(tab = Tab.Journal, filter = "") }
                         }
                     }
+                    Card { month.entries.take(3).forEach { EntryLine(it, model) } }
                 }
             }
             Tab.Accounts -> {
                 item("total") {
-                    Label(s("Total enam akun", "All six accounts"), color = s.muted)
-                    Label(s.money(ledger.balances.values.sum()), 29, true)
+                    Card {
+                        Label(s("Portofolio · 6 akun", "Portfolio · 6 accounts"), 13, color = s.muted)
+                        Label(s.money(ledger.balances.values.sum()), 35, true)
+                    }
                 }
                 items(ledger.accounts, key = { it.id }, contentType = { "account" }) { account ->
                     Card(Modifier.clickable(role = Role.Button) {
@@ -163,6 +163,34 @@ internal fun Workspace(session: Session, ledger: Ledger, scroll: LazyListState, 
     }
 }
 
+internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean)
+
+internal fun Session.workspace(): WorkspaceState =
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved)
+
+@Composable
+private fun BalanceHero(month: MonthView, open: () -> Unit) {
+    val s = style
+    val delta = month.closing - month.opening
+    val deltaInk = if (delta < 0) s.red else if (delta > 0) s.green else s.muted
+    Card(Modifier.testTag("balance").clickable(role = Role.Button, onClick = open)) {
+        Label(s("Saldo akun", "Account balance"), 13, color = s.muted)
+        Label(s.money(month.closing), 37, true)
+        Row(Modifier.padding(bottom = 7.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label(s.money(delta, true), 12, true, deltaInk,
+                Modifier.background(deltaInk.copy(.10f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
+            Label(s("sejak awal bulan", "since month start"), 12, color = s.muted)
+        }
+        Trend(month, Modifier.fillMaxWidth().height(82.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Label(s.day(month.points.first().date), 11, color = s.muted)
+            Label(s("Jelajahi tren  ›", "Explore trend  ›"), 12, true)
+        }
+    }
+}
+
 @Composable
 private fun Spending(month: MonthView, model: LabModel, modifier: Modifier) {
     val s = style
@@ -215,7 +243,8 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
     val points = month.points
     val s = style
     val description = s.day(points[selected].date) + ": " + s.money(points[selected].value)
-    Canvas(modifier.semantics { contentDescription = description }.padding(6.dp)) {
+    val selectedState = rememberUpdatedState(selected)
+    Spacer(modifier.semantics { contentDescription = description }.padding(6.dp).drawWithCache {
         val low = points.minOf { it.value }
         val range = points.maxOf { it.value } - low
         val coords = points.mapIndexed { index, point ->
@@ -226,13 +255,21 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
         // Control ordinates equal the observations: no invented extrema between dates.
         val path = Path().apply {
             moveTo(coords[0].x, coords[0].y)
-            coords.zipWithNext().forEach { (a, b) ->
+            for (index in 1..coords.lastIndex) {
+                val a = coords[index - 1]
+                val b = coords[index]
                 val mid = (a.x + b.x) / 2
                 cubicTo(mid, a.y, mid, b.y, b.x, b.y)
             }
         }
-        drawPath(path, s.blue, style = Stroke(2.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(s.blue, 5.dp.toPx(), coords[selected])
-        drawCircle(s.card, 2.dp.toPx(), coords[selected])
-    }
+        val line = Stroke(2.35.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val outer = 4.dp.toPx()
+        val inner = 1.6.dp.toPx()
+        onDrawBehind {
+            drawPath(path, s.blue, style = line)
+            val dot = coords[selectedState.value]
+            drawCircle(s.blue, outer, dot)
+            drawCircle(s.card, inner, dot)
+        }
+    })
 }
