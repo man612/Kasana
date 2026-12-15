@@ -80,6 +80,7 @@ jobs:
           node ../qa/verify-native-touch-r04.mjs "$base" production
           node ../qa/verify-journal-scroll-performance.mjs "$base"
           node ../qa/verify-native-frame-budget-r04.mjs "$base"
+          node ../qa/verify-motion-pacing-r04.mjs "$base" production
           node -e 'const r=require("./native-frame-budget-r04.json");if(r.error||r.errors.length||r.physical120Acceptance!=="NOT_VERIFIED")process.exit(1);console.log("PRODUCTION_DIAGNOSTIC_COMPLETE",JSON.stringify(r))'
       - name: Compare first touch on the same runner
         shell: bash

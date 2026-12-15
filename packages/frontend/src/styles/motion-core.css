@@ -2,10 +2,13 @@
    Vue Transition handles route entry/exit, Reka handles menu presence,
    and Vaul keeps gesture-aware drawer motion. */
 :root {
-  --kasana-motion-fast: 140ms;
-  --kasana-motion-normal: 210ms;
-  --kasana-motion-slow: 320ms;
-  --kasana-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --kasana-motion-fast: 160ms;
+  --kasana-motion-normal: 260ms;
+  --kasana-motion-slow: 360ms;
+  --kasana-motion-ease: cubic-bezier(0.22, 0.8, 0.25, 1);
+  --kasana-motion-press: 90ms;
+  --kasana-motion-exit: 180ms;
+  --kasana-motion-exit-ease: cubic-bezier(0.4, 0, 0.8, 1);
 }
 @layer base {
   :where(button, [role='button'], input, select, textarea) {

@@ -76,5 +76,5 @@ button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 button svg{flex:none}
 @media(max-width:359px){button{font-size:11px;gap:2px}button svg{width:13px}}
-@media(prefers-reduced-motion:no-preference){button{transition:background-color 160ms,color 160ms,scale 120ms}button:not(:disabled):active{scale:.96}button[aria-pressed=true] svg{animation:entry-type-in 280ms cubic-bezier(.22,1,.36,1) both}@keyframes entry-type-in{0%{opacity:.5;transform:translate(-3px,3px) scale(.82)}100%{opacity:1;transform:none}}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color var(--kasana-motion-fast),color var(--kasana-motion-fast),scale var(--kasana-motion-fast) var(--kasana-motion-ease)}button:not(:disabled):active{scale:.96}button[aria-pressed=true] svg{animation:entry-type-in var(--kasana-motion-normal) var(--kasana-motion-ease) both}@keyframes entry-type-in{0%{opacity:.5;transform:translate(-3px,3px) scale(.82)}100%{opacity:1;transform:none}}}
 </style>

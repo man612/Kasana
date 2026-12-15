@@ -6,8 +6,8 @@
   --nx-surface: var(--card);
   --nx-radius: var(--nx-bento-radius);
   --nx-space: 16px;
-  --nx-ease: cubic-bezier(.22,1,.36,1);
-  --nx-duration: 360ms;
+  --nx-ease: var(--kasana-motion-ease);
+  --nx-duration: var(--kasana-motion-slow);
   color: var(--nx-ink);
   font-family: var(--font-sans);
   font-size: var(--nx-type-body);

@@ -109,3 +109,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 - [Cross-app drawer research](evidence/r04-cross-app-drawer-research-2026-12-15.md): 42 visits, forced reflow stacks implicate Vaul setup/scroll reads, Vue leave and Payees measurements; 12-phase Vaul diagnostic modest entry benefit only; upstream Vaul unmaintained, Reka Drawer Alpha candidate needs isolated migration gate. No runtime patch, public standard runner path verified.
 
 - [Isolated production baseline](evidence/r04-production-baseline-2026-12-15.md): exact 37108f8, public runner 49461915366 SUCCESS, five of six frame phases zero estimated misses at 59.88Hz, first touch 175ms outlier, Payees measurement experiment rejected.
+
+- [Coordinated motion pacing](evidence/r04-motion-pacing-2026-12-15.md): owner requests slower, more fluid motion; shared timing, dock size interpolation, editor/dashboard stagger, popovers/confirmation synchronized. Local geometry and interaction regression pass; production and physical acceptance open. Candidate active in Windows synthetic LAN dev preview.

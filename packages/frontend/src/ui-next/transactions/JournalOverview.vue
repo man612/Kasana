@@ -24,5 +24,5 @@ const {formatBaseCurrency}=useFormatCurrency();
 .overview-tile{display:grid;gap:3px;padding:8px 10px;border-radius:13px;background:color-mix(in srgb,var(--foreground) 4%,transparent);min-width:0}
 .overview-tile span{display:flex;align-items:center;gap:5px;font-size:var(--nx-type-caption);color:var(--muted-foreground)}
 .overview-tile strong{font-size:var(--nx-type-control);font-weight:500;line-height:1.25;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:no-preference){.overview-tile{animation:overview-enter 200ms cubic-bezier(.22,1,.36,1) backwards}.overview-tile:nth-child(2){animation-delay:30ms}@keyframes overview-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}
+@media(prefers-reduced-motion:no-preference){.overview-tile{animation:overview-enter var(--kasana-motion-normal) var(--kasana-motion-ease) backwards}.overview-tile:nth-child(2){animation-delay:20ms}@keyframes overview-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}
 </style>

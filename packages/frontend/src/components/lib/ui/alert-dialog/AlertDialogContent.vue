@@ -56,20 +56,20 @@ const delegatedProps = computed(() => {
 <style scoped>
 @media (prefers-reduced-motion: no-preference) {
   .lajur-confirmation-surface[data-state='open'] {
-    animation: confirmation-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: confirmation-enter var(--kasana-motion-normal) var(--kasana-motion-ease) both;
   }
 
   .lajur-confirmation-surface[data-state='closed'] {
     pointer-events: none;
-    animation: confirmation-exit 190ms cubic-bezier(0.4, 0, 0.7, 0.2) both;
+    animation: confirmation-exit var(--kasana-motion-exit) var(--kasana-motion-exit-ease) both;
   }
 
   .lajur-confirmation-backdrop[data-state='open'] {
-    animation: confirmation-dim 220ms ease-out both;
+    animation: confirmation-dim var(--kasana-motion-normal) var(--kasana-motion-ease) both;
   }
 
   .lajur-confirmation-backdrop[data-state='closed'] {
-    animation: confirmation-clear 190ms ease-in both;
+    animation: confirmation-clear var(--kasana-motion-exit) var(--kasana-motion-exit-ease) both;
   }
 }
 

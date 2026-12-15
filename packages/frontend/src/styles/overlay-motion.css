@@ -52,7 +52,7 @@
 }
 .lajur-menu-scrim-enter-active,
 .lajur-menu-scrim-leave-active {
-  transition: opacity 200ms var(--kasana-motion-ease);
+  transition: opacity var(--kasana-motion-normal) var(--kasana-motion-ease);
 }
 @media (prefers-reduced-motion: reduce) {
   .lajur-menu-scrim-enter-active,
@@ -135,4 +135,19 @@
 /* Leaving forms may coexist briefly with incoming forms. Ignore clicks on the fading copy. */
 .lajur-form-panel-leave-active {
   pointer-events: none;
+}
+
+/* R04 shared overlay timing. Vaul owns drawer swipe and settle timing;
+   side sheets also retain their existing geometry and lifecycle. */
+@media (prefers-reduced-motion: no-preference) {
+  .lajur-floating-surface.nx-popup-menu[data-state='open'],
+  .lajur-floating-surface[role='dialog']:not([data-vaul-drawer]):not(.nx-side-sheet)[data-state='open'] {
+    animation-duration: var(--kasana-motion-normal);
+    animation-timing-function: var(--kasana-motion-ease);
+  }
+  .lajur-floating-surface.nx-popup-menu[data-state='closed'],
+  .lajur-floating-surface[role='dialog']:not([data-vaul-drawer]):not(.nx-side-sheet)[data-state='closed'] {
+    animation-duration: var(--kasana-motion-exit);
+    animation-timing-function: var(--kasana-motion-exit-ease);
+  }
 }

@@ -552,10 +552,10 @@ body, .k-ios, .ios { font-family: var(--font-sans); }
  .nx-entry-editor[data-nx-mobile=true] .nx-entry-footer label{font-size:var(--nx-type-caption)}
 }
 @media(prefers-reduced-motion:no-preference){
- .nx-dashboard-grid[data-editorial=true]>[data-widget-id]{animation:nx-stage-in 320ms cubic-bezier(.22,1,.36,1) both}
- .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(2){animation-delay:45ms}
- .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(3){animation-delay:90ms}
- .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(4){animation-delay:135ms}
+ .nx-dashboard-grid[data-editorial=true]>[data-widget-id]{animation:nx-stage-in var(--kasana-motion-slow) var(--kasana-motion-ease) both}
+ .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(2){animation-delay:24ms}
+ .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(3){animation-delay:48ms}
+ .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(4){animation-delay:72ms}
  [data-state=open] .nx-entry-editor [data-nx-stage]{animation:nx-stage-in 300ms cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--nx-stage,0)*32ms)}
  [data-state=closed] .nx-entry-editor [data-nx-stage]{animation:nx-stage-out 140ms ease-in both;animation-delay:calc((5 - var(--nx-stage,0))*18ms)}
  [data-nx-stage="0"]{--nx-stage:0}[data-nx-stage="1"]{--nx-stage:1}[data-nx-stage="2"]{--nx-stage:2}[data-nx-stage="3"]{--nx-stage:3}[data-nx-stage="4"]{--nx-stage:4}[data-nx-stage="5"]{--nx-stage:5}
