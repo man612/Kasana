@@ -1,154 +1,106 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installMobileInteractionSounds, previewInteractionSound, setMobileInteractionSoundEnabled } from './mobile-interaction-sound';
 
-import {
-  installMobileInteractionSounds,
-  previewInteractionSound,
-  setMobileInteractionSoundEnabled,
-} from './mobile-interaction-sound';
-
-const startTone = vi.fn();
-const setGainLevel = vi.fn();
-const resumeAudio = vi.fn(async () => {});
+const play = vi.fn(async () => {});
+const pause = vi.fn();
 let clock = 0;
-class FakeAudioContext {
-  static lastCreated: FakeAudioContext | null = null;
-  state: AudioContextState = 'running';
+class FakeAudio {
+  static last: FakeAudio | undefined;
+  preload = '';
+  src = '';
   currentTime = 0;
-  destination = {} as AudioNode;
-
-  constructor() {
-    FakeAudioContext.lastCreated = this;
-  }
-
-  createOscillator() {
-    return {
-      type: 'sine',
-      frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-      connect: vi.fn(),
-      start: startTone,
-      stop: vi.fn(),
-    } as unknown as OscillatorNode;
-  }
-
-  createGain() {
-    return {
-      gain: { setValueAtTime: setGainLevel, exponentialRampToValueAtTime: vi.fn() },
-      connect: vi.fn(),
-    } as unknown as GainNode;
-  }
-
-  async resume() {
-    await resumeAudio();
-    this.state = 'running';
-  }
+  constructor() { FakeAudio.last = this; }
+  play = play;
+  pause = pause;
 }
+const click = () => {
+  const button = document.createElement('button');
+  document.body.append(button);
+  button.click();
+  return button;
+};
 
-describe('Optional desktop and Android click feedback', () => {
+describe('Local media interaction cue candidate', () => {
   beforeAll(() => {
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
-    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.stubGlobal('Audio', FakeAudio);
     installMobileInteractionSounds();
   });
-
   beforeEach(() => {
     clock += 500;
     localStorage.clear();
     document.body.innerHTML = '';
-    startTone.mockClear();
-    setGainLevel.mockClear();
-    resumeAudio.mockClear();
-    if (FakeAudioContext.lastCreated) FakeAudioContext.lastCreated.state = 'running';
+    play.mockClear();
+    pause.mockClear();
   });
-
   afterAll(() => {
     setMobileInteractionSoundEnabled(false);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    document.body.innerHTML = '';
   });
-
-  it('plays by default for a first-time user', () => {
-    const button = document.createElement('button');
-    document.body.append(button);
-    button.click();
-    expect(startTone).toHaveBeenCalledTimes(1);
+  it('prepares a valid local PCM clip without playing on install', () => {
+    expect(FakeAudio.last?.preload).toBe('auto');
+    const bytes = atob(FakeAudio.last!.src.split(',')[1]!);
+    expect(bytes.slice(0, 4)).toBe('RIFF');
+    expect(bytes.slice(8, 12)).toBe('WAVE');
+    expect(bytes.length).toBe(3644);
+    expect(play).not.toHaveBeenCalled();
   });
-
-  it('plays once for a normal button on desktop', () => {
-    setMobileInteractionSoundEnabled(true);
-    const button = document.createElement('button');
-    document.body.append(button);
-    button.click();
-    expect(startTone).toHaveBeenCalledTimes(1);
-    expect(setGainLevel).toHaveBeenCalledWith(0.1, 0);
+  it('plays first enabled click in the gesture', async () => {
+    click();
+    expect(play).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
   });
-
-  it('respects an explicit off preference', () => {
+  it('honors off and stops pending playback', () => {
     setMobileInteractionSoundEnabled(false);
-    const button = document.createElement('button');
-    document.body.append(button);
-    button.click();
-    expect(startTone).not.toHaveBeenCalled();
+    expect(pause).toHaveBeenCalled();
+    click();
+    expect(play).not.toHaveBeenCalled();
   });
-
-  it('does not double-play the explicit Test sound action', () => {
-    setMobileInteractionSoundEnabled(true);
+  it('does not replay explicit preview', async () => {
     const button = document.createElement('button');
     button.dataset.interactionSoundPreview = '';
     button.addEventListener('click', previewInteractionSound);
     document.body.append(button);
     button.click();
-    expect(startTone).toHaveBeenCalledTimes(1);
-  });
-
-  it('rate-limits closely spaced gestures', () => {
-    const button = document.createElement('button');
-    document.body.append(button);
-    button.click();
-    clock += 50;
-    button.click();
-    expect(startTone).toHaveBeenCalledTimes(1);
-    clock += 100;
-    button.click();
-    expect(startTone).toHaveBeenCalledTimes(2);
-  });
-
-  it('recovers when a resume is rejected and the next gesture succeeds', async () => {
-    if (!FakeAudioContext.lastCreated) previewInteractionSound();
-    FakeAudioContext.lastCreated!.state = 'suspended';
-    resumeAudio.mockRejectedValueOnce(new Error('audio unavailable'));
-    const button = document.createElement('button');
-    document.body.append(button);
-    button.click();
+    expect(play).toHaveBeenCalledTimes(1);
     await Promise.resolve();
-    expect(startTone).not.toHaveBeenCalled();
-    clock += 500;
-    button.click();
-    await vi.waitFor(() => expect(startTone).toHaveBeenCalledTimes(1));
   });
-
+  it('rate-limits closely spaced gestures', async () => {
+    click();
+    clock += 50;
+    click();
+    expect(play).toHaveBeenCalledTimes(1);
+    clock += 100;
+    click();
+    expect(play).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+  });
+  it('recovers after play rejects', async () => {
+    play.mockRejectedValueOnce(new Error('blocked'));
+    click();
+    await Promise.resolve();
+    await Promise.resolve();
+    clock += 500;
+    click();
+    expect(play).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+  });
   it('ignores disabled controls', () => {
-    setMobileInteractionSoundEnabled(true);
     const button = document.createElement('button');
     button.disabled = true;
     document.body.append(button);
     button.click();
-    expect(startTone).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
   });
-
-  it('resumes a suspended Web Audio context and plays the first gesture', async () => {
-    setMobileInteractionSoundEnabled(true);
-    // A prior context may be suspended when the browser returns from background.
-    previewInteractionSound();
-    startTone.mockClear();
-    if (!FakeAudioContext.lastCreated) throw new Error('AudioContext was not created');
-    FakeAudioContext.lastCreated.state = 'suspended';
-    clock += 500;
-
-    const button = document.createElement('button');
-    document.body.append(button);
-    button.click();
-    await vi.waitFor(() => expect(startTone).toHaveBeenCalledTimes(1));
-    expect(resumeAudio).toHaveBeenCalledTimes(1);
+  it('cancels delayed playback on timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      play.mockImplementationOnce(() => new Promise<void>(() => {}));
+      click();
+      pause.mockClear();
+      await vi.advanceTimersByTimeAsync(251);
+      expect(pause).toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 });
