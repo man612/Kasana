@@ -1,7 +1,7 @@
-name: Worthful isolated production baseline
+name: Worthful isolated media candidate
 on:
   push:
-    branches: [lab/worthful-ui]
+    branches: [lab/worthful-audio-r04]
     paths: ['.github/workflows/worthful-production-lab.yml']
 
 permissions:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   synthetic-production:
-    if: github.repository == 'man612/Kasana' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/lab/worthful-ui'
+    if: github.repository == 'man612/Kasana' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/lab/worthful-audio-r04'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -34,6 +34,9 @@ jobs:
           bash patches/runtime-dependencies/stage-ci.sh
           npm ci --cache "$RUNNER_TEMP/lajur-npm-cache"
           node scripts/check-provider-runtime.cjs
+      - name: Verify media cue unit tests
+        working-directory: packages/frontend
+        run: node ../../node_modules/vitest/vitest.mjs run src/common/utils/mobile-interaction-sound.spec.ts
       - name: Build isolated synthetic production bundle
         working-directory: packages/frontend
         shell: bash
@@ -86,7 +89,7 @@ jobs:
           prod=$!
           trap 'kill "$prod" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://localhost:18771/version.json >/dev/null && break; sleep 1; done
-          (cd scripts/lab/worthful/.runs && node ../qa/diagnose-first-touch-r04.mjs http://localhost:18771 production)
+          (cd scripts/lab/worthful/.runs && LAB_MEDIA_CANDIDATE=1 node ../qa/diagnose-first-touch-r04.mjs http://localhost:18771 production)
           kill "$prod"; wait "$prod" || true
           (
             cd packages/frontend
@@ -95,7 +98,7 @@ jobs:
           dev=$!
           trap 'kill "$dev" 2>/dev/null || true; tail -n 15 "$RUNNER_TEMP/worthful-compare-dev.log"' EXIT
           for i in $(seq 1 60); do curl -fsS http://localhost:18766/config.js >/dev/null && break; sleep 1; done
-          (cd scripts/lab/worthful/.runs && node ../qa/diagnose-first-touch-r04.mjs http://localhost:18766 development)
+          (cd scripts/lab/worthful/.runs && LAB_MEDIA_CANDIDATE=1 node ../qa/diagnose-first-touch-r04.mjs http://localhost:18766 development)
       - name: Record limitations
         if: always()
         run: echo 'Synthetic headless production diagnostic only; physical 120Hz, release and deployment not authorized.' >> "$GITHUB_STEP_SUMMARY"
