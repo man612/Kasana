@@ -5,12 +5,12 @@
         <NavigationSectionTitle
           section="accounts"
           :label="$t('accounts.title')"
-          class="hidden md:block text-2xl font-semibold tracking-tight @md/accounts-page:text-3xl"
+          v-if="!mobileLabOnly" class="hidden md:block text-2xl font-semibold tracking-tight @md/accounts-page:text-3xl"
         />
 
         <!-- Wide: both buttons inline. Narrow: collapse into a kebab menu so the actions
              never wrap onto their own row. Popover-with-dialog-trigger mirrors the sidebar. -->
-        <div v-if="accounts?.length || vehicles?.length" class="hidden flex-wrap gap-2 @[35rem]/accounts-page:flex">
+        <div v-if="!mobileLabOnly && (accounts?.length || vehicles?.length)" class="hidden flex-wrap gap-2 @[35rem]/accounts-page:flex">
           <AccountsSortMenu trigger-variant="labeled" />
 
           <CreateVehicleDialog>
@@ -22,7 +22,7 @@
           </CreateAccountDialog>
         </div>
 
-        <div v-if="accounts?.length || vehicles?.length" class="flex items-center gap-2 @[35rem]/accounts-page:hidden">
+        <div v-if="accounts?.length || vehicles?.length" class="flex items-center gap-2" :class="!mobileLabOnly && '@[35rem]/accounts-page:hidden'">
           <AccountsSortMenu trigger-variant="icon" />
 
           <Popover.Popover v-model:open="isActionsMenuOpen">
@@ -286,6 +286,8 @@ import { collectManualAccounts, mapFolderGroupNames, pruneBankLinkedAccounts } f
 import { useAccountsSort } from './use-accounts-sort';
 
 const { t } = useI18n();
+const mobileLabOnly = ['native-lab', 'native-lab-production'].includes(import.meta.env.MODE)
+  && import.meta.env.VITE_LAJUR_DESKTOP !== '1';
 
 const isActionsMenuOpen = ref(false);
 const isMobileCreateAccountOpen = ref(false);

@@ -1,0 +1,13 @@
+# R04 mobile-only Accounts mount and analytics containment - 15 December 2026
+
+Parent 42ee821715cc0a3b66a41531d0d7fef4d8901a0c. Owner requests continued mobile-first optimization. Native Windows local synthetic lab only. No push/build/CI/WSL/real data.
+
+## Retained change
+Accounts page rendered both desktop inline action toolbar and mobile action menu, using CSS to hide one. In mobile-only synthetic profile, skip desktop heading and inline toolbar mount, retain compact action controls at every allowed mobile viewport width. Regular desktop and VITE_LAJUR_DESKTOP=1 comparison preserve original responsive behavior. No permission, financial logic, routes or dialog implementations changed.
+
+Three fresh mobile contexts before/after, same 390px dev server, six exact account link texts and hrefs matched: Accounts component subtree208->129 (-38.0%), DrawerRoot4->2, responsive-dialog5->3, account sort2->1, account/vehicle create dialog2->1 each. Readiness samples193/185/183 ->197/169/168ms (median185->169), style56/58/58 ->60/56/56, layout14/15/14 ->15/13/14, long78/75/75 ->74/64/64. Sequential batches, CPU/module cache variability, not universal or causal latency claim. Dedicated actual mobile action test opens both create-account and create-vehicle dialog via translated action menu, asserts forms exist, cancels, no JS errors or API writes. Earlier profiling harness menu label regex was nonbinding; dedicated test replaces it as action evidence. Raw ignored accounts-mobile-{before,after,actions}.json. Desktop regular behavior not retested, no physical keyboard/gesture/full CI/type/lint/production.
+
+## Rejected experiment: analytics content-visibility
+Chrome guidance https://developer.chrome.com/docs/modern-web-guidance/guides/performance/defer-rendering-heavy-content and https://web.dev/articles/content-visibility recommend offscreen subtree containment with intrinsic-size estimate, not indiscriminate application. Test injected CSS only on offscreen transactions card, auto 78rem block intrinsic size. Four fresh mobile contexts A/B/B/A. Card top1803px and height1283px throughout, all20 row texts identical after scroll, no overflow/errors. Control style84/81, layout34/29, long117/80 and124/72; contained style83/84, layout31/34, long108/75 and113/82. No material rendering benefit. No source change; accessibility focus and alternate card sizes not accepted. Raw analytics-containment-ab.json. Keep all 20 rows. No new caching of live account/dashboard views without deactivation/permission/overlay/query contracts. Existing Journal retention unchanged.
+
+Native target remains OPEN; actual frame acceptance requires production exact head and physical handset trace.
