@@ -61,17 +61,20 @@ private fun LabApp(model: LabModel) {
                     .testTag("main"), contentAlignment = Alignment.TopCenter) {
                     val scroll = scrolls[shell.tab.ordinal]
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Label("Lajur.", 24, true)
-                            Spacer(Modifier.width(8.dp))
-                            Label("LAB", 11, true, theme.muted, Modifier.weight(1f))
-                            Box(Modifier.size(48.dp).clip(CircleShape).testTag("directory")
+                        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Label("Lajur.", 22, true)
+                            Spacer(Modifier.width(7.dp))
+                            Label("LAB", 9, true, theme.muted, Modifier.clip(CircleShape)
+                                .background(theme.field).padding(horizontal = 6.dp, vertical = 3.dp))
+                            Spacer(Modifier.weight(1f))
+                            Box(Modifier.size(48.dp).clip(CircleShape)
+                                .background(theme.card).testTag("directory")
                                 .clickable(role = Role.Button) { model.update { copy(panel = Panel.Directory) } }
                                 .semantics { contentDescription = theme("Menu", "Menu") }, contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(22.dp)) {
-                                    for (i in 0..2) drawLine(theme.text, Offset(0f, size.height * (.2f + .3f * i)),
-                                        Offset(if (i == 2) size.width * .7f else size.width, size.height * (.2f + .3f * i)),
-                                        1.4.dp.toPx(), StrokeCap.Round)
+                                Canvas(Modifier.size(18.dp)) {
+                                    for (i in 0..2) drawLine(theme.text, Offset(0f, size.height * (.22f + .28f * i)),
+                                        Offset(if (i == 2) size.width * .64f else size.width, size.height * (.22f + .28f * i)),
+                                        1.15.dp.toPx(), StrokeCap.Round)
                                 }
                             }
                         }

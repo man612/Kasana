@@ -46,5 +46,6 @@ is the only intended writing branch. No copied historical patch was reapplied.
 - [First verified Android APK and preview receipt](ANDROID-HOSTED-RECEIPT.md).
 - [Physical phone test and performance evidence](PHONE-PERFORMANCE-CHECK.md).
 - [Verified release-like Android Profile APK receipt](ANDROID-PROFILE-RECEIPT.md).
+- [Latest owner gate: reconstructed Compose render before another trial APK](COMPOSE-RECONSTRUCTION-PREVIEW.md).
 - [Feature parity and integration gates](FEATURE-PARITY.md) track what the lab
   must not imply. Main remains protected; no public tag, release, or deploy.

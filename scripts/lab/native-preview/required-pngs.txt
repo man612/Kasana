@@ -1,0 +1,11 @@
+dashboard-dark-390.png
+dashboard-light-390.png
+Accounts-light-390.png
+Journal-light-390.png
+Analysis-light-390.png
+editor-amount.png
+account-picker.png
+Accounts-dark-390.png
+Journal-dark-390.png
+Analysis-dark-390.png
+dashboard-dark-id-320.png

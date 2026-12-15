@@ -27,7 +27,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.YearMonth
@@ -74,8 +76,8 @@ internal val LocalStyle = staticCompositionLocalOf<Style> { error("Missing Lajur
 internal val style: Style @Composable get() = LocalStyle.current
 
 @Composable
-internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier) {
-    Text(value, modifier, color = color, style = TextStyle(
+internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified) {
+    Text(value, modifier, color = color, textAlign = align, style = TextStyle(
         fontSize = size.sp, lineHeight = (size * 1.27).sp, fontFeatureSettings = "tnum",
         fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
     ))
@@ -104,7 +106,7 @@ internal fun Action(
 internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, change: (String) -> Unit) {
     val s = style
     if (numeric) {
-        AmountInput(value, hint, tag, s.text, s.field, s.muted, change)
+        AmountInput(value, hint, tag, s.text, s.field, s.muted, change = change)
         return
     }
     val size = 15
@@ -158,5 +160,14 @@ internal fun Entity(category: Category) {
             shape(color)
             if (!category.icon.startsWith("arrow")) drawLine(Color.White.copy(.55f), Offset(8f, 12f), Offset(15f, 12f), 1.6f, StrokeCap.Round)
         }
+    }
+}
+
+@Composable
+internal fun AccountMark(account: Account, size: Dp = 35.dp) {
+    val s = style
+    val tone = pigment(account.color)
+    Box(Modifier.size(size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        Label(account.initials, 12, true, if (s.dark) lerp(tone, Color.White, .42f) else lerp(tone, Color.Black, .28f))
     }
 }

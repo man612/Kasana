@@ -28,17 +28,23 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun AmountInput(
     value: String, label: String, tag: String, ink: Color, field: Color, muted: Color,
-    change: (String) -> Unit
+    centered: Boolean = false, enabled: Boolean = true, change: (String) -> Unit
 ) {
-    val type = TextStyle(color = ink, fontSize = 30.sp, fontFeatureSettings = "tnum")
+    val type = TextStyle(color = ink, fontSize = if (centered) 32.sp else 30.sp, fontFeatureSettings = "tnum",
+        fontWeight = if (centered) FontWeight.SemiBold else null)
+    // Center the editable run, not a mirror of its value. Preserve the full-width touch
+    // target, native selection and horizontal scrolling for long numbers / large type.
+    val surface = if (centered) Modifier.padding(vertical = 6.dp)
+        else Modifier.background(field, RoundedCornerShape(17.dp)).padding(14.dp)
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label }
-        .heightIn(min = 52.dp).background(field, RoundedCornerShape(17.dp)).padding(14.dp),
+        .heightIn(min = 52.dp).then(surface), enabled = enabled,
         textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         decorationBox = { editor ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start) {
                 BasicText("Rp ", style = type.copy(fontWeight = FontWeight.SemiBold))
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f, fill = !centered)) {
                     if (value.isEmpty()) BasicText("0", style = type.copy(color = muted))
                     editor()
                 }

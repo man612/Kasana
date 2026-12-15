@@ -1,0 +1,73 @@
+name: Lajur Actual Compose Preview
+
+on:
+  push:
+    branches: [lab/lajur-android-preview]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lajur-android-compose-preview
+  cancel-in-progress: false
+
+jobs:
+  host-render:
+    if: >-
+      github.repository == 'man612/Kasana' &&
+      toJSON(github.event.repository.private) == 'false' &&
+      github.ref == 'refs/heads/lab/lajur-android-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      CI: 'true'
+      TZ: Asia/Jakarta
+      LAJUR_ANDROID_EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+      - name: Preflight source and preinstalled SDK (no installer build)
+        run: |
+          bash scripts/lab/native/preflight.sh --require-sdk
+          git diff --check
+      - name: Run actual Compose host tests and render captures
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
+            -I ../../scripts/lab/native-preview/preview-only.gradle \
+            :app:testLabDebugUnitTest :shared:testAndroidHostTest
+      - name: Verify and retain only synthetic PNG previews and receipts
+        run: python3 scripts/lab/native-preview/collect-preview.py "$RUNNER_TEMP/lajur-compose-preview"
+      - name: Publish actual Compose preview (no APK)
+        id: preview
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lajur-compose-preview-${{ github.sha }}
+          path: ${{ runner.temp }}/lajur-compose-preview/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Record scope
+        env:
+          URL: ${{ steps.preview.outputs.artifact-url }}
+          DIGEST: ${{ steps.preview.outputs.artifact-digest }}
+        run: |
+          {
+            echo '### Compose preview (no APK)'
+            printf 'Source: `%s`\n\n' "$LAJUR_ANDROID_EXPECTED_SHA"
+            printf '[Preview ZIP](%s) · SHA-256 `%s`\n\n' "$URL" "$DIGEST"
+            echo 'Actual Android Compose UI run by Robolectric on synthetic data. Not handset, GPU, or performance evidence.'
+          } >> "$GITHUB_STEP_SUMMARY"

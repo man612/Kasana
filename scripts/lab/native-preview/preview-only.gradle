@@ -1,0 +1,16 @@
+// A host-only test task is not permission to launch any installable artifact tasks.
+gradle.taskGraph.whenReady { graph ->
+    def forbidden = graph.allTasks.findAll { task ->
+        def name = task.name.toLowerCase(java.util.Locale.ROOT)
+        name.startsWith('assemble') || name.startsWith('install') ||
+        name.startsWith('sign') || name.startsWith('validatesigning') ||
+        name.startsWith('createlabdebugapklisting') ||
+        (name.startsWith('bundle') && !name.endsWith('jar')) ||
+        (name.startsWith('package') && !name.endsWith('resources') &&
+          !name.endsWith('forunittest'))
+    }
+    if (!forbidden.empty) {
+        throw new GradleException('Preview-only job refuses installer tasks: ' + forbidden*.path.join(', '))
+    }
+    logger.lifecycle('Preview-only Gradle task graph checked: no installer tasks.')
+}

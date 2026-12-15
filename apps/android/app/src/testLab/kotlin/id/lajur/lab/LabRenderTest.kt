@@ -52,6 +52,11 @@ class LabRenderTest {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(dark = true) } }
         capture("dashboard-dark-390")
+        for (tab in listOf(Tab.Accounts, Tab.Journal, Tab.Analysis)) {
+            ui.onNodeWithTag(tab.name).performClick().assertIsSelected()
+            capture(tab.name + "-dark-390")
+        }
+        ui.onNodeWithTag("Dashboard").performClick()
         ui.onNodeWithTag("directory").performClick()
         ui.onNodeWithTag("theme").performClick()
         ui.onNodeWithTag("close").performClick()
@@ -121,6 +126,25 @@ class LabRenderTest {
             tap("add")
             ui.mainClock.advanceTimeBy(64)
             ui.onNodeWithTag("amount").assertExists()
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun dockTouchPressDoesNotChangeSelectionUntilRelease() {
+        animationScale(1f)
+        start()
+        ui.mainClock.autoAdvance = false
+        try {
+            val target = ui.onNodeWithTag("Accounts")
+            target.performTouchInput { down(center) }
+            ui.mainClock.advanceTimeBy(48)
+            ui.onNodeWithTag("Dashboard").assertIsSelected()
+            capture("dock-pressed-390")
+            target.performTouchInput { up() }
+            ui.mainClock.advanceTimeBy(32)
+            target.assertIsSelected()
+            ui.onNodeWithText("Account portfolio").assertIsDisplayed()
         } finally {
             ui.mainClock.autoAdvance = true
         }
