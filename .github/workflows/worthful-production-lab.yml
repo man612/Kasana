@@ -2,7 +2,11 @@ name: Worthful isolated media candidate
 on:
   push:
     branches: [lab/worthful-audio-r04]
-    paths: ['.github/workflows/worthful-production-lab.yml']
+    paths:
+      - '.github/workflows/worthful-production-lab.yml'
+      - 'packages/frontend/src/common/utils/mobile-interaction-sound.ts'
+      - 'packages/frontend/src/common/utils/mobile-interaction-sound.spec.ts'
+      - 'scripts/lab/worthful/qa/diagnose-first-touch-r04.mjs'
 
 permissions:
   contents: read
