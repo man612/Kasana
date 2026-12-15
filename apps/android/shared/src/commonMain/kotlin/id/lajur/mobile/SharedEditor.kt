@@ -15,7 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,10 +44,31 @@ fun AmountInput(
         textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         decorationBox = { editor ->
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start) {
+            if (centered) {
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val prefix = "Rp "
+                val prefixStyle = type.copy(fontWeight = FontWeight.SemiBold)
+                val prefixWidth = with(density) {
+                    measurer.measure(AnnotatedString(prefix), prefixStyle, maxLines = 1, softWrap = false).size.width.toDp()
+                }
+                val digitsWidth = with(density) {
+                    measurer.measure(AnnotatedString(value.ifEmpty { "0" }), type, maxLines = 1, softWrap = false).size.width.toDp()
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val available = (maxWidth - prefixWidth).coerceAtLeast(12.dp)
+                    val measured = (digitsWidth + 3.dp).coerceIn(12.dp, available)
+                    Row(Modifier.testTag("$tag-run"), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(prefix, style = prefixStyle)
+                        Box(Modifier.width(measured)) {
+                            if (value.isEmpty()) BasicText("0", style = type.copy(color = muted))
+                            editor()
+                        }
+                    }
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText("Rp ", style = type.copy(fontWeight = FontWeight.SemiBold))
-                Box(Modifier.weight(1f, fill = !centered)) {
+                Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) BasicText("0", style = type.copy(color = muted))
                     editor()
                 }

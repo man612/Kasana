@@ -243,6 +243,47 @@ class LabRenderTest {
         ui.onNodeWithText("Rp101,288,000").assertExists()
     }
 
+    @Test fun amountRunStaysCenteredAsDigitsGrow() {
+        start()
+        ui.onNodeWithTag("add").performClick()
+        val field = ui.onNodeWithTag("amount").fetchSemanticsNode().boundsInRoot
+        fun verify() {
+            val run = ui.onNodeWithTag("amount-run", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertEquals(field.center.x, run.center.x, 2f)
+            assertTrue(run.width <= field.width + 1f)
+        }
+        verify()
+        ui.onNodeWithTag("amount").performTextInput("125000")
+        verify()
+        ui.onNodeWithTag("amount").performTextReplacement("123456789012")
+        verify()
+        ui.onNodeWithTag("amount").assertTextContains("123456789012")
+        capture("editor-amount-long", dialog = true)
+    }
+
+    @Test fun splitEditorPublishesOneEntryAndShowsAllocation() {
+        start()
+        val seed = requireNotNull(ui.activity.model.state.value.ledger)
+        val category = seed.categories.first { it != seed.begin().category && !it.icon.startsWith("arrow-swap") }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("100000")
+        ui.onNodeWithTag("split-editor").performScrollTo().performClick()
+        ui.onNodeWithTag("add-split").performScrollTo().performClick()
+        ui.onNodeWithTag("split-category-0").performScrollTo().performClick()
+        ui.onNodeWithText(category.name, substring = false).performScrollTo().performClick()
+        ui.onNodeWithTag("split-amount-0").performScrollTo().performTextInput("35000")
+        ui.onNodeWithTag("split-done").performScrollTo().assertIsEnabled()
+        capture("split-editor-390", dialog = true)
+        ui.onNodeWithTag("split-done").performClick()
+        ui.onNodeWithTag("save").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.saved }
+        val updated = requireNotNull(ui.activity.model.state.value.ledger)
+        assertEquals(seed.balances.values.sum() - 100000L, updated.balances.values.sum())
+        val row = updated.entries.first { candidate -> seed.entries.none { it.id == candidate.id } }
+        assertEquals(35000L, row.splits.single().amount)
+        assertEquals(100000L, -row.categoryAllocations().sumOf { it.second })
+    }
+
     @Test fun pickerPreservesAmountAndSavePublishesOnce() {
         start()
         ui.onNodeWithTag("add").performClick()

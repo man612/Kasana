@@ -20,7 +20,7 @@ dependency upgrade. Need physical optical and perf validation. Modal uses the
 existing single dim/blur, not a nested full-screen lens.
 D039/D040 neutral palette, 16dp/12dp grid, 61dp detached Add, single adaptive
 pill, finger-driven horizontal scrubbing with release-only selection, pressed rim lighting, continuous labels, exact nominal roll, bounded content reveal and
-direct editable amount retained. This is a candidate, not design acceptance.
+direct editable amount retained. Actual preview exposed a mis-centered editable amount; the follow-up uses measured text and a bounded editable run, with an explicit geometry regression. This is a candidate, not design acceptance.
 
 ## Source-backed synthetic scope
 
@@ -47,7 +47,7 @@ not equivalent to web. No claim of full widget parity.
 - No persistent dashboard preference; session layout only. Taxes uses local
   category selection and recorded payments, not a tax estimate. FIRE is not
   a working calculator. The catalog has legitimate fixture empty states.
-- The first candidate (61c0ebb) compiled app and unit test Kotlin in Actions; host tests were blocked by Maven Central HTTP 429 for the pinned Robolectric runtime. The next candidate includes split checks. Android compilation and Robolectric host screenshot evidence must be judged
+- The first candidate (61c0ebb) compiled app and unit test Kotlin in Actions; host tests were blocked by Maven Central HTTP 429 for the pinned Robolectric runtime. The split candidate (8b09f6a) passed all 35 host tests and produced 17 synthetic captures; exact preview run 49672012420, manifest verified. Later gesture and geometry commits require separate verification. Android compilation and Robolectric host screenshot evidence must be judged
   from exact commit CI; compile errors are not release-ready. Physical 120Hz,
   TalkBack, iOS, true material parity, and owner approval are OPEN.
 - No APK until actual UI and interaction review and separate owner approval.
