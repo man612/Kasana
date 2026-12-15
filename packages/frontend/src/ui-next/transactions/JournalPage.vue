@@ -1,6 +1,6 @@
 <template>
  <kProvider theme="ios" dark>
-  <main class="ui-next nx-journal" data-ui-next-page="transactions" :data-nx-retainable="journalRouteActive && isMobileShell && activeView==='list' && !selectionVisible && !isFullscreenMode && !isFiltersDialogOpen && !isTableSettingsOpen ? 'true' : undefined">
+  <main class="ui-next nx-journal" data-ui-next-page="transactions" :data-nx-scroll-restoring="restoringScroll || undefined" :data-nx-retainable="journalRouteActive && isMobileShell && activeView==='list' && !selectionVisible && !isFullscreenMode && !isFiltersDialogOpen && !isTableSettingsOpen ? 'true' : undefined">
     <DefineTableSettings v-slot="{ anchor }">
       <ColumnConfigPopover
         v-model:open="isTableSettingsOpen"
@@ -573,6 +573,7 @@ onMounted(() => {
   }
 });
 
+const restoringScroll = ref(false);
 let retainedScrollOffset = 0;
 let scrollRestoreRevision = 0;
 // Capture while connected; a detached scroll viewport can report zero.
@@ -585,6 +586,7 @@ const applyIncomingJournalQuery = () => {
   if (!journalRouteActive.value) return;
   const incoming = parseFiltersFromQuery({ query: route.query });
   if (!incoming) return false;
+  restoringScroll.value = false;
   retainedScrollOffset = 0;
   scrollRestoreRevision += 1;
   resetFilters();
@@ -609,10 +611,15 @@ onActivated(() => {
   }
   if (applyIncomingJournalQuery()) return;
   const revision = ++scrollRestoreRevision;
+  // The virtualizer owns this explicit restore. Temporarily suppress the
+  // browser's independent anchor correction, then restore normal anchoring.
+  restoringScroll.value = true;
   void nextTick(() => {
-    if (journalRouteActive.value && revision === scrollRestoreRevision) {
-      transactionsListRef.value?.scrollToOffset?.(retainedScrollOffset);
-    }
+    if (!journalRouteActive.value || revision !== scrollRestoreRevision) return;
+    transactionsListRef.value?.scrollToOffset?.(retainedScrollOffset);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (revision === scrollRestoreRevision) restoringScroll.value = false;
+    }));
   });
 });
 
@@ -627,6 +634,7 @@ watch(
   },
 );
 onDeactivated(()=>{
+ restoringScroll.value = false;
  isFiltersDialogOpen.value=false;isTableSettingsOpen.value=false;mobileSelection.value=false;
  // Discard unapplied transient input on exit, just as an unmounted page did.
  if(isFiltersOutOfSync.value)filters.value={...appliedFilters.value};
@@ -643,6 +651,7 @@ watch(
 </script>
 
 <style scoped>
+.nx-journal[data-nx-scroll-restoring=true] :deep(.nx-journal-list [data-reka-scroll-area-viewport]){overflow-anchor:none}
 .nx-journal{padding:20px clamp(12px,2.5vw,32px) 10px;max-width:1440px;margin-inline:auto;min-width:0;}
 .nx-journal-content{display:flex;flex-direction:column;gap:14px;min-height:0;height:calc(100dvh - var(--header-height) - var(--bottom-navbar-height,0px) - 30px);overflow:hidden;}
 .nx-journal-header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;flex:none;}

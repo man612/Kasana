@@ -91,3 +91,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 - Selected synthetic QA and portable fixture generator now included under scripts/lab/worthful. See its README. Legacy machine-specific preview configs, compose experiment, generated fixture JSON, TLS pairing artifacts and cache/build outputs are intentionally not published. The actual local PWA remains the earlier R03 typography preview.
 
 - Subsequent recovery: [R04 portable recovery evidence](evidence/r04-portable-recovery-2026-12-15.md). Startup recovered; auxiliary query gating and same-route filters corrected; strict scroll restoration still fails by 6px. Continue from this experimental checkpoint, not the old login failure. No acceptance or PWA switch.
+
+- [Journal anchor restoration](evidence/r04-journal-anchor-2026-12-15.md): expanded retained scroll/lifecycle test passes; row-size reuse experiment rejected; top-position style recalculation remains next bottleneck. No release acceptance.
