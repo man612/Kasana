@@ -1,0 +1,90 @@
+{
+  "targetHz": 120,
+  "budgetMs": 8.333333333333334,
+  "errors": [],
+  "phases": {
+    "idle": {
+      "samples": 72,
+      "p50": 16.699999999999818,
+      "p95": 16.800000000000182,
+      "p99": 16.899999999999636,
+      "max": 16.899999999999636,
+      "missedSlotEstimate": 0,
+      "missedSlotRate": 0,
+      "longTasks": []
+    },
+    "journalFirst": {
+      "samples": 28,
+      "p50": 16.699999999999818,
+      "p95": 100.40000000000055,
+      "p99": 117.09999999999945,
+      "max": 117.09999999999945,
+      "missedSlotEstimate": 14,
+      "missedSlotRate": 0.3333333333333333,
+      "longTasks": [
+        88,
+        88,
+        102
+      ]
+    },
+    "journalScroll": {
+      "samples": 140,
+      "p50": 16.700000000000728,
+      "p95": 16.80000000000109,
+      "p99": 16.900000000000546,
+      "max": 16.900000000000546,
+      "missedSlotEstimate": 0,
+      "missedSlotRate": 0,
+      "longTasks": []
+    },
+    "accounts": {
+      "samples": 20,
+      "p50": 16.700000000000728,
+      "p95": 50.100000000000364,
+      "p99": 50.100000000000364,
+      "max": 50.100000000000364,
+      "missedSlotEstimate": 3,
+      "missedSlotRate": 0.13043478260869565,
+      "longTasks": [
+        67
+      ]
+    },
+    "journalWarm": {
+      "samples": 26,
+      "p50": 16.700000000000728,
+      "p95": 16.900000000001455,
+      "p99": 67,
+      "max": 67,
+      "missedSlotEstimate": 3,
+      "missedSlotRate": 0.10344827586206896,
+      "longTasks": [
+        54
+      ]
+    },
+    "entryOpen": {
+      "samples": 26,
+      "p50": 16.700000000000728,
+      "p95": 33.5,
+      "p99": 133.70000000000073,
+      "max": 133.70000000000073,
+      "missedSlotEstimate": 9,
+      "missedSlotRate": 0.2571428571428571,
+      "longTasks": [
+        160
+      ]
+    },
+    "entryClose": {
+      "samples": 84,
+      "p50": 16.700000000000728,
+      "p95": 16.899999999999636,
+      "p99": 17.100000000000364,
+      "max": 17.100000000000364,
+      "missedSlotEstimate": 0,
+      "missedSlotRate": 0,
+      "longTasks": []
+    }
+  },
+  "observedIdleHz": 59.88023952095874,
+  "cadenceStatus": "UNSUPPORTED_CADENCE",
+  "physical120Acceptance": "NOT_VERIFIED"
+}

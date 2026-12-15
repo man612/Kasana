@@ -1,0 +1,162 @@
+[
+  {
+    "mode": "control",
+    "style": 84,
+    "layout": 34,
+    "initial": {
+      "height": 1283,
+      "top": 1803,
+      "visibility": "visible",
+      "long": [
+        117,
+        80
+      ]
+    },
+    "final": {
+      "height": 1283,
+      "rows": [
+        "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des",
+        "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des",
+        "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des",
+        "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des",
+        "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des",
+        "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des",
+        "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des",
+        "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des",
+        "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des",
+        "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des",
+        "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des",
+        "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des",
+        "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des",
+        "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des",
+        "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des"
+      ],
+      "overflow": 0
+    }
+  },
+  {
+    "mode": "contained",
+    "style": 83,
+    "layout": 31,
+    "initial": {
+      "height": 1283,
+      "top": 1803,
+      "visibility": "auto",
+      "long": [
+        108,
+        75
+      ]
+    },
+    "final": {
+      "height": 1283,
+      "rows": [
+        "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des",
+        "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des",
+        "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des",
+        "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des",
+        "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des",
+        "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des",
+        "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des",
+        "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des",
+        "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des",
+        "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des",
+        "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des",
+        "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des",
+        "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des",
+        "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des",
+        "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des"
+      ],
+      "overflow": 0
+    }
+  },
+  {
+    "mode": "contained",
+    "style": 84,
+    "layout": 34,
+    "initial": {
+      "height": 1283,
+      "top": 1803,
+      "visibility": "auto",
+      "long": [
+        113,
+        82
+      ]
+    },
+    "final": {
+      "height": 1283,
+      "rows": [
+        "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des",
+        "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des",
+        "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des",
+        "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des",
+        "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des",
+        "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des",
+        "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des",
+        "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des",
+        "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des",
+        "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des",
+        "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des",
+        "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des",
+        "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des",
+        "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des",
+        "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des"
+      ],
+      "overflow": 0
+    }
+  },
+  {
+    "mode": "control",
+    "style": 81,
+    "layout": 29,
+    "initial": {
+      "height": 1283,
+      "top": 1803,
+      "visibility": "visible",
+      "long": [
+        124,
+        72
+      ]
+    },
+    "final": {
+      "height": 1283,
+      "rows": [
+        "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des",
+        "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des",
+        "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des",
+        "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des",
+        "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des",
+        "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des",
+        "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des",
+        "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des",
+        "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des",
+        "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des",
+        "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des",
+        "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des",
+        "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des",
+        "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des",
+        "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des",
+        "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des",
+        "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des"
+      ],
+      "overflow": 0
+    }
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "width": 390,
+    "startup": 779,
+    "settled": 854,
+    "desktop": [
+      "/src/components/sidebar/lajur-primary-rail.vue",
+      "/src/components/sidebar/sidebar-rail.vue",
+      "/src/components/quick-start/quick-start-sidebar.vue"
+    ],
+    "errors": [],
+    "mobileFlow": true
+  },
+  {
+    "width": 320,
+    "startup": 819,
+    "settled": 854,
+    "desktop": [
+      "/src/components/sidebar/lajur-primary-rail.vue",
+      "/src/components/sidebar/sidebar-rail.vue",
+      "/src/components/quick-start/quick-start-sidebar.vue"
+    ],
+    "errors": [],
+    "mobileFlow": true
+  },
+  {
+    "width": 1280,
+    "startup": 774,
+    "settled": 819,
+    "desktop": [
+      "/src/components/sidebar/lajur-primary-rail.vue",
+      "/src/components/sidebar/sidebar-rail.vue",
+      "/src/components/quick-start/quick-start-sidebar.vue"
+    ],
+    "errors": []
+  }
+]

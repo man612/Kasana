@@ -1,0 +1,277 @@
+[
+  {
+    "dom": 277,
+    "width": 342,
+    "rows": 9,
+    "compact": 9,
+    "wide": 0,
+    "long": [
+      106
+    ],
+    "style": 28,
+    "layout": 3,
+    "script": 1,
+    "cpu": [
+      [
+        "(idle) ",
+        628
+      ],
+      [
+        "(program) ",
+        442
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        15
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        12
+      ],
+      [
+        "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "createSetupContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "getStyleProperties /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "def /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "toRefs /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ]
+    ]
+  },
+  {
+    "dom": 277,
+    "width": 342,
+    "rows": 9,
+    "compact": 9,
+    "wide": 0,
+    "long": [
+      117
+    ],
+    "style": 35,
+    "layout": 4,
+    "script": 2,
+    "cpu": [
+      [
+        "(idle) ",
+        625
+      ],
+      [
+        "(program) ",
+        164
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        16
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        6
+      ],
+      [
+        "patch /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "mergeCustomisations /node_modules/.vite/deps/@iconify_vue.js?v=7155bd65",
+        5
+      ],
+      [
+        "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "track /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "mergeProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "unmountComponent /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ]
+    ]
+  },
+  {
+    "dom": 277,
+    "width": 342,
+    "rows": 9,
+    "compact": 9,
+    "wide": 0,
+    "long": [
+      116
+    ],
+    "style": 32,
+    "layout": 4,
+    "script": 1,
+    "cpu": [
+      [
+        "(idle) ",
+        663
+      ],
+      [
+        "(program) ",
+        142
+      ],
+      [
+        "(anon) /src/layouts/dashboard.vue?t=1797305336402",
+        48
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        29
+      ],
+      [
+        "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "storeToRefs /node_modules/.vite/deps/pinia.js?v=7155bd65",
+        2
+      ],
+      [
+        "setStyle /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "componentUpdateFn /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "_sfc_render /src/components/fields/components/field-label.vue",
+        2
+      ],
+      [
+        "(anon) /node_modules/.vite/deps/@lucide_vue.js?v=7155bd65",
+        2
+      ]
+    ]
+  },
+  {
+    "dom": 277,
+    "width": 342,
+    "rows": 9,
+    "compact": 9,
+    "wide": 0,
+    "long": [
+      138
+    ],
+    "style": 31,
+    "layout": 4,
+    "script": 1,
+    "cpu": [
+      [
+        "(idle) ",
+        633
+      ],
+      [
+        "(program) ",
+        210
+      ],
+      [
+        "h.default /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        69
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        59
+      ],
+      [
+        "createComment ",
+        13
+      ],
+      [
+        "formatParts /node_modules/.vite/deps/chunk-HOLN4FHO.js?v=7155bd65",
+        4
+      ],
+      [
+        "useForwardExpose /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        4
+      ],
+      [
+        "initProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "def /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "cloneIfMounted /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ]
+    ]
+  },
+  {
+    "dom": 277,
+    "width": 342,
+    "rows": 9,
+    "compact": 9,
+    "wide": 0,
+    "long": [
+      96
+    ],
+    "style": 25,
+    "layout": 3,
+    "script": 1,
+    "cpu": [
+      [
+        "(idle) ",
+        610
+      ],
+      [
+        "(program) ",
+        193
+      ],
+      [
+        "(garbage collector) ",
+        17
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        13
+      ],
+      [
+        "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        8
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "fetch ",
+        4
+      ],
+      [
+        "(anon) /src/components/common/brand-logo.vue",
+        3
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-NLL6TCAK.js?v=7155bd65",
+        3
+      ],
+      [
+        "mountComponent /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ]
+    ]
+  }
+]

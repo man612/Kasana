@@ -1,0 +1,109 @@
+{
+  "tag": "primary-touch",
+  "errors": [],
+  "samples": [
+    {
+      "target": "/transactions",
+      "click": 4741.0999999996275,
+      "selection": 0.8000000007450581,
+      "frame": 8.199999999254942,
+      "route": 108.30000000074506,
+      "long": [
+        77,
+        65
+      ]
+    },
+    {
+      "target": "/accounts",
+      "click": 5454.9000000003725,
+      "selection": 0.599999999627471,
+      "frame": 12.599999999627471,
+      "route": 76.79999999888241,
+      "long": [
+        53
+      ]
+    },
+    {
+      "target": "/dashboard",
+      "click": 5972.299999998882,
+      "selection": 0.7000000011175871,
+      "frame": 13.5,
+      "route": 40.30000000074506,
+      "long": [
+        72
+      ]
+    },
+    {
+      "target": "/transactions",
+      "click": 6509.5999999996275,
+      "selection": 0.599999999627471,
+      "frame": 11.699999999254942,
+      "route": 65.69999999925494,
+      "long": [
+        51,
+        54
+      ]
+    },
+    {
+      "target": "add",
+      "click": 7143.5999999996275,
+      "selection": null,
+      "frame": 13.099999999627471,
+      "route": 121.5,
+      "long": [
+        103
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "stage": "0",
+      "delay": "0s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "1",
+      "delay": "0.008s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "2",
+      "delay": "0.016s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "3",
+      "delay": "0.024s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "4",
+      "delay": "0.032s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "5",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "6",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "7",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    }
+  ],
+  "overflow": 0
+}

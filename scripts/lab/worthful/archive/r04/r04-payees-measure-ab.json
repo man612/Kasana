@@ -1,0 +1,529 @@
+{
+  "contexts": [
+    {
+      "mode": "A",
+      "edits": 0,
+      "samples": [
+        {
+          "j": 0,
+          "ready": 480,
+          "style": 79,
+          "layout": 19,
+          "long": [
+            123,
+            111
+          ],
+          "reads": 42,
+          "readMs": 20,
+          "maxRead": 16,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        },
+        {
+          "j": 1,
+          "ready": 159,
+          "style": 60,
+          "layout": 3,
+          "long": [
+            137
+          ],
+          "reads": 42,
+          "readMs": 20,
+          "maxRead": 19,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "B",
+      "edits": 1,
+      "samples": [
+        {
+          "j": 0,
+          "ready": 1144,
+          "style": 94,
+          "layout": 22,
+          "long": [
+            155,
+            142
+          ],
+          "reads": 0,
+          "readMs": 0,
+          "maxRead": 0,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        },
+        {
+          "j": 1,
+          "ready": 175,
+          "style": 62,
+          "layout": 4,
+          "long": [
+            141
+          ],
+          "reads": 0,
+          "readMs": 0,
+          "maxRead": 0,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "B",
+      "edits": 1,
+      "samples": [
+        {
+          "j": 0,
+          "ready": 552,
+          "style": 82,
+          "layout": 20,
+          "long": [
+            139,
+            101
+          ],
+          "reads": 0,
+          "readMs": 0,
+          "maxRead": 0,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        },
+        {
+          "j": 1,
+          "ready": 274,
+          "style": 87,
+          "layout": 4,
+          "long": [
+            223
+          ],
+          "reads": 0,
+          "readMs": 0,
+          "maxRead": 0,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "A",
+      "edits": 0,
+      "samples": [
+        {
+          "j": 0,
+          "ready": 626,
+          "style": 76,
+          "layout": 21,
+          "long": [
+            131,
+            137
+          ],
+          "reads": 42,
+          "readMs": 21,
+          "maxRead": 18,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        },
+        {
+          "j": 1,
+          "ready": 183,
+          "style": 63,
+          "layout": 4,
+          "long": [
+            157
+          ],
+          "reads": 42,
+          "readMs": 22,
+          "maxRead": 20,
+          "geometry": {
+            "rows": 14,
+            "heights": [
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80,
+              80
+            ],
+            "gaps": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "text": [
+              "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+              "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+              "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+              "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+              "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+              "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+              "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+              "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+              "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+              "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+              "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+              "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+              "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+              "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

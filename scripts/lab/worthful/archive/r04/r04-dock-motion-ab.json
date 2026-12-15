@@ -1,0 +1,42 @@
+[
+  {
+    "mode": "A",
+    "initial": 56.375,
+    "final": 116.859375,
+    "distinctWidths": 1,
+    "maxGap": 17,
+    "long": [],
+    "styleMs": 18,
+    "layoutMs": 1
+  },
+  {
+    "mode": "B",
+    "initial": 56.375,
+    "final": 116.859375,
+    "distinctWidths": 16,
+    "maxGap": 17,
+    "long": [],
+    "styleMs": 13,
+    "layoutMs": 4
+  },
+  {
+    "mode": "B",
+    "initial": 56.375,
+    "final": 116.859375,
+    "distinctWidths": 16,
+    "maxGap": 17,
+    "long": [],
+    "styleMs": 25,
+    "layoutMs": 5
+  },
+  {
+    "mode": "A",
+    "initial": 56.375,
+    "final": 116.859375,
+    "distinctWidths": 1,
+    "maxGap": 17,
+    "long": [],
+    "styleMs": 40,
+    "layoutMs": 0
+  }
+]

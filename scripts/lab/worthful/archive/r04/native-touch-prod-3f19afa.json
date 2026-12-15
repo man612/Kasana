@@ -1,0 +1,104 @@
+{
+  "tag": "prod-3f19afa",
+  "errors": [],
+  "samples": [
+    {
+      "target": "/transactions",
+      "click": 4039.099999997765,
+      "selection": 1.1000000014901161,
+      "frame": 10.100000001490116,
+      "route": 98.40000000223517,
+      "long": [
+        66,
+        85
+      ]
+    },
+    {
+      "target": "/accounts",
+      "click": 4755.099999997765,
+      "selection": 0.6000000014901161,
+      "frame": 13.100000001490116,
+      "route": 52.100000001490116,
+      "long": []
+    },
+    {
+      "target": "/dashboard",
+      "click": 5323.39999999851,
+      "selection": 0.5,
+      "frame": 13.5,
+      "route": 30.399999998509884,
+      "long": [
+        77
+      ]
+    },
+    {
+      "target": "/transactions",
+      "click": 5861.29999999702,
+      "selection": 0.6000000014901161,
+      "frame": 10.900000002235174,
+      "route": 50,
+      "long": []
+    },
+    {
+      "target": "add",
+      "click": 6478.199999999255,
+      "selection": null,
+      "frame": 12.599999997764826,
+      "route": 105.19999999925494,
+      "long": [
+        91
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "stage": "0",
+      "delay": "0s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "1",
+      "delay": "0.008s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "2",
+      "delay": "0.016s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "3",
+      "delay": "0.024s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "4",
+      "delay": "0.032s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "5",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "6",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "7",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    }
+  ],
+  "overflow": 0
+}

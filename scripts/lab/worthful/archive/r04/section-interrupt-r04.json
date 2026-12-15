@@ -1,0 +1,30 @@
+{
+  "cases": [
+    {
+      "oldConnected": false,
+      "currentConnected": true,
+      "active": 1,
+      "overflow": 0
+    },
+    {
+      "oldConnected": false,
+      "currentConnected": true,
+      "active": 1,
+      "overflow": 0
+    },
+    {
+      "oldConnected": false,
+      "currentConnected": true,
+      "active": 1,
+      "overflow": 0
+    },
+    {
+      "oldConnected": false,
+      "currentConnected": true,
+      "active": 1,
+      "overflow": 0
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

@@ -1,0 +1,68 @@
+{
+  "errors": [],
+  "samples": [
+    {
+      "style": 28,
+      "layout": 11,
+      "long": [
+        55
+      ],
+      "rows": 11
+    },
+    {
+      "style": 28,
+      "layout": 11,
+      "long": [
+        55
+      ],
+      "rows": 11
+    },
+    {
+      "style": 29,
+      "layout": 12,
+      "long": [
+        52
+      ],
+      "rows": 11
+    },
+    {
+      "style": 25,
+      "layout": 10,
+      "long": [],
+      "rows": 11
+    },
+    {
+      "style": 28,
+      "layout": 11,
+      "long": [],
+      "rows": 11
+    }
+  ],
+  "cases": [
+    "editorial dashboard exit marker and transition geometry preserved",
+    "glass coverage through open, nested and final close"
+  ],
+  "optical": {
+    "initial": {
+      "covered": false,
+      "blur": [
+        "blur(12px) saturate(1.35)",
+        "blur(12px) saturate(1.35)"
+      ]
+    },
+    "opened": {
+      "covered": true,
+      "blur": [
+        "none",
+        "none"
+      ]
+    },
+    "closed": {
+      "covered": false,
+      "blur": [
+        "blur(12px) saturate(1.35)",
+        "blur(12px) saturate(1.35)"
+      ]
+    }
+  }
+}

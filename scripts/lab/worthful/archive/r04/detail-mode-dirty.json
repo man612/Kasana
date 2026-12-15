@@ -1,0 +1,40 @@
+{
+  "tag": "dirty",
+  "results": [
+    {
+      "i": 0,
+      "ready": 236,
+      "back": 44,
+      "long": [
+        116
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    },
+    {
+      "i": 1,
+      "ready": 117,
+      "back": 33,
+      "long": [
+        50
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    },
+    {
+      "i": 2,
+      "ready": 137,
+      "back": 41,
+      "long": [
+        55
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

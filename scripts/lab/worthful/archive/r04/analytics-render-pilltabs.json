@@ -1,0 +1,503 @@
+[
+  {
+    "i": 0,
+    "components": 895,
+    "counts": [
+      [
+        "anonymous",
+        113
+      ],
+      [
+        "Primitive",
+        78
+      ],
+      [
+        "PrimitiveSlot",
+        49
+      ],
+      [
+        "BaseTransition",
+        48
+      ],
+      [
+        "PopoverTrigger",
+        36
+      ],
+      [
+        "Icon",
+        35
+      ],
+      [
+        "ReusableTemplate.define",
+        33
+      ],
+      [
+        "Teleport",
+        30
+      ],
+      [
+        "overlay-layer",
+        28
+      ],
+      [
+        "category-circle",
+        28
+      ],
+      [
+        "tag-icon",
+        28
+      ],
+      [
+        "PopperRoot",
+        21
+      ],
+      [
+        "PopperAnchor",
+        21
+      ],
+      [
+        "ReusableTemplate.reuse",
+        21
+      ],
+      [
+        "transaction-record",
+        20
+      ],
+      [
+        "Popover",
+        18
+      ],
+      [
+        "PopoverRoot",
+        18
+      ],
+      [
+        "PopoverContent",
+        18
+      ]
+    ],
+    "cards": [
+      {
+        "n": "category-breakdown",
+        "y": 363,
+        "h": 918,
+        "dom": 179,
+        "txt": "Rincian Kategori\nBy level\nDetail\nTotal\nRp3,5 jt\nHunian & tagihan\nRp 2.045.000\n59%\n14%\nBelanja rumah\nRp 414.000\n12%\n184%\n"
+      },
+      {
+        "n": "donut-chart",
+        "y": 456,
+        "h": 300,
+        "dom": 23,
+        "txt": "Total\nRp3,5 jt"
+      },
+      {
+        "n": "over-time-card",
+        "y": 1305,
+        "h": 474,
+        "dom": 100,
+        "txt": "Over time\nBulanan\nPer period\nCumulative\nJan 26\nRp0\nRp10 jt\nRp20 jt\nRp30 jt\nRp40 jt\nRp50 jt\nRp60 jt\nPengeluaran"
+      },
+      {
+        "n": "monthly-comparison-chart",
+        "y": 1402,
+        "h": 348,
+        "dom": 84,
+        "txt": "Jan 26\nRp0\nRp10 jt\nRp20 jt\nRp30 jt\nRp40 jt\nRp50 jt\nRp60 jt\nPengeluaran"
+      },
+      {
+        "n": "transactions-card",
+        "y": 1803,
+        "h": 1283,
+        "dom": 440,
+        "txt": "Transaksi\nLargest\nRecent\nBelanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des\nTransportasi\nServis motor berka"
+      },
+      {
+        "n": "transactions-list",
+        "y": 1862,
+        "h": 1207,
+        "dom": 425,
+        "txt": "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des\nTransportasi\nServis motor berkala\nTransportasi\n-Rp 275.0"
+      }
+    ],
+    "long": [
+      {
+        "s": 4026.7999999988824,
+        "d": 126
+      },
+      {
+        "s": 4228.799999998882,
+        "d": 79
+      },
+      {
+        "s": 4026.7999999988824,
+        "d": 135,
+        "scripts": [
+          {
+            "source": "index.ts?t=1797321637660",
+            "d": 126,
+            "forced": 70
+          }
+        ]
+      },
+      {
+        "s": 4186.5999999996275,
+        "d": 154,
+        "scripts": [
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 79,
+            "forced": 0
+          },
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 27,
+            "forced": 12
+          },
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 9,
+            "forced": 3
+          }
+        ]
+      }
+    ],
+    "overflow": 0,
+    "style": 92,
+    "layout": 30
+  },
+  {
+    "i": 1,
+    "components": 895,
+    "counts": [
+      [
+        "anonymous",
+        113
+      ],
+      [
+        "Primitive",
+        78
+      ],
+      [
+        "PrimitiveSlot",
+        49
+      ],
+      [
+        "BaseTransition",
+        48
+      ],
+      [
+        "PopoverTrigger",
+        36
+      ],
+      [
+        "Icon",
+        35
+      ],
+      [
+        "ReusableTemplate.define",
+        33
+      ],
+      [
+        "Teleport",
+        30
+      ],
+      [
+        "overlay-layer",
+        28
+      ],
+      [
+        "category-circle",
+        28
+      ],
+      [
+        "tag-icon",
+        28
+      ],
+      [
+        "PopperRoot",
+        21
+      ],
+      [
+        "PopperAnchor",
+        21
+      ],
+      [
+        "ReusableTemplate.reuse",
+        21
+      ],
+      [
+        "transaction-record",
+        20
+      ],
+      [
+        "Popover",
+        18
+      ],
+      [
+        "PopoverRoot",
+        18
+      ],
+      [
+        "PopoverContent",
+        18
+      ]
+    ],
+    "cards": [
+      {
+        "n": "category-breakdown",
+        "y": 363,
+        "h": 918,
+        "dom": 179,
+        "txt": "Rincian Kategori\nBy level\nDetail\nTotal\nRp3,5 jt\nHunian & tagihan\nRp 2.045.000\n59%\n14%\nBelanja rumah\nRp 414.000\n12%\n184%\n"
+      },
+      {
+        "n": "donut-chart",
+        "y": 456,
+        "h": 300,
+        "dom": 23,
+        "txt": "Total\nRp3,5 jt"
+      },
+      {
+        "n": "over-time-card",
+        "y": 1305,
+        "h": 474,
+        "dom": 100,
+        "txt": "Over time\nBulanan\nPer period\nCumulative\nJan 26\nRp0\nRp10 jt\nRp20 jt\nRp30 jt\nRp40 jt\nRp50 jt\nRp60 jt\nPengeluaran"
+      },
+      {
+        "n": "monthly-comparison-chart",
+        "y": 1402,
+        "h": 348,
+        "dom": 84,
+        "txt": "Jan 26\nRp0\nRp10 jt\nRp20 jt\nRp30 jt\nRp40 jt\nRp50 jt\nRp60 jt\nPengeluaran"
+      },
+      {
+        "n": "transactions-card",
+        "y": 1803,
+        "h": 1283,
+        "dom": 440,
+        "txt": "Transaksi\nLargest\nRecent\nBelanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des\nTransportasi\nServis motor berka"
+      },
+      {
+        "n": "transactions-list",
+        "y": 1862,
+        "h": 1207,
+        "dom": 425,
+        "txt": "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des\nTransportasi\nServis motor berkala\nTransportasi\n-Rp 275.0"
+      }
+    ],
+    "long": [
+      {
+        "s": 3743.199999999255,
+        "d": 120
+      },
+      {
+        "s": 3933.5,
+        "d": 69
+      },
+      {
+        "s": 3743.199999999255,
+        "d": 128,
+        "scripts": [
+          {
+            "source": "index.ts?t=1797321637660",
+            "d": 120,
+            "forced": 66
+          }
+        ]
+      },
+      {
+        "s": 3893.0999999996275,
+        "d": 140,
+        "scripts": [
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 69,
+            "forced": 0
+          },
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 26,
+            "forced": 11
+          },
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 7,
+            "forced": 3
+          }
+        ]
+      }
+    ],
+    "overflow": 0,
+    "style": 87,
+    "layout": 29
+  },
+  {
+    "i": 2,
+    "components": 895,
+    "counts": [
+      [
+        "anonymous",
+        113
+      ],
+      [
+        "Primitive",
+        78
+      ],
+      [
+        "PrimitiveSlot",
+        49
+      ],
+      [
+        "BaseTransition",
+        48
+      ],
+      [
+        "PopoverTrigger",
+        36
+      ],
+      [
+        "Icon",
+        35
+      ],
+      [
+        "ReusableTemplate.define",
+        33
+      ],
+      [
+        "Teleport",
+        30
+      ],
+      [
+        "overlay-layer",
+        28
+      ],
+      [
+        "category-circle",
+        28
+      ],
+      [
+        "tag-icon",
+        28
+      ],
+      [
+        "PopperRoot",
+        21
+      ],
+      [
+        "PopperAnchor",
+        21
+      ],
+      [
+        "ReusableTemplate.reuse",
+        21
+      ],
+      [
+        "transaction-record",
+        20
+      ],
+      [
+        "Popover",
+        18
+      ],
+      [
+        "PopoverRoot",
+        18
+      ],
+      [
+        "PopoverContent",
+        18
+      ]
+    ],
+    "cards": [
+      {
+        "n": "category-breakdown",
+        "y": 363,
+        "h": 918,
+        "dom": 179,
+        "txt": "Rincian Kategori\nBy level\nDetail\nTotal\nRp3,5 jt\nHunian & tagihan\nRp 2.045.000\n59%\n14%\nBelanja rumah\nRp 414.000\n12%\n184%\n"
+      },
+      {
+        "n": "donut-chart",
+        "y": 456,
+        "h": 300,
+        "dom": 23,
+        "txt": "Total\nRp3,5 jt"
+      },
+      {
+        "n": "over-time-card",
+        "y": 1305,
+        "h": 474,
+        "dom": 100,
+        "txt": "Over time\nBulanan\nPer period\nCumulative\nJan 26\nRp0\nRp10 jt\nRp20 jt\nRp30 jt\nRp40 jt\nRp50 jt\nRp60 jt\nPengeluaran"
+      },
+      {
+        "n": "monthly-comparison-chart",
+        "y": 1402,
+        "h": 348,
+        "dom": 84,
+        "txt": "Jan 26\nRp0\nRp10 jt\nRp20 jt\nRp30 jt\nRp40 jt\nRp50 jt\nRp60 jt\nPengeluaran"
+      },
+      {
+        "n": "transactions-card",
+        "y": 1803,
+        "h": 1283,
+        "dom": 440,
+        "txt": "Transaksi\nLargest\nRecent\nBelanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des\nTransportasi\nServis motor berka"
+      },
+      {
+        "n": "transactions-list",
+        "y": 1862,
+        "h": 1207,
+        "dom": 425,
+        "txt": "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des\nTransportasi\nServis motor berkala\nTransportasi\n-Rp 275.0"
+      }
+    ],
+    "long": [
+      {
+        "s": 3543.199999999255,
+        "d": 120
+      },
+      {
+        "s": 3737.199999999255,
+        "d": 66
+      },
+      {
+        "s": 3543.199999999255,
+        "d": 128,
+        "scripts": [
+          {
+            "source": "index.ts?t=1797321637660",
+            "d": 120,
+            "forced": 68
+          }
+        ]
+      },
+      {
+        "s": 3693.7999999988824,
+        "d": 142,
+        "scripts": [
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 67,
+            "forced": 0
+          },
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 28,
+            "forced": 13
+          },
+          {
+            "source": "_api.ts?t=1797321637660",
+            "d": 9,
+            "forced": 2
+          }
+        ]
+      }
+    ],
+    "overflow": 0,
+    "style": 91,
+    "layout": 29
+  }
+]

@@ -1,0 +1,237 @@
+{
+  "tag": "before",
+  "cases": [
+    {
+      "width": 390,
+      "target": "/settings/payees/settings",
+      "method": "link",
+      "ready": 311,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/payees/manage",
+      "method": "link",
+      "ready": 307,
+      "long": [
+        91
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/payees/settings",
+      "method": "link",
+      "ready": 247,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/payees/manage",
+      "method": "link",
+      "ready": 297,
+      "long": [
+        74
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/data-management/export",
+      "method": "link",
+      "ready": 248,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/data-management/import",
+      "method": "link",
+      "ready": 224,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/data-management/export",
+      "method": "link",
+      "ready": 247,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/data-management/import",
+      "method": "link",
+      "ready": 231,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/planned/trackers",
+      "method": "router",
+      "ready": 577,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/planned/recurring-payments",
+      "method": "link",
+      "ready": 281,
+      "long": [
+        54
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/planned/trackers",
+      "method": "router",
+      "ready": 203,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/planned/recurring-payments",
+      "method": "link",
+      "ready": 264,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/payees/settings",
+      "method": "link",
+      "ready": 272,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/payees/manage",
+      "method": "link",
+      "ready": 293,
+      "long": [
+        71
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/payees/settings",
+      "method": "link",
+      "ready": 235,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/payees/manage",
+      "method": "link",
+      "ready": 307,
+      "long": [
+        80
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/data-management/export",
+      "method": "link",
+      "ready": 238,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/data-management/import",
+      "method": "link",
+      "ready": 233,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/data-management/export",
+      "method": "link",
+      "ready": 225,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/data-management/import",
+      "method": "link",
+      "ready": 222,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/planned/trackers",
+      "method": "link",
+      "ready": 272,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/planned/recurring-payments",
+      "method": "link",
+      "ready": 301,
+      "long": [
+        57
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/planned/trackers",
+      "method": "link",
+      "ready": 260,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/planned/recurring-payments",
+      "method": "link",
+      "ready": 282,
+      "long": [
+        54
+      ],
+      "overflow": 0,
+      "error": false
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

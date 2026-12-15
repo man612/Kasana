@@ -1,0 +1,50 @@
+[
+  {
+    "kind": "vaul",
+    "ready": 8.6,
+    "rows": 36,
+    "focus": false,
+    "maxGap": 17.2,
+    "long": []
+  },
+  {
+    "kind": "reka",
+    "ready": 4.3,
+    "rows": 36,
+    "focus": false,
+    "maxGap": 16.8,
+    "long": []
+  },
+  {
+    "kind": "native",
+    "ready": 25.4,
+    "rows": 36,
+    "focus": true,
+    "maxGap": 17.1,
+    "long": []
+  },
+  {
+    "kind": "native",
+    "ready": 17.9,
+    "rows": 36,
+    "focus": true,
+    "maxGap": 16.8,
+    "long": []
+  },
+  {
+    "kind": "reka",
+    "ready": 4.2,
+    "rows": 36,
+    "focus": false,
+    "maxGap": 33.5,
+    "long": []
+  },
+  {
+    "kind": "vaul",
+    "ready": 4.5,
+    "rows": 36,
+    "focus": false,
+    "maxGap": 17.1,
+    "long": []
+  }
+]

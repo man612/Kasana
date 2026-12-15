@@ -1,0 +1,92 @@
+[
+  {
+    "i": 0,
+    "j": 0,
+    "ready": 163,
+    "style": 30,
+    "layout": 10,
+    "long": [
+      106
+    ],
+    "components": 188,
+    "alerts": 0,
+    "counts": [],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 0,
+    "j": 1,
+    "ready": 82,
+    "style": 22,
+    "layout": 3,
+    "long": [
+      55
+    ],
+    "components": 188,
+    "alerts": 0,
+    "counts": [],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 1,
+    "j": 0,
+    "ready": 165,
+    "style": 34,
+    "layout": 8,
+    "long": [
+      108
+    ],
+    "components": 188,
+    "alerts": 0,
+    "counts": [],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 1,
+    "j": 1,
+    "ready": 100,
+    "style": 29,
+    "layout": 4,
+    "long": [
+      70
+    ],
+    "components": 188,
+    "alerts": 0,
+    "counts": [],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 2,
+    "j": 0,
+    "ready": 154,
+    "style": 30,
+    "layout": 9,
+    "long": [
+      103
+    ],
+    "components": 188,
+    "alerts": 0,
+    "counts": [],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 2,
+    "j": 1,
+    "ready": 84,
+    "style": 22,
+    "layout": 3,
+    "long": [
+      56
+    ],
+    "components": 188,
+    "alerts": 0,
+    "counts": [],
+    "focusInside": true,
+    "errors": []
+  }
+]

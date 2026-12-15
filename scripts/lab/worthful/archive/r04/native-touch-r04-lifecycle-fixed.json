@@ -1,0 +1,113 @@
+{
+  "tag": "r04-lifecycle-fixed",
+  "errors": [],
+  "samples": [
+    {
+      "target": "/transactions",
+      "click": 5998.700000000186,
+      "selection": 1.2000000001862645,
+      "frame": 16.700000000186265,
+      "route": 174.40000000037253,
+      "long": [
+        113,
+        131,
+        425
+      ]
+    },
+    {
+      "target": "/accounts",
+      "click": 6772.299999999814,
+      "selection": 0.900000000372529,
+      "frame": 12.200000000186265,
+      "route": 101.40000000037253,
+      "long": [
+        73,
+        52
+      ]
+    },
+    {
+      "target": "/dashboard",
+      "click": 7290.100000000559,
+      "selection": 0.6999999992549419,
+      "frame": 12.799999999813735,
+      "route": 51.299999999813735,
+      "long": [
+        140
+      ]
+    },
+    {
+      "target": "/transactions",
+      "click": 7831.200000000186,
+      "selection": 1.2000000001862645,
+      "frame": 19.799999999813735,
+      "route": 585.2999999998137,
+      "long": [
+        114,
+        447
+      ]
+    },
+    {
+      "target": "add",
+      "click": 8912.900000000373,
+      "selection": null,
+      "frame": 12.399999999441206,
+      "route": 151.29999999981374,
+      "long": [
+        130,
+        63,
+        58
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "stage": "0",
+      "delay": "0s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "1",
+      "delay": "0.012s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "2",
+      "delay": "0.024s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "3",
+      "delay": "0.036s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "4",
+      "delay": "0.048s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "5",
+      "delay": "0.06s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "6",
+      "delay": "0.06s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "7",
+      "delay": "0.06s",
+      "duration": "0.18s",
+      "opacity": "1"
+    }
+  ],
+  "overflow": 0
+}

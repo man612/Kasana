@@ -1,0 +1,251 @@
+[
+  {
+    "i": 0,
+    "ready": 233,
+    "style": 54,
+    "layout": 10,
+    "total": 181,
+    "drawers": [],
+    "counts": [
+      [
+        "anon",
+        28
+      ],
+      [
+        "ReusableTemplate.define",
+        19
+      ],
+      [
+        "Icon",
+        12
+      ],
+      [
+        "Primitive",
+        11
+      ],
+      [
+        "DialogTrigger",
+        10
+      ],
+      [
+        "layout-collapse",
+        9
+      ],
+      [
+        "BaseTransition",
+        9
+      ],
+      [
+        "ReusableTemplate.reuse",
+        8
+      ],
+      [
+        "Dialog",
+        6
+      ],
+      [
+        "DialogRoot",
+        6
+      ],
+      [
+        "DialogContent",
+        6
+      ],
+      [
+        "DialogPortal",
+        6
+      ],
+      [
+        "Teleport",
+        6
+      ],
+      [
+        "overlay-layer",
+        6
+      ],
+      [
+        "PrimitiveSlot",
+        5
+      ]
+    ],
+    "long": [
+      143
+    ],
+    "focus": "DIV",
+    "amountFocused": false,
+    "form": {
+      "account": "00000000-0000-4000-8000-000000000200",
+      "category": "00000000-0000-4000-8000-000000000108",
+      "amount": null,
+      "type": "expense",
+      "dirty": false
+    },
+    "height": 559
+  },
+  {
+    "i": 1,
+    "ready": 170,
+    "style": 34,
+    "layout": 8,
+    "total": 181,
+    "drawers": [],
+    "counts": [
+      [
+        "anon",
+        28
+      ],
+      [
+        "ReusableTemplate.define",
+        19
+      ],
+      [
+        "Icon",
+        12
+      ],
+      [
+        "Primitive",
+        11
+      ],
+      [
+        "DialogTrigger",
+        10
+      ],
+      [
+        "layout-collapse",
+        9
+      ],
+      [
+        "BaseTransition",
+        9
+      ],
+      [
+        "ReusableTemplate.reuse",
+        8
+      ],
+      [
+        "Dialog",
+        6
+      ],
+      [
+        "DialogRoot",
+        6
+      ],
+      [
+        "DialogContent",
+        6
+      ],
+      [
+        "DialogPortal",
+        6
+      ],
+      [
+        "Teleport",
+        6
+      ],
+      [
+        "overlay-layer",
+        6
+      ],
+      [
+        "PrimitiveSlot",
+        5
+      ]
+    ],
+    "long": [
+      117
+    ],
+    "focus": "DIV",
+    "amountFocused": false,
+    "form": {
+      "account": "00000000-0000-4000-8000-000000000200",
+      "category": "00000000-0000-4000-8000-000000000108",
+      "amount": null,
+      "type": "expense",
+      "dirty": false
+    },
+    "height": 559
+  },
+  {
+    "i": 2,
+    "ready": 157,
+    "style": 32,
+    "layout": 7,
+    "total": 181,
+    "drawers": [],
+    "counts": [
+      [
+        "anon",
+        28
+      ],
+      [
+        "ReusableTemplate.define",
+        19
+      ],
+      [
+        "Icon",
+        12
+      ],
+      [
+        "Primitive",
+        11
+      ],
+      [
+        "DialogTrigger",
+        10
+      ],
+      [
+        "layout-collapse",
+        9
+      ],
+      [
+        "BaseTransition",
+        9
+      ],
+      [
+        "ReusableTemplate.reuse",
+        8
+      ],
+      [
+        "Dialog",
+        6
+      ],
+      [
+        "DialogRoot",
+        6
+      ],
+      [
+        "DialogContent",
+        6
+      ],
+      [
+        "DialogPortal",
+        6
+      ],
+      [
+        "Teleport",
+        6
+      ],
+      [
+        "overlay-layer",
+        6
+      ],
+      [
+        "PrimitiveSlot",
+        5
+      ]
+    ],
+    "long": [
+      111
+    ],
+    "focus": "DIV",
+    "amountFocused": false,
+    "form": {
+      "account": "00000000-0000-4000-8000-000000000200",
+      "category": "00000000-0000-4000-8000-000000000108",
+      "amount": null,
+      "type": "expense",
+      "dirty": false
+    },
+    "height": 559
+  }
+]

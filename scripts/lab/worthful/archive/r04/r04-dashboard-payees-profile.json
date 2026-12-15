@@ -1,0 +1,329 @@
+[
+  {
+    "path": "/settings/payees/manage",
+    "dom": 403,
+    "width": 342,
+    "rows": 9,
+    "hiddenRowNodes": 18,
+    "long": [
+      105
+    ],
+    "style": 25,
+    "layout": 3,
+    "script": 1,
+    "cpu": [
+      [
+        "(idle) ",
+        635
+      ],
+      [
+        "(program) ",
+        426
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        13
+      ],
+      [
+        "createReactiveObject /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "formatNetFlow /src/pages/settings/subpages/payees/components/payees-table.vue",
+        5
+      ],
+      [
+        "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "patchClass /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "def /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "fetch ",
+        3
+      ]
+    ]
+  },
+  {
+    "path": "/dashboard",
+    "dom": 558,
+    "rows": 0,
+    "hiddenRowNodes": 0,
+    "long": [
+      81
+    ],
+    "style": 69,
+    "layout": 13,
+    "script": 2,
+    "cpu": [
+      [
+        "(idle) ",
+        318
+      ],
+      [
+        "(program) ",
+        228
+      ],
+      [
+        "(garbage collector) ",
+        92
+      ],
+      [
+        "useTransactionSelection /src/composable/transaction-selection.ts?t=1797305030483",
+        22
+      ],
+      [
+        "createComment ",
+        19
+      ],
+      [
+        "r /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+        18
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        12
+      ],
+      [
+        "isReactive /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        11
+      ],
+      [
+        "createSetupContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        7
+      ],
+      [
+        "componentUpdateFn /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ]
+    ]
+  },
+  {
+    "path": "/settings/payees/manage",
+    "dom": 403,
+    "width": 342,
+    "rows": 9,
+    "hiddenRowNodes": 18,
+    "long": [
+      97
+    ],
+    "style": 25,
+    "layout": 3,
+    "script": 1,
+    "cpu": [
+      [
+        "(idle) ",
+        643
+      ],
+      [
+        "(program) ",
+        135
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        12
+      ],
+      [
+        "formatNetFlow /src/pages/settings/subpages/payees/components/payees-table.vue",
+        12
+      ],
+      [
+        "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "createReactiveObject /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "removeSub /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "(anon) /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        3
+      ],
+      [
+        "(anon) /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ]
+    ]
+  },
+  {
+    "path": "/dashboard",
+    "dom": 558,
+    "rows": 0,
+    "hiddenRowNodes": 0,
+    "long": [
+      74
+    ],
+    "style": 38,
+    "layout": 11,
+    "script": 2,
+    "cpu": [
+      [
+        "(idle) ",
+        468
+      ],
+      [
+        "(program) ",
+        223
+      ],
+      [
+        "r /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+        18
+      ],
+      [
+        "update /node_modules/.vite/deps/chunk-ED6ZRDXE.js?v=7155bd65",
+        8
+      ],
+      [
+        "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "setupStatefulComponent /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "track /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "renderComponentRoot /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "componentUpdateFn /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ]
+    ]
+  },
+  {
+    "path": "/settings/payees/manage",
+    "dom": 403,
+    "width": 342,
+    "rows": 9,
+    "hiddenRowNodes": 18,
+    "long": [
+      90
+    ],
+    "style": 25,
+    "layout": 3,
+    "script": 1,
+    "cpu": [
+      [
+        "(idle) ",
+        629
+      ],
+      [
+        "(program) ",
+        162
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        13
+      ],
+      [
+        "formatNetFlow /src/pages/settings/subpages/payees/components/payees-table.vue",
+        7
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        6
+      ],
+      [
+        "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "_call /src/api/_api.ts?t=1797305030483",
+        4
+      ],
+      [
+        "createReactiveObject /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "insertBefore ",
+        3
+      ],
+      [
+        "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ]
+    ]
+  },
+  {
+    "path": "/dashboard",
+    "dom": 558,
+    "rows": 0,
+    "hiddenRowNodes": 0,
+    "long": [
+      75
+    ],
+    "style": 41,
+    "layout": 12,
+    "script": 2,
+    "cpu": [
+      [
+        "(idle) ",
+        439
+      ],
+      [
+        "(program) ",
+        249
+      ],
+      [
+        "(garbage collector) ",
+        19
+      ],
+      [
+        "r /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+        17
+      ],
+      [
+        "update /node_modules/.vite/deps/chunk-ED6ZRDXE.js?v=7155bd65",
+        12
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        11
+      ],
+      [
+        "createReactiveObject /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        7
+      ],
+      [
+        "setFullProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        7
+      ],
+      [
+        "(anon) /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "getLocalTimeZoneLabel /src/common/utils/indonesian-time.ts",
+        5
+      ]
+    ]
+  }
+]

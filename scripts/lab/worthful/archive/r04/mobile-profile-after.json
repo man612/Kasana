@@ -1,0 +1,24 @@
+[
+  {
+    "width": 390,
+    "startup": 762,
+    "settled": 844,
+    "desktop": [],
+    "errors": [],
+    "mobileFlow": true
+  },
+  {
+    "width": 320,
+    "startup": 809,
+    "settled": 844,
+    "desktop": [],
+    "errors": [],
+    "mobileFlow": true
+  },
+  {
+    "width": 1280,
+    "blocked": true,
+    "resizeRestored": true,
+    "errors": []
+  }
+]

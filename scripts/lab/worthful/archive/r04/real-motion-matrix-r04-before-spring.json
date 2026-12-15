@@ -1,0 +1,437 @@
+{
+  "cases": [
+    {
+      "name": "sidebar-open-0",
+      "ready": 232,
+      "maxGap": 184,
+      "missed": 19,
+      "slots": 42,
+      "long": [
+        179
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 376,
+          "input": 13,
+          "processing": 1,
+          "presentation": 362
+        },
+        {
+          "name": "pointerup",
+          "d": 376,
+          "input": 16,
+          "processing": 0,
+          "presentation": 360
+        },
+        {
+          "name": "click",
+          "d": 376,
+          "input": 20,
+          "processing": 171,
+          "presentation": 186
+        }
+      ],
+      "style": 63,
+      "layout": 15
+    },
+    {
+      "name": "sidebar-close-0",
+      "ready": 345,
+      "maxGap": 33,
+      "missed": 1,
+      "slots": 49,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 96,
+          "input": 12,
+          "processing": 1,
+          "presentation": 83
+        },
+        {
+          "name": "pointerup",
+          "d": 96,
+          "input": 13,
+          "processing": 0,
+          "presentation": 83
+        },
+        {
+          "name": "click",
+          "d": 96,
+          "input": 18,
+          "processing": 14,
+          "presentation": 64
+        }
+      ],
+      "style": 38,
+      "layout": 1
+    },
+    {
+      "name": "sidebar-open-1",
+      "ready": 114,
+      "maxGap": 67,
+      "missed": 3,
+      "slots": 35,
+      "long": [
+        84
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 128,
+          "input": 13,
+          "processing": 1,
+          "presentation": 114
+        },
+        {
+          "name": "pointerup",
+          "d": 128,
+          "input": 14,
+          "processing": 0,
+          "presentation": 114
+        },
+        {
+          "name": "click",
+          "d": 128,
+          "input": 17,
+          "processing": 81,
+          "presentation": 30
+        }
+      ],
+      "style": 39,
+      "layout": 2
+    },
+    {
+      "name": "sidebar-close-1",
+      "ready": 352,
+      "maxGap": 17,
+      "missed": 0,
+      "slots": 50,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 48,
+          "input": 14,
+          "processing": 1,
+          "presentation": 34
+        },
+        {
+          "name": "pointerup",
+          "d": 48,
+          "input": 14,
+          "processing": 0,
+          "presentation": 34
+        },
+        {
+          "name": "click",
+          "d": 48,
+          "input": 17,
+          "processing": 10,
+          "presentation": 21
+        }
+      ],
+      "style": 38,
+      "layout": 1
+    },
+    {
+      "name": "dock-/transactions",
+      "ready": 98,
+      "maxGap": 67,
+      "missed": 6,
+      "slots": 33,
+      "long": [
+        59,
+        70
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 64,
+          "input": 13,
+          "processing": 0,
+          "presentation": 50
+        },
+        {
+          "name": "pointerup",
+          "d": 64,
+          "input": 14,
+          "processing": 0,
+          "presentation": 50
+        },
+        {
+          "name": "click",
+          "d": 64,
+          "input": 17,
+          "processing": 1,
+          "presentation": 46
+        }
+      ],
+      "style": 46,
+      "layout": 17
+    },
+    {
+      "name": "dock-/accounts",
+      "ready": 87,
+      "maxGap": 67,
+      "missed": 5,
+      "slots": 33,
+      "long": [
+        67
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 48,
+          "input": 14,
+          "processing": 0,
+          "presentation": 34
+        },
+        {
+          "name": "pointerup",
+          "d": 48,
+          "input": 15,
+          "processing": 0,
+          "presentation": 33
+        },
+        {
+          "name": "click",
+          "d": 48,
+          "input": 17,
+          "processing": 1,
+          "presentation": 31
+        }
+      ],
+      "style": 32,
+      "layout": 15
+    },
+    {
+      "name": "dock-/dashboard",
+      "ready": 39,
+      "maxGap": 100,
+      "missed": 5,
+      "slots": 30,
+      "long": [
+        80
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 40,
+          "input": 12,
+          "processing": 0,
+          "presentation": 28
+        },
+        {
+          "name": "pointerup",
+          "d": 40,
+          "input": 12,
+          "processing": 0,
+          "presentation": 28
+        },
+        {
+          "name": "click",
+          "d": 40,
+          "input": 14,
+          "processing": 1,
+          "presentation": 25
+        }
+      ],
+      "style": 42,
+      "layout": 13
+    },
+    {
+      "name": "dock-/transactions",
+      "ready": 114,
+      "maxGap": 67,
+      "missed": 3,
+      "slots": 35,
+      "long": [
+        52
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 64,
+          "input": 13,
+          "processing": 0,
+          "presentation": 50
+        },
+        {
+          "name": "pointerup",
+          "d": 64,
+          "input": 14,
+          "processing": 0,
+          "presentation": 50
+        },
+        {
+          "name": "click",
+          "d": 64,
+          "input": 16,
+          "processing": 1,
+          "presentation": 47
+        }
+      ],
+      "style": 40,
+      "layout": 11
+    },
+    {
+      "name": "entry-open",
+      "ready": 136,
+      "maxGap": 67,
+      "missed": 7,
+      "slots": 37,
+      "long": [
+        92
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 40,
+          "input": 4,
+          "processing": 0,
+          "presentation": 36
+        },
+        {
+          "name": "pointerup",
+          "d": 40,
+          "input": 4,
+          "processing": 0,
+          "presentation": 36
+        },
+        {
+          "name": "click",
+          "d": 40,
+          "input": 7,
+          "processing": 1,
+          "presentation": 32
+        }
+      ],
+      "style": 29,
+      "layout": 7
+    },
+    {
+      "name": "account-picker-open",
+      "ready": 44,
+      "maxGap": 50,
+      "missed": 4,
+      "slots": 31,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 128,
+          "input": 14,
+          "processing": 1,
+          "presentation": 113
+        },
+        {
+          "name": "pointerup",
+          "d": 128,
+          "input": 15,
+          "processing": 0,
+          "presentation": 112
+        },
+        {
+          "name": "click",
+          "d": 128,
+          "input": 17,
+          "processing": 35,
+          "presentation": 75
+        }
+      ],
+      "style": 19,
+      "layout": 6
+    },
+    {
+      "name": "account-picker-resize",
+      "ready": 134,
+      "maxGap": 17,
+      "missed": 0,
+      "slots": 32,
+      "long": [],
+      "events": [
+        {
+          "name": "keydown",
+          "d": 24,
+          "input": 1,
+          "processing": 8,
+          "presentation": 15
+        },
+        {
+          "name": "keyup",
+          "d": 32,
+          "input": 4,
+          "processing": 0,
+          "presentation": 28
+        }
+      ],
+      "style": 13,
+      "layout": 6
+    },
+    {
+      "name": "account-picker-close",
+      "ready": 222,
+      "maxGap": 17,
+      "missed": 0,
+      "slots": 38,
+      "long": [],
+      "events": [
+        {
+          "name": "keydown",
+          "d": 24,
+          "input": 0,
+          "processing": 6,
+          "presentation": 17
+        },
+        {
+          "name": "keyup",
+          "d": 32,
+          "input": 1,
+          "processing": 0,
+          "presentation": 31
+        }
+      ],
+      "style": 28,
+      "layout": 0
+    },
+    {
+      "name": "entry-close",
+      "ready": 852,
+      "maxGap": 17,
+      "missed": 0,
+      "slots": 79,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 64,
+          "input": 13,
+          "processing": 1,
+          "presentation": 50
+        },
+        {
+          "name": "pointerup",
+          "d": 64,
+          "input": 14,
+          "processing": 0,
+          "presentation": 50
+        },
+        {
+          "name": "click",
+          "d": 64,
+          "input": 17,
+          "processing": 13,
+          "presentation": 33
+        }
+      ],
+      "style": 25,
+      "layout": 1
+    }
+  ],
+  "errors": [],
+  "writes": [],
+  "cadence": 16.699999999999818
+}

@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {
+      "i": 0,
+      "name": "Belanja rumah",
+      "changed": 23
+    },
+    {
+      "i": 1,
+      "name": "Belanja pribadi",
+      "changed": 19
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

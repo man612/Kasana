@@ -1,0 +1,56 @@
+{
+  "cases": [
+    {
+      "key": "template",
+      "cycle": 0,
+      "title": "Terapkan templat?",
+      "focus": "DIV"
+    },
+    {
+      "key": "template",
+      "cycle": 1,
+      "title": "Terapkan templat?",
+      "focus": "DIV"
+    },
+    {
+      "key": "isDuplicateConfirmOpen",
+      "cycle": 0,
+      "title": "Buat salinan transaksi?",
+      "focus": "DIV"
+    },
+    {
+      "key": "isDuplicateConfirmOpen",
+      "cycle": 1,
+      "title": "Buat salinan transaksi?",
+      "focus": "DIV"
+    },
+    {
+      "key": "confirmDisableMultiAccountOpen",
+      "cycle": 0,
+      "title": "Nonaktifkan pembayaran beberapa rekening?",
+      "focus": "DIV"
+    },
+    {
+      "key": "confirmDisableMultiAccountOpen",
+      "cycle": 1,
+      "title": "Nonaktifkan pembayaran beberapa rekening?",
+      "focus": "DIV"
+    },
+    {
+      "key": "isOptionalRemovalConfirmOpen",
+      "cycle": 0,
+      "title": "Hapus kolom ?",
+      "focus": "DIV"
+    },
+    {
+      "key": "isOptionalRemovalConfirmOpen",
+      "cycle": 1,
+      "title": "Hapus kolom ?",
+      "focus": "DIV"
+    },
+    "dirty guard cancel, discard and fresh session reset",
+    "multi-account and optional-reference cancel/confirm preserve draft semantics"
+  ],
+  "errors": [],
+  "writes": []
+}

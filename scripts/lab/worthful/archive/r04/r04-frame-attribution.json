@@ -1,0 +1,717 @@
+{
+  "errors": [],
+  "contexts": [
+    {
+      "motion": "no-preference",
+      "supported": true,
+      "phases": [
+        {
+          "name": "journalFirst",
+          "ready": 389,
+          "maxGap": 117,
+          "gaps": 34,
+          "long": [
+            111,
+            101
+          ],
+          "style": 79,
+          "layout": 20,
+          "loaf": [
+            {
+              "duration": 123,
+              "blocking": 66,
+              "render": 4,
+              "styleLayout": 4,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 112,
+                  "forced": 48
+                }
+              ]
+            },
+            {
+              "duration": 110,
+              "blocking": 57,
+              "render": 6,
+              "styleLayout": 2,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 102,
+                  "forced": 32
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "accounts",
+          "ready": 171,
+          "maxGap": 50,
+          "gaps": 32,
+          "long": [
+            62
+          ],
+          "style": 34,
+          "layout": 14,
+          "loaf": [
+            {
+              "duration": 71,
+              "blocking": 14,
+              "render": 2,
+              "styleLayout": 2,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 62,
+                  "forced": 19
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "journalWarm",
+          "ready": 183,
+          "maxGap": 50,
+          "gaps": 34,
+          "long": [],
+          "style": 28,
+          "layout": 9,
+          "loaf": [
+            {
+              "duration": 76,
+              "blocking": 25,
+              "render": 42,
+              "styleLayout": 42,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+                  "fn": "",
+                  "invoker": "ResizeObserverCallback",
+                  "duration": 39,
+                  "forced": 12
+                },
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 32,
+                  "forced": 11
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry0",
+          "ready": 259,
+          "maxGap": 100,
+          "gaps": 34,
+          "long": [
+            124
+          ],
+          "style": 41,
+          "layout": 10,
+          "loaf": [
+            {
+              "duration": 126,
+              "blocking": 76,
+              "render": 2,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 124,
+                  "forced": 36
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry1",
+          "ready": 141,
+          "maxGap": 33,
+          "gaps": 33,
+          "long": [
+            58
+          ],
+          "style": 25,
+          "layout": 4,
+          "loaf": [
+            {
+              "duration": 60,
+              "blocking": 9,
+              "render": 1,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 58,
+                  "forced": 15
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "motion": "reduce",
+      "supported": true,
+      "phases": [
+        {
+          "name": "journalFirst",
+          "ready": 334,
+          "maxGap": 100,
+          "gaps": 34,
+          "long": [
+            116,
+            84
+          ],
+          "style": 107,
+          "layout": 16,
+          "loaf": [
+            {
+              "duration": 124,
+              "blocking": 68,
+              "render": 2,
+              "styleLayout": 2,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 116,
+                  "forced": 73
+                }
+              ]
+            },
+            {
+              "duration": 115,
+              "blocking": 37,
+              "render": 3,
+              "styleLayout": 3,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 85,
+                  "forced": 33
+                },
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 21,
+                  "forced": 7
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "accounts",
+          "ready": 154,
+          "maxGap": 50,
+          "gaps": 31,
+          "long": [
+            71
+          ],
+          "style": 51,
+          "layout": 9,
+          "loaf": [
+            {
+              "duration": 80,
+              "blocking": 24,
+              "render": 3,
+              "styleLayout": 2,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 72,
+                  "forced": 38
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "journalWarm",
+          "ready": 204,
+          "maxGap": 67,
+          "gaps": 34,
+          "long": [
+            59
+          ],
+          "style": 41,
+          "layout": 7,
+          "loaf": [
+            {
+              "duration": 95,
+              "blocking": 44,
+              "render": 57,
+              "styleLayout": 57,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+                  "fn": "",
+                  "invoker": "ResizeObserverCallback",
+                  "duration": 53,
+                  "forced": 22
+                },
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 37,
+                  "forced": 17
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry0",
+          "ready": 211,
+          "maxGap": 84,
+          "gaps": 33,
+          "long": [
+            102
+          ],
+          "style": 24,
+          "layout": 7,
+          "loaf": [
+            {
+              "duration": 104,
+              "blocking": 54,
+              "render": 1,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 103,
+                  "forced": 29
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry1",
+          "ready": 126,
+          "maxGap": 34,
+          "gaps": 31,
+          "long": [
+            51
+          ],
+          "style": 14,
+          "layout": 2,
+          "loaf": [
+            {
+              "duration": 53,
+              "blocking": 3,
+              "render": 1,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 52,
+                  "forced": 15
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "motion": "reduce",
+      "supported": true,
+      "phases": [
+        {
+          "name": "journalFirst",
+          "ready": 345,
+          "maxGap": 117,
+          "gaps": 35,
+          "long": [
+            120,
+            86
+          ],
+          "style": 110,
+          "layout": 16,
+          "loaf": [
+            {
+              "duration": 129,
+              "blocking": 73,
+              "render": 2,
+              "styleLayout": 2,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 120,
+                  "forced": 75
+                }
+              ]
+            },
+            {
+              "duration": 100,
+              "blocking": 42,
+              "render": 6,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 86,
+                  "forced": 34
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "accounts",
+          "ready": 150,
+          "maxGap": 50,
+          "gaps": 31,
+          "long": [
+            70
+          ],
+          "style": 48,
+          "layout": 10,
+          "loaf": [
+            {
+              "duration": 79,
+              "blocking": 23,
+              "render": 2,
+              "styleLayout": 2,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 70,
+                  "forced": 37
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "journalWarm",
+          "ready": 203,
+          "maxGap": 84,
+          "gaps": 33,
+          "long": [
+            71
+          ],
+          "style": 47,
+          "layout": 9,
+          "loaf": [
+            {
+              "duration": 112,
+              "blocking": 60,
+              "render": 69,
+              "styleLayout": 69,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+                  "fn": "",
+                  "invoker": "ResizeObserverCallback",
+                  "duration": 65,
+                  "forced": 26
+                },
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 41,
+                  "forced": 18
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry0",
+          "ready": 226,
+          "maxGap": 100,
+          "gaps": 33,
+          "long": [
+            117
+          ],
+          "style": 26,
+          "layout": 7,
+          "loaf": [
+            {
+              "duration": 119,
+              "blocking": 69,
+              "render": 1,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 118,
+                  "forced": 30
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry1",
+          "ready": 135,
+          "maxGap": 34,
+          "gaps": 32,
+          "long": [
+            54
+          ],
+          "style": 14,
+          "layout": 2,
+          "loaf": [
+            {
+              "duration": 56,
+              "blocking": 5,
+              "render": 1,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 54,
+                  "forced": 15
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "motion": "no-preference",
+      "supported": true,
+      "phases": [
+        {
+          "name": "journalFirst",
+          "ready": 341,
+          "maxGap": 134,
+          "gaps": 34,
+          "long": [
+            91,
+            83
+          ],
+          "style": 70,
+          "layout": 21,
+          "loaf": [
+            {
+              "duration": 105,
+              "blocking": 44,
+              "render": 3,
+              "styleLayout": 3,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 92,
+                  "forced": 40
+                }
+              ]
+            },
+            {
+              "duration": 125,
+              "blocking": 40,
+              "render": 6,
+              "styleLayout": 5,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 84,
+                  "forced": 25
+                },
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 26,
+                  "forced": 10
+                },
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 6,
+                  "forced": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "accounts",
+          "ready": 151,
+          "maxGap": 67,
+          "gaps": 30,
+          "long": [
+            64,
+            52
+          ],
+          "style": 43,
+          "layout": 15,
+          "loaf": [
+            {
+              "duration": 75,
+              "blocking": 17,
+              "render": 3,
+              "styleLayout": 2,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/routes/index.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "import.then",
+                  "duration": 65,
+                  "forced": 23
+                }
+              ]
+            },
+            {
+              "duration": 77,
+              "blocking": 25,
+              "render": 23,
+              "styleLayout": 23,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/api/_api.ts?t=1797306119371",
+                  "fn": "",
+                  "invoker": "Response.json.then",
+                  "duration": 52,
+                  "forced": 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "journalWarm",
+          "ready": 205,
+          "maxGap": 100,
+          "gaps": 32,
+          "long": [
+            73
+          ],
+          "style": 35,
+          "layout": 12,
+          "loaf": [
+            {
+              "duration": 113,
+              "blocking": 61,
+              "render": 71,
+              "styleLayout": 71,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+                  "fn": "",
+                  "invoker": "ResizeObserverCallback",
+                  "duration": 68,
+                  "forced": 21
+                },
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 40,
+                  "forced": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry0",
+          "ready": 241,
+          "maxGap": 100,
+          "gaps": 33,
+          "long": [
+            126
+          ],
+          "style": 46,
+          "layout": 11,
+          "loaf": [
+            {
+              "duration": 128,
+              "blocking": 77,
+              "render": 1,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 126,
+                  "forced": 36
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "entry1",
+          "ready": 160,
+          "maxGap": 67,
+          "gaps": 31,
+          "long": [
+            79
+          ],
+          "style": 30,
+          "layout": 5,
+          "loaf": [
+            {
+              "duration": 82,
+              "blocking": 31,
+              "render": 1,
+              "styleLayout": 1,
+              "scripts": [
+                {
+                  "source": "http://localhost:18772/src/ui-next/foundation/NxGlassDock.vue?t=1797305030438",
+                  "fn": "finish",
+                  "invoker": "TimerHandler:setTimeout",
+                  "duration": 80,
+                  "forced": 22
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "Reduced motion is a diagnostic factor, not a proposed visual change."
+}

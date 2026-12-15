@@ -1,0 +1,65 @@
+{
+  "errors": [],
+  "requests": [
+    "/api/v1/stats/earliest-transaction-date",
+    "/api/v1/transactions?isPlanned=true&limit=30&order=ASC&to=2026-12-31T16%3A59%3A59.999Z",
+    "/api/v1/transactions?limit=40&transferNatures=not_transfer%2Ctransfer_between_user_accounts%2Ctransfer_to_portfolio%2Ctransfer_to_venture%2Ctransfer_to_loan&to=2026-12-15T09%3A36%3A10.178Z",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001613",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001610",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001607",
+    "/api/v1/transactions?limit=30&sortBy=time&order=DESC",
+    "/api/v1/transactions/summary",
+    "/api/v1/transactions/trash",
+    "/api/v1/transactions?isPlanned=true&limit=20&sortBy=time&order=ASC",
+    "/api/v1/transactions/planned-summary",
+    "/api/v1/transactions/trash",
+    "/api/v1/transactions?limit=30&offset=30&sortBy=time&order=DESC",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001601",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001604",
+    "/api/v1/transactions/trash",
+    "/api/v1/transactions/trash",
+    "/api/v1/transactions/trash",
+    "/api/v1/transactions/trash",
+    "/api/v1/transactions?transactionType=income&limit=30&sortBy=time&order=DESC",
+    "/api/v1/transactions/summary?transactionType=income",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001613",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001610",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001607",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001604",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001601",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001561",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001558",
+    "/api/v1/transactions/transfer/00000000-0000-4000-8000-000000001555",
+    "/api/v1/transactions?transactionType=expense&limit=30&sortBy=time&order=DESC",
+    "/api/v1/transactions/summary?transactionType=expense",
+    "/api/v1/transactions/trash"
+  ],
+  "cases": [
+    "no visible Journal or background request on Accounts",
+    "same Journal DOM retained, one toolbar",
+    "scroll position retained",
+    "repeated restoration and normal native anchoring",
+    "deep link supersedes retained filters",
+    "same-route query supersedes active filters",
+    "open overlay evicts retained Journal"
+  ],
+  "scrollBefore": 456,
+  "scroll": 456,
+  "scrollChecks": [
+    {
+      "requested": 1100,
+      "before": 1100,
+      "after": 1100
+    },
+    {
+      "requested": 0,
+      "before": 0,
+      "after": 0
+    },
+    {
+      "requested": 450,
+      "before": 456,
+      "after": 456
+    }
+  ]
+}

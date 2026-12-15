@@ -1,0 +1,159 @@
+[
+  {
+    "mode": "A",
+    "focus": [
+      {
+        "amount": true,
+        "tag": "INPUT",
+        "cls": "",
+        "ms": 21.5,
+        "active": false
+      },
+      {
+        "amount": false,
+        "tag": "DIV",
+        "cls": "lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none! nx-entry-sheet max-h-[min(92dvh,48rem)]",
+        "ms": 1.599999999627471,
+        "prevent": true,
+        "active": true
+      }
+    ],
+    "long": [
+      110
+    ],
+    "active": "<div data-dismissable-layer=\"\" tabindex=\"-1\" data-vaul-drawer=\"\" data-vaul-drawer-direction=\"bottom\" data-vaul-delayed-snap-points=\"false\" data-vaul-snap-points=\"false\" aria-modal=\"true\" class=\"lajur-",
+    "scroll": 0,
+    "amountTop": 375.7748718261719
+  },
+  {
+    "mode": "B",
+    "focus": [
+      {
+        "amount": true,
+        "tag": "INPUT",
+        "cls": "",
+        "ms": 11.900000000372529,
+        "prevent": true,
+        "active": false
+      },
+      {
+        "amount": false,
+        "tag": "DIV",
+        "cls": "lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none! nx-entry-sheet max-h-[min(92dvh,48rem)]",
+        "ms": 1.200000001117587,
+        "prevent": true,
+        "active": true
+      }
+    ],
+    "long": [
+      56
+    ],
+    "active": "<div data-dismissable-layer=\"\" tabindex=\"-1\" data-vaul-drawer=\"\" data-vaul-drawer-direction=\"bottom\" data-vaul-delayed-snap-points=\"false\" data-vaul-snap-points=\"false\" aria-modal=\"true\" class=\"lajur-",
+    "scroll": 0,
+    "amountTop": 377.0712585449219
+  },
+  {
+    "mode": "B",
+    "focus": [
+      {
+        "amount": true,
+        "tag": "INPUT",
+        "cls": "",
+        "ms": 12.599999999627471,
+        "prevent": true,
+        "active": false
+      },
+      {
+        "amount": false,
+        "tag": "DIV",
+        "cls": "lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none! nx-entry-sheet max-h-[min(92dvh,48rem)]",
+        "ms": 1.5,
+        "prevent": true,
+        "active": true
+      }
+    ],
+    "long": [
+      60
+    ],
+    "active": "<div data-dismissable-layer=\"\" tabindex=\"-1\" data-vaul-drawer=\"\" data-vaul-drawer-direction=\"bottom\" data-vaul-delayed-snap-points=\"false\" data-vaul-snap-points=\"false\" aria-modal=\"true\" class=\"lajur-",
+    "scroll": 0,
+    "amountTop": 377.0836181640625
+  },
+  {
+    "mode": "A",
+    "focus": [
+      {
+        "amount": true,
+        "tag": "INPUT",
+        "cls": "",
+        "ms": 12.300000000745058,
+        "active": false
+      },
+      {
+        "amount": false,
+        "tag": "DIV",
+        "cls": "lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none! nx-entry-sheet max-h-[min(92dvh,48rem)]",
+        "ms": 1.299999998882413,
+        "prevent": true,
+        "active": true
+      }
+    ],
+    "long": [
+      54
+    ],
+    "active": "<div data-dismissable-layer=\"\" tabindex=\"-1\" data-vaul-drawer=\"\" data-vaul-drawer-direction=\"bottom\" data-vaul-delayed-snap-points=\"false\" data-vaul-snap-points=\"false\" aria-modal=\"true\" class=\"lajur-",
+    "scroll": 0,
+    "amountTop": 377.0770263671875
+  },
+  {
+    "mode": "B",
+    "focus": [
+      {
+        "amount": true,
+        "tag": "INPUT",
+        "cls": "",
+        "ms": 11.599999999627471,
+        "prevent": true,
+        "active": false
+      },
+      {
+        "amount": false,
+        "tag": "DIV",
+        "cls": "lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none! nx-entry-sheet max-h-[min(92dvh,48rem)]",
+        "ms": 1.900000000372529,
+        "prevent": true,
+        "active": true
+      }
+    ],
+    "long": [
+      53
+    ],
+    "active": "<div data-dismissable-layer=\"\" tabindex=\"-1\" data-vaul-drawer=\"\" data-vaul-drawer-direction=\"bottom\" data-vaul-delayed-snap-points=\"false\" data-vaul-snap-points=\"false\" aria-modal=\"true\" class=\"lajur-",
+    "scroll": 0,
+    "amountTop": 377.0743713378906
+  },
+  {
+    "mode": "A",
+    "focus": [
+      {
+        "amount": true,
+        "tag": "INPUT",
+        "cls": "",
+        "ms": 11.099999999627471,
+        "active": false
+      },
+      {
+        "amount": false,
+        "tag": "DIV",
+        "cls": "lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none! nx-entry-sheet max-h-[min(92dvh,48rem)]",
+        "ms": 1.099999999627471,
+        "prevent": true,
+        "active": true
+      }
+    ],
+    "long": [],
+    "active": "<div data-dismissable-layer=\"\" tabindex=\"-1\" data-vaul-drawer=\"\" data-vaul-drawer-direction=\"bottom\" data-vaul-delayed-snap-points=\"false\" data-vaul-snap-points=\"false\" aria-modal=\"true\" class=\"lajur-",
+    "scroll": 0,
+    "amountTop": 377.0949401855469
+  }
+]

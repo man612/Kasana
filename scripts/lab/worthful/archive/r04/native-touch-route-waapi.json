@@ -1,0 +1,106 @@
+{
+  "tag": "route-waapi",
+  "errors": [],
+  "samples": [
+    {
+      "target": "/transactions",
+      "click": 4880.0999999996275,
+      "selection": 0.900000000372529,
+      "frame": 9.600000001490116,
+      "route": 96,
+      "long": [
+        60,
+        72
+      ]
+    },
+    {
+      "target": "/accounts",
+      "click": 5579.200000001118,
+      "selection": 0.599999999627471,
+      "frame": 12.899999998509884,
+      "route": 64.09999999962747,
+      "long": []
+    },
+    {
+      "target": "/dashboard",
+      "click": 6097.200000001118,
+      "selection": 0.6999999992549419,
+      "frame": 13.299999998882413,
+      "route": 32.29999999888241,
+      "long": [
+        68
+      ]
+    },
+    {
+      "target": "/transactions",
+      "click": 6633.5999999996275,
+      "selection": 0.5,
+      "frame": 12.300000000745058,
+      "route": 51.70000000111759,
+      "long": [
+        51
+      ]
+    },
+    {
+      "target": "add",
+      "click": 7268.700000001118,
+      "selection": null,
+      "frame": 12.599999999627471,
+      "route": 123.5,
+      "long": [
+        105
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "stage": "0",
+      "delay": "0s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "1",
+      "delay": "0.008s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "2",
+      "delay": "0.016s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "3",
+      "delay": "0.024s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "4",
+      "delay": "0.032s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "5",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "6",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "7",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    }
+  ],
+  "overflow": 0
+}

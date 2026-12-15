@@ -1,0 +1,114 @@
+[
+  {
+    "mode": "A",
+    "i": 0,
+    "edits": 1,
+    "ready": 206.5,
+    "focus": [
+      {
+        "disabled": true,
+        "ms": 21.300000000745058,
+        "success": false
+      }
+    ],
+    "long": [
+      120
+    ],
+    "activeInside": true
+  },
+  {
+    "mode": "A",
+    "i": 1,
+    "edits": 1,
+    "ready": 161.39999999850988,
+    "focus": [
+      {
+        "disabled": true,
+        "ms": 17.799999998882413,
+        "success": false
+      }
+    ],
+    "long": [
+      92
+    ],
+    "activeInside": true
+  },
+  {
+    "mode": "B",
+    "i": 0,
+    "edits": 0,
+    "ready": 162.5,
+    "focus": [],
+    "long": [
+      112
+    ],
+    "activeInside": true
+  },
+  {
+    "mode": "B",
+    "i": 1,
+    "edits": 0,
+    "ready": 97,
+    "focus": [],
+    "long": [
+      63
+    ],
+    "activeInside": true
+  },
+  {
+    "mode": "B",
+    "i": 0,
+    "edits": 0,
+    "ready": 221.19999999925494,
+    "focus": [],
+    "long": [
+      153
+    ],
+    "activeInside": true
+  },
+  {
+    "mode": "B",
+    "i": 1,
+    "edits": 0,
+    "ready": 90.29999999888241,
+    "focus": [],
+    "long": [
+      65
+    ],
+    "activeInside": true
+  },
+  {
+    "mode": "A",
+    "i": 0,
+    "edits": 1,
+    "ready": 158.69999999925494,
+    "focus": [
+      {
+        "disabled": true,
+        "ms": 21.90000000037253,
+        "success": false
+      }
+    ],
+    "long": [
+      110
+    ],
+    "activeInside": true
+  },
+  {
+    "mode": "A",
+    "i": 1,
+    "edits": 1,
+    "ready": 88.39999999850988,
+    "focus": [
+      {
+        "disabled": true,
+        "ms": 11.100000001490116,
+        "success": false
+      }
+    ],
+    "long": [
+      55
+    ],
+    "activeInside": true
+  }
+]

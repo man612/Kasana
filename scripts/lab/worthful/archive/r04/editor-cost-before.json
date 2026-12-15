@@ -1,0 +1,281 @@
+[
+  {
+    "i": 0,
+    "ready": 163,
+    "style": 36,
+    "layout": 9,
+    "total": 188,
+    "drawers": [
+      [
+        "ReusableTemplate.reuse",
+        "anon",
+        "BaseTransition",
+        "anon",
+        "category-select-field",
+        "Drawer",
+        "DrawerRootNested"
+      ],
+      [
+        "anon",
+        "BaseTransition",
+        "anon",
+        "category-select-field",
+        "Drawer",
+        "DrawerRootNested",
+        "DrawerRoot"
+      ]
+    ],
+    "counts": [
+      [
+        "anon",
+        28
+      ],
+      [
+        "ReusableTemplate.define",
+        19
+      ],
+      [
+        "Icon",
+        12
+      ],
+      [
+        "Primitive",
+        11
+      ],
+      [
+        "DialogTrigger",
+        10
+      ],
+      [
+        "layout-collapse",
+        9
+      ],
+      [
+        "BaseTransition",
+        9
+      ],
+      [
+        "ReusableTemplate.reuse",
+        8
+      ],
+      [
+        "DialogRoot",
+        7
+      ],
+      [
+        "DialogPortal",
+        7
+      ],
+      [
+        "Teleport",
+        7
+      ],
+      [
+        "overlay-layer",
+        7
+      ],
+      [
+        "Dialog",
+        6
+      ],
+      [
+        "DialogContent",
+        6
+      ],
+      [
+        "PrimitiveSlot",
+        5
+      ]
+    ],
+    "long": [
+      110
+    ],
+    "height": 559
+  },
+  {
+    "i": 1,
+    "ready": 159,
+    "style": 36,
+    "layout": 9,
+    "total": 188,
+    "drawers": [
+      [
+        "ReusableTemplate.reuse",
+        "anon",
+        "BaseTransition",
+        "anon",
+        "category-select-field",
+        "Drawer",
+        "DrawerRootNested"
+      ],
+      [
+        "anon",
+        "BaseTransition",
+        "anon",
+        "category-select-field",
+        "Drawer",
+        "DrawerRootNested",
+        "DrawerRoot"
+      ]
+    ],
+    "counts": [
+      [
+        "anon",
+        28
+      ],
+      [
+        "ReusableTemplate.define",
+        19
+      ],
+      [
+        "Icon",
+        12
+      ],
+      [
+        "Primitive",
+        11
+      ],
+      [
+        "DialogTrigger",
+        10
+      ],
+      [
+        "layout-collapse",
+        9
+      ],
+      [
+        "BaseTransition",
+        9
+      ],
+      [
+        "ReusableTemplate.reuse",
+        8
+      ],
+      [
+        "DialogRoot",
+        7
+      ],
+      [
+        "DialogPortal",
+        7
+      ],
+      [
+        "Teleport",
+        7
+      ],
+      [
+        "overlay-layer",
+        7
+      ],
+      [
+        "Dialog",
+        6
+      ],
+      [
+        "DialogContent",
+        6
+      ],
+      [
+        "PrimitiveSlot",
+        5
+      ]
+    ],
+    "long": [
+      110
+    ],
+    "height": 559
+  },
+  {
+    "i": 2,
+    "ready": 156,
+    "style": 37,
+    "layout": 7,
+    "total": 188,
+    "drawers": [
+      [
+        "ReusableTemplate.reuse",
+        "anon",
+        "BaseTransition",
+        "anon",
+        "category-select-field",
+        "Drawer",
+        "DrawerRootNested"
+      ],
+      [
+        "anon",
+        "BaseTransition",
+        "anon",
+        "category-select-field",
+        "Drawer",
+        "DrawerRootNested",
+        "DrawerRoot"
+      ]
+    ],
+    "counts": [
+      [
+        "anon",
+        28
+      ],
+      [
+        "ReusableTemplate.define",
+        19
+      ],
+      [
+        "Icon",
+        12
+      ],
+      [
+        "Primitive",
+        11
+      ],
+      [
+        "DialogTrigger",
+        10
+      ],
+      [
+        "layout-collapse",
+        9
+      ],
+      [
+        "BaseTransition",
+        9
+      ],
+      [
+        "ReusableTemplate.reuse",
+        8
+      ],
+      [
+        "DialogRoot",
+        7
+      ],
+      [
+        "DialogPortal",
+        7
+      ],
+      [
+        "Teleport",
+        7
+      ],
+      [
+        "overlay-layer",
+        7
+      ],
+      [
+        "Dialog",
+        6
+      ],
+      [
+        "DialogContent",
+        6
+      ],
+      [
+        "PrimitiveSlot",
+        5
+      ]
+    ],
+    "long": [
+      108
+    ],
+    "height": 559
+  }
+]

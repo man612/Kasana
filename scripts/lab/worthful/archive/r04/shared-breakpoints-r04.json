@@ -1,0 +1,123 @@
+{
+  "cases": [
+    "one shared listener across scopes; inclusive scalar/array/up/down boundaries; last-scope cleanup",
+    "100 calls reuse formatter; negative/zero/positive currency output unchanged",
+    "Payees survives mobile/desktop/mobile resize"
+  ],
+  "errors": [],
+  "breakpoints": {
+    "states": [
+      {
+        "width": 390,
+        "values": [
+          true,
+          true,
+          [
+            false,
+            false
+          ]
+        ],
+        "listeners": {
+          "add": 1,
+          "remove": 0
+        }
+      },
+      {
+        "width": 767,
+        "values": [
+          true,
+          true,
+          [
+            true,
+            false
+          ]
+        ],
+        "listeners": {
+          "add": 1,
+          "remove": 0
+        }
+      },
+      {
+        "width": 768,
+        "values": [
+          false,
+          false,
+          [
+            true,
+            false
+          ]
+        ],
+        "listeners": {
+          "add": 1,
+          "remove": 0
+        }
+      },
+      {
+        "width": 1024,
+        "values": [
+          false,
+          false,
+          [
+            true,
+            true
+          ]
+        ],
+        "listeners": {
+          "add": 1,
+          "remove": 0
+        }
+      },
+      {
+        "width": 390,
+        "values": [
+          true,
+          true,
+          [
+            false,
+            false
+          ]
+        ],
+        "listeners": {
+          "add": 1,
+          "remove": 0
+        }
+      }
+    ],
+    "disposed": {
+      "add": 1,
+      "remove": 1
+    }
+  },
+  "formatter": {
+    "samples": [
+      {
+        "value": -123456.7,
+        "actual": "-Rp 123.457",
+        "expected": "-Rp 123.457"
+      },
+      {
+        "value": -1,
+        "actual": "-Rp 1",
+        "expected": "-Rp 1"
+      },
+      {
+        "value": 0,
+        "actual": "+Rp 0",
+        "expected": "+Rp 0"
+      },
+      {
+        "value": 1,
+        "actual": "+Rp 1",
+        "expected": "+Rp 1"
+      },
+      {
+        "value": 123456.7,
+        "actual": "+Rp 123.457",
+        "expected": "+Rp 123.457"
+      }
+    ],
+    "constructDelta": 0,
+    "formatDelta": 100,
+    "liveRows": 14
+  }
+}

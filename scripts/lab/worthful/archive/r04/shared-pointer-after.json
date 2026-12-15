@@ -1,0 +1,678 @@
+[
+  {
+    "width": 390,
+    "target": "/analytics/trends-comparison",
+    "ready": 450,
+    "style": 101,
+    "layout": 34,
+    "count": 895,
+    "tags": 17,
+    "rows": [
+      {
+        "text": "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des",
+        "h": 56
+      },
+      {
+        "text": "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des",
+        "h": 56
+      },
+      {
+        "text": "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des",
+        "h": 52
+      },
+      {
+        "text": "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des",
+        "h": 52
+      },
+      {
+        "text": "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des",
+        "h": 52
+      },
+      {
+        "text": "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des",
+        "h": 52
+      },
+      {
+        "text": "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des",
+        "h": 52
+      },
+      {
+        "text": "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des",
+        "h": 52
+      },
+      {
+        "text": "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des",
+        "h": 52
+      },
+      {
+        "text": "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des",
+        "h": 52
+      },
+      {
+        "text": "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des",
+        "h": 52
+      },
+      {
+        "text": "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des",
+        "h": 52
+      }
+    ],
+    "media": {
+      "add": 1,
+      "remove": 1,
+      "net": 1
+    },
+    "coarse": true,
+    "long": [
+      139,
+      88
+    ],
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "target": "/settings/payees/manage",
+    "ready": 327,
+    "style": 60,
+    "layout": 12,
+    "count": 524,
+    "tags": 0,
+    "rows": [
+      {
+        "text": "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+        "h": 80
+      },
+      {
+        "text": "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+        "h": 80
+      },
+      {
+        "text": "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+        "h": 80
+      },
+      {
+        "text": "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+        "h": 80
+      },
+      {
+        "text": "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+        "h": 80
+      },
+      {
+        "text": "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+        "h": 80
+      },
+      {
+        "text": "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+        "h": 80
+      },
+      {
+        "text": "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+        "h": 80
+      },
+      {
+        "text": "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+        "h": 80
+      },
+      {
+        "text": "OP\nOperator seluler\n-Rp 660.000\n12 tx\nHunian & tagihan",
+        "h": 80
+      },
+      {
+        "text": "ST\nStreaming film\n-Rp 1.668.000\n12 tx\nHiburan",
+        "h": 80
+      },
+      {
+        "text": "KE\nKeluarga\n-Rp 4.200.000\n12 tx\nKeluarga",
+        "h": 80
+      },
+      {
+        "text": "IN\nInternet rumah\n-Rp 3.575.000\n11 tx\nHunian & tagihan",
+        "h": 80
+      },
+      {
+        "text": "MU\nMusik premium\n-Rp 594.000\n11 tx\nHiburan",
+        "h": 80
+      }
+    ],
+    "media": {
+      "add": 0,
+      "remove": 1,
+      "net": 0
+    },
+    "coarse": true,
+    "long": [
+      90,
+      75
+    ],
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "target": "/analytics/trends-comparison",
+    "ready": 187,
+    "style": 60,
+    "layout": 11,
+    "count": 895,
+    "tags": 17,
+    "rows": [
+      {
+        "text": "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des",
+        "h": 56
+      },
+      {
+        "text": "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des",
+        "h": 56
+      },
+      {
+        "text": "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des",
+        "h": 52
+      },
+      {
+        "text": "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des",
+        "h": 52
+      },
+      {
+        "text": "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des",
+        "h": 52
+      },
+      {
+        "text": "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des",
+        "h": 52
+      },
+      {
+        "text": "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des",
+        "h": 52
+      },
+      {
+        "text": "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des",
+        "h": 52
+      },
+      {
+        "text": "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des",
+        "h": 52
+      },
+      {
+        "text": "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des",
+        "h": 52
+      },
+      {
+        "text": "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des",
+        "h": 52
+      },
+      {
+        "text": "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des",
+        "h": 52
+      },
+      {
+        "text": "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des",
+        "h": 52
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des",
+        "h": 52
+      }
+    ],
+    "media": {
+      "add": 1,
+      "remove": 0,
+      "net": 1
+    },
+    "coarse": true,
+    "long": [
+      153
+    ],
+    "overflow": 0
+  },
+  {
+    "width": 390,
+    "target": "/settings/payees/manage",
+    "ready": 127,
+    "style": 54,
+    "layout": 6,
+    "count": 444,
+    "tags": 0,
+    "rows": [
+      {
+        "text": "SP\nSPBU Nusantara\n-Rp 2.342.000\n29 tx\nTransportasi",
+        "h": 80
+      },
+      {
+        "text": "PA\nPasar Swalayan\n-Rp 6.497.000\n26 tx\nBelanja rumah",
+        "h": 80
+      },
+      {
+        "text": "AP\nApotek Sehat\n-Rp 1.030.000\n24 tx\nKesehatan",
+        "h": 80
+      },
+      {
+        "text": "KE\nKedai Rona\n-Rp 487.000\n21 tx\nMakan & minum",
+        "h": 80
+      },
+      {
+        "text": "WA\nWarung Bu Sari\n-Rp 525.000\n19 tx\nMakan & minum",
+        "h": 80
+      },
+      {
+        "text": "PT\nPT Aruna Digital\n+Rp 105.000.000\n12 tx\nGaji",
+        "h": 80
+      },
+      {
+        "text": "ST\nStudio Sagara\n+Rp 23.500.000\n12 tx\nFreelance",
+        "h": 80
+      },
+      {
+        "text": "HU\nHunian Cempaka\n-Rp 21.000.000\n12 tx\nHunian & tagihan",
+        "h": 80
+      },
+      {
+        "text": "PL\nPLN\n-Rp 2.880.000\n12 tx\nHunian & tagihan",
+        "h": 80
+      }
+    ],
+    "media": {
+      "add": 0,
+      "remove": 1,
+      "net": 0
+    },
+    "coarse": true,
+    "long": [
+      107
+    ],
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "target": "/analytics/trends-comparison",
+    "ready": 389,
+    "style": 93,
+    "layout": 24,
+    "count": 1355,
+    "tags": 17,
+    "rows": [
+      {
+        "text": "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des 2026",
+        "h": 50
+      },
+      {
+        "text": "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des 2026",
+        "h": 50
+      },
+      {
+        "text": "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des 2026",
+        "h": 45
+      },
+      {
+        "text": "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des 2026",
+        "h": 45
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des 2026",
+        "h": 45
+      },
+      {
+        "text": "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des 2026",
+        "h": 46
+      }
+    ],
+    "media": {
+      "add": 1,
+      "remove": 1,
+      "net": 1
+    },
+    "coarse": false,
+    "long": [
+      115,
+      77
+    ],
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "target": "/settings/payees/manage",
+    "ready": 335,
+    "style": 68,
+    "layout": 14,
+    "count": 673,
+    "tags": 0,
+    "rows": [
+      {
+        "text": "SP\nSPBU Nusantara\n29\n-Rp 2.342.000\nTransportasi\n—",
+        "h": 36
+      },
+      {
+        "text": "PA\nPasar Swalayan\n26\n-Rp 6.497.000\nBelanja rumah\n—",
+        "h": 36
+      },
+      {
+        "text": "AP\nApotek Sehat\n24\n-Rp 1.030.000\nKesehatan\n—",
+        "h": 36
+      },
+      {
+        "text": "KE\nKedai Rona\n21\n-Rp 487.000\nMakan & minum\n—",
+        "h": 36
+      },
+      {
+        "text": "WA\nWarung Bu Sari\n19\n-Rp 525.000\nMakan & minum\n—",
+        "h": 36
+      },
+      {
+        "text": "PT\nPT Aruna Digital\n12\n+Rp 105.000.000\nGaji\n—",
+        "h": 36
+      },
+      {
+        "text": "ST\nStudio Sagara\n12\n+Rp 23.500.000\nFreelance\n—",
+        "h": 36
+      },
+      {
+        "text": "HU\nHunian Cempaka\n12\n-Rp 21.000.000\nHunian & tagihan\n—",
+        "h": 36
+      },
+      {
+        "text": "PL\nPLN\n12\n-Rp 2.880.000\nHunian & tagihan\n—",
+        "h": 36
+      },
+      {
+        "text": "OP\nOperator seluler\n12\n-Rp 660.000\nHunian & tagihan\n—",
+        "h": 36
+      },
+      {
+        "text": "ST\nStreaming film\n12\n-Rp 1.668.000\nHiburan\n—",
+        "h": 36
+      },
+      {
+        "text": "KE\nKeluarga\n12\n-Rp 4.200.000\nKeluarga\n—",
+        "h": 36
+      },
+      {
+        "text": "IN\nInternet rumah\n11\n-Rp 3.575.000\nHunian & tagihan\n—",
+        "h": 36
+      },
+      {
+        "text": "MU\nMusik premium\n11\n-Rp 594.000\nHiburan\n—",
+        "h": 36
+      }
+    ],
+    "media": {
+      "add": 0,
+      "remove": 1,
+      "net": 0
+    },
+    "coarse": false,
+    "long": [
+      101,
+      82
+    ],
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "target": "/analytics/trends-comparison",
+    "ready": 240,
+    "style": 79,
+    "layout": 15,
+    "count": 1355,
+    "tags": 17,
+    "rows": [
+      {
+        "text": "Belanja rumah\nBelanja kebutuhan rumah\nHarian\n-Rp 450.000\n25 Des 2026",
+        "h": 50
+      },
+      {
+        "text": "Transportasi\nServis motor berkala\nTransportasi\n-Rp 275.000\n20 Des 2026",
+        "h": 50
+      },
+      {
+        "text": "Hiburan\nBioskop akhir pekan\n-Rp 68.000\n15 Des 2026",
+        "h": 45
+      },
+      {
+        "text": "Belanja rumah\nSabun dan kebutuhan rumah\nHarian\n-Rp 74.000\n12 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Hunian & tagihan\nPaket internet seluler\nKebutuhan rutin\n-Rp 55.000\n12 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 20.000\n11 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Belanja rumah\nBelanja mingguan supermarket\nHarian\n-Rp 279.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nWarung makan siang\nHarian\n-Rp 17.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 26.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nKopi susu\nHarian\n-Rp 24.000\n10 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Hiburan\nLangganan streaming\n-Rp 139.000\n9 Des 2026",
+        "h": 45
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 32.000\n8 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nNasi ayam & es teh\nHarian\n-Rp 29.000\n8 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Kesehatan\nApotek - vitamin\n-Rp 43.000\n7 Des 2026",
+        "h": 45
+      },
+      {
+        "text": "Keluarga\nKiriman keluarga\nKeluarga\n-Rp 350.000\n5 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Transportasi\nOjek online\nTransportasi\n-Rp 29.000\n5 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Hunian & tagihan\nToken listrik\nKebutuhan rutin\n-Rp 240.000\n4 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Transportasi\nPertalite\nTransportasi\n-Rp 75.000\n3 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Belanja rumah\nBuah dan sayur pasar\nHarian\n-Rp 61.000\n3 Des 2026",
+        "h": 46
+      },
+      {
+        "text": "Makan & minum\nBakso dan minuman\nHarian\n-Rp 24.000\n2 Des 2026",
+        "h": 46
+      }
+    ],
+    "media": {
+      "add": 1,
+      "remove": 0,
+      "net": 1
+    },
+    "coarse": false,
+    "long": [
+      180
+    ],
+    "overflow": 0
+  },
+  {
+    "width": 1280,
+    "target": "/settings/payees/manage",
+    "ready": 173,
+    "style": 56,
+    "layout": 5,
+    "count": 593,
+    "tags": 0,
+    "rows": [
+      {
+        "text": "SP\nSPBU Nusantara\n29\n-Rp 2.342.000\nTransportasi\n—",
+        "h": 36
+      },
+      {
+        "text": "PA\nPasar Swalayan\n26\n-Rp 6.497.000\nBelanja rumah\n—",
+        "h": 36
+      },
+      {
+        "text": "AP\nApotek Sehat\n24\n-Rp 1.030.000\nKesehatan\n—",
+        "h": 36
+      },
+      {
+        "text": "KE\nKedai Rona\n21\n-Rp 487.000\nMakan & minum\n—",
+        "h": 36
+      },
+      {
+        "text": "WA\nWarung Bu Sari\n19\n-Rp 525.000\nMakan & minum\n—",
+        "h": 36
+      },
+      {
+        "text": "PT\nPT Aruna Digital\n12\n+Rp 105.000.000\nGaji\n—",
+        "h": 36
+      },
+      {
+        "text": "ST\nStudio Sagara\n12\n+Rp 23.500.000\nFreelance\n—",
+        "h": 36
+      },
+      {
+        "text": "HU\nHunian Cempaka\n12\n-Rp 21.000.000\nHunian & tagihan\n—",
+        "h": 36
+      },
+      {
+        "text": "PL\nPLN\n12\n-Rp 2.880.000\nHunian & tagihan\n—",
+        "h": 36
+      }
+    ],
+    "media": {
+      "add": 0,
+      "remove": 1,
+      "net": 0
+    },
+    "coarse": false,
+    "long": [
+      121
+    ],
+    "overflow": 0
+  }
+]

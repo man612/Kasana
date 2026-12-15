@@ -1,0 +1,54 @@
+{
+  "errors": [],
+  "samples": [],
+  "initialRows": 11,
+  "scroll": {
+    "samples": [
+      {
+        "top": 506,
+        "visible": 10,
+        "mounted": 15
+      },
+      {
+        "top": 1000,
+        "visible": 10,
+        "mounted": 16
+      },
+      {
+        "top": 1500,
+        "visible": 11,
+        "mounted": 17
+      },
+      {
+        "top": 2000,
+        "visible": 10,
+        "mounted": 16
+      },
+      {
+        "top": 2500,
+        "visible": 11,
+        "mounted": 16
+      },
+      {
+        "top": 3000,
+        "visible": 10,
+        "mounted": 15
+      },
+      {
+        "top": 3500,
+        "visible": 9,
+        "mounted": 14
+      },
+      {
+        "top": 4000,
+        "visible": 8,
+        "mounted": 13
+      }
+    ],
+    "p95": 17,
+    "max": 17,
+    "long": []
+  },
+  "detail": true,
+  "overflow": 0
+}

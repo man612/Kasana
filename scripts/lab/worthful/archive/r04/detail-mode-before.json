@@ -1,0 +1,40 @@
+{
+  "tag": "before",
+  "results": [
+    {
+      "i": 0,
+      "ready": 389,
+      "back": 235,
+      "long": [
+        98
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    },
+    {
+      "i": 1,
+      "ready": 322,
+      "back": 233,
+      "long": [
+        57
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    },
+    {
+      "i": 2,
+      "ready": 322,
+      "back": 235,
+      "long": [
+        56
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

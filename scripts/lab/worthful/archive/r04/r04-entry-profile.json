@@ -1,0 +1,400 @@
+[
+  {
+    "name": "journal",
+    "ready": 241,
+    "long": [
+      81,
+      83,
+      80
+    ],
+    "style": 60,
+    "layout": 16,
+    "cpu": [
+      [
+        "(program) ",
+        447
+      ],
+      [
+        "(idle) ",
+        325
+      ],
+      [
+        "previewInteractionSound /src/common/utils/mobile-interaction-sound.ts",
+        76
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        24
+      ],
+      [
+        "mt /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+        18
+      ],
+      [
+        "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        17
+      ],
+      [
+        "r /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+        7
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        6
+      ],
+      [
+        "(anon) /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        6
+      ],
+      [
+        "setAttribute ",
+        5
+      ],
+      [
+        "(anon) ",
+        5
+      ],
+      [
+        "setupStatefulComponent /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "toRefs /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "refreshComputed /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "setFullProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "Virtualizer.calculateRange.memo.key /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        3
+      ],
+      [
+        "getStyleProperties /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "_createVNode /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "openBlock /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "renderComponentRoot /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "processCommentNode /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "(anon) /src/pages/records/components/upcoming-section.vue?t=1797305536820",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "editor",
+    "ready": 203,
+    "long": [
+      124
+    ],
+    "style": 33,
+    "layout": 9,
+    "cpu": [
+      [
+        "(idle) ",
+        417
+      ],
+      [
+        "(program) ",
+        148
+      ],
+      [
+        "focus ",
+        16
+      ],
+      [
+        "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+        12
+      ],
+      [
+        "(garbage collector) ",
+        10
+      ],
+      [
+        "setupStatefulComponent /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        7
+      ],
+      [
+        "renderComponentRoot /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        7
+      ],
+      [
+        "getAnimationName /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        5
+      ],
+      [
+        "refreshComputed /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        4
+      ],
+      [
+        "(anon) /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        4
+      ],
+      [
+        "setTimeout ",
+        3
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "assertType /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "(anon) ",
+        3
+      ],
+      [
+        "setup /src/components/dialogs/manage-transaction/dialog-content.vue?t=1797305536820",
+        3
+      ],
+      [
+        "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "(anon) /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "getLocalTimeZoneLabel /src/common/utils/indonesian-time.ts",
+        3
+      ],
+      [
+        "componentUpdateFn /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "mountElement /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "renderFnWithContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "processElement /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "editor",
+    "ready": 114,
+    "long": [
+      61
+    ],
+    "style": 21,
+    "layout": 3,
+    "cpu": [
+      [
+        "(idle) ",
+        430
+      ],
+      [
+        "(program) ",
+        128
+      ],
+      [
+        "focus ",
+        11
+      ],
+      [
+        "getAnimationName /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        11
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        5
+      ],
+      [
+        "shallowReadonly /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        3
+      ],
+      [
+        "withRootFallbackContext /node_modules/.vite/deps/vue-i18n.js?v=7155bd65",
+        2
+      ],
+      [
+        "query ",
+        2
+      ],
+      [
+        "setFullProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "setup /src/components/dialogs/manage-transaction/dialog-content.vue?t=1797305536820",
+        2
+      ],
+      [
+        "toRefs /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "hasOwn /node_modules/.vite/deps/chunk-HOLN4FHO.js?v=7155bd65",
+        2
+      ],
+      [
+        "fetch ",
+        2
+      ],
+      [
+        "mountElement /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "renderSlot /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "toRawType /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "finishComponentSetup /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "queueJob /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "updater /node_modules/.vite/deps/@tanstack_vue-query.js?v=7155bd65",
+        2
+      ],
+      [
+        "onFocusCapture /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        2
+      ],
+      [
+        "isOn /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "(anon) /src/components/lib/ui/dialog/DialogContent.vue?t=1797305536820",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "editor",
+    "ready": 119,
+    "long": [
+      60
+    ],
+    "style": 21,
+    "layout": 3,
+    "cpu": [
+      [
+        "(idle) ",
+        372
+      ],
+      [
+        "(program) ",
+        166
+      ],
+      [
+        "(garbage collector) ",
+        40
+      ],
+      [
+        "focus ",
+        11
+      ],
+      [
+        "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        7
+      ],
+      [
+        "getAnimationName /node_modules/.vite/deps/chunk-YPMFGY42.js?v=7155bd65",
+        5
+      ],
+      [
+        "mergeProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "(anon) ",
+        2
+      ],
+      [
+        "fetch ",
+        2
+      ],
+      [
+        "setup /src/components/fields/account-select-field.vue?t=1797305536820",
+        2
+      ],
+      [
+        "setOptions /node_modules/.vite/deps/chunk-334HQ6HT.js?v=7155bd65",
+        2
+      ],
+      [
+        "doWatch /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "setCurrentInstance /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "emit$1 /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "insertBefore ",
+        2
+      ],
+      [
+        "openBlock /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "patchDOMProp /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+        2
+      ],
+      [
+        "query ",
+        2
+      ],
+      [
+        "useDeleteTransaction /src/components/dialogs/manage-transaction/composables/use-delete-transaction.ts?t=1797305536820",
+        2
+      ],
+      [
+        "detectHtmlTag /node_modules/.vite/deps/chunk-HOLN4FHO.js?v=7155bd65",
+        2
+      ],
+      [
+        "setAttribute ",
+        2
+      ],
+      [
+        "buildFormFingerprint /src/components/dialogs/manage-transaction/utils/build-form-fingerprint.ts",
+        2
+      ]
+    ]
+  }
+]

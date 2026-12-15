@@ -1,0 +1,110 @@
+{
+  "tag": "r04-upcoming",
+  "errors": [],
+  "samples": [
+    {
+      "target": "/transactions",
+      "click": 5664.5,
+      "selection": 0.8999999985098839,
+      "frame": 3.5,
+      "route": 115.19999999925494,
+      "long": [
+        97,
+        85,
+        87
+      ]
+    },
+    {
+      "target": "/accounts",
+      "click": 6407.799999998882,
+      "selection": 0.599999999627471,
+      "frame": 11.099999999627471,
+      "route": 73.40000000037253,
+      "long": [
+        51
+      ]
+    },
+    {
+      "target": "/dashboard",
+      "click": 6924.199999999255,
+      "selection": 0.5,
+      "frame": 13.199999999254942,
+      "route": 40.80000000074506,
+      "long": [
+        91
+      ]
+    },
+    {
+      "target": "/transactions",
+      "click": 7460.89999999851,
+      "selection": 0.5,
+      "frame": 12,
+      "route": 66.30000000074506,
+      "long": [
+        52,
+        59
+      ]
+    },
+    {
+      "target": "add",
+      "click": 8128.799999998882,
+      "selection": null,
+      "frame": 12.800000000745058,
+      "route": 132.90000000037253,
+      "long": [
+        114
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "stage": "0",
+      "delay": "0s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "1",
+      "delay": "0.012s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "2",
+      "delay": "0.024s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "3",
+      "delay": "0.036s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "4",
+      "delay": "0.048s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "5",
+      "delay": "0.06s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "6",
+      "delay": "0.06s",
+      "duration": "0.18s",
+      "opacity": "1"
+    },
+    {
+      "stage": "7",
+      "delay": "0.06s",
+      "duration": "0.18s",
+      "opacity": "1"
+    }
+  ],
+  "overflow": 0
+}

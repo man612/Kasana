@@ -1,0 +1,218 @@
+[
+  {
+    "i": 0,
+    "j": 0,
+    "ready": 173,
+    "style": 32,
+    "layout": 9,
+    "long": [
+      113
+    ],
+    "components": 220,
+    "alerts": 4,
+    "counts": [
+      [
+        "responsive-alert-dialog",
+        4
+      ],
+      [
+        "AlertDialog",
+        4
+      ],
+      [
+        "AlertDialogRoot",
+        4
+      ],
+      [
+        "AlertDialogContent",
+        4
+      ],
+      [
+        "AlertDialogPortal",
+        4
+      ]
+    ],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 0,
+    "j": 1,
+    "ready": 92,
+    "style": 29,
+    "layout": 5,
+    "long": [
+      66
+    ],
+    "components": 220,
+    "alerts": 4,
+    "counts": [
+      [
+        "responsive-alert-dialog",
+        4
+      ],
+      [
+        "AlertDialog",
+        4
+      ],
+      [
+        "AlertDialogRoot",
+        4
+      ],
+      [
+        "AlertDialogContent",
+        4
+      ],
+      [
+        "AlertDialogPortal",
+        4
+      ]
+    ],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 1,
+    "j": 0,
+    "ready": 159,
+    "style": 28,
+    "layout": 9,
+    "long": [
+      107
+    ],
+    "components": 220,
+    "alerts": 4,
+    "counts": [
+      [
+        "responsive-alert-dialog",
+        4
+      ],
+      [
+        "AlertDialog",
+        4
+      ],
+      [
+        "AlertDialogRoot",
+        4
+      ],
+      [
+        "AlertDialogContent",
+        4
+      ],
+      [
+        "AlertDialogPortal",
+        4
+      ]
+    ],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 1,
+    "j": 1,
+    "ready": 89,
+    "style": 25,
+    "layout": 3,
+    "long": [
+      59
+    ],
+    "components": 220,
+    "alerts": 4,
+    "counts": [
+      [
+        "responsive-alert-dialog",
+        4
+      ],
+      [
+        "AlertDialog",
+        4
+      ],
+      [
+        "AlertDialogRoot",
+        4
+      ],
+      [
+        "AlertDialogContent",
+        4
+      ],
+      [
+        "AlertDialogPortal",
+        4
+      ]
+    ],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 2,
+    "j": 0,
+    "ready": 182,
+    "style": 32,
+    "layout": 10,
+    "long": [
+      109
+    ],
+    "components": 220,
+    "alerts": 4,
+    "counts": [
+      [
+        "responsive-alert-dialog",
+        4
+      ],
+      [
+        "AlertDialog",
+        4
+      ],
+      [
+        "AlertDialogRoot",
+        4
+      ],
+      [
+        "AlertDialogContent",
+        4
+      ],
+      [
+        "AlertDialogPortal",
+        4
+      ]
+    ],
+    "focusInside": true,
+    "errors": []
+  },
+  {
+    "i": 2,
+    "j": 1,
+    "ready": 80,
+    "style": 21,
+    "layout": 3,
+    "long": [
+      53
+    ],
+    "components": 220,
+    "alerts": 4,
+    "counts": [
+      [
+        "responsive-alert-dialog",
+        4
+      ],
+      [
+        "AlertDialog",
+        4
+      ],
+      [
+        "AlertDialogRoot",
+        4
+      ],
+      [
+        "AlertDialogContent",
+        4
+      ],
+      [
+        "AlertDialogPortal",
+        4
+      ]
+    ],
+    "focusInside": true,
+    "errors": []
+  }
+]

@@ -1,0 +1,38 @@
+{
+  "tag": "after",
+  "results": [
+    {
+      "i": 0,
+      "ready": 207,
+      "back": 43,
+      "long": [
+        101
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    },
+    {
+      "i": 1,
+      "ready": 125,
+      "back": 35,
+      "long": [
+        56
+      ],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    },
+    {
+      "i": 2,
+      "ready": 111,
+      "back": 42,
+      "long": [],
+      "focus": true,
+      "old": 0,
+      "overflow": 0
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

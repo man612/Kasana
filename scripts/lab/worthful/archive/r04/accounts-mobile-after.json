@@ -1,0 +1,134 @@
+[
+  {
+    "i": 0,
+    "ready": 197,
+    "style": 60,
+    "layout": 15,
+    "counts": {
+      "accounts-sort-menu": 1,
+      "create-vehicle-dialog": 1,
+      "responsive-dialog": 3,
+      "DrawerRoot": 2,
+      "create-account-dialog": 1
+    },
+    "components": 129,
+    "links": [
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000200",
+        "text": "BCA\nBCA - Gaji\nRekening giro\nRp 46.623.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000204",
+        "text": "D\nDANA\nDompet Digital\nRp 2.578.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000205",
+        "text": "RP\nDompet tunai\nTunai\nRp 4.182.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000203",
+        "text": "G\nGoPay\nDompet Digital\nRp 5.244.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000201",
+        "text": "J\nJago - Dana darurat\nRekening tabungan\nRp 32.500.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000202",
+        "text": "M\nMandiri - Operasional\nRekening giro\nRp 10.161.000"
+      }
+    ],
+    "long": [
+      74
+    ],
+    "toolbar": ""
+  },
+  {
+    "i": 1,
+    "ready": 169,
+    "style": 56,
+    "layout": 13,
+    "counts": {
+      "accounts-sort-menu": 1,
+      "create-vehicle-dialog": 1,
+      "responsive-dialog": 3,
+      "DrawerRoot": 2,
+      "create-account-dialog": 1
+    },
+    "components": 129,
+    "links": [
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000200",
+        "text": "BCA\nBCA - Gaji\nRekening giro\nRp 46.623.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000204",
+        "text": "D\nDANA\nDompet Digital\nRp 2.578.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000205",
+        "text": "RP\nDompet tunai\nTunai\nRp 4.182.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000203",
+        "text": "G\nGoPay\nDompet Digital\nRp 5.244.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000201",
+        "text": "J\nJago - Dana darurat\nRekening tabungan\nRp 32.500.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000202",
+        "text": "M\nMandiri - Operasional\nRekening giro\nRp 10.161.000"
+      }
+    ],
+    "long": [
+      64
+    ],
+    "toolbar": ""
+  },
+  {
+    "i": 2,
+    "ready": 168,
+    "style": 56,
+    "layout": 14,
+    "counts": {
+      "accounts-sort-menu": 1,
+      "create-vehicle-dialog": 1,
+      "responsive-dialog": 3,
+      "DrawerRoot": 2,
+      "create-account-dialog": 1
+    },
+    "components": 129,
+    "links": [
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000200",
+        "text": "BCA\nBCA - Gaji\nRekening giro\nRp 46.623.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000204",
+        "text": "D\nDANA\nDompet Digital\nRp 2.578.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000205",
+        "text": "RP\nDompet tunai\nTunai\nRp 4.182.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000203",
+        "text": "G\nGoPay\nDompet Digital\nRp 5.244.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000201",
+        "text": "J\nJago - Dana darurat\nRekening tabungan\nRp 32.500.000"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000202",
+        "text": "M\nMandiri - Operasional\nRekening giro\nRp 10.161.000"
+      }
+    ],
+    "long": [
+      64
+    ],
+    "toolbar": ""
+  }
+]

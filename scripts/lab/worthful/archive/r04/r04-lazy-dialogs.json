@@ -1,0 +1,324 @@
+{
+  "samples": [
+    {
+      "path": "/settings/payees/manage",
+      "dom": 403,
+      "long": [
+        109
+      ],
+      "style": 26,
+      "layout": 3,
+      "script": 1,
+      "cpu": [
+        [
+          "(idle) ",
+          625
+        ],
+        [
+          "(program) ",
+          498
+        ],
+        [
+          "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+          11
+        ],
+        [
+          "(garbage collector) ",
+          11
+        ],
+        [
+          "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          6
+        ],
+        [
+          "resolve /node_modules/.vite/deps/vue-router.js?v=7155bd65",
+          5
+        ],
+        [
+          "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          5
+        ],
+        [
+          "(anon) /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          3
+        ],
+        [
+          "cleanupDeps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          3
+        ],
+        [
+          "track /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          3
+        ]
+      ]
+    },
+    {
+      "path": "/dashboard",
+      "dom": 558,
+      "long": [
+        88
+      ],
+      "style": 41,
+      "layout": 11,
+      "script": 2,
+      "cpu": [
+        [
+          "(idle) ",
+          450
+        ],
+        [
+          "(program) ",
+          186
+        ],
+        [
+          "componentUpdateFn /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          13
+        ],
+        [
+          "r /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+          11
+        ],
+        [
+          "(garbage collector) ",
+          9
+        ],
+        [
+          "createTextNode ",
+          8
+        ],
+        [
+          "update /node_modules/.vite/deps/chunk-ED6ZRDXE.js?v=7155bd65",
+          7
+        ],
+        [
+          "insertBefore ",
+          6
+        ],
+        [
+          "translate /node_modules/.vite/deps/chunk-HOLN4FHO.js?v=7155bd65",
+          6
+        ],
+        [
+          "createReactiveObject /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          5
+        ]
+      ]
+    },
+    {
+      "path": "/settings/payees/manage",
+      "dom": 403,
+      "long": [
+        95
+      ],
+      "style": 24,
+      "layout": 4,
+      "script": 1,
+      "cpu": [
+        [
+          "(idle) ",
+          637
+        ],
+        [
+          "(program) ",
+          139
+        ],
+        [
+          "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+          17
+        ],
+        [
+          "setStyle /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          6
+        ],
+        [
+          "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          5
+        ],
+        [
+          "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          5
+        ],
+        [
+          "createSetupContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          4
+        ],
+        [
+          "exposeSetupStateOnRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          3
+        ],
+        [
+          "setAttribute ",
+          3
+        ],
+        [
+          "patchDOMProp /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          3
+        ]
+      ]
+    },
+    {
+      "path": "/dashboard",
+      "dom": 558,
+      "long": [
+        96
+      ],
+      "style": 54,
+      "layout": 13,
+      "script": 2,
+      "cpu": [
+        [
+          "(idle) ",
+          421
+        ],
+        [
+          "(program) ",
+          224
+        ],
+        [
+          "r /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+          28
+        ],
+        [
+          "update /node_modules/.vite/deps/chunk-ED6ZRDXE.js?v=7155bd65",
+          10
+        ],
+        [
+          "setFullProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          10
+        ],
+        [
+          "renderChart /src/components/common/charts/donut-chart.vue?t=1797305419937",
+          9
+        ],
+        [
+          "forceReflow /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          5
+        ],
+        [
+          "createDevRenderContext /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          5
+        ],
+        [
+          "setupStatefulComponent /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          4
+        ],
+        [
+          "area /node_modules/.vite/deps/d3.js?v=7155bd65",
+          4
+        ]
+      ]
+    },
+    {
+      "path": "/settings/payees/manage",
+      "dom": 403,
+      "long": [
+        142
+      ],
+      "style": 31,
+      "layout": 4,
+      "script": 1,
+      "cpu": [
+        [
+          "(idle) ",
+          619
+        ],
+        [
+          "(program) ",
+          215
+        ],
+        [
+          "(garbage collector) ",
+          30
+        ],
+        [
+          "measureElement /node_modules/.vite/deps/chunk-PZEXFK4G.js?v=7155bd65",
+          18
+        ],
+        [
+          "matchMedia ",
+          15
+        ],
+        [
+          "setFullProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          11
+        ],
+        [
+          "setupStatefulComponent /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          10
+        ],
+        [
+          "setup /src/components/common/category-circle.vue?t=1797305419937",
+          9
+        ],
+        [
+          "(anon) /node_modules/.vite/deps/vue-i18n.js?v=7155bd65",
+          6
+        ],
+        [
+          "mergeProps /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          5
+        ]
+      ]
+    },
+    {
+      "path": "/dashboard",
+      "dom": 558,
+      "long": [
+        105
+      ],
+      "style": 55,
+      "layout": 14,
+      "script": 4,
+      "cpu": [
+        [
+          "(idle) ",
+          405
+        ],
+        [
+          "(program) ",
+          290
+        ],
+        [
+          "r /node_modules/.vite/deps/vaul-vue.js?v=7155bd65",
+          27
+        ],
+        [
+          "createReactiveObject /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          18
+        ],
+        [
+          "useUserSettings /src/composable/data-queries/user-settings.ts?t=1797305419937",
+          14
+        ],
+        [
+          "update /node_modules/.vite/deps/chunk-ED6ZRDXE.js?v=7155bd65",
+          11
+        ],
+        [
+          "renderChart /src/components/common/charts/donut-chart.vue?t=1797305419937",
+          10
+        ],
+        [
+          "isDirty /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          10
+        ],
+        [
+          "get /node_modules/.vite/deps/chunk-LPQ4XMXS.js?v=7155bd65",
+          9
+        ],
+        [
+          "_sfc_render /src/components/common/charts/chart-tooltip/chart-tooltip-row.vue",
+          6
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    "spending-categories open/close 0",
+    "spending-categories open/close 1",
+    "subscriptions-overview open/close 0",
+    "subscriptions-overview open/close 1",
+    "payee first open, close, reopen reset"
+  ],
+  "errors": []
+}

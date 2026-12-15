@@ -1,0 +1,25 @@
+{
+  "cases": [
+    "initial collapsed rows absent; first expand and subsequent collapse/reopen preserve count, text and panel geometry",
+    "planned transaction editor opens after first expansion; Escape returns to rows",
+    "planned transaction delete confirmation cancels without mutation",
+    "retained Journal preserves collapsed state and count"
+  ],
+  "errors": [],
+  "samples": [
+    {
+      "before": {
+        "nodes": 19,
+        "height": 60
+      },
+      "expanded": {
+        "nodes": 107,
+        "height": 358.5,
+        "text": "IInternet rumahTerjadwalIDR 325.000Tandai dibayarServis motor berkalaDiharapkan20 Des-Rp 275.000Belanja kebutuhan rumahDiharapkan25 Des-Rp 450.000Pembayaran proyek desainDiharapkan27 DesRp 2.250.000"
+      },
+      "ready": 44.80000000074506,
+      "long": []
+    }
+  ],
+  "financialWrites": []
+}

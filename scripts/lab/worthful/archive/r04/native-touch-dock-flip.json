@@ -1,0 +1,106 @@
+{
+  "tag": "dock-flip",
+  "errors": [],
+  "samples": [
+    {
+      "target": "/transactions",
+      "click": 4572.9000000003725,
+      "selection": 1.3999999985098839,
+      "frame": 10.199999999254942,
+      "route": 113.5,
+      "long": [
+        74,
+        71
+      ]
+    },
+    {
+      "target": "/accounts",
+      "click": 5286.5999999996275,
+      "selection": 0.6999999992549419,
+      "frame": 13,
+      "route": 66.30000000074506,
+      "long": []
+    },
+    {
+      "target": "/dashboard",
+      "click": 5822.199999999255,
+      "selection": 1.099999999627471,
+      "frame": 12.5,
+      "route": 35.90000000037253,
+      "long": [
+        88
+      ]
+    },
+    {
+      "target": "/transactions",
+      "click": 6358.5,
+      "selection": 0.599999999627471,
+      "frame": 11.900000000372529,
+      "route": 54.79999999888241,
+      "long": [
+        55
+      ]
+    },
+    {
+      "target": "add",
+      "click": 7010.0999999996275,
+      "selection": null,
+      "frame": 12.199999999254942,
+      "route": 107.09999999962747,
+      "long": [
+        93
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "stage": "0",
+      "delay": "0s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "1",
+      "delay": "0.008s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "2",
+      "delay": "0.016s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "3",
+      "delay": "0.024s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "4",
+      "delay": "0.032s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "5",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "6",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    },
+    {
+      "stage": "7",
+      "delay": "0.04s",
+      "duration": "0.26s",
+      "opacity": "1"
+    }
+  ],
+  "overflow": 0
+}

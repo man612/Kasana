@@ -1,0 +1,108 @@
+{
+  "mode": "after",
+  "samples": [
+    {
+      "i": 0,
+      "ready": 240,
+      "long": [
+        78,
+        76
+      ],
+      "style": 60,
+      "layout": 18,
+      "collapsed": {
+        "count": "4",
+        "expanded": "false",
+        "nodes": 19,
+        "rows": 0,
+        "contents": "",
+        "height": 60
+      },
+      "expanded": {
+        "count": "4",
+        "expanded": "true",
+        "nodes": 107,
+        "rows": 4,
+        "contents": "IInternet rumahTerjadwalIDR 325.000Tandai dibayarServis motor berkalaDiharapkan20 Des-Rp 275.000Belanja kebutuhan rumahDiharapkan25 Des-Rp 450.000Pembayaran proyek desainDiharapkan27 DesRp 2.250.000",
+        "height": 358.5
+      },
+      "recollapsed": {
+        "count": "4",
+        "expanded": "false",
+        "nodes": 107,
+        "rows": 4,
+        "contents": "IInternet rumahTerjadwalIDR 325.000Tandai dibayarServis motor berkalaDiharapkan20 Des-Rp 275.000Belanja kebutuhan rumahDiharapkan25 Des-Rp 450.000Pembayaran proyek desainDiharapkan27 DesRp 2.250.000",
+        "height": 60
+      }
+    },
+    {
+      "i": 1,
+      "ready": 218,
+      "long": [
+        74,
+        71
+      ],
+      "style": 59,
+      "layout": 16,
+      "collapsed": {
+        "count": "4",
+        "expanded": "false",
+        "nodes": 19,
+        "rows": 0,
+        "contents": "",
+        "height": 60
+      },
+      "expanded": {
+        "count": "4",
+        "expanded": "true",
+        "nodes": 107,
+        "rows": 4,
+        "contents": "IInternet rumahTerjadwalIDR 325.000Tandai dibayarServis motor berkalaDiharapkan20 Des-Rp 275.000Belanja kebutuhan rumahDiharapkan25 Des-Rp 450.000Pembayaran proyek desainDiharapkan27 DesRp 2.250.000",
+        "height": 358.5
+      },
+      "recollapsed": {
+        "count": "4",
+        "expanded": "false",
+        "nodes": 107,
+        "rows": 4,
+        "contents": "IInternet rumahTerjadwalIDR 325.000Tandai dibayarServis motor berkalaDiharapkan20 Des-Rp 275.000Belanja kebutuhan rumahDiharapkan25 Des-Rp 450.000Pembayaran proyek desainDiharapkan27 DesRp 2.250.000",
+        "height": 60
+      }
+    },
+    {
+      "i": 2,
+      "ready": 215,
+      "long": [
+        78,
+        70
+      ],
+      "style": 60,
+      "layout": 15,
+      "collapsed": {
+        "count": "4",
+        "expanded": "false",
+        "nodes": 19,
+        "rows": 0,
+        "contents": "",
+        "height": 60
+      },
+      "expanded": {
+        "count": "4",
+        "expanded": "true",
+        "nodes": 107,
+        "rows": 4,
+        "contents": "IInternet rumahTerjadwalIDR 325.000Tandai dibayarServis motor berkalaDiharapkan20 Des-Rp 275.000Belanja kebutuhan rumahDiharapkan25 Des-Rp 450.000Pembayaran proyek desainDiharapkan27 DesRp 2.250.000",
+        "height": 358.5
+      },
+      "recollapsed": {
+        "count": "4",
+        "expanded": "false",
+        "nodes": 107,
+        "rows": 4,
+        "contents": "IInternet rumahTerjadwalIDR 325.000Tandai dibayarServis motor berkalaDiharapkan20 Des-Rp 275.000Belanja kebutuhan rumahDiharapkan25 Des-Rp 450.000Pembayaran proyek desainDiharapkan27 DesRp 2.250.000",
+        "height": 60
+      }
+    }
+  ],
+  "errors": []
+}

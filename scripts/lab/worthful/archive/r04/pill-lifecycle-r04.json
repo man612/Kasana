@@ -1,0 +1,37 @@
+{
+  "cases": [
+    {
+      "label": "dashboard details",
+      "items": 1
+    },
+    {
+      "label": "scrollable last",
+      "items": 1
+    },
+    {
+      "label": "scrollable first",
+      "items": 1
+    },
+    {
+      "label": "analytics mount",
+      "items": 4
+    },
+    {
+      "label": "analytics metric switch",
+      "items": 4
+    },
+    {
+      "label": "320 resize",
+      "items": 4
+    },
+    {
+      "label": "1280 resize",
+      "items": 4
+    },
+    {
+      "label": "reduced motion switch",
+      "items": 4
+    }
+  ],
+  "errors": []
+}

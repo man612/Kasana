@@ -1,0 +1,206 @@
+[
+  {
+    "path": "/dashboard",
+    "stats": {
+      "resize": {
+        "add": 44,
+        "remove": 0
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 68,
+        "remove": 0
+      }
+    },
+    "long": [],
+    "dom": 558,
+    "style": 0,
+    "layout": 0
+  },
+  {
+    "path": "/accounts",
+    "stats": {
+      "resize": {
+        "add": 58,
+        "remove": 23
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 78,
+        "remove": 52
+      }
+    },
+    "long": [
+      153,
+      61
+    ],
+    "dom": 141,
+    "style": 107,
+    "layout": 15
+  },
+  {
+    "path": "/transactions",
+    "stats": {
+      "resize": {
+        "add": 75,
+        "remove": 37
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 119,
+        "remove": 66
+      }
+    },
+    "long": [
+      50,
+      92
+    ],
+    "dom": 329,
+    "style": 35,
+    "layout": 18
+  },
+  {
+    "path": "/settings/payees/manage",
+    "stats": {
+      "resize": {
+        "add": 81,
+        "remove": 43
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 154,
+        "remove": 85
+      }
+    },
+    "long": [
+      95,
+      148
+    ],
+    "dom": 573,
+    "style": 42,
+    "layout": 20
+  },
+  {
+    "path": "/dashboard",
+    "stats": {
+      "resize": {
+        "add": 104,
+        "remove": 49
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 206,
+        "remove": 120
+      }
+    },
+    "long": [
+      82
+    ],
+    "dom": 558,
+    "style": 60,
+    "layout": 12
+  },
+  {
+    "path": "/accounts",
+    "stats": {
+      "resize": {
+        "add": 118,
+        "remove": 72
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 216,
+        "remove": 172
+      }
+    },
+    "long": [],
+    "dom": 141,
+    "style": 77,
+    "layout": 4
+  },
+  {
+    "path": "/transactions",
+    "stats": {
+      "resize": {
+        "add": 124,
+        "remove": 86
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 235,
+        "remove": 182
+      }
+    },
+    "long": [],
+    "dom": 329,
+    "style": 38,
+    "layout": 10
+  },
+  {
+    "path": "/settings/payees/manage",
+    "stats": {
+      "resize": {
+        "add": 130,
+        "remove": 92
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 270,
+        "remove": 211
+      }
+    },
+    "long": [
+      97
+    ],
+    "dom": 403,
+    "style": 30,
+    "layout": 3
+  },
+  {
+    "path": "/dashboard",
+    "stats": {
+      "resize": {
+        "add": 153,
+        "remove": 98
+      },
+      "orientationchange": {
+        "add": 0,
+        "remove": 0
+      },
+      "change": {
+        "add": 322,
+        "remove": 236
+      }
+    },
+    "long": [
+      90
+    ],
+    "dom": 558,
+    "style": 57,
+    "layout": 12
+  }
+]

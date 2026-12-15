@@ -1,0 +1,197 @@
+[
+  {
+    "i": 0,
+    "ready": 145,
+    "style": 44,
+    "layout": 13,
+    "title": "Akun",
+    "expandedLinks": [
+      {
+        "href": "/accounts",
+        "text": "Akun"
+      },
+      {
+        "href": "/loans",
+        "text": "Pinjaman"
+      },
+      {
+        "href": "/accounts/inventory",
+        "text": "Inventaris"
+      },
+      {
+        "href": "/investments",
+        "text": "Investasi"
+      }
+    ],
+    "components": 253,
+    "links": [
+      {
+        "href": "/dashboard",
+        "text": "Dasbor"
+      },
+      {
+        "href": "/analytics",
+        "text": "Analitik"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000200",
+        "text": "BCA\nBCA - Gaji\nRp46,6 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000204",
+        "text": "D\nDANA\nRp2,6 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000205",
+        "text": "RP\nDompet tunai\nRp4,2 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000203",
+        "text": "G\nGoPay\nRp5,2 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000201",
+        "text": "J\nJago - Dana darurat\nRp32,5 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000202",
+        "text": "M\nMandiri - Operasional\nRp10,2 jt"
+      }
+    ],
+    "hiddenLinks": 0,
+    "long": [
+      108
+    ],
+    "dom": 177
+  },
+  {
+    "i": 1,
+    "ready": 158,
+    "style": 52,
+    "layout": 10,
+    "title": "Akun",
+    "expandedLinks": [
+      {
+        "href": "/accounts",
+        "text": "Akun"
+      },
+      {
+        "href": "/loans",
+        "text": "Pinjaman"
+      },
+      {
+        "href": "/accounts/inventory",
+        "text": "Inventaris"
+      },
+      {
+        "href": "/investments",
+        "text": "Investasi"
+      }
+    ],
+    "components": 253,
+    "links": [
+      {
+        "href": "/dashboard",
+        "text": "Dasbor"
+      },
+      {
+        "href": "/analytics",
+        "text": "Analitik"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000200",
+        "text": "BCA\nBCA - Gaji\nRp46,6 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000204",
+        "text": "D\nDANA\nRp2,6 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000205",
+        "text": "RP\nDompet tunai\nRp4,2 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000203",
+        "text": "G\nGoPay\nRp5,2 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000201",
+        "text": "J\nJago - Dana darurat\nRp32,5 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000202",
+        "text": "M\nMandiri - Operasional\nRp10,2 jt"
+      }
+    ],
+    "hiddenLinks": 0,
+    "long": [
+      114
+    ],
+    "dom": 177
+  },
+  {
+    "i": 2,
+    "ready": 164,
+    "style": 51,
+    "layout": 18,
+    "title": "Akun",
+    "expandedLinks": [
+      {
+        "href": "/accounts",
+        "text": "Akun"
+      },
+      {
+        "href": "/loans",
+        "text": "Pinjaman"
+      },
+      {
+        "href": "/accounts/inventory",
+        "text": "Inventaris"
+      },
+      {
+        "href": "/investments",
+        "text": "Investasi"
+      }
+    ],
+    "components": 253,
+    "links": [
+      {
+        "href": "/dashboard",
+        "text": "Dasbor"
+      },
+      {
+        "href": "/analytics",
+        "text": "Analitik"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000200",
+        "text": "BCA\nBCA - Gaji\nRp46,6 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000204",
+        "text": "D\nDANA\nRp2,6 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000205",
+        "text": "RP\nDompet tunai\nRp4,2 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000203",
+        "text": "G\nGoPay\nRp5,2 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000201",
+        "text": "J\nJago - Dana darurat\nRp32,5 jt"
+      },
+      {
+        "href": "/account/00000000-0000-4000-8000-000000000202",
+        "text": "M\nMandiri - Operasional\nRp10,2 jt"
+      }
+    ],
+    "hiddenLinks": 0,
+    "long": [
+      113
+    ],
+    "dom": 177
+  }
+]

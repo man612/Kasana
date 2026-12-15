@@ -1,0 +1,309 @@
+{
+  "tag": "extra",
+  "cases": [
+    {
+      "width": 390,
+      "target": "/settings/ai/models",
+      "method": "link",
+      "ready": 188,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/ai/features",
+      "method": "link",
+      "ready": 46,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/ai/models",
+      "method": "link",
+      "ready": 78,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/ai/features",
+      "method": "link",
+      "ready": 62,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/security/password",
+      "method": "link",
+      "ready": 88,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/security/login-methods",
+      "method": "link",
+      "ready": 75,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/security/password",
+      "method": "link",
+      "ready": 61,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/security/login-methods",
+      "method": "link",
+      "ready": 64,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/analytics/trends-comparison",
+      "method": "router",
+      "ready": 434,
+      "long": [
+        62,
+        82
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/analytics/cash-flow",
+      "method": "router",
+      "ready": 95,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/analytics/trends-comparison",
+      "method": "router",
+      "ready": 143,
+      "long": [
+        121
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/analytics/cash-flow",
+      "method": "router",
+      "ready": 73,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/tags",
+      "method": "router",
+      "ready": 112,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/categories",
+      "method": "router",
+      "ready": 45,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/tags",
+      "method": "router",
+      "ready": 19,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 390,
+      "target": "/settings/categories",
+      "method": "router",
+      "ready": 52,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/ai/models",
+      "method": "link",
+      "ready": 118,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/ai/features",
+      "method": "link",
+      "ready": 57,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/ai/models",
+      "method": "link",
+      "ready": 66,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/ai/features",
+      "method": "link",
+      "ready": 61,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/security/password",
+      "method": "link",
+      "ready": 70,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/security/login-methods",
+      "method": "link",
+      "ready": 62,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/security/password",
+      "method": "link",
+      "ready": 53,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/security/login-methods",
+      "method": "link",
+      "ready": 74,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/analytics/trends-comparison",
+      "method": "link",
+      "ready": 160,
+      "long": [
+        72,
+        72
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/analytics/cash-flow",
+      "method": "link",
+      "ready": 111,
+      "long": [
+        60
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/analytics/trends-comparison",
+      "method": "link",
+      "ready": 202,
+      "long": [
+        162
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/analytics/cash-flow",
+      "method": "link",
+      "ready": 113,
+      "long": [
+        55
+      ],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/tags",
+      "method": "link",
+      "ready": 77,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/categories",
+      "method": "link",
+      "ready": 75,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/tags",
+      "method": "link",
+      "ready": 49,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    },
+    {
+      "width": 1280,
+      "target": "/settings/categories",
+      "method": "link",
+      "ready": 71,
+      "long": [],
+      "overflow": 0,
+      "error": false
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

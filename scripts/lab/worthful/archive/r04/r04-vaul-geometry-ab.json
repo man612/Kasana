@@ -1,0 +1,142 @@
+{
+  "contexts": [
+    {
+      "mode": "A",
+      "patches": 0,
+      "phases": [
+        {
+          "name": "journal",
+          "ready": 279,
+          "style": 62,
+          "layout": 15,
+          "long": [
+            79,
+            75
+          ]
+        },
+        {
+          "name": "entry",
+          "ready": 233,
+          "style": 32,
+          "layout": 10,
+          "long": [
+            124
+          ]
+        },
+        {
+          "name": "dashboard",
+          "ready": 169,
+          "style": 54,
+          "layout": 12,
+          "long": [
+            70
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "B",
+      "patches": 1,
+      "phases": [
+        {
+          "name": "journal",
+          "ready": 268,
+          "style": 63,
+          "layout": 19,
+          "long": [
+            81,
+            81
+          ]
+        },
+        {
+          "name": "entry",
+          "ready": 200,
+          "style": 26,
+          "layout": 8,
+          "long": [
+            105
+          ]
+        },
+        {
+          "name": "dashboard",
+          "ready": 196,
+          "style": 54,
+          "layout": 13,
+          "long": [
+            87
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "B",
+      "patches": 1,
+      "phases": [
+        {
+          "name": "journal",
+          "ready": 341,
+          "style": 67,
+          "layout": 18,
+          "long": [
+            82,
+            82
+          ]
+        },
+        {
+          "name": "entry",
+          "ready": 221,
+          "style": 27,
+          "layout": 8,
+          "long": [
+            110
+          ]
+        },
+        {
+          "name": "dashboard",
+          "ready": 318,
+          "style": 53,
+          "layout": 11,
+          "long": [
+            79
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "A",
+      "patches": 0,
+      "phases": [
+        {
+          "name": "journal",
+          "ready": 316,
+          "style": 73,
+          "layout": 20,
+          "long": [
+            100,
+            95
+          ]
+        },
+        {
+          "name": "entry",
+          "ready": 211,
+          "style": 32,
+          "layout": 10,
+          "long": [
+            111
+          ]
+        },
+        {
+          "name": "dashboard",
+          "ready": 308,
+          "style": 55,
+          "layout": 12,
+          "long": [
+            91
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "note": "Diagnostic only: use pre-action settled geometry instead of Vaul mount reads; not a production patch."
+}

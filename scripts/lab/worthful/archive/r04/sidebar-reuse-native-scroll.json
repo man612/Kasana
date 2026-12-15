@@ -1,0 +1,279 @@
+{
+  "cases": [
+    {
+      "name": "sidebar-open-0",
+      "ready": 150,
+      "maxGap": 117,
+      "missed": 11,
+      "slots": 38,
+      "long": [
+        121
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 256,
+          "input": 11,
+          "processing": 1,
+          "presentation": 244
+        },
+        {
+          "name": "pointerup",
+          "d": 256,
+          "input": 12,
+          "processing": 0,
+          "presentation": 244
+        },
+        {
+          "name": "click",
+          "d": 256,
+          "input": 16,
+          "processing": 117,
+          "presentation": 124
+        }
+      ],
+      "style": 47,
+      "layout": 13
+    },
+    {
+      "name": "sidebar-close-0",
+      "ready": 346,
+      "maxGap": 33,
+      "missed": 1,
+      "slots": 49,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 96,
+          "input": 13,
+          "processing": 1,
+          "presentation": 82
+        },
+        {
+          "name": "pointerup",
+          "d": 96,
+          "input": 14,
+          "processing": 0,
+          "presentation": 82
+        },
+        {
+          "name": "click",
+          "d": 96,
+          "input": 19,
+          "processing": 15,
+          "presentation": 62
+        }
+      ],
+      "style": 37,
+      "layout": 1
+    },
+    {
+      "name": "sidebar-open-1",
+      "ready": 93,
+      "maxGap": 50,
+      "missed": 2,
+      "slots": 34,
+      "long": [
+        69
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 112,
+          "input": 10,
+          "processing": 1,
+          "presentation": 101
+        },
+        {
+          "name": "pointerup",
+          "d": 112,
+          "input": 11,
+          "processing": 0,
+          "presentation": 101
+        },
+        {
+          "name": "click",
+          "d": 112,
+          "input": 14,
+          "processing": 67,
+          "presentation": 31
+        }
+      ],
+      "style": 41,
+      "layout": 2
+    },
+    {
+      "name": "sidebar-close-1",
+      "ready": 327,
+      "maxGap": 17,
+      "missed": 0,
+      "slots": 48,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 48,
+          "input": 13,
+          "processing": 1,
+          "presentation": 34
+        },
+        {
+          "name": "pointerup",
+          "d": 48,
+          "input": 14,
+          "processing": 0,
+          "presentation": 34
+        },
+        {
+          "name": "click",
+          "d": 48,
+          "input": 18,
+          "processing": 10,
+          "presentation": 21
+        }
+      ],
+      "style": 35,
+      "layout": 1
+    },
+    {
+      "name": "sidebar-open-2",
+      "ready": 73,
+      "maxGap": 50,
+      "missed": 2,
+      "slots": 32,
+      "long": [
+        58
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 96,
+          "input": 13,
+          "processing": 0,
+          "presentation": 83
+        },
+        {
+          "name": "pointerup",
+          "d": 96,
+          "input": 13,
+          "processing": 0,
+          "presentation": 83
+        },
+        {
+          "name": "click",
+          "d": 96,
+          "input": 16,
+          "processing": 55,
+          "presentation": 25
+        }
+      ],
+      "style": 39,
+      "layout": 2
+    },
+    {
+      "name": "sidebar-close-2",
+      "ready": 333,
+      "maxGap": 35,
+      "missed": 1,
+      "slots": 48,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 40,
+          "input": 11,
+          "processing": 1,
+          "presentation": 28
+        },
+        {
+          "name": "pointerup",
+          "d": 40,
+          "input": 12,
+          "processing": 0,
+          "presentation": 28
+        },
+        {
+          "name": "click",
+          "d": 40,
+          "input": 16,
+          "processing": 11,
+          "presentation": 13
+        }
+      ],
+      "style": 31,
+      "layout": 1
+    },
+    {
+      "name": "sidebar-open-3",
+      "ready": 81,
+      "maxGap": 50,
+      "missed": 2,
+      "slots": 33,
+      "long": [
+        60
+      ],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 112,
+          "input": 14,
+          "processing": 0,
+          "presentation": 98
+        },
+        {
+          "name": "pointerup",
+          "d": 112,
+          "input": 14,
+          "processing": 0,
+          "presentation": 98
+        },
+        {
+          "name": "click",
+          "d": 112,
+          "input": 16,
+          "processing": 58,
+          "presentation": 38
+        }
+      ],
+      "style": 35,
+      "layout": 2
+    },
+    {
+      "name": "sidebar-close-3",
+      "ready": 333,
+      "maxGap": 35,
+      "missed": 1,
+      "slots": 49,
+      "long": [],
+      "events": [
+        {
+          "name": "pointerdown",
+          "d": 56,
+          "input": 11,
+          "processing": 1,
+          "presentation": 45
+        },
+        {
+          "name": "pointerup",
+          "d": 56,
+          "input": 11,
+          "processing": 0,
+          "presentation": 44
+        },
+        {
+          "name": "click",
+          "d": 56,
+          "input": 16,
+          "processing": 12,
+          "presentation": 28
+        }
+      ],
+      "style": 36,
+      "layout": 1
+    }
+  ],
+  "errors": [],
+  "writes": [],
+  "cadence": 16.699999999999818
+}

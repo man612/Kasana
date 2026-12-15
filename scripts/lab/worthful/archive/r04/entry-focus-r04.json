@@ -1,0 +1,61 @@
+{
+  "cases": [
+    "disabled mount skips no-op focus, enabled autofocus and explicit focus preserved",
+    "amount typing formatting and dirty confirmation preserved",
+    "three real editor opens skip disabled autofocus and retain modal focus"
+  ],
+  "errors": [],
+  "samples": [
+    {
+      "i": 0,
+      "ready": 150.30000000074506,
+      "long": [
+        95
+      ],
+      "focus": [],
+      "focusInside": true,
+      "scroll": 0
+    },
+    {
+      "i": 1,
+      "ready": 78.29999999888241,
+      "long": [
+        51
+      ],
+      "focus": [],
+      "focusInside": true,
+      "scroll": 0
+    },
+    {
+      "i": 2,
+      "ready": 83.59999999962747,
+      "long": [
+        52
+      ],
+      "focus": [],
+      "focusInside": true,
+      "scroll": 0
+    }
+  ],
+  "isolated": [
+    {
+      "disabled": true,
+      "calls": [],
+      "focused": false,
+      "explicit": true
+    },
+    {
+      "disabled": false,
+      "calls": [
+        {
+          "disabled": false,
+          "amount": false,
+          "ms": 0.40000000037252903,
+          "success": true
+        }
+      ],
+      "focused": true,
+      "explicit": true
+    }
+  ]
+}

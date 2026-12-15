@@ -1,0 +1,230 @@
+[
+  {
+    "mode": "on",
+    "ready": 47,
+    "warm": [
+      {
+        "phase": "scheduled",
+        "t": 2526
+      },
+      {
+        "phase": "run",
+        "t": 2770.5,
+        "remaining": 6.8
+      },
+      {
+        "phase": "scheduled",
+        "t": 2770.60000000149
+      },
+      {
+        "phase": "run",
+        "t": 3372.300000000745,
+        "remaining": 7.1
+      },
+      {
+        "phase": "scheduled",
+        "t": 3372.300000000745
+      },
+      {
+        "phase": "run",
+        "t": 3387.699999999255,
+        "remaining": 8.4
+      },
+      {
+        "phase": "scheduled",
+        "t": 3562.900000002235
+      },
+      {
+        "phase": "run",
+        "t": 3692.300000000745,
+        "remaining": 4.9
+      },
+      {
+        "phase": "scheduled",
+        "t": 3692.300000000745
+      },
+      {
+        "phase": "run",
+        "t": 3699.5,
+        "remaining": 14.5
+      },
+      {
+        "phase": "scheduled",
+        "t": 3774
+      },
+      {
+        "phase": "run",
+        "t": 3786,
+        "remaining": 11.5
+      }
+    ],
+    "click": 3424.800000000745,
+    "firstTap": 84.30000000074506,
+    "long": [
+      68,
+      79
+    ]
+  },
+  {
+    "mode": "off",
+    "ready": 21,
+    "warm": [
+      {
+        "phase": "scheduled",
+        "t": 2382.5
+      },
+      {
+        "phase": "suppressed",
+        "t": 2518.5,
+        "remaining": 8.5
+      }
+    ],
+    "click": 3222.199999999255,
+    "firstTap": 80.59999999776483,
+    "long": [
+      67,
+      76
+    ]
+  },
+  {
+    "mode": "off",
+    "ready": 30,
+    "warm": [
+      {
+        "phase": "scheduled",
+        "t": 2073.7999999970198
+      },
+      {
+        "phase": "suppressed",
+        "t": 2196.199999999255,
+        "remaining": 8.1
+      }
+    ],
+    "click": 2883.699999999255,
+    "firstTap": 224.40000000223517,
+    "long": [
+      86,
+      69,
+      78
+    ]
+  },
+  {
+    "mode": "on",
+    "ready": 77,
+    "warm": [
+      {
+        "phase": "scheduled",
+        "t": 2152.099999997765
+      },
+      {
+        "phase": "run",
+        "t": 2313.699999999255,
+        "remaining": 8.2
+      },
+      {
+        "phase": "scheduled",
+        "t": 3069.7999999970198
+      },
+      {
+        "phase": "run",
+        "t": 3345.89999999851,
+        "remaining": 12.9
+      },
+      {
+        "phase": "scheduled",
+        "t": 3416.39999999851
+      },
+      {
+        "phase": "run",
+        "t": 3428.39999999851,
+        "remaining": 14.1
+      }
+    ],
+    "click": 3039.699999999255,
+    "firstTap": 506.30000000074506,
+    "long": [
+      58,
+      85,
+      73,
+      82
+    ]
+  },
+  {
+    "mode": "on",
+    "ready": 208,
+    "warm": [
+      {
+        "phase": "scheduled",
+        "t": 2139.199999999255
+      },
+      {
+        "phase": "run",
+        "t": 2257.5,
+        "remaining": 6.8
+      },
+      {
+        "phase": "scheduled",
+        "t": 2257.599999997765
+      },
+      {
+        "phase": "run",
+        "t": 2267.699999999255,
+        "remaining": 13.3
+      },
+      {
+        "phase": "scheduled",
+        "t": 2943.199999999255
+      },
+      {
+        "phase": "run",
+        "t": 2980.7999999970198,
+        "remaining": 2.6
+      },
+      {
+        "phase": "scheduled",
+        "t": 2980.89999999851
+      },
+      {
+        "phase": "run",
+        "t": 2987.199999999255,
+        "remaining": 13
+      },
+      {
+        "phase": "scheduled",
+        "t": 3270
+      },
+      {
+        "phase": "run",
+        "t": 3276.5,
+        "remaining": 8
+      }
+    ],
+    "click": 3042.5,
+    "firstTap": 99.10000000149012,
+    "long": [
+      67,
+      84
+    ]
+  },
+  {
+    "mode": "off",
+    "ready": 19,
+    "warm": [
+      {
+        "phase": "scheduled",
+        "t": 2103.300000000745
+      },
+      {
+        "phase": "suppressed",
+        "t": 2253.800000000745,
+        "remaining": 9.7
+      }
+    ],
+    "click": 2940.2000000029802,
+    "firstTap": 63.5,
+    "long": [
+      64,
+      62
+    ]
+  }
+]

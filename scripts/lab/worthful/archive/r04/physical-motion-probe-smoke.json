@@ -1,0 +1,187 @@
+{
+  "elapsed": 2075.4,
+  "viewport": [
+    390,
+    844
+  ],
+  "cadenceProxy": 16.7,
+  "sampleCount": 2,
+  "samples": [
+    {
+      "kind": "sidebar",
+      "t": 5227.8,
+      "frameMax": 117.2,
+      "estimatedMissedSlots": 12,
+      "estimatedSlots": 30,
+      "eventMs": 272,
+      "longTasks": []
+    },
+    {
+      "kind": "dock",
+      "t": 6295.1,
+      "frameMax": 66.9,
+      "estimatedMissedSlots": 5,
+      "estimatedSlots": 30,
+      "eventMs": 48,
+      "longTasks": [
+        {
+          "t": 6314.7,
+          "d": 60
+        },
+        {
+          "t": 6393.2,
+          "d": 66
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "t": 5212.9,
+      "name": "pointerdown",
+      "id": 5419,
+      "d": 272,
+      "input": 10.2,
+      "processing": 0.8,
+      "presentation": 261
+    },
+    {
+      "t": 5212.9,
+      "name": "pointerup",
+      "id": 5419,
+      "d": 272,
+      "input": 11.5,
+      "processing": 0.2,
+      "presentation": 260.3
+    },
+    {
+      "t": 5212.9,
+      "name": "click",
+      "id": 5419,
+      "d": 272,
+      "input": 14.4,
+      "processing": 101.2,
+      "presentation": 156.4
+    },
+    {
+      "t": 5913.5,
+      "name": "keydown",
+      "id": 5426,
+      "d": 40,
+      "input": 0.3,
+      "processing": 11.6,
+      "presentation": 28.1
+    },
+    {
+      "t": 5926.3,
+      "name": "keyup",
+      "id": 5426,
+      "d": 32,
+      "input": 1.6,
+      "processing": 0.1,
+      "presentation": 30.3
+    },
+    {
+      "t": 6278.2,
+      "name": "pointerdown",
+      "id": 5433,
+      "d": 48,
+      "input": 13.5,
+      "processing": 0.5,
+      "presentation": 34
+    },
+    {
+      "t": 6278.2,
+      "name": "pointerup",
+      "id": 5433,
+      "d": 48,
+      "input": 14.1,
+      "processing": 0.2,
+      "presentation": 33.7
+    },
+    {
+      "t": 6278.2,
+      "name": "click",
+      "id": 5433,
+      "d": 48,
+      "input": 16.7,
+      "processing": 5.2,
+      "presentation": 26.1
+    }
+  ],
+  "long": [
+    {
+      "t": 4968.9,
+      "d": 80
+    },
+    {
+      "t": 5226.5,
+      "d": 105
+    },
+    {
+      "t": 6314.7,
+      "d": 60
+    },
+    {
+      "t": 6393.2,
+      "d": 66
+    }
+  ],
+  "loaf": [
+    {
+      "t": 4625.7,
+      "d": 88.4,
+      "blocking": 36.6,
+      "forced": 0
+    },
+    {
+      "t": 4727.5,
+      "d": 54.3,
+      "blocking": 0,
+      "forced": 12
+    },
+    {
+      "t": 4783.3,
+      "d": 65.9,
+      "blocking": 0,
+      "forced": 6.8
+    },
+    {
+      "t": 4905.1,
+      "d": 54.1,
+      "blocking": 0,
+      "forced": 17.5
+    },
+    {
+      "t": 4968.4,
+      "d": 117.9,
+      "blocking": 65.3,
+      "forced": 0
+    },
+    {
+      "t": 5221.2,
+      "d": 116.9,
+      "blocking": 60.5,
+      "forced": 39
+    },
+    {
+      "t": 5356.2,
+      "d": 119.5,
+      "blocking": 0,
+      "forced": 0
+    },
+    {
+      "t": 6309,
+      "d": 74.9,
+      "blocking": 16.4,
+      "forced": 18.7
+    },
+    {
+      "t": 6390.7,
+      "d": 73.2,
+      "blocking": 20.7,
+      "forced": 20.4
+    }
+  ],
+  "limitations": "Event Timing is quantized; rAF gaps do not prove presented frames. Use DevTools Frames and Perfetto for physical acceptance."
+}
