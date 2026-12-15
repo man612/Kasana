@@ -118,14 +118,19 @@ jobs:
           test "$(du -sm . | cut -f1)" -le 50
           find . -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/worthful-files.sha256"
           cp "$RUNNER_TEMP/worthful-files.sha256" checksums.sha256
+          # Upload a visible, explicit archive, not the hidden .dist directory.
+          sha256sum -c checksums.sha256
+          tar -czf "$RUNNER_TEMP/worthful-synthetic.tar.gz" .
+          test -s "$RUNNER_TEMP/worthful-synthetic.tar.gz"
+          sha256sum "$RUNNER_TEMP/worthful-synthetic.tar.gz"
       - name: Transfer verified public synthetic build to Windows lab
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: worthful-synthetic-${{ github.sha }}
-          path: scripts/lab/worthful/.dist/
+          path: ${{ runner.temp }}/worthful-synthetic.tar.gz
           retention-days: 1
           if-no-files-found: error
-          compression-level: 6
+          compression-level: 0
       - name: Record limitations
         if: always()
         run: echo 'Synthetic headless production diagnostic only; physical 120Hz, release and deployment not authorized.' >> "$GITHUB_STEP_SUMMARY"
