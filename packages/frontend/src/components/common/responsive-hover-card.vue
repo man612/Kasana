@@ -2,13 +2,14 @@
 import * as HoverCard from '@/components/lib/ui/hover-card';
 import * as Popover from '@/components/lib/ui/popover';
 import { cn } from '@/lib/utils';
-import { createReusableTemplate, useMediaQuery } from '@vueuse/core';
+import { createReusableTemplate } from '@vueuse/core';
+import { usePrimaryTouch } from '@/composable/use-primary-touch';
 
 defineOptions({ inheritAttrs: false });
 
 const [UseTemplate, SlotContent] = createReusableTemplate();
 // Detect touch-primary devices (coarse pointer = finger/stylus)
-const isTouch = useMediaQuery('(pointer: coarse)');
+const isTouch = usePrimaryTouch();
 
 withDefaults(
   defineProps<{

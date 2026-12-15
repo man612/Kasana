@@ -77,7 +77,7 @@
 import ResponsiveTooltip from '@/components/common/responsive-tooltip.vue';
 import { useFittingChips } from '@/composable/use-fitting-chips';
 import { TagModel } from '@bt/shared/types';
-import { useMediaQuery } from '@vueuse/core';
+import { usePrimaryTouch } from '@/composable/use-primary-touch';
 import { computed } from 'vue';
 
 export type TagsIndicatorVariant = 'chips' | 'rails';
@@ -85,7 +85,7 @@ export type TagsIndicatorVariant = 'chips' | 'rails';
 const MAX_VISIBLE_RAILS = 4;
 
 // On touch the tooltip opens on tap, which would also open the transaction behind it.
-const isTouch = useMediaQuery('(pointer: coarse)');
+const isTouch = usePrimaryTouch();
 
 const props = withDefaults(
   defineProps<{

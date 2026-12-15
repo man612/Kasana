@@ -164,11 +164,11 @@
             >
               <UsersIcon class="text-muted-foreground size-3.5 shrink-0 cursor-help" :aria-label="addedByTooltip" />
             </ResponsiveTooltip>
-            <PlannedIndicator v-if="!(hidePlannedMarker && transaction.isPlanned)" :transaction="transaction" />
-            <SplitIndicator :transaction="transaction" />
-            <PaymentIndicator :transaction="transaction" />
-            <RefundIndicator v-if="!hideRefundMarker" :transaction="transaction" />
-            <AttachmentIndicator :transaction="transaction" />
+            <PlannedIndicator v-if="!(hidePlannedMarker && transaction.isPlanned) && (transaction.isPlanned || transaction.isPending || transaction.plannedMerge?.mergedAt)" :transaction="transaction" />
+            <SplitIndicator v-if="transaction.splits?.length" :transaction="transaction" />
+            <PaymentIndicator v-if="(transaction.paymentParts?.length ?? 0) > 1" :transaction="transaction" />
+            <RefundIndicator v-if="!hideRefundMarker && transaction.refundLinked" :transaction="transaction" />
+            <AttachmentIndicator v-if="transaction.hasAttachments" :transaction="transaction" />
             <ResponsiveTooltip
               v-if="externalLinkHref && !compact"
               :content="$t('common.transactions.record.externalLinkTooltip')"

@@ -42,7 +42,8 @@
 import Button from '@/components/lib/ui/button/Button.vue';
 import { useFormatCurrency } from '@/composable';
 import { cn } from '@/lib/utils';
-import { useMediaQuery, useResizeObserver } from '@vueuse/core';
+import { useResizeObserver } from '@vueuse/core';
+import { usePrimaryTouch } from '@/composable/use-primary-touch';
 import * as d3 from 'd3';
 import { ListIcon } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
@@ -68,7 +69,7 @@ const MIN_LABEL_ANGLE = 0.4;
 const MIN_LABEL_RING_WIDTH = 28;
 
 const { formatCompactLargeBaseCurrency } = useFormatCurrency();
-const isTouch = useMediaQuery('(pointer: coarse)');
+const isTouch = usePrimaryTouch();
 
 const chartContainerRef = ref<HTMLDivElement | null>(null);
 const svgRef = ref<SVGSVGElement | null>(null);

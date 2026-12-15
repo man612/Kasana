@@ -48,7 +48,7 @@ import { useAccountName } from '@/composable/use-account-name';
 import { formatUIAmount } from '@/js/helpers';
 import { TRANSACTION_TYPES, type TransactionModel } from '@bt/shared/types';
 import { LayersIcon } from '@lucide/vue';
-import { useMediaQuery } from '@vueuse/core';
+import { usePrimaryTouch } from '@/composable/use-primary-touch';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -58,7 +58,7 @@ const props = defineProps<{
 
 const { t } = useI18n();
 const getAccountName = useAccountName();
-const isTouch = useMediaQuery('(pointer: coarse)');
+const isTouch = usePrimaryTouch();
 
 const parts = computed(() => props.transaction.paymentParts ?? []);
 const mainCurrencyCode = computed(() => getPaymentMainCurrencyCode({ transaction: props.transaction }));

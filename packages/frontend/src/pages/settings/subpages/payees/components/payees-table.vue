@@ -192,7 +192,7 @@
                           null
                         "
                       />
-                      <TagsIndicator :tags="payeeTags({ ids: list[virtualRow.index]!.defaultTagIds })" />
+                      <TagsIndicator v-if="list[virtualRow.index]!.defaultTagIds.length" :tags="payeeTags({ ids: list[virtualRow.index]!.defaultTagIds })" />
                     </div>
                   </div>
                 </div>
@@ -222,7 +222,7 @@
                     "
                   />
                   <span class="flex min-w-0 items-center">
-                    <TagsIndicator :tags="payeeTags({ ids: list[virtualRow.index]!.defaultTagIds })" />
+                    <TagsIndicator v-if="list[virtualRow.index]!.defaultTagIds.length" :tags="payeeTags({ ids: list[virtualRow.index]!.defaultTagIds })" />
                     <span
                       v-if="list[virtualRow.index]!.defaultTagIds.length === 0"
                       class="text-muted-foreground text-sm"

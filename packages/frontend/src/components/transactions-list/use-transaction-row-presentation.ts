@@ -26,7 +26,7 @@ import {
   BriefcaseIcon,
   RocketIcon,
 } from '@lucide/vue';
-import { useMediaQuery } from '@vueuse/core';
+import { usePrimaryTouch } from '@/composable/use-primary-touch';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -82,7 +82,7 @@ export type TransactionRowEvents = {
 type RowEmit = { (event: "record-click", ...args: TransactionRowEvents["record-click"]): void; (event: "selection-change", ...args: TransactionRowEvents["selection-change"]): void };
 export function useTransactionRowPresentation(props: Readonly<TransactionRowProps> & {index:number}, emit:RowEmit, stableNature=false){
 const {t}=useI18n();
-const isTouch=stableNature ? computed(()=>false) : useMediaQuery("(pointer: coarse)");
+const isTouch=stableNature ? computed(()=>false) : usePrimaryTouch();
 const { categoriesMap } = storeToRefs(useCategoriesStore());
 const accountsStore = useAccountsStore();
 const { accountsRecord } = storeToRefs(accountsStore);
