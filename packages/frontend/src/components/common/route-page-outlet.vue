@@ -90,12 +90,19 @@ const retry = async () => {
 };
 
 const deactivateLeavingPage = (element: Element) => {
-  if (element instanceof HTMLElement) element.inert = true;
+  if (!(element instanceof HTMLElement)) return;
+  element.inert = true;
+  // Snapshot the outgoing editorial grid once rather than making the
+  // browser re-evaluate an ancestor :has() selector on every row mutation.
+  element.toggleAttribute('data-nx-editorial-leave', !!element.querySelector('.nx-dashboard-grid[data-editorial="true"]'));
 };
+
+const clearEditorialLeave = (element: Element) => element.removeAttribute('data-nx-editorial-leave');
 
 const activateEnteringPage = (element: Element) => {
   if (!(element instanceof HTMLElement)) return;
   element.inert = false;
+  clearEditorialLeave(element);
   if (direction.value !== 'kasana-page') element.focus({ preventScroll: true });
 };
 </script>
@@ -111,7 +118,7 @@ const activateEnteringPage = (element: Element) => {
   </section>
   <div v-if="!renderFailed" class="relative overflow-x-clip">
     <RouterView v-slot="{ Component }">
-      <Transition :name="direction" @before-leave="deactivateLeavingPage" @enter="activateEnteringPage">
+      <Transition :name="direction" @before-leave="deactivateLeavingPage" @after-leave="clearEditorialLeave" @leave-cancelled="clearEditorialLeave" @enter="activateEnteringPage">
         <KeepAlive :include="cacheInclude" :max="1">
           <component v-if="Component" :is="currentFrame" :key="routeKey" :page="Component" :focus-page="route.meta.focusPage === true" />
         </KeepAlive>

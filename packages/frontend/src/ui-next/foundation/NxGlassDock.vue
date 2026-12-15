@@ -7,6 +7,7 @@ import {ROUTES_NAMES} from '@/routes/constants';
 import {useSidebarNavRoutes} from '@/components/sidebar/use-nav-routes';
 import {isCreateTransactionDialogOpen} from '@/composable/global-state/create-transaction-dialog';
 import {useCssVarFromElementSize} from '@/composable/use-css-var-from-element-size';
+import {hasOverlayLayer} from '@/components/common/overlay-layer-stack';
 import NxDockIcon from './NxDockIcon.vue';
 const route=useRoute(),router=useRouter();
 const {isAccountsRoute,isTransactionsRoute}=useSidebarNavRoutes();
@@ -49,7 +50,7 @@ onScopeDispose(()=>{request++;disposed=true;});
 const {elementRef:navbarRef}=useCssVarFromElementSize({cssVars:[{cssVarName:'--bottom-navbar-height',sizeSource:'borderBoxSize'}]});
 </script>
 <template>
- <div ref="navbarRef" class="nx-dock" data-ui-next-dock>
+ <div ref="navbarRef" class="nx-dock" data-ui-next-dock :data-nx-overlay-covered="hasOverlayLayer || undefined">
   <kProvider theme="ios" dark>
    <nav class="nx-glass-capsule" :aria-label="$t('navigation.dashboard')" @touchstart.passive="start" @touchend="end" @touchcancel="touch=null">
     <RouterLink v-for="(item,index) in items" :key="item.name" :to="{name:item.name}" custom v-slot="{href,navigate:go}">

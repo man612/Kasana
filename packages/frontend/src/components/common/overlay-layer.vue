@@ -1,11 +1,6 @@
-<script lang="ts">
-import { shallowRef } from 'vue';
-
-const layers = shallowRef<symbol[]>([]);
-</script>
-
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch, watchEffect } from 'vue';
+import { overlayLayerIds, registerOverlayLayer, unregisterOverlayLayer } from './overlay-layer-stack';
 
 const props = defineProps<{
   open: boolean;
@@ -15,16 +10,14 @@ const props = defineProps<{
 
 const layer = ref<HTMLElement>();
 const id = Symbol();
-const order = computed(() => layers.value.indexOf(id));
+const order = computed(() => overlayLayerIds.value.indexOf(id));
 
-const unregister = () => {
-  if (layers.value.includes(id)) layers.value = layers.value.filter((entry) => entry !== id);
-};
+const unregister = () => unregisterOverlayLayer(id);
 
 watch(
   () => props.open,
   (open) => {
-    if (open) layers.value = [...layers.value.filter((entry) => entry !== id), id];
+    if (open) registerOverlayLayer(id);
   },
   { immediate: true, flush: 'sync' },
 );
@@ -67,7 +60,7 @@ onScopeDispose(unregister);
     }"
     :data-lajur-overlay-layer="open ? 'open' : 'closed'"
     :data-lajur-nested-overlay="order > 0 ? '' : undefined"
-    :data-nx-covered="order < layers.length - 1 ? '' : undefined"
+    :data-nx-covered="order < overlayLayerIds.length - 1 ? '' : undefined"
     @pointerdown.capture="blockLeavingInput"
     @pointerup.capture="blockLeavingInput"
     @click.capture="blockLeavingInput"

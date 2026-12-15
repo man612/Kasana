@@ -154,6 +154,6 @@
  .lajur-scrim-blur{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  .lajur-scrim-dialog{background-color:rgb(0 0 0 / .34)!important}
  [data-lajur-nested-overlay] .lajur-scrim-dialog{background-color:rgb(0 0 0 / .25)!important}
- html:has([data-lajur-overlay-layer]) :is(.nx-glass-capsule,.nx-glass-add){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ [data-nx-overlay-covered] :is(.nx-glass-capsule,.nx-glass-add){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  [data-nx-covered] .lajur-floating-surface{background:var(--nx-soft-glass-face)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }

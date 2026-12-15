@@ -578,6 +578,6 @@ body, .k-ios, .ios { font-family: var(--font-sans); }
  .kasana-page-leave-active .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(3){animation-delay:25ms}
  .kasana-page-leave-active .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(2){animation-delay:50ms}
  .kasana-page-leave-active .nx-dashboard-grid[data-editorial=true]>[data-widget-id]:nth-child(1){animation-delay:75ms}
- .kasana-page-leave-active:has(.nx-dashboard-grid[data-editorial=true]){position:absolute;inset:0;pointer-events:none;transition:opacity 210ms ease-in}
- .kasana-page-leave-to:has(.nx-dashboard-grid[data-editorial=true]){opacity:0}
+ .kasana-page-leave-active[data-nx-editorial-leave]{position:absolute;inset:0;pointer-events:none;transition:opacity 210ms ease-in}
+ .kasana-page-leave-to[data-nx-editorial-leave]{opacity:0}
 }
