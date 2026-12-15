@@ -10,15 +10,16 @@
     <CardContent class="mt-6 flex flex-col gap-6">
       <RouterTabs :items="tabs" />
       <router-view v-slot="{ Component, route }">
-        <Transition name="kasana-section" mode="out-in">
+        <ImmediateSectionTransition>
           <component :is="Component" :key="route.path" />
-        </Transition>
+        </ImmediateSectionTransition>
       </router-view>
     </CardContent>
   </Card>
 </template>
 
 <script setup lang="ts">
+import ImmediateSectionTransition from '@/components/common/immediate-section-transition.vue';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
 import { RouterTabs, type RouterTabItem } from '@/components/lib/ui/router-tabs';
 import { ROUTES_NAMES } from '@/routes';

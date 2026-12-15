@@ -208,7 +208,6 @@ const restoreFocus = (event: Event) => {
       class="relative grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden"
     >
       <Transition
-        mode="out-in"
         :name="showEditor ? 'lajur-detail-edit' : 'lajur-detail-read'"
         @before-leave="setLeaving"
         @before-enter="setEntering"

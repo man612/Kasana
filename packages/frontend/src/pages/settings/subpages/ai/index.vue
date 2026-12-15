@@ -18,15 +18,16 @@
       </RouterTabs>
 
       <router-view v-slot="{ Component, route }">
-        <Transition name="kasana-section" mode="out-in">
+        <ImmediateSectionTransition>
           <component :is="Component" :key="route.name ?? route.path" />
-        </Transition>
+        </ImmediateSectionTransition>
       </router-view>
     </CardContent>
   </Card>
 </template>
 
 <script setup lang="ts">
+import ImmediateSectionTransition from '@/components/common/immediate-section-transition.vue';
 import { Card, CardContent, CardHeader } from '@/components/lib/ui/card';
 import { RouterTabs, type RouterTabItem } from '@/components/lib/ui/router-tabs';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';

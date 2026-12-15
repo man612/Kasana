@@ -15,14 +15,15 @@
     </BackLink>
 
     <router-view v-slot="{ Component, route }">
-        <Transition name="kasana-section" mode="out-in">
+        <ImmediateSectionTransition>
           <component :is="Component" :key="route.matched[2]?.path ?? route.path" />
-        </Transition>
+        </ImmediateSectionTransition>
       </router-view>
   </div>
 </template>
 
 <script setup lang="ts">
+import ImmediateSectionTransition from '@/components/common/immediate-section-transition.vue';
 import BackLink from '@/components/common/back-link.vue';
 import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-breakpoints';
 import { cn } from '@/lib/utils';

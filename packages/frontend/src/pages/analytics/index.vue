@@ -119,15 +119,16 @@
       </div>
 
       <router-view v-slot="{ Component, route }">
-        <Transition name="kasana-section" mode="out-in">
+        <ImmediateSectionTransition>
           <component :is="Component" :key="route.matched[2]?.path ?? route.path" />
-        </Transition>
+        </ImmediateSectionTransition>
       </router-view>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import ImmediateSectionTransition from '@/components/common/immediate-section-transition.vue';
 import DocsLink from '@/components/common/docs-link.vue';
 import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
