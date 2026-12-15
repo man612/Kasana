@@ -2,6 +2,8 @@ package id.lajur.lab
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.provider.Settings
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
@@ -59,6 +61,71 @@ class LabRenderTest {
         for (tab in listOf(Tab.Accounts, Tab.Journal, Tab.Analysis)) {
             ui.onNodeWithTag(tab.name).performClick().assertIsSelected()
             capture(tab.name + "-light-390")
+        }
+    }
+
+    private fun bounds(tag: String): Rect = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+    private fun tap(tag: String) = ui.onNodeWithTag(tag).performTouchInput { click() }
+    private fun animationScale(value: Float) {
+        ui.runOnIdle {
+            assertTrue(Settings.Global.putFloat(ui.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, value))
+        }
+        ui.waitForIdle()
+    }
+
+    private fun assertDisjointDockTouchTargets() {
+        val tabs = Tab.entries.map { bounds(it.name) }
+        tabs.forEach { assertTrue(it.width >= 47f) }
+        tabs.zipWithNext().forEach { (left, right) -> assertTrue(left.right <= right.left + .01f) }
+        assertTrue(tabs.last().right < bounds("add").left)
+    }
+
+    @Test fun actualDockRetargetsBeforeFirstTravelSettles() {
+        animationScale(1f)
+        start()
+        val home = bounds("dock-indicator").left
+        ui.mainClock.autoAdvance = false
+        try {
+            tap("Analysis")
+            ui.mainClock.advanceTimeBy(48)
+            ui.onNodeWithTag("Analysis").assertIsSelected()
+            val moving = bounds("dock-indicator").left
+            assertTrue("The glyphs are in transit, not at either terminal position", moving in (home + 1f)..(home + 142f))
+            assertDisjointDockTouchTargets()
+            capture("dock-travel-48ms")
+            tap("Dashboard")
+            ui.mainClock.advanceTimeBy(32)
+            ui.onNodeWithTag("Dashboard").assertIsSelected()
+            ui.onNodeWithTag("balance").assertIsDisplayed()
+            assertDisjointDockTouchTargets()
+            capture("dock-retarget-32ms")
+            ui.mainClock.advanceTimeBy(1000)
+            assertEquals(home, bounds("dock-indicator").left, 1f)
+            tap("add")
+            ui.mainClock.advanceTimeBy(64)
+            ui.onNodeWithTag("amount").assertExists()
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun actualDockSnapsWhenAndroidAnimatorScaleIsZero() {
+        animationScale(0f)
+        start()
+        ui.mainClock.autoAdvance = false
+        try {
+            tap("Analysis")
+            ui.mainClock.advanceTimeByFrame()
+            ui.onNodeWithTag("Analysis").assertIsSelected()
+            assertEquals(bounds("Analysis").left, bounds("dock-indicator").left, 1f)
+            val finalPosition = bounds("dock-indicator").left
+            ui.mainClock.advanceTimeBy(64)
+            assertEquals(finalPosition, bounds("dock-indicator").left, .01f)
+            assertDisjointDockTouchTargets()
+            capture("dock-reduced-motion")
+        } finally {
+            ui.mainClock.autoAdvance = true
+            animationScale(1f)
         }
     }
 

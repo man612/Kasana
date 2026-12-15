@@ -4,6 +4,11 @@ This branch is an isolated Kotlin/Jetpack Compose lab. The web app remains the
 fallback; this work does not change main, PR #163, Greenfield, backend, deployments
 or live data. Any lab APK is synthetic-only and is not a release.
 
+Start with the [consolidated owner directions and gates](EXECUTION-MANDATE.md).
+Android is the design exploration platform; KMP/CMP targets Android and iOS.
+The legacy Vue app is a functional oracle, comparator and temporary fallback,
+not an implementation target for the shared design contract.
+
 ## Recovery receipt (G-N0)
 
 Verified 15 December 2026 WIB with the public GitHub ref and a clean checkout
@@ -38,5 +43,6 @@ is the only intended writing branch. No copied historical patch was reapplied.
 - Sol Medium: recovery/setup/build logistics. Astra 6.3 High: Kotlin/Compose
   implementation and technical decisions. One isolated checkout; disjoint
   source scopes; lead integration. Model assignment is not acceptance.
+- [First verified Android APK and preview receipt](ANDROID-HOSTED-RECEIPT.md).
 - [Feature parity and integration gates](FEATURE-PARITY.md) track what the lab
   must not imply. Main remains protected; no public tag, release, or deploy.

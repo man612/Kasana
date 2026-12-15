@@ -21,3 +21,46 @@ Use the [native handoff](../native-handoff/START-HERE.md) and [D039 / D040 refer
 3. **Evidence:** LabRenderTest targets the real activity and separate dialog window. View.draw software captures of the latter show **that window only**, not an OS-composited backdrop or GPU shader. XCUITest attachments target the running simulator app. Compare the same trial values, selected state, invalid-state feedback and source revision before comparing pixels. Android captures and XCTest source are not evidence that either actually ran; use the exact job and attachment manifests.
 
 The portable trial reuses the amount component in the Android transaction editor. It is not the Android dashboard on iOS. Keep the working web experience until parity, engineering review and owner cutover approval.
+
+## Native motion lab: interruptible tab indicator
+
+**Status: EXPERIMENT**, Android only. Not promoted to design-system default
+or owner-accepted. No iOS geometry, desktop target, web rewrite or cutover here.
+
+- Source: Android `Dock.kt`. The foreground rail is one rounded fill and four
+  logically ordered tab targets in a selectable group, plus a detached 60dp Add.
+  Outer rail max 490dp including padding; edges 10dp horizontal/8dp vertical,
+  gap to Add 8dp, internal rail inset 4dp. Inner content below 273dp uses the
+  compact 64dp rail; otherwise 52dp. A font scale >1.2 uses compact rail with
+  accessible names instead of variable-width labels. The selected tab is the
+  actual destination immediately. Color remains neutral; glyphs use 1.15 strokes
+  on 24 units. Existing D039 surfaces and overlay behavior are unchanged.
+- One clamped visual coordinate runs from 0 (Dashboard) to 3 (Analysis). For
+  width W the baseline cell C is min(48dp, W/4), extra track width is W−4C,
+  and cell i receives extra × max(0, 1−|i−position|). This keeps all targets
+  contiguous and at least 48dp when W≥192dp. The indicator is C+extra wide at
+  x=C×position, never two pills. Labels render only near the target at phase
+  ≥0.92 and width ≥76dp; the accessible label never disappears. The glyph
+  phase follows the same coordinate. The edge crossing of glyph ink in flight
+  still needs visual/contrast review.
+- Compose spring: damping ratio **0.90** (unitless; near critical), stiffness
+  **360** in the engine's spring parameter units, settle visibility threshold
+  **0.01 tab units**. No fixed milliseconds or CSS easing curve. Layout widths
+  and indicator are derived from the same position; tapping while in flight
+  updates the destination immediately and spring retargets from its current
+  state. Tap uses native selectable behavior (no swipe custom gesture), traversal
+  follows tab order, and Add opens the real editor directly. Existing Back,
+  pane focus, scroll restoration, empty/load retry and financial state ownership
+  are not replaced. Evaluate native keyboard/assistive focus independently.
+- Android system animator duration scale zero snaps directly to target and does
+  not instantiate this spring. The content observer is unregistered when the
+  dock leaves composition. Nonzero scale keeps the spring with Compose duration
+  scaling. This is a dock-specific policy, not cross-app reduced-motion proof.
+- `DockGeometryTest` covers clamping and non-overlap over a width×phase matrix.
+  `LabRenderTest` dispatches actual touch targets on the paused Compose clock,
+  tests immediate destination, reversal, target bounds, detached Add, and
+  verifies snapping with Android setting 0. It saves indexed host screenshots
+  `dock-travel-48ms.png`, `dock-retarget-32ms.png`, and
+  `dock-reduced-motion.png`. Times are advances on the Compose test clock,
+  not stopwatch latency. Extract them from the exact Android run only. Static
+  captures are neither an animation recording nor physical performance evidence.
