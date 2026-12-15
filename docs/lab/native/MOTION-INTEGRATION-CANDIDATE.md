@@ -19,7 +19,7 @@ lens, software/older API and reduced motion fallback; no bitmap readback or
 dependency upgrade. Need physical optical and perf validation. Modal uses the
 existing single dim/blur, not a nested full-screen lens.
 D039/D040 neutral palette, 16dp/12dp grid, 61dp detached Add, single adaptive
-pill, continuous labels, exact nominal roll, bounded content reveal and
+pill, finger-driven horizontal scrubbing with release-only selection, pressed rim lighting, continuous labels, exact nominal roll, bounded content reveal and
 direct editable amount retained. This is a candidate, not design acceptance.
 
 ## Source-backed synthetic scope

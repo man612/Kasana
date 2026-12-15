@@ -26,4 +26,20 @@ class MotionSequenceTest {
             assertEquals(Motion.reveal(p, Motion.MaximumStagger), Motion.reveal(p, 572), 0f)
         }
     }
+    @Test fun scrubbingIsContinuousAndClampedAcrossWidths() {
+        for (width in listOf(190f, 238f, 290f, 360f)) {
+            assertEquals(0f, dockScrubProgress(width, -100f), 0f)
+            assertEquals(3f, dockScrubProgress(width, width + 100f), 0f)
+            var previous = 0f
+            for (step in 0..1000) {
+                val progress = dockScrubProgress(width, width * step / 1000f)
+                assertTrue(progress in 0f..3f && progress + .00001f >= previous)
+                previous = progress
+            }
+            for (index in 0..3) {
+                val g = DockGeometry(width, index.toFloat())
+                assertEquals(index.toFloat(), dockScrubProgress(width, g.highlightLeft + g.highlightWidth / 2f), .001f)
+            }
+        }
+    }
 }

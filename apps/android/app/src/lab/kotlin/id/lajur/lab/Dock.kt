@@ -9,6 +9,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,8 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.*
@@ -39,6 +44,15 @@ private const val DockDamping = Motion.TravelDamping
 private const val DockStiffness = Motion.TravelStiffness
 private const val SmallCell = 48f
 private const val Tabs = 4
+
+// Continuous inverse of the capsule center path, measured in logical dp.
+// The gesture can stop at any point; the domain tab only changes on release.
+internal fun dockScrubProgress(width: Float, x: Float): Float {
+    if (width <= 0f) return 0f
+    val cell = minOf(width / Tabs, SmallCell)
+    val extra = (width - cell * Tabs).coerceAtLeast(0f)
+    return ((x - (cell + extra) * .5f) / cell).coerceIn(0f, Tabs - 1f)
+}
 
 internal class DockGeometry(width: Float, progress: Float) {
     private val position = progress.coerceIn(0f, Tabs - 1f)
@@ -78,12 +92,23 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     val source = LocalGlassSource.current.takeUnless { opaque }
     val face = s.card.copy(alpha = if (opaque) 1f else if (source != null) .86f else .92f)
     val large = LocalDensity.current.fontScale > 1.2f
-    val target = active.ordinal.toFloat()
     val reduce = LocalReducedMotion.current
-    val position = if (reduce) rememberUpdatedState(target) else animateFloatAsState(
-        target, spring(dampingRatio = DockDamping, stiffness = DockStiffness, visibilityThreshold = .01f),
+    val density = LocalDensity.current.density
+    val layoutDirection = LocalLayoutDirection.current
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    val target = dragged ?: active.ordinal.toFloat()
+    val position = if (reduce) rememberUpdatedState(target) else animateFloatAsState(target,
+        if (dragged != null) androidx.compose.animation.core.snap()
+        else spring(dampingRatio = DockDamping, stiffness = DockStiffness, visibilityThreshold = .01f),
         label = "Dock rail"
     )
+    val presses = Tab.entries.map { remember { MutableInteractionSource() } }
+    val heldStates = presses.map { it.collectIsPressedAsState() }
+    val held = heldStates.any { it.value } || dragged != null
+    val pulse = animateFloatAsState(if (held && !reduce) 1f else 0f,
+        if (reduce) androidx.compose.animation.core.snap() else
+            spring(dampingRatio = .75f, stiffness = 630f), label = "Dock light")
+
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
@@ -92,20 +117,51 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             val trackWidth = maxWidth.value
             val slotHeight = if (compact) 56.dp else 52.dp
             Layout(
-                modifier = Modifier.fillMaxWidth().height(slotHeight).selectableGroup().testTag("dock-tabs"),
+                modifier = Modifier.fillMaxWidth().height(slotHeight).selectableGroup().testTag("dock-tabs")
+                    .pointerInput(density, layoutDirection) {
+                        fun update(x: Float) {
+                            val logical = if (layoutDirection == LayoutDirection.Rtl) size.width - x else x
+                            dragged = dockScrubProgress(size.width / density, logical / density)
+                        }
+                        detectHorizontalDragGestures(
+                            onDragStart = { update(it.x) },
+                            onDragCancel = { dragged = null },
+                            onDragEnd = {
+                                val pick = dragged?.roundToInt()?.coerceIn(0, Tabs - 1)
+                                if (pick != null) model.update { copy(tab = Tab.entries[pick], saved = false) }
+                                dragged = null
+                            }
+                        ) { change, _ ->
+                            update(change.position.x)
+                            change.consume()
+                        }
+                    },
                 content = {
                     Box(Modifier.testTag("dock-indicator").graphicsLayer {
                         // Stretch the island subtly during travel without changing hit geometry.
                         val transition = 1f - abs(position.value - position.value.roundToInt())
                         val moving = 1f - transition.coerceIn(0f, 1f)
-                        scaleY = 1f - .055f * moving
-                    }.background(s.text, CircleShape))
+                        scaleY = 1f - .055f * moving - .035f * pulse.value
+                        scaleX = 1f + .025f * pulse.value
+                    }.clip(CircleShape).background(s.text).drawWithContent {
+                        drawContent()
+                        val energy = pulse.value.coerceIn(0f, 1f)
+                        if (energy > .001f) {
+                            val edge = if (s.dark) Color.Black else Color.White
+                            val light = Brush.linearGradient(
+                                colors = listOf(edge.copy(alpha = .30f * energy), Color.Transparent, edge.copy(alpha = .12f * energy)),
+                                start = Offset.Zero, end = Offset(size.width, size.height)
+                            )
+                            drawRoundRect(brush = light, cornerRadius = CornerRadius(size.height / 2),
+                                style = Stroke(1.2.dp.toPx()))
+                        }
+                    })
                     Tab.entries.forEach { tab ->
                         val selected = active == tab
                         val index = tab.ordinal
                         val name = s.tab(tab)
-                        val press = remember { MutableInteractionSource() }
-                        val held by press.collectIsPressedAsState()
+                        val press = presses[index]
+                        val held by heldStates[index]
                         val scale = if (reduce) rememberUpdatedState(1f) else animateFloatAsState(
                             if (held) .88f else 1f, spring(dampingRatio = .86f, stiffness = 720f),
                             label = "Dock press"

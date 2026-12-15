@@ -3,6 +3,7 @@ package id.lajur.lab
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.provider.Settings
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -175,6 +176,32 @@ class LabRenderTest {
             ui.mainClock.advanceTimeBy(32)
             target.assertIsSelected()
             ui.onNodeWithText("Account portfolio").assertIsDisplayed()
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun dockScrubMovesBeforeReleaseWithoutPrematureNavigation() {
+        animationScale(1f)
+        start()
+        val rail = ui.onNodeWithTag("dock-tabs")
+        val home = bounds("dock-indicator").left
+        ui.mainClock.autoAdvance = false
+        try {
+            rail.performTouchInput {
+                down(Offset(width * .23f, height / 2f))
+                moveTo(Offset(width * .60f, height / 2f))
+            }
+            ui.mainClock.advanceTimeBy(80)
+            ui.onNodeWithTag("Dashboard").assertIsSelected()
+            assertTrue(bounds("dock-indicator").left > home + 5f)
+            rail.performTouchInput {
+                moveTo(Offset(width * .81f, height / 2f))
+                up()
+            }
+            ui.mainClock.advanceTimeBy(800)
+            ui.onNodeWithTag("Analysis").assertIsSelected()
+            assertDisjointDockTouchTargets()
         } finally {
             ui.mainClock.autoAdvance = true
         }
