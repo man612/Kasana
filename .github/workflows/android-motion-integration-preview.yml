@@ -100,7 +100,7 @@ jobs:
           python3 ../../scripts/lab/native/test-check-profile-apk.py -v
           time ./gradlew --no-daemon --build-cache --max-workers=2 --stacktrace \
             -PlabVersionCode="$GITHUB_RUN_NUMBER" -PlabProfileTrack=sample \
-            :app:assembleLabProfile :app:lintLabProfile
+            :app:assembleLabDebug :app:assembleLabProfile :app:lintLabProfile
       - name: Verify R8, sign and inspect Profile APK using a disposable sample key
         if: github.event_name == 'push'
         shell: bash
