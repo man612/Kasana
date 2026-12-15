@@ -1,0 +1,79 @@
+name: Worthful isolated production baseline
+on:
+  push:
+    branches: [lab/worthful-ui]
+    paths: ['.github/workflows/worthful-production-lab.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-production:
+    if: github.repository == 'man612/Kasana' && github.event.repository.visibility == 'public' && github.ref == 'refs/heads/lab/worthful-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+      TZ: Asia/Jakarta
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Verify exact source and install locked public dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --version
+          free -h
+          bash patches/runtime-dependencies/stage-ci.sh
+          npm ci --cache "$RUNNER_TEMP/lajur-npm-cache"
+          node scripts/check-provider-runtime.cjs
+      - name: Build isolated synthetic production bundle
+        working-directory: packages/frontend
+        shell: bash
+        env:
+          NODE_ENV: production
+          VITE_APP_COMMIT_HASH: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          node ../../node_modules/vite/bin/vite.js build --config vite.worthful-lab.config.mjs --mode native-lab-production
+          node -e 'const fs=require("fs");const p="../../scripts/lab/worthful/.dist/";if(JSON.parse(fs.readFileSync(p+"version.json")).version!==process.env.GITHUB_SHA||!fs.existsSync(p+"index.html"))process.exit(1);console.log("PRODUCTION_BUILD_PASS",process.env.GITHUB_SHA)'
+      - name: Run loopback-only browser verification
+        shell: bash
+        env:
+          NODE_ENV: production
+        run: |
+          set -euo pipefail
+          export LAB_CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$LAB_CHROME_PATH" ]; then
+            ./node_modules/.bin/playwright install chromium
+          fi
+          (
+            cd packages/frontend
+            exec node ../../node_modules/vite/bin/vite.js preview --config vite.worthful-lab.config.mjs --mode native-lab-production --port 18771 --strictPort
+          ) >"$RUNNER_TEMP/worthful-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true; tail -n 15 "$RUNNER_TEMP/worthful-preview.log"' EXIT
+          base=http://localhost:18771
+          for i in $(seq 1 30); do
+            if curl -fsS "$base/version.json" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$base/version.json"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/service-worker.js")" = 404
+          curl -fsS "$base/api/v1/user" | node -e 'let s="";process.stdin.on("data",x=>s+=x).on("end",()=>{if(JSON.parse(s).response.email!=="raka@preview.test")process.exit(1)})'
+          mkdir -p scripts/lab/worthful/.runs
+          cd scripts/lab/worthful/.runs
+          node ../qa/verify-native-touch-r04.mjs "$base" production
+          node ../qa/verify-journal-scroll-performance.mjs "$base"
+          node ../qa/verify-native-frame-budget-r04.mjs "$base"
+          node -e 'const r=require("./native-frame-budget-r04.json");if(r.error||r.errors.length||r.physical120Acceptance!=="NOT_VERIFIED")process.exit(1);console.log("PRODUCTION_DIAGNOSTIC_COMPLETE",JSON.stringify(r))'
+      - name: Record limitations
+        if: always()
+        run: echo 'Synthetic headless production diagnostic only; physical 120Hz, release and deployment not authorized.' >> "$GITHUB_STEP_SUMMARY"
