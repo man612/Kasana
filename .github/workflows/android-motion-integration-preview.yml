@@ -60,6 +60,16 @@ jobs:
             fi
             sleep "$((attempt * 20))"
           done
+      - name: Retain synthetic test diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lajur-host-diagnostics-${{ github.sha }}
+          path: |
+            apps/android/app/build/test-results/testLabDebugUnitTest/TEST-*.xml
+            apps/android/shared/build/test-results/testAndroidHostTest/TEST-*.xml
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Verify and retain only synthetic PNG previews and receipts
         run: python3 scripts/lab/native-preview/collect-preview.py "$RUNNER_TEMP/lajur-compose-preview"
       - name: Publish actual Compose preview (no APK)

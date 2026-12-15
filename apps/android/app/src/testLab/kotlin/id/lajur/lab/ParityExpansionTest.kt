@@ -126,4 +126,29 @@ class ParityExpansionTest {
         val income = ledger.simulate(draft.copy(kind = Kind.Income))
         assertEquals(1000L, income.entries.single { it.id == draft.key }.categoryAllocations().sumOf { it.second })
     }
+
+    @Test fun trashPreservesAtomicTransferAndRestoresExactAmounts() {
+        val draft = ledger.begin().copy(kind = Kind.Transfer, digits = "12500", to = ledger.accounts[1])
+        val active = ledger.simulate(draft)
+        val trash = active.trash(draft.key)
+        assertEquals(ledger.balances, trash.balances)
+        assertEquals(2, trash.deleted.single().entries.size)
+        val restored = trash.restore(trash.deleted.single())
+        assertEquals(active.balances, restored.balances)
+        assertEquals(active.entries.map { it.id }.toSet(), restored.entries.map { it.id }.toSet())
+        assertTrue(restored.deleted.isEmpty())
+    }
+
+    @Test fun localTimeAndExternalLinkPreserveDraftContract() {
+        val date = ledger.asOf.minusDays(1)
+        val time = java.time.LocalTime.of(9, 35)
+        val draft = ledger.begin().copy(date = date, time = time, digits = "123", url = "https://example.invalid/receipt")
+        val next = ledger.simulate(draft)
+        val row = next.entries.single { it.id == draft.key }
+        assertEquals(time, row.time)
+        assertEquals(time, next.edit(row).time)
+        assertEquals(draft.url, row.url)
+        assertFalse(ledger.accepts(draft.copy(url = "javascript:alert(1)")))
+        assertFalse(ledger.accepts(draft.copy(url = "https://")))
+    }
 }

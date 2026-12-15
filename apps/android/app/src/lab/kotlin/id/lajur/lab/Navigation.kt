@@ -35,7 +35,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Subscriptions(FeatureFamily.Plans, "Biaya berulang", "Recurring bills", Panel.Bills),
     Planned(FeatureFamily.Plans, "Terencana", "Planned records", Panel.Planned),
     Appearance(FeatureFamily.Personal, "Tampilan", "Appearance", Panel.Appearance),
-    Language(FeatureFamily.Personal, "Bahasa", "Language"),
+    Language(FeatureFamily.Personal, "Bahasa", "Language", Panel.Language),
     General(FeatureFamily.Personal, "Umum", "General"),
     Security(FeatureFamily.Personal, "Keamanan", "Security"),
     Billing(FeatureFamily.Personal, "Langganan Lajur", "Lajur subscription"),
@@ -257,6 +257,11 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
             Action(s("Terang", "Light"), Modifier.fillMaxWidth(), !s.dark) { model.update { copy(dark = false) } }
             Action(s("Gelap", "Dark"), Modifier.fillMaxWidth(), s.dark) { model.update { copy(dark = true) } }
             Action(s("Ikuti sistem", "System"), Modifier.fillMaxWidth(), session.dark == null) { model.update { copy(dark = null) } }
+        }
+        Panel.Language -> {
+            Action("Indonesia", Modifier.fillMaxWidth(), !s.english) { model.update { copy(english = false) } }
+            Action("English", Modifier.fillMaxWidth(), s.english) { model.update { copy(english = true) } }
+            Action(s("Ikuti sistem", "System"), Modifier.fillMaxWidth(), session.english == null) { model.update { copy(english = null) } }
         }
         Panel.Trash -> {
             if (ledger.deleted.isEmpty()) Label(s("Sampah kosong", "Trash is empty"), color = s.muted)

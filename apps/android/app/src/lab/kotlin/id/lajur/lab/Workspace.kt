@@ -161,9 +161,13 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                             model.update { copy(panel = Panel.Planned) }
                         }
                     }
-                    if (session.saved) {
-                        Label(s("Simulasi tersimpan sementara", "Simulation saved in memory"), 13, true, s.green,
-                            Modifier.padding(top = 8.dp).testTag("saved").semantics { liveRegion = LiveRegionMode.Polite })
+                    if (session.saved || session.canUndo) Row(Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (session.saved) Label(s("Tersimpan sementara", "Simulation saved in memory"),
+                            12, true, s.green,
+                            Modifier.weight(1f).testTag("saved").semantics { liveRegion = LiveRegionMode.Polite })
+                        else Spacer(Modifier.weight(1f))
+                        if (session.canUndo) BareAction(s("Urungkan", "Undo"), Modifier.testTag("undo")) { model.undo() }
                     }
                     Label(records.values.sumOf { it.size }.toString() + s(" catatan · semua bulan", " entries · all months"),
                         12, color = s.muted, modifier = Modifier.padding(top = 12.dp, bottom = 3.dp))

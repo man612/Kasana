@@ -75,6 +75,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Categories -> invoke("Kategori", "Categories")
     Panel.Currencies -> invoke("Mata uang", "Currencies")
     Panel.Appearance -> invoke("Tampilan", "Appearance")
+    Panel.Language -> invoke("Bahasa", "Language")
     Panel.Trash -> invoke("Sampah", "Trash")
     Panel.Feature -> invoke("Menu", "Menu")
 }
@@ -262,7 +263,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
                             Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
                             Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate,
-                            Panel.Categories, Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Trash ->
+                            Panel.Categories, Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Trash, Panel.Language ->
                                 ExtendedPanel(session, ledger, model)
                             Panel.Source, Panel.Destination, Panel.Category, Panel.Payment ->
                                 Picker(panel, requireNotNull(session.draft), ledger, model)

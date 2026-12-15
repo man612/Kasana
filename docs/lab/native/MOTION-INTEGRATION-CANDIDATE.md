@@ -1,10 +1,9 @@
 # Native motion + web parity expansion candidate
 
-Status: **IMPLEMENTATION CANDIDATE — not owner accepted, not a trial APK**.
+Status: **IMPLEMENTATION CANDIDATE — not owner accepted; owner authorized a synthetic APK trial after tests**.
 Isolated integration branch based on preview 3b167801f6b3f0ac58f3e5aead378a7b5d4a454b; web
 oracle 3f19afa12a51723886f3807238986538edc23b91. Original preview/native
-branches and main are untouched. This branch's workflow is a scoped copy of
-the existing render-only preview workflow; no installer tasks.
+branches and main are untouched. This branch's workflow now gates a signed, optimized, one-off sample APK on exact-revision host tests and preview evidence.
 
 ## Design and research
 
@@ -38,9 +37,7 @@ not equivalent to web. No claim of full widget parity.
 
 ## Explicit blockers
 
-- Full transaction parity: time of day/timezone, multiple payment
-  accounts, attachments, refund/link reconciliation, automation, location,
-  external URL editing, FX and permissions still require actual contracts.
+- Full transaction parity: multiple payment accounts, attachments, refund/link reconciliation, automation, location, FX and permissions still require actual contracts. Local date/time and HTTP(S) link editing are available in the synthetic model; production timezone and data contracts are not verified.
 - Full web route parity: account and group management/sharing, loans, vehicles,
   investments, venture, complete goal/tracker/budget editing, plans/scheduled
   processing, APIs, authentication, settings, import/export and jobs.
@@ -50,4 +47,7 @@ not equivalent to web. No claim of full widget parity.
 - The first candidate (61c0ebb) compiled app and unit test Kotlin in Actions; host tests were blocked by Maven Central HTTP 429 for the pinned Robolectric runtime. The split candidate (8b09f6a) passed all 35 host tests and produced 17 synthetic captures; exact preview run 49672012420, manifest verified. Later gesture and geometry commits require separate verification. Android compilation and Robolectric host screenshot evidence must be judged
   from exact commit CI; compile errors are not release-ready. Physical 120Hz,
   TalkBack, iOS, true material parity, and owner approval are OPEN.
-- No APK until actual UI and interaction review and separate owner approval.
+- Owner authorized an APK trial; build only after exact host tests pass. Not release or maintenance acceptance. No main merge or production connection.
+
+## Folio reconstruction
+Separate page title/period, balance trend folio, paired spending donut and recurring cost card, grouped journal, account details and month charts. Local theme and language selection, account creation (zero opening balance), duplicate and trash/restore. The expanded directory retains named feature routes; unavailable online modules are labeled rather than masquerading as working features. The pinned host-only Robolectric runtime uses the official Google Cloud Maven Central mirror after repeated HTTP 429.

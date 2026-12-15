@@ -45,7 +45,7 @@ private fun LabApp(model: LabModel) {
         derivedStateOf(structuralEqualityPolicy()) { session.value.shell() }
     }
     val dark = shell.dark ?: isSystemInDarkTheme()
-    val english = LocalConfiguration.current.locales[0].language == "en"
+    val english = shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
     val theme = remember(dark, english) { Style(dark, english) }
     val ledger = shell.ledger
     BackHandler(!shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
@@ -97,11 +97,11 @@ private fun LabApp(model: LabModel) {
 
 internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
-    val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean
+    val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?
 )
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid) tuning.blur else 0, tuning.solid || panel != null)
+    if (panel != null && !tuning.solid) tuning.blur else 0, tuning.solid || panel != null, english)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {

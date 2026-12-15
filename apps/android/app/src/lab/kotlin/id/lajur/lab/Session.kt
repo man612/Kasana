@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -58,7 +58,7 @@ internal data class Session(
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
-    val feature: FeatureRoute? = null
+    val feature: FeatureRoute? = null, val english: Boolean? = null
 ) {
     fun back(): Session = when {
         saving -> this
