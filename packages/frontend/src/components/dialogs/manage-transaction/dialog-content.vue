@@ -74,7 +74,7 @@ import {
 } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { DialogTitle } from 'reka-ui';
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
@@ -1156,6 +1156,15 @@ const prepopulateIfReady = () => {
   hasPrepopulated.value = true;
 };
 
+const prepopulatedBeforeMount = ref(false);
+// Only the ordinary mobile creation flow, with the original readiness
+// guards. Edit, route-account defaults and prefilled sessions keep the
+// established hydration path. Avoid rendering placeholder values first.
+onBeforeMount(() => {
+  if (!isMobileView.value || !isFormCreation.value || props.prefill || route.name === ROUTES_NAMES.account) return;
+  prepopulateIfReady();
+  prepopulatedBeforeMount.value = hasPrepopulated.value;
+});
 onMounted(prepopulateIfReady);
 watch([isCategoriesReady, isAccountsFetched, isInitialRefundsDataLoaded], prepopulateIfReady);
 
@@ -2205,7 +2214,7 @@ onUnmounted(() => {
     details-label="Detail tambahan" @toggle-details="mobileDetailsOpen=!mobileDetailsOpen" @close="requestCloseModal" @interaction="cancelPendingReveal" @keydown="onKeydown">
     <template #title><DialogTitle tabindex="-1" data-transaction-heading>{{ $t('dialogs.manageTransaction.addTitle') }}</DialogTitle><p role="status" class="sr-only">{{templating.announcement.value}}</p></template>
     <template #template><div v-if="templating.isVisible.value" data-testid="transaction-templates-control"><TemplatesDrawer v-bind="templating.listProps.value" v-on="templating.listHandlers"/></div></template>
-    <template #amount><EntryAmount ref="amountFieldRef" :model-value="isMultiAccount ? Number(paymentTotalAmount) : form.amount" :currency-code="currencyCode" :label="$t('dialogs.manageTransaction.form.amountLabel')" :disabled="isMultiAccount || isFormFieldsDisabled || isAmountFieldDisabled" animate-error :error-message="isMultiAccount ? undefined : amountErrorMessage" :autofocus="!hasUsedMultiAccount" @update:model-value="form.amount=$event" @blur="onAmountBlur"/></template>
+    <template #amount><EntryAmount ref="amountFieldRef" :model-value="isMultiAccount ? Number(paymentTotalAmount) : form.amount" :currency-code="currencyCode" :label="$t('dialogs.manageTransaction.form.amountLabel')" :disabled="isMultiAccount || isFormFieldsDisabled || isAmountFieldDisabled" animate-error :error-message="isMultiAccount ? undefined : amountErrorMessage" :autofocus="!hasUsedMultiAccount && !prepopulatedBeforeMount" @update:model-value="form.amount=$event" @blur="onAmountBlur"/></template>
     <template #date><ReuseDateField/></template>
     <template #type><EntryTypePicker :selected-transaction-type="currentTxType" :transaction="transaction" :account="transaction ? accountsRecord[transaction.accountId] : undefined" :disabled="isFormFieldsDisabled" :is-transfer-disabled="Boolean(form.isPlanned)||isMultiAccount" :transfer-disabled-reason="form.isPlanned?$t('dialogs.manageTransaction.typeSelector.transferDisabledPlanned'):$t('dialogs.manageTransaction.typeSelector.transferDisabledMultiAccount')" :is-type-locked="isSavedMultiAccount||hasLinkedPaymentLegs" @change-tx-type="selectTransactionType"/></template>
     <template #warnings><p v-if="isPreAnchorLoanPayment" class="text-muted-foreground text-xs">{{ $t('dialogs.loanPayment.preAnchorHint') }}</p><p v-if="wouldOverdrawLoanSource" class="text-warning-text text-xs">{{ $t('dialogs.loanPayment.overdrawWarning',{account:form.account?.name??''}) }}</p></template>
