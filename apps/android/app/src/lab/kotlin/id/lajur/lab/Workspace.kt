@@ -104,6 +104,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         }
                     }
                 }
+                }
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.revealAt(reveal, 0)) {
@@ -206,7 +207,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         CatalogGroup { ReportKind.entries.forEachIndexed { index, report ->
                             if (index > 0) SheetRule()
                             CatalogRow(s.reportName(report), s.reportDescription(report), open = {
-                                model.update { copy(panel = Panel.Report, this.report = report) }
+                                model.update { copy(panel = Panel.Report, report = report) }
                             })
                         } }
                     }
