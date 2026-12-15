@@ -25,7 +25,7 @@ const onAnimationEnd = (e: AnimationEvent) => {
   <CollapsibleContent
     v-bind="contentProps"
     :class="[
-      'overflow-hidden transition-all',
+      'overflow-hidden',
       'data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down',
     ]"
     @animationend="onAnimationEnd"

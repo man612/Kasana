@@ -148,7 +148,7 @@
     <Button variant="ghost" size="sm" @click="revert">{{ $t('transactions.savedViews.revert') }}</Button>
   </div>
 
-  <ResponsiveDialog v-model:open="isNameDialogOpen">
+  <ResponsiveDialog v-if="nameDialogVisited || isNameDialogOpen" v-model:open="isNameDialogOpen">
     <template #title>
       {{ $t(viewToRename ? 'transactions.savedViews.renameTitle' : 'transactions.savedViews.saveTitle') }}
     </template>
@@ -178,6 +178,7 @@
   </ResponsiveDialog>
 
   <ResponsiveAlertDialog
+    v-if="deleteDialogVisited || viewToDelete"
     :open="!!viewToDelete"
     :confirm-label="$t('common.actions.delete')"
     confirm-variant="destructive"
@@ -377,6 +378,7 @@ const moveView = ({ index, offset }: { index: number; offset: number }) => {
 };
 
 const isNameDialogOpen = ref(false);
+const nameDialogVisited = ref(false);
 const viewToRename = ref<SavedTransactionView | null>(null);
 const viewName = ref('');
 
@@ -384,6 +386,7 @@ const openNameDialog = ({ view = null }: { view?: SavedTransactionView | null })
   viewToRename.value = view;
   viewName.value = view?.name ?? '';
   isOpen.value = false;
+  nameDialogVisited.value = true;
   isNameDialogOpen.value = true;
 };
 
@@ -409,9 +412,11 @@ const submitName = async () => {
 };
 
 const viewToDelete = ref<SavedTransactionView | null>(null);
+const deleteDialogVisited = ref(false);
 
 const openDeleteDialog = ({ view }: { view: SavedTransactionView }) => {
   isOpen.value = false;
+  deleteDialogVisited.value = true;
   viewToDelete.value = view;
 };
 

@@ -175,6 +175,13 @@ const hasRowDivider = (index: number) => {
 // pairs route to a separate, simpler loan dialog with its own visibility flag.
 const { isDialogVisible, editSession, dialogProps, isCompactDialog, handleRecordClick, closeDialog } =
   useManageTransactionDialog();
+// Read/edit detail state is unnecessary until a row is actually opened.
+// Keep the instance after the first visit so presence and focus restoration
+// still own the entire closing lifecycle.
+const detailsVisited = ref(isDialogVisible.value);
+watch(isDialogVisible, (visible) => {
+  if (visible) detailsVisited.value = true;
+}, { flush: 'sync' });
 
 // Scroll / virtualizer setup
 const inheritedScrollContainer = useScrollAreaContainer(props.scrollAreaId);
@@ -610,6 +617,7 @@ watchEffect(() => {
     <UseRows v-else />
 
     <TransactionDetailsModal
+      v-if="detailsVisited || isDialogVisible"
       v-slot="{ requestClose, transaction, oppositeTransaction, committed, finish }"
       v-model:open="isDialogVisible"
       v-bind="dialogProps"

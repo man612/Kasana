@@ -168,7 +168,8 @@ const finishEditing = async () => {
 };
 watch(
   () => [open.value, props.transaction?.id] as const,
-  ([visible], [wasVisible]) => {
+  ([visible], previous) => {
+    const wasVisible = previous?.[0];
     requestVersion += 1;
     confirmOpen.value = false;
     preparingEditor.value = false;
@@ -182,6 +183,8 @@ watch(
     freshOpposite.value = undefined;
     detailLoad = refreshDetail();
   },
+  // The list may mount this component for the first time with open=true.
+  { immediate: open.value },
 );
 watch(() => route.fullPath, close);
 const setLeaving = (element: Element) => {
