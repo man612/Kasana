@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { cn } from '@/lib/utils';
 import { usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, onScopeDispose, ref, useTemplateRef, watch } from 'vue';
 import {
   type PillTabItem,
   type PillTabsSize,
@@ -61,52 +61,80 @@ const updateFades = () => {
 };
 const indicatorStyle = ref({ left: '0px', width: '0px' });
 
+let measureFrame = 0;
+let revealRequested = false;
+const cancelMeasure = () => {
+  if (measureFrame) cancelAnimationFrame(measureFrame);
+  measureFrame = 0;
+};
+
 function updateIndicator(reveal = false) {
   const el = containerRef.value;
   if (!el) return;
   const activeBtn = triggerRefs.value?.find((button) => button.dataset.value === props.modelValue);
   if (!activeBtn) {
-    indicatorStyle.value = { left: '0px', width: '0px' };
-    activeTab.value = undefined;
+    if (activeTab.value) {
+      indicatorStyle.value = { left: '0px', width: '0px' };
+      activeTab.value = undefined;
+    }
     isIndicatorPositioned.value = false;
     updateFades();
     return;
   }
 
+  // Read each geometry value once. ResizeObserver delivers after layout;
+  // avoid the synchronous onMounted read while the rest of the route mounts.
+  const left = activeBtn.offsetLeft;
+  const width = activeBtn.offsetWidth;
+  if (!width) return;
   const initial = !isIndicatorPositioned.value;
-  if (initial)
-    requestAnimationFrame(() => {
-      isIndicatorPositioned.value = true;
-    });
-  activeTab.value = { left: activeBtn.offsetLeft, width: activeBtn.offsetWidth };
+  if (activeTab.value?.left !== left || activeTab.value?.width !== width) {
+    activeTab.value = { left, width };
+    indicatorStyle.value = { left: `${left}px`, width: `${width}px` };
+  }
   updateFades();
-  indicatorStyle.value = {
-    left: `${activeBtn.offsetLeft}px`,
-    width: `${activeBtn.offsetWidth}px`,
-  };
   if (reveal && props.scrollable) {
-    const left = readViewportLeft({ track: el });
-    const leftOverflow = activeBtn.offsetLeft - left - EDGE_PADDING;
-    const rightOverflow = activeBtn.offsetLeft + activeBtn.offsetWidth - left - el.clientWidth + EDGE_PADDING;
+    const viewportLeft = readViewportLeft({ track: el });
+    const leftOverflow = left - viewportLeft - EDGE_PADDING;
+    const rightOverflow = left + width - viewportLeft - el.clientWidth + EDGE_PADDING;
     const delta = leftOverflow < 0 ? leftOverflow : Math.max(0, rightOverflow);
     if (Math.abs(delta) > 0.5) {
       el.scrollBy({ left: delta, behavior: initial || reducedMotion.value === 'reduce' ? 'instant' : 'smooth' });
     }
   }
+  if (initial) isIndicatorPositioned.value = true;
 }
 
+const scheduleIndicator = (reveal = false) => {
+  revealRequested ||= reveal;
+  if (measureFrame) return;
+  measureFrame = requestAnimationFrame(() => {
+    measureFrame = 0;
+    const reveal = revealRequested;
+    revealRequested = false;
+    updateIndicator(reveal);
+  });
+};
+
 onMounted(() => {
-  updateIndicator(true);
+  // In modern engines the initial observer delivery supplies the position.
+  if (typeof ResizeObserver === 'undefined') scheduleIndicator(true);
 });
 
-// Tab labels can resize independently of the scrollport, e.g. when a font loads.
+// Observe label/font/container changes. The observer already follows layout;
+// supersede any pending watch-triggered read, avoiding a duplicate pass.
 const observedElements = computed(() => [containerRef.value, ...(triggerRefs.value ?? [])]);
-useResizeObserver(observedElements, () => updateIndicator(true));
-
+useResizeObserver(observedElements, () => {
+  cancelMeasure();
+  revealRequested = false;
+  updateIndicator(true);
+});
 watch(
   () => [props.modelValue, props.items],
-  () => nextTick(() => updateIndicator(true)),
+  () => scheduleIndicator(true),
+  { flush: 'post' },
 );
+onScopeDispose(cancelMeasure);
 </script>
 
 <template>

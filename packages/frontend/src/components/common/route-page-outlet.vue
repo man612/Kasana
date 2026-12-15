@@ -105,6 +105,90 @@ const activateEnteringPage = (element: Element) => {
   clearEditorialLeave(element);
   if (direction.value !== 'kasana-page') element.focus({ preventScroll: true });
 };
+
+// Vue's CSS leave implementation forces a synchronous reflow even for
+// routes with no exit animation. Keep the existing geometry and direction
+// contracts, but let WAAPI own the time-based interpolation.
+const pageMotions = new Map<Element, () => void>();
+const stopPageMotion = (element: Element) => pageMotions.get(element)?.();
+const motionEase = 'cubic-bezier(0.22, 0.8, 0.25, 1)';
+type MotionPart = { frames: Keyframe[]; duration: number; easing?: string };
+const runPageMotion = (element: Element, parts: MotionPart[], done: () => void) => {
+  stopPageMotion(element);
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (!parts.length || preference.matches || typeof element.animate !== 'function') {
+    done();
+    return;
+  }
+  const animations: Animation[] = [];
+  try {
+    for (const part of parts) {
+      animations.push(element.animate(part.frames, { duration: part.duration, easing: part.easing ?? motionEase, fill: 'forwards' }));
+    }
+  } catch {
+    animations.forEach((animation) => animation.cancel());
+    done();
+    return;
+  }
+  const dispose = () => {
+    pageMotions.delete(element);
+    preference.removeEventListener?.('change', onPreference);
+    animations.forEach((animation) => animation.cancel());
+  };
+  const finish = () => {
+    if (pageMotions.get(element) !== dispose) return;
+    dispose();
+    done();
+  };
+  const onPreference = () => { if (preference.matches) finish(); };
+  pageMotions.set(element, dispose);
+  preference.addEventListener?.('change', onPreference);
+  void Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))).then(finish);
+};
+const enterPage = (element: Element, done: () => void) => {
+  activateEnteringPage(element);
+  const current = direction.value;
+  if (current === 'lajur-focus-page') return done();
+  const detail = current !== 'kasana-page';
+  const transform = detail ? `translateX(${current === 'lajur-detail-forward' ? '1rem' : '-1rem'})` : 'translateY(4px)';
+  runPageMotion(element, [{
+    frames: [{ opacity: detail ? 0.65 : 0.9, transform }, { opacity: 1, transform: detail ? 'translateX(0)' : 'translateY(0)' }],
+    duration: 260,
+  }], done);
+};
+const leaveClasses = new WeakMap<Element, string>();
+const clearLeavingPage = (element: Element) => {
+  stopPageMotion(element);
+  const name = leaveClasses.get(element);
+  if (name) element.classList.remove(name);
+  leaveClasses.delete(element);
+  clearEditorialLeave(element);
+};
+const leavePage = (element: Element, done: () => void) => {
+  const current = direction.value;
+  const editorial = current === 'kasana-page' && element.hasAttribute('data-nx-editorial-leave');
+  if (current === 'kasana-page' && !editorial) return done();
+  // These existing classes own absolute positioning and dashboard child
+  // stagger. No layout read is needed to start the root animation.
+  const name = `${current}-leave-active`;
+  leaveClasses.set(element, name);
+  element.classList.add(name);
+  const parts: MotionPart[] = [{
+    frames: [{ opacity: 1 }, { opacity: 0 }],
+    duration: editorial ? 210 : 160,
+    easing: editorial ? 'ease-in' : motionEase,
+  }];
+  if (current === 'lajur-detail-forward' || current === 'lajur-detail-back') {
+    parts.push({
+      frames: [{ transform: 'translateX(0)' }, { transform: `translateX(${current === 'lajur-detail-forward' ? '-1rem' : '1rem'})` }],
+      duration: 260,
+    });
+  }
+  runPageMotion(element, parts, done);
+};
+onScopeDispose(() => {
+  for (const dispose of pageMotions.values()) dispose();
+});
 </script>
 
 <template>
@@ -118,7 +202,7 @@ const activateEnteringPage = (element: Element) => {
   </section>
   <div v-if="!renderFailed" class="relative overflow-x-clip">
     <RouterView v-slot="{ Component }">
-      <Transition :name="direction" @before-leave="deactivateLeavingPage" @after-leave="clearEditorialLeave" @leave-cancelled="clearEditorialLeave" @enter="activateEnteringPage">
+      <Transition :css="false" @before-leave="deactivateLeavingPage" @after-leave="clearLeavingPage" @leave-cancelled="clearLeavingPage" @enter="enterPage" @enter-cancelled="stopPageMotion" @leave="leavePage">
         <KeepAlive :include="cacheInclude" :max="1">
           <component v-if="Component" :is="currentFrame" :key="routeKey" :page="Component" :focus-page="route.meta.focusPage === true" />
         </KeepAlive>
