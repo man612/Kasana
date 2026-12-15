@@ -1,0 +1,102 @@
+name: Android Native Lab
+
+on:
+  push:
+    branches: [lab/lajur-android-native]
+    paths:
+      - '.github/workflows/android-native-ci.yml'
+      - '.nvmrc'
+      - 'apps/android/**'
+      - 'scripts/lab/native/**'
+      - 'scripts/lab/worthful/native-fixtures.mjs'
+      - 'scripts/lab/worthful/native-planning-fixtures.mjs'
+      - 'packages/shared/**'
+  pull_request:
+    paths:
+      - '.github/workflows/android-native-ci.yml'
+      - '.nvmrc'
+      - 'apps/android/**'
+      - 'scripts/lab/native/**'
+      - 'scripts/lab/worthful/native-fixtures.mjs'
+      - 'scripts/lab/worthful/native-planning-fixtures.mjs'
+      - 'packages/shared/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-native-lab-${{ github.event.pull_request.number || github.ref }}
+  # Preserve in-flight lab checkpoint evidence from an authorized push.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lab:
+    if: >-
+      github.repository == 'man612/Kasana' &&
+      toJSON(github.event.repository.private) == 'false' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/lab/lajur-android-native') ||
+       (github.event_name == 'pull_request' && github.head_ref == 'lab/lajur-android-native' &&
+        github.event.pull_request.head.repo.full_name == 'man612/Kasana'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      TZ: Asia/Jakarta
+      LAJUR_ANDROID_EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the revision under test
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Set up the repository-pinned Node for synthetic fixtures
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - name: Verify exact revision, selected tools and preinstalled SDK
+        shell: bash
+        run: |
+          bash scripts/lab/native/preflight.sh --require-sdk
+          git diff --check
+      - name: Validate the wrapper and configure Gradle cache
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+          cache-read-only: ${{ github.event_name != 'push' }}
+      - name: Assemble, test (including host Compose renders) and lint LabDebug
+        working-directory: apps/android
+        shell: bash
+        run: |
+          ./gradlew --version
+          time ./gradlew --no-daemon --build-cache --max-workers=2 --stacktrace \
+            :app:assembleLabDebug :app:testLabDebugUnitTest :app:lintLabDebug
+      - name: Verify and package only synthetic lab outputs
+        shell: bash
+        run: bash scripts/lab/native/collect-ci-evidence.sh "$RUNNER_TEMP/lajur-native-lab"
+      - name: Publish time-limited synthetic evidence (not a release)
+        id: evidence
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lajur-native-lab-${{ github.sha }}
+          path: ${{ runner.temp }}/lajur-native-lab/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Record artifact and verification scope
+        shell: bash
+        env:
+          ARTIFACT_URL: ${{ steps.evidence.outputs.artifact-url }}
+          ARTIFACT_SHA: ${{ steps.evidence.outputs.artifact-digest }}
+        run: |
+          {
+            echo '### Android Native Lab (synthetic only)'
+            printf 'Checkout: `%s`\n\n' "$LAJUR_ANDROID_EXPECTED_SHA"
+            printf '[Download artifact ZIP](%s) · ZIP SHA-256 `%s`\n\n' "$ARTIFACT_URL" "$ARTIFACT_SHA"
+            echo 'APK has an ephemeral debug certificate. No stable channel or update compatibility is claimed.'
+            echo 'G-N2 host Compose images only. No physical-device or production proof.'
+          } >> "$GITHUB_STEP_SUMMARY"

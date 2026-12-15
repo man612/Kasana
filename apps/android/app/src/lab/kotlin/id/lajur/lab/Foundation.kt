@@ -1,0 +1,161 @@
+package id.lajur.lab
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+internal class Style(val dark: Boolean, val english: Boolean) {
+    val canvas = if (dark) Color(0xff0b0b0b) else Color(0xffedede9)
+    val card = if (dark) Color(0xff1a1a1a) else Color.White
+    val field = if (dark) Color(0xff2b2b2b) else Color(0xffefefef)
+    val text = if (dark) Color(0xfffafafa) else Color(0xff151515)
+    val muted = if (dark) Color(0xffb5b5b5) else Color(0xff626262)
+    val popup = if (dark) Color(0xff181818) else Color(0xfffafafc)
+    val green = if (dark) Color(0xff35b779) else Color(0xff176b43)
+    val red = if (dark) Color(0xffff8588) else Color(0xffb22d38)
+    val blue = if (dark) Color(0xff467fe0) else Color(0xff306ac5)
+    private val locale = if (english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
+    private val number = NumberFormat.getIntegerInstance(locale)
+    private val date = DateTimeFormatter.ofPattern("d MMM", locale)
+    private val period = DateTimeFormatter.ofPattern("MMM yyyy", locale)
+    fun day(value: LocalDate) = value.format(date)
+    fun month(value: YearMonth) = value.format(period)
+    fun money(value: Long, sign: Boolean = false) =
+        (if (value < 0) "−" else if (sign && value > 0) "+" else "") + "Rp" + number.format(kotlin.math.abs(value))
+    operator fun invoke(id: String, en: String) = if (english) en else id
+    fun tab(t: Tab) = when (t) {
+        Tab.Dashboard -> invoke("Dasbor", "Home")
+        Tab.Accounts -> invoke("Akun", "Accounts")
+        Tab.Journal -> invoke("Jurnal", "Journal")
+        Tab.Analysis -> invoke("Analisis", "Analysis")
+    }
+    fun kind(k: Kind) = when (k) {
+        Kind.Income -> invoke("Masuk", "Income")
+        Kind.Expense -> invoke("Keluar", "Expense")
+        Kind.Transfer -> "Transfer"
+    }
+    fun payment(p: String) = when (p) {
+        "qris" -> "QRIS"
+        "cash" -> invoke("Tunai", "Cash")
+        else -> invoke("Transfer bank", "Bank transfer")
+    }
+}
+internal val LocalStyle = staticCompositionLocalOf<Style> { error("Missing Lajur theme") }
+internal val style: Style @Composable get() = LocalStyle.current
+
+@Composable
+internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier) {
+    Text(value, modifier, color = color, style = TextStyle(
+        fontSize = size.sp, lineHeight = (size * 1.27).sp, fontFeatureSettings = "tnum",
+        fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
+    ))
+}
+
+@Composable
+internal fun Action(
+    title: String, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val s = style
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val zoom by animateFloatAsState(if (pressed) .96f else 1f, spring(.85f, 700f), label = "Press")
+    Box(modifier.graphicsLayer { scaleX = zoom; scaleY = zoom }
+        .heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+        .background(if (primary && enabled) s.text else s.field)
+        .clickable(interactionSource = interaction, indication = null, enabled = enabled,
+            role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center) {
+        Label(title, 14, true, if (!enabled) s.muted else if (primary) s.canvas else s.text)
+    }
+}
+
+@Composable
+internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, change: (String) -> Unit) {
+    val s = style
+    val size = if (numeric) 30 else 15
+    BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = hint }
+        .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
+        textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
+        cursorBrush = SolidColor(s.text), singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text),
+        decorationBox = { editor ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (numeric) Label("Rp ", size, true)
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Label(if (numeric) "0" else hint, size, color = s.muted)
+                    editor()
+                }
+            }
+        })
+}
+
+@Composable
+internal fun Card(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(style.card).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp), content = body)
+}
+
+internal fun pigment(hex: String) = Color(android.graphics.Color.parseColor(hex))
+
+@Composable
+internal fun Entity(category: Category) {
+    val color = pigment(category.color)
+    Canvas(Modifier.size(40.dp).background(color.copy(alpha = .06f), RoundedCornerShape(13.dp)).padding(8.dp)) {
+        scale(size.width / 24, pivot = Offset.Zero) {
+            fun shape(tone: Color) {
+                fun box(x: Float, y: Float, w: Float, h: Float, r: Float = 2f) =
+                    drawRoundRect(tone, Offset(x, y), Size(w, h), CornerRadius(r))
+                when (category.icon.substringBefore("-20")) {
+                    "food" -> { box(2f, 9f, 20f, 11f, 5f); box(4f, 5f, 16f, 2f); box(10f, 2f, 4f, 2f) }
+                    "vehicle-car" -> { box(2f, 10f, 20f, 8f); box(5f, 5f, 14f, 7f); box(4f, 17f, 4f, 4f); box(16f, 17f, 4f, 4f) }
+                    "shopping-bag", "briefcase" -> { box(2f, 7f, 20f, 15f, 4f); drawCircle(tone, 4f, Offset(12f, 7f), style = Stroke(2f)) }
+                    "people" -> for (x in listOf(7f, 17f)) { drawCircle(tone, 4f, Offset(x, 7f)); box(x - 5f, 13f, 10f, 8f, 4f) }
+                    "home" -> { box(4f, 10f, 16f, 11f); drawPath(Path().apply { moveTo(1f, 12f); lineTo(12f, 2f); lineTo(23f, 12f); close() }, tone) }
+                    "heart-pulse" -> { box(9f, 2f, 6f, 20f); box(2f, 9f, 20f, 6f) }
+                    "arrow-swap" -> for (a in listOf(0f, 180f)) rotate(a, Offset(12f, 12f)) {
+                        box(2f, 6f, 17f, 3f)
+                        drawPath(Path().apply { moveTo(15f, 2f); lineTo(22f, 7.5f); lineTo(15f, 13f); close() }, tone)
+                    }
+                    "movies-and-tv" -> { box(2f, 4f, 20f, 14f); box(8f, 20f, 8f, 2f) }
+                    "money" -> { box(1f, 6f, 22f, 13f); drawCircle(Color.White.copy(.45f), 4f, Offset(12f, 12f)) }
+                    else -> { box(2f, 4f, 19f, 17f, 4f); box(14f, 10f, 9f, 6f) }
+                }
+            }
+            translate(1f, 1.6f) { shape(lerp(color, Color.Black, .35f)) }
+            shape(color)
+            if (!category.icon.startsWith("arrow")) drawLine(Color.White.copy(.55f), Offset(8f, 12f), Offset(15f, 12f), 1.6f, StrokeCap.Round)
+        }
+    }
+}
