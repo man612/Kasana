@@ -94,13 +94,23 @@ describe('Local media interaction cue candidate', () => {
     expect(play).not.toHaveBeenCalled();
   });
   it('cancels delayed playback on timeout', async () => {
-    vi.useFakeTimers();
+    // Keep the manually controlled performance.now() clock intact.
+    // Faking performance would reset it behind the last gesture and
+    // make the rate limiter reject the very click this test needs.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       play.mockImplementationOnce(() => new Promise<void>(() => {}));
       click();
+      expect(play).toHaveBeenCalledTimes(1);
       pause.mockClear();
-      await vi.advanceTimersByTimeAsync(251);
-      expect(pause).toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(249);
+      expect(pause).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(pause).toHaveBeenCalledTimes(1);
+      clock += 250;
+      click();
+      expect(play).toHaveBeenCalledTimes(2);
+      await Promise.resolve();
     } finally { vi.useRealTimers(); }
   });
 });
