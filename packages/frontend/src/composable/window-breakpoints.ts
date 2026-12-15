@@ -1,5 +1,9 @@
-import { useDebounce, useWindowSize } from '@vueuse/core';
+import { createSharedComposable, useDebounce, useWindowSize } from '@vueuse/core';
 import { ComputedRef, computed } from 'vue';
+
+// All breakpoint consumers read the same browser viewport. Share only the
+// source; each caller retains its own debounce and comparison semantics.
+const useSharedWindowSize = createSharedComposable(() => useWindowSize());
 
 interface Options {
   wait?: number; // Debounce wait time (default: 300ms)
@@ -21,7 +25,7 @@ export function useWindowBreakpoints(
   options: Options = {},
 ): ComputedRef<boolean | boolean[]> {
   const { wait = 300, direction = 'down' } = options;
-  const { width: windowWidth } = useWindowSize();
+  const { width: windowWidth } = useSharedWindowSize();
   const debouncedWindowWidth = useDebounce(windowWidth, wait);
 
   const isExpectedSize = computed(() => {

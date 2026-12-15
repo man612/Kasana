@@ -95,3 +95,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 - [Journal anchor restoration](evidence/r04-journal-anchor-2026-12-15.md): expanded retained scroll/lifecycle test passes; row-size reuse experiment rejected; top-position style recalculation remains next bottleneck. No release acceptance.
 
 - [Scoped style invalidation](evidence/r04-style-invalidation-2026-12-15.md): controlled A/B median style 201 -> 30.5ms, source verification and scroll PASS, 42 route diagnostic visits; remaining cold/Payees/Dashboard/editor/device gates, no release acceptance.
+
+- [Shared viewport and frame-budget diagnostic](evidence/r04-shared-viewport-frame-budget-2026-12-15.md): shared resize source and reused Payees formatter verified, rejected DOM and lazy-dialog experiments reverted; 59.88Hz harness cannot accept 120FPS, cold Journal and entry open are next bottlenecks.

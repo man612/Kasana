@@ -418,13 +418,15 @@ const getRowKey = (index: number) => list.value[index]?.id ?? `pending-${index}`
 
 const { data: baseCurrency } = useBaseCurrency();
 const refCurrencyCode = computed(() => baseCurrency.value?.currencyCode ?? NET_FLOW_FALLBACK_CURRENCY);
-const formatNetFlow = (val: number) =>
+const netFlowFormatter = computed(() =>
   new Intl.NumberFormat(locale.value, {
     style: 'currency',
     currency: refCurrencyCode.value,
     signDisplay: 'always',
     maximumFractionDigits: 0,
-  }).format(val);
+  }),
+);
+const formatNetFlow = (val: number) => netFlowFormatter.value.format(val);
 
 const netFlowClass = (val: number) => {
   if (val > 0) return 'text-app-income-color';
