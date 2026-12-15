@@ -74,6 +74,28 @@ jobs:
           node ../qa/verify-journal-scroll-performance.mjs "$base"
           node ../qa/verify-native-frame-budget-r04.mjs "$base"
           node -e 'const r=require("./native-frame-budget-r04.json");if(r.error||r.errors.length||r.physical120Acceptance!=="NOT_VERIFIED")process.exit(1);console.log("PRODUCTION_DIAGNOSTIC_COMPLETE",JSON.stringify(r))'
+      - name: Compare first touch on the same runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LAB_CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
+          (
+            cd packages/frontend
+            exec env NODE_ENV=production node ../../node_modules/vite/bin/vite.js preview --config vite.worthful-lab.config.mjs --mode native-lab-production --port 18771 --strictPort
+          ) >"$RUNNER_TEMP/worthful-compare-prod.log" 2>&1 &
+          prod=$!
+          trap 'kill "$prod" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://localhost:18771/version.json >/dev/null && break; sleep 1; done
+          (cd scripts/lab/worthful/.runs && node ../qa/diagnose-first-touch-r04.mjs http://localhost:18771 production)
+          kill "$prod"; wait "$prod" || true
+          (
+            cd packages/frontend
+            exec env NODE_ENV=development node ../../node_modules/vite/bin/vite.js --config vite.worthful-lab.config.mjs --mode native-lab --port 18766 --strictPort
+          ) >"$RUNNER_TEMP/worthful-compare-dev.log" 2>&1 &
+          dev=$!
+          trap 'kill "$dev" 2>/dev/null || true; tail -n 15 "$RUNNER_TEMP/worthful-compare-dev.log"' EXIT
+          for i in $(seq 1 60); do curl -fsS http://localhost:18766/config.js >/dev/null && break; sleep 1; done
+          (cd scripts/lab/worthful/.runs && node ../qa/diagnose-first-touch-r04.mjs http://localhost:18766 development)
       - name: Record limitations
         if: always()
         run: echo 'Synthetic headless production diagnostic only; physical 120Hz, release and deployment not authorized.' >> "$GITHUB_STEP_SUMMARY"

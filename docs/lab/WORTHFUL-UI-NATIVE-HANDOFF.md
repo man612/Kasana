@@ -107,3 +107,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 - [Editor confirmation mount](evidence/r04-editor-confirmation-mount-2026-12-15.md): 220 -> 188 form instances; lazy first-open confirmation lifecycle and draft semantics PASS; strict 120 gate unsupported, editor stall up to 160ms remains.
 
 - [Cross-app drawer research](evidence/r04-cross-app-drawer-research-2026-12-15.md): 42 visits, forced reflow stacks implicate Vaul setup/scroll reads, Vue leave and Payees measurements; 12-phase Vaul diagnostic modest entry benefit only; upstream Vaul unmaintained, Reka Drawer Alpha candidate needs isolated migration gate. No runtime patch, public standard runner path verified.
+
+- [Isolated production baseline](evidence/r04-production-baseline-2026-12-15.md): exact 37108f8, public runner 49461915366 SUCCESS, five of six frame phases zero estimated misses at 59.88Hz, first touch 175ms outlier, Payees measurement experiment rejected.

@@ -1,0 +1,14 @@
+# R04 isolated production baseline — 15 December 2026
+
+Exact source 37108f837ae2a9c94691b72d966b3eb16fe78fcc; [public runner run 49461915366](https://github.com/man612/Kasana/actions/runs/49461915366), single job SUCCESS. Scope: fixture build, no real deployment, no artifact/cache upload, no external browser requests; standard ubuntu-latest, repository visibility public verified and no open PR for lab branch. Source SHA and version.json exact match. Workflow triggered only on this lab branch and workflow-file changes; no default-branch change. npm lock installation and provider runtime check passed. 572 synthetic transactions, 6 accounts, 11 categories, 4 subscriptions. No real data.
+
+## Production evidence
+Build and preview verification passed; service-worker route blocked, fixture identity checked. Touch diagnostic PASS: first Journal / Accounts / Dashboard / warm Journal / Add route proxies 51.4 / 38.3 / 26.3 / 36.2 / 64.1 ms, first feedback 2.2–15ms, animation stages unchanged; first Journal one 175ms long task, remaining phases none detected. This is not full content-ready timing. Scroll diagnostic PASS p95/max 17ms, no long task, detail opens, no overflow. No page errors.
+Frame diagnostic (separate run) idle 59.88Hz, Journal first max gap 33.3ms, 1/28 estimated missed slot (3.57%); continuous scroll 16.8ms, Accounts 16.8ms, Journal warm 16.8ms, entry open 16.8ms, entry close 16.8ms, each zero estimated missed slots. No long tasks in this run. Physical 120 acceptance NOT_VERIFIED; UNSUPPORTED_CADENCE. Separate dev/production hosts and run order cannot establish causal speedup.
+No production deployment, full vue-tsc/lint/CI suite or physical 120Hz acceptance.
+
+## Payees experiment rejected
+ABBA development contexts, two visits each; intercept custom measureElement only for Payees to return current virtual size on missing ResizeObserver entry. Stable 14 rows, all 80px, gaps zero after settling; sync row reads 42 -> 0 and cumulative measured read 20–22ms -> 0. But first ready A 480/626ms, B 1144/552ms; revisit A 159/183ms, B 175/274ms. Long tasks worsened/variable. No runtime patch. Prior trace found actual forced layout but deferring measurement is not automatically a win. Raw ignored .runs/r04-payees-measure-ab.json. The installed TanStack Virtual core source actually contains useAnimationFrameWithResizeObserver (earlier report incorrectly said absent); useCachedMeasurements not observed. Its own default intentionally performs synchronous measurements when idle or during programmatic scroll. Do not ship estimated-size substitution.
+
+## Follow-on
+Same-runner build-mode and cold audio diagnostic added to workflow; compare separate fresh browser processes on/off/on/off ABBA (actual order on/off/off/on), fixed mobile viewport and fixture, sample real click-to-scoped-row and enabled-input readiness. Do not change user sound preference globally. Prior cross-host timing confounded.
