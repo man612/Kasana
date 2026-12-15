@@ -45,6 +45,7 @@ const fields = ['id', 'amount', 'note', 'time', 'transactionType', 'paymentType'
 for (const row of [...data.transactions, ...data.planned]) {
   assert.equal(row.currencyCode, 'IDR');
   assert.equal(row.refAmount, row.amount);
+  assert.equal(row.splits.length, 0, "Review expanded split projection if seed data changes");
   assert.ok(Number.isSafeInteger(row.amount) && row.amount > 0);
 }
 const ledger = {

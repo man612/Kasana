@@ -17,7 +17,8 @@ internal data class Entry(
     val id: String, val date: LocalDate, val account: Account, val category: Category,
     val note: String, val signed: Long, val payment: String, val transfer: String?,
     val payeeId: String? = null, val tagIds: Set<String> = emptySet(),
-    val reference: String? = null, val url: String? = null, val isPlanned: Boolean = false
+    val reference: String? = null, val url: String? = null, val isPlanned: Boolean = false,
+    val splits: List<SplitAllocation> = emptyList()
 )
 internal enum class Kind { Expense, Income, Transfer }
 internal data class Draft(
@@ -25,7 +26,7 @@ internal data class Draft(
     val from: Account, val to: Account? = null, val category: Category, val payment: String = "bankTransfer",
     val date: LocalDate? = null, val isPlanned: Boolean = false, val payeeId: String? = null,
     val tagIds: Set<String> = emptySet(), val reference: String? = null, val editingId: String? = null,
-    val url: String? = null
+    val url: String? = null, val splits: List<SplitDraft> = emptyList()
 ) {
     val amount get() = parseLabAmount(digits)
     val valid get() = amount != null && (kind != Kind.Transfer || (to != null && to != from))
@@ -39,8 +40,9 @@ internal data class MonthView(
     private val flows = entries.filter { it.transfer == null }
     val income = flows.filter { it.signed > 0 }.signedSum()
     val expense = -flows.filter { it.signed < 0 }.signedSum()
-    val spending = flows.filter { it.signed < 0 }.groupBy { it.category }
-        .map { (category, group) -> category to -group.signedSum() }.sortedByDescending { it.second }
+    val spending = flows.filter { it.signed < 0 }.flatMap { it.categoryAllocations() }.groupBy { it.first }
+        .map { (category, group) -> category to -group.fold(0L) { sum, row -> checkedSum(sum, row.second) } }
+        .sortedByDescending { it.second }
     val closing get() = points.last().value
 }
 internal data class Ledger(
@@ -83,7 +85,7 @@ internal data class Ledger(
             (draft.kind != Kind.Transfer || draft.to in accounts) &&
             draft.payment in payments && draft.note.length <= 160 &&
             (draft.payeeId == null || catalog.payee(draft.payeeId) != null) &&
-            draft.tagIds.all { id -> catalog.tags.any { it.id == id } } &&
+            draft.tagIds.all { id -> catalog.tags.any { it.id == id } } && draft.validSplits(categories) &&
             (draft.reference?.length ?: 0) <= 160
     }
 
@@ -96,7 +98,8 @@ internal data class Ledger(
             digits = kotlin.math.abs(source.signed).toString(), note = source.note, from = source.account,
             to = destination, category = source.category, payment = source.payment, date = source.date,
             isPlanned = source.isPlanned, payeeId = source.payeeId, tagIds = source.tagIds,
-            reference = source.reference, editingId = source.id, url = source.url)
+            reference = source.reference, editingId = source.id, url = source.url,
+            splits = source.splits.map { SplitDraft(category = it.category, digits = it.amount.toString(), note = it.note) })
     }
 
     fun erase(id: String): Ledger {
@@ -119,7 +122,9 @@ internal data class Ledger(
         val primary = Entry(rootId, draft.date ?: asOf, draft.from, category, draft.note.trim(),
             if (draft.kind == Kind.Income) value else -value, draft.payment, transferId,
             draft.payeeId.takeUnless { pair }, draft.tagIds, draft.reference?.trim()?.takeIf { it.isNotEmpty() },
-            draft.url, draft.isPlanned)
+            draft.url, draft.isPlanned, draft.splits.map {
+                SplitAllocation(requireNotNull(it.category), requireNotNull(it.amount), it.note.trim())
+            })
         val next = if (pair) {
             val target = requireNotNull(draft.to)
             require(target in accounts)

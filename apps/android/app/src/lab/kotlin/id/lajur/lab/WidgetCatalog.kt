@@ -89,8 +89,10 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
             if (widget.categoryIds.isEmpty()) WidgetValue(null, t("Kategori pajak belum dikonfigurasi", "Tax categories not configured"))
             else {
                 val from = YearMonth.from(asOf).minusMonths((widget.months - 1).toLong()).atDay(1)
-                WidgetValue(-net(entries.filter { it.date >= from && it.category.id in widget.categoryIds && it.signed < 0 }),
-                    t("Pembayaran tercatat · bukan kewajiban pajak", "Recorded payments · not tax liability"))
+                val paid = entries.filter { it.date >= from && it.signed < 0 && it.transfer == null }
+                    .flatMap { it.categoryAllocations() }.filter { it.first.id in widget.categoryIds }
+                    .map { -it.second }.sumChecked()
+                WidgetValue(paid, t("Pembayaran tercatat · bukan kewajiban pajak", "Recorded payments · not tax liability"))
             }
         }
         WidgetId.NetWorth -> WidgetValue(month.closing, t("Aset akun pada fixture · IDR", "Fixture account assets · IDR"))

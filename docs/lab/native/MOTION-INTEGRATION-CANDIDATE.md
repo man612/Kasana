@@ -29,8 +29,8 @@ fixture extension maps the existing web simulation's 575 metadata rows
 (572 actual + 3 planned), 14 payees, 5 tags, 2 groups, 8 budget lines, 3 goals,
 3 trackers. Core balance Rp101,288,000. No actual records, backend, auth or
 persistence touched. Date, planned mode, payees, tags, references, create more,
-edit/delete/one-step undo, stable-ID journal filters, and planning/catalog views
-now use the synthetic ledger. Transfer legs remain atomic. The 18 original
+edit/delete/one-step undo, category split with unallocated remainder, stable-ID journal filters, and planning/catalog views
+now use the synthetic ledger. Transfer legs remain atomic. Category splits follow the existing backend partial allocation contract: no transfer splits, at most ten unique category allocations, positive whole IDR, remaining amount on the primary category; category analytics do not double count. The 18 original
 widget IDs are available in the session layout editor; size/order/add/remove
 are live; summaries are fixture-derived. FIRE's original entitlement/settings
 are absent. Some widget-specific options and advanced report detail are still
@@ -38,7 +38,7 @@ not equivalent to web. No claim of full widget parity.
 
 ## Explicit blockers
 
-- Full transaction parity: time of day/timezone, splits, multiple payment
+- Full transaction parity: time of day/timezone, multiple payment
   accounts, attachments, refund/link reconciliation, automation, location,
   external URL editing, FX and permissions still require actual contracts.
 - Full web route parity: account and group management/sharing, loans, vehicles,
@@ -47,7 +47,7 @@ not equivalent to web. No claim of full widget parity.
 - No persistent dashboard preference; session layout only. Taxes uses local
   category selection and recorded payments, not a tax estimate. FIRE is not
   a working calculator. The catalog has legitimate fixture empty states.
-- Android compilation and Robolectric host screenshot evidence must be judged
+- The first candidate (61c0ebb) compiled app and unit test Kotlin in Actions; host tests were blocked by Maven Central HTTP 429 for the pinned Robolectric runtime. The next candidate includes split checks. Android compilation and Robolectric host screenshot evidence must be judged
   from exact commit CI; compile errors are not release-ready. Physical 120Hz,
   TalkBack, iOS, true material parity, and owner approval are OPEN.
 - No APK until actual UI and interaction review and separate owner approval.

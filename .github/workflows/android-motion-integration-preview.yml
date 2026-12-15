@@ -47,9 +47,19 @@ jobs:
       - name: Run actual Compose host tests and render captures
         working-directory: apps/android
         run: |
-          ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
-            -I ../../scripts/lab/native-preview/preview-only.gradle \
-            :app:testLabDebugUnitTest :shared:testAndroidHostTest
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace \
+              -I ../../scripts/lab/native-preview/preview-only.gradle \
+              :app:testLabDebugUnitTest :shared:testAndroidHostTest 2>&1 | tee "$RUNNER_TEMP/lajur-host-run.log"; then
+              exit 0
+            fi
+            # Retry only the observed dependency rate limit, not failing tests.
+            if [[ "$attempt" == 3 ]] || ! grep -F 'Received status code 429 from server' "$RUNNER_TEMP/lajur-host-run.log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 20))"
+          done
       - name: Verify and retain only synthetic PNG previews and receipts
         run: python3 scripts/lab/native-preview/collect-preview.py "$RUNNER_TEMP/lajur-compose-preview"
       - name: Publish actual Compose preview (no APK)

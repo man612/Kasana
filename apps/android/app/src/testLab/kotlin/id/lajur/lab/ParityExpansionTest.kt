@@ -92,4 +92,38 @@ class ParityExpansionTest {
         assertFalse(filter.accepts(entry, month.minusMonths(1)))
         assertFalse(filter.accepts(entry.copy(tagIds = emptySet()), month))
     }
+    @Test fun splitUsesResidualPrimaryCategoryAndPreservesAccountTotal() {
+        val primary = ledger.categories.first { !it.icon.startsWith("arrow-swap") }
+        val secondary = ledger.categories.first { it != primary && !it.icon.startsWith("arrow-swap") }
+        val draft = ledger.begin().copy(category = primary, digits = "100000",
+            splits = listOf(SplitDraft(category = secondary, digits = "35000", note = "Portion")))
+        assertTrue(ledger.accepts(draft))
+        val updated = ledger.simulate(draft)
+        val row = updated.entries.single { it.id == draft.key }
+        assertEquals(mapOf(primary to -65000L, secondary to -35000L), row.categoryAllocations().toMap())
+        assertEquals(ledger.balances.values.sum() - 100000L, updated.balances.values.sum())
+        assertEquals(ledger.months.first().expense + 100000L, updated.months.first().expense)
+        assertEquals(100000L, -row.categoryAllocations().sumOf { it.second })
+        assertTrue(JournalFilter(categoryId = secondary.id).accepts(row, updated.months.first().month))
+        val editing = updated.edit(row)
+        assertEquals("35000", editing.splits.single().digits)
+        val edited = updated.simulate(editing.copy(digits = "120000"))
+        assertEquals(ledger.balances.values.sum() - 120000L, edited.balances.values.sum())
+        assertEquals(ledger.balances, edited.erase(row.id).balances)
+    }
+
+    @Test fun splitRejectsInvalidIncompleteAndRepeatedAllocations() {
+        val category = ledger.categories.first { !it.icon.startsWith("arrow-swap") }
+        val row = SplitDraft(category = category, digits = "999")
+        val draft = ledger.begin().copy(digits = "1000", splits = listOf(row))
+        assertTrue(ledger.accepts(draft))
+        assertFalse(ledger.accepts(draft.copy(splits = listOf(row.copy(digits = "1001")))))
+        assertFalse(ledger.accepts(draft.copy(splits = listOf(row.copy(digits = "0")))))
+        assertFalse(ledger.accepts(draft.copy(splits = listOf(row.copy(category = null)))))
+        assertFalse(ledger.accepts(draft.copy(splits = listOf(row.copy(digits = "400"), row.copy(digits = "500")))))
+        assertFalse(ledger.accepts(draft.copy(kind = Kind.Transfer, to = ledger.accounts[1])))
+        assertFalse(ledger.accepts(draft.copy(splits = listOf(row.copy(note = "a".repeat(101))))))
+        val income = ledger.simulate(draft.copy(kind = Kind.Income))
+        assertEquals(1000L, income.entries.single { it.id == draft.key }.categoryAllocations().sumOf { it.second })
+    }
 }

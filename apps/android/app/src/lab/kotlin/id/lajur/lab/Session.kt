@@ -13,7 +13,7 @@ import org.json.JSONObject
 internal enum class Tab { Dashboard, Accounts, Journal, Analysis }
 internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
-    Discard, Lab, Trial, DatePicker, Payee, Tags, Delete, Filters, Planned,
+    Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail
 }
 
@@ -23,7 +23,7 @@ internal data class JournalFilter(val accountId: String? = null, val categoryId:
     val active get() = this != JournalFilter()
     fun accepts(entry: Entry, month: java.time.YearMonth): Boolean =
         (accountId == null || entry.account.id == accountId) &&
-        (categoryId == null || entry.category.id == categoryId) &&
+        (categoryId == null || entry.category.id == categoryId || entry.splits.any { it.category.id == categoryId }) &&
         (payeeId == null || entry.payeeId == payeeId) &&
         (tagId == null || tagId in entry.tagIds) &&
         (kind == null || when (kind) {

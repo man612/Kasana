@@ -56,6 +56,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.DatePicker -> invoke("Tanggal transaksi", "Transaction date")
     Panel.Payee -> invoke("Penerima / pengirim", "Payee / payer")
     Panel.Tags -> invoke("Pilih tag", "Select tags")
+    Panel.Split -> invoke("Pecah kategori", "Split categories")
     Panel.Delete -> invoke("Hapus transaksi?", "Delete transaction?")
     Panel.Filters -> invoke("Filter jurnal", "Journal filters")
     Panel.Planned -> invoke("Transaksi terencana", "Planned records")
@@ -267,6 +268,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.DatePicker -> CalendarPanel(requireNotNull(session.draft), ledger, model)
                             Panel.Payee -> PayeePicker(requireNotNull(session.draft), ledger, model)
                             Panel.Tags -> TagPicker(requireNotNull(session.draft), ledger, model)
+                            Panel.Split -> SplitPanel(requireNotNull(session.draft), ledger, model)
                             Panel.Delete -> {
                                 Label(s("Transaksi akan dihapus dari sesi simulasi. Transfer menghapus kedua sisi.",
                                     "Delete from this simulation. Transfers remove both legs."), 14, color = s.muted)
@@ -384,6 +386,11 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
         entry.reference?.let { Hairline(); Detail(s("Referensi", "Reference"), it) }
         entry.url?.let { Hairline(); Detail("URL", it) }
         if (entry.isPlanned) { Hairline(); Detail(s("Status", "Status"), s("Terencana", "Planned")) }
+        if (entry.splits.isNotEmpty()) {
+            Hairline()
+            Label(s("Pembagian kategori", "Category allocations"), 13, true, s.muted)
+            entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
+        }
     } }
     RevealItem(4) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

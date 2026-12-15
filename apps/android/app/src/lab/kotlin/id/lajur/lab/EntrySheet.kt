@@ -49,8 +49,9 @@ internal fun Editor(
     val dateFocus = remember { FocusRequester() }
     val payeeFocus = remember { FocusRequester() }
     val tagsFocus = remember { FocusRequester() }
+    val splitFocus = remember { FocusRequester() }
     var more by remember(draft.key) { mutableStateOf(draft.note.isNotEmpty() || draft.payeeId != null ||
-        draft.tagIds.isNotEmpty() || draft.reference != null || draft.url != null || returningFrom in listOf(Panel.Payee, Panel.Tags)) }
+        draft.tagIds.isNotEmpty() || draft.splits.isNotEmpty() || draft.reference != null || draft.url != null || returningFrom in listOf(Panel.Payee, Panel.Tags)) }
     LaunchedEffect(Unit) {
         // Restore focus to the opener, not the amount field (which would reopen the IME).
         when (returningFrom) {
@@ -60,6 +61,7 @@ internal fun Editor(
             Panel.DatePicker -> dateFocus.requestFocus()
             Panel.Payee -> payeeFocus.requestFocus()
             Panel.Tags -> tagsFocus.requestFocus()
+            Panel.Split -> splitFocus.requestFocus()
             else -> Unit
         }
     }
@@ -78,7 +80,7 @@ internal fun Editor(
                 13, color = s.muted, align = TextAlign.Center)
         }
     } }
-    RevealItem(1) { KindSelector(draft.kind, saving, reduced, draft.isPlanned) { next ->
+    RevealItem(1) { KindSelector(draft.kind, saving, reduced, draft.isPlanned || draft.splits.isNotEmpty()) { next ->
         edit { copy(kind = next, category = if (next != Kind.Transfer && category.icon.startsWith("arrow-swap"))
             ledger.categories[2] else category, payeeId = payeeId.takeUnless { next == Kind.Transfer }) }
     } }
@@ -133,6 +135,9 @@ internal fun Editor(
                     }
                 }
             }
+            if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),
+                if (draft.splits.isEmpty()) s("Tambah", "Add") else draft.splits.size.toString() + s(" pembagian", " splits"),
+                Modifier.testTag("split-editor").focusRequester(splitFocus), !saving) { open(Panel.Split) }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("more-options")
                 .motionClick(enabled = !saving) { more = !more }, verticalAlignment = Alignment.CenterVertically) {
                 Label(s("Detail tambahan", "More options"), 14, true, modifier = Modifier.weight(1f))

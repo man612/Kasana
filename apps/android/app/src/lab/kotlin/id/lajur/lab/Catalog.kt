@@ -80,8 +80,10 @@ internal fun parseCatalog(root: JSONObject): Catalog {
 }
 
 internal fun Ledger.netForCategories(ids: Set<String>, start: LocalDate, endInclusive: LocalDate): Long =
-    entries.asSequence().filter { it.transfer == null && it.category.id in ids && it.date >= start && it.date <= endInclusive }
-        .fold(0L) { sum, e -> checkedSum(sum, e.signed) }
+    entries.asSequence().filter { it.transfer == null && it.date >= start && it.date <= endInclusive }
+        .flatMap { it.categoryAllocations().asSequence() }
+        .filter { it.first.id in ids }
+        .fold(0L) { sum, part -> checkedSum(sum, part.second) }
 
 internal fun Ledger.goalValue(goal: Goal): Long = goal.shares.fold(0L) { sum, share ->
     val account = accounts.single { it.id == share.accountId }
