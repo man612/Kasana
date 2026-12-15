@@ -1,0 +1,82 @@
+package id.lajur.mobile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun AmountInput(
+    value: String, label: String, tag: String, ink: Color, field: Color, muted: Color,
+    change: (String) -> Unit
+) {
+    val type = TextStyle(color = ink, fontSize = 30.sp, fontFeatureSettings = "tnum")
+    BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label }
+        .heightIn(min = 52.dp).background(field, RoundedCornerShape(17.dp)).padding(14.dp),
+        textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        decorationBox = { editor ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText("Rp ", style = type.copy(fontWeight = FontWeight.SemiBold))
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) BasicText("0", style = type.copy(color = muted))
+                    editor()
+                }
+            }
+        })
+}
+
+@Composable
+fun BalanceTrial(dark: Boolean, english: Boolean = false) {
+    val ink = if (dark) Color(0xfffafafa) else Color(0xff151515)
+    val canvas = if (dark) Color(0xff0b0b0b) else Color(0xffedede9)
+    val card = if (dark) Color(0xff1a1a1a) else Color.White
+    val muted = if (dark) Color(0xffb5b5b5) else Color(0xff626262)
+    var state by remember { mutableStateOf(Trial()) }
+    val valid = state.amount != null
+    fun copy(id: String, en: String) = if (english) en else id
+    Column(Modifier.fillMaxWidth().background(canvas).windowInsetsPadding(WindowInsets.safeDrawing)
+        .imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BasicText("Lajur. Lab", style = TextStyle(color = ink, fontSize = 23.sp, fontWeight = FontWeight.Bold))
+        BasicText(copy("Simulasi terpisah · IDR", "Separate simulation · IDR"), style = TextStyle(color = muted, fontSize = 14.sp))
+        Column(Modifier.fillMaxWidth().background(card, RoundedCornerShape(20.dp)).padding(18.dp)) {
+            BasicText(copy("Saldo latihan", "Practice balance"), style = TextStyle(color = muted, fontSize = 15.sp))
+            BasicText(rupiah(state.balance), Modifier.testTag("trial-balance"),
+                TextStyle(color = ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+        }
+        AmountInput(state.input, copy("Jumlah", "Amount"), "trial-amount", ink, card, muted) { state = state.edit(it) }
+        if (state.input.isNotEmpty() && !valid) {
+            BasicText(copy("Gunakan 1–12 digit di atas nol", "Use 1–12 digits above zero"), style = TextStyle(color = ink))
+        }
+        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("trial-apply")
+            .clip(RoundedCornerShape(26.dp)).background(if (valid) ink else card)
+            .clickable(enabled = valid, role = Role.Button) { state = state.applyExpense() }.padding(14.dp),
+            contentAlignment = Alignment.Center) {
+            BasicText(copy("Catat pengeluaran", "Record expense"),
+                style = TextStyle(color = if (valid) canvas else muted, fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+        }
+        if (state.applied) BasicText(copy("Tercatat di simulasi", "Recorded in simulation"),
+            Modifier.testTag("trial-applied"), TextStyle(color = ink))
+    }
+}

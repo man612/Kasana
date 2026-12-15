@@ -10,6 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -26,10 +27,14 @@ class LabRenderTest {
     }
 
     // Software capture of the actual activity content. Not physical pixels or an optical shader test.
-    private fun capture(name: String) {
+    private fun capture(name: String, dialog: Boolean = false) {
         ui.waitForIdle()
         val bitmap = ui.runOnIdle {
-            val root = ui.activity.window.decorView
+            val root = if (dialog) {
+                val current = requireNotNull(ShadowDialog.getLatestDialog())
+                check(current.isShowing)
+                requireNotNull(current.window).decorView
+            } else ui.activity.window.decorView
             Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
         }
         val colors = mutableSetOf<Int>()
@@ -57,13 +62,31 @@ class LabRenderTest {
         }
     }
 
+    @Test fun sharedBalanceExerciseIsIsolated() {
+        start()
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("trial").performScrollTo().performClick()
+        ui.onNodeWithTag("trial-balance").assertTextEquals("Rp1.250.000")
+        ui.onNodeWithTag("trial-apply").assertIsNotEnabled()
+        capture("lajur-shared-before", dialog = true)
+        ui.onNodeWithTag("trial-amount").performTextInput("12500")
+        ui.onNodeWithTag("trial-apply").assertIsEnabled().performClick()
+        ui.onNodeWithTag("trial-balance").assertTextEquals("Rp1.237.500")
+        capture("lajur-shared-after", dialog = true)
+        ui.onNodeWithTag("trial-apply").assertIsNotEnabled()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithText("Rp101,288,000").assertExists()
+    }
+
     @Test fun pickerPreservesAmountAndSavePublishesOnce() {
         start()
         ui.onNodeWithTag("add").performClick()
         ui.onNodeWithTag("save").assertIsNotEnabled()
+        capture("editor-amount", dialog = true)
         ui.onNodeWithTag("amount").performTextInput("12500")
         ui.onNodeWithTag("source").performClick()
         ui.onNodeWithTag("pickerSearch").performTextInput("Jago")
+        capture("account-picker", dialog = true)
         ui.onNodeWithText("Jago - Dana darurat").performClick()
         ui.onNodeWithTag("amount").assertTextContains("12500")
         ui.onNodeWithTag("save").assertIsEnabled().performClick()

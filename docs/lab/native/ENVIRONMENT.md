@@ -166,3 +166,20 @@ and users should not uninstall an app to bypass a signature mismatch.
   subsequent success receipt must state the actual run, SHA and digest.
 - No native security/financial parity, device measurements, stable signing
   key, update channel, or publication is established by these scripts.
+
+### Actual isolated hook rehearsal (15 December 2026 WIB)
+
+A new disposable Linux cloud home was used, not the owner's machine and
+not the private reusable configuration. The full JDK17.0.21.1+2 archive
+matched its published SHA-256. `java`, `javac`, and `jlink` executed,
+and the installer exited 0 at 23.749 s cold and 0.336 s on repeat.
+The Google command-line tools archive matched its published SHA-256
+and staged successfully; setup intentionally exited 4 at 16.501 s
+cold and 0.057 s on repeat because the disposable home had no reviewed
+SDK license. No license directory or acceptance was created. Startup
+then used the installed full JDK and correctly exited 3 for the missing
+Android platform and build-tools. This proves setup, repeatability and
+the license stop, not a working platform SDK, Android build, or reuse
+from a published Codex configuration. `actionlint` v1.7.12 validated the
+Android CI workflow locally. No Docker executable was available for the
+unrelated Compose-boundaries script; no Compose source was changed.

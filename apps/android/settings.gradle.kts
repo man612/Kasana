@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "LajurLab"
 include(":app")
+include(":shared")

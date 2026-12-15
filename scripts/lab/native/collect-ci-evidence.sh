@@ -17,8 +17,10 @@ apk="$build/outputs/apk/lab/debug/app-lab-debug.apk"
 [[ -f "$apk" && -s "$apk" && ! -L "$apk" ]] || { echo 'Lab debug APK missing or invalid.' >&2; exit 1; }
 mapfile -d '' previews < <(find "$build/previews" -maxdepth 1 -type f -name '*.png' -print0 | sort -z)
 mapfile -d '' results < <(find "$build/test-results/testLabDebugUnitTest" -maxdepth 1 -type f -name 'TEST-*.xml' -print0 | sort -z)
-(( ${#previews[@]} >= 2 && ${#results[@]} > 0 )) || {
-  echo 'Two or more real Compose renders and JUnit results are required.' >&2
+shared_results_dir="$repo/apps/android/shared/build/test-results/testAndroidHostTest"
+mapfile -d '' shared_results < <(find "$shared_results_dir" -maxdepth 1 -type f -name 'TEST-*.xml' -print0 | sort -z)
+(( ${#previews[@]} >= 2 && ${#results[@]} > 0 && ${#shared_results[@]} > 0 )) || {
+  echo 'Compose renders and separate app/shared Android JUnit results are required.' >&2
   exit 1
 }
 mkdir -p "$output/previews"
@@ -38,7 +40,7 @@ if unzip -Z1 "$apk" | grep -Ei '(^|/)([.]env[^/]*|[^/]+[.](pem|key|jks|p12|keyst
 fi
 "$build_tools/apksigner" verify --verbose --print-certs "$apk" > "$output/apk-signature.txt"
 grep -F 'certificate SHA-256 digest:' "$output/apk-signature.txt"
-python3 - "$output" "${results[@]}" -- "${previews[@]}" <<'PY'
+python3 - "$output" "${results[@]}" --shared "${shared_results[@]}" --png "${previews[@]}" <<'PY'
 import html
 import pathlib
 import re
@@ -48,20 +50,29 @@ import sys
 import xml.etree.ElementTree as ET
 
 output = pathlib.Path(sys.argv[1])
-separator = sys.argv.index("--")
-results, previews = sys.argv[2:separator], sys.argv[separator + 1:]
-counts = {key: 0 for key in ("tests", "failures", "errors", "skipped")}
-for report in results:
-    suite = ET.parse(report).getroot()
-    if suite.tag != "testsuite":
-        raise SystemExit("Expected JUnit testsuite results")
-    for key in counts:
-        counts[key] += int(suite.attrib.get(key, "0"))
-if counts["tests"] <= counts["skipped"] or counts["failures"] or counts["errors"]:
-    raise SystemExit(f"Cannot publish failed or skip-only tests: {counts}")
-(output / "test-summary.txt").write_text(
-    "".join(f"{key}={value}\n" for key, value in counts.items()), encoding="utf-8"
-)
+shared_separator = sys.argv.index("--shared")
+png_separator = sys.argv.index("--png")
+reports = {
+    "app": sys.argv[2:shared_separator],
+    "shared_android": sys.argv[shared_separator + 1:png_separator],
+}
+previews = sys.argv[png_separator + 1:]
+summary = []
+for scope, paths in reports.items():
+    counts = {key: 0 for key in ("tests", "failures", "errors", "skipped")}
+    for report in paths:
+        suite = ET.parse(report).getroot()
+        if suite.tag != "testsuite":
+            raise SystemExit(f"{scope}: Expected JUnit testsuite results")
+        for key in counts:
+            counts[key] += int(suite.attrib.get(key, "0"))
+    if counts["tests"] <= counts["skipped"] or counts["failures"] or counts["errors"]:
+        raise SystemExit(f"{scope}: Cannot publish failed or skip-only tests: {counts}")
+    summary.extend(f"{scope}.{key}={value}\n" for key, value in counts.items())
+(output / "test-summary.txt").write_text("".join(summary), encoding="utf-8")
+if not {"lajur-shared-before.png", "lajur-shared-after.png"} <= {source.name for source in map(pathlib.Path, previews)}:
+    raise SystemExit("Cross-platform Android evidence requires before/after renders of the shared Compose entry")
+
 
 figures = []
 for source in map(pathlib.Path, previews):

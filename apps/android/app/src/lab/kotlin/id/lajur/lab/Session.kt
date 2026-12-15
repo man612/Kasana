@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 internal enum class Tab { Dashboard, Accounts, Journal, Analysis }
-internal enum class Panel { Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment, Discard, Lab }
+internal enum class Panel { Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment, Discard, Lab, Trial }
 internal data class Tuning(val opacity: Int = 92, val radius: Int = 28, val blur: Int = 4, val solid: Boolean = false) {
     init { require(opacity in 86..100 && radius in 20..32 && blur in 0..6) }
     fun encode() = """{"version":1,"opacity":$opacity,"radius":$radius,"blur":$blur,"solid":$solid}"""

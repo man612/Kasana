@@ -59,3 +59,51 @@ its presentation only after complete measured parity, recovery and rollout
 planning, and a separate owner decision. Backend, authentication, tenancy,
 database, API and public support/privacy/recovery paths are not retired by a
 frontend decision.
+
+## Standard macOS lane, no Mac required from the owner
+
+[GitHub documents](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)
+the standard `macos-15` ARM64 public runner (three M1 vCPUs,
+7 GB RAM and 14 GB nominal SSD). Standard public compute is free
+per [GitHub billing](https://docs.github.com/en/actions/concepts/billing-and-usage);
+disk available to the process and job queue delay are measured, not
+promised. No larger runner, third-party remote Mac or Apple membership.
+
+The [ARM macOS 15 runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md)
+observed 15 December lists image version `20261207.0585.1`, exact
+Xcode 26.0.1 build 17A400, and an installed matching iOS 26.0 simulator
+with iPhone 17. We prefer this to macOS 26 because its
+[ARM inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md)
+on the same date lists the Xcode 26.0.1 application but not an installed
+26.0 iPhone runtime. Kotlin 2.2.21's Xcode 26
+[support notes](https://kotlinlang.org/docs/whatsnew2220.html)
+admit this conservative first candidate, not Xcode 27 or every
+future minor. Any pinned item missing in the real runner will fail
+admission; it will not silently download macOS tools or Apple assets.
+
+The [iOS simulator workflow](../../../.github/workflows/ios-native-smoke.yml)
+checks out the exact revision, validates the Gradle wrapper, checks
+available tools and free disk, starts an installed simulator, runs
+Kotlin/Native tests and links the Apple silicon simulator framework.
+It then uses the actual Xcode scheme and runs XCTest without provisioning.
+Expected evidence is a UI interaction on the shared Compose screen,
+including before/after attachments and a source SHA stamped in the
+simulator bundle. **Raw XCResult, signed binaries, provisioning,
+API credentials and IPA files are not uploaded.** The workflow
+publishes only assertion summaries, checked PNGs, exact source provenance
+and SHA-256 checksums in a bounded one-day evidence ZIP. GitHub only
+[enables new manually dispatched workflows on the default branch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow);
+we use the authorized candidate branch push without altering main.
+The first simulator run is cold; caches and repeated proof require
+evidence on the same source, not a generic claim from Gradle setup.
+
+At I-R0: source/design/provenance and the supported runner route
+identified; physical iPhone, real app security, finance parity and
+App Store evidence not run. Signing, distribution readiness and
+license/rights are separate open gates; see the [actual license](../../../LICENSE),
+[Apple terms](https://developer.apple.com/support/terms/) and
+[review guidelines](https://developer.apple.com/app-store/review/guidelines/).
+No compatibility conclusion, relicense, store login, signing identity,
+app publication or fee is authorized. Actual I-R1 run SHA, toolchain,
+test counts, screenshot digests and remaining scope belong in the CI
+receipt.

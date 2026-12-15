@@ -19,3 +19,19 @@ verified. Bash syntax and actionlint passed; public identity and maintained
 documentation checks passed. The Compose-boundaries Docker check could not
 execute on the working host (no Docker); no Docker or backend configuration
 was edited. Do not use host source compilation as proof of APK or iOS binary.
+
+## Multiplatform increment
+
+The unchanged first Android checkpoint tree `ad503a4494ec80d3b2db917592d5a59edbed1673`
+is published as [d513a4df](https://github.com/man612/Kasana/commit/d513a4df5568e8061e1901092d06d6115e779df7)
+and has a separate [exact Android CI run](https://github.com/man612/Kasana/actions/runs/49591385974).
+It predates the shared increment and is not a result for that increment.
+
+The minimal KMP/CMP increment keeps Android as the full lab and adds a
+portable balance/editor shared by Android and a thin iOS host. Local host
+compilation and 11 focused JUnit cases (8 prior ledger, 3 shared) passed in the
+diagnostic harness. The configured Gradle graph listed the real Android host
+test, iOS simulator test and iOS framework link tasks. This verifies source
+and configuration only. The Apple lane must still execute both Native tests
+and XCUITest against the same remote commit as the Android lab before I-R1
+can pass. Apple distribution and the existing Vue fallback are out of scope.

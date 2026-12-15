@@ -1,5 +1,7 @@
 package id.lajur.lab
 
+import id.lajur.mobile.checkedSum
+import id.lajur.mobile.parseLabAmount
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.OffsetDateTime
@@ -20,18 +22,20 @@ internal data class Draft(
     val key: String, val kind: Kind = Kind.Expense, val digits: String = "", val note: String = "",
     val from: Account, val to: Account? = null, val category: Category, val payment: String = "bankTransfer"
 ) {
-    val amount get() = digits.takeIf { it.matches(Regex("[0-9]{1,12}")) }?.toLongOrNull()?.takeIf { it > 0 }
+    val amount get() = parseLabAmount(digits)
     val valid get() = amount != null && (kind != Kind.Transfer || (to != null && to != from))
 }
+private fun List<Entry>.signedSum(initial: Long = 0L) = fold(initial) { value, entry -> checkedSum(value, entry.signed) }
+
 internal data class DayPoint(val date: LocalDate, val value: Long)
 internal data class MonthView(
     val month: YearMonth, val opening: Long, val points: List<DayPoint>, val entries: List<Entry>
 ) {
     private val flows = entries.filter { it.transfer == null }
-    val income = flows.filter { it.signed > 0 }.sumOf { it.signed }
-    val expense = -flows.filter { it.signed < 0 }.sumOf { it.signed }
+    val income = flows.filter { it.signed > 0 }.signedSum()
+    val expense = -flows.filter { it.signed < 0 }.signedSum()
     val spending = flows.filter { it.signed < 0 }.groupBy { it.category }
-        .map { (category, group) -> category to -group.sumOf { it.signed } }.sortedByDescending { it.second }
+        .map { (category, group) -> category to -group.signedSum() }.sortedByDescending { it.second }
     val closing get() = points.last().value
 }
 internal data class Ledger(
@@ -39,17 +43,18 @@ internal data class Ledger(
     val entries: List<Entry>, val planned: List<Entry>, val bills: List<Bill>
 ) {
     val balances = accounts.associateWith { account ->
-        account.opening + entries.filter { it.account == account }.sumOf { it.signed }
+        entries.filter { it.account == account }.signedSum(account.opening)
     }
     val months = entries.map { YearMonth.from(it.date) }.distinct().sortedDescending().map { month ->
         val start = month.atDay(1)
         val rows = entries.filter { YearMonth.from(it.date) == month }
-        val opening = accounts.sumOf { it.opening } + entries.filter { it.date < start }.sumOf { it.signed }
+        val initial = accounts.fold(0L) { value, account -> checkedSum(value, account.opening) }
+        val opening = entries.filter { it.date < start }.signedSum(initial)
         val daily = rows.groupBy { it.date }
         var value = opening
         val points = (1..minOf(asOf, month.atEndOfMonth()).dayOfMonth).map { d ->
             val day = month.atDay(d)
-            value += daily[day].orEmpty().sumOf { it.signed }
+            value = daily[day].orEmpty().signedSum(value)
             DayPoint(day, value)
         }
         MonthView(month, opening, points, rows)
@@ -110,7 +115,7 @@ internal fun parseLedger(text: String): Ledger {
     require(ledger.accounts.size == 6 && ledger.entries.size == 572 && ledger.entries.distinctBy { it.id }.size == 572)
     require(ledger.entries.all { it.date <= ledger.asOf } && ledger.planned.all { it.date > ledger.asOf })
     ledger.entries.filter { it.transfer != null }.groupBy { it.transfer }.values.forEach { legs ->
-        require(legs.size == 2 && legs[0].account != legs[1].account && legs.sumOf { it.signed } == 0L)
+        require(legs.size == 2 && legs[0].account != legs[1].account && legs.signedSum() == 0L)
     }
     accountRows.read { require(ledger.balances.getValue(accounts.getValue(it.getString("id"))) == it.getLong("currentBalance")) }
     return ledger

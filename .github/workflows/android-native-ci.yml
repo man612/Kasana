@@ -75,7 +75,7 @@ jobs:
         run: |
           ./gradlew --version
           time ./gradlew --no-daemon --build-cache --max-workers=2 --stacktrace \
-            :app:assembleLabDebug :app:testLabDebugUnitTest :app:lintLabDebug
+            :app:assembleLabDebug :app:testLabDebugUnitTest :shared:testAndroidHostTest :app:lintLabDebug
       - name: Verify and package only synthetic lab outputs
         shell: bash
         run: bash scripts/lab/native/collect-ci-evidence.sh "$RUNNER_TEMP/lajur-native-lab"

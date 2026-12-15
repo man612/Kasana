@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import id.lajur.mobile.AmountInput
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
@@ -104,17 +103,19 @@ internal fun Action(
 @Composable
 internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, change: (String) -> Unit) {
     val s = style
-    val size = if (numeric) 30 else 15
+    if (numeric) {
+        AmountInput(value, hint, tag, s.text, s.field, s.muted, change)
+        return
+    }
+    val size = 15
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = hint }
         .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
         textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
         cursorBrush = SolidColor(s.text), singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text),
         decorationBox = { editor ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (numeric) Label("Rp ", size, true)
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Label(if (numeric) "0" else hint, size, color = s.muted)
+                    if (value.isEmpty()) Label(hint, size, color = s.muted)
                     editor()
                 }
             }

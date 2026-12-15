@@ -1,0 +1,149 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        A00000000000000000000001 = {
+            isa = PBXProject;
+            attributes = {
+                BuildIndependentTargetsInParallel = YES;
+                LastUpgradeCheck = 2600;
+                TargetAttributes = {
+                    A00000000000000000000002 = { CreatedOnToolsVersion = 26.0; };
+                    A00000000000000000000003 = {
+                        CreatedOnToolsVersion = 26.0;
+                        TestTargetID = A00000000000000000000002;
+                    };
+                };
+            };
+            buildConfigurationList = D00000000000000000000001;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = id;
+            hasScannedForEncodings = 0;
+            knownRegions = (id, en, Base,);
+            mainGroup = B00000000000000000000001;
+            productRefGroup = B00000000000000000000004;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (A00000000000000000000002, A00000000000000000000003,);
+        };
+        A00000000000000000000002 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = D00000000000000000000002;
+            buildPhases = (C00000000000000000000001, C00000000000000000000002, C00000000000000000000003,);
+            buildRules = ();
+            dependencies = ();
+            name = LajurLab;
+            productName = LajurLab;
+            productReference = B00000000000000000000008;
+            productType = "com.apple.product-type.application";
+        };
+        A00000000000000000000003 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = D00000000000000000000003;
+            buildPhases = (C00000000000000000000004, C00000000000000000000005, C00000000000000000000006,);
+            buildRules = ();
+            dependencies = (A00000000000000000000004,);
+            name = LajurLabUITests;
+            productName = LajurLabUITests;
+            productReference = B00000000000000000000009;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+        A00000000000000000000004 = {
+            isa = PBXTargetDependency;
+            target = A00000000000000000000002;
+            targetProxy = A00000000000000000000005;
+        };
+        A00000000000000000000005 = {
+            isa = PBXContainerItemProxy;
+            containerPortal = A00000000000000000000001;
+            proxyType = 1;
+            remoteGlobalIDString = A00000000000000000000002;
+            remoteInfo = LajurLab;
+        };
+
+        B00000000000000000000001 = {
+            isa = PBXGroup;
+            children = (B00000000000000000000002, B00000000000000000000003, B00000000000000000000004,);
+            sourceTree = "<group>";
+        };
+        B00000000000000000000002 = {
+            isa = PBXGroup;
+            children = (B00000000000000000000005, B00000000000000000000006,);
+            path = LajurLab;
+            sourceTree = "<group>";
+        };
+        B00000000000000000000003 = {
+            isa = PBXGroup;
+            children = (B00000000000000000000007,);
+            path = LajurLabUITests;
+            sourceTree = "<group>";
+        };
+        B00000000000000000000004 = {
+            isa = PBXGroup;
+            children = (B00000000000000000000008, B00000000000000000000009,);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        B00000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LajurLabApp.swift; sourceTree = "<group>"; };
+        B00000000000000000000006 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        B00000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LajurLabUITests.swift; sourceTree = "<group>"; };
+        B00000000000000000000008 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = LajurLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        B00000000000000000000009 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = LajurLabUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+
+        C00000000000000000000001 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C00000000000000000000007,); runOnlyForDeploymentPostprocessing = 0; };
+        C00000000000000000000002 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        C00000000000000000000003 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        C00000000000000000000004 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C00000000000000000000008,); runOnlyForDeploymentPostprocessing = 0; };
+        C00000000000000000000005 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        C00000000000000000000006 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        C00000000000000000000007 = { isa = PBXBuildFile; fileRef = B00000000000000000000005; };
+        C00000000000000000000008 = { isa = PBXBuildFile; fileRef = B00000000000000000000007; };
+
+        D00000000000000000000001 = { isa = XCConfigurationList; buildConfigurations = (D00000000000000000000004,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+        D00000000000000000000002 = { isa = XCConfigurationList; buildConfigurations = (D00000000000000000000005,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+        D00000000000000000000003 = { isa = XCConfigurationList; buildConfigurations = (D00000000000000000000006,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+        D00000000000000000000004 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ARCHS = arm64;
+                CLANG_ENABLE_MODULES = YES;
+                CLANG_ENABLE_OBJC_ARC = YES;
+                DEBUG_INFORMATION_FORMAT = dwarf;
+                IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+                ONLY_ACTIVE_ARCH = YES;
+                SDKROOT = iphonesimulator;
+                SUPPORTED_PLATFORMS = iphonesimulator;
+                SUPPORTS_MACCATALYST = NO;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Debug;
+        };
+        D00000000000000000000005 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/../android/shared/build/bin/iosSimulatorArm64/debugFramework",);
+                INFOPLIST_FILE = LajurLab/Info.plist;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks",);
+                OTHER_LDFLAGS = ("$(inherited)", "-framework", LajurShared, "-ObjC", "-lc++", "-lsqlite3", "-framework", Metal, "-framework", CoreText, "-framework", QuartzCore,);
+                PRODUCT_BUNDLE_IDENTIFIER = id.lajur.lab.ios;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+            };
+            name = Debug;
+        };
+        D00000000000000000000006 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = id.lajur.lab.ios.uitests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                TEST_TARGET_NAME = LajurLab;
+            };
+            name = Debug;
+        };
+    };
+    rootObject = A00000000000000000000001;
+}

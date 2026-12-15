@@ -55,6 +55,7 @@ val freezeLedger by tasks.registering(Exec::class) {
 tasks.named("preBuild") { dependsOn(freezeLedger) }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.material)

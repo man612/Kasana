@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import id.lajur.mobile.BalanceTrial
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.animateContentSize
@@ -39,6 +40,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Payment -> invoke("Pembayaran", "Payment")
     Panel.Discard -> invoke("Buang draf?", "Discard draft?")
     Panel.Lab -> "Design Lab"
+    Panel.Trial -> invoke("Simulasi saldo", "Balance trial")
 }
 
 @Composable
@@ -79,7 +81,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                 }
                 Spacer(Modifier.height(8.dp))
                 key(panel) {
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                    Column(Modifier.weight(1f, fill = false)
+                        .then(if (panel == Panel.Trial) Modifier else Modifier.verticalScroll(rememberScrollState()))
                         .padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (panel) {
                             Panel.Directory -> {
@@ -95,7 +98,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel) {
                                 Action("Design Lab", Modifier.fillMaxWidth().testTag("lab")) {
                                     model.update { copy(panel = Panel.Lab) }
                                 }
+                                Action(s.title(Panel.Trial), Modifier.fillMaxWidth().testTag("trial")) {
+                                    model.update { copy(panel = Panel.Trial) }
+                                }
                             }
+                            Panel.Trial -> BalanceTrial(s.dark, s.english)
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model, session.saving)
                             Panel.Discard -> {
                                 Label(s("Perubahan ini belum disimpan.", "Your changes have not been saved."))

@@ -1,0 +1,96 @@
+name: iOS Native Simulator Lab
+
+on:
+  push:
+    branches: [lab/lajur-android-native]
+    paths:
+      - '.github/workflows/ios-native-smoke.yml'
+      - '.nvmrc'
+      - 'apps/android/**'
+      - 'apps/iosApp/**'
+      - 'scripts/lab/native-ios/**'
+      - 'scripts/lab/worthful/native-fixtures.mjs'
+      - 'scripts/lab/worthful/native-planning-fixtures.mjs'
+      - 'packages/shared/**'
+  pull_request:
+    paths:
+      - '.github/workflows/ios-native-smoke.yml'
+      - '.nvmrc'
+      - 'apps/android/**'
+      - 'apps/iosApp/**'
+      - 'scripts/lab/native-ios/**'
+      - 'scripts/lab/worthful/native-fixtures.mjs'
+      - 'scripts/lab/worthful/native-planning-fixtures.mjs'
+      - 'packages/shared/**'
+  # GitHub allows new manual runs only after this workflow is on the
+  # default branch; until separate authorization, use candidate push CI.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-lab-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  simulator:
+    if: >-
+      github.repository == 'man612/Kasana' &&
+      toJSON(github.event.repository.private) == 'false' &&
+      (((github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+        github.ref == 'refs/heads/lab/lajur-android-native') ||
+       (github.event_name == 'pull_request' && github.head_ref == 'lab/lajur-android-native' &&
+        github.event.pull_request.head.repo.full_name == 'man612/Kasana'))
+    # The standard ARM macOS 15 image lists both Xcode 26.0.1 and the
+    # matching iOS 26.0 runtime. Capability checks fail closed if it changes.
+    runs-on: macos-15
+    timeout-minutes: 28
+    env:
+      CI: 'true'
+      TZ: Asia/Jakarta
+      LAJUR_IOS_EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the revision under test
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Select repository-pinned Node for the synthetic fixture
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e # v5.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - name: Validate the Gradle wrapper without simulator or compiler caches
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+        with:
+          validate-wrappers: true
+          cache-disabled: true
+      - name: Run Kotlin Native tests and actual unsigned XCUITest on iOS
+        shell: bash
+        run: bash scripts/lab/native-ios/run-simulator-smoke.sh "$RUNNER_TEMP/lajur-ios-simulator"
+      - name: Publish synthetic render evidence only (no app, IPA or signing)
+        id: evidence
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lajur-ios-simulator-${{ github.sha }}
+          path: ${{ runner.temp }}/lajur-ios-simulator/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Record simulator scope
+        shell: bash
+        env:
+          ARTIFACT_URL: ${{ steps.evidence.outputs.artifact-url }}
+          ARTIFACT_SHA: ${{ steps.evidence.outputs.artifact-digest }}
+        run: |
+          {
+            echo '### iOS Native Simulator Lab (synthetic only)'
+            printf 'Checkout: `%s`\n\n' "$LAJUR_IOS_EXPECTED_SHA"
+            printf '[Download render evidence ZIP](%s) · ZIP SHA-256 `%s`\n\n' "$ARTIFACT_URL" "$ARTIFACT_SHA"
+            echo 'No physical iPhone, release signing, IPA or App Store evidence.'
+          } >> "$GITHUB_STEP_SUMMARY"
