@@ -25,7 +25,11 @@ def verify_manifest(root, track, code):
     if len(apps) != 1:
         raise ValueError("expected one APK application")
     app = apps[0]
-    for attr in ("debuggable", "allowBackup", "usesCleartextTraffic"):
+    # Android defaults debuggable to false. Gradle explicitly sets it off;
+    # hardcoding it in a manifest source is a fatal Android lint error.
+    if app.get(ANDROID + "debuggable", "false") != "false":
+        raise ValueError("APK application must not be debuggable")
+    for attr in ("allowBackup", "usesCleartextTraffic"):
         if app.get(ANDROID + attr) != "false":
             raise ValueError(f"APK application must declare {attr}=false")
     profiles = app.findall("profileable")

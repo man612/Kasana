@@ -21,7 +21,7 @@ permission, business rule, backend behavior, persisted state or live data.
 Compared with the previous screen, Dashboard promotes the balance (system
 37sp, tabular figures), uses a compact signed change chip and single solid
 hero, keeps the actual sparkline and dedicates a lower edge to its period
-and explorer. A new “Bulan ini” group separates paired spending and obligations.
+and explorer. A new “Ringkasan” group pairs selected-period spending and upcoming obligations without implying that both cards share the same date window.
 The paired cards fit at ≥326dp available width and font scale ≤1.1, with no
 intrinsic pre-measure; the stacked order is retained at narrower/large-font
 settings. Recent entries get an editorial section head with direct “Semua”

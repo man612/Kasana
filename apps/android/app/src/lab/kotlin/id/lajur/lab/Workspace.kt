@@ -56,7 +56,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                     BalanceHero(month) { model.update { copy(panel = Panel.Trend) } }
                 }
                 item("insights-section") {
-                    Label(s("Bulan ini", "This month"), 19, true, modifier = Modifier.semantics { heading() })
+                    Label(s("Ringkasan", "Highlights"), 19, true, modifier = Modifier.semantics { heading() })
                 }
                 item("insights") {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -85,7 +85,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
             Tab.Accounts -> {
                 item("total") {
                     Card {
-                        Label(s("Portofolio · 6 akun", "Portfolio · 6 accounts"), 13, color = s.muted)
+                        Label(s("Portofolio · ${ledger.accounts.size} akun", "Portfolio · ${ledger.accounts.size} accounts"), 13, color = s.muted)
                         Label(s.money(ledger.balances.values.sum()), 35, true)
                     }
                 }

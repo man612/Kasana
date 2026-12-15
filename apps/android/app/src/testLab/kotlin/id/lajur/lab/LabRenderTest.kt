@@ -66,9 +66,11 @@ class LabRenderTest {
 
     @Test fun dashboardReadingOrderPreservesPeriodTrendAndJournal() {
         start()
-        ui.onNodeWithText("This month").assertIsDisplayed()
+        ui.onNodeWithText("Highlights").assertIsDisplayed()
         ui.onNodeWithContentDescription("Previous month").performClick()
         ui.onNodeWithText("Nov 2026").assertIsDisplayed()
+        ui.onNodeWithText("Highlights").assertIsDisplayed()
+        ui.onNodeWithText("This month").assertDoesNotExist()
         ui.onNodeWithTag("balance").performClick()
         ui.onNodeWithText("Explore trend", substring = false).assertIsDisplayed()
         ui.onNodeWithTag("close").performClick()

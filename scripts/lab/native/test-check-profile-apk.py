@@ -27,6 +27,10 @@ class ProfileChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "package"):
             manifest(ET.fromstring(VALID), "stable", 17)
 
+    def test_omission_of_debuggable_uses_platform_false(self):
+        implicit_false = VALID.replace(' android:debuggable="false"', '')
+        checks["verify_manifest"](ET.fromstring(implicit_false), "sample", 17)
+
     def test_reject_manifest_unsafe_flags(self):
         for name in ("debuggable", "allowBackup", "usesCleartextTraffic"):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
