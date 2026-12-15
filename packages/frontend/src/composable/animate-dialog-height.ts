@@ -5,9 +5,32 @@ import type { Directive } from 'vue';
 // Retarget on actual DOM changes rather than treating every animation frame
 // as a new target. Read the natural size only on a coalesced content change.
 const observers = new WeakMap<HTMLElement, () => void>();
-const DURATION_MS = 260;
+const OMEGA = 26;
 const MIN_CHANGE_PX = 4;
-const EASING = 'cubic-bezier(0.22, 0.8, 0.25, 1)';
+type Spring = { from: number; to: number; velocity: number; duration: number };
+export function springHeightState(from: number, to: number, velocity: number, time: number) {
+  const delta = from - to;
+  const coefficient = velocity + OMEGA * delta;
+  const decay = Math.exp(-OMEGA * time);
+  return {
+    height: to + (delta + coefficient * time) * decay,
+    velocity: (coefficient - OMEGA * (delta + coefficient * time)) * decay,
+  };
+}
+export function springHeightFrames(from: number, to: number, velocity = 0) {
+  const step = 1 / 120;
+  let count = 1;
+  for (; count < 72; count++) {
+    const state = springHeightState(from, to, velocity, count * step);
+    if (Math.abs(state.height - to) < 0.35 && Math.abs(state.velocity) < 10) break;
+  }
+  const duration = count * step;
+  const frames = Array.from({ length: count + 1 }, (_, i) => ({
+    height: `${i === count ? to : Math.max(1, springHeightState(from, to, velocity, i * step).height)}px`,
+    offset: i / count,
+  }));
+  return { frames, duration };
+}
 
 export function observeDialogHeight(element: HTMLElement): () => void {
   if (typeof ResizeObserver === 'undefined' || typeof element.animate !== 'function') return () => {};
@@ -16,7 +39,7 @@ export function observeDialogHeight(element: HTMLElement): () => void {
   let wasResizingForKeyboard = element.hasAttribute('data-keyboard-resize');
   let animation: Animation | null = null;
   let target = 0;
-  let deadline = 0;
+  let spring: Spring | null = null;
   let frame = 0;
   let disposed = false;
   const keyboard = () => element.hasAttribute('data-keyboard-resize');
@@ -31,48 +54,54 @@ export function observeDialogHeight(element: HTMLElement): () => void {
   const cancel = () => {
     const old = animation;
     animation = null;
+    spring = null;
     old?.cancel();
   };
-  const start = (from: number, to: number, duration = DURATION_MS) => {
+  const start = (from: number, to: number, velocity = 0) => {
     previousHeight = to;
-    if (Math.abs(from - to) < MIN_CHANGE_PX || duration < 16 || blocked() || capped(to)) return;
-    // CSS height uses the element's box-sizing. Modal primitives are border-box;
-    // the split wrapper is also border-box via the shared reset.
+    if (Math.abs(from - to) < MIN_CHANGE_PX || blocked() || capped(to)) return;
+    const boundedVelocity = Math.max(-3000, Math.min(3000, velocity));
+    const { frames, duration } = springHeightFrames(from, to, boundedVelocity);
     target = to;
-    deadline = performance.now() + duration;
-    const next = element.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-      duration,
-      easing: EASING,
-    });
+    spring = { from, to, velocity: boundedVelocity, duration };
+    const next = element.animate(frames, { duration: duration * 1000, easing: 'linear' });
     animation = next;
     void next.finished.catch(() => undefined).then(() => {
       if (disposed || animation !== next) return;
       animation = null;
-      // The next ResizeObserver notification reconciles non-DOM changes,
-      // such as images or a viewport resize. Do not reuse a stale frame.
+      spring = null;
       previousHeight = to;
     });
   };
   const retarget = () => {
     frame = 0;
-    if (disposed || !animation) return;
+    const current = animation;
+    const motion = spring;
+    if (disposed || !current || !motion) return;
     if (blocked()) {
       cancel();
       previousHeight = undefined;
       return;
     }
+    const elapsed = Math.max(0, Math.min(motion.duration, Number(current.currentTime ?? 0) / 1000));
+    const { velocity } = springHeightState(motion.from, motion.to, motion.velocity, elapsed);
     const from = element.offsetHeight;
-    const oldTarget = target;
-    const remaining = deadline - performance.now();
-    cancel();
-    // Cancel exposes the natural height; both reads happen before this paint.
-    const natural = element.offsetHeight;
-    if (!Number.isFinite(natural) || natural <= 0) {
-      previousHeight = undefined;
-      return;
+    // Temporarily detach the keyframe effect to read intrinsic geometry.
+    // Restore the SAME timeline before paint if its destination is unchanged.
+    // This avoids restarting on cosmetic class/attribute mutations.
+    const effect = current.effect;
+    if (!(effect instanceof KeyframeEffect)) return;
+    let natural: number;
+    try {
+      effect.target = null;
+      natural = element.offsetHeight;
+    } finally {
+      effect.target = element;
     }
-    const duration = Math.abs(natural - oldTarget) < MIN_CHANGE_PX ? remaining : DURATION_MS;
-    start(from, natural, duration);
+    if (!Number.isFinite(natural) || natural <= 0) return;
+    if (Math.abs(natural - target) < MIN_CHANGE_PX) return;
+    cancel();
+    start(from, natural, velocity);
   };
   const schedule = () => {
     if (!animation || frame || disposed) return;

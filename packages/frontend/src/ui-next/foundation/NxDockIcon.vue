@@ -11,12 +11,12 @@ defineProps<{kind:number;active:boolean}>();
 </template>
 <style scoped>
 .nx-dock-icon{flex:none;}
-[data-active=true][data-kind="0"] rect{transform-box:fill-box;transform-origin:center;animation:tile var(--kasana-motion-normal) var(--kasana-motion-ease) both;}
+[data-active=true][data-kind="0"] rect{transform-box:fill-box;transform-origin:center;animation:tile 360ms cubic-bezier(.2,.65,.3,1) both;}
 [data-active=true][data-kind="0"] rect:nth-child(2){animation-delay:12ms;}[data-active=true][data-kind="0"] rect:nth-child(3){animation-delay:24ms;}[data-active=true][data-kind="0"] rect:nth-child(4){animation-delay:36ms;}
-[data-active=true] .clasp{transform-box:fill-box;transform-origin:left center;animation:clasp var(--kasana-motion-normal) var(--kasana-motion-ease) both;}
-[data-active=true] .paper{transform-origin:center;animation:paper var(--kasana-motion-normal) var(--kasana-motion-ease) both;}
-[data-active=true] .ink{stroke-dasharray:1;animation:ink var(--kasana-motion-normal) var(--kasana-motion-ease) both;}
-[data-active=true] .bar{transform-box:fill-box;transform-origin:center bottom;animation:grow var(--kasana-motion-normal) var(--kasana-motion-ease) both;}
+[data-active=true] .clasp{transform-box:fill-box;transform-origin:left center;animation:clasp 360ms cubic-bezier(.2,.65,.3,1) both;}
+[data-active=true] .paper{transform-origin:center;animation:paper 360ms cubic-bezier(.2,.65,.3,1) both;}
+[data-active=true] .ink{stroke-dasharray:1;animation:ink 330ms cubic-bezier(.2,.65,.3,1) both;}
+[data-active=true] .bar{transform-box:fill-box;transform-origin:center bottom;animation:grow 360ms cubic-bezier(.2,.65,.3,1) both;}
 [data-active=true] .bar:nth-child(3){animation-delay:18ms;}[data-active=true] .bar:nth-child(4){animation-delay:36ms;}
 @keyframes tile{0%{transform:scale(.6);opacity:.3;}65%{transform:scale(1.13);}100%{transform:scale(1);opacity:1;}}
 @keyframes clasp{0%{transform:translateX(-2px) rotate(-20deg);}60%{transform:translateX(1px) rotate(9deg);}100%{transform:none;}}

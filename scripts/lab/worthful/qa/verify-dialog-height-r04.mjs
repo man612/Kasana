@@ -35,7 +35,7 @@ try {
           document.body.append(shell);
           const calls=[];
           const original=shell.animate.bind(shell);
-          shell.animate=(frames,options)=>{calls.push({from:parseFloat(frames[0].height),to:parseFloat(frames[1].height),at:performance.now()});return original(frames,options);};
+          shell.animate=(frames,options)=>{calls.push({from:parseFloat(frames[0].height),to:parseFloat(frames.at(-1).height),at:performance.now()});return original(frames,options);};
           const cleanup=observeDialogHeight(shell);
           const sleep=ms=>new Promise(r=>setTimeout(r,ms));
           try {

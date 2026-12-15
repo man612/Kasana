@@ -151,7 +151,7 @@ class="size-4 transition-transform duration-200 motion-reduce:transition-none"
         <template v-if="isMobileView">
           <Sheet.Sheet :open="isMobileSheetOpen" @update:open="isMobileSheetOpen = $event">
             <Sheet.SheetTrigger as-child>
-              <Button size="icon-sm" variant="ghost" class="shrink-0" :aria-label="t('kasana.navigation.openMenu')">
+              <Button size="icon-sm" variant="ghost" class="shrink-0 nx-sidebar-trigger" @pointerdown="sidebarPointerOpen = $event.pointerType === 'touch'" @keydown="sidebarPointerOpen = false" :aria-label="t('kasana.navigation.openMenu')">
                 <LayoutGridIcon class="size-5 nx-directory-icon" />
               </Button>
             </Sheet.SheetTrigger>
@@ -160,17 +160,17 @@ class="size-4 transition-transform duration-200 motion-reduce:transition-none"
               compact-close
               side="left"
               :overlay-class="[
-                'lajur-mobile-sidebar-overlay bg-black/60 duration-220 motion-reduce:animate-none!',
+                'lajur-mobile-sidebar-overlay bg-black/60 data-[state=open]:duration-320 data-[state=closed]:duration-240 motion-reduce:animate-none!',
                 sidebarGesture && 'animate-none!',
                 skipSidebarOpenAnimation && 'data-[state=open]:animate-none!',
               ]"
               :class="[
                 'w-[min(82vw,22rem)] max-w-none overflow-hidden px-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
-                'data-[state=closed]:duration-220 data-[state=open]:duration-220 motion-reduce:animate-none!',
+                'data-[state=closed]:duration-240 data-[state=open]:duration-320 data-[state=open]:ease-[cubic-bezier(0.22,0.75,0.25,1)] data-[state=closed]:ease-[cubic-bezier(0.4,0,0.8,1)] motion-reduce:animate-none!',
                 sidebarGesture && 'animate-none!',
                 skipSidebarOpenAnimation && 'data-[state=open]:animate-none!',
               ]"
-              @open-auto-focus="sidebarGesture && $event.preventDefault()"
+              @open-auto-focus="onSidebarAutoFocus"
             >
               <Sheet.SheetTitle class="sr-only">{{ $t('kasana.navigation.openMenu') }}</Sheet.SheetTitle>
               <Sheet.SheetDescription class="sr-only">{{ $t('kasana.navigation.openMenu') }}</Sheet.SheetDescription>
@@ -303,7 +303,35 @@ const { gesture: sidebarGesture, skipOpenAnimation: skipSidebarOpenAnimation } =
   enabled: isMobileView,
   open: isMobileSheetOpen,
 });
+let sidebarPointerOpen = false;
+const onSidebarAutoFocus = (event: Event) => {
+  if (sidebarGesture.value) {
+    event.preventDefault();
+    sidebarPointerOpen = false;
+    return;
+  }
+  if (!sidebarPointerOpen) return;
+  sidebarPointerOpen = false;
+  const panel = document.querySelector<HTMLElement>('[data-mobile-sidebar]');
+  if (!panel) return;
+  event.preventDefault();
+  panel.focus({ preventScroll: true });
+};
 watch(route, () => {
   isMobileSheetOpen.value = false;
 });
 </script>
+
+<style scoped>
+.nx-sidebar-trigger {
+  touch-action: manipulation;
+  transition: transform 230ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.nx-sidebar-trigger:active {
+  transform: scale(0.9);
+  transition-duration: 85ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-sidebar-trigger { transition: none; }
+}
+</style>
