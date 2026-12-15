@@ -105,7 +105,10 @@ const onInput = (event: Event) => {
 };
 
 onMounted(() => {
-  if (props.autofocus) inputRef.value?.focus();
+  // The transaction editor mounts while prepopulation can still disable the
+  // amount field. Focusing a disabled input does nothing, but can force layout.
+  const input = inputRef.value;
+  if (props.autofocus && input && !input.disabled) input.focus();
 });
 
 

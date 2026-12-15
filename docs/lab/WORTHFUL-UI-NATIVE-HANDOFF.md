@@ -97,3 +97,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 - [Scoped style invalidation](evidence/r04-style-invalidation-2026-12-15.md): controlled A/B median style 201 -> 30.5ms, source verification and scroll PASS, 42 route diagnostic visits; remaining cold/Payees/Dashboard/editor/device gates, no release acceptance.
 
 - [Shared viewport and frame-budget diagnostic](evidence/r04-shared-viewport-frame-budget-2026-12-15.md): shared resize source and reused Payees formatter verified, rejected DOM and lazy-dialog experiments reverted; 59.88Hz harness cannot accept 120FPS, cold Journal and entry open are next bottlenecks.
+
+- [Editor disabled autofocus and measurement correction](evidence/r04-editor-focus-2026-12-15.md): four A/B disabled focus calls 11-22ms eliminated; editor focus and dirty confirmation PASS; scoped Journal readiness; strict 120 gate unsupported at 59.88Hz. Audio unchanged; next cold lifecycle work.

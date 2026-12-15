@@ -52,7 +52,7 @@ try {
   const nav = async path=>{
     await page.locator('[data-ui-next-dock] a[href="'+path+'"]').tap();
     await page.waitForURL(base+path);
-    if(path==='/transactions')await page.locator('[data-clean-journal-row]').first().waitFor();
+    if(path==='/transactions')await page.locator('[data-ui-next-page=transactions] [data-clean-journal-row]').first().waitFor();
   };
   await sample('journalFirst',()=>nav('/transactions'));
   await sample('journalScroll',async()=>{
