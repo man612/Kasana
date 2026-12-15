@@ -99,3 +99,5 @@ A new agent should read this file, AGENTS.md, canonical design documents, actual
 - [Shared viewport and frame-budget diagnostic](evidence/r04-shared-viewport-frame-budget-2026-12-15.md): shared resize source and reused Payees formatter verified, rejected DOM and lazy-dialog experiments reverted; 59.88Hz harness cannot accept 120FPS, cold Journal and entry open are next bottlenecks.
 
 - [Editor disabled autofocus and measurement correction](evidence/r04-editor-focus-2026-12-15.md): four A/B disabled focus calls 11-22ms eliminated; editor focus and dirty confirmation PASS; scoped Journal readiness; strict 120 gate unsupported at 59.88Hz. Audio unchanged; next cold lifecycle work.
+
+- [Frame attribution and 120Hz research](evidence/r04-frame-attribution-research-2026-12-15.md): guarded production build stopped safely, 20-phase normal/reduced-motion LoAF diagnostic complete; cold route/data flush and editor mount remain primary, next isolate production artifact and staged critical UI. No runtime source change or acceptance.
