@@ -67,19 +67,19 @@ private fun LabApp(model: LabModel) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
                         .background(theme.canvas).padding(horizontal = 16.dp)) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Label("Lajur.", 22, true)
-                            Spacer(Modifier.width(7.dp))
-                            Label("LAB", 9, true, theme.muted, Modifier.clip(CircleShape)
-                                .background(theme.field).padding(horizontal = 6.dp, vertical = 3.dp))
+                            Label("Lajur.", 25, true)
                             Spacer(Modifier.weight(1f))
                             Box(Modifier.size(48.dp).clip(CircleShape)
                                 .background(theme.card).testTag("directory")
                                 .motionClick { model.update { copy(panel = Panel.Directory) } }
                                 .semantics { contentDescription = theme("Menu", "Menu") }, contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.size(18.dp)) {
-                                    for (i in 0..2) drawLine(theme.text, Offset(0f, size.height * (.22f + .28f * i)),
-                                        Offset(if (i == 2) size.width * .64f else size.width, size.height * (.22f + .28f * i)),
-                                        1.15.dp.toPx(), StrokeCap.Round)
+                                    val side = size.width * .37f
+                                    val gap = size.width * .18f
+                                    for (i in 0..3) drawRoundRect(theme.text,
+                                        topLeft = Offset(size.width * .04f + (i % 2) * (side + gap), size.height * .04f + (i / 2) * (side + gap)),
+                                        size = Size(side, side), cornerRadius = CornerRadius(1.8.dp.toPx()),
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.15.dp.toPx()))
                                 }
                             }
                         }

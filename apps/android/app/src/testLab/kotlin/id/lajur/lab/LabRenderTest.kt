@@ -72,18 +72,24 @@ class LabRenderTest {
 
     @Test fun dashboardReadingOrderPreservesPeriodTrendAndJournal() {
         start()
-        ui.onNodeWithText("Highlights").assertIsDisplayed()
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("insight-spending"))
+        ui.onNodeWithTag("insight-spending").assertIsDisplayed()
+        ui.onNodeWithTag("workspace").performScrollToIndex(0)
         ui.onNodeWithContentDescription("Previous month").performClick()
         ui.onNodeWithText("Nov 2026").assertIsDisplayed()
-        ui.onNodeWithText("Highlights").assertIsDisplayed()
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("insight-spending"))
+        ui.onNodeWithTag("insight-spending").assertIsDisplayed()
         ui.onNodeWithText("This month").assertDoesNotExist()
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("balance"))
         ui.onNodeWithTag("balance").performClick()
         ui.onNodeWithText("Explore trend", substring = false).assertIsDisplayed()
         ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("workspace").performScrollToIndex(0)
         ui.onNodeWithText("Nov 2026").assertIsDisplayed()
         ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("all-transactions"))
         ui.onNodeWithTag("all-transactions").performClick()
         ui.onNodeWithTag("Journal").assertIsSelected()
+        ui.onNodeWithTag("workspace").performScrollToNode(hasText("572 entries · all months"))
         ui.onNodeWithText("572 entries · all months").assertIsDisplayed()
     }
 

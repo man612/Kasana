@@ -14,7 +14,8 @@ internal enum class Tab { Dashboard, Accounts, Journal, Analysis }
 internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
-    Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail
+    Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -55,7 +56,9 @@ internal data class Session(
     val saveFailed: Boolean = false, val saved: Boolean = false,
     val createMore: Boolean = false, val undoLedger: Ledger? = null, val receiptOrigin: Panel? = null,
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
-    val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null
+    val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
+    val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
+    val feature: FeatureRoute? = null
 ) {
     fun back(): Session = when {
         saving -> this
@@ -106,6 +109,12 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         val new = ledger.edit(receipt)
         copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false)
     }
+    fun duplicateReceipt() = update {
+        if (panel != Panel.Receipt || ledger == null || receipt == null) return@update this
+        val new = ledger.edit(receipt).copy(editingId = null)
+        copy(panel = Panel.Editor, draft = new, original = new, receipt = null, receiptOrigin = null,
+            saved = false, saveFailed = false, createMore = false)
+    }
     fun deleteReceipt() {
         val current = mutable.value
         val id = current.receipt?.id ?: return
@@ -114,7 +123,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         val ticket = generation
         mutable.value = current.copy(saving = true)
         viewModelScope.launch {
-            val next = withContext(Dispatchers.Default) { runCatching { ledger.erase(id) }.getOrNull() }
+            val next = withContext(Dispatchers.Default) { runCatching { ledger.trash(id) }.getOrNull() }
             if (generation != ticket || mutable.value.receipt?.id != id) return@launch
             mutable.value = if (next == null) current.copy(saveFailed = true) else current.copy(
                 ledger = next, undoLedger = ledger, panel = null, receipt = null, receiptOrigin = null,

@@ -29,7 +29,7 @@ class DockGeometryTest {
             val geometry = DockGeometry(294f, selected.toFloat())
             assertEquals(geometry.left(selected), geometry.highlightLeft, .001f)
             for (tab in 0..3) {
-                val expected = if (tab == selected) 150f else 48f
+                val expected = if (tab == selected) 112f else (294f - 112f) / 3f
                 assertEquals(expected, geometry.width(tab), .001f)
                 assertEquals(tab == selected, geometry.highlightedCenter(tab))
             }

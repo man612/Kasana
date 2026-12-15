@@ -44,19 +44,23 @@ private const val DockDamping = Motion.TravelDamping
 private const val DockStiffness = Motion.TravelStiffness
 private const val SmallCell = 48f
 private const val Tabs = 4
+private fun dockCell(width: Float): Float {
+    val active = minOf(112f, maxOf(width / Tabs, width - (Tabs - 1) * SmallCell))
+    return (width - active) / (Tabs - 1)
+}
 
 // Continuous inverse of the capsule center path, measured in logical dp.
 // The gesture can stop at any point; the domain tab only changes on release.
 internal fun dockScrubProgress(width: Float, x: Float): Float {
     if (width <= 0f) return 0f
-    val cell = minOf(width / Tabs, SmallCell)
+    val cell = dockCell(width)
     val extra = (width - cell * Tabs).coerceAtLeast(0f)
     return ((x - (cell + extra) * .5f) / cell).coerceIn(0f, Tabs - 1f)
 }
 
 internal class DockGeometry(width: Float, progress: Float) {
     private val position = progress.coerceIn(0f, Tabs - 1f)
-    private val cell = minOf(width / Tabs, SmallCell)
+    private val cell = dockCell(width)
     private val extra = (width - cell * Tabs).coerceAtLeast(0f)
     val highlightLeft = cell * position
     val highlightWidth = cell + extra
@@ -90,7 +94,7 @@ internal fun animationsDisabled(): Boolean {
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier) {
     val s = style
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val face = s.card.copy(alpha = if (opaque) 1f else if (source != null) .86f else .92f)
+    val face = s.card.copy(alpha = if (opaque) 1f else if (source != null) .72f else .90f)
     val large = LocalDensity.current.fontScale > 1.2f
     val reduce = LocalReducedMotion.current
     val density = LocalDensity.current.density
@@ -109,13 +113,13 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         if (reduce) androidx.compose.animation.core.snap() else
             spring(dampingRatio = .75f, stiffness = 630f), label = "Dock light")
 
-    Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .clip(CircleShape).lensedGlass(source).background(face).glassRim(s.dark, opaque).padding(4.dp)) {
+            .clip(CircleShape).lensedGlass(source).background(face).glassRim(s.dark, opaque).padding(5.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
-            val slotHeight = if (compact) 56.dp else 52.dp
+            val slotHeight = if (compact) 52.dp else 50.dp
             Layout(
                 modifier = Modifier.fillMaxWidth().height(slotHeight).selectableGroup().testTag("dock-tabs")
                     .pointerInput(density, layoutDirection) {
@@ -233,7 +237,9 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         }
         val add = s("Tambah transaksi", "Add transaction")
         Box(Modifier.size(61.dp).testTag("add").motionClick(onClick = model::openEditor)
-            .clip(CircleShape).background(s.text).semantics { contentDescription = add },
+            .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
+            .lensedGlass(source).background(s.text.copy(alpha = if (opaque) 1f else .92f)).glassRim(s.dark, opaque)
+            .semantics { contentDescription = add },
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {
                 drawLine(s.canvas, Offset(0f, center.y), Offset(size.width, center.y), 1.6.dp.toPx(), StrokeCap.Round)

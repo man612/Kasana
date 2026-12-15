@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 private fun Style.title(panel: Panel): String = when (panel) {
-    Panel.Directory -> "Lajur. Lab"
+    Panel.Directory -> "Lajur."
     Panel.Trend -> invoke("Detail tren", "Explore trend")
     Panel.Bills -> invoke("Jadwal pembayaran", "Payment schedule")
     Panel.Receipt -> invoke("Detail transaksi", "Transaction details")
@@ -68,6 +68,15 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.TagDirectory -> invoke("Tag transaksi", "Transaction tags")
     Panel.WidgetLayout -> invoke("Atur dashboard", "Customize dashboard")
     Panel.WidgetDetail -> invoke("Detail widget", "Widget details")
+    Panel.Period -> invoke("Pilih periode", "Select period")
+    Panel.Report -> invoke("Laporan", "Report")
+    Panel.AccountDetail -> invoke("Detail akun", "Account details")
+    Panel.AccountCreate -> invoke("Tambah akun", "Add account")
+    Panel.Categories -> invoke("Kategori", "Categories")
+    Panel.Currencies -> invoke("Mata uang", "Currencies")
+    Panel.Appearance -> invoke("Tampilan", "Appearance")
+    Panel.Trash -> invoke("Sampah", "Trash")
+    Panel.Feature -> invoke("Menu", "Menu")
 }
 
 @Composable
@@ -207,37 +216,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (panel) {
-                            Panel.Directory -> {
-                                RevealItem(0) { Label(s("Data simulasi · tanpa koneksi", "Synthetic data · offline"), color = s.muted) }
-                                Tab.entries.forEachIndexed { i, tab ->
-                                    RevealItem(i + 1) {
-                                        Action(s.tab(tab), Modifier.fillMaxWidth(), tab == session.tab) {
-                                            model.update { copy(tab = tab, panel = null, saved = false) }
-                                        }
-                                    }
-                                }
-                                RevealItem(4) { Action(s("Ganti tema", "Switch theme"), Modifier.fillMaxWidth().testTag("theme")) {
-                                    model.update { copy(dark = !s.dark) }
-                                } }
-                                RevealItem(5) { Action("Design Lab", Modifier.fillMaxWidth().testTag("lab")) {
-                                    model.update { copy(panel = Panel.Lab) }
-                                } }
-                                RevealItem(5) { Action(s.title(Panel.Trial), Modifier.fillMaxWidth().testTag("trial")) {
-                                    model.update { copy(panel = Panel.Trial) }
-                                } }
-                                RevealItem(3) {
-                                    CatalogGroup {
-                                        CatalogRow(s.title(Panel.WidgetLayout), modifier = Modifier.testTag("customize-dashboard"),
-                                            open = { model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) } })
-                                        for (target in listOf(Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers,
-                                            Panel.Groups, Panel.PayeeDirectory, Panel.TagDirectory)) {
-                                            SheetRule()
-                                            CatalogRow(s.title(target), modifier = Modifier.testTag("menu-" + target.name),
-                                                open = { model.update { copy(panel = target) } })
-                                        }
-                                    }
-                                }
-                            }
+                            Panel.Directory -> DirectoryPanel(session, model)
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning) { target ->
@@ -282,6 +261,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
                             Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
+                            Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate,
+                            Panel.Categories, Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Trash ->
+                                ExtendedPanel(session, ledger, model)
                             Panel.Source, Panel.Destination, Panel.Category, Panel.Payment ->
                                 Picker(panel, requireNotNull(session.draft), ledger, model)
                         }
@@ -360,7 +342,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
         Entity(entry.category)
         Label(entry.note.ifEmpty { entry.category.name }, 16, true, align = TextAlign.Center)
         Label(s.money(entry.signed, true), 27, true, align = TextAlign.Center)
-        Label(s.day(entry.date) + " " + entry.date.year, 13, color = s.muted)
+        Label(s.day(entry.date) + " " + entry.date.year + " · " + entry.time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), 13, color = s.muted)
         Spacer(Modifier.height(8.dp))
     } }
     RevealItem(2) { Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
@@ -392,6 +374,9 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
         }
     } }
+    RevealItem(3) {
+        Action(s("Duplikat transaksi", "Duplicate transaction"), Modifier.fillMaxWidth().testTag("receipt-duplicate"), onClick = model::duplicateReceipt)
+    }
     RevealItem(4) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Action(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete")) {

@@ -3,6 +3,7 @@ package id.lajur.lab
 import id.lajur.mobile.checkedSum
 import id.lajur.mobile.parseLabAmount
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -18,7 +19,7 @@ internal data class Entry(
     val note: String, val signed: Long, val payment: String, val transfer: String?,
     val payeeId: String? = null, val tagIds: Set<String> = emptySet(),
     val reference: String? = null, val url: String? = null, val isPlanned: Boolean = false,
-    val splits: List<SplitAllocation> = emptyList()
+    val splits: List<SplitAllocation> = emptyList(), val time: LocalTime = LocalTime.NOON
 )
 internal enum class Kind { Expense, Income, Transfer }
 internal data class Draft(
@@ -26,7 +27,7 @@ internal data class Draft(
     val from: Account, val to: Account? = null, val category: Category, val payment: String = "bankTransfer",
     val date: LocalDate? = null, val isPlanned: Boolean = false, val payeeId: String? = null,
     val tagIds: Set<String> = emptySet(), val reference: String? = null, val editingId: String? = null,
-    val url: String? = null, val splits: List<SplitDraft> = emptyList()
+    val url: String? = null, val splits: List<SplitDraft> = emptyList(), val time: LocalTime? = null
 ) {
     val amount get() = parseLabAmount(digits)
     val valid get() = amount != null && (kind != Kind.Transfer || (to != null && to != from))
@@ -45,10 +46,12 @@ internal data class MonthView(
         .sortedByDescending { it.second }
     val closing get() = points.last().value
 }
+internal data class DeletedBatch(val entries: List<Entry>, val planned: Boolean)
 internal data class Ledger(
     val asOf: LocalDate, val accounts: List<Account>, val categories: List<Category>,
     val entries: List<Entry>, val planned: List<Entry>, val bills: List<Bill>,
-    val catalog: Catalog = Catalog(), val appliedDrafts: Set<String> = emptySet()
+    val catalog: Catalog = Catalog(), val appliedDrafts: Set<String> = emptySet(),
+    val deleted: List<DeletedBatch> = emptyList(), val asOfTime: LocalTime = LocalTime.of(18, 0)
 ) {
     val journal = JournalIndex(entries)
     val balances = accounts.associateWith { account ->
@@ -69,7 +72,7 @@ internal data class Ledger(
         }
         MonthView(month, opening, points, rows)
     }.toList()
-    fun begin() = Draft(java.util.UUID.randomUUID().toString(), from = accounts.first(), category = categories[2], date = asOf)
+    fun begin() = Draft(java.util.UUID.randomUUID().toString(), from = accounts.first(), category = categories[2], date = asOf, time = asOfTime)
 
     fun createMore(previous: Draft) = begin().copy(kind = previous.kind, from = previous.from,
         to = previous.to.takeIf { previous.kind == Kind.Transfer }, payment = previous.payment,
@@ -80,13 +83,13 @@ internal data class Ledger(
         val earliest = months.lastOrNull()?.month?.atDay(1) ?: asOf
         return draft.valid && !(draft.isPlanned && draft.kind == Kind.Transfer) &&
             (draft.kind == Kind.Transfer || !draft.category.icon.startsWith("arrow-swap")) && day >= earliest && day <= asOf.plusYears(1) &&
-            (if (draft.isPlanned) day > asOf else day <= asOf) &&
+            (if (draft.isPlanned) day > asOf else day < asOf || (day == asOf && (draft.time ?: asOfTime) <= asOfTime)) &&
             draft.from in accounts && draft.category in categories &&
             (draft.kind != Kind.Transfer || draft.to in accounts) &&
-            draft.payment in payments && draft.note.length <= 160 &&
+            draft.payment in payments && draft.note.length <= 1000 &&
             (draft.payeeId == null || catalog.payee(draft.payeeId) != null) &&
             draft.tagIds.all { id -> catalog.tags.any { it.id == id } } && draft.validSplits(categories) &&
-            (draft.reference?.length ?: 0) <= 160
+            (draft.reference?.length ?: 0) <= 255 && validLink(draft.url)
     }
 
     fun edit(entry: Entry): Draft {
@@ -98,7 +101,7 @@ internal data class Ledger(
             digits = kotlin.math.abs(source.signed).toString(), note = source.note, from = source.account,
             to = destination, category = source.category, payment = source.payment, date = source.date,
             isPlanned = source.isPlanned, payeeId = source.payeeId, tagIds = source.tagIds,
-            reference = source.reference, editingId = source.id, url = source.url,
+            reference = source.reference, editingId = source.id, url = source.url, time = source.time,
             splits = source.splits.map { SplitDraft(category = it.category, digits = it.amount.toString(), note = it.note) })
     }
 
@@ -106,6 +109,17 @@ internal data class Ledger(
         val row = (entries + planned).single { it.id == id }
         fun retain(entry: Entry) = entry.id != row.id && (row.transfer == null || entry.transfer != row.transfer)
         return copy(entries = entries.filter(::retain), planned = planned.filter(::retain))
+    }
+
+    fun trash(id: String): Ledger {
+        val row = (entries + planned).single { it.id == id }
+        val batch = (entries + planned).filter { it.id == id || (row.transfer != null && it.transfer == row.transfer) }
+        return erase(id).copy(deleted = deleted + DeletedBatch(batch, row.isPlanned))
+    }
+    fun restore(batch: DeletedBatch): Ledger {
+        require(batch in deleted && batch.entries.none { row -> (entries + planned).any { it.id == row.id } })
+        return if (batch.planned) copy(planned = (planned + batch.entries).sortedBy { it.date }, deleted = deleted - batch)
+        else copy(entries = (entries + batch.entries).sortedByDescending { it.date }, deleted = deleted - batch)
     }
 
     // Both transfer legs are published together, or neither. A replay of the same draft is a no-op.
@@ -124,7 +138,7 @@ internal data class Ledger(
             draft.payeeId.takeUnless { pair }, draft.tagIds, draft.reference?.trim()?.takeIf { it.isNotEmpty() },
             draft.url, draft.isPlanned, draft.splits.map {
                 SplitAllocation(requireNotNull(it.category), requireNotNull(it.amount), it.note.trim())
-            })
+            }, draft.time ?: asOfTime)
         val next = if (pair) {
             val target = requireNotNull(draft.to)
             require(target in accounts)
@@ -139,10 +153,13 @@ internal data class Ledger(
     }
 }
 
+internal fun validLink(value: String?): Boolean = value == null || (value.length <= 2048 &&
+    runCatching { java.net.URI(value).let { it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrBlank() } }.getOrDefault(false))
 internal val payments = listOf("bankTransfer", "qris", "cash")
 private fun <T> JSONArray.read(map: (JSONObject) -> T) = List(length()) { map(getJSONObject(it)) }
 private val zone = ZoneId.of("Asia/Jakarta")
 private fun date(value: String) = OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalDate()
+private fun time(value: String) = OffsetDateTime.parse(value).atZoneSameInstant(zone).toLocalTime()
 
 internal fun parseLedger(text: String): Ledger {
     val json = JSONObject(text)
@@ -168,13 +185,13 @@ internal fun parseLedger(text: String): Ledger {
         Entry(id, date(it.getString("time")), accounts.getValue(it.getString("accountId")),
             categories.getValue(it.getString("categoryId")), it.getString("note"), signed,
             it.getString("paymentType"), if (it.isNull("transferId")) null else it.getString("transferId"),
-            details?.payeeId, details?.tagIds.orEmpty(), details?.reference, details?.url, key == "planned")
+            details?.payeeId, details?.tagIds.orEmpty(), details?.reference, details?.url, key == "planned", time = time(it.getString("time")))
     }
     val bills = json.getJSONArray("subscriptions").read {
         Bill(it.getString("name"), LocalDate.parse(it.getString("dueDate")), it.getLong("expectedAmount"))
     }.sortedBy { it.due }
     val ledger = Ledger(date(json.getString("asOf")), accounts.values.toList(), categories.values.toList(),
-        rows("transactions"), rows("planned"), bills, catalog)
+        rows("transactions"), rows("planned"), bills, catalog, asOfTime = time(json.getString("asOf")))
     require(ledger.accounts.size == 6 && ledger.entries.size == 572 && ledger.entries.distinctBy { it.id }.size == 572)
     if (catalog.records.isNotEmpty()) {
         require(catalog.records.keys == (ledger.entries + ledger.planned).map { it.id }.toSet())

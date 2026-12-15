@@ -46,12 +46,18 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     LaunchedEffect(filter, filters) { if (tab == Tab.Journal) scroll.scrollToItem(0) }
     LaunchedEffect(session.saved) { if (session.saved) scroll.scrollToItem(0) }
     val period = @Composable {
-        PeriodRail(month, session.offset, ledger.months.lastIndex) { n -> model.update { copy(offset = n) } }
+        PeriodRail(month, session.offset, ledger.months.lastIndex,
+            open = { model.update { copy(panel = Panel.Period) } }) { n -> model.update { copy(offset = n) } }
     }
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("workspace"),
         contentPadding = PaddingValues(top = 5.dp, bottom = 112.dp)) {
         when (tab) {
             Tab.Dashboard -> {
+                item("dashboard-heading") {
+                    WorkspaceHeading(s("Dasbor", "Dashboard"), period, s("Atur widget", "Customize widgets")) {
+                        model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) }
+                    }
+                }
                 if (session.widgets != defaultWidgets) {
                     val rows = dashboardRows(session.widgets, paired)
                     if (rows.isEmpty()) item("no-widgets") {
@@ -71,49 +77,68 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                     }
                 } else {
                 item("hero") {
-                    Box(Modifier.revealAt(reveal, 0)) { BalanceFolio(month, period) { model.update { copy(panel = Panel.Trend) } } }
+                    Box(Modifier.revealAt(reveal, 0)) {
+                        BalanceFolio(month, ledger, model)
+                    }
                 }
                 item("highlights") {
-                    Column(Modifier.revealAt(reveal, 1)) {
-                        Section(s("Ringkasan", "Highlights"), Modifier.padding(top = 18.dp, bottom = 8.dp))
+                    Column(Modifier.revealAt(reveal, 1).padding(top = 12.dp)) {
                         Highlights(month, ledger,
-                            onSpending = { model.update { copy(tab = Tab.Analysis) } },
+                            onSpending = { model.update { copy(panel = Panel.Report, report = ReportKind.Spending) } },
                             onBills = { model.update { copy(panel = Panel.Bills) } })
                     }
                 }
                 item("recent") {
-                    Row(Modifier.revealAt(reveal, 2).padding(top = 12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Section(s("Transaksi terbaru", "Recent activity"), Modifier.weight(1f))
-                        BareAction(s("Semua  ›", "See all  ›"), Modifier.testTag("all-transactions")) {
-                            model.update { copy(tab = Tab.Journal, filter = "", filters = JournalFilter()) }
+                    Column(Modifier.revealAt(reveal, 2).padding(top = 12.dp).fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Label(s("Transaksi terbaru", "Recent activity"), 14, true, modifier = Modifier.weight(1f))
+                            BareAction(s("Semua  ›", "See all  ›"), Modifier.testTag("all-transactions")) {
+                                model.update { copy(tab = Tab.Journal, filter = "", filters = JournalFilter()) }
+                            }
+                        }
+                        month.entries.firstOrNull()?.let { Label(s.day(it.date) + " " + it.date.year, 11, color = s.muted) }
+                        month.entries.take(3).forEachIndexed { index, row ->
+                            if (index > 0) Hairline()
+                            EntryLine(row, model)
                         }
                     }
-                }
-                itemsIndexed(month.entries.take(3), key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, row ->
-                    Column(Modifier.revealAt(reveal, index + 3)) {
-                        EntryLine(row, model)
-                        Hairline()
-                    }
-                }
                 }
             }
             Tab.Accounts -> {
-                item("account-folio") { Box(Modifier.revealAt(reveal, 0)) { PortfolioFolio(ledger) } }
+                item("account-folio") { Column(Modifier.revealAt(reveal, 0)) {
+                    WorkspaceHeading(s("Akun", "Accounts"), null, s("Tambah akun", "Add account")) {
+                        model.update { copy(panel = Panel.AccountCreate) }
+                    }
+                    PortfolioFolio(ledger)
+                } }
                 item("account-title") {
-                    Section(s("Daftar akun", "Account list"), Modifier.revealAt(reveal, 1).padding(top = 18.dp, bottom = 5.dp))
+                    Section(s("Rekening", "Account list"), Modifier.revealAt(reveal, 1).padding(top = 17.dp, bottom = 8.dp))
                 }
-                itemsIndexed(ledger.accounts, key = { _, it -> it.id }, contentType = { _, _ -> "account" }) { index, account ->
-                    Column(Modifier.revealAt(reveal, index + 2)) {
-                        AccountLine(account, ledger.balances.getValue(account)) {
-                            model.update { copy(tab = Tab.Journal, filter = "", filters = JournalFilter(accountId = account.id)) }
+                item("account-rows") {
+                    Column(Modifier.clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp)) {
+                        ledger.accounts.forEachIndexed { index, account ->
+                            if (index > 0) Hairline()
+                            AccountLine(account, ledger.balances.getValue(account)) {
+                                model.update { copy(panel = Panel.AccountDetail, selectedAccountId = account.id) }
+                            }
                         }
+                    }
+                }
+                item("account-navigation") {
+                    Column(Modifier.revealAt(reveal, 2)) {
+                        Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = 16.dp, bottom = 8.dp))
+                        MenuGroup(FeatureRoute.entries.filter { it.family == FeatureFamily.Assets && it != FeatureRoute.AccountList }, model)
                     }
                 }
             }
             Tab.Journal -> {
                 item("journal-filters") {
                     Column(Modifier.revealAt(reveal, 0)) {
-                    PageTitle(s("Jurnal transaksi", "Transaction journal"))
+                    WorkspaceHeading(s("Transaksi", "Transactions"), period, s("Filter jurnal", "Journal filters")) {
+                        model.update { copy(panel = Panel.Filters) }
+                    }
+                    CashSummary(month)
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
                             Field(filter, s("Cari transaksi", "Search transactions"), "search") {
@@ -156,23 +181,35 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         }
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
-                        Box(Modifier.revealAt(reveal, groupIndex + index + 2)) { EntryLine(e, model) }
+                        val shape = RoundedCornerShape(topStart = if (index == 0) 16.dp else 0.dp,
+                            topEnd = if (index == 0) 16.dp else 0.dp,
+                            bottomStart = if (index == rows.lastIndex) 16.dp else 0.dp,
+                            bottomEnd = if (index == rows.lastIndex) 16.dp else 0.dp)
+                        Column(Modifier.revealAt(reveal, groupIndex + index + 2).clip(shape).background(s.card)
+                            .padding(horizontal = 11.dp)) {
+                            EntryLine(e, model)
+                            if (index != rows.lastIndex) Hairline()
+                        }
                     }
                 }
             }
             Tab.Analysis -> {
                 item("analysis-period") {
-                    Column(Modifier.revealAt(reveal, 0)) {
-                        PageTitle(s("Arus kas", "Cash flow"))
-                        Box(Modifier.padding(top = 5.dp, bottom = 14.dp)) { period() }
+                    WorkspaceHeading(s("Analitik", "Analytics"), period, s("Pilih periode", "Select period")) {
+                        model.update { copy(panel = Panel.Period) }
                     }
                 }
-                item("cashflow") { Box(Modifier.revealAt(reveal, 1)) { CashFlow(month) } }
-                item("spending") {
-                    Section(s("Komposisi pengeluaran", "Spending breakdown"), Modifier.revealAt(reveal, 2).padding(top = 18.dp, bottom = 8.dp))
-                }
-                itemsIndexed(month.spending, key = { _, it -> it.first.id }, contentType = { _, _ -> "category" }) { index, (category, amount) ->
-                    Column(Modifier.revealAt(reveal, index + 3)) { CategoryLine(category, amount, month.expense) }
+                item("cashflow") { Box(Modifier.revealAt(reveal, 1)) { CashFlow(month, ledger) } }
+                item("analysis-reports") {
+                    Column(Modifier.revealAt(reveal, 2)) {
+                        Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = 18.dp, bottom = 8.dp))
+                        CatalogGroup { ReportKind.entries.forEachIndexed { index, report ->
+                            if (index > 0) SheetRule()
+                            CatalogRow(s.reportName(report), s.reportDescription(report), open = {
+                                model.update { copy(panel = Panel.Report, this.report = report) }
+                            })
+                        } }
+                    }
                 }
             }
         }
@@ -205,12 +242,50 @@ private fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boo
 }
 
 @Composable
-private fun PeriodRail(month: MonthView, offset: Int, last: Int, change: (Int) -> Unit) {
+internal fun WorkspaceHeading(title: String, period: (@Composable () -> Unit)? = null,
+    actionLabel: String, action: () -> Unit) {
     val s = style
-    Row(Modifier.clip(CircleShape).background(s.field), verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        val wide = maxWidth >= 330.dp && LocalDensity.current.fontScale <= 1.12f
+        @Composable fun Tool() {
+            Box(Modifier.size(42.dp).background(s.card, CircleShape).motionClick(onClick = action)
+                .semantics { contentDescription = actionLabel }, contentAlignment = Alignment.Center) {
+                // Precision thin edit/plus control; title remains the main hierarchy.
+                Canvas(Modifier.size(19.dp)) {
+                    drawLine(s.text, Offset(size.width * .25f, size.height * .75f), Offset(size.width * .75f, size.height * .25f),
+                        1.35.dp.toPx(), StrokeCap.Round)
+                    drawLine(s.text, Offset(size.width * .25f, size.height * .75f), Offset(size.width * .25f, size.height * .49f),
+                        1.35.dp.toPx(), StrokeCap.Round)
+                    drawLine(s.text, Offset(size.width * .25f, size.height * .75f), Offset(size.width * .51f, size.height * .75f),
+                        1.35.dp.toPx(), StrokeCap.Round)
+                }
+            }
+        }
+        if (wide || period == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Label(title, 21, true, modifier = Modifier.weight(1f).semantics { heading() })
+            period?.invoke()
+            Tool()
+        } else Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Label(title, 21, true, modifier = Modifier.weight(1f).semantics { heading() })
+                Tool()
+            }
+            period?.invoke()
+        }
+    }
+}
+
+@Composable
+private fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Unit, change: (Int) -> Unit) {
+    val s = style
+    Row(Modifier.clip(CircleShape).background(s.card), verticalAlignment = Alignment.CenterVertically) {
         BareAction("‹", Modifier.semantics { contentDescription = s("Bulan sebelumnya", "Previous month") },
             offset < last) { change(offset + 1) }
-        Label(s.month(month.month), 12, true, modifier = Modifier.padding(horizontal = 2.dp))
+        Box(Modifier.heightIn(min = 48.dp).motionClick(onClick = open).testTag("period-picker"),
+            contentAlignment = Alignment.Center) {
+            Label(s.month(month.month), 11, true)
+        }
         BareAction("›", Modifier.semantics { contentDescription = s("Bulan berikutnya", "Next month") },
             offset > 0) { change(offset - 1) }
     }
@@ -218,38 +293,43 @@ private fun PeriodRail(month: MonthView, offset: Int, last: Int, change: (Int) -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BalanceFolio(month: MonthView, period: @Composable () -> Unit, open: () -> Unit) {
+private fun BalanceFolio(month: MonthView, ledger: Ledger, model: LabModel) {
     val s = style
     val delta = month.closing - month.opening
     val deltaInk = if (delta < 0) s.red else if (delta > 0) s.green else s.muted
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(s.card).padding(16.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 292.dp && LocalDensity.current.fontScale <= 1.12f
-            if (wide) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label(s("Ringkasan saldo", "Balance overview"), 14, true,
-                    modifier = Modifier.weight(1f).semantics { heading() })
-                period()
-            } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Label(s("Ringkasan saldo", "Balance overview"), 14, true,
-                    modifier = Modifier.semantics { heading() })
-                period()
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(15.dp)
+        .heightIn(min = 180.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Label(s("Tren saldo", "Balance trend"), 14, true, modifier = Modifier.weight(1f).semantics { heading() })
+            BareAction("⚙", Modifier.testTag("balance-config")) {
+                model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) }
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).testTag("balance")
-            .motionClick(onClick = open).padding(top = 5.dp, bottom = 3.dp)) {
-            RollingMoney(month.closing, 32)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).testTag("balance")
+            .motionClick { model.update { copy(panel = Panel.Trend) } }) {
+            RollingMoney(month.closing, 30)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 RollingMoney(delta, 12, deltaInk, signed = true)
-                Label(s("sejak awal bulan", "since month start"), 12, color = s.muted)
+                Label(s("sejak awal bulan", "since month start"), 11, color = s.muted)
             }
-            Spacer(Modifier.height(12.dp))
-            Trend(month, Modifier.fillMaxWidth().height(72.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Label(s.day(month.points.first().date), 11, color = s.muted)
-                Label(s("Detail tren  ↗", "Explore trend  ↗"), 12, true)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(s("Total", "Total"), s("Akun", "Accounts"), s("Portofolio", "Portfolio")).forEachIndexed { index, name ->
+                Box(Modifier.weight(1f).heightIn(min = 32.dp).clip(CircleShape)
+                    .background(if (index == 0) s.field else s.canvas.copy(.48f)).motionClick {
+                        model.update { when(index) {
+                            0 -> copy(panel = Panel.Trend)
+                            1 -> copy(tab = Tab.Accounts)
+                            else -> openFeature(FeatureRoute.Investments)
+                        } }
+                    }, contentAlignment = Alignment.Center) { Label(name, 10, index == 0) }
             }
+        }
+        Trend(month, Modifier.fillMaxWidth().height(68.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Label(s.day(month.points.first().date), 10, color = s.muted)
+            Label(s("Detail tren  ›", "Explore trend  ›"), 11, true,
+                modifier = Modifier.motionClick { model.update { copy(panel = Panel.Trend) } }.padding(4.dp))
         }
     }
 }
@@ -261,30 +341,47 @@ private fun Highlights(month: MonthView, ledger: Ledger, onSpending: () -> Unit,
         val pair = maxWidth >= 328.dp && LocalDensity.current.fontScale <= 1.12f
         @Composable fun Expenses(mod: Modifier) {
             Insight(mod.testTag("insight-spending"), s("Pengeluaran", "Spending"), month.expense, onSpending) {
-                Canvas(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(s.field)) {
-                    var start = 0f
-                    month.spending.forEach { (category, value) ->
-                        val width = (value.toDouble() / month.expense.coerceAtLeast(1) * size.width).toFloat()
-                        drawRect(pigment(category.color), Offset(start, 0f), Size(width, size.height))
-                        start += width
-                    }
+                val previous = ledger.months.firstOrNull { it.month == month.month.minusMonths(1) }?.expense
+                val delta = previous?.takeIf { it > 0 }?.let { (month.expense - it).toDouble() * 100 / it }
+                Label(delta?.let { String.format(java.util.Locale.ROOT, "%+.1f%%", it) + s(" vs sebelumnya", " vs previous") }
+                    ?: s("Periode terpilih", "Selected period"), 10, color = s.muted)
+                Box(Modifier.fillMaxWidth().height(78.dp), contentAlignment = Alignment.Center) {
+                    SpendingDonut(month, Modifier.size(72.dp))
                 }
-                Label(month.spending.firstOrNull()?.first?.name ?: s("Per kategori", "By category"), 11, color = s.muted)
+                val top = month.spending.firstOrNull()
+                if (top != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).background(pigment(top.first.color), CircleShape))
+                    Label(top.first.name, 10, color = s.muted, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                    Label(((top.second.toDouble() / month.expense.coerceAtLeast(1)) * 100).toInt().toString() + "%", 10, color = s.muted)
+                }
+                Label(s("Rincian kategori  ›", "Category detail  ›"), 11, true)
             }
         }
         @Composable fun Bills(mod: Modifier) {
-            Insight(mod.testTag("insight-bills"), s("Tagihan", "Bills"), ledger.bills.sumOf { it.amount }, onBills) {
-                ledger.bills.firstOrNull()?.let { bill ->
-                    Label(s.day(bill.due) + " · " + bill.name, 11, color = s.muted)
+            Insight(mod.testTag("insight-bills"), s("Biaya berulang", "Recurring bills"), ledger.bills.sumOf { it.amount }, onBills) {
+                Label(s("${ledger.bills.size} aktif", "${ledger.bills.size} active") + " · " +
+                    s.money(ledger.bills.sumOf { it.amount } * 12) + s("/thn", "/yr"), 10, color = s.muted)
+                val days = ledger.bills.map { it.due.dayOfMonth }.toSet()
+                Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(2) { r -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(15) { c -> Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(2.dp))
+                            .background(if (r * 15 + c + 1 in days) s.text else s.field)) }
+                    } }
                 }
-                if (ledger.bills.size > 1) Label(s("Lihat jadwal  ›", "View schedule  ›"), 11, true)
+                ledger.bills.minByOrNull { it.due }?.let { bill ->
+                    Label(s("Berikutnya", "Next due"), 10, color = s.muted)
+                    Label(bill.name, 12, true)
+                    Label(s.day(bill.due) + " · " + s.money(bill.amount), 10, color = s.muted)
+                }
+                Spacer(Modifier.weight(1f))
+                Label(s("Lihat pembayaran  ›", "View schedule  ›"), 11, true)
             }
         }
         if (pair) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Expenses(Modifier.weight(1f).fillMaxHeight())
             Bills(Modifier.weight(1f).fillMaxHeight())
-        } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Expenses(Modifier.fillMaxWidth())
             Bills(Modifier.fillMaxWidth())
         }
@@ -294,23 +391,52 @@ private fun Highlights(month: MonthView, ledger: Ledger, onSpending: () -> Unit,
 @Composable
 private fun Insight(modifier: Modifier, title: String, amount: Long, open: () -> Unit,
     body: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.heightIn(min = 124.dp).motionClick(onClick = open)
+    Column(modifier.heightIn(min = 208.dp).motionClick(onClick = open)
         .clip(RoundedCornerShape(20.dp)).background(style.card).padding(13.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Label(title, 12, true, style.muted)
-        RollingMoney(amount, 18)
-        Spacer(Modifier.height(5.dp))
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Label(title, 12, true, modifier = Modifier.weight(1f))
+            ChoiceChevron()
+        }
+        RollingMoney(amount, 19)
         body()
+    }
+}
+
+@Composable
+internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
+    val s = style
+    val progress = rememberReveal(month.month, 540)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+            val stroke = 8.dp.toPx()
+            val diameter = size.minDimension - stroke
+            val top = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+            val arc = Size(diameter, diameter)
+            drawArc(s.field, 0f, 360f, false, top, arc, style = Stroke(stroke))
+            var start = -90f
+            month.spending.forEach { (category, amount) ->
+                val sweep = (amount.toDouble() / month.expense.coerceAtLeast(1) * 360).toFloat()
+                val gap = minOf(3f, sweep * .19f)
+                drawArc(pigment(category.color), start + gap / 2f, (sweep - gap).coerceAtLeast(0f) *
+                    Motion.smooth(progress.value), false, top, arc,
+                    style = Stroke(stroke, cap = StrokeCap.Round))
+                start += sweep
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(month.spending.size.toString(), 16, true)
+            Label(s("kategori", "categories"), 8, color = s.muted)
+        }
     }
 }
 
 @Composable
 private fun PortfolioFolio(ledger: Ledger) {
     val s = style
-    PageTitle(s("Portofolio akun", "Account portfolio"))
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(20.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
         .background(s.card).padding(14.dp)) {
-        Label(s("Saldo gabungan", "Combined balance"), 12, true, s.muted)
+        Label(s("Portofolio akun", "Account portfolio"), 13, true)
         RollingMoney(ledger.balances.values.sum(), 31)
         Spacer(Modifier.height(11.dp))
         // Positive balances alone form this bar; liabilities remain in the net headline and account rows.
@@ -342,11 +468,10 @@ private fun AccountLine(account: Account, balance: Long, open: () -> Unit) {
         Label(account.name, 13, true, modifier = Modifier.weight(1f))
         AmountColumn(s.money(balance))
     }
-    Hairline()
 }
 
 @Composable
-private fun CashFlow(month: MonthView) {
+private fun CashFlow(month: MonthView, ledger: Ledger) {
     val s = style
     val net = month.income - month.expense
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp)) {
@@ -354,9 +479,11 @@ private fun CashFlow(month: MonthView) {
         RollingMoney(net, 30, if (net < 0) s.red else s.text, signed = true)
         Label(s("Tanpa transfer internal", "Excludes internal transfers"), 11, color = s.muted)
         Spacer(Modifier.height(12.dp))
-        val cap = maxOf(month.income, month.expense, 1L)
-        FlowRail(s.kind(Kind.Income), month.income, cap, s.green)
-        FlowRail(s.kind(Kind.Expense), month.expense, cap, s.red)
+        MonthlyBars(ledger, month)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Label(s("● Pemasukan", "● Income"), 11, color = s.green)
+            Label(s("● Pengeluaran", "● Expenses"), 11, color = s.red)
+        }
     }
 }
 

@@ -59,6 +59,9 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, toggle: 
 internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     val s = style
     var month by remember { mutableStateOf(YearMonth.from(draft.date ?: ledger.asOf)) }
+    var day by remember { mutableStateOf(draft.date ?: ledger.asOf) }
+    var clock by remember { mutableStateOf((draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
+    val parsed = runCatching { java.time.LocalTime.parse(clock) }.getOrNull()
     val earliest = ledger.months.last().month.atDay(1)
     val latest = if (draft.kind == Kind.Transfer) ledger.asOf else ledger.asOf.plusYears(1)
     val locale = if (s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
@@ -86,15 +89,11 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                         if (number !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(48.dp))
                         else {
                             val date = month.atDay(number)
-                            val active = date == draft.date
+                            val active = date == day
                             val enabled = date >= earliest && date <= latest
                             Box(Modifier.weight(1f).height(48.dp).testTag("date-${date}")
                                 .motionSelect(active, enabled) {
-                                    model.update {
-                                        val active = this.draft
-                                        if (panel != Panel.DatePicker || active?.key != draft.key) this
-                                        else copy(panel = Panel.Editor, draft = active.copy(date = date, isPlanned = date > ledger.asOf))
-                                    }
+                                    day = date
                                 }.padding(2.dp).clip(CircleShape).background(if (active) s.text else Color.Transparent),
                                 contentAlignment = Alignment.Center) {
                                 Label(number.toString(), 14, active, if (!enabled) s.muted.copy(.4f) else if (active) s.canvas else s.text)
@@ -103,6 +102,15 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     }
                 }
             }
+        }
+    }
+    Field(clock, s("Jam (HH:mm)", "Time (HH:mm)"), "transaction-clock") { clock = it.take(5) }
+    Action(s("Terapkan", "Apply"), Modifier.fillMaxWidth().testTag("date-apply"), true,
+        enabled = parsed != null && (day != ledger.asOf || parsed <= ledger.asOfTime)) {
+        model.update {
+            val current = this.draft
+            if (panel != Panel.DatePicker || current == null || parsed == null) this
+            else copy(panel = Panel.Editor, draft = current.copy(date = day, time = parsed, isPlanned = day > ledger.asOf))
         }
     }
     Label(s("Tanggal mendatang menjadi transaksi terencana. Saldo aktual tidak berubah.",

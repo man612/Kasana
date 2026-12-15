@@ -50,7 +50,7 @@ internal fun Editor(
     val payeeFocus = remember { FocusRequester() }
     val tagsFocus = remember { FocusRequester() }
     val splitFocus = remember { FocusRequester() }
-    var more by remember(draft.key) { mutableStateOf(draft.note.isNotEmpty() || draft.payeeId != null ||
+    var more by remember(draft.key) { mutableStateOf(draft.payeeId != null ||
         draft.tagIds.isNotEmpty() || draft.splits.isNotEmpty() || draft.reference != null || draft.url != null || returningFrom in listOf(Panel.Payee, Panel.Tags)) }
     LaunchedEffect(Unit) {
         // Restore focus to the opener, not the amount field (which would reopen the IME).
@@ -76,7 +76,7 @@ internal fun Editor(
         Box(Modifier.heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
             .motionClick(enabled = !saving) { open(Panel.DatePicker) }.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center) {
-            Label(s.day(day) + " " + day.year + if (draft.isPlanned) s(" · terencana", " · planned") else "",
+            Label(s.day(day) + " " + day.year + " · " + (draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + if (draft.isPlanned) s(" · terencana", " · planned") else "",
                 13, color = s.muted, align = TextAlign.Center)
         }
     } }
@@ -123,6 +123,11 @@ internal fun Editor(
         }
     } }
     RevealItem(4) {
+        Field(draft.note, s("Catatan opsional", "Optional note"), "note") {
+            if (it.length <= 1000) edit { copy(note = it) }
+        }
+    }
+    RevealItem(5) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!transfer) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -150,14 +155,14 @@ internal fun Editor(
                     if (!transfer) DetailChoice(s("Penerima / pengirim", "Payee / payer"),
                         ledger.catalog.payee(draft.payeeId)?.name ?: s("Pilih", "Choose"),
                         Modifier.testTag("payee").focusRequester(payeeFocus), !saving) { open(Panel.Payee) }
-                    Field(draft.note, s("Catatan opsional", "Optional note"), "note") {
-                        if (it.length <= 160) edit { copy(note = it) }
-                    }
                     DetailChoice(s("Tag", "Tags"),
                         ledger.catalog.tags(draft.tagIds).joinToString(", ") { it.name }.ifEmpty { s("Pilih", "Choose") },
                         Modifier.testTag("tags").focusRequester(tagsFocus), !saving) { open(Panel.Tags) }
                     Field(draft.reference.orEmpty(), s("Referensi eksternal", "External reference"), "reference") {
-                        if (it.length <= 160) edit { copy(reference = it.takeIf(String::isNotBlank)) }
+                        if (it.length <= 255) edit { copy(reference = it.takeIf(String::isNotBlank)) }
+                    }
+                    Field(draft.url.orEmpty(), s("Tautan (https://…)", "Link (https://…)"), "url") {
+                        if (it.length <= 2048) edit { copy(url = it.takeIf(String::isNotBlank)) }
                     }
                 }
             }
