@@ -1,8 +1,7 @@
 /**
  * Optional, local-only feedback for interactive UI chrome on desktop and mobile.
  * Do not play for typing, read-out amounts, failed requests or user data.
- * No network calls or bundled audio assets; Android requires a direct user click
- * before Web Audio can start. Users may disable it in Appearance settings.
+ * No external audio requests; playback still requires a direct user gesture. Users may disable it in Appearance settings.
  */
 const STORAGE_KEY = 'lajur:mobile-interaction-sound';
 const MIN_SOUND_INTERVAL_MS = 100;
@@ -22,66 +21,110 @@ export const setMobileInteractionSoundEnabled = (enabled: boolean): void => {
   } catch {
     // Private browsing may disable persistence; the app remains usable.
   }
+  if (enabled) preparePlayer();
+  else cancelPending();
 };
 
-let context: AudioContext | null = null;
+// Lab candidate: a small PCM tone prepared before the first click, instead
+// of constructing a Web Audio graph in the document capture handler.
+let player: HTMLAudioElement | null = null;
 let isInstalled = false;
 let requestGeneration = 0;
-let lastStartedAt = -Infinity;
+let lastRequestedAt = -Infinity;
+let pendingTimeout: number | undefined;
 
-const playTone = (audio: AudioContext) => {
-  if (audio.state !== 'running' || document.hidden || !getMobileInteractionSoundEnabled()) return;
-  const startedAt = performance.now();
-  if (startedAt - lastStartedAt < MIN_SOUND_INTERVAL_MS) return;
-  lastStartedAt = startedAt;
-  const now = audio.currentTime;
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-  oscillator.type = 'triangle';
-  oscillator.frequency.setValueAtTime(680, now);
-  oscillator.frequency.exponentialRampToValueAtTime(480, now + 0.05);
-  // Easier to hear on small speakers while remaining a brief UI cue.
-  gain.gain.setValueAtTime(0.1, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
-  oscillator.connect(gain);
-  gain.connect(audio.destination);
-  oscillator.onended = () => {
-    oscillator.disconnect();
-    gain.disconnect();
+const toneDataUrl = () => {
+  const rate = 24000;
+  const count = Math.round(rate * 0.075);
+  const bytes = new Uint8Array(44 + count * 2);
+  const view = new DataView(bytes.buffer);
+  const text = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i);
   };
-  oscillator.start(now);
-  oscillator.stop(now + 0.075);
+  text(0, 'RIFF'); view.setUint32(4, bytes.length - 8, true);
+  text(8, 'WAVE'); text(12, 'fmt '); view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, 'data'); view.setUint32(40, count * 2, true);
+  let phase = 0;
+  for (let i = 0; i < count; i++) {
+    const time = i / rate;
+    const frequency = 680 * (480 / 680) ** Math.min(1, time / 0.05);
+    const gain = 0.1 * 0.001 ** Math.min(1, time / 0.07);
+    // Same descending triangle cue and exponential envelope as the Web Audio tone.
+    const sample = 2 / Math.PI * Math.asin(Math.sin(phase)) * gain;
+    view.setInt16(44 + 2 * i, Math.round(sample * 32767), true);
+    phase += 2 * Math.PI * frequency / rate;
+  }
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...bytes));
+};
+
+const preparePlayer = () => {
+  if (player || typeof window.Audio !== 'function' || !getMobileInteractionSoundEnabled()) return player;
+  try {
+    const audio = new window.Audio();
+    audio.preload = 'auto';
+    audio.src = toneDataUrl();
+    player = audio;
+  } catch {
+    // Playback is optional; a failed media pipeline must not block navigation.
+  }
+  return player;
+};
+
+const cancelPending = () => {
+  requestGeneration++;
+  if (pendingTimeout !== undefined) window.clearTimeout(pendingTimeout);
+  pendingTimeout = undefined;
+  try { player?.pause(); } catch { /* unavailable media */ }
 };
 
 export const previewInteractionSound = () => {
-  if (!window.AudioContext || document.hidden || !getMobileInteractionSoundEnabled()) return;
+  if (document.hidden || !getMobileInteractionSoundEnabled()) return;
   if (navigator.userActivation?.isActive === false) return;
+  const requestedAt = performance.now();
+  if (requestedAt - lastRequestedAt < MIN_SOUND_INTERVAL_MS) return;
+  const audio = preparePlayer();
+  if (!audio) return;
+  cancelPending();
+  const generation = requestGeneration;
+  lastRequestedAt = requestedAt;
   try {
-    if (!context || context.state === 'closed') context = new window.AudioContext();
-    const audio = context;
-    const generation = ++requestGeneration;
-    const requestedAt = performance.now();
-    if (audio.state === 'running') {
-      playTone(audio);
-      return;
-    }
-    // Resume during the gesture, including after the mobile OS interrupts the PWA.
-    void audio
-      .resume()
-      .then(() => {
-        if (generation === requestGeneration && performance.now() - requestedAt < MAX_RESUME_DELAY_MS) playTone(audio);
-      })
-      .catch(() => undefined);
+    if (audio.currentTime > 0) audio.currentTime = 0;
+    // Keep play() within the user gesture, not an async autoplay attempt.
+    const started = audio.play();
+    pendingTimeout = window.setTimeout(() => {
+      if (generation === requestGeneration) {
+        cancelPending();
+        lastRequestedAt = -Infinity;
+      }
+    }, MAX_RESUME_DELAY_MS);
+    void started.then(() => {
+      if (generation !== requestGeneration) return;
+      if (pendingTimeout !== undefined) window.clearTimeout(pendingTimeout);
+      pendingTimeout = undefined;
+      if (document.hidden || !getMobileInteractionSoundEnabled() ||
+          performance.now() - requestedAt >= MAX_RESUME_DELAY_MS) cancelPending();
+    }).catch(() => {
+      if (generation === requestGeneration) {
+        cancelPending();
+        lastRequestedAt = -Infinity;
+      }
+    });
   } catch {
-    // An unavailable output must not interrupt the user's action.
+    cancelPending();
+    lastRequestedAt = -Infinity;
   }
 };
 
 export const installMobileInteractionSounds = (): void => {
   if (isInstalled) return;
   isInstalled = true;
+  // The browser may disregard preload, but no sound starts here.
+  preparePlayer();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) requestGeneration++;
+    if (document.hidden) cancelPending();
   });
 
   document.addEventListener(
