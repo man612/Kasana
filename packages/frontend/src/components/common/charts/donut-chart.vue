@@ -87,8 +87,8 @@ const renderChart = () => {
   const width = chartContainerRef.value.clientWidth;
   const height = chartContainerRef.value.clientHeight;
 
-  const glowSize = 10;
-  const radius = Math.min(width, height) / 2 - glowSize;
+  const glowSize = width < 180 ? 3 : 8;
+  const radius = Math.max(1,Math.min(width, height) / 2 - glowSize);
   const innerRadius = radius * 0.7;
 
   const pie = d3
@@ -96,7 +96,7 @@ const renderChart = () => {
     .value((d) => d.amount)
     .sort(null);
 
-  const arc = d3.arc<d3.PieArcDatum<DonutChartItem>>().innerRadius(innerRadius).outerRadius(radius);
+  const arc = d3.arc<d3.PieArcDatum<DonutChartItem>>().innerRadius(innerRadius).outerRadius(radius).cornerRadius(Math.min(4,(radius-innerRadius)/3)).padAngle(.018);
 
   const glowArc = d3
     .arc<d3.PieArcDatum<DonutChartItem>>()
@@ -126,7 +126,7 @@ const renderChart = () => {
     .attr('d', arc)
     .attr('fill', (d) => d.data.color)
     .attr('stroke', 'var(--card)')
-    .attr('stroke-width', 2)
+    .attr('stroke-width', 0.8)
     .style('cursor', (d) => (props.clickable === 'all' || d.data.isDrillable ? 'pointer' : 'default'))
     .style('transition', 'opacity 0.2s ease')
     .on('mouseenter', (_event, d) => {

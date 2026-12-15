@@ -18,7 +18,7 @@
       <nav
         v-if="!isOnChildRoute || !isCompactLayout"
         :class="[
-          'border-border bg-card dark:bg-card/50 shadow-card shrink-0 rounded-lg border backdrop-blur-sm dark:shadow-none',
+          'bg-card shrink-0 rounded-[var(--nx-bento-radius)]',
           isTransitionReady && 'transition-all duration-200',
           isCompactLayout ? 'w-full' : isCollapsed ? 'w-14' : 'w-full lg:w-52',
           !isCompactLayout && 'sticky top-[calc(var(--header-height)+1rem)] self-start',

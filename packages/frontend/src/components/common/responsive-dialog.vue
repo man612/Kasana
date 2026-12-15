@@ -124,7 +124,7 @@ useCloseDialogWhen({ when: () => !!props.closeWhen, close });
           type="button"
           variant="ghost"
           size="icon"
-          class="absolute top-3 right-3 z-30 size-10"
+          class="nx-modal-close absolute top-3 right-3 z-30"
           :aria-label="t('common.ui.close')"
           @click="close"
         >
@@ -141,13 +141,14 @@ useCloseDialogWhen({ when: () => !!props.closeWhen, close });
         <component
           :is="$slots.title || $slots.description ? Drawer.DrawerHeader : 'div'"
           v-else
-          class="mb-2 px-0 pb-0"
+          :data-nx-centered="props.centeredTitle || undefined"
+          class="mb-3 px-0 pb-0"
           :class="
             $slots['header-actions']
               ? props.centeredTitle
                 ? 'grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center pt-2 text-center'
                 : 'grid grid-cols-[minmax(0,1fr)_auto] items-start pt-2 text-left'
-              : 'pt-6 text-center'
+              : 'pt-2 pr-12 text-left'
           "
         >
           <span v-if="props.centeredTitle && $slots['header-actions']" aria-hidden="true" />

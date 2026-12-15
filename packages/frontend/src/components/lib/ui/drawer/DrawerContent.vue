@@ -76,7 +76,7 @@ const focusDrawer = async () => {
         :data-keyboard-resize="keyboard ? '' : undefined"
         :class="
           cn(
-            'bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto max-h-[95vh] flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none!',
+            'lajur-floating-surface bg-dialog fixed inset-x-0 bottom-0 z-(--z-dialog) mt-24 flex h-auto max-h-[95vh] flex-col rounded-t-[10px] border pb-[env(safe-area-inset-bottom)] motion-reduce:animate-none!',
             adaptiveHeight && 'max-h-[calc(100dvh-2rem-env(safe-area-inset-top))]',
             dimBackdrop && 'z-(--z-over-dialog)',
             props.class,

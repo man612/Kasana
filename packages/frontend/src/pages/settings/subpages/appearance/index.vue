@@ -5,7 +5,7 @@
       <p class="text-sm opacity-80">{{ $t('settings.appearance.description') }}</p>
     </CardHeader>
 
-    <CardContent class="mt-6 flex flex-col gap-6">
+    <CardContent class="mt-3 flex flex-col gap-4">
       <!-- Theme Section -->
       <div>
         <h3 class="mb-2 text-lg font-medium">{{ $t('settings.appearance.theme.title') }}</h3>
@@ -57,7 +57,7 @@
             type="button"
             :aria-pressed="accentTheme === option.value"
             :disabled="isPatching"
-            class="border-input hover:bg-accent focus-visible:ring-ring inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-sm transition-[background-color,border-color,color,box-shadow,transform] duration-250 ease-out focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none"
+            class="border-input hover:bg-accent focus-visible:ring-ring inline-flex min-h-10 items-center gap-2 rounded-full border px-3 py-2 text-sm transition-[background-color,border-color,color,box-shadow,transform] duration-250 ease-out focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none"
             :class="accentTheme === option.value && 'border-primary bg-primary/10 text-primary-text'"
             @click="updateAccentTheme(option.value)"
           >
@@ -75,6 +75,16 @@
           </button>
         </div>
       </div>
+
+      <Separator />
+      <section>
+        <h3 class="mb-2 text-lg font-semibold">Material</h3>
+        <div class="grid grid-cols-2 gap-3" role="group" aria-label="Material">
+          <button v-for="material in MATERIAL_OPTIONS" :key="material" type="button" class="min-h-12 rounded-full bg-muted px-4 text-left capitalize focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-foreground aria-pressed:text-background" :aria-pressed="labMaterial === material" @click="setLabMaterial(material)">
+            {{ material === 'soft-edge' ? 'Soft Glass' : material.replace('-', ' ') }} <span v-if="labMaterial === material" aria-hidden="true">✓</span>
+          </button>
+        </div>
+      </section>
 
       <Separator />
 
@@ -240,6 +250,7 @@
 </template>
 
 <script setup lang="ts">
+import { labMaterial, MATERIAL_OPTIONS, setLabMaterial } from '@/common/utils/lab-material';
 import HintIcon from '@/components/common/hint-icon.vue';
 import { ThemePreference, setThemePreference, themePreference } from '@/common/utils/color-theme';
 import { mobilePageSwipeEnabled, setMobilePageSwipeEnabled } from '@/common/utils/mobile-navigation-gesture';

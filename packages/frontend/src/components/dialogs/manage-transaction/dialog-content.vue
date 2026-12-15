@@ -51,10 +51,14 @@ import {
   type TransactionModel,
 } from '@bt/shared/types';
 import { createReusableTemplate, useEventListener } from '@vueuse/core';
+import EntryCanvas from '@/ui-next/transactions/EntryCanvas.vue';
+import EntryAmount from '@/ui-next/transactions/EntryAmount.vue';
+import EntryTypePicker from '@/ui-next/transactions/EntryTypePicker.vue';
 import {
   CommandIcon,
   CopyIcon,
   ClipboardPasteIcon,
+  ChevronDownIcon,
   CornerDownLeftIcon,
   ExternalLinkIcon,
   CalendarClockIcon,
@@ -230,6 +234,7 @@ tagsStore.loadTags();
 const isMobileView = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 
 const isFormCreation = computed(() => !props.transaction);
+const mobileDetailsOpen=ref(false);
 const { defaultPaymentType } = useDefaultPaymentType();
 
 const form = ref<UI_FORM_STRUCT>({
@@ -1018,6 +1023,12 @@ const previouslyFocusedElement = ref(document.activeElement);
 const [DefineMoreOptions, ReuseMoreOptions] = createReusableTemplate();
 const [DefineDateField, ReuseDateField] = createReusableTemplate();
 const [DefinePaymentType, ReusePaymentType] = createReusableTemplate();
+const [DefinePayee, ReusePayee] = createReusableTemplate();
+const [DefineQuickType, ReuseQuickType] = createReusableTemplate();
+const [DefineAccountControls,ReuseAccountControls]=createReusableTemplate();
+const [DefineCategoryControls,ReuseCategoryControls]=createReusableTemplate();
+const [DefineEntryDialogs,ReuseEntryDialogs]=createReusableTemplate();
+const [DefineConfirmations,ReuseConfirmations]=createReusableTemplate();
 const [DefineMultiAccountPill, ReuseMultiAccountPill] = createReusableTemplate();
 
 const { isEnabled: isOptionalFieldEnabled } = useOptionalFields();
@@ -1148,7 +1159,7 @@ const prepopulateIfReady = () => {
 onMounted(prepopulateIfReady);
 watch([isCategoriesReady, isAccountsFetched, isInitialRefundsDataLoaded], prepopulateIfReady);
 
-const amountFieldRef = ref<InstanceType<typeof FormattedAmountField> | null>(null);
+const amountFieldRef = ref<{focus:()=>void;select:()=>void} | null>(null);
 const paymentLegsFieldRef = ref<InstanceType<typeof PaymentLegsField> | null>(null);
 const editableAmountFieldRef = computed(() =>
   isMultiAccount.value ? paymentLegsFieldRef.value : amountFieldRef.value,
@@ -1279,6 +1290,13 @@ const { trackedFormFingerprint, initialFormFingerprint, isEditUnchanged, hasUnsa
     hasPersisted,
     isLoading,
   });
+// These child dialogs have no authority until first requested. Keep them mounted
+// after the first open so exit, focus restoration and draft state remain unchanged.
+const splitVisited=ref(false);
+const templateVisited=ref(false);
+watch(isSplitDialogOpen,open=>{if(open)splitVisited.value=true});
+watch(templating.editor.isOpen,open=>{if(open)templateVisited.value=true});
+
 defineExpose({
   focusAmount: () => (isAmountFieldDisabled.value ? targetAmountFieldRef.value : editableAmountFieldRef.value)?.focus(),
   hasUnsavedChanges,
@@ -1317,12 +1335,74 @@ onUnmounted(() => {
             data-testid="date-field-calendar-trigger"
           >
             <CalendarClockIcon class="size-4 shrink-0" aria-hidden="true" />
-            <TransactionTimeLabel :value="form.time" :live="usesLiveTransactionTime" />
+            <TransactionTimeLabel :value="form.time" :live="usesLiveTransactionTime" :compact="isMobileView" />
           </Button>
         </template>
       </DateField>
     </div>
   </DefineDateField>
+
+  <DefineQuickType>
+          <div class="nx-entry-type bg-dialog sticky top-0 z-10 pt-1 pb-2" data-transaction-sticky-header :data-nx-stage="isMobileView && isFormCreation ? 2 : 1">
+            <type-selector
+              :selected-transaction-type="currentTxType"
+              :transaction="transaction"
+              :account="transaction ? accountsRecord[transaction.accountId] : undefined"
+              :disabled="isFormFieldsDisabled"
+              :is-transfer-disabled="Boolean(form.isPlanned) || isMultiAccount"
+              :transfer-disabled-reason="
+                form.isPlanned
+                  ? $t('dialogs.manageTransaction.typeSelector.transferDisabledPlanned')
+                  : $t('dialogs.manageTransaction.typeSelector.transferDisabledMultiAccount')
+              "
+              :is-type-locked="isSavedMultiAccount || hasLinkedPaymentLegs"
+              class="mb-2"
+              @change-tx-type="selectTransactionType"
+            />
+            <div class="lajur-transaction-mode-copy nx-entry-mode-help relative grid min-h-[2lh] text-xs leading-relaxed">
+              <Transition name="lajur-form-copy">
+                <p
+                  :key="currentTxType"
+                  class="text-muted-foreground col-start-1 row-start-1 flex items-start gap-1.5 px-0.5"
+                  data-testid="transaction-mode-help"
+                  role="note"
+                >
+                  <InfoIcon class="mt-0.5 size-3.5 shrink-0" />
+                  {{
+                    $t(
+                      currentTxType === FORM_TYPES.expense
+                        ? 'dialogs.manageTransaction.typeSelector.expenseHint'
+                        : currentTxType === FORM_TYPES.income
+                          ? 'dialogs.manageTransaction.typeSelector.incomeHint'
+                          : 'dialogs.manageTransaction.typeSelector.transferHint',
+                    )
+                  }}
+                </p>
+              </Transition>
+            </div>
+          </div>
+  </DefineQuickType>
+
+  <DefinePayee>
+                    <form-row>
+                      <payee-select-field
+                        v-model="form.payeeId"
+                        manage-payees
+                        :historical-name="transaction?.payeeNameSnapshot"
+                        :label="
+                          $t(
+                            currentTxType === FORM_TYPES.income
+                              ? 'dialogs.manageTransaction.form.incomePayeeLabel'
+                              : 'dialogs.manageTransaction.form.expensePayeeLabel',
+                          )
+                        "
+                        :disabled="isFormFieldsDisabled"
+                        :account-id="resolvedAccountId"
+                        :owner-scoped="isAccountSharedWithCaller"
+                        @payee-selected="handlePayeeSelected"
+                      />
+                    </form-row>
+  </DefinePayee>
 
   <DefinePaymentType>
     <FormRow v-if="!isLoanDestination && !isTransferTx">
@@ -1729,161 +1809,14 @@ onUnmounted(() => {
     </div>
   </DefineMoreOptions>
 
-  <PortfolioLinkedView v-if="isPortfolioLinkedView" :transaction="$props.transaction!" @close-modal="closeModal" />
-  <VentureLinkedView v-else-if="isVentureLinkedView" :transaction="$props.transaction!" @close-modal="closeModal" />
-  <VehicleLinkedView v-else-if="isVehicleLinkedView" :transaction="$props.transaction!" @close-modal="closeModal" />
-  <!-- Flow rows provide the intrinsic height. The sheet animates entry and exit. -->
-  <div
-    v-else
-    class="grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden rounded-t-xl"
-    @keydown="onKeydown"
-  >
-    <p role="status" class="sr-only">{{ templating.announcement.value }}</p>
-    <!-- Striped while planned, so the mode stays readable once the toggle scrolls away. -->
-    <div
-      :class="[
-        'h-3 rounded-t-lg transition-[background-color] duration-200 ease-out',
-        currentTxType === FORM_TYPES.income && 'bg-app-income-color',
-        currentTxType === FORM_TYPES.expense && 'bg-app-expense-color',
-        currentTxType === FORM_TYPES.transfer && 'bg-app-transfer-color',
-        form.isPlanned &&
-          'bg-[repeating-linear-gradient(115deg,transparent_0_7px,var(--planned-stripe)_7px_14px)] bg-size-[14px_14px]',
-      ]"
-    />
-    <div class="mb-2 flex items-center justify-between px-6 py-2.5">
-      <div class="flex min-w-0 items-center">
-        <DialogTitle class="shrink-0" tabindex="-1" data-transaction-heading>
-          <span class="text-xl">
-            {{
-              isReadOnly
-                ? $t('dialogs.manageTransaction.detailsTitle')
-                : isFormCreation
-                  ? $t('dialogs.manageTransaction.addTitle')
-                  : $t('dialogs.manageTransaction.editTitle')
-            }}
-          </span>
-        </DialogTitle>
-
-        <div
-          v-if="isFormCreation && !isReadOnly"
-          class="grid min-w-0 transition-[grid-template-columns,opacity,translate] duration-200 ease-out motion-reduce:transition-none"
-          data-testid="transaction-templates-control"
-          :class="templating.isVisible.value ? 'grid-cols-[1fr]' : '-translate-x-1 grid-cols-[0fr] opacity-0'"
-          :inert="!templating.isVisible.value"
-          :aria-hidden="!templating.isVisible.value || undefined"
-        >
-          <div class="min-w-0 overflow-hidden">
-            <div class="pl-2">
-              <TemplatesDrawer v-if="isMobileView" v-bind="templating.listProps.value" v-on="templating.listHandlers" />
-              <TemplatesPanel v-else v-bind="templating.listProps.value" v-on="templating.listHandlers" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Read-only mobile forms can open without a footer. -->
-      <Button
-        v-if="isMobileView && isReadOnly && !canDelete"
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="shrink-0"
-        :aria-label="$t('dialogs.manageTransaction.form.closeButton')"
-        @click="requestCloseModal"
-      >
-        <XIcon class="size-5" />
-      </Button>
-      <Button v-else-if="!isMobileView" type="button" variant="ghost" @click="requestCloseModal">
-        {{ $t('dialogs.manageTransaction.form.closeButton') }}
-      </Button>
-    </div>
-    <div
-      data-vaul-no-drag
-      class="lajur-transaction-scroll min-h-0 flex-1 overflow-y-auto md:overflow-hidden"
-      @pointerdown="cancelPendingReveal"
-      @wheel.passive="cancelPendingReveal"
-    >
-      <div class="relative grid grid-cols-1 md:h-full md:min-h-0 md:grid-cols-[450px_minmax(0,1fr)]">
-        <div class="min-h-0 px-6 pb-6 md:overflow-y-auto md:overscroll-contain">
-          <div class="bg-dialog sticky top-0 z-10 pt-1 pb-2" data-transaction-sticky-header>
-            <type-selector
-              :selected-transaction-type="currentTxType"
-              :transaction="transaction"
-              :account="transaction ? accountsRecord[transaction.accountId] : undefined"
-              :disabled="isFormFieldsDisabled"
-              :is-transfer-disabled="Boolean(form.isPlanned) || isMultiAccount"
-              :transfer-disabled-reason="
-                form.isPlanned
-                  ? $t('dialogs.manageTransaction.typeSelector.transferDisabledPlanned')
-                  : $t('dialogs.manageTransaction.typeSelector.transferDisabledMultiAccount')
-              "
-              :is-type-locked="isSavedMultiAccount || hasLinkedPaymentLegs"
-              class="mb-2"
-              @change-tx-type="selectTransactionType"
-            />
-            <div class="lajur-transaction-mode-copy relative grid min-h-[2lh] text-xs leading-relaxed">
-              <Transition name="lajur-form-copy">
-                <p
-                  :key="currentTxType"
-                  class="text-muted-foreground col-start-1 row-start-1 flex items-start gap-1.5 px-0.5"
-                  data-testid="transaction-mode-help"
-                  role="note"
-                >
-                  <InfoIcon class="mt-0.5 size-3.5 shrink-0" />
-                  {{
-                    $t(
-                      currentTxType === FORM_TYPES.expense
-                        ? 'dialogs.manageTransaction.typeSelector.expenseHint'
-                        : currentTxType === FORM_TYPES.income
-                          ? 'dialogs.manageTransaction.typeSelector.incomeHint'
-                          : 'dialogs.manageTransaction.typeSelector.transferHint',
-                    )
-                  }}
-                </p>
-              </Transition>
-            </div>
-          </div>
-
-          <div>
-            <div data-testid="transaction-amount-date-stack">
-              <form-row>
-                <FormattedAmountField
-                  ref="amountFieldRef"
-                  :model-value="isMultiAccount ? Number(paymentTotalAmount) : form.amount"
-                  :currency-code="currencyCode"
-                  :label="$t('dialogs.manageTransaction.form.amountLabel')"
-                  :disabled="isMultiAccount || isFormFieldsDisabled || isAmountFieldDisabled"
-                  animate-error
-                  :error-message="isMultiAccount ? undefined : amountErrorMessage"
-                  :autofocus="!hasUsedMultiAccount"
-                  :title="
-                    isMultiAccount ? $t('dialogs.manageTransaction.form.paymentLegs.amountLockedHint') : undefined
-                  "
-                  @update:model-value="form.amount = $event"
-                  @blur="onAmountBlur"
-                >
-                  <template #label-right><ReuseDateField /></template>
-                  <template #iconTrailing>
-                    <CurrencyChip v-if="currencyCode && currencyCode !== 'IDR'" :code="currencyCode" />
-                  </template>
-                </FormattedAmountField>
-              </form-row>
-            </div>
-
-            <p v-if="isPreAnchorLoanPayment" class="text-muted-foreground px-1 text-xs">
-              {{ $t('dialogs.loanPayment.preAnchorHint') }}
-            </p>
-            <p v-if="wouldOverdrawLoanSource" class="text-warning-text -mt-1 px-1 text-xs">
-              {{ $t('dialogs.loanPayment.overdrawWarning', { account: form.account?.name ?? '' }) }}
-            </p>
-
+  <DefineAccountControls>
             <LayoutCollapse :open="showAccountHeader">
               <div class="mb-1 flex min-h-8 items-center justify-between gap-2">
-                <span class="text-muted-foreground text-sm font-medium">
+                <span class="nx-account-label text-muted-foreground text-sm font-medium">
                   {{ sourceAccountLabel }}
                 </span>
                 <Transition name="kasana-feedback">
-                  <span v-if="!isTransferTx"><ReuseMultiAccountPill /></span>
+                  <span v-if="!isTransferTx && !(isMobileView && isFormCreation && !isReadOnly)"><ReuseMultiAccountPill /></span>
                 </Transition>
               </div>
             </LayoutCollapse>
@@ -1933,7 +1866,7 @@ onUnmounted(() => {
                 :portfolios="portfolios ?? []"
                 :loan-accounts="loanDestinationAccounts"
               >
-                <template v-if="isPlannedToggleVisible || isPlannedBadgeVisible" #account-field-right>
+                <template v-if="(isPlannedToggleVisible || isPlannedBadgeVisible) && !(isMobileView && isFormCreation && !isReadOnly)" #account-field-right>
                   <PlannedToggle
                     variant="addon"
                     :model-value="Boolean(form.isPlanned)"
@@ -1947,7 +1880,7 @@ onUnmounted(() => {
                 <!-- The zero-accounts fallback renders an input-field, which has no field-right
                    slot — the toggle stays in its label row (and toggling planned there is the
                    path that unlocks connected accounts). -->
-                <template v-if="isPlannedToggleVisible || isPlannedBadgeVisible" #account-label-right>
+                <template v-if="(isPlannedToggleVisible || isPlannedBadgeVisible) && !(isMobileView && isFormCreation && !isReadOnly)" #account-label-right>
                   <PlannedToggle
                     :model-value="Boolean(form.isPlanned)"
                     :readonly="isPlannedBadgeVisible"
@@ -2085,6 +2018,8 @@ onUnmounted(() => {
               </div>
             </Transition>
 
+  </DefineAccountControls>
+  <DefineCategoryControls>
             <Transition name="lajur-flow-row">
               <div v-if="!isTransferTx" class="lajur-flow-row">
                 <div>
@@ -2105,7 +2040,7 @@ onUnmounted(() => {
                       :disabled="isFormFieldsDisabled"
                       @update:model-value="handleCategoryPicked"
                     >
-                      <template #field-right>
+                      <template v-if="!(isMobileView && isFormCreation && !isReadOnly)" #field-right>
                         <LabelPill
                           data-test="split-toggle"
                           variant="addon"
@@ -2157,9 +2092,12 @@ onUnmounted(() => {
                 </div>
               </div>
             </Transition>
+  </DefineCategoryControls>
+  <DefineEntryDialogs>
             <template v-if="!isTransferTx">
               <!-- Split Dialog -->
               <SplitDialog
+                v-if="splitVisited || isSplitDialogOpen"
                 v-model:open="isSplitDialogOpen"
                 v-model="form.splits"
                 :total-amount="form.amount ? Number(form.amount) : null"
@@ -2169,6 +2107,7 @@ onUnmounted(() => {
               />
 
               <TemplateFormDialog
+                v-if="templateVisited || templating.editor.isOpen.value"
                 v-model:open="templating.editor.isOpen.value"
                 :mode="templating.editor.mode.value"
                 :template="templating.editor.target.value"
@@ -2191,73 +2130,8 @@ onUnmounted(() => {
               </ResponsiveAlertDialog>
             </template>
 
-            <Transition name="lajur-flow-row">
-              <div v-if="!isTransferTx" class="lajur-flow-row">
-                <div>
-                  <div
-                    :class="
-                      isMobileView &&
-                      'grid grid-cols-2 gap-x-3 [&_.field-label>div:first-child]:min-h-[2.6em] [&_.field-label>div:first-child]:items-end'
-                    "
-                  >
-                    <form-row>
-                      <payee-select-field
-                        v-model="form.payeeId"
-                        manage-payees
-                        :historical-name="transaction?.payeeNameSnapshot"
-                        :label="
-                          $t(
-                            currentTxType === FORM_TYPES.income
-                              ? 'dialogs.manageTransaction.form.incomePayeeLabel'
-                              : 'dialogs.manageTransaction.form.expensePayeeLabel',
-                          )
-                        "
-                        :disabled="isFormFieldsDisabled"
-                        :account-id="resolvedAccountId"
-                        :owner-scoped="isAccountSharedWithCaller"
-                        @payee-selected="handlePayeeSelected"
-                      />
-                    </form-row>
-                    <ReusePaymentType v-if="isMobileView" />
-                  </div>
-                </div>
-              </div>
-            </Transition>
-
-            <ReuseMoreOptions v-if="isMobileView" />
-          </div>
-        </div>
-
-        <div
-          v-if="!isMobileView"
-          class="bg-muted border-border min-h-0 overflow-y-auto overscroll-contain border-l px-5 py-5 [--color-input-background:var(--card)] dark:bg-black/20 dark:[--color-input-background:var(--input-background)]"
-        >
-          <ReuseMoreOptions />
-        </div>
-      </div>
-    </div>
-
-    <div
-      v-if="!isReadOnly || canDelete"
-      class="border-border bg-dialog flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-3 md:gap-3 md:px-6"
-    >
-      <Button v-if="isMobileView" type="button" variant="ghost" class="min-h-11" @click="requestCloseModal">
-        {{ $t('common.actions.cancel') }}
-      </Button>
-      <Button
-        v-if="canDelete"
-        class="min-w-25"
-        :disabled="isFormFieldsDisabled"
-        :aria-label="$t('dialogs.manageTransaction.form.deleteAriaLabel')"
-        variant="destructive"
-        @click="isDeleteConfirmOpen = true"
-      >
-        <Trash2Icon class="size-4" />
-        {{ $t('dialogs.manageTransaction.form.deleteButton') }}
-      </Button>
-      <p v-else-if="isDeleteBlockedByPayment" class="text-muted-foreground text-sm">
-        {{ $t('dialogs.manageTransaction.form.deleteBlockedByPayment') }}
-      </p>
+  </DefineEntryDialogs>
+  <DefineConfirmations>
       <ResponsiveAlertDialog
         v-if="canDelete"
         v-model:open="isDeleteConfirmOpen"
@@ -2299,6 +2173,209 @@ onUnmounted(() => {
         <template #description>{{ $t('kasana.optionalFields.confirmDescription') }}</template>
       </ResponsiveAlertDialog>
 
+  </DefineConfirmations>
+
+  <PortfolioLinkedView v-if="isPortfolioLinkedView" :transaction="$props.transaction!" @close-modal="closeModal" />
+  <VentureLinkedView v-else-if="isVentureLinkedView" :transaction="$props.transaction!" @close-modal="closeModal" />
+  <VehicleLinkedView v-else-if="isVehicleLinkedView" :transaction="$props.transaction!" @close-modal="closeModal" />
+
+  <EntryCanvas v-else-if="isMobileView && isFormCreation && !isReadOnly"
+    :close-label="$t('dialogs.manageTransaction.form.closeButton')"
+    :transfer="isTransferTx" :wide-account="isMultiAccount || Boolean(form.isPlanned)" :wide-category="Boolean(hasSplits)" :payment-visible="!isLoanDestination&&!isTransferTx"
+    :details-open="mobileDetailsOpen || Boolean(noteErrorMessage || externalUrlErrorMessage || externalReferenceErrorMessage)"
+    :details-filled="Boolean(form.note || form.payeeId || form.isPlanned || isMultiAccount || hasSplits || visibleExtraFields)"
+    details-label="Detail tambahan" @toggle-details="mobileDetailsOpen=!mobileDetailsOpen" @close="requestCloseModal" @interaction="cancelPendingReveal" @keydown="onKeydown">
+    <template #title><DialogTitle tabindex="-1" data-transaction-heading>{{ $t('dialogs.manageTransaction.addTitle') }}</DialogTitle><p role="status" class="sr-only">{{templating.announcement.value}}</p></template>
+    <template #template><div v-if="templating.isVisible.value" data-testid="transaction-templates-control"><TemplatesDrawer v-bind="templating.listProps.value" v-on="templating.listHandlers"/></div></template>
+    <template #amount><EntryAmount ref="amountFieldRef" :model-value="isMultiAccount ? Number(paymentTotalAmount) : form.amount" :currency-code="currencyCode" :label="$t('dialogs.manageTransaction.form.amountLabel')" :disabled="isMultiAccount || isFormFieldsDisabled || isAmountFieldDisabled" animate-error :error-message="isMultiAccount ? undefined : amountErrorMessage" :autofocus="!hasUsedMultiAccount" @update:model-value="form.amount=$event" @blur="onAmountBlur"/></template>
+    <template #date><ReuseDateField/></template>
+    <template #type><EntryTypePicker :selected-transaction-type="currentTxType" :transaction="transaction" :account="transaction ? accountsRecord[transaction.accountId] : undefined" :disabled="isFormFieldsDisabled" :is-transfer-disabled="Boolean(form.isPlanned)||isMultiAccount" :transfer-disabled-reason="form.isPlanned?$t('dialogs.manageTransaction.typeSelector.transferDisabledPlanned'):$t('dialogs.manageTransaction.typeSelector.transferDisabledMultiAccount')" :is-type-locked="isSavedMultiAccount||hasLinkedPaymentLegs" @change-tx-type="selectTransactionType"/></template>
+    <template #warnings><p v-if="isPreAnchorLoanPayment" class="text-muted-foreground text-xs">{{ $t('dialogs.loanPayment.preAnchorHint') }}</p><p v-if="wouldOverdrawLoanSource" class="text-warning-text text-xs">{{ $t('dialogs.loanPayment.overdrawWarning',{account:form.account?.name??''}) }}</p></template>
+    <template #account><ReuseAccountControls/></template>
+    <template #category><ReuseCategoryControls/></template>
+    <template #payment><ReusePaymentType/></template>
+    <template #quick-actions><template v-if="!isTransferTx"><ReuseMultiAccountPill/><PlannedToggle v-if="isPlannedToggleVisible || isPlannedBadgeVisible" :model-value="Boolean(form.isPlanned)" :readonly="isPlannedBadgeVisible" :disabled="isFormFieldsDisabled" :tooltip-override="plannedTooltipOverride" @update:model-value="setPlannedMode"/><LabelPill :active="hasSplits" :disabled="isFormFieldsDisabled || isMultiAccount" :aria-label="$t('dialogs.manageTransaction.form.splitPillLabel')" :aria-pressed="Boolean(hasSplits)" data-test="split-toggle" aria-haspopup="dialog" @click="isSplitDialogOpen=true"><SplitIcon class="size-3.5" aria-hidden="true"/> Split</LabelPill></template></template>
+    <template #dialogs><ReuseEntryDialogs/><ReuseConfirmations/></template>
+    <template #details><LayoutCollapse lazy :open="mobileDetailsOpen || Boolean(noteErrorMessage || externalUrlErrorMessage || externalReferenceErrorMessage)"><ReusePayee v-if="!isTransferTx"/><ReuseMoreOptions/></LayoutCollapse></template>
+    <template #footer>
+      <div v-if="isCreateMoreAvailable" class="clean-create-more"><label class="flex items-center gap-2"><Switch :model-value="createMore" :disabled="isFormFieldsDisabled" @update:model-value="value=>emit('update:createMore',Boolean(value))"/><span>{{ $t('dialogs.manageTransaction.form.createMore.label') }}</span></label><HintIcon :title="$t('dialogs.manageTransaction.form.createMore.label')" :content="$t('dialogs.manageTransaction.form.createMoreHint')"/></div>
+      <button type="button" class="clean-submit" :aria-label="$t('dialogs.manageTransaction.form.createAriaLabel')" :disabled="isFormFieldsDisabled || isSubmitBlocked || isEditUnchanged" :aria-disabled="hasRequiredMissing?'true':undefined" :title="hasRequiredMissing?$t('dialogs.manageTransaction.form.requiredSubmitHelp'):undefined" @click="submit()">{{isLoading?$t('dialogs.manageTransaction.form.loadingButton'):$t('dialogs.manageTransaction.form.createButton')}}</button>
+    </template>
+  </EntryCanvas>
+
+  <!-- Legacy desktop/edit presentation remains a fallback. -->
+  <div
+    v-else
+    class="nx-entry-editor grid min-h-0 grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden rounded-t-xl" :data-nx-mobile="isMobileView" :data-nx-create="isFormCreation"
+    @keydown="onKeydown"
+  >
+    <p role="status" class="sr-only">{{ templating.announcement.value }}</p>
+    <!-- Striped while planned, so the mode stays readable once the toggle scrolls away. -->
+    <div
+      :data-planned="Boolean(form.isPlanned)"
+      :class="[
+        'nx-entry-mode-line h-3 rounded-t-lg transition-[background-color] duration-200 ease-out',
+        currentTxType === FORM_TYPES.income && 'bg-app-income-color',
+        currentTxType === FORM_TYPES.expense && 'bg-app-expense-color',
+        currentTxType === FORM_TYPES.transfer && 'bg-app-transfer-color',
+        form.isPlanned &&
+          'bg-[repeating-linear-gradient(115deg,transparent_0_7px,var(--planned-stripe)_7px_14px)] bg-size-[14px_14px]',
+      ]"
+    />
+    <div class="nx-entry-header mb-2 flex items-center justify-between px-6 py-2.5" data-nx-stage="0">
+      <div class="nx-entry-heading-group flex min-w-0 items-center">
+        <DialogTitle class="min-w-0" tabindex="-1" data-transaction-heading>
+          <span class="text-xl">
+            {{
+              isReadOnly
+                ? $t('dialogs.manageTransaction.detailsTitle')
+                : isFormCreation
+                  ? $t('dialogs.manageTransaction.addTitle')
+                  : $t('dialogs.manageTransaction.editTitle')
+            }}
+          </span>
+        </DialogTitle>
+
+        <div
+          v-if="isFormCreation && !isReadOnly"
+          class="grid min-w-0 transition-[grid-template-columns,opacity,translate] duration-200 ease-out motion-reduce:transition-none"
+          data-testid="transaction-templates-control"
+          :class="templating.isVisible.value ? 'grid-cols-[1fr]' : '-translate-x-1 grid-cols-[0fr] opacity-0'"
+          :inert="!templating.isVisible.value"
+          :aria-hidden="!templating.isVisible.value || undefined"
+        >
+          <div class="min-w-0 overflow-hidden">
+            <div class="pl-2">
+              <TemplatesDrawer v-if="isMobileView" v-bind="templating.listProps.value" v-on="templating.listHandlers" />
+              <TemplatesPanel v-else v-bind="templating.listProps.value" v-on="templating.listHandlers" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Read-only mobile forms can open without a footer. -->
+      <Button
+        v-if="isMobileView"
+        type="button"
+        variant="ghost"
+        size="icon"
+        class="nx-entry-close shrink-0"
+        :aria-label="$t('dialogs.manageTransaction.form.closeButton')"
+        @click="requestCloseModal"
+      >
+        <XIcon class="size-5" />
+      </Button>
+      <Button v-else-if="!isMobileView" type="button" variant="ghost" @click="requestCloseModal">
+        {{ $t('dialogs.manageTransaction.form.closeButton') }}
+      </Button>
+    </div>
+    <div
+      data-vaul-no-drag
+      class="lajur-transaction-scroll min-h-0 flex-1 overflow-y-auto md:overflow-hidden"
+      @pointerdown="cancelPendingReveal"
+      @wheel.passive="cancelPendingReveal"
+    >
+      <div class="relative grid grid-cols-1 md:h-full md:min-h-0 md:grid-cols-[450px_minmax(0,1fr)]">
+        <div class="nx-quick-body min-h-0 px-6 pb-6 md:overflow-y-auto md:overscroll-contain">
+          <ReuseQuickType v-if="!isMobileView || !isFormCreation" />
+          <div class="nx-quick-flow">
+            <section class="nx-entry-amount" data-testid="transaction-amount-date-stack" :data-nx-stage="isMobileView && isFormCreation ? 1 : 2">
+              <form-row>
+                <FormattedAmountField
+                  ref="amountFieldRef"
+                  :model-value="isMultiAccount ? Number(paymentTotalAmount) : form.amount"
+                  :currency-code="currencyCode"
+                  :label="$t('dialogs.manageTransaction.form.amountLabel')"
+                  class="nx-entry-number"
+                  :centered="isMobileView && isFormCreation"
+                  :disabled="isMultiAccount || isFormFieldsDisabled || isAmountFieldDisabled"
+                  animate-error
+                  :error-message="isMultiAccount ? undefined : amountErrorMessage"
+                  :autofocus="!hasUsedMultiAccount"
+                  :title="
+                    isMultiAccount ? $t('dialogs.manageTransaction.form.paymentLegs.amountLockedHint') : undefined
+                  "
+                  @update:model-value="form.amount = $event"
+                  @blur="onAmountBlur"
+                >
+                  <template v-if="!isMobileView || !isFormCreation" #label-right><ReuseDateField /></template>
+                  <template #iconTrailing>
+                    <CurrencyChip v-if="currencyCode && currencyCode !== 'IDR'" :code="currencyCode" />
+                  </template>
+                </FormattedAmountField>
+              </form-row>
+              <div v-if="isMobileView && isFormCreation" class="nx-quick-date"><ReuseDateField /></div>
+            </section>
+            <ReuseQuickType v-if="isMobileView && isFormCreation" />
+
+            <p v-if="isPreAnchorLoanPayment" class="text-muted-foreground px-1 text-xs">
+              {{ $t('dialogs.loanPayment.preAnchorHint') }}
+            </p>
+            <p v-if="wouldOverdrawLoanSource" class="text-warning-text -mt-1 px-1 text-xs">
+              {{ $t('dialogs.loanPayment.overdrawWarning', { account: form.account?.name ?? '' }) }}
+            </p>
+
+            <div class="nx-entry-fields" data-nx-stage="3">
+            <section class="nx-entry-tile nx-entry-account" data-nx-part="0">
+            <ReuseAccountControls/>
+            </section>
+            <div class="nx-entry-tile nx-entry-category" v-if="!isTransferTx" data-nx-part="1"><ReuseCategoryControls/></div>
+            <ReuseEntryDialogs/>
+            <Transition name="lajur-flow-row">
+              <div v-if="!isTransferTx" class="lajur-flow-row nx-entry-parties" data-nx-part="2">
+                <div>
+                  <div
+                    :class="
+                      isMobileView &&
+                      isFormCreation ? 'nx-entry-pair nx-quick-payment' : 'nx-entry-pair grid grid-cols-2 gap-2'
+                    "
+                  >
+                    <ReusePayee v-if="!isMobileView || !isFormCreation" />
+                    <ReusePaymentType v-if="isMobileView" />
+                  </div>
+                </div>
+              </div>
+            </Transition>
+
+            </div>
+            <section v-if="isMobileView" class="nx-entry-extras" data-nx-stage="4">
+              <button v-if="isFormCreation" type="button" class="nx-entry-disclosure" :aria-expanded="mobileDetailsOpen || Boolean(noteErrorMessage || externalUrlErrorMessage || externalReferenceErrorMessage)" @click="mobileDetailsOpen=!mobileDetailsOpen"><span><PlusIcon :size="16" :stroke-width="1.15"/> Detail tambahan <span v-if="form.note || form.payeeId || visibleExtraFields" class="nx-detail-present" aria-label="Detail terisi"/></span><ChevronDownIcon :size="16" :class="mobileDetailsOpen&&'rotate-180'"/></button>
+              <LayoutCollapse :open="!isFormCreation || mobileDetailsOpen || Boolean(noteErrorMessage || externalUrlErrorMessage || externalReferenceErrorMessage)"><ReusePayee v-if="isFormCreation && !isTransferTx" /><ReuseMoreOptions /></LayoutCollapse>
+            </section>
+          </div>
+        </div>
+
+        <div
+          v-if="!isMobileView"
+          class="bg-muted border-border min-h-0 overflow-y-auto overscroll-contain border-l px-5 py-5 [--color-input-background:var(--card)] dark:bg-black/20 dark:[--color-input-background:var(--input-background)]"
+        >
+          <ReuseMoreOptions />
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-if="!isReadOnly || canDelete"
+      class="nx-entry-footer border-border bg-dialog flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-3 md:gap-3 md:px-6" data-nx-stage="5"
+    >
+      <Button v-if="isMobileView && !isFormCreation" type="button" variant="ghost" class="min-h-11" @click="requestCloseModal">
+        {{ $t('common.actions.cancel') }}
+      </Button>
+      <Button
+        v-if="canDelete"
+        class="min-w-25"
+        :disabled="isFormFieldsDisabled"
+        :aria-label="$t('dialogs.manageTransaction.form.deleteAriaLabel')"
+        variant="destructive"
+        @click="isDeleteConfirmOpen = true"
+      >
+        <Trash2Icon class="size-4" />
+        {{ $t('dialogs.manageTransaction.form.deleteButton') }}
+      </Button>
+      <p v-else-if="isDeleteBlockedByPayment" class="text-muted-foreground text-sm">
+        {{ $t('dialogs.manageTransaction.form.deleteBlockedByPayment') }}
+      </p>
+      <ReuseConfirmations/>
       <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
         <DesktopOnlyTooltip
           v-if="isDuplicateVisible"
@@ -2326,7 +2403,7 @@ onUnmounted(() => {
             </template>
           </Button>
         </DesktopOnlyTooltip>
-        <div v-if="isCreateMoreAvailable" class="flex items-center gap-1">
+        <div v-if="isCreateMoreAvailable" class="nx-create-more flex items-center gap-1">
           <label
             :class="cn('flex items-center gap-2 text-sm whitespace-nowrap', !isFormFieldsDisabled && 'cursor-pointer')"
           >
@@ -2344,7 +2421,7 @@ onUnmounted(() => {
         </div>
         <Button
           v-if="!isReadOnly"
-          class="min-h-11 min-w-19 md:min-w-30"
+          class="nx-entry-submit min-h-11 min-w-19 md:min-w-30"
           :aria-label="
             isFormCreation
               ? $t('dialogs.manageTransaction.form.createAriaLabel')

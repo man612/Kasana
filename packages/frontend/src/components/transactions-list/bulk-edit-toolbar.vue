@@ -81,7 +81,7 @@ const handleEdit = () => {
 
 <template>
   <div
-    class="bg-card/95 @container/bulk-toolbar sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-3 backdrop-blur sm:gap-4"
+    class="bg-card @container/bulk-toolbar sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-3 sm:gap-4"
   >
     <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-x-4">
       <!-- Select all / deselect all checkbox -->

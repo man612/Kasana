@@ -438,7 +438,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
             <ChevronDownIcon :class="cn('size-4 transition-transform', collapsedIds.has(group.id) && '-rotate-90')" />
           </Button>
         </DesktopOnlyTooltip>
-        <span class="min-w-0 truncate text-xs font-semibold tracking-wide uppercase">{{ group.name }}</span>
+        <span class="min-w-0 text-xs font-semibold break-words">{{ group.name }}</span>
         <GroupMenu v-if="narrow" :group="group" :menu-key="`group-card-${group.id}`" />
         <DesktopOnlyTooltip v-else :content="$t('budgetPlans.groups.addLine', { name: group.name })">
           <Button
@@ -554,7 +554,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
       <div
         :class="
           cn(
-            'group/line border-border flex items-center gap-3 border-t px-4 py-2',
+            'nx-budget-line group/line flex items-center gap-3 rounded-xl bg-card px-3 py-2.5',
             selectedSet.has(line.lineId) && 'bg-accent',
           )
         "
@@ -737,16 +737,16 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
         </div>
       </div>
 
-      <div v-else class="relative">
-        <div class="text-muted-foreground flex items-center px-4 py-1 text-[11px] font-medium tracking-wide uppercase">
+      <div v-else class="nx-budget-mobile relative grid gap-2">
+        <div class="text-muted-foreground flex items-center px-2 py-1 text-[11px] font-medium">
           <GroupsHeader />
         </div>
 
         <LineCard v-for="line in sections.ungrouped" :key="line.lineId" :line="line" />
 
-        <template v-for="section in sections.groups" :key="section.group.id">
+        <section v-for="section in sections.groups" :key="section.group.id" class="nx-budget-group bg-card rounded-[var(--nx-bento-radius)] p-1">
           <div
-            class="border-border bg-muted flex items-center gap-3 border-t px-4 py-1.5 text-sm font-medium"
+            class="nx-budget-group-head bg-muted flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium"
             @contextmenu.prevent="openMenuKey = `group-card-${section.group.id}`"
           >
             <GroupCheckbox v-if="selectMode" :group="section.group" :lines="section.lines" />
@@ -770,7 +770,7 @@ const addSuggestedLines = ({ answers }: { answers?: BudgetSuggestionAnswers }) =
           <template v-if="!collapsedIds.has(section.group.id)">
             <LineCard v-for="line in section.lines" :key="line.lineId" :line="line" />
           </template>
-        </template>
+        </section>
 
         <div v-if="archivedLines.length" class="border-border flex justify-end border-t px-2 py-1">
           <ArchivedTrigger />

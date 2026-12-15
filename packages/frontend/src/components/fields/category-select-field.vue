@@ -77,7 +77,7 @@
           >
             <ListboxItem
               :value="item"
-              class="text-popover-foreground data-highlighted:bg-popover-foreground/10 data-[state=checked]:bg-primary/15 data-[state=checked]:data-highlighted:bg-primary/20 relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md p-2 text-left text-sm leading-tight transition-colors duration-200 ease-out"
+              class="text-popover-foreground data-highlighted:bg-popover-foreground/10 data-[state=checked]:bg-foreground/10 relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 min-h-[52px] rounded-xl p-2 text-left text-sm leading-tight transition-colors duration-200 ease-out"
               @mousedown.prevent
               @select.prevent="selectItem(item)"
             >
@@ -87,7 +87,7 @@
             <button
               v-if="!isSearching && expandableCategoryIds.includes(item.id)"
               type="button"
-              class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md transition-colors"
+              class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-11 shrink-0 items-center justify-center rounded-md transition-colors"
               :aria-expanded="!collapsedCategoryIds.has(item.id)"
               :aria-label="
                 collapsedCategoryIds.has(item.id)
@@ -252,7 +252,7 @@
               type="button"
               variant="ghost"
               size="icon"
-              class="text-muted-foreground size-11"
+              class="nx-modal-close"
               :aria-label="$t('common.ui.close')"
               @click="handleDrawerOpenChange(false)"
             >
@@ -272,7 +272,7 @@
 
         <ListboxRoot :model-value="selectedValue" by="id" highlight-on-hover class="flex min-h-0 flex-1 flex-col">
           <div
-            class="border-input bg-input-background mb-3 flex h-11 w-full shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-base md:h-9 md:text-sm"
+            class="nx-picker-search mb-3 shrink-0"
           >
             <SearchIcon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             <ListboxFilter v-model="searchQuery" as-child>
@@ -296,7 +296,7 @@
             </button>
           </div>
 
-          <div class="lajur-dialog-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pr-4">
+          <div class="nx-choice-group lajur-dialog-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <CategoryListContent />
           </div>
         </ListboxRoot>

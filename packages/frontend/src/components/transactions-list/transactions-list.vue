@@ -65,6 +65,8 @@ const props = withDefaults(
     maxDisplay?: number; // maximum number of items to display after deduplication
     enableBulkEdit?: boolean;
     showCheckboxes?: boolean;
+    bottomDockInset?: boolean;
+    rowRenderer?: import("vue").Component;
     pinBulkToolbar?: boolean;
     expandGroups?: boolean;
     groupPreviewLimit?: number;
@@ -162,6 +164,8 @@ const keyForRow = ({ row, index }: { row: (typeof rows.value)[number] | undefine
   return getDisplayItemKey(row, index);
 };
 const rowKey = (index: number) => keyForRow({ row: rows.value[index], index });
+const isPlainRecord = (item: (typeof rows.value)[number] | undefined) => Boolean(item && item !== PLANNED_HEADER && !isTimeSection(item) && !isGroupRow(item));
+const bentoEdge=(index:number)=>{const previous=isPlainRecord(rows.value[index-1]);const next=isPlainRecord(rows.value[index+1]);return previous?(next?'middle':'end'):(next?'start':'single');};
 const hasRowDivider = (index: number) => {
   const nextRow = rows.value[index + 1];
   return Boolean(nextRow && nextRow !== PLANNED_HEADER && !isTimeSection(nextRow) && !isGroupRow(nextRow));
@@ -305,11 +309,12 @@ const virtualizer = useVirtualizer(
   computed(() => ({
     count: rows.value.length + (props.hasNextPage ? 1 : 0),
     getScrollElement: () => scrollElement.value,
-    estimateSize: (index) => (isTimeSection(rows.value[index]) ? 36 : 60),
+    estimateSize: (index) => (isTimeSection(rows.value[index]) ? 36 : props.rowRenderer ? 62 : 60),
     getItemKey: ((currentRows) => (index) => {
       return keyForRow({ row: currentRows[index], index });
     })(rows.value),
-    overscan: 10,
+    // Clean mobile rows have richer reactive content. Keep a smaller offscreen buffer.
+    overscan: props.rowRenderer ? 4 : 10,
     scrollMargin: scrollMargin.value,
     enabled: props.paginate && !!scrollElement.value,
   })),
@@ -440,6 +445,7 @@ watchEffect(() => {
     <!-- Bulk edit toolbar -->
     <LayoutCollapse
       v-if="enableBulkEdit && displayTransactions.length > 0"
+      :lazy="Boolean(rowRenderer)"
       :open="checkboxesVisible"
       :class="pinBulkToolbar ? 'shrink-0' : 'sticky top-0 z-10'"
     >
@@ -487,10 +493,10 @@ watchEffect(() => {
         @record-click="handleRecordClick"
       />
 
-      <div v-else class="flex items-center gap-1">
+      <div v-else class="flex items-center gap-1" :data-nx-journal-edge="bottomDockInset ? bentoEdge(index) : undefined">
         <slot name="row-leading" :tx="item as TransactionModel" />
         <div class="min-w-0 flex-1">
-          <TransactionRecord
+          <component :is="rowRenderer ?? TransactionRecord"
             :tx="item as TransactionModel"
             :show-divider="hasRowDivider(index)"
             :show-checkbox="checkboxesVisible"
@@ -598,7 +604,7 @@ watchEffect(() => {
       </template>
     </DefineRows>
     <ScrollArea v-if="pinBulkToolbar" ref="ownScrollArea" class="min-h-0 flex-1" viewport-class="overscroll-contain">
-      <div class="px-2 pt-1 pb-3 sm:px-3"><UseRows /></div>
+      <div class="px-2 pt-1 pb-3 sm:px-3" :class="bottomDockInset&&'nx-journal-scroll-tail'"><slot name="list-top"/><UseRows /></div>
     </ScrollArea>
     <UseRows v-else />
 

@@ -8,11 +8,12 @@
         )
       "
       :style="{
-        backgroundColor: effectiveIcon ? `${category.color}2d` : category.color,
+        backgroundColor: effectiveIcon ? `color-mix(in srgb, ${category.color} 6%, transparent)` : `color-mix(in srgb, ${category.color} 6%, transparent)`,
         color: category.color,
       }"
     >
-      <TagIcon v-if="effectiveIcon" :name="effectiveIcon" class="size-4" />
+      <TagIcon v-if="effectiveIcon" :name="effectiveIcon" class="size-5 nx-category-glyph" />
+      <span v-else class="nx-category-initial">{{category.name?.charAt(0).toUpperCase() || "•"}}</span>
     </div>
   </template>
 </template>

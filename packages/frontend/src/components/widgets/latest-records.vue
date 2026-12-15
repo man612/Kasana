@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import { isGroupRow, useTransactionsDisplay } from '@/components/transactions-list/use-transactions-display';
-import { createReusableTemplate, useResizeObserver } from '@vueuse/core';
+import { createReusableTemplate, useResizeObserver, useMediaQuery } from '@vueuse/core';
+import JournalRow from '@/ui-next/transactions/JournalRow.vue';
 import { type SubscriptionListItem } from '@/api/subscriptions';
 import { loadTransactions as apiLoadTransactions } from '@/api/transactions';
 import type { DashboardWidgetConfig } from '@/api/user-settings';
@@ -44,6 +45,7 @@ import { useIncludePlannedConfig, useWidgetConfigFlag } from './use-include-plan
 import { getLatestRecordsState } from './latest-records-state';
 
 // Days ahead threshold for "upcoming" payments shown in the widget.
+const useCleanRows=useMediaQuery('(max-width:767px)');
 const UPCOMING_DAYS_WINDOW = 3;
 const MAX_DISPLAY = 20;
 
@@ -374,8 +376,8 @@ watch(isDataEmpty, (isEmpty) => reportDashboardEmpty?.(isEmpty), { immediate: tr
       <LayoutCollapse :open="compact" class="shrink-0">
         <section data-testid="latest-transactions-compact-summary" class="grid gap-2 px-1 pb-1 text-sm">
           <div v-if="compactCashFlow">
-            <p class="text-muted-foreground mb-1 text-xs">{{ $t('widgets.latestRecords.cashFlowSample') }}</p>
-            <dl class="grid gap-1">
+            <p class="text-muted-foreground mb-1 text-xs nx-cash-context">{{ $t('widgets.latestRecords.cashFlowSample') }}</p>
+              <dl class="nx-cash-pair grid gap-1">
               <div class="flex flex-wrap items-baseline justify-between gap-x-2">
                 <dt>{{ $t('dashboard.widgets.expensesStructure.metric.income') }}</dt>
                 <dd class="text-app-income-color font-semibold tabular-nums">
@@ -404,12 +406,12 @@ watch(isDataEmpty, (isEmpty) => reportDashboardEmpty?.(isEmpty), { immediate: tr
       </LayoutCollapse>
 
       <LayoutCollapse :id="listId" :open="!compact" class="min-h-0">
-        <div class="relative h-full max-h-[min(55dvh,22rem)] min-h-0">
+        <div class="relative h-full max-h-[min(26dvh,12rem)] min-h-0">
           <ScrollArea
             ref="listRef"
             :scroll-area-id="SCROLL_AREA_IDS.latestRecords"
-            class="max-h-[min(55dvh,22rem)] min-h-0"
-            viewport-class="max-h-[min(55dvh,22rem)] px-1 md:overscroll-contain-if-scrollable"
+            class="max-h-[min(26dvh,12rem)] min-h-0"
+            viewport-class="max-h-[min(26dvh,12rem)] px-1 md:overscroll-contain-if-scrollable"
             :scroll-y="onListScroll"
           >
             <div ref="listContent">
@@ -421,6 +423,7 @@ watch(isDataEmpty, (isEmpty) => reportDashboardEmpty?.(isEmpty), { immediate: tr
               <TransactionsList
                 v-if="txMaxDisplay > 0"
                 raw-list
+                :row-renderer="useCleanRows ? JournalRow : undefined"
                 compact
                 expand-groups
                 :group-preview-limit="3"

@@ -17,7 +17,7 @@ const props = defineProps<{
   activeFilter: SubscriptionTypeFilter;
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { formatBaseCurrency } = useFormatCurrency();
 
 const TYPE_BAR_CLASS: Record<SUBSCRIPTION_TYPES, string> = {
@@ -176,12 +176,12 @@ const showIncomeFooter = computed(() => hasExpenses.value && (summary.value?.act
     v-else-if="summary && hasAnyActive"
     :class="
       cn(
-        'bg-card border-border @container overflow-hidden rounded-lg border transition-opacity',
+        'bg-card @container overflow-hidden rounded-[var(--nx-bento-radius)] transition-opacity',
         isPlaceholderData && 'opacity-50',
       )
     "
   >
-    <div v-if="hero" class="flex flex-col gap-5 px-3 py-3 @sm:p-4 @2xl:flex-row @2xl:items-center @2xl:gap-0">
+    <div v-if="hero" class="flex flex-col gap-3 px-3 py-3 @sm:p-4 @2xl:flex-row @2xl:items-center @2xl:gap-0">
       <div class="min-w-0 flex-1 @2xl:pr-6">
         <p class="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
           <span
@@ -202,14 +202,14 @@ const showIncomeFooter = computed(() => hasExpenses.value && (summary.value?.act
         <p
           :class="
             cn(
-              'mt-1 flex flex-wrap items-baseline gap-x-2 text-2xl font-semibold tracking-tight tabular-nums @sm:text-3xl',
+              'mt-1 flex flex-wrap items-baseline gap-x-2 text-[length:var(--nx-type-hero)] font-semibold tracking-tight tabular-nums @sm:text-3xl',
               !hero.isExpense && 'text-app-income-color',
             )
           "
         >
           {{ hero.amount }}
           <span v-if="percentOfIncome !== null" :class="[percentOfIncomeClass, 'text-sm font-normal tracking-normal']">
-            {{ $t('planned.subscriptions.summary.percentOfIncome', { percent: percentOfIncome }) }}
+            {{ $t('planned.subscriptions.summary.percentOfIncome', { percent: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(percentOfIncome) }) }}
           </span>
         </p>
 

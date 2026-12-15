@@ -2,13 +2,13 @@
   <div
     role="group"
     :aria-label="t('dialogs.manageTransaction.title')"
-    class="bg-muted relative grid grid-cols-3 rounded-xl p-1"
+    class="bg-muted relative grid grid-cols-3 rounded-full p-1"
     data-testid="transaction-type-switcher"
   >
     <span
       aria-hidden="true"
       data-testid="transaction-type-indicator"
-      class="dark:bg-foreground pointer-events-none absolute inset-y-1 left-1 rounded-[10px] bg-white shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none"
+      class="dark:bg-foreground pointer-events-none absolute inset-y-1 left-1 rounded-full bg-white shadow-sm transition-transform duration-[240ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none"
       :style="{
         width: 'calc(33.33333% - 0.166667rem)',
         transform: 'translateX(' + selectedIndex * 100 + '%)',
@@ -27,7 +27,7 @@
           type="button"
           :class="
             cn(
-              'relative z-10 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] p-1.5 text-center text-sm font-medium transition-colors duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
+              'relative z-10 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full p-1.5 text-center text-sm font-medium transition-colors duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
               selectedTransactionType === option.type
                 ? 'text-foreground dark:text-background'
                 : 'text-muted-foreground hover:text-foreground',
@@ -44,7 +44,7 @@
           :aria-pressed="selectedTransactionType === option.type"
           @click="selectTransactionType(option.type)"
         >
-          <component :is="option.icon" class="hidden size-3.5 shrink-0 sm:block" aria-hidden="true" />
+          <component :is="option.icon" class="size-3.5 shrink-0 nx-type-glyph" :stroke-width="1.15" aria-hidden="true" />
           {{ t(option.label) }}
         </button>
       </span>

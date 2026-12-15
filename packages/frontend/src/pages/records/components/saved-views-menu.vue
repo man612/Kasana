@@ -3,6 +3,7 @@
     <PopoverTrigger as-child>
       <Button
         data-testid="saved-views-trigger"
+        :aria-label="activeView?.name ?? $t('transactions.savedViews.trigger')"
         :variant="activeView ? 'soft-primary' : secondaryTrigger ? 'secondary' : 'outline'"
         :class="
           cn(
@@ -13,7 +14,7 @@
         "
       >
         <BookmarkIcon class="size-4 shrink-0" />
-        <span class="min-w-0 flex-1 truncate text-left">
+        <span class="min-w-0 flex-1 truncate text-left" :class="iconOnly&&!activeView&&'sr-only'">
           {{ activeView?.name ?? $t('transactions.savedViews.trigger') }}
         </span>
         <span v-if="isModified" class="bg-warning size-1.5 shrink-0 rounded-full">
@@ -22,7 +23,7 @@
         <ChevronDownIcon
           data-testid="saved-views-chevron"
           class="size-4 shrink-0 transition-transform duration-200 ease-out motion-reduce:transition-none"
-          :class="isOpen && 'rotate-180'"
+          :class="[isOpen && 'rotate-180', iconOnly&&!activeView&&'hidden']"
         />
       </Button>
     </PopoverTrigger>
@@ -240,6 +241,7 @@ defineProps<{
   block?: boolean;
   /** Idle trigger styled as a secondary button, to sit beside the mobile header's buttons. */
   secondaryTrigger?: boolean;
+  iconOnly?: boolean;
 }>();
 
 const emit = defineEmits<{ applied: [] }>();

@@ -205,7 +205,7 @@ function payPeriod({ subscription }: { subscription: SubscriptionListItem }) {
     <!-- Loading Skeleton -->
     <div v-if="isPlaceholderData" class="animate-pulse">
       <div class="bg-muted mb-2 ml-1 h-3 w-24 rounded" />
-      <div class="divide-border border-border bg-card divide-y rounded-lg border">
+      <div class="divide-border bg-card divide-y rounded-[var(--nx-bento-radius)] overflow-hidden">
         <div v-for="i in 5" :key="i" class="flex items-center gap-2.5 px-4 py-3">
           <div class="bg-muted size-8 shrink-0 rounded-full" />
           <div class="flex min-w-0 flex-col gap-1.5">
@@ -237,7 +237,7 @@ function payPeriod({ subscription }: { subscription: SubscriptionListItem }) {
         <h2 class="text-muted-foreground mb-2 px-1 text-xs font-medium tracking-wide uppercase">
           {{ groupLabel({ group }) }}
         </h2>
-        <div class="divide-border border-border bg-card @container divide-y rounded-lg border">
+        <div class="divide-border bg-card @container divide-y rounded-[var(--nx-bento-radius)] overflow-hidden">
           <SubscriptionRow
             v-for="subscription in group.items"
             :key="subscription.id"

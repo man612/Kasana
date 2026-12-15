@@ -69,12 +69,12 @@ export function buildMiniTrend(points: ChartPoint[]) {
         .area<(typeof points)[number]>()
         .x(({ date }) => scaleX(date))
         .y0(44)
-        .y1(({ value }) => scaleY(value))(points) ?? '',
+        .y1(({ value }) => scaleY(value)).curve(d3.curveMonotoneX)(points) ?? '',
     path:
       d3
         .line<(typeof points)[number]>()
         .x(({ date }) => scaleX(date))
-        .y(({ value }) => scaleY(value))(points) ?? '',
+        .y(({ value }) => scaleY(value)).curve(d3.curveMonotoneX)(points) ?? '',
     end: { x: scaleX(last.date), y: scaleY(last.value) },
   };
 }

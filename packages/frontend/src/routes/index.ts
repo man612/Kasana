@@ -25,7 +25,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: '/dashboard',
         name: ROUTES_NAMES.home,
-        component: () => import('@/pages/dashboard/dashboard.vue'),
+        component: () => import('@/ui-next/dashboard/DashboardPage.vue'),
         meta: { i18nChunks: ['pages/dashboard', 'pages/transactions'] },
       },
       {
@@ -204,7 +204,7 @@ const routes: RouteRecordRaw[] = [
           {
             path: 'trackers',
             name: ROUTES_NAMES.plannedTrackers,
-            component: () => import('@/pages/trackers/trackers.vue'),
+            component: () => import('@/ui-next/planning/TrackersPage.vue'),
             meta: { i18nChunks: ['pages/budgets'] },
           },
           {
@@ -220,7 +220,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: '/goals',
         name: ROUTES_NAMES.goals,
-        component: () => import('@/pages/goals/goals.vue'),
+        component: () => import('@/ui-next/planning/GoalsPage.vue'),
         meta: { navSection: 'planned', i18nChunks: ['pages/goals'] },
       },
       {
@@ -248,7 +248,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: '/transactions',
         name: ROUTES_NAMES.transactions,
-        component: () => import('@/pages/records/root.vue'),
+        component: () => import('@/ui-next/transactions/JournalPage.vue'),
         meta: { navSection: 'transactions', i18nChunks: ['pages/transactions'] },
       },
       {

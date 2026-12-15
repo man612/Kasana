@@ -1,4 +1,5 @@
 import '@/styles/global.css';
+import '@/common/utils/lab-material';
 import './registerServiceWorker';
 
 import { identifyAccentTheme } from '@/common/utils/accent-theme';

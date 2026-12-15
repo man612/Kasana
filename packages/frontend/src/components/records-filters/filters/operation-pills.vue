@@ -1,6 +1,6 @@
 <template>
-  <div class="flex items-center gap-2">
-    <p class="shrink-0 text-sm">{{ label }}</p>
+  <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+    <p class="text-sm min-w-0">{{ label }}</p>
     <PillTabs
       :items="filterOperationItems"
       :model-value="modelValue"

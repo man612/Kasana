@@ -85,21 +85,22 @@ const onCloseAutoFocus = (event: Event) => {
           variant="secondary"
           size="sm"
           :disabled="disabled"
+          :aria-label="applied ? applied.name : $t('dialogs.manageTransaction.templates.trigger')"
           @pointerenter="emit('prefetch')"
           @focus="emit('prefetch')"
           :class="
             cn(
-              'min-w-0 gap-1.5 font-normal',
+              'nx-entry-template-trigger min-w-0 gap-1.5 font-normal',
               applied && 'border-primary/60 bg-primary/20 text-primary-text hover:bg-primary/30 rounded-full border',
             )
           "
         >
           <LayoutTemplateIcon class="size-4 shrink-0" />
-          <span class="truncate">
+          <span :class="applied?'truncate nx-template-name':'sr-only'">
             {{ applied ? applied.name : $t('dialogs.manageTransaction.templates.trigger') }}
           </span>
           <ChevronDownIcon
-            class="size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none"
+            class="nx-template-chevron size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none"
             :class="isOpen && 'rotate-180'"
           />
         </Button>

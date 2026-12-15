@@ -34,26 +34,25 @@
             @open-auto-focus.prevent="focusMobileHeading"
             class="grid max-h-[min(86dvh,720px)] w-[calc(100vw-2rem)] max-w-md grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0"
           >
-            <div ref="mobileHeading" tabindex="-1" class="border-border border-b px-4 py-4 pr-14">
-              <Dialog.DialogTitle class="text-base font-semibold">{{ label || placeholder }}</Dialog.DialogTitle>
+            <div ref="mobileHeading" tabindex="-1" class="nx-picker-head">
+              <Dialog.DialogTitle class="min-h-11 flex items-center pr-12">{{ label || placeholder }}</Dialog.DialogTitle>
               <Dialog.DialogDescription class="sr-only">{{ placeholder || label }}</Dialog.DialogDescription>
               <input
                 v-if="withSearch && visibleAccounts.length"
                 v-model="mobileSearch"
                 type="search"
                 data-test="account-select-search"
-                class="border-input bg-input-background mt-3 h-11 w-full rounded-md border px-3 text-base outline-none focus-visible:ring-2"
+                class="nx-picker-search mt-2"
                 :placeholder="$t('fields.select.searchPlaceholder')"
                 :aria-label="$t('fields.select.searchPlaceholder')"
               />
             </div>
-            <div class="lajur-dialog-scroll min-h-0 overflow-y-auto overscroll-contain p-2">
+            <div class="nx-picker-body lajur-dialog-scroll"><div class="nx-choice-group">
               <button
                 v-for="item in mobileAccounts"
                 :key="item.id"
                 type="button"
-                class="hover:bg-muted/60 flex min-h-12 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:opacity-50"
-                :class="selected?.id === item.id && 'bg-primary/10'"
+                class="nx-choice-row hover:bg-foreground/5 transition-colors"
                 :disabled="optionDisabled?.(item)"
                 :aria-pressed="selected?.id === item.id"
                 @click="selectMobile(item)"
@@ -68,7 +67,8 @@
                   :code="item.currencyCode"
                   class="ml-auto"
                 />
-              </button>
+                <CheckIcon v-if="selected?.id === item.id" class="nx-choice-check" aria-hidden="true"/>
+              </button></div>
               <div v-if="!hasSelectableAccounts" class="flex flex-col items-center gap-2 px-4 py-6 text-center">
                 <WalletIcon class="bg-muted text-muted-foreground size-10 rounded-full p-2.5" aria-hidden="true" />
                 <p class="text-sm font-semibold">{{ $t('fields.accountSelect.empty') }}</p>
@@ -84,13 +84,13 @@
                 {{ $t('fields.comboboxAccounts.noResults') }}
               </p>
             </div>
-            <div v-if="hasSelectableAccounts && allowCreate" class="border-border border-t p-2">
+            <div v-if="hasSelectableAccounts && allowCreate" class="nx-picker-footer">
               <Button type="button" class="min-h-11 w-full justify-start" variant="ghost-primary" @click="openCreate">
                 <PlusIcon class="size-4" />
                 {{ $t('dialogs.manageTransaction.form.addNewAccountButton') }}
               </Button>
             </div>
-            <div v-else-if="!allowCreate && $slots['select-bottom-content']" class="border-border border-t p-2">
+            <div v-else-if="!allowCreate && $slots['select-bottom-content']" class="nx-picker-footer">
               <slot name="select-bottom-content" />
             </div>
             <CreateAccountDialog
@@ -192,7 +192,7 @@ import { CUSTOM_BREAKPOINTS, useWindowBreakpoints } from '@/composable/window-br
 import { OUT_OF_WALLET_ACCOUNT_MOCK } from '@/common/const';
 import { getAccountDisplayLabel } from '@/common/utils/account-display';
 import { filterDropdownAccounts, useAccountDropdownPrefs } from '@/composable/use-account-dropdown-prefs';
-import { ChevronRightIcon, PlusIcon, StarIcon, WalletIcon, XIcon } from '@lucide/vue';
+import { CheckIcon, ChevronRightIcon, PlusIcon, StarIcon, WalletIcon, XIcon } from '@lucide/vue';
 import { AccountModel } from '@bt/shared/types';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';

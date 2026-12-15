@@ -9,7 +9,7 @@ import { DesktopOnlyTooltip } from '@/components/lib/ui/tooltip';
 import { formatUIAmount } from '@/js/helpers';
 import { cn } from '@/lib/utils';
 import { PlusIcon, SplitIcon, XIcon } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { FormSplit } from '../types';
@@ -49,7 +49,7 @@ let tempIdCounter = 0;
 const generateTempId = () => `temp-${++tempIdCounter}`;
 
 // Initialize local state when dialog opens
-watch(isOpen, (open) => {
+const initializeOnOpen = (open: boolean) => {
   if (open) {
     if (props.modelValue && props.modelValue.length > 0) {
       localSplits.value = props.modelValue.map((split) => ({
@@ -61,7 +61,9 @@ watch(isOpen, (open) => {
       localSplits.value = [createEmptySplit()];
     }
   }
-});
+};
+watch(isOpen, initializeOnOpen);
+onMounted(()=>{if(isOpen.value)initializeOnOpen(true)});
 
 const hasExistingSplits = computed(() => props.modelValue && props.modelValue.length > 0);
 

@@ -25,7 +25,7 @@ const label = computed(() => {
 </script>
 
 <template>
-  <h3 class="bg-card text-muted-foreground flex min-h-9 items-center gap-2 px-2 py-1 text-xs font-semibold">
+  <h3 class="nx-time-heading bg-card text-muted-foreground flex min-h-9 items-center gap-2 px-2 py-1 text-xs font-semibold">
     <span>{{ label }}</span>
     <span class="bg-border/70 h-px flex-1" aria-hidden="true" />
   </h3>

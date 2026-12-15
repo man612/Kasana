@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ROUTES_NAMES } from '@/routes/constants';
 import { Button } from '@/components/lib/ui/button';
-import { computed, onErrorCaptured, onScopeDispose, ref, watch } from 'vue';
+import { computed, defineComponent, h, onErrorCaptured, onScopeDispose, ref, watch, type PropType, type VNode } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
+import { useUserStore } from '@/stores/user';
 import { useRoute, useRouter } from 'vue-router';
 
 const route = useRoute();
@@ -10,6 +12,32 @@ const failedPath = ref<string>();
 const renderFailed = ref(false);
 const attempt = ref(0);
 const direction = ref('kasana-page');
+// One bounded retained root only. All other routes keep their original lifetime.
+// A wrapper preserves the existing transition/focus/test surface.
+const pageFrame = (name:string) => defineComponent({
+  name,
+  props:{page:{type:Object as PropType<VNode>,required:true},focusPage:Boolean},
+  setup(props){return()=>h('div',{class:['outline-none',props.focusPage&&'bg-background'],'data-testid':'route-page',tabindex:-1},[props.page]);},
+});
+const OrdinaryFrame=pageFrame('LajurOrdinaryRouteFrame');
+const JournalFrame=pageFrame('LajurRetainedJournalFrame');
+const mobile=useMediaQuery('(max-width:767px)');
+const allowRetain=ref(true);
+const cacheInclude=computed(()=>mobile.value&&allowRetain.value?['LajurRetainedJournalFrame']:[]);
+const currentFrame=computed(()=>route.name===ROUTES_NAMES.transactions?JournalFrame:OrdinaryFrame);
+const userStore=useUserStore();
+watch(()=>userStore.user,()=>{allowRetain.value=false;},{flush:'sync'});
+// Retaining an open teleported dialog or selection could leak UI authority into another page.
+// Prune instead of retaining on those paths. Do not change router guard outcomes.
+const stopRetainGuard=router.beforeEach((to,from)=>{
+ if(from.name===ROUTES_NAMES.transactions&&to.name!==ROUTES_NAMES.transactions){
+  const safe=document.querySelector('[data-ui-next-page="transactions"][data-nx-retainable="true"]');
+  const overlay=document.querySelector('[data-lajur-overlay-layer], [data-dismissable-layer][data-state="open"], [aria-modal="true"]');
+  allowRetain.value=Boolean(mobile.value&&safe&&!overlay);
+ }
+ if(to.name===ROUTES_NAMES.transactions&&from.name!==ROUTES_NAMES.transactions)allowRetain.value=true;
+});
+onScopeDispose(stopRetainGuard);
 const detailRoutes = new Set<string>([
   ROUTES_NAMES.account,
   ROUTES_NAMES.accountsVehicleDetails,
@@ -84,16 +112,9 @@ const activateEnteringPage = (element: Element) => {
   <div v-if="!renderFailed" class="relative overflow-x-clip">
     <RouterView v-slot="{ Component }">
       <Transition :name="direction" @before-leave="deactivateLeavingPage" @enter="activateEnteringPage">
-        <div
-          v-if="Component"
-          :key="routeKey"
-          class="outline-none"
-          :class="route.meta.focusPage && 'bg-background'"
-          data-testid="route-page"
-          tabindex="-1"
-        >
-          <component :is="Component" />
-        </div>
+        <KeepAlive :include="cacheInclude" :max="1">
+          <component v-if="Component" :is="currentFrame" :key="routeKey" :page="Component" :focus-page="route.meta.focusPage === true" />
+        </KeepAlive>
       </Transition>
     </RouterView>
   </div>

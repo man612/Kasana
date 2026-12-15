@@ -1,4 +1,5 @@
 <template>
+  <DefineFullContent>
   <WidgetWrapper :is-fetching="isWidgetDataFetching" class="max-h-auto" data-testid="widget-expenses-structure">
     <template #title>
       <div class="flex min-w-0 items-center gap-2">
@@ -81,7 +82,7 @@
             <div class="bg-muted h-8 w-32 animate-pulse rounded" />
           </template>
           <template v-else>
-            {{ formatBaseCurrency(animatedTotal) }}
+            {{ formatCompactLargeBaseCurrency({ amount: animatedTotal }) }}
           </template>
         </div>
         <div class="text-muted-foreground mt-1 text-xs font-medium tracking-tight uppercase">
@@ -130,6 +131,15 @@
       />
     </template>
   </WidgetWrapper>
+  </DefineFullContent>
+  <NxInsightCard v-if="paired" :title="metric==='income'?$t('dashboard.widgets.expensesStructure.metric.income'):$t('dashboard.widgets.expensesStructure.metric.expenses')" details="Kategori" @open="detailOpen=true">
+    <div v-if="!showError&&!isPlaceholderData&&hasData" class="nx-insight-number">{{ formatCompactLargeBaseCurrency({amount:animatedTotal}) }}</div>
+    <div v-if="periodDiff!==null" class="nx-insight-comparison" :class="isGoodDiff?'text-app-income-color':'text-app-expense-color'">{{periodDiff>0?'+':''}}{{periodDiff}}% <span class="sr-only">vs periode lalu</span></div>
+    <DonutChart v-if="!showError&&!isDataEmpty&&!isPlaceholderData" :data="chartData" :total-amount="totalAmount" class="nx-compact-donut" clickable="drillable" @category-click="drilledCategoryId=$event.categoryId;detailOpen=true"><template #center><span aria-hidden="true" class="nx-donut-center-dot"/></template></DonutChart>
+    <p v-else class="nx-insight-hint">{{showError?$t('errors.api.unexpectedError'):isDataEmpty?$t('common.labels.total')+': 0':'…'}}</p>
+  </NxInsightCard>
+  <ResponsiveDialog v-model:open="detailOpen" v-if="paired" sr-only-header><template #title>{{widgetTitle}}</template><FullContent/></ResponsiveDialog>
+  <FullContent v-else/>
 </template>
 
 <script lang="ts" setup>
@@ -150,7 +160,10 @@ import { ROUTES_NAMES } from '@/routes';
 import { useCategoriesStore } from '@/stores/categories/categories';
 import { ArrowUpRightIcon, ChartPieIcon, ChevronLeftIcon, ListIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
+import {createReusableTemplate} from '@vueuse/core';
+import NxInsightCard from '@/ui-next/dashboard/NxInsightCard.vue';
+import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { useI18n } from 'vue-i18n';
 
 import EmptyState from '../components/empty-state.vue';
@@ -170,7 +183,10 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const { formatBaseCurrency } = useFormatCurrency();
+const paired=inject('nx-paired-insights',computed(()=>false));
+const detailOpen=ref(false);
+const [DefineFullContent,FullContent]=createReusableTemplate();
+const { formatCompactLargeBaseCurrency } = useFormatCurrency();
 const { categoriesMap } = storeToRefs(useCategoriesStore());
 
 const { widgetConfigRef, excludedCategoryIds, persistExcludedCategories } = useCategoryExclusionsConfig();

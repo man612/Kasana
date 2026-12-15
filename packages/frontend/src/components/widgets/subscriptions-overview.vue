@@ -29,7 +29,9 @@ import {
   isSubscriptionTypeFilter,
 } from '@/pages/planned/subscriptions/utils';
 import { useQuery } from '@tanstack/vue-query';
-import { useElementVisibility, useNow, useScroll } from '@vueuse/core';
+import { createReusableTemplate, useElementVisibility, useNow, useScroll } from '@vueuse/core';
+import NxInsightCard from '@/ui-next/dashboard/NxInsightCard.vue';
+import ResponsiveDialog from '@/components/common/responsive-dialog.vue';
 import { parseISO } from 'date-fns';
 import { ArrowUpRightIcon, CheckIcon, CircleAlertIcon, CircleCheckIcon, RepeatIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
@@ -49,6 +51,9 @@ import { buildPaymentsStrip } from './upcoming-payments-strip';
 import { readSubscriptionsOverviewLookbackMonths } from './subscriptions-overview-config';
 
 const { t } = useI18n();
+const paired=inject('nx-paired-insights',computed(()=>false));
+const detailOpen=ref(false);
+const [DefineFullContent,FullContent]=createReusableTemplate();
 
 const { isAppInitialized } = storeToRefs(useRootStore());
 const { baseCurrency } = storeToRefs(useCurrenciesStore());
@@ -224,6 +229,7 @@ function payPeriod({ subscription }: { subscription: SubscriptionListItem }) {
 </script>
 
 <template>
+  <DefineFullContent>
   <WidgetWrapper class="max-md:max-h-96" :is-fetching="isFetching">
     <template #title> {{ widgetTitle }} </template>
     <template v-if="isOnDashboard" #action>
@@ -292,7 +298,7 @@ function payPeriod({ subscription }: { subscription: SubscriptionListItem }) {
             <span v-if="summary.percentOfIncome !== null" :class="[percentOfIncomeColorClass, 'text-sm font-normal']">
               {{
                 $t('dashboard.widgets.subscriptions.percentOfIncome', {
-                  percent: summary.percentOfIncome,
+                  percent: Number(summary.percentOfIncome.toFixed(1)),
                 })
               }}
             </span>
@@ -399,6 +405,17 @@ function payPeriod({ subscription }: { subscription: SubscriptionListItem }) {
       </div>
     </ScrollArea>
   </WidgetWrapper>
+  </DefineFullContent>
+  <NxInsightCard v-if="paired" :title="widgetTitle" details="Pembayaran" @open="detailOpen=true">
+    <div v-if="summary&&!isError&&!isInitialLoading" class="nx-insight-number">{{headlineDisplay}}</div>
+    <div v-if="summary" class="nx-insight-comparison">{{totalActiveCount}} aktif <span v-if="summary?.percentOfIncome!=null" :class="percentOfIncomeColorClass">· {{Number(summary.percentOfIncome.toFixed(1))}}% pemasukan</span></div>
+
+    <div v-if="showStrip&&strip.days.length" class="nx-mini-strip" :aria-label="$t('widgets.subscriptionsOverview.strip.title')"><span v-for="day in strip.days" :key="day.date.getTime()" :class="day.status==='overdue'?'bg-app-expense-color':day.status==='dueSoon'?'bg-warning':day.inflow>day.outflow?'bg-app-income-color':day.outflow>0?'bg-foreground/60':'bg-muted'"/></div>
+    <div v-if="rows.length" class="nx-next-payment"><span class="sr-only">{{ $t('widgets.subscriptionsOverview.listTitle') }}</span><RouterLink :to="{name:ROUTES_NAMES.plannedSubscriptionDetails,params:{id:rows[0].sub.id}}">{{rows[0].sub.name}}</RouterLink><span>{{formatDueDate({dueDate:rows[0].sub.nextDueDate})}} <span class="sr-only">{{formatRowAmount({sub:rows[0].sub})}}</span></span></div>
+    <p v-else-if="isError" class="nx-insight-hint">{{ $t('widgets.subscriptionsOverview.loadFailed') }}</p>
+  </NxInsightCard>
+  <ResponsiveDialog v-if="paired" v-model:open="detailOpen" sr-only-header><template #title>{{widgetTitle}}</template><FullContent/></ResponsiveDialog>
+  <FullContent v-else/>
 
   <!-- Mark paid dialog — rendered outside WidgetWrapper to avoid stacking context clipping -->
   <SubscriptionMarkPaidDialog ref="markPaidRef" />

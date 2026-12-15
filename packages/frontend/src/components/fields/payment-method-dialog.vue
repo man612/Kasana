@@ -123,9 +123,9 @@ const pick = (value: VerbosePaymentType | null) => {
           class="data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 max-h-[88dvh] w-[calc(100vw-2rem)] max-w-xl gap-0 overflow-hidden rounded-2xl p-0 data-[state=open]:duration-200 motion-reduce:animate-none"
           data-testid="payment-method-dialog"
         >
-          <div class="border-border grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b px-4 py-3">
+          <div class="nx-picker-head grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <div class="self-center">
-              <Dialog.DialogTitle class="text-base font-semibold">
+              <Dialog.DialogTitle class="nx-modal-title">
                 {{ t('dialogs.manageTransaction.paymentMethodHelp.title') }}
               </Dialog.DialogTitle>
               <Dialog.DialogDescription class="text-muted-foreground mt-1 text-xs leading-relaxed">
@@ -155,12 +155,12 @@ const pick = (value: VerbosePaymentType | null) => {
               </ContextualHelp>
             </DialogHeaderActions>
           </div>
-          <div class="max-h-[min(66dvh,540px)] space-y-1 overflow-y-auto overscroll-contain p-3">
+          <div class="max-h-[min(66dvh,540px)] nx-picker-body space-y-1">
             <div
               v-for="option in options"
               :key="option.value"
-              class="group hover:bg-muted/40 focus-within:bg-muted/40 flex items-stretch gap-1 rounded-lg border border-transparent transition-[background-color,border-color,transform] duration-200"
-              :class="modelValue?.value === option.value && 'border-primary/40 bg-primary/10'"
+              class="group hover:bg-muted/40 focus-within:bg-muted/40 flex items-stretch gap-1 rounded-[var(--nx-radius-field)] bg-muted border border-transparent transition-colors duration-200"
+              :class="modelValue?.value === option.value && 'bg-foreground/10'"
             >
               <button
                 type="button"
@@ -175,13 +175,13 @@ const pick = (value: VerbosePaymentType | null) => {
                   <component :is="icons[option.value] || LandmarkIcon" class="size-4" />
                 </span>
                 <span class="min-w-0 flex-1 text-sm font-medium">{{ t(option.label) }}</span>
-                <CheckIcon v-if="modelValue?.value === option.value" class="text-primary size-4 shrink-0" />
+                <CheckIcon v-if="modelValue?.value === option.value" class="nx-choice-check" />
               </button>
               <ContextualHelp :title="t(option.label)" :content="optionHelp(option.value)">
                 <template #trigger>
                   <button
                     type="button"
-                    class="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring flex size-9 shrink-0 items-center justify-center self-center rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+                    class="text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center self-center rounded-lg focus-visible:ring-2 focus-visible:outline-none"
                     :aria-label="t('dialogs.manageTransaction.paymentMethodHelp.learnMore', { name: t(option.label) })"
                   >
                     <CircleHelpIcon class="size-4" />

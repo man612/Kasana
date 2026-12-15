@@ -1,7 +1,13 @@
 <template>
-  <WidgetWrapper :is-fetching="isWidgetDataFetching" class="@container/balance min-h-0" fit-content>
+  <NxBalanceHero :is-fetching="isWidgetDataFetching" class="@container/balance min-h-0">
     <template #title>
-      {{ $t('dashboard.widgets.balanceTrend.title') }}
+      <div class="nx-metric-selector">
+        <span class="nx-balance-label">Saldo</span>
+        <Select :model-value="selectedBalanceType.value" @update:model-value="value=>selectBalanceTypeValue(String(value))">
+          <SelectTrigger class="nx-metric-trigger" :aria-label="$t('dashboard.widgets.balanceTrend.presentation.component')" data-testid="balance-trend-components"><SelectValue/></SelectTrigger>
+          <SelectContent><SelectItem v-for="option in balanceTypeOptions" :key="option.value" :value="option.value">{{option.label}}</SelectItem></SelectContent>
+        </Select>
+      </div>
     </template>
     <template v-if="widgetConfigRef" #action>
       <BalanceTrendSettingsPopover :is-projection-active="projection !== null" />
@@ -18,71 +24,20 @@
       </EmptyState>
     </template>
     <template v-else>
-      <div class="mb-2">
-        <PillTabs
-          role="group"
-          :aria-label="$t('dashboard.widgets.balanceTrend.presentation.component')"
-          data-testid="balance-trend-components"
-          size="sm"
-          scrollable
-          :items="balanceTypeOptions"
-          :model-value="selectedBalanceType.value"
-          @update:model-value="selectBalanceTypeValue"
-        />
-      </div>
       <p v-if="balanceHistoryError" class="text-warning-text mb-2 text-xs" role="status">
         {{ $t('dashboard.widgets.common.staleData') }}
         <Button variant="link" size="sm" @click="refetchBalanceHistory()">{{ $t('common.actions.retry') }}</Button>
       </p>
-      <div
-        data-tab-swipe
-        data-testid="balance-trend-swipe"
-        class="mb-2 grid min-w-0 touch-pan-y grid-cols-1 gap-2 @md/balance:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
-        @touchstart.passive="balanceSwipe.begin"
-        @touchend.passive="balanceSwipe.end"
-        @touchcancel="balanceSwipe.cancel"
-      >
-        <div class="min-w-0">
-          <FitAmount
-            :value="animatedBalance"
-            :target="displayBalance.current"
-            class="text-xl leading-tight font-bold tracking-tight tabular-nums sm:text-3xl"
-          />
-          <p class="text-muted-foreground mt-1 text-xs" data-testid="balance-trend-as-of">{{ periodLabel }}</p>
-        </div>
-
-        <!-- Right: Comparison -->
-        <div class="flex min-w-0 flex-col items-start gap-1 sm:items-end">
-          <div v-if="balancesDiffAbsolute !== null" class="flex max-w-full items-center gap-1.5">
-            <FitAmount
-              :value="balancesDiffAbsolute"
-              signed
-              class="max-w-full text-sm font-semibold tracking-tight sm:flex-1 sm:text-right"
-              :class="{
-                'text-app-expense-color': comparisonTone < 0,
-                'text-success-text': comparisonTone > 0,
-                'text-muted-foreground': comparisonTone === 0,
-              }"
-            />
-
-            <span
-              v-if="balancesDiff !== null"
-              class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold"
-              :class="{
-                'bg-app-expense-color/15 text-app-expense-color': comparisonTone < 0,
-                'bg-success-text/15 text-success-text': comparisonTone > 0,
-                'bg-muted text-muted-foreground': comparisonTone === 0,
-              }"
-            >
-              {{ balancesDiff === null ? '—' : `${balancesDiff > 0 ? '+' : ''}${balancesDiff}%` }}
-            </span>
-          </div>
-          <div v-if="balancesDiffAbsolute !== null" class="text-muted-foreground text-xs">
-            {{ $t('dashboard.widgets.balanceTrend.vsPreviousPeriod') }}
-          </div>
+      <div class="nx-balance-main" data-tab-swipe data-testid="balance-trend-swipe" @touchstart.passive="balanceSwipe.begin" @touchend.passive="balanceSwipe.end" @touchcancel="balanceSwipe.cancel">
+        <FitAmount :value="animatedBalance" :target="displayBalance.current" class="nx-balance-value tabular-nums"/>
+        <div class="nx-balance-meta">
+          <span v-if="balancesDiffAbsolute!==null" class="nx-balance-delta" :class="comparisonTone<0?'text-app-expense-color':comparisonTone>0?'text-success-text':'text-muted-foreground'" :aria-label="$t('dashboard.widgets.balanceTrend.vsPreviousPeriod')">
+            <FitAmount :value="balancesDiffAbsolute" signed :class="balancesDiff!==null?'sr-only':'nx-delta-amount'"/>
+            <span v-if="balancesDiff!==null">{{balancesDiff>0?'+':''}}{{balancesDiff}}%</span>
+          </span>
+          <span data-testid="balance-trend-as-of" class="nx-balance-date">{{periodLabel}}</span>
         </div>
       </div>
-
       <div
         ref="miniContainer"
         class="min-w-0 px-1"
@@ -113,17 +68,18 @@
         >
           <!-- The unpainted parts of the SVG must accept pointer input too. -->
           <rect width="300" height="48" fill="transparent" pointer-events="all" aria-hidden="true" />
-          <path :d="miniAnimation?.area ?? miniTrend.area" fill="currentColor" opacity="0.13" />
+          <defs><linearGradient :id="miniGradientId" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="currentColor" stop-opacity=".25"/><stop offset="100%" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+          <path :d="miniAnimation?.area ?? miniTrend.area" :fill="`url(#${miniGradientId})`" />
           <path
             :d="miniAnimation?.path ?? miniTrend.path"
             fill="none"
             stroke="currentColor"
-            stroke-width="2"
+            stroke-width="2.7"
             stroke-linejoin="round"
             stroke-linecap="round"
             vector-effect="non-scaling-stroke"
           />
-          <circle :cx="miniTrend.end.x" :cy="miniTrend.end.y" r="2.5" fill="currentColor" />
+          <path :d="`M${miniTrend.end.x},${miniTrend.end.y}h0.001`" stroke="currentColor" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" />
           <g
             v-if="!showDetails && tooltip.visible && inspectedDate !== null"
             :transform="`translate(${miniTrend.x(inspectedDate)},0)`"
@@ -208,51 +164,19 @@
           <Button
             type="button"
             variant="ghost"
-            class="min-h-11 w-full justify-between px-1"
+            class="nx-balance-details-trigger min-h-11 w-full justify-between px-1"
+            :aria-label="$t('dashboard.widgets.balanceTrend.presentation.details')"
             data-testid="balance-trend-details"
           >
-            {{ $t('dashboard.widgets.balanceTrend.presentation.details') }}
+            <span>{{ $t('dashboard.widgets.balanceTrend.presentation.details') }}</span>
             <ChevronRightIcon class="text-muted-foreground size-4" aria-hidden="true" />
           </Button>
         </template>
         <template #title>{{ $t('dashboard.widgets.balanceTrend.presentation.details') }}</template>
         <template #description>{{ metricLabel }} · {{ periodLabel }}</template>
-        <div class="min-w-0 space-y-4">
-          <div data-testid="balance-trend-summary" class="grid gap-2 pb-1 text-xs">
-            <p class="text-muted-foreground leading-relaxed">{{ metricDescription }}</p>
-            <dl v-if="summaryStats" class="border-border/60 grid grid-cols-2 gap-3 border-t pt-2">
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">
-                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodStart') }}
-                </dt>
-                <dd><FitAmount :value="summaryStats.start" class="pt-0.5 text-sm font-medium" /></dd>
-              </div>
-              <div class="min-w-0">
-                <dt class="text-muted-foreground">
-                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodChange') }}
-                </dt>
-                <dd><FitAmount :value="summaryStats.change" signed class="pt-0.5 text-sm font-medium" /></dd>
-              </div>
-            </dl>
-          </div>
-          <!-- Projected balance from pending plans; the headline above stays real-money only. -->
-          <i18n-t
-            v-if="projection"
-            keypath="dashboard.widgets.balanceTrend.projection.summary"
-            :plural="projection.planCount"
-            tag="div"
-            data-testid="bt-projection-summary"
-            class="max-xs:px-2 text-muted-foreground -mt-2 mb-3 text-xs"
-          >
-            <template #amount>
-              <span class="text-foreground text-sm font-semibold">{{
-                formatBaseCurrency(projection.projectedValue)
-              }}</span>
-            </template>
-            <template #count>{{ projection.planCount }}</template>
-            <template #date>{{ projectionThroughDate }}</template>
-          </i18n-t>
-
+        <div class="nx-balance-detail min-w-0 space-y-3">
+          <FitAmount :value="displayBalance.current" class="nx-detail-value tabular-nums"/>
+          <PillTabs role="group" :aria-label="$t('dashboard.widgets.balanceTrend.presentation.component')" size="sm" scrollable :items="balanceTypeOptions" :model-value="selectedBalanceType.value" @update:model-value="selectBalanceTypeValue"/>
           <div ref="containerRef" data-no-nav-swipe data-vaul-no-drag class="max-xs:px-1 relative h-52 w-full sm:h-64">
             <svg
               ref="svgRef"
@@ -318,8 +242,44 @@
             </Button>
           </div>
 
+          <div data-testid="balance-trend-summary" class="grid gap-2 pb-1 text-xs">
+            <p class="sr-only">{{ metricDescription }}</p>
+            <dl v-if="summaryStats" class="border-border/60 grid grid-cols-2 gap-3 border-t pt-2">
+              <div class="min-w-0">
+                <dt class="text-muted-foreground">
+                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodStart') }}
+                </dt>
+                <dd><FitAmount :value="summaryStats.start" class="pt-0.5 text-sm font-medium" /></dd>
+              </div>
+              <div class="min-w-0">
+                <dt class="text-muted-foreground">
+                  {{ $t('dashboard.widgets.balanceTrend.presentation.periodChange') }}
+                </dt>
+                <dd><FitAmount :value="summaryStats.change" signed class="pt-0.5 text-sm font-medium" /></dd>
+              </div>
+            </dl>
+          </div>
+          <!-- Projected balance from pending plans; the headline above stays real-money only. -->
+          <i18n-t
+            v-if="projection"
+            keypath="dashboard.widgets.balanceTrend.projection.summary"
+            :plural="projection.planCount"
+            tag="div"
+            data-testid="bt-projection-summary"
+            class="max-xs:px-2 text-muted-foreground -mt-2 mb-3 text-xs"
+          >
+            <template #amount>
+              <span class="text-foreground text-sm font-semibold">{{
+                formatBaseCurrency(projection.projectedValue)
+              }}</span>
+            </template>
+            <template #count>{{ projection.planCount }}</template>
+            <template #date>{{ projectionThroughDate }}</template>
+          </i18n-t>
+
           <section class="border-border/60 border-t pt-2 text-xs">
-            <h3 class="text-foreground mb-1 font-semibold">{{ $t('dashboard.widgets.balanceTrend.table.toggle') }}</h3>
+            <button type="button" class="nx-table-disclosure" :aria-expanded="tableExpanded" @click="tableExpanded=!tableExpanded">{{ $t('dashboard.widgets.balanceTrend.table.toggle') }}<ChevronDownIcon :size="16" :class="tableExpanded&&'rotate-180'"/></button>
+            <LayoutCollapse :open="tableExpanded">
             <ScrollArea class="max-h-56 min-w-0" viewport-class="max-h-56 overscroll-contain" data-vaul-no-drag>
               <table class="w-full table-fixed text-sm tabular-nums">
                 <caption class="sr-only">
@@ -368,11 +328,12 @@
                 </tbody>
               </table>
             </ScrollArea>
+            </LayoutCollapse>
           </section>
         </div>
       </ResponsiveDialog>
     </template>
-  </WidgetWrapper>
+  </NxBalanceHero>
 </template>
 
 <script lang="ts" setup>
@@ -395,6 +356,8 @@ import { getChartColors } from '@/composable/charts/chart-colors';
 import { formatAxisCurrency } from '@/composable/charts/format-axis-currency';
 import { useHorizontalTabSwipe } from '@/composable/use-horizontal-tab-swipe';
 import { PillTabs } from '@/components/lib/ui/pill-tabs';
+import { Select,SelectTrigger,SelectContent,SelectItem,SelectValue } from '@/components/lib/ui/select';
+import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import { useChartTooltipPosition } from '@/composable/charts/use-chart-tooltip-position';
 import {
   SPIKE_DEFAULTS,
@@ -419,7 +382,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { useLocalStorage, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
 import * as d3 from 'd3';
 import { endOfDay, format, min, startOfDay } from 'date-fns';
-import { ChartLineIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
+import { ChartLineIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import type { Ref } from 'vue';
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue';
@@ -445,7 +408,7 @@ import EmptyState from './components/empty-state.vue';
 import WidgetUnavailable from './components/widget-unavailable.vue';
 import LoadingState from './components/loading-state.vue';
 import SpikeTransactionsPanel from './components/spike-transactions-panel.vue';
-import WidgetWrapper from './components/widget-wrapper.vue';
+import NxBalanceHero from '@/ui-next/dashboard/NxBalanceHero.vue';
 import { type NetWorthComponentBalances, type NetWorthIncludeSettings, composeNetWorth } from './net-worth-composition';
 
 defineOptions({
@@ -691,7 +654,9 @@ watch(hasLoanData, (val) => {
   }
 });
 
+const miniGradientId=useId();
 const showDetails = ref(false);
+const tableExpanded = ref(false);
 const user = useUserStore();
 const preferredBalanceType = useLocalStorage(
   computed(() => `dashboard-balance-type:${user.user?.id ?? 'anonymous'}`),

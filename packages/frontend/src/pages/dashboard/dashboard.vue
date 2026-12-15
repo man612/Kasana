@@ -2,20 +2,20 @@
   <PageWrapper
     :data-sidebar-swipe-zone="!isEditMode ? '' : undefined"
     :class="[
-      hasNoAccounts ? 'flex flex-col' : 'lajur-dashboard flex min-h-full flex-col pt-0',
+      hasNoAccounts ? 'flex flex-col' : 'lajur-dashboard lajur-editorial-dashboard flex min-h-full flex-col pt-0',
       !isEditMode && 'max-md:touch-pan-y',
     ]"
   >
     <!-- The period bar starts at its sticky offset and keeps that geometry throughout scrolling. -->
     <div
       v-if="!hasNoAccounts"
-      class="sticky top-(--header-height) z-(--z-navbar) order-first -mx-4 [overflow-anchor:none] md:-mx-6"
+      class="lajur-dashboard-period sticky top-(--header-height) z-(--z-navbar) order-first -mx-4 [overflow-anchor:none] md:-mx-6"
     >
       <div
-        class="bg-background/95 supports-backdrop-filter:bg-background/80 relative grid h-(--lajur-dashboard-period-height) grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b px-2 backdrop-blur md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] md:px-6"
+        class="lajur-dashboard-period-inner relative grid h-(--lajur-dashboard-period-height) grid-cols-[minmax(0,1fr)_minmax(0,11rem)_2.75rem] items-center px-2 md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)_minmax(0,1fr)] md:px-6"
         data-testid="dashboard-period-bar"
       >
-        <div aria-hidden="true" />
+        <h1 class="lajur-dashboard-period-title min-w-0 truncate">{{ $t('navigation.dashboard') }}</h1>
         <PeriodSelector v-model="currentPeriod" :payday="payday" :inert="isEditMode && isMobileView" />
         <DashboardEditToolbar
           v-show="!isEditMode || !isMobileView"
@@ -45,7 +45,7 @@
     <template v-else>
       <DashboardGrid
         ref="gridRef"
-        class="mt-3 max-md:mb-4"
+        class="mt-3 max-md:mt-1.5 max-md:mb-4"
         :class="isEditMode && 'max-md:pb-16'"
         :aria-busy="isPeriodLoading"
         :current-period="currentPeriod"

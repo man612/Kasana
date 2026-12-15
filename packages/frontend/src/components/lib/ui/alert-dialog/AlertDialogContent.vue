@@ -42,7 +42,7 @@ const delegatedProps = computed(() => {
         v-bind="{ ...delegatedProps, ...emitsAsProps }"
         :class="
           cn(
-            'lajur-confirmation-surface border-border bg-dialog fixed top-1/2 left-1/2 z-(--z-over-dialog) grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 grid-cols-1 gap-4 rounded-2xl border p-6 shadow-xl md:w-full',
+            'lajur-floating-surface lajur-confirmation-surface border-border bg-dialog fixed top-1/2 left-1/2 z-(--z-over-dialog) grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 grid-cols-1 gap-4 rounded-2xl border p-6 shadow-xl md:w-full',
             props.class,
           )
         "

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LajurDockGlyph from './lajur-dock-glyph.vue';
 import LayoutCollapse from '@/components/common/layout-collapse.vue';
 import { Button, buttonVariants } from '@/components/lib/ui/button';
 import { cn } from '@/lib/utils';
@@ -15,12 +16,13 @@ import {
 } from '@lucide/vue';
 import { computed, nextTick, onScopeDispose, ref, watch, type Component } from 'vue';
 import { loadRouteLocation, useRoute, useRouter } from 'vue-router';
+import { kProvider, kTabbar, kTabbarLink, kToolbarPane } from 'konsta/vue';
 
 import { SIDEBAR_NAV_CHILDREN, useAccountsNavChildren, type SidebarNavChild } from './nav-items';
 import { useSidebarNavCollapse } from './use-nav-collapse';
 import { useSidebarNavRoutes } from './use-nav-routes';
 
-const props = defineProps<{ bottomNav?: boolean }>();
+const props = defineProps<{ bottomNav?: boolean; contextOnly?: boolean }>();
 const route = useRoute();
 const router = useRouter();
 const warmed = new Set<string>();
@@ -50,8 +52,6 @@ const accountChildren = useAccountsNavChildren();
 const normalClasses =
   'relative h-auto min-h-10 w-full min-w-0 justify-start px-3 text-left whitespace-normal active:bg-accent';
 const iconClasses = 'size-4 shrink-0 motion-safe:transition-[color,transform] motion-safe:duration-200';
-const bottomClasses =
-  'relative flex min-h-14 min-w-0 flex-col justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-medium leading-tight motion-safe:transition-transform motion-safe:duration-180 active:scale-[0.96] active:bg-accent';
 
 const primary = [
   {
@@ -74,7 +74,6 @@ const primary = [
     active: computed(() => route.matched.some((item) => item.name === ROUTES_NAMES.analytics)),
   },
 ];
-const activeColumn = computed(() => primary.findIndex(({ active }) => active.value));
 const groups = [
   { ...primary[1]!, open: isAccountsOpen, children: accountChildren },
   { ...primary[2]!, open: isTransactionsOpen, children: computed(() => SIDEBAR_NAV_CHILDREN.transactions) },
@@ -178,7 +177,7 @@ onScopeDispose(() => {
         :class="
           cn(
             buttonVariants({ variant: 'ghost', size: nested ? 'sm' : 'default' }),
-            bottomNav ? bottomClasses : normalClasses,
+            normalClasses,
             active && 'text-foreground',
             'data-[nav-pending]:bg-accent',
           )
@@ -189,7 +188,7 @@ onScopeDispose(() => {
         @click="onActivate($event, href, navigate)"
       >
         <span
-          v-if="active && !bottomNav"
+          v-if="active"
           data-nav-highlight
           aria-hidden="true"
           class="bg-primary/10 pointer-events-none absolute inset-0 rounded-[inherit]"
@@ -200,9 +199,7 @@ onScopeDispose(() => {
             cn(
               'relative',
               iconClasses,
-              bottomNav && 'size-5',
               active && 'text-primary-text',
-              bottomNav && active && '-translate-y-0.5',
             )
           "
           aria-hidden="true"
@@ -212,25 +209,43 @@ onScopeDispose(() => {
     </RouterLink>
   </DefineRouteLink>
 
-  <div ref="nav" :class="bottomNav ? 'relative isolate grid grid-cols-4 gap-1' : 'grid gap-0.5'">
-    <template v-if="bottomNav">
-      <span
-        data-nav-highlight
-        aria-hidden="true"
-        class="bottom-indicator bg-primary/10 pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-xl motion-safe:transition-[transform,opacity] motion-safe:duration-220 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
-        :class="activeColumn < 0 && 'opacity-0'"
-        :style="{ '--nav-active-column': Math.max(0, activeColumn) }"
-      >
-        <span
-          class="bg-primary-text absolute top-0.5 left-1/2 h-0.75 w-6 -translate-x-1/2 rounded-full"
-          data-nav-active-rail
-        />
-      </span>
-      <RouteLink v-for="item in primary" :key="item.name" v-bind="item" :active="item.active.value" />
-    </template>
-    <template v-else>
-      <RouteLink v-bind="primary[0]!" :active="primary[0]!.active.value" />
-      <template v-for="group in groups" :key="group.name">
+  <kProvider v-if="bottomNav" theme="ios" dark>
+    <div class="k-ios lajur-library-nav">
+      <kTabbar icons labels class="w-full" :colors="{ bgIos: 'bg-transparent' }">
+        <kToolbarPane class="lajur-library-dock w-full">
+          <RouterLink
+            v-for="(item, index) in primary"
+            :key="item.name"
+            v-slot="{ href, navigate }"
+            :to="{ name: item.name }"
+            custom
+          >
+            <kTabbarLink
+              :active="item.active.value"
+              :label="item.active.value ? $t(item.label) : undefined"
+              :aria-label="$t(item.label)"
+              :link-props="{ href, 'aria-current': item.active.value ? 'page' : undefined }"
+              :data-nav-current="item.active.value || undefined"
+              :data-nav-pending="pendingHref === href || undefined"
+              :colors="{ textIos: 'text-muted-foreground', textActiveIos: 'text-primary-text' }"
+              class="lajur-dock-link focus-visible:outline-2 focus-visible:outline-ring"
+              @pointerenter="$event.pointerType === 'mouse' && warmRoute({ name: item.name })"
+              @pointerdown="$event.isPrimary && warmRoute({ name: item.name })"
+              @focus="warmRoute({ name: item.name })"
+              @click="onActivate($event, href, navigate)"
+            >
+              <template #icon>
+                <LajurDockGlyph :kind="index" />
+              </template>
+            </kTabbarLink>
+          </RouterLink>
+        </kToolbarPane>
+      </kTabbar>
+    </div>
+  </kProvider>
+  <div v-else ref="nav" class="grid gap-0.5">
+      <RouteLink v-if="!contextOnly" v-bind="primary[0]!" :active="primary[0]!.active.value" />
+      <template v-for="group in groups.filter((entry) => !contextOnly || entry.active.value)" :key="group.name">
         <RouteLink
           v-if="group.name === ROUTES_NAMES.accounts && group.children.value.length === 1"
           v-bind="group"
@@ -279,14 +294,6 @@ onScopeDispose(() => {
           </LayoutCollapse>
         </div>
       </template>
-      <RouteLink v-bind="primary[3]!" :active="primary[3]!.active.value" />
-    </template>
+      <RouteLink v-if="!contextOnly" v-bind="primary[3]!" :active="primary[3]!.active.value" />
   </div>
 </template>
-
-<style scoped>
-.bottom-indicator {
-  width: calc((100% - 3 * var(--spacing)) / 4);
-  transform: translateX(calc(var(--nav-active-column) * (100% + var(--spacing))));
-}
-</style>

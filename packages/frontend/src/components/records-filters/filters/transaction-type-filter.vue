@@ -1,14 +1,10 @@
 <template>
-  <SelectField
-    :model-value="selectedOption"
-    :values="options"
-    :placeholder="$t('transactions.filters.transactionType.label')"
-    @update:model-value="onUpdate"
-  />
+  <div class="nx-filter-segments" role="group" :aria-label="t('transactions.filters.transactionType.label')">
+    <button v-for="option in options" :key="option.value" type="button" :aria-pressed="selectedOption.value===option.value" @click="onUpdate(option)">{{option.label}}</button>
+  </div>
 </template>
 
 <script lang="ts" setup>
-import SelectField from '@/components/fields/select-field.vue';
 import { TRANSACTION_TYPES } from '@bt/shared/types';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

@@ -1,21 +1,29 @@
 <template>
   <div
     ref="navbarRef"
-    class="bg-background/95 border-border/70 sticky right-0 bottom-0 left-0 z-(--z-navbar) border-t px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] backdrop-blur-sm md:px-4"
+    class="lajur-library-nav-shell sticky right-0 bottom-0 left-0 z-(--z-navbar) px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-4"
   >
     <nav
-      class="mx-auto max-w-150 touch-pan-y"
+      class="lajur-library-nav-row flex w-full min-w-0 items-center gap-2 touch-pan-y"
       aria-label="Navigasi utama"
       @touchstart.passive="onNavTouchStart"
       @touchend="onNavTouchEnd"
       @touchcancel="clearNavTouch"
     >
       <NavigationLinks bottom-nav />
+      <kProvider theme="ios" dark>
+        <kButton component="button" type="button" class="lajur-dock-add lajur-pure-action" :aria-label="$t('header.newTransaction')" @click="isCreateTransactionDialogOpen = true">
+          <PlusIcon class="size-6" :stroke-width="1.5" aria-hidden="true" />
+        </kButton>
+      </kProvider>
     </nav>
   </div>
 </template>
 
 <script setup lang="ts">
+import { kButton, kProvider } from 'konsta/vue';
+import { PlusIcon } from '@lucide/vue';
+import { isCreateTransactionDialogOpen } from '@/composable/global-state/create-transaction-dialog';
 import { useCssVarFromElementSize } from '@/composable/use-css-var-from-element-size';
 import { ROUTES_NAMES } from '@/routes/constants';
 import { useRoute, useRouter } from 'vue-router';

@@ -64,7 +64,7 @@ const { open, modal } = injectDialogRootContext();
       <DialogContent
         :inert="!open"
         :aria-modal="modal || undefined"
-        :class="cn(sheetVariants({ side }), props.class)"
+        :class="cn(sheetVariants({ side }), 'lajur-floating-surface nx-side-sheet', props.class)"
         v-bind="{ ...forwarded, ...describedByAttrs, ...$attrs }"
       >
         <slot />

@@ -191,3 +191,18 @@
     transform: translateY(0);
   }
 }
+
+/* Small feedback elements must not continuously reflow mobile pages.
+   Retain opacity/transform motion and final intrinsic geometry. */
+@media (max-width:767px){
+ .kasana-feedback-enter-active,.kasana-feedback-leave-active{
+  transition-property:opacity,transform;interpolate-size:numeric-only;
+ }
+ .kasana-feedback-enter-from,.kasana-feedback-leave-to{height:auto}
+}
+
+/* R04 touch feedback: avoid tap highlight delay while preserving keyboard focus. */
+@media (pointer:coarse) {
+ [data-nx-button]:not(:disabled),[data-kasana-interactive]:not(:disabled){touch-action:manipulation}
+ [data-nx-button]:not(:disabled):active{transition-duration:65ms;opacity:.84}
+}

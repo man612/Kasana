@@ -8,6 +8,23 @@ export const currencyDisplayPreference = ref<CurrencyDisplayPreference>('symbol'
 // Indonesia-first defaults: use Indonesian digit grouping (1.000.000) and decimal separator (,).
 export const numberFormatLocale = ref('id-ID');
 
+// Cache only formatter instances, never amounts. Locale and formatting options
+// are part of the key, including currency display preference and precision.
+const numberFormatCache = new Map<string, Intl.NumberFormat>();
+const formatNumber = (value: number, locale: Intl.LocalesArgument, options: Intl.NumberFormatOptions): string => {
+  if (typeof locale !== 'string' || Object.values(options).some(v => v !== undefined && typeof v !== 'string' && typeof v !== 'boolean' && !(typeof v === 'number' && Number.isFinite(v)))) {
+    return value.toLocaleString(locale, options);
+  }
+  const key = JSON.stringify([locale, options]);
+  let formatter = numberFormatCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, options);
+    if (numberFormatCache.size >= 128) numberFormatCache.delete(numberFormatCache.keys().next().value!);
+    numberFormatCache.set(key, formatter);
+  }
+  return formatter.format(value);
+};
+
 export function toLocalNumber(
   value: string | number | undefined | null,
   options: Intl.NumberFormatOptions & {
@@ -15,7 +32,7 @@ export function toLocalNumber(
   } = {},
 ): string {
   if (value !== undefined && value !== null) {
-    return Number(value).toLocaleString(options.locale ?? numberFormatLocale.value, {
+    return formatNumber(Number(value), options.locale ?? numberFormatLocale.value, {
       ...options,
       maximumFractionDigits: options.maximumFractionDigits ?? 5,
       minimumFractionDigits: options.minimumFractionDigits ?? 2,
@@ -214,7 +231,7 @@ export const formatCompactIdr = (amount: number): string => {
   }
 
   const sign = amount < 0 ? '-' : '';
-  const formatted = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(abs / unit.scale);
+  const formatted = formatNumber(abs / unit.scale, 'id-ID', { maximumFractionDigits: 1 });
   return sign + 'Rp' + formatted + unit.suffix;
 };
 

@@ -11,7 +11,6 @@ import { computed, ref } from 'vue';
 
 import { GOAL_SECTION_ORDER, type GoalSection, isGoalBehind, splitGoalSections } from '../helpers';
 import GoalRow from './goal-row.vue';
-import { GOAL_ROW_GRID } from './goal-row-grid';
 
 const SKELETON_SECTIONS = [3, 2];
 
@@ -65,9 +64,9 @@ const chipClass = ({ active }: { active: boolean }) =>
 </script>
 
 <template>
-  <Card class="@container/goals overflow-hidden rounded-xl">
-    <div class="divide-border divide-y">
-      <div class="flex flex-wrap items-center gap-2 px-3 py-2.5 @2xl/goals:px-4">
+  <div class="@container/goals">
+    <div class="grid gap-4">
+      <Card class="flex flex-wrap items-center gap-2 rounded-2xl p-3">
         <div class="min-w-40 flex-1">
           <InputField
             v-model="search"
@@ -110,28 +109,19 @@ const chipClass = ({ active }: { active: boolean }) =>
             {{ $t('goals.list.filters.archived') }}{{ formatCount(counts.archived) }}
           </Button>
         </div>
-      </div>
+      </Card>
 
       <template v-if="isPending">
-        <template v-for="(rowCount, sectionIndex) in SKELETON_SECTIONS" :key="sectionIndex">
-          <div class="bg-muted/40 px-4 py-2.5">
-            <div class="bg-muted h-3 w-20 animate-pulse rounded" />
+        <section v-for="(rowCount, sectionIndex) in SKELETON_SECTIONS" :key="sectionIndex" class="grid gap-3" aria-hidden="true">
+          <div class="bg-muted h-3 w-20 animate-pulse rounded" />
+          <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
+            <Card v-for="row in rowCount" :key="row" class="grid min-h-52 animate-pulse gap-5 rounded-2xl p-4">
+              <div class="flex items-center gap-3"><div class="bg-muted size-11 rounded-xl" /><div class="bg-muted h-4 w-1/2 rounded" /></div>
+              <div class="bg-muted h-8 w-2/3 rounded" />
+              <div class="bg-muted h-2 rounded-full" />
+            </Card>
           </div>
-          <div v-for="row in rowCount" :key="row" :class="cn(GOAL_ROW_GRID, 'animate-pulse')" aria-hidden="true">
-            <div class="bg-muted size-8 rounded-lg" />
-            <div class="grid gap-1.5">
-              <div class="bg-muted h-4 w-2/5 rounded" />
-              <div class="bg-muted h-3 w-1/4 rounded" />
-            </div>
-            <div class="bg-muted hidden h-1.5 rounded-full @2xl/goals:block" />
-            <div class="bg-muted hidden h-4.5 w-16 rounded-full @2xl/goals:block" />
-            <div class="grid justify-items-end gap-1.5">
-              <div class="bg-muted h-4 w-14 rounded" />
-              <div class="bg-muted h-3 w-10 rounded" />
-            </div>
-            <div class="bg-muted mx-auto size-4 rounded" />
-          </div>
-        </template>
+        </section>
       </template>
 
       <ErrorState v-else-if="isError" :message="$t('goals.list.loadError')" @retry="refetch()" />
@@ -203,15 +193,17 @@ const chipClass = ({ active }: { active: boolean }) =>
             <span class="font-medium tracking-normal normal-case">· {{ section.items.length }}</span>
           </div>
 
-          <GoalRow
-            v-for="goal in section.visible"
-            :key="goal.id"
-            :goal="goal"
-            :can-write="canWrite"
-            @edit="emit('edit', goal)"
-          />
+          <div v-if="section.visible.length" class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
+            <GoalRow
+              v-for="goal in section.visible"
+              :key="goal.id"
+              :goal="goal"
+              :can-write="canWrite"
+              @edit="emit('edit', goal)"
+            />
+          </div>
         </template>
       </template>
     </div>
-  </Card>
+  </div>
 </template>

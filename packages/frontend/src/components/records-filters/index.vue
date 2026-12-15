@@ -1,16 +1,17 @@
 <template>
-  <div class="grid gap-4">
-    <DateRangeFilter
+  <div class="nx-filter-stack">
+    <TransactionTypeFilter
+      :value="filters.transactionType ?? undefined"
+      @update:value="$emit('update:filters', { ...filters, transactionType: $event })"
+    />
+    <section class="nx-filter-section"><DateRangeFilter
       :start="filters.start"
       :end="filters.end"
       @update:range="$emit('update:filters', { ...filters, start: $event.start, end: $event.end })"
     />
 
-    <TransactionTypeFilter
-      :value="filters.transactionType ?? undefined"
-      @update:value="$emit('update:filters', { ...filters, transactionType: $event })"
-    />
-
+    </section>
+    <section class="nx-filter-section">
     <AmountRangeFilter
       :amount-gte="filters.amountGte"
       :amount-lte="filters.amountLte"
@@ -18,6 +19,8 @@
       @update:amount-lte="$emit('update:filters', { ...filters, amountLte: $event })"
     />
 
+    </section>
+    <section class="nx-filter-section">
     <ExclusionsFilter
       :refund-filter="filters.refundFilter"
       :transfer-filter="filters.transferFilter"
@@ -34,6 +37,8 @@
       @update:transfer-natures="$emit('update:filters', { ...filters, transferNatures: $event })"
     />
 
+    </section>
+    <section class="nx-filter-section">
     <NoteIncludesFilter
       :note-includes="filters.noteIncludes"
       @update:note-includes="$emit('update:filters', { ...filters, noteIncludes: $event })"
@@ -45,6 +50,8 @@
       @update:model-value="$emit('update:filters', { ...filters, attachmentFilter: $event })"
     />
 
+    </section>
+    <section class="nx-filter-section">
     <AccountMultiSelectField
       :model-value="filters.accountIds"
       include-archived
@@ -74,9 +81,10 @@
       :tracker-ids="filters.trackerIds"
       @update:tracker-ids="$emit('update:filters', { ...filters, trackerIds: $event })"
     />
+    </section>
   </div>
 
-  <div :class="cn('sticky -bottom-px mt-4 flex gap-2', surface === 'card' ? 'bg-card' : 'bg-dialog')">
+  <div :class="cn('nx-filter-actions sticky -bottom-px mt-4 flex gap-2', surface === 'card' ? 'bg-card' : 'bg-dialog')">
     <UiButton
       variant="secondary"
       :disabled="isResetButtonDisabled"

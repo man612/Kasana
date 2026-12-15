@@ -16,7 +16,7 @@ const forwardedProps = useForwardProps(delegatedProps);
 </script>
 
 <template>
-  <DialogTitle v-bind="forwardedProps" :class="cn('text-lg leading-none font-semibold tracking-tight', props.class)">
+  <DialogTitle v-bind="forwardedProps" :class="cn('nx-modal-title text-lg leading-snug font-medium tracking-tight', props.class)">
     <slot />
   </DialogTitle>
 </template>

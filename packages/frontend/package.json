@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.27",
-    "@fontsource-variable/manrope": "^5.2.8",
+    "@fontsource/poppins": "5.3.1",
     "@iconify/vue": "^5.0.0",
     "@internationalized/date": "^3.10.0",
     "@intlify/core-base": "^11.4.23",
@@ -46,6 +46,7 @@
     "d3": "^7.9.0",
     "date-fns": "4.3.0",
     "idb-keyval": "^6.3.0",
+    "konsta": "5.6.0",
     "leaflet": "^1.9.4",
     "lodash-es": "^4.18.0",
     "papaparse": "^5.5.3",

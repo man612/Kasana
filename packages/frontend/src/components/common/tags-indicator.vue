@@ -2,7 +2,7 @@
   <template v-if="tags.length > 0">
     <ResponsiveTooltip v-if="rowSummary" :delay-duration="100">
       <span
-        class="mt-0.5 flex w-fit max-w-full min-w-0 cursor-help items-center gap-1"
+        class="mt-0.5 flex w-fit max-w-full min-w-0 cursor-help items-center gap-1" :class="minimal&&'nx-tag-dots'"
         :aria-label="railsAriaLabel"
         @click="isTouch && $event.stopPropagation()"
       >
@@ -13,7 +13,7 @@
           :class="variant === 'rails' ? 'px-0.5' : 'bg-muted/55 rounded-md px-1.5'"
         >
           <span class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: tag.color }" aria-hidden="true" />
-          <span class="truncate">{{ tag.name }}</span>
+          <span :class="minimal?'sr-only':'truncate'">{{ tag.name }}</span>
         </span>
         <span v-if="tags.length > rowTags.length" class="text-muted-foreground shrink-0 text-xs"
           >+{{ tags.length - rowTags.length }}</span
@@ -92,6 +92,7 @@ const props = withDefaults(
     tags: TagModel[];
     variant?: TagsIndicatorVariant;
     rowSummary?: boolean;
+    minimal?: boolean;
     compact?: boolean;
   }>(),
   { variant: 'chips' },

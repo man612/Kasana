@@ -70,6 +70,10 @@ defineExpose({
   cancelEdit,
 });
 
+const compactPair = computed(() => !isEditMode.value && displayWidgets.value.some((w, index, all) => w.widgetId === 'spending-categories' && all[index + 1]?.widgetId === 'subscriptions-overview' && w.colSpan === 1 && all[index + 1]?.colSpan === 1));
+
+const editorialDefault = computed(() => !isEditMode.value && displayWidgets.value.length === 4 && displayWidgets.value.map((w) => w.widgetId).join(',') === 'balance-trend,spending-categories,subscriptions-overview,latest-records' && displayWidgets.value.map((w) => w.colSpan).join(',') === '2,1,1,1');
+
 const GRID_CLASSES =
   'grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 md:[grid-auto-rows:minmax(15rem,auto)] xl:grid-cols-3 [grid-auto-flow:dense]';
 </script>
@@ -94,8 +98,11 @@ const GRID_CLASSES =
       handle=".drag-handle"
       :disabled="!isEditMode"
       :animation="200"
+      :data-compact-pair="compactPair"
+      :data-editorial-default="editorialDefault"
       :class="[
         GRID_CLASSES,
+        !isEditMode && 'lajur-bento-grid',
         !isMobile && (isEditMode ? 'kasana-dashboard-edit-enter' : 'kasana-dashboard-edit-return'),
       ]"
     >

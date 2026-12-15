@@ -1,7 +1,6 @@
-/* Manrope variable font via fontsource - supports weights 200-800 */
-@import '@fontsource-variable/manrope';
-
+/* R03: platform-native system font; no downloaded webfonts. */
 @import 'tailwindcss';
+@import 'konsta/vue/theme.css';
 @import './calendar.css';
 @import 'tw-animate-css';
 
@@ -13,3 +12,8 @@
 @import './theme-tokens.css';
 @import './utilities-focus.css';
 @import './motion-components.css';
+
+@import './worthful-lab.css';
+@import './mobile-system-lab.css';
+@import './mobile-composition-lab.css';
+@import './quick-entry-lab.css';

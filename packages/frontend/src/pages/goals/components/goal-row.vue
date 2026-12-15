@@ -21,7 +21,6 @@ import {
 } from '../helpers';
 import GoalLogo from './goal-logo.vue';
 import GoalProgressBar from './goal-progress-bar.vue';
-import { GOAL_ROW_GRID } from './goal-row-grid';
 import GoalRowMenu from './goal-row-menu.vue';
 
 const props = defineProps<{ goal: GoalModel; canWrite: boolean }>();
@@ -79,72 +78,43 @@ const neededText = computed(() => {
 
 const desktopCaption = computed(() => compact([accountsText.value, timingText.value, neededText.value]).join(' · '));
 
-const phoneStatusText = computed(() => (kind.value === 'reached' ? timingText.value : statusText.value));
 
 const showStatusPill = computed(() => kind.value !== 'reached' && !isArchived.value);
 </script>
 
 <template>
-  <div
-    :class="
-      cn(
-        GOAL_ROW_GRID,
-        'hover:bg-foreground/5 has-[a:focus-visible]:bg-foreground/5 relative transition-colors',
-        isArchived && 'opacity-60',
-      )
-    "
+  <article
+    :class="cn('bg-card border-border relative flex min-w-0 flex-col gap-5 rounded-2xl border p-4 transition-colors hover:border-foreground/30 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring', isArchived && 'opacity-60')"
+    data-lajur-goal-bento
   >
-    <GoalLogo :goal="goal" class="size-8 rounded-lg" />
-
-    <div class="min-w-0">
-      <RouterLink
-        :to="{ name: ROUTES_NAMES.goalDetails, params: { goalId: goal.id } }"
-        class="block truncate font-medium outline-none after:absolute after:inset-0"
-      >
-        {{ goal.name }}
-      </RouterLink>
-      <div class="text-muted-foreground mt-0.5 hidden truncate text-xs @2xl/goals:block">
-        {{ desktopCaption }}
+    <div class="flex items-start gap-3">
+      <GoalLogo :goal="goal" class="size-11 shrink-0 rounded-xl" />
+      <div class="min-w-0 flex-1">
+        <RouterLink
+          :to="{ name: ROUTES_NAMES.goalDetails, params: { goalId: goal.id } }"
+          class="block break-words text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl"
+        >
+          {{ goal.name }}
+        </RouterLink>
+        <p class="text-muted-foreground mt-1 text-xs leading-relaxed">{{ desktopCaption }}</p>
       </div>
-      <div class="text-muted-foreground mt-0.5 truncate text-xs @2xl/goals:hidden">
-        <span v-if="progress" :class="cn('font-medium', tone.textClass)">{{ progress.percent }}%</span>
-        <template v-if="progress"> · </template>{{ phoneStatusText }}
-      </div>
+      <GoalRowMenu v-if="canWrite" :goal="goal" class="relative z-10 shrink-0" @edit="emit('edit')" />
     </div>
 
-    <div class="hidden min-w-0 @2xl/goals:block">
-      <div v-if="progress" class="grid gap-1">
-        <div class="text-muted-foreground flex justify-between text-sm">
-          <span>{{ $t('goals.list.row.saved') }}</span>
-          <span :class="cn('font-semibold tabular-nums', tone.textClass)">{{ progress.percent }}%</span>
+    <div class="mt-auto grid gap-3">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-muted-foreground text-xs">{{ $t('goals.list.row.saved') }}</div>
+          <div class="break-words text-2xl leading-tight font-semibold tabular-nums">{{ progress ? formatAmount(progress.saved) : '-' }}</div>
+          <div class="text-muted-foreground mt-1 text-xs tabular-nums">{{ $t('goals.list.row.ofTarget', { amount: formatAmount(goal.targetAmount) }) }}</div>
         </div>
-        <GoalProgressBar
-          :percent="progress.percent"
-          :bar-class="tone.barClass"
-          :aria-label="$t('goals.list.row.saved')"
-          class="h-1.25"
-        />
+        <span v-if="progress" :class="cn('text-lg font-semibold tabular-nums', tone.textClass)">{{ progress.percent }}%</span>
       </div>
-      <span v-else class="text-muted-foreground text-sm">—</span>
-    </div>
-
-    <div class="hidden @2xl/goals:block">
-      <span
-        v-if="showStatusPill"
-        :class="cn('inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap', tone.pillClass)"
-      >
-        {{ statusText }}
-      </span>
-    </div>
-
-    <div class="text-right whitespace-nowrap tabular-nums">
-      <div class="text-sm font-medium">{{ progress ? formatAmount(progress.saved) : '—' }}</div>
-      <div class="text-muted-foreground text-xs">
-        {{ $t('goals.list.row.ofTarget', { amount: formatAmount(goal.targetAmount) }) }}
+      <GoalProgressBar v-if="progress" :percent="progress.percent" :bar-class="tone.barClass" :aria-label="$t('goals.list.row.saved')" class="h-2" />
+      <div class="min-h-5">
+        <span v-if="showStatusPill" :class="cn('inline-flex rounded-full px-2.5 py-1 text-xs font-medium', tone.pillClass)">{{ statusText }}</span>
+        <span v-else class="text-muted-foreground text-xs">{{ kind === 'reached' ? timingText : statusText }}</span>
       </div>
     </div>
-
-    <GoalRowMenu v-if="canWrite" :goal="goal" class="relative z-10" @edit="emit('edit')" />
-    <div v-else />
-  </div>
+  </article>
 </template>

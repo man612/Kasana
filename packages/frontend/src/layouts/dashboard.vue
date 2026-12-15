@@ -1,12 +1,13 @@
 <template>
   <div
-    class="bg-background flex h-dvh max-md:flex-col"
+    class="nx-shell nx-mobile-system bg-background flex h-dvh max-md:flex-col" :data-dock-visible="isMobileView && !isFocusPage && !hideBottomNavigation"
     @touchstart.passive="onDashboardTouchStart"
     @touchend="onDashboardTouchEnd"
     @touchcancel="clearDashboardTouch"
     @scroll.capture="onDetailScroll"
     @focusin="revealNavigationOnKeyboard"
   >
+    <LajurPrimaryRail v-if="isWideDesktop && !isCollapsed && !isSettingsRoute && !isFocusPage" />
     <div
       v-if="!isMobileView && !isSettingsRoute && !isFocusPage"
       class="relative h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
@@ -14,16 +15,16 @@
     >
       <Transition name="lajur-sidebar" mode="out-in">
         <SidebarRail v-if="isCollapsed" key="rail" />
-        <Sidebar v-else key="full" />
+        <Sidebar v-else key="full" :context-only="isWideDesktop" />
       </Transition>
     </div>
 
-    <div class="[container-type:size] min-h-0 min-w-0 flex-1">
-      <ScrollArea ref="scrollAreaRef" class="h-full" scrollbar-class="z-40" :scroll-area-id="SCROLL_AREA_IDS.dashboard">
-        <ui-header v-show="!isFocusPage" class="bg-card dark:bg-background sticky top-0 z-30" />
+    <div class="nx-app-viewport [container-type:size] min-h-0 min-w-0 flex-1">
+      <ScrollArea ref="scrollAreaRef" class="h-full nx-app-scroll" scrollbar-class="z-40" :scroll-area-id="SCROLL_AREA_IDS.dashboard">
+        <div v-show="!isFocusPage" class="nx-shell-header bg-card dark:bg-background sticky top-0 z-30"><ui-header /></div>
 
         <template v-if="isAppInitialized">
-          <div :class="!isFocusPage && !isDetailPage && route.name !== ROUTES_NAMES.transactions && 'max-md:pb-4'">
+          <div :class="!isFocusPage && route.name !== ROUTES_NAMES.transactions && isMobileView && !hideBottomNavigation && 'nx-dock-content'" >
             <RoutePageOutlet />
           </div>
         </template>
@@ -47,8 +48,8 @@
 
     <div
       v-if="isMobileView && !isFocusPage"
-      class="grid shrink-0 overflow-hidden motion-safe:transition-[grid-template-rows] motion-safe:duration-180"
-      :class="hideBottomNavigation ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
+      class="nx-dock-host grid shrink-0"
+      :class="hideBottomNavigation ? 'nx-dock-hidden' : 'nx-dock-visible'"
       :inert="hideBottomNavigation"
       :aria-hidden="hideBottomNavigation ? true : undefined"
     >
@@ -76,7 +77,7 @@
 
 <script lang="ts" setup>
 import { useHead } from '@unhead/vue';
-import BottomNavbar from '@/components/bottom-navbar.vue';
+import BottomNavbar from '@/ui-next/foundation/NxGlassDock.vue';
 import RoutePageOutlet from '@/components/common/route-page-outlet.vue';
 import ShareInvitationDialog from '@/components/dialogs/share-invitation-dialog.vue';
 import { Button } from '@/components/lib/ui/button';
@@ -84,6 +85,7 @@ import { ScrollArea } from '@/components/lib/ui/scroll-area';
 import { SCROLL_AREA_IDS } from '@/components/lib/ui/scroll-area/types';
 import { QuickStartPanel, QuickStartSidebar, QuickStartTrigger } from '@/components/quick-start';
 import Sidebar from '@/components/sidebar/index.vue';
+import LajurPrimaryRail from '@/components/sidebar/lajur-primary-rail.vue';
 import SidebarRail from '@/components/sidebar/sidebar-rail.vue';
 import { useSidebarCollapsed } from '@/components/sidebar/use-sidebar-collapsed';
 import { isMobileSheetOpen } from '@/composable/global-state/mobile-sheet';
@@ -96,7 +98,8 @@ import { useCurrenciesStore } from '@/stores/currencies';
 import { useOnboardingStore } from '@/stores/onboarding';
 import { useRootStore } from '@/stores/root';
 import { storeToRefs } from 'pinia';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch, onScopeDispose } from 'vue';
+import {i18n,loadChunks} from '@/i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 useHead({
@@ -110,6 +113,7 @@ const userCurrenciesStore = useCurrenciesStore();
 const onboardingStore = useOnboardingStore();
 const idleEnabled = useIdleEnabled();
 const { isCollapsed } = useSidebarCollapsed();
+const isWideDesktop = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiDesktop, { direction: 'up' });
 // The settings page owns a fully functional navigator; hide the main sidebar there.
 const isSettingsRoute = computed(() => String(route.name ?? '').startsWith(ROUTES_NAMES.settings));
 const isFocusPage = computed(() => route.meta.focusPage === true);
@@ -241,6 +245,27 @@ watch(
 
 const { isAppInitialized, initializationFailed } = storeToRefs(rootStore);
 const { isBaseCurrencyExists } = storeToRefs(userCurrenciesStore);
+// Prewarm primary routes after initial data only, one module per idle slot.
+// No data mutation, no eager secondary route tree, no network preload on Save-Data.
+let warmHandle:number|undefined, warmStopped=false, warmStarted=false;
+const warmPrimary=[
+ () => Promise.all([import('@/ui-next/transactions/JournalPage.vue'),loadChunks({locale:i18n.global.locale.value,chunks:['pages/transactions']})]),
+ () => Promise.all([import('@/pages/accounts/accounts.vue'),loadChunks({locale:i18n.global.locale.value,chunks:['pages/accounts']})]),
+ () => Promise.all([import('@/pages/analytics/index.vue'),loadChunks({locale:i18n.global.locale.value,chunks:['pages/analytics']})]),
+];
+function warmNext(index=0){
+ if(warmStopped||index>=warmPrimary.length||!('requestIdleCallback' in window))return;
+ warmHandle=window.requestIdleCallback(deadline=>{
+  if(warmStopped)return;
+  if(deadline.timeRemaining()<8||document.visibilityState!=='visible'){warmNext(index);return;}
+  void warmPrimary[index]!().catch(()=>undefined).finally(()=>warmNext(index+1));
+ });
+}
+watch(isAppInitialized,ready=>{
+ if(!ready||warmStarted||(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData)return;
+ warmStarted=true;warmNext();
+},{immediate:true});
+onScopeDispose(()=>{warmStopped=true;if(warmHandle!==undefined)window.cancelIdleCallback?.(warmHandle);});
 
 // The base-currency guard must run the instant the app is ready — it decides
 // whether the user is even allowed on the dashboard — so it stays off the idle path.

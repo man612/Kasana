@@ -37,10 +37,10 @@
             aria-hidden="true"
           >
             <span :ref="observeLabel" class="invisible block w-max max-w-[calc(100cqi-5.5rem)] truncate">{{
-              triggerText
+              compactTriggerText(triggerText)
             }}</span>
             <Transition name="period-label">
-              <span :key="triggerText" class="absolute inset-0 truncate">{{ triggerText }}</span>
+              <span :key="triggerText" class="absolute inset-0 truncate">{{ compactTriggerText(triggerText) }}</span>
             </Transition>
           </span>
         </Button>
@@ -83,6 +83,7 @@
 import Button from '@/components/lib/ui/button/Button.vue';
 import { DateSelector, type DateSelectorPreset } from '@/components/lib/ui/date-selector';
 import { useEarliestTransactionDate } from '@/composable/data-queries/earliest-transaction-date';
+import { getDateFnsLocale } from '@/composable/use-date-locale';
 import { getPayPeriod, usePeriodNavigation } from '@/composable/use-period-navigation';
 import { format as dateFnsFormat, endOfYear, isBefore, isSameDay, startOfYear, subMonths, subYears } from 'date-fns';
 import { ChevronLeft, ChevronRight, RotateCcw } from '@lucide/vue';
@@ -122,6 +123,14 @@ const onPeriodTouchEnd = (event: TouchEvent) => {
   else if (!isNextDisabled.value) selectNextPeriod();
   event.preventDefault();
 };
+const compactTriggerText = (triggerText: string) => {
+  const currentLabel = t('dashboard.periodSelector.presets.currentMonth');
+  if (triggerText.toLocaleLowerCase().startsWith(currentLabel.toLocaleLowerCase())) {
+    return dateFnsFormat(period.value.to, 'MMMM yyyy', { locale: getDateFnsLocale() });
+  }
+  return triggerText;
+};
+
 const presetShort = (key: string) =>
   te(`dashboard.periodSelector.presetsShort.${key}`)
     ? t(`dashboard.periodSelector.presetsShort.${key}`)

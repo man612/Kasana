@@ -122,7 +122,7 @@ const startNextEntry = async ({ prefill }: { prefill: TransactionPrefill }) => {
       adaptive-height
       intrinsic-height-motion
       custom-indicator
-      class="max-h-[min(92dvh,48rem)]"
+      class="nx-entry-sheet max-h-[min(92dvh,48rem)]"
       @pointer-down-outside="interceptDismiss"
       @escape-key-down="interceptDismiss"
     >

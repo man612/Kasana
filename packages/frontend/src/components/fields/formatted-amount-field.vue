@@ -4,11 +4,11 @@
       <slot name="label-right" />
     </template>
     <div :class="$slots['field-right'] ? 'flex min-w-0 items-center gap-2' : 'contents'">
-      <div class="relative min-w-0 flex-1">
+      <div class="relative min-w-0 flex-1" :class="centered && 'nx-centered-amount'">
         <span
           v-if="currencyCode === 'IDR' && !embedded"
           aria-hidden="true"
-          :class="disabled ? 'text-muted-foreground' : 'text-foreground'"
+          :class="[disabled ? 'text-muted-foreground' : 'text-foreground', centered && 'nx-centered-currency']"
           class="pointer-events-none absolute inset-y-0 left-3 z-1 flex items-center text-sm font-semibold motion-safe:transition-colors motion-safe:duration-180"
         >
           Rp
@@ -20,6 +20,7 @@
           type="text"
           inputmode="decimal"
           :value="displayValue"
+          :style="centered ? { width: `min(100%, ${Math.max(2, displayValue.length + 0.5)}ch)` } : undefined"
           :placeholder="placeholder ?? '0'"
           :disabled="disabled"
           :autofocus="autofocus"
@@ -55,117 +56,10 @@
 <script setup lang="ts">
 import FieldError from '@/components/fields/components/field-error.vue';
 import FieldLabel from '@/components/fields/components/field-label.vue';
-import {
-  caretOffsetAfterDigits,
-  countDigitsBeforeCaret,
-  getAmountSeparators,
-  parseAmountInput,
-} from '@/components/fields/utils/formatted-amount';
-import { cn } from '@/lib/utils';
-import { computed, nextTick, onMounted, ref } from 'vue';
-
-const props = defineProps<{
-  modelValue?: number | null;
-  label?: string;
-  placeholder?: string;
-  disabled?: boolean;
-  errorMessage?: string;
-  animateError?: boolean;
-  embedded?: boolean;
-  currencyCode?: string;
-  autofocus?: boolean;
-  maximumFractionDigits?: number;
-}>();
-
-const emit = defineEmits<{
-  'update:modelValue': [value: number | null];
-  blur: [];
-}>();
-
-const inputRef = ref<HTMLInputElement | null>(null);
-
-// Tail the numeric model can't represent (trailing '.' or zeros, e.g. "1234.50") —
-// keeps the input showing exactly what the user typed mid-edit.
-const trailingFragment = ref<string>('');
-
-// IDR-style numbers (20.000,50) independently of the browser's locale.
-const separators = getAmountSeparators('id-ID');
-
-// Locale grouping/decimal separators, matching the rest of the app's number rendering.
-const formatter = computed(
-  () =>
-    new Intl.NumberFormat('id-ID', {
-      maximumFractionDigits: props.maximumFractionDigits ?? 2,
-      minimumFractionDigits: 0,
-    }),
-);
-
-const formatNumber = (value: number): string => {
-  if (Number.isNaN(value)) return '';
-  return formatter.value.format(value);
-};
-
-const displayValue = computed(() => {
-  if (props.modelValue === null || props.modelValue === undefined) return trailingFragment.value === '-' ? '-' : '';
-  // fragment uses a canonical '.' — swap in the locale's decimal separator to match the formatter.
-  const fragment = props.disabled ? '' : trailingFragment.value.replace('.', separators.decimal);
-  return `${formatNumber(props.modelValue)}${fragment}`;
-});
-
-const onInput = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const raw = target.value;
-  const caretBefore = target.selectionStart ?? raw.length;
-  const digitsBeforeCaret = countDigitsBeforeCaret({
-    text: raw,
-    caret: caretBefore,
-    decimalSeparator: separators.decimal,
-  });
-
-  const { fragment, numeric } = parseAmountInput({
-    raw,
-    decimalSeparator: separators.decimal,
-    groupSeparator: separators.group,
-    maximumFractionDigits: props.maximumFractionDigits,
-  });
-  trailingFragment.value = fragment;
-
-  if (numeric !== props.modelValue) {
-    emit('update:modelValue', numeric);
-  }
-
-  // Format immediately on EACH keystroke, not after blur or the parent rerender.
-  const formattedNow =
-    numeric === null
-      ? fragment === '-'
-        ? '-'
-        : ''
-      : formatNumber(numeric) + fragment.replace('.', separators.decimal);
-  target.value = formattedNow;
-  const caretAfter = caretOffsetAfterDigits({
-    text: formattedNow,
-    digitCount: digitsBeforeCaret,
-    decimalSeparator: separators.decimal,
-  });
-  target.setSelectionRange(caretAfter, caretAfter);
-
-  nextTick(() => {
-    const formatted = displayValue.value;
-    const nextCaret = caretOffsetAfterDigits({
-      text: formatted,
-      digitCount: digitsBeforeCaret,
-      decimalSeparator: separators.decimal,
-    });
-    inputRef.value?.setSelectionRange(nextCaret, nextCaret);
-  });
-};
-
-onMounted(() => {
-  if (props.autofocus) inputRef.value?.focus();
-});
-
-defineExpose({
-  focus: () => inputRef.value?.focus(),
-  select: () => inputRef.value?.select(),
-});
+import {cn} from '@/lib/utils';
+import {useAmountInput,type AmountInputProps,type AmountInputEvents} from './use-amount-input';
+const props=defineProps<AmountInputProps>();
+const emit=defineEmits<AmountInputEvents>();
+const {inputRef,displayValue,onInput,focus,select}=useAmountInput(props,emit);
+defineExpose({focus,select});
 </script>

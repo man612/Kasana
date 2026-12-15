@@ -1,78 +1,11 @@
 <template>
-  <div ref="headerRef">
-    <DemoBanner />
-    <TrialBanner />
-    <div
-      class="shadow-header border-border @container/header-bar flex items-center justify-between border-b px-4 py-2 sm:px-6"
-    >
-      <div class="flex items-center gap-4">
-        <div
-          class="lajur-header-back-slot -mr-4 grid shrink-0"
-          :data-open="Boolean(backDestination)"
-          :inert="!backDestination"
-          :aria-hidden="!backDestination || undefined"
-        >
-          <div class="min-w-0 overflow-hidden">
-            <div class="flex w-max pr-4">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                class="shrink-0"
-                :aria-label="$t('common.actions.back')"
-                :title="$t('common.actions.back')"
-                @click="goBack"
-              >
-                <ArrowLeftIcon class="size-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-        <template v-if="isMobileView">
-          <Sheet.Sheet :open="isMobileSheetOpen" @update:open="isMobileSheetOpen = $event">
-            <Sheet.SheetTrigger as-child>
-              <Button size="icon-sm" variant="secondary" class="shrink-0" :aria-label="t('kasana.navigation.openMenu')">
-                <MenuIcon class="size-4" />
-              </Button>
-            </Sheet.SheetTrigger>
-            <Sheet.SheetContent
-              data-mobile-sidebar
-              compact-close
-              side="left"
-              :overlay-class="[
-                'lajur-mobile-sidebar-overlay bg-black/60 duration-220 motion-reduce:animate-none!',
-                sidebarGesture && 'animate-none!',
-                skipSidebarOpenAnimation && 'data-[state=open]:animate-none!',
-              ]"
-              :class="[
-                'w-[min(82vw,22rem)] max-w-none overflow-hidden px-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
-                'data-[state=closed]:duration-220 data-[state=open]:duration-220 motion-reduce:animate-none!',
-                sidebarGesture && 'animate-none!',
-                skipSidebarOpenAnimation && 'data-[state=open]:animate-none!',
-              ]"
-              @open-auto-focus="sidebarGesture && $event.preventDefault()"
-            >
-              <Sheet.SheetTitle class="sr-only">{{ $t('kasana.navigation.openMenu') }}</Sheet.SheetTitle>
-              <Sheet.SheetDescription class="sr-only">{{ $t('kasana.navigation.openMenu') }}</Sheet.SheetDescription>
-              <Sidebar mobile-view />
-            </Sheet.SheetContent>
-          </Sheet.Sheet>
-        </template>
-
-        <div class="flex items-center gap-px">
-          <ManageTransactionDialog v-model:open="isCreateTransactionDialogOpen" :prefill="createTransactionPrefill">
-            <Button variant="default" size="sm" class="rounded-r-none">
-              <PlusIcon class="size-4" />
-              {{ isMobileView ? $t('header.add') : $t('header.newTransaction') }}
-            </Button>
-          </ManageTransactionDialog>
-
+  <DefineHeaderMore>
           <Popover.Popover v-model:open="isAddMenuOpen" modal>
             <Popover.PopoverTrigger as-child>
-              <Button variant="default" size="sm" class="rounded-l-none px-2" :aria-label="$t('header.moreActions')">
-                <ChevronDownIcon
-                  class="size-4 transition-transform duration-200 motion-reduce:transition-none"
-                  :class="isAddMenuOpen && 'rotate-180'"
+              <Button :variant="isMobileView ? 'ghost' : 'default'" size="sm" :class="isMobileView ? 'rounded-lg px-2' : 'rounded-l-none px-2'" :aria-label="$t('header.moreActions')">
+                <component :is="isMobileView ? EllipsisIcon : ChevronDownIcon"
+class="size-4 transition-transform duration-200 motion-reduce:transition-none"
+                  :class="!isMobileView && isAddMenuOpen && 'rotate-180'"
                 />
               </Button>
             </Popover.PopoverTrigger>
@@ -119,7 +52,72 @@
             </Popover.PopoverContent>
           </Popover.Popover>
 
-          <ContextualHelp :title="$t('header.moreActionsHelpTitle')">
+  </DefineHeaderMore>
+  <DefineHeaderUtilities>
+        <NotificationsPopover />
+
+        <DesktopOnlyTooltip :content="isSettingsRoute ? t('kasana.settings.exit') : t('header.settings')">
+          <Button
+            :variant="isSettingsRoute ? 'ghost-primary' : 'secondary'"
+            size="icon"
+            :class="isSettingsRoute && 'bg-primary/15 text-primary-text ring-primary/50 ring-1'"
+            :aria-label="isSettingsRoute ? t('kasana.settings.exit') : t('header.settings')"
+            :aria-pressed="isSettingsRoute"
+            @click="toggleSettings"
+          >
+            <SettingsIcon
+              :class="[
+                'size-4 origin-center transition-transform duration-300 ease-out motion-reduce:transition-none',
+                isSettingsRoute && 'rotate-90',
+              ]"
+            />
+          </Button>
+        </DesktopOnlyTooltip>
+  </DefineHeaderUtilities>
+  <div ref="headerRef">
+    <DemoBanner />
+    <TrialBanner />
+    <div
+      class="nx-global-header lajur-editorial-header @container/header-bar flex items-center justify-between px-4 py-3 sm:px-6"
+    >
+      <div class="nx-header-leading flex items-center gap-4">
+        <div
+          class="lajur-header-back-slot -mr-4 grid shrink-0"
+          :data-open="Boolean(backDestination)"
+          :inert="!backDestination"
+          :aria-hidden="!backDestination || undefined"
+        >
+          <div class="min-w-0 overflow-hidden">
+            <div class="flex w-max pr-4">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="shrink-0"
+                :aria-label="$t('common.actions.back')"
+                :title="$t('common.actions.back')"
+                @click="goBack"
+              >
+                <ArrowLeftIcon class="size-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+        <NavigationSectionTitle v-if="isMobileView && route.name===ROUTES_NAMES.accounts" section="accounts" :label="t('accounts.title')" class="nx-wordmark font-semibold tracking-tight"/>
+        <span v-else-if="isMobileView" class="lajur-mobile-wordmark nx-wordmark ml-1 text-lg font-semibold tracking-tight">
+          {{ primaryTitle || APP_BRAND.name }}
+        </span>
+
+        <div class="nx-header-add-menu flex items-center gap-px">
+          <ManageTransactionDialog v-model:open="isCreateTransactionDialogOpen" :prefill="createTransactionPrefill" />
+          <Button v-if="!isMobileView" variant="default" size="sm" class="rounded-r-none" @click="isCreateTransactionDialogOpen = true">
+            <PlusIcon class="size-4" />
+            {{ $t('header.newTransaction') }}
+          </Button>
+
+          <HeaderMore v-if="!isMobileView"/>
+
+          <ContextualHelp v-if="!isMobileView" :title="$t('header.moreActionsHelpTitle')">
             <template #trigger>
               <Button
                 variant="ghost"
@@ -147,33 +145,49 @@
         <AttachInvoiceDialog v-if="isAttachInvoiceMounted" v-model:open="isAttachInvoiceOpen" />
       </div>
 
-      <div class="ml-auto flex items-center gap-2">
-        <NotificationsPopover />
-
-        <DesktopOnlyTooltip :content="isSettingsRoute ? t('kasana.settings.exit') : t('header.settings')">
-          <Button
-            :variant="isSettingsRoute ? 'ghost-primary' : 'secondary'"
-            size="icon"
-            :class="isSettingsRoute && 'bg-primary/15 text-primary-text ring-primary/50 ring-1'"
-            :aria-label="isSettingsRoute ? t('kasana.settings.exit') : t('header.settings')"
-            :aria-pressed="isSettingsRoute"
-            @click="toggleSettings"
-          >
-            <SettingsIcon
-              :class="[
-                'size-4 origin-center transition-transform duration-300 ease-out motion-reduce:transition-none',
-                isSettingsRoute && 'rotate-90',
+      <div class="nx-header-trailing ml-auto flex items-center gap-2">
+        <div v-show="isMobileView" id="nx-mobile-page-tools" class="nx-mobile-page-tools"/>
+        <HeaderUtilities v-if="!isMobileView"/>
+        <template v-if="isMobileView">
+          <Sheet.Sheet :open="isMobileSheetOpen" @update:open="isMobileSheetOpen = $event">
+            <Sheet.SheetTrigger as-child>
+              <Button size="icon-sm" variant="ghost" class="shrink-0" :aria-label="t('kasana.navigation.openMenu')">
+                <LayoutGridIcon class="size-5 nx-directory-icon" />
+              </Button>
+            </Sheet.SheetTrigger>
+            <Sheet.SheetContent
+              data-mobile-sidebar
+              compact-close
+              side="left"
+              :overlay-class="[
+                'lajur-mobile-sidebar-overlay bg-black/60 duration-220 motion-reduce:animate-none!',
+                sidebarGesture && 'animate-none!',
+                skipSidebarOpenAnimation && 'data-[state=open]:animate-none!',
               ]"
-            />
-          </Button>
-        </DesktopOnlyTooltip>
+              :class="[
+                'w-[min(82vw,22rem)] max-w-none overflow-hidden px-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+                'data-[state=closed]:duration-220 data-[state=open]:duration-220 motion-reduce:animate-none!',
+                sidebarGesture && 'animate-none!',
+                skipSidebarOpenAnimation && 'data-[state=open]:animate-none!',
+              ]"
+              @open-auto-focus="sidebarGesture && $event.preventDefault()"
+            >
+              <Sheet.SheetTitle class="sr-only">{{ $t('kasana.navigation.openMenu') }}</Sheet.SheetTitle>
+              <Sheet.SheetDescription class="sr-only">{{ $t('kasana.navigation.openMenu') }}</Sheet.SheetDescription>
+              <Sidebar mobile-view><template #mobile-tools><div class="nx-directory-tools"><HeaderUtilities/><HeaderMore/></div></template></Sidebar>
+            </Sheet.SheetContent>
+          </Sheet.Sheet>
+        </template>
+
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import NavigationSectionTitle from '@/components/sidebar/navigation-section-title.vue';
 import TrialBanner from '@/components/billing/trial-banner.vue';
+import { APP_BRAND } from '@/common/brand';
 import ContextualHelp from '@/components/common/contextual-help.vue';
 import DemoBanner from '@/components/demo/demo-banner.vue';
 import ManageTransactionDialog from '@/components/dialogs/manage-transaction/index.vue';
@@ -196,19 +210,23 @@ import { useUserStore } from '@/stores/user';
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
+  EllipsisIcon,
   CircleHelpIcon,
   ImportIcon,
-  MenuIcon,
+  LayoutGridIcon,
   PlusIcon,
   ReceiptTextIcon,
   SettingsIcon,
 } from '@lucide/vue';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import {createReusableTemplate} from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 const AttachInvoiceDialog = defineAsyncComponent(() => import('@/components/dialogs/attach-invoice/index.vue'));
 
+const [DefineHeaderMore,HeaderMore]=createReusableTemplate();
+const [DefineHeaderUtilities,HeaderUtilities]=createReusableTemplate();
 const userStore = useUserStore();
 const isAddMenuOpen = ref(false);
 const isAttachInvoiceMounted = ref(false);
@@ -216,6 +234,7 @@ const isAttachInvoiceOpen = ref(false);
 
 const openAttachInvoice = () => {
   isAddMenuOpen.value = false;
+  isMobileSheetOpen.value = false;
   isAttachInvoiceMounted.value = true;
   isAttachInvoiceOpen.value = true;
 };
@@ -226,8 +245,10 @@ const { elementRef: headerRef } = useCssVarFromElementSize({
 
 const { t } = useI18n();
 const route = useRoute();
+const primaryTitle=computed(()=>route.name===ROUTES_NAMES.home?t('navigation.dashboard'):route.name===ROUTES_NAMES.transactions?t('navigation.transactions'):route.name===ROUTES_NAMES.accounts?t('navigation.accounts'):route.name===ROUTES_NAMES.analytics?t('navigation.analytics'):'');
 const router = useRouter();
 const isSettingsRoute = computed(() => String(route.name ?? '').startsWith(ROUTES_NAMES.settings));
+
 
 // Detail pages need a visible way back even after a deep link or direct refresh.
 // Keep the fallback deterministic and safe when browser history has no prior app route.
@@ -270,6 +291,7 @@ watch(
   { immediate: true },
 );
 const toggleSettings = () => {
+  isMobileSheetOpen.value = false;
   if (isSettingsRoute.value) {
     void router.push(previousAppRoute.value ?? { name: ROUTES_NAMES.home });
   } else {

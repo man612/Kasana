@@ -1,5 +1,5 @@
 <template>
-  <Card>
+  <Card class="nx-account-hero">
     <div
       class="grid min-w-0 gap-3 p-4 @[40rem]/accounts-page:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] @[40rem]/accounts-page:items-start @[40rem]/accounts-page:gap-6 @[40rem]/accounts-page:p-5"
     >
@@ -14,7 +14,7 @@
           />
         </div>
         <div
-          class="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums @[40rem]/accounts-page:text-4xl"
+          class="nx-account-total font-semibold tracking-tight wrap-anywhere tabular-nums"
           :class="overview.total < 0 && 'text-destructive-text'"
         >
           {{ totalDisplay }}
@@ -34,7 +34,7 @@
         </i18n-t>
       </div>
 
-      <dl class="border-border/65 divide-border/55 min-w-0 divide-y border-t @[40rem]/accounts-page:border-t-0">
+      <dl class="nx-account-breakdown border-border/65 divide-border/55 min-w-0 divide-y border-t @[40rem]/accounts-page:border-t-0">
         <div
           v-for="row in overviewRows"
           :key="row.id"
@@ -101,3 +101,8 @@ const projectedDisplay = computed(
 );
 const latestPlannedDisplay = computed(() => formatPlannedDate({ time: props.planned.latestTime }));
 </script>
+
+<style scoped>
+.nx-account-total{font-size:var(--nx-type-hero-desktop);line-height:1.25}
+@media(max-width:767px){.nx-account-total{font-size:var(--nx-type-hero);line-height:1.25}.nx-account-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;--tw-divide-y-reverse:0}.nx-account-breakdown>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:var(--muted);padding:10px;border-radius:12px;border:0;gap:3px}.nx-account-breakdown dd{text-align:left;font-size:var(--nx-type-body)}.nx-account-breakdown dt{font-size:var(--nx-type-caption)}}
+</style>

@@ -96,6 +96,7 @@ export const useTransactionsWithFilters = ({
   appendQueryKey = [],
   queryEnabled = true,
   staticFilters = {},
+  initialFilters = {},
   sorting,
   withSummary = false,
 }: {
@@ -103,6 +104,8 @@ export const useTransactionsWithFilters = ({
   appendQueryKey?: unknown[];
   queryEnabled?: MaybeRef<boolean>;
   staticFilters?: Partial<FiltersStruct>;
+  /** Initial user/deep-link filters, distinct from immutable reset defaults. */
+  initialFilters?: Partial<FiltersStruct>;
   /** Backend-side sorting. When omitted, defaults to time DESC. */
   sorting?: Ref<TransactionsSorting>;
   /** Also fetch count and totals for the whole filtered set. */
@@ -110,8 +113,8 @@ export const useTransactionsWithFilters = ({
 } = {}) => {
   const queryClient = useQueryClient();
   const defaultWithStatic = { ...DEFAULT_FILTERS, ...staticFilters };
-  const filters = ref<FiltersStruct>({ ...defaultWithStatic });
-  const appliedFilters = ref<FiltersStruct>({ ...defaultWithStatic });
+  const filters = ref<FiltersStruct>({ ...defaultWithStatic, ...initialFilters });
+  const appliedFilters = ref<FiltersStruct>({ ...defaultWithStatic, ...initialFilters });
 
   const transactionsListRef = ref<{ scrollToIndex: (index: number) => void } | null>(null);
 

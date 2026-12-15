@@ -1,11 +1,11 @@
 <template>
   <PageWrapper>
-    <div class="@container/accounts-page">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div class="@container/accounts-page nx-account-workspace">
+      <div class="nx-account-toolbar mb-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 md:mb-4 md:justify-between">
         <NavigationSectionTitle
           section="accounts"
           :label="$t('accounts.title')"
-          class="text-2xl font-semibold tracking-tight @md/accounts-page:text-3xl"
+          class="hidden md:block text-2xl font-semibold tracking-tight @md/accounts-page:text-3xl"
         />
 
         <!-- Wide: both buttons inline. Narrow: collapse into a kebab menu so the actions
@@ -133,7 +133,7 @@
           >
             <div v-if="manualItems.length || connectionRows.length" class="grid min-w-0 gap-5">
               <AccountsSection v-if="manualItems.length" :title="$t('accounts.sections.manual')" :count="manualCount">
-                <div class="border-border/60 bg-card divide-border/60 divide-y overflow-hidden rounded-xl border">
+                <div class="bg-card divide-border/60 divide-y overflow-hidden rounded-[var(--nx-bento-radius)]">
                   <template v-for="item in manualItems" :key="item.id">
                     <AccountGroupRow v-if="item.kind === 'group'" :group="item.group" />
                     <AccountListRow v-else :account="item.account" />
@@ -148,7 +148,7 @@
               >
                 <div
                   v-if="connectionRows.length"
-                  class="border-border/60 bg-card divide-border/60 divide-y overflow-hidden rounded-xl border"
+                  class="bg-card divide-border/60 divide-y overflow-hidden rounded-[var(--nx-bento-radius)]"
                 >
                   <BankConnectionRow
                     v-for="row in sortedConnectionRows"
@@ -168,7 +168,7 @@
                 :title="$t('accounts.sections.sharedWithMe')"
                 :count="sharedAccounts.length"
               >
-                <div class="border-border/60 bg-card divide-border/60 divide-y overflow-hidden rounded-xl border">
+                <div class="bg-card divide-border/60 divide-y overflow-hidden rounded-[var(--nx-bento-radius)]">
                   <AccountListRow v-for="account in sortedShared" :key="account.id" :account="account" />
                 </div>
               </AccountsSection>
@@ -211,7 +211,7 @@
                 />
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <div class="border-border/60 bg-card divide-border/60 divide-y overflow-hidden rounded-xl border">
+                <div class="bg-card divide-border/60 divide-y overflow-hidden rounded-[var(--nx-bento-radius)]">
                   <AccountListRow v-for="account in sortedArchived" :key="account.id" :account="account" />
                 </div>
               </CollapsibleContent>

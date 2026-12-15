@@ -4,7 +4,7 @@ import { useDateLocale } from '@/composable/use-date-locale';
 import { useDocumentVisibility, useElementVisibility, useIntervalFn } from '@vueuse/core';
 import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 
-const props = defineProps<{ value: Date; live: boolean }>();
+const props = defineProps<{ value: Date; live: boolean; compact?: boolean }>();
 const { format } = useDateLocale();
 const visibility = useDocumentVisibility();
 const labelElement = useTemplateRef<HTMLElement>('labelElement');
@@ -25,7 +25,7 @@ watch(
 
 const label = computed(() => {
   const date = props.live ? now.value : props.value;
-  return `${format(date, 'd MMM yyyy · HH:mm:ss')} ${getLocalTimeZoneLabel(date)}`;
+  return `${format(date, props.compact ? 'd MMM · HH:mm' : 'd MMM yyyy · HH:mm:ss')} ${getLocalTimeZoneLabel(date)}`;
 });
 </script>
 

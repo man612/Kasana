@@ -67,6 +67,7 @@ onScopeDispose(unregister);
     }"
     :data-lajur-overlay-layer="open ? 'open' : 'closed'"
     :data-lajur-nested-overlay="order > 0 ? '' : undefined"
+    :data-nx-covered="order < layers.length - 1 ? '' : undefined"
     @pointerdown.capture="blockLeavingInput"
     @pointerup.capture="blockLeavingInput"
     @click.capture="blockLeavingInput"

@@ -22,7 +22,7 @@ import { useCategoriesStore } from '@/stores/categories/categories';
 import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { ACCOUNT_TYPES, TRANSACTION_TYPES, TransactionModel } from '@bt/shared/types';
 import { addDays, isBefore, isFuture, parseISO, startOfDay } from 'date-fns';
-import { AlertCircleIcon, CalendarClockIcon, CircleCheckIcon, EyeOffIcon, PencilIcon, Trash2Icon } from '@lucide/vue';
+import { AlertCircleIcon, CalendarClockIcon, ChevronDownIcon, CircleCheckIcon, EyeOffIcon, PencilIcon, Trash2Icon } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed, defineAsyncComponent, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -36,6 +36,8 @@ const ManageTransactionDialogContent = defineAsyncComponent(
   () => import('@/components/dialogs/manage-transaction/dialog-content.vue'),
 );
 
+const props=defineProps<{journal?:boolean}>();
+const expanded=ref<boolean|null>(null);
 const emit = defineEmits<{
   'toggle-hide': [];
 }>();
@@ -45,6 +47,7 @@ const { format: formatDate } = useDateLocale();
 const { categoriesMap } = storeToRefs(useCategoriesStore());
 const isMobile = useWindowBreakpoints(CUSTOM_BREAKPOINTS.uiMobile);
 
+const showRows=computed(()=>!props.journal||isPlansError.value||(expanded.value??!isMobile.value));
 const markPaidDialogRef = ref<InstanceType<typeof SubscriptionMarkPaidDialog> | null>(null);
 
 // Use the subscriptions list rather than the upcoming-payments endpoint because
@@ -207,10 +210,16 @@ function confirmDeletePlan() {
 
 <template>
   <div v-if="!isLoading && hasContent" class="@container/upcoming shrink-0">
-    <div class="bg-card flex flex-col gap-3 rounded-xl border px-4 py-3">
+    <div class="bg-card flex flex-col gap-3 rounded-xl px-4 py-3" :class="journal?'nx-upcoming-panel':'border'">
       <!-- Header row -->
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5">
+        <button v-if="journal" type="button" class="nx-upcoming-expand" :aria-expanded="showRows" @click="expanded=!showRows">
+          <CalendarClockIcon class="size-4 shrink-0"/>
+          <span>{{ $t('records.upcomingSection.title') }}</span>
+          <span class="nx-upcoming-count">{{ relevantSubscriptions.length+pendingPlans.length }}</span>
+          <ChevronDownIcon class="nx-upcoming-chevron" :class="showRows&&'rotate-180'" :size="16" aria-hidden="true"/>
+        </button>
+        <div v-else class="flex items-center gap-1.5">
           <CalendarClockIcon class="text-muted-foreground size-4 shrink-0" />
           <span class="text-sm font-medium">{{ $t('records.upcomingSection.title') }}</span>
         </div>
@@ -226,6 +235,7 @@ function confirmDeletePlan() {
         </DesktopOnlyTooltip>
       </div>
 
+      <div v-show="showRows" class="nx-upcoming-rows">
       <!-- One row per actionable subscription (overdue first, then upcoming by dueDate ASC) -->
       <div v-for="sub in relevantSubscriptions" :key="sub.id" class="flex min-w-0 items-center gap-3">
         <BrandLogo v-bind="toEntityLogoDisplayProps(sub)" :name="sub.name" class="size-7 shrink-0" />
@@ -269,7 +279,7 @@ function confirmDeletePlan() {
       </div>
 
       <!-- Pending plans: money the user expects to move, not a bill to pay -->
-      <div v-for="plan in visiblePlans" :key="plan.id" class="flex min-w-0 items-center gap-3">
+      <div v-for="plan in visiblePlans" :key="plan.id" class="flex min-w-0 items-center gap-3" :class="journal&&'nx-upcoming-plan'">
         <CategoryCircle :category-id="plan.categoryId" />
 
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -344,6 +354,7 @@ function confirmDeletePlan() {
             : $t('records.upcomingSection.morePlans', { count: hiddenPlansCount })
         }}
       </span>
+      </div>
     </div>
 
     <!-- Mark-paid dialog instance owned here; avoids duplicating it per list row. -->
@@ -378,3 +389,14 @@ function confirmDeletePlan() {
     </ResponsiveAlertDialog>
   </div>
 </template>
+
+<style scoped>
+.nx-upcoming-panel{border:0;border-radius:18px;}
+.nx-upcoming-expand{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;font-weight:600;min-width:0;flex:1;text-align:left;}
+.nx-upcoming-count{font-size:12px;font-weight:400;color:var(--muted-foreground);}
+.nx-upcoming-chevron{margin-left:auto;transition:transform 360ms cubic-bezier(.22,1,.36,1);}
+.nx-upcoming-rows{display:grid;gap:12px;}
+.nx-upcoming-plan{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:8px;}
+@container upcoming (max-width:420px){.nx-upcoming-plan{grid-template-columns:24px minmax(0,1fr) auto;row-gap:4px;} .nx-upcoming-plan>:nth-child(2)>:nth-child(2){flex-wrap:wrap;} .nx-upcoming-plan>:last-child{grid-column:2 / -1;justify-content:flex-end;} .nx-upcoming-plan>:nth-child(3){font-size:12px;}}
+@media(prefers-reduced-motion:reduce){.nx-upcoming-chevron{transition:none;}}
+</style>

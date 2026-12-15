@@ -35,7 +35,7 @@
       v-if="isLoading || cashFlowData"
       :items="summaryRows"
       :loading="isLoading"
-      :skeleton-count="4"
+      :skeleton-count="4" bento
       class="@md/cash-flow:hidden"
     />
     <div v-if="isLoading" class="hidden grid-cols-2 gap-4 md:grid-cols-4 @md/cash-flow:grid">
@@ -79,7 +79,7 @@
     <!-- Chart -->
     <div
       v-else-if="cashFlowData && cashFlowData.periods.length > 0"
-      class="border-border bg-card rounded-lg border p-4 max-sm:px-0"
+      class="bg-card rounded-[var(--nx-bento-radius)] p-4 max-sm:px-2"
     >
       <CashFlowChart
         :data="cashFlowData.periods"

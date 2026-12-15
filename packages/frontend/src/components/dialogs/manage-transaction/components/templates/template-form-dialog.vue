@@ -37,7 +37,7 @@ import {
 } from '@bt/shared/types';
 import { required, requiredIf } from '@vuelidate/validators';
 import { storeToRefs } from 'pinia';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { TemplateFormMode } from '../../composables/use-transaction-templating';
@@ -168,9 +168,7 @@ const seedName = () => {
   return buildUniqueName({ base: (payeeName ?? props.initial?.note ?? '').trim() });
 };
 
-watch(
-  () => props.open,
-  (open) => {
+const initializeOnOpen = (open:boolean) => {
     initialFormSnapshot.value = '';
     isDiscardConfirmationOpen.value = false;
     if (!open) return;
@@ -194,8 +192,9 @@ watch(
         nameFieldRef.value?.select();
       });
     }
-  },
-);
+};
+watch(()=>props.open, initializeOnOpen);
+onMounted(()=>{if(props.open)initializeOnOpen(true)});
 
 watch(
   () => form.value.name,

@@ -13,7 +13,7 @@ defineProps<{ close?: () => void }>();
       type="button"
       variant="ghost"
       size="icon"
-      class="text-muted-foreground size-11"
+      class="nx-modal-close"
       :aria-label="$t('common.ui.close')"
       @click="close"
     >

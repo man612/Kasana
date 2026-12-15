@@ -15,7 +15,7 @@ import UserMenu from './user-menu.vue';
 import { useSidebarNavCollapse } from './use-nav-collapse';
 import { useSidebarCollapsed } from './use-sidebar-collapsed';
 
-const props = defineProps<{ mobileView?: boolean }>();
+const props = defineProps<{ mobileView?: boolean; contextOnly?: boolean }>();
 const route = useRoute();
 const { resetToActive } = useSidebarNavCollapse();
 resetToActive({ section: route.meta.navSection });
@@ -30,7 +30,7 @@ const { isCollapsed } = useSidebarCollapsed();
 </script>
 
 <template>
-  <component :is="mobileView ? 'div' : Card" class="flex h-full w-75 min-w-0 flex-col rounded-none max-md:w-auto">
+  <component :is="mobileView ? 'div' : Card" class="lajur-editorial-sidebar flex h-full w-75 min-w-0 flex-col max-md:w-auto">
     <CardHeader class="h-16 shrink-0 px-4 py-3" :class="mobileView ? 'pr-16' : ''">
       <div class="flex h-full items-center">
         <div
@@ -42,6 +42,7 @@ const { isCollapsed } = useSidebarCollapsed();
       </div>
     </CardHeader>
     <CardContent class="flex min-h-0 grow flex-col gap-3 px-3 pt-0 pb-3 sm:p-3 sm:pt-0">
+      <slot v-if="mobileView" name="mobile-tools"/>
       <ScrollArea v-if="mobileView" :scroll-area-id="SCROLL_AREA_IDS.sidebarAccounts" class="min-h-0 flex-1">
         <nav>
           <NavigationLinks />
@@ -51,7 +52,7 @@ const { isCollapsed } = useSidebarCollapsed();
       </ScrollArea>
       <template v-else>
         <nav class="shrink-0">
-          <NavigationLinks />
+          <NavigationLinks :context-only="contextOnly" />
         </nav>
         <div class="bg-border/50 mx-1 h-px" />
         <AccountsView />

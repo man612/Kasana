@@ -457,7 +457,7 @@ const { isLineDialogOpen, lineToEdit, lineGroupId, lineCategoryIds, openLineDial
         ref="frameRef"
         :class="
           cn(
-            'border-border bg-card grid min-w-0 overflow-clip rounded-lg border max-md:-mx-4 max-md:rounded-none max-md:border-x-0',
+            'bg-card grid min-w-0 overflow-clip rounded-[var(--nx-bento-radius)] md:border md:border-border max-md:bg-transparent',
             isPanelAttached && 'grid-cols-[minmax(0,1fr)_var(--panel-width)]',
             isPanelTab && 'grid-cols-[minmax(0,1fr)_2.75rem]',
             isPanelFloating && 'min-h-[calc(var(--strip-h)+var(--floating-panel-h)+1.25rem+2px)]',
