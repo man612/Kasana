@@ -80,7 +80,7 @@ internal data class Session(
         panel in setOf(Panel.AccountEdit, Panel.AccountAdjust) -> copy(panel = Panel.AccountDetail, saveFailed = false)
         metadata != null && panel in setOf(Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias) ->
             copy(panel = metadata.origin, metadata = null, metadataIssue = null)
-        panel == Panel.Editor && draft != original -> copy(panel = Panel.Discard)
+        panel == Panel.Editor && draft?.contentOnly() != original?.contentOnly() -> copy(panel = Panel.Discard)
         panel == Panel.Editor -> cancelDraft()
         draft != null -> copy(panel = Panel.Editor)
         panel == Panel.Delete -> copy(panel = Panel.Receipt)
@@ -161,7 +161,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                     val base = current.copy(ledger = next, undoLedger = undo, metadata = null, metadataIssue = null, saving = false)
                     when (change) {
                         is MetadataChange.SavePayee -> if (context.origin == Panel.Payee)
-                            base.copy(panel = Panel.Editor, draft = base.draft?.copy(payeeId = change.id))
+                            base.copy(panel = Panel.Editor, draft = base.draft?.choosePayee(next.catalog.payee(change.id),next))
                         else base.copy(panel = Panel.PayeeDetail, selectedEntityId = change.id)
                         is MetadataChange.SaveTag -> if (context.origin == Panel.Tags)
                             base.copy(panel = Panel.Tags, draft = base.draft?.let { it.copy(tagIds = it.tagIds + change.id) })
@@ -286,7 +286,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                 val base=current.copy(ledger=next,undoLedger=undo,saving=false,categoryIssue=null,categoryOrigin=null,categoryParentId=null)
                 when(change) {
                     is CategoryChange.Save -> if(inline) base.copy(panel=Panel.Editor,
-                        draft=base.draft?.chooseCategory(next.categories.single{it.id==change.id}))
+                        draft=base.draft?.chooseCategory(next.categories.single{it.id==change.id})?.copy(categoryUserTouched=true))
                     else base.copy(panel=Panel.CategoryDetail,selectedEntityId=change.id)
                     is CategoryChange.Delete -> base.copy(panel=Panel.Categories,selectedEntityId=null,
                         filters=if(base.filters.categoryId==change.id)base.filters.copy(categoryId=change.replacementId)else base.filters)

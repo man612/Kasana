@@ -35,7 +35,8 @@ internal data class Draft(
     val date: LocalDate? = null, val isPlanned: Boolean = false, val payeeId: String? = null,
     val tagIds: Set<String> = emptySet(), val reference: String? = null, val editingId: String? = null,
     val url: String? = null, val splits: List<SplitDraft> = emptyList(), val time: LocalTime? = null,
-    val autoCategoryTags: Set<String> = emptySet()
+    val autoCategoryTags: Set<String> = emptySet(), val autoPayeeTags:Set<String> = emptySet(),
+    val heldCategoryTags:Set<String> = emptySet(), val categoryUserTouched:Boolean=false
 ) {
     val amount get() = parseLabAmount(digits)
     val valid get() = amount != null && (kind != Kind.Transfer || (to != null && to != from))

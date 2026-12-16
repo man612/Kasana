@@ -66,7 +66,7 @@ const details = {
   defaultCategoryId: data.user.defaultCategoryId,
   categoryMetadata: select(data.categories, ['id', 'parentId', 'type', 'defaultTagIds', 'applyDefaultTagsOnAiCategorization']),
   accounts: select(data.accounts, ['id', 'accountCategory', 'creditLimit']),
-  payees: select(data.payees, ['id', 'name', 'logoColor', 'logoInitials', 'defaultCategoryId']),
+  payees: select(data.payees, ['id', 'name', 'logoColor', 'logoInitials', 'defaultCategoryId', 'defaultTagIds']),
   tags: select(data.tags, ['id', 'name', 'color']),
   records: [...data.transactions, ...data.planned].map(row => ({
     id: row.id, payeeId: row.payeeId, tagIds: row.tags.map(tag => tag.id),
@@ -102,7 +102,7 @@ for (const row of details.goals) {
   for (const share of row.shares) assert.ok(Number.isSafeInteger(share.percent));
 }
 const extended = JSON.stringify({...ledger, details});
-assert.equal(sha(extended), '025520d2d1edbd8880381fe5453ce20b2d8bfc431363ae3fada9c81ace3361f6');
+assert.equal(sha(extended), '96521bdfda9d42f460d89f99b411950a30ce4859f2d7556c19895737f31835a1');
 console.log('Lajur. Lab expanded SHA-256:', sha(extended));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'ledger.json'), extended);

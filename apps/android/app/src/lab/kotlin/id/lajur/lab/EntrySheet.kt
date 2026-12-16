@@ -81,12 +81,7 @@ internal fun Editor(
         }
     } }
     RevealItem(1) { KindSelector(draft.kind, saving, reduced, draft.isPlanned || draft.splits.isNotEmpty()) { next ->
-        edit {
-            val revised = if (next != Kind.Transfer && category.protected) chooseCategory(ledger.defaultCategory) else this
-            revised.copy(kind = next, payeeId = payeeId.takeUnless { next == Kind.Transfer },
-                tagIds = if (next == Kind.Transfer) revised.tagIds - revised.autoCategoryTags
-                else if (kind == Kind.Transfer) revised.tagIds + revised.autoCategoryTags else revised.tagIds)
-        }
+        edit { changeKind(next,ledger) }
     } }
     val transfer = draft.kind == Kind.Transfer
     val large = LocalDensity.current.fontScale > 1.15f
@@ -259,7 +254,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                 Option(it.name, draft.copy(to = it), account = it)
             }
             Panel.Category -> ledger.orderedCategories().filterNot { it.protected }.map {
-                Option(ledger.categoryPath(it.id), draft.chooseCategory(it), category = it)
+                Option(ledger.categoryPath(it.id), draft.chooseCategory(it).copy(categoryUserTouched=true), category = it)
             }
             else -> payments.map { Option(s.payment(it), draft.copy(payment = it)) }
         }
@@ -284,7 +279,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
             modifier = Modifier.padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite })
         matches.forEachIndexed { index, option ->
             if (index > 0) SheetRule()
-            val chosen = draft == option.draft
+            val chosen = if(panel==Panel.Category)draft.category.id==option.category?.id else draft==option.draft
             Row(Modifier.fillMaxWidth().then(if (reveal != null) Modifier.revealAt(reveal, index + 1, 9f) else Modifier)
                 .heightIn(min = 55.dp)
                 .motionSelect(chosen) {

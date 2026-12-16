@@ -71,7 +71,10 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
             var description by remember(context) { mutableStateOf(tag?.description.orEmpty()) }
             var icon by remember(context) { mutableStateOf(tag?.icon) }
             var selecting by remember(context) { mutableStateOf(false) }
+            var defaultTags by remember(context){mutableStateOf(payee?.defaultTags.orEmpty())}
+            var tagSelecting by remember(context){mutableStateOf(false)}
             val protected = tag?.let { coreTag(it.name) } == true
+            FormWithPinnedAction(body={
             RevealItem(0) {
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -106,10 +109,22 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                     if(selecting) {
                         SheetRule()
                         CatalogRow(s("Tidak ada", "None"), open={category=null;selecting=false})
-                        ledger.categories.filterNot { it.icon.startsWith("arrow-swap") }.forEach { c ->
+                        ledger.orderedCategories().filterNot { it.protected }.forEach { c ->
                             SheetRule()
-                            CatalogRow(c.name,tint=pigment(c.color),modifier=Modifier.testTag("metadata-category-"+c.id),
+                            CatalogRow(ledger.categoryPath(c.id),tint=pigment(c.color),modifier=Modifier.testTag("metadata-category-"+c.id),
                                 open={category=c.id;selecting=false})
+                        }
+                    }
+                    SheetRule()
+                    CatalogRow(s("Tag bawaan","Default tags"),if(defaultTags.isEmpty())s("Tidak ada","None")else ledger.catalog.tags(defaultTags).joinToString(", "){it.name},
+                        modifier=Modifier.testTag("metadata-payee-tags"),open={tagSelecting=!tagSelecting})
+                    androidx.compose.animation.AnimatedVisibility(tagSelecting){
+                        Column{
+                            ledger.catalog.tags.forEach{tag->SheetRule()
+                                CatalogRow(tag.name,if(defaultTags.contains(tag.id))"✓"else null,
+                                    modifier=Modifier.testTag("metadata-payee-tag-"+tag.id),
+                                    open={if(enabled)defaultTags=if(tag.id in defaultTags)defaultTags-tag.id else defaultTags+tag.id})
+                            }
                         }
                     }
                 }
@@ -131,14 +146,14 @@ internal fun MetadataPanel(session: Session, ledger: Ledger, model: LabModel) {
                 }
             }
             MetaError(session)
-            RevealItem(2) {
+            },footer={
                 Action(if(session.saving)s("Menyimpan…","Saving…") else s("Simpan","Save"),
                     Modifier.fillMaxWidth().testTag("metadata-save"),true,enabled && name.trim().isNotEmpty()) {
-                    val change=if(isPayee) MetadataChange.SavePayee(id,name,color,initials,category,context.id==null)
+                    val change=if(isPayee) MetadataChange.SavePayee(id,name,color,initials,category,context.id==null,defaultTags)
                     else MetadataChange.SaveTag(id,name,color,description,icon,context.id==null)
                     model.applyMetadata(change)
                 }
-            }
+            })
         }
         Panel.MetadataDelete -> {
             val id=context.id ?: return

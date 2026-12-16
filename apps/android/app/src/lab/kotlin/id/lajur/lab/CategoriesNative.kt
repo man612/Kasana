@@ -51,12 +51,36 @@ internal fun Ledger.categoryRequiresReplacement(id:String):Boolean =
     id==defaultCategoryId || categoryReferenceCount(id)>0 || catalog.budget?.lines.orEmpty().any{id in it.categoryIds} ||
         catalog.trackers.any{id in it.categoryIds}
 
-internal fun Draft.chooseCategory(next:Category):Draft {
-    // Match scoped web auto-tag semantics: the previous source only retracts
-    // tags it actually added; pre-existing/manual tags remain manual.
-    val manual=tagIds-autoCategoryTags
-    return copy(category=next,tagIds=manual+next.defaultTagIds,autoCategoryTags=next.defaultTagIds-manual)
+// Per-source ownership mirrors the web category/payee auto-tag contract.
+private fun swapTags(current:Set<String>,previous:Set<String>,other:Set<String>,next:Set<String>):Pair<Set<String>,Set<String>> {
+    val selected=(current-(previous-other))+next
+    val owned=next.filter{it !in current||it in previous||it in other}.toSet()
+    return selected to owned
 }
+internal fun Draft.chooseCategory(next:Category):Draft {
+    if(kind==Kind.Transfer)return copy(category=next,heldCategoryTags=next.defaultTagIds)
+    val (selected,owned)=swapTags(tagIds,autoCategoryTags,autoPayeeTags,next.defaultTagIds)
+    return copy(category=next,tagIds=selected,autoCategoryTags=owned)
+}
+internal fun Draft.choosePayee(payee:Payee?,ledger:Ledger):Draft {
+    val (selected,owned)=swapTags(tagIds,autoPayeeTags,autoCategoryTags,payee?.defaultTags.orEmpty())
+    val revised=copy(payeeId=payee?.id,tagIds=selected,autoPayeeTags=owned)
+    if(payee==null||categoryUserTouched||kind==Kind.Transfer)return revised
+    val preferred=payee.categoryId ?: ledger.entries.filter{it.payeeId==payee.id&&it.isCashFlow}
+        .groupingBy{it.category.id}.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String,Int>>{it.value}.thenBy{it.key}).firstOrNull()?.key
+    return ledger.categories.firstOrNull{it.id==preferred&&!it.protected}?.let{revised.chooseCategory(it)}?:revised
+}
+internal fun Draft.changeKind(next:Kind,ledger:Ledger):Draft {
+    if(next==kind)return this
+    if(next==Kind.Transfer) {
+        val revised=choosePayee(null,ledger)
+        val held=revised.autoCategoryTags.intersect(revised.tagIds)
+        return revised.copy(kind=next,heldCategoryTags=held,tagIds=revised.tagIds-held,autoCategoryTags=emptySet())
+    }
+    val resumed=copy(kind=next,tagIds=tagIds+heldCategoryTags,autoCategoryTags=heldCategoryTags,heldCategoryTags=emptySet())
+    return if(category.protected)resumed.chooseCategory(ledger.defaultCategory)else resumed
+}
+internal fun Draft.contentOnly()=copy(autoCategoryTags=emptySet(),autoPayeeTags=emptySet(),heldCategoryTags=emptySet(),categoryUserTouched=false)
 
 internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
     var nextCategories=categories

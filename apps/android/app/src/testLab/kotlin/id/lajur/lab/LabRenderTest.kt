@@ -345,7 +345,7 @@ class LabRenderTest {
         ui.onNodeWithTag("picker-add-payee").performScrollTo().performClick()
         ui.onNodeWithTag("metadata-name").performTextInput("Kopi Uji Lokal")
         capture("payee-create-id-390")
-        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.onNodeWithTag("metadata-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.panel == Panel.Editor }
         val session = ui.activity.model.state.value
         val payee = requireNotNull(session.ledger).catalog.payee(session.draft?.payeeId)
@@ -357,7 +357,7 @@ class LabRenderTest {
         ui.onNodeWithTag("picker-add-tag").performScrollTo().performClick()
         ui.onNodeWithTag("metadata-name").performTextInput("Tag Uji Lokal")
         capture("tag-create-id-390")
-        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.onNodeWithTag("metadata-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.panel == Panel.Tags }
         val after=ui.activity.model.state.value
         val tag=after.ledger!!.catalog.tags.single{it.name=="Tag Uji Lokal"}
@@ -374,11 +374,11 @@ class LabRenderTest {
         val ledger = requireNotNull(ui.activity.model.state.value.ledger)
         ui.onNodeWithTag("add-payee-directory").performClick()
         ui.onNodeWithTag("metadata-name").performTextInput("Penerima Uji")
-        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.onNodeWithTag("metadata-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDetail }
         ui.onNodeWithTag("edit-payee").performScrollTo().performClick()
         ui.onNodeWithTag("metadata-name").performTextReplacement("Penerima Uji Baru")
-        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.onNodeWithTag("metadata-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDetail }
         val after=ui.activity.model.state.value
         val created=after.ledger!!.catalog.payee(after.selectedEntityId)!!

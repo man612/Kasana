@@ -181,3 +181,19 @@ mutations clear the previous ledger undo snapshot to avoid resurrecting
 removed links. The live fixture has no category limit lines or AI links.
 Per-line limits, AI, full statistics, shared permissions, production persistence
 and physical verification remain open. No APK.
+
+### Editor source-tag and typography refinement
+
+Web dialog-content, use-auto-tag-apply and auto-tag-override distinguish manual
+tags from category and payee auto-tag sources. Offline drafts now track both
+sources, keep shared or manual selections, retract only auto-owned tags, stop
+payee category fill after the user opens/selects the category picker, and
+suspend/resume category auto tags during transfer switching. A payee's explicit
+default wins; local most-used category is a scoped fallback. Existing saved
+transaction tags start as manual. Payee default-tag management is available in
+the same pinned editor; past records are unchanged. Context-only flags do not
+trigger a false unsaved-content alert. Financial input hierarchy uses 32sp for
+the centered primary entry amount, 25/24sp for principal goal/tracker amounts
+and 21sp for ordinary money fields, without changing touch targets or IDR
+grouping. Real backend payee ranking and location inference remain outside this
+slice. Physical motion, optics and refresh-rate acceptance remain open.

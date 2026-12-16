@@ -56,7 +56,7 @@ internal fun parseCatalog(root: JSONObject): Catalog {
     }.toMap()
     val payees = details.getJSONArray("payees").mapRows {
         Payee(it.getString("id"), it.getString("name"), it.getString("logoColor"),
-            it.getString("logoInitials"), it.optionalString("defaultCategoryId"))
+            it.getString("logoInitials"), it.optionalString("defaultCategoryId"),defaultTags=it.getJSONArray("defaultTagIds").strings())
     }
     val tags = details.getJSONArray("tags").mapRows {
         TxTag(it.getString("id"), it.getString("name"), it.getString("color"))

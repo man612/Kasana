@@ -372,7 +372,7 @@
       "component": "@/ui-next/transactions/JournalPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace: Journal; add/edit/delete/duplicate/split/payee/tag; parity incomplete."
+      "implementation": "Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Server endpoints, bulk, refunds, attachments, payment legs, location, templates and physical acceptance remain open."
     },
     {
       "line": 255,
@@ -522,7 +522,7 @@
       "component": "@/pages/settings/subpages/payees/pages/manage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink and alias management; bulk, modes and remote sync remain."
+      "implementation": "PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink, default tag rules and alias management; bulk, mode, location and remote sync remain open."
     },
     {
       "line": 375,
@@ -542,7 +542,7 @@
       "component": "@/pages/settings/subpages/payees/detail.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "PayeeDetail with local edit, default category, aliases, merge, delete, transaction filter. Mode/default-tag/location and server integration remain."
+      "implementation": "PayeeDetail with local edit, default category and tags, aliases, merge, delete, transaction filter. Categorization mode, location and server integration remain open."
     },
     {
       "line": 388,

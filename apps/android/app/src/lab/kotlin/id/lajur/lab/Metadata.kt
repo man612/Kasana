@@ -7,7 +7,7 @@ internal enum class MetadataKind { Payee, Tag }
 internal data class MetadataContext(val kind: MetadataKind, val origin: Panel, val id: String? = null, val seed: String = "")
 
 internal sealed interface MetadataChange {
-    data class SavePayee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?, val create: Boolean) : MetadataChange
+    data class SavePayee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?, val create: Boolean, val defaultTags:Set<String>?=null) : MetadataChange
     data class SaveTag(val id: String, val name: String, val color: String, val description: String, val icon: String?, val create: Boolean) : MetadataChange
     data class DeletePayee(val id: String) : MetadataChange
     data class DeleteTag(val id: String) : MetadataChange
@@ -52,6 +52,7 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
             val name = change.name.trim()
             checkMetadata(name.length in 1..200 && validColor(change.color) && change.initials.length <= 8)
             checkMetadata(change.categoryId == null || categories.any { it.id == change.categoryId && !it.protected })
+            checkMetadata(change.defaultTags==null||change.defaultTags.all { id->old.tags.any{it.id==id} })
             uniquePayee(name, change.id)
             val previous = old.payee(change.id)
             checkMetadata(if (change.create) previous == null else previous != null, MetadataIssue.Missing)
@@ -59,7 +60,7 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
             if (previous != null && normalizePayeeName(previous.name) != normalizePayeeName(name)) aliases += previous.name
             val current = Payee(change.id, name, change.color.lowercase(), change.initials.ifBlank { name.take(2).uppercase() },
                 change.categoryId, aliases.filter { normalizePayeeName(it) != normalizePayeeName(name) }.toSet(),
-                previous?.defaultTags.orEmpty())
+                change.defaultTags ?: previous?.defaultTags.orEmpty())
             next = old.copy(payees = if (previous == null) old.payees + current else old.payees.map { if (it.id == current.id) current else it })
         }
         is MetadataChange.SaveTag -> {

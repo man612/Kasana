@@ -177,7 +177,7 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
             Label(s("Nama tujuan","Goal name"),12,true,s.muted)
             Field(name,s("Nama","Name"),"goal-name"){name=it.take(100)}
             Label(s("Nominal target","Target amount"),12,true,s.muted)
-            Field(target,s("Rp 0","Rp 0"),"goal-target",numeric=true){target=it}
+            Field(target,s("Rp 0","Rp 0"),"goal-target",numeric=true,amountSize=25){target=it}
             Palette(color,!session.saving){color=it}
         }}
         RevealItem(1){PlanningDate(date,ledger.asOf.plusDays(1),"goal-date"){date=it}}

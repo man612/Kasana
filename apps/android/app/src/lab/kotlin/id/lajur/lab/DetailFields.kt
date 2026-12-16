@@ -124,7 +124,7 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
     fun choose(id: String?) = model.update {
         val active = this.draft
         if (panel != Panel.Payee || active?.key != draft.key) this
-        else copy(panel = Panel.Editor, draft = active.copy(payeeId = id))
+        else copy(panel = Panel.Editor, draft = active.choosePayee(ledger.catalog.payee(id),ledger))
     }
     RevealItem(0) { Field(query, s("Cari penerima", "Find payee"), "payee-search") { query = it.take(100) } }
     RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -168,7 +168,7 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                         model.update {
                             val active = this.draft
                             if (panel != Panel.Tags || active?.key != draft.key) this
-                            else copy(draft = active.copy(tagIds = if (tag.id in active.tagIds) active.tagIds - tag.id else active.tagIds + tag.id, autoCategoryTags = active.autoCategoryTags - tag.id))
+                            else copy(draft = active.copy(tagIds = if (tag.id in active.tagIds) active.tagIds - tag.id else active.tagIds + tag.id, autoCategoryTags = active.autoCategoryTags - tag.id, autoPayeeTags=active.autoPayeeTags-tag.id))
                         }
                     }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

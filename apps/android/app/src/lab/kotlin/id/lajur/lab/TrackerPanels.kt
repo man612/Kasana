@@ -96,7 +96,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 }}
                 RevealItem(2){Card{
                     Label(s.kind(kind),13,true)
-                    Field(limit,s("Opsional","Optional"),"tracker-limit",numeric=true){limit=it}
+                    Field(limit,s("Opsional","Optional"),"tracker-limit",numeric=true,amountSize=24){limit=it}
                 }}
                 RevealItem(3){PlanningDate(start,null,"tracker-start",s("Mulai","Start"),ledger.asOf){start=it}}
                 RevealItem(4){PlanningDate(end,start,"tracker-end",s("Selesai","End"),ledger.asOf){end=it}}
