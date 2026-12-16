@@ -11,19 +11,23 @@ import java.util.UUID
 
 private const val CSV_MAX_BYTES=2*1024*1024
 private const val CSV_MAX_ROWS=2000
-internal data class CsvTable(val headers:List<String>,val rows:List<List<String>>,val delimiter:Char)
+internal enum class ImportFormat(val title:String){Csv("CSV"),Ofx("OFX")}
+internal data class CsvTable(val headers:List<String>,val rows:List<List<String>>,val delimiter:Char,
+    val format:ImportFormat=ImportFormat.Csv,val sourceRefs:List<String> = emptyList()){
+    init{require(if(format==ImportFormat.Ofx)sourceRefs.size==rows.size else sourceRefs.isEmpty())}
+}
 internal enum class CsvDateOrder{DayFirst,MonthFirst}
 internal data class CsvMap(val date:String,val amount:String,val note:String?,val accountId:String,val categoryId:String,
     val dateOrder:CsvDateOrder?=null,val recalculate:Boolean=false,val allowAutoCategory:Boolean=false){
     fun valid(t:CsvTable,l:Ledger)=date in t.headers&&amount in t.headers&&date!=amount&&(note==null||note in t.headers)&&
         l.manualAccounts().any{it.id==accountId}&&l.categories.any{it.id==categoryId&&!it.protected}&&
-        (dateOrder!=null||!requiresDateOrder(t))
+        (dateOrder!=null||!requiresDateOrder(t))&&(t.format!=ImportFormat.Ofx||(date=="date"&&amount=="amount"&&note=="note"))
     fun requiresDateOrder(t:CsvTable):Boolean{
         val index=t.headers.indexOf(date)
         return index>=0&&t.rows.any{row->row.getOrNull(index)?.trim()?.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}"))==true}
     }
 }
-internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening}
+internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening,DuplicateRef}
 internal data class CsvRow(val index:Int,val date:LocalDate?,val amount:Long?,val note:String,val issue:CsvRowIssue?,val duplicate:Boolean=false)
 internal data class CsvPreview(val rows:List<CsvRow>){
     val valid get()=rows.filter{it.issue==null}
@@ -31,11 +35,11 @@ internal data class CsvPreview(val rows:List<CsvRow>){
     val invalid get()=rows.count{it.issue!=null}
 }
 internal data class CsvBatch(val id:String,val accountId:String,val imported:Int,val skipped:Int,val invalid:Int,
-    val before:Long,val after:Long,val rowIds:Set<String>,val date:LocalDate,val openingOffset:Long)
+    val before:Long,val after:Long,val rowIds:Set<String>,val date:LocalDate,val openingOffset:Long,val format:ImportFormat=ImportFormat.Csv)
 internal enum class CsvStage{Upload,Map,Review,Done}
 internal enum class CsvIssue{File,Format,Mapping,Commit}
 internal data class CsvWizard(val stage:CsvStage=CsvStage.Upload,val table:CsvTable?=null,val mapping:CsvMap?=null,
-    val preview:CsvPreview?=null,val selected:Set<Int> = emptySet(),val result:CsvBatch?=null,val issue:CsvIssue?=null)
+    val preview:CsvPreview?=null,val selected:Set<Int> = emptySet(),val result:CsvBatch?=null,val issue:CsvIssue?=null,val format:ImportFormat=ImportFormat.Csv)
 
 internal fun readCsv(input:InputStream):String{
     val b=ByteArrayOutputStream()
@@ -110,13 +114,16 @@ private fun parseCsvDate(value:String,order:CsvDateOrder):LocalDate?{
     val year=parts[2].toIntOrNull()?:return null
     return runCatching{if(order==CsvDateOrder.DayFirst)LocalDate.of(year,b,a)else LocalDate.of(year,a,b)}.getOrNull()
 }
-internal data class CsvOrigin(val accountId:String,val day:LocalDate,val amount:Long,val originalNote:String)
+internal data class CsvOrigin(val accountId:String,val day:LocalDate,val amount:Long,val originalNote:String,val sourceRef:String?=null)
 private data class CsvKey(val day:LocalDate,val amount:Long,val note:String)
 internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
     require(map.valid(table,this))
     val account=manualAccounts().single{it.id==map.accountId}
     val existing=entries.filter{it.account.id==account.id&&it.isCashFlow}.map{CsvKey(it.date,it.signed,it.note.trim().lowercase())}.toMutableSet()
     entries.asSequence().mapNotNull{it.csvOrigin}.filter{it.accountId==account.id}.forEach{existing.add(CsvKey(it.day,it.amount,it.originalNote.trim().lowercase()))}
+    // OFX has stable, hashed source identity. Block exact replays (including trash) rather
+    // than allowing selection override; CSV fuzzy equivalents remain reviewable.
+    val refs=(entries+planned+deleted.flatMap{it.entries}).mapNotNull{it.csvOrigin?.sourceRef}.toMutableSet()
     val dateIndex=table.headers.indexOf(map.date);val amountIndex=table.headers.indexOf(map.amount)
     val noteIndex=map.note?.let{table.headers.indexOf(it)}
     val earliest=months.last().month.atDay(1)
@@ -131,6 +138,7 @@ internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
             account.openingDate!=null&&day<account.openingDate->CsvRowIssue.BeforeOpening
             amount==null->CsvRowIssue.Amount
             note.length>1000->CsvRowIssue.Note
+            table.format==ImportFormat.Ofx&&!refs.add(table.sourceRefs[i])->CsvRowIssue.DuplicateRef
             else->null
         }
         val duplicate=if(issue==null)!existing.add(CsvKey(requireNotNull(day),requireNotNull(amount),note.lowercase()))else false
@@ -159,12 +167,12 @@ internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchI
         val day=requireNotNull(r.date)
         val id="csv-"+batchId+"-"+r.index
         require(id !in existingIds)
-        Entry(id,day,revised,category,r.note,requireNotNull(r.amount),payment,null,time=if(day==asOf)minOf(LocalTime.NOON,asOfTime)else LocalTime.NOON,importedForAutomation=true,automationCategoryProtected=!map.allowAutoCategory,csvOrigin=CsvOrigin(a.id,day,requireNotNull(r.amount),r.note))
+        Entry(id,day,revised,category,r.note,requireNotNull(r.amount),payment,null,time=if(day==asOf)minOf(LocalTime.NOON,asOfTime)else LocalTime.NOON,importedForAutomation=true,automationCategoryProtected=!map.allowAutoCategory,csvOrigin=CsvOrigin(a.id,day,requireNotNull(r.amount),r.note,table.sourceRefs.getOrNull(r.index-1)))
     }
     val next=copy(accounts=accounts.map{if(it.id==a.id)revised else it},
         entries=(entries.map(::remap)+added).sortedByDescending{it.date},planned=planned.map(::remap),
         deleted=deleted.map{it.copy(entries=it.entries.map(::remap))}).reconcileTrackers()
-    val batch=CsvBatch(batchId,a.id,added.size,preview.valid.size-added.size,preview.invalid,old,next.balances.getValue(revised),added.map{it.id}.toSet(),asOf,-backfillDelta)
+    val batch=CsvBatch(batchId,a.id,added.size,preview.valid.size-added.size,preview.invalid,old,next.balances.getValue(revised),added.map{it.id}.toSet(),asOf,-backfillDelta,table.format)
     return next.copy(catalog=next.catalog.copy(csvBatches=next.catalog.csvBatches+batch)).applyLiveRules(batch.rowIds) to batch
 }
 

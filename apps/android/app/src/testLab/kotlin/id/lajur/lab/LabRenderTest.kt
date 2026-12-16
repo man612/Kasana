@@ -45,6 +45,24 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun ofxImportUsesFixedMappingReviewAndHistory(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val t=parseOfx("<OFX><STMTRS><CURDEF>IDR<ACCTID>synthetic<BANKTRANLIST><STMTTRN><DTPOSTED>20261201<TRNAMT>-8943<FITID>ui-ofx<NAME>OFX Uji</STMTTRN></BANKTRANLIST></STMTRS></OFX>")
+        val map=defaultCsvMap(t,original,GeneralPrefs(original.manualAccounts().first().id))
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.DataImport)}}
+        ui.onNodeWithTag("import-ofx").performClick()
+        capture("ofx-upload-id-390",dialog=true)
+        ui.runOnIdle{ui.activity.model.update{copy(csv=CsvWizard(CsvStage.Map,t,map,format=ImportFormat.Ofx))}}
+        capture("ofx-map-id-390",dialog=true)
+        ui.onNodeWithTag("csv-review").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Review}
+        capture("ofx-review-id-390",dialog=true)
+        ui.onNodeWithTag("csv-commit").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Done}
+        assertEquals(ImportFormat.Ofx,ui.activity.model.state.value.csv.result!!.format)
+    }
+
     @Test fun optimizationReconciliationRequiresSurvivorAndRestoresBalance(){
         start()
         val original=ui.activity.model.state.value.ledger!!

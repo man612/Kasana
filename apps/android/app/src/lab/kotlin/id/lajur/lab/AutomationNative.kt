@@ -95,7 +95,7 @@ internal fun Ledger.pauseInvalidRules():Ledger {
 }
 internal fun Ledger.automationEligible(e:Entry):Boolean =
     e.importedForAutomation&&e.isCashFlow&&!e.isPlanned&&e.splits.isEmpty()&&!e.category.protected&&
-    paymentLoan(e)==null&&bills.none{b->b.periods.any{it.transactionId==e.id}}
+    paymentLoan(e)==null&&catalog.loans.none{e.id in it.linkedCategories}&&bills.none{b->b.periods.any{it.transactionId==e.id}}
 private fun AutoCondition.matchesText(value:String):Boolean {
     val hay=value.lowercase(Locale.ROOT)
     val words=keywords.map{it.lowercase(Locale.ROOT)}

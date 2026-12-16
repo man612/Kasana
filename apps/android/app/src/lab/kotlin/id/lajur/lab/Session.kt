@@ -95,7 +95,7 @@ internal data class Session(
         panel==Panel.CsvHistory -> copy(panel=Panel.DataImport,selectedCsvBatchId=null,csvHistoryError=false)
         panel==Panel.CsvImport -> when(csv.stage){
             CsvStage.Upload,CsvStage.Done->copy(panel=Panel.DataImport,csv=CsvWizard(),csvPickPending=false)
-            CsvStage.Map->copy(csv=CsvWizard(),csvPickPending=false)
+            CsvStage.Map->copy(csv=CsvWizard(format=csv.format),csvPickPending=false)
             CsvStage.Review->copy(csv=csv.copy(stage=CsvStage.Map,issue=null))
         }
         panel==Panel.DataImport -> copy(panel=Panel.DataManagement,csv=CsvWizard(),csvPickPending=false)
@@ -404,12 +404,12 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch{
             val result=withContext(Dispatchers.IO){runCatching{
                 val input=getApplication<Application>().contentResolver.openInputStream(uri)?:error("Missing input")
-                input.use{parseCsv(readCsv(it))}
+                input.use{val content=readCsv(it);if(current.csv.format==ImportFormat.Ofx)parseOfx(content)else parseCsv(content)}
             }}
             if(generation!=ticket||mutable.value.panel!=Panel.CsvImport)return@launch
             mutable.value=result.fold(onSuccess={table->current.copy(saving=false,csvPickPending=false,
-                csv=CsvWizard(CsvStage.Map,table,defaultCsvMap(table,ledger,current.general)))},
-                onFailure={current.copy(saving=false,csvPickPending=false,csv=CsvWizard(issue=CsvIssue.Format))})
+                csv=CsvWizard(CsvStage.Map,table,defaultCsvMap(table,ledger,current.general),format=table.format))},
+                onFailure={current.copy(saving=false,csvPickPending=false,csv=CsvWizard(issue=CsvIssue.Format,format=current.csv.format))})
         }
     }
     fun reviewCsv(){

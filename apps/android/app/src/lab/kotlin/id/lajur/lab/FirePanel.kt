@@ -127,8 +127,15 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Action(s("Gunakan saldo akun lokal","Use local account balances"),Modifier.fillMaxWidth().testTag("fire-use-balance")){edit{copy(assets=initial.assets,debts=initial.debts)}}
                 Label(s("Pengeluaran per tahun (IDR)","Annual spending (IDR)"),13,true)
                 Field(draft.annual,s("Pengeluaran","Spending"),"fire-annual",true,18){edit{copy(annual=it.take(12))}}
-                Label(s("Setoran per bulan (IDR)","Monthly contribution (IDR)"),13,true)
-                Field(draft.contribution,s("Setoran","Contribution"),"fire-contribution"){value->edit{copy(contribution=value.filter{it.isDigit()||it=='-'}.take(13))}}
+                Label(s("Arus dana bulanan (IDR)","Monthly contributions (IDR)"),13,true)
+                val withdraw=draft.contribution.startsWith("-")
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Setoran","Deposit"),Modifier.weight(1f),!withdraw){edit{copy(contribution=contribution.removePrefix("-").ifBlank{"0"})}}
+                    Action(s("Penarikan","Withdrawal"),Modifier.weight(1f),withdraw){edit{copy(contribution="-"+contribution.removePrefix("-").ifBlank{"0"})}}
+                }
+                Field(draft.contribution.removePrefix("-"),if(withdraw)s("Penarikan","Withdrawal")else s("Setoran","Contribution"),"fire-contribution",true,18){
+                    value->edit{copy(contribution=(if(withdraw)"-"else "")+value.take(12))}
+                }
                 Action(s("Gunakan arus kas ","Use cash flow ")+seed.months+s(" bulan lengkap"," complete months"),
                     Modifier.fillMaxWidth().testTag("fire-use-cashflow"),enabled=seed.annual!=null){edit{copy(annual=seed.annual.toString(),contribution=seed.contribution.toString())}}
                 if(seed.negative)Label(s("Arus kas bersih historis negatif; setoran otomatis dibatasi ke nol.","Historical cash flow is negative; automatic contribution is clamped to zero."),12,color=s.muted)

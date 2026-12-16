@@ -439,3 +439,14 @@ Protected transaction references, dedicated accounts, split/transfer/correction
 rows excluded. Provider pending/bank reconciliation, fuzzy match, FX,
 AI review, remote history and authorization are not connected. 50 partial,
 37 missing, 9 structural-open.
+
+### OFX file import
+Local bounded single-account IDR OFX bank/card statement parsing (SGML-style
+and simple XML-style fields), exact whole-rupiah values and date-only posted
+day. No entity resolution or file/network expansion. Hashed FITID and source
+account identity block replays even after notes change or rows move to trash;
+the existing account/category mapping, review, balance policy and batch history
+are reused with an explicit OFX format label. Multi-account, other encodings,
+foreign currencies, investments, full OFX status/metadata, owner permissions,
+server lease/worker and device SAF acceptance remain open. 51 partial,
+36 missing, 9 structural-open.

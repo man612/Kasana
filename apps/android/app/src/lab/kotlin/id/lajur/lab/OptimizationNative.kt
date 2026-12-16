@@ -11,6 +11,7 @@ private fun Entry.duplicateKey()=DuplicateKey(account.id,date,signed,note.trim()
 internal fun Ledger.optimizationEligible(e:Entry):Boolean =
     e.isCashFlow&&!e.isPlanned&&e.splits.isEmpty()&&!e.category.protected&&
     e.account in manualAccounts()&&paymentLoan(e)==null&&!isLinkedLoanPayment(e)&&
+    catalog.loans.none{e.id in it.linkedCategories}&&
     catalog.groups.none{e.id in it.transactionIds}&&catalog.trackers.none{e.id in it.manualLinks}&&
     bills.none{b->b.periods.any{it.transactionId==e.id}}
 internal fun Ledger.duplicateSets():List<DuplicateSet> = entries.asSequence().filter{optimizationEligible(it)}

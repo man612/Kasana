@@ -661,8 +661,8 @@
       "name": "importOfx",
       "component": "@/pages/import-export/ofx-import/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Single-account synthetic IDR bank/credit-card OFX reader, bounded UTF-8 SGML/XML-style fields without external entity processing, fixed date/amount/note mapping and hashed FITID de-duplication including trash, explicit target/account category choice, existing review/commit and history. Foreign currencies, securities, multi-account, historic encodings, time zones, provider lease and remote worker open."
     },
     {
       "line": 471,

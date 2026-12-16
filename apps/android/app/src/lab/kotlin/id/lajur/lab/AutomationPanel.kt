@@ -120,7 +120,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         Panel.Automations->{
             RevealItem(0){Card{
                 Label(s("Aturan mengikuti urutan prioritas","Rules run in priority order"),15,true)
-                Label(s("Hanya impor CSV yang memenuhi syarat. Transaksi manual dan transfer dilindungi.","Eligible CSV imports only. Manual transactions and transfers are protected."),12,color=s.muted)
+                Label(s("Hanya impor CSV/OFX yang memenuhi syarat. Transaksi manual dan transfer dilindungi.","Eligible CSV/OFX imports only. Manual transactions and transfers are protected."),12,color=s.muted)
                 Action(s("Buat aturan","Create rule"),Modifier.fillMaxWidth().testTag("auto-create"),true,ledger.catalog.automations.size<100){
                     model.update{editAutomation(AutoRule(UUID.randomUUID().toString()))}
                 }
@@ -171,13 +171,6 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     if(r.conditions.size>1)Action(s("Hapus kondisi","Remove condition"),Modifier.fillMaxWidth()){edit{copy(conditions=conditions.filterIndexed{j,_->j!=i})}}
                 }}}
                 Action(s("Tambah kondisi","Add condition"),Modifier.fillMaxWidth().testTag("auto-add-condition"),enabled=r.conditions.size<10){edit{copy(conditions=conditions+AutoCondition())}}
-                Action(s("Pratinjau kecocokan","Preview matches"),Modifier.fillMaxWidth().testTag("auto-preview"),
-                    enabled=!session.saving&&r.conditions.all{ledger.validCondition(it)}&&r.conditions.count{it.field==AutoField.Direction}<=1){model.previewAutomation(false)}
-                session.autoPreview?.let{preview->Card{
-                    Label(s("Hasil pratinjau","Preview results"),14,true)
-                    Label(preview.matches.size.toString()+s(" ditampilkan dari "," shown from ")+preview.scanned+s(" transaksi yang diperiksa"," scanned transactions"),12,color=s.muted)
-                    preview.matches.forEach{e->CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date),e.signed)}
-                }}
                 Label(s("Lakukan","Then"),16,true)
                 r.actions.forEachIndexed{i,a->key(i,a.kind){Card{
                     ActionForm(a,i,ledger,AutoActionKind.entries.filter{it==a.kind||r.actions.none{other->other.kind==it}}){next->edit{copy(actions=actions.mapIndexed{j,old->if(i==j)next else old})}}
@@ -186,6 +179,13 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 Action(s("Tambah aksi","Add action"),Modifier.fillMaxWidth().testTag("auto-add-action"),enabled=r.actions.size<4){
                     edit{copy(actions=actions+AutoAction(AutoActionKind.entries.first{kind->actions.none{it.kind==kind}}))}
                 }
+                Action(s("Pratinjau kecocokan","Preview matches"),Modifier.fillMaxWidth().testTag("auto-preview"),
+                    enabled=!session.saving&&r.conditions.all{ledger.validCondition(it)}&&r.conditions.count{it.field==AutoField.Direction}<=1){model.previewAutomation(false)}
+                session.autoPreview?.let{preview->Card{
+                    Label(s("Hasil pratinjau","Preview results"),14,true)
+                    Label(preview.matches.size.toString()+s(" ditampilkan dari "," shown from ")+preview.scanned+s(" transaksi yang diperiksa"," scanned transactions"),12,color=s.muted)
+                    preview.matches.forEach{e->CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date),e.signed)}
+                }}
                 Label(s("Kategori impor yang dikunci tidak ditimpa. Nominal, akun, dan saldo tidak berubah.","Locked import categories are not overwritten. Amount, account and balance remain unchanged."),12,color=s.muted)
             }, {
                 if(session.autoError)Label(s("Aturan belum valid. Periksa isian.","Invalid rule. Check the fields."),13,color=s.red)

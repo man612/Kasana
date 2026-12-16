@@ -18,6 +18,7 @@ private fun Style.csvProblem(issue:CsvRowIssue)=when(issue){
     CsvRowIssue.Amount->invoke("Nominal harus rupiah bulat bertanda","Amount must be signed whole rupiah")
     CsvRowIssue.Note->invoke("Catatan terlalu panjang","Note too long")
     CsvRowIssue.Width->invoke("Jumlah kolom berbeda","Column count differs")
+    CsvRowIssue.DuplicateRef->invoke("Identitas OFX sudah tercatat","OFX identity already recorded")
     CsvRowIssue.BeforeOpening->invoke("Sebelum rekening dibuka","Before account opening")
 }
 private fun Style.csvStage(stage:CsvStage)=when(stage){
@@ -34,14 +35,14 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){model.completeCsvSelection(it)}
     fun startFile(){
         if(model.prepareCsvSelection()){
-            try{launcher.launch(arrayOf("text/*","application/csv","application/vnd.ms-excel"))}
+            try{launcher.launch(if(wizard.format==ImportFormat.Ofx)arrayOf("*/*")else arrayOf("text/*","application/csv","application/vnd.ms-excel"))}
             catch(_:Exception){model.failCsvSelection()}
         }
     }
     @Composable fun Error(){
         wizard.issue?.let{issue->Label(when(issue){
             CsvIssue.File->s("File tidak dapat dibaca.","Could not read the file.")
-            CsvIssue.Format->s("CSV tidak valid atau melebihi batas lab (2 MB / 2.000 baris).","Invalid CSV or exceeds lab limits (2 MB / 2,000 rows).")
+            CsvIssue.Format->s("Format tidak valid / tidak didukung, atau melebihi batas lab (2 MB / 2.000 baris).","Invalid / unsupported format or exceeds lab limits (2 MB / 2,000 rows).")
             CsvIssue.Mapping->s("Pemetaan kolom tidak valid.","Invalid column mapping.")
             CsvIssue.Commit->s("Impor gagal; tidak ada saldo yang berubah.","Import failed; no balances changed.")
         },13,color=s.red)}
@@ -53,8 +54,8 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                 CsvStage.Upload->{
                     RevealItem(0){Card{
                         LajurIcon(LajurGlyph.List,s.blue,Modifier.size(30.dp))
-                        Label(s("Impor CSV","Import CSV"),17,true)
-                        Label(s("Gunakan CSV sintetis UTF-8; maksimum 2 MB dan 2.000 baris.","Use synthetic UTF-8 CSV; up to 2 MB and 2,000 rows."),13,color=s.muted)
+                        Label(s("Impor ","Import ")+wizard.format.title,17,true)
+                        Label(if(wizard.format==ImportFormat.Ofx)s("OFX sintetis UTF-8, satu rekening IDR, nominal bulat. Maksimum 2 MB dan 2.000 baris.","Synthetic UTF-8 OFX, one IDR account, whole amounts. Up to 2 MB and 2,000 rows.")else s("Gunakan CSV sintetis UTF-8; maksimum 2 MB dan 2.000 baris.","Use synthetic UTF-8 CSV; up to 2 MB and 2,000 rows."),13,color=s.muted)
                         Action(if(session.saving)s("Membaca file…","Reading file…")else s("Pilih file","Choose file"),
                             Modifier.fillMaxWidth().testTag("csv-pick"),true,!session.saving){startFile()}
                     }}
@@ -84,6 +85,8 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                                     }}
                                 }
                             }
+                            if(t.format==ImportFormat.Ofx)Label(s("Tanggal, nominal dan catatan telah dibaca langsung dari OFX. Periksa rekening tujuan.","Date, amount and note are read directly from OFX. Check the destination account."),13,color=s.muted)
+                            else {
                             choice("date",s("Tanggal","Date"),map.date,false){if(it!=null)update(map.copy(date=it))}
                             choice("amount",s("Nominal bertanda","Signed amount"),map.amount,false){if(it!=null)update(map.copy(amount=it))}
                             choice("note",s("Catatan","Note"),map.note,true){update(map.copy(note=it))}
@@ -91,6 +94,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 Action("DD/MM/TTTT".let{if(s.english)"DD/MM/YYYY"else it},Modifier.weight(1f).testTag("csv-date-day"),map.dateOrder==CsvDateOrder.DayFirst,!session.saving){update(map.copy(dateOrder=CsvDateOrder.DayFirst))}
                                 Action("MM/DD/TTTT".let{if(s.english)"MM/DD/YYYY"else it},Modifier.weight(1f).testTag("csv-date-month"),map.dateOrder==CsvDateOrder.MonthFirst,!session.saving){update(map.copy(dateOrder=CsvDateOrder.MonthFirst))}
+                            }
                             }
                         }}
                         RevealItem(2){Card{
@@ -144,10 +148,10 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                             FittedRollingMoney(total,26)
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 Column(Modifier.weight(1f)){Label(picked.size.toString(),20,true);Label(s("Dipilih","Selected"),12,color=s.muted)}
-                                Column(Modifier.weight(1f)){Label(preview.valid.count{it.duplicate}.toString(),20,true);Label(s("Duplikat","Duplicates"),12,color=s.muted)}
+                                Column(Modifier.weight(1f)){Label(preview.rows.count{it.duplicate||it.issue==CsvRowIssue.DuplicateRef}.toString(),20,true);Label(s("Duplikat","Duplicates"),12,color=s.muted)}
                                 Column(Modifier.weight(1f)){Label(preview.invalid.toString(),20,true,if(preview.invalid>0)s.red else s.text);Label(s("Tidak valid","Invalid"),12,color=s.muted)}
                             }
-                            Label(s("Duplikat tidak dipilih otomatis; periksa sebelum menyertakannya.","Duplicates are not selected automatically; review before including them."),12,color=s.muted)
+                            Label(if(wizard.format==ImportFormat.Ofx)s("Identitas OFX yang sudah tercatat diblokir. Kecocokan isi perlu diperiksa.","Known OFX identities are blocked. Similar content requires review.")else s("Duplikat tidak dipilih otomatis; periksa sebelum menyertakannya.","Duplicates are not selected automatically; review before including them."),12,color=s.muted)
                         }}
                         RevealItem(1){CatalogGroup{
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max=290.dp).testTag("csv-preview-list")){

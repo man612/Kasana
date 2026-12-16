@@ -33,10 +33,13 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 CatalogRow("CSV",s("Pemetaan kolom dan pemeriksaan duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("import-csv"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard())}})
                 SheetRule()
+                CatalogRow("OFX",s("Mutasi bank / kartu kredit (IDR)","Bank / credit card statement (IDR)"),glyph=LajurGlyph.List,
+                    modifier=Modifier.testTag("import-ofx"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(format=ImportFormat.Ofx))}})
+                SheetRule()
                 CatalogRow(s("Riwayat impor","Import history"),ledger.catalog.csvBatches.size.toString()+s(" batch"," batches"),glyph=LajurGlyph.Calendar,
                     modifier=Modifier.testTag("import-history"),open={model.update{copy(panel=Panel.CsvHistory,selectedCsvBatchId=null,csvHistoryError=false)}})
             }}
-            RevealItem(1){Label(s("Pengimpor OFX, YNAB, Wallet, MS Money dan pembaca mutasi belum terhubung.","OFX, YNAB, Wallet, MS Money and statement import are not connected."),12,color=s.muted)}
+            RevealItem(1){Label(s("Pengimpor YNAB, Wallet, MS Money dan pembaca mutasi belum terhubung.","YNAB, Wallet, MS Money and statement import are not connected."),12,color=s.muted)}
         }
         Panel.DataExport->{
             RevealItem(0){Card{

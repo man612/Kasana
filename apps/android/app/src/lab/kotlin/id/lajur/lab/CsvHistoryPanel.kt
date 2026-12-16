@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
             }}else RevealItem(0){CatalogGroup{
                 batches.forEachIndexed{i,batch->
                     if(i>0)SheetRule()
-                    CatalogRow("CSV · "+s.day(batch.date)+" "+batch.date.year,
+                    CatalogRow(batch.format.title+" · "+s.day(batch.date)+" "+batch.date.year,
                         batch.imported.toString()+s(" transaksi · "," transactions · ")+(ledger.accounts.firstOrNull{it.id==batch.accountId}?.name?:"—"),
                         glyph=LajurGlyph.List,modifier=Modifier.testTag("csv-batch-"+batch.id),
                         open={model.update{copy(panel=Panel.CsvBatchDetail,selectedCsvBatchId=batch.id,csvHistoryError=false)}})
@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
         Panel.CsvBatchDetail->{
             if(b==null)return
             RevealItem(0){Card{
-                Label("CSV · "+s.day(b.date)+" "+b.date.year,16,true)
+                Label(b.format.title+" · "+s.day(b.date)+" "+b.date.year,16,true)
                 Label(b.imported.toString()+s(" transaksi diimpor"," imported transactions"),13,color=s.muted)
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     Column(Modifier.weight(1f)){Label(s("Saldo sebelum","Before"),12,color=s.muted);FittedRollingMoney(b.before,20)}
