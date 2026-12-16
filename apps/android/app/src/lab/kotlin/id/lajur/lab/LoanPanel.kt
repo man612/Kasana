@@ -294,8 +294,8 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     if(i>0)SheetRule()
                     val chosen=row.id in selected
                     CatalogRow(row.note.ifBlank{row.category.name},row.account.name+" · "+s.loanDate(row.date),-row.signed,
-                        modifier=Modifier.testTag("loan-link-"+row.id).motionCheckbox(chosen){selected=if(chosen)selected-row.id else selected+row.id},
-                        selected=chosen)
+                        modifier=Modifier.testTag("loan-link-"+row.id),selected=chosen,multiple=true,
+                        open={selected=if(chosen)selected-row.id else selected+row.id})
                 }}}
                 Error()
             },footer={

@@ -167,8 +167,8 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     val already=current?.id==group.id
                     val chosen=already||a.id in selected
                     CatalogRow(a.name,if(already)s("Sudah di grup","Already in group")else if(chosen)s("Dipilih","Selected")else current?.let{ledger.groupPathLabel(it.id)},
-                        ledger.balances.getValue(a),modifier=Modifier.testTag("ag-account-"+a.id)
-                            .motionCheckbox(chosen,!already){selected=if(chosen)selected-a.id else selected+a.id},selected=chosen)
+                        ledger.balances.getValue(a),modifier=Modifier.testTag("ag-account-"+a.id),selected=chosen,multiple=true,
+                        open=if(already)null else ({selected=if(chosen)selected-a.id else selected+a.id}))
                 }}
             }
             FormWithPinnedAction(body={
