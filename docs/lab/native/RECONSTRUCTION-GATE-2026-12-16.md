@@ -785,3 +785,27 @@ full keyboard shortcuts, hover/prefetch/retry or physical focus/optics
 parity is claimed. Software host screenshots and exact-head tests are
 required before claiming this slice passes; route/action/device release
 gate remains closed.
+
+### Transaction duplication and optional detail removal
+
+Pinned web oracle can-duplicate-transaction.ts validates picker eligibility,
+transfer opposite/locked legs and writable destinations; form-to-duplicate-
+prefill.ts creates a fresh draft with current time and appropriate field
+subsets, excludes saved linked payment identifiers. Native now confirms
+duplication from receipt or edited draft, rechecks actual manual accounts
+and paired transfer direction, rejects adjustments, linked payments or
+archived destinations. It always creates a new draft key and clears the
+old editing ID and per-split keys; no ledger mutation until normal save.
+Date/time use the frozen synthetic session; planned copy uses tomorrow
+rather than a past/invalid planned date. Uncommitted editing values are
+copied, not silently saved to the source. Production account permissions,
+linked/multi-account payment legs, FX and external providers remain open.
+
+Web use-optional-field-removal.ts confirms filled field removal. Native
+additional details now pop a reversible confirmation to clear tags (and
+their automatic ownership), external reference or URL; cancel retains
+the exact draft. Unsaved changes never mutate receipt metadata until
+normal save. Invalid HTTP(S) URLs automatically keep the details visible
+with an accessible error and existing save gate. Unlike the web, cleared
+optional fields stay available while the expanded detail section is open.
+Attachments, location and original currency removal remain unimplemented.

@@ -68,6 +68,8 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.TemplateDiscard -> invoke("Buang perubahan template?","Discard template changes?")
     Panel.TemplateDelete -> invoke("Hapus template?","Delete template?")
     Panel.TemplateApply -> invoke("Ganti isi draf?","Replace draft fields?")
+    Panel.Duplicate -> invoke("Duplikat transaksi?","Duplicate transaction?")
+    Panel.OptionalDraftRemove -> invoke("Hapus rincian draf?","Remove draft detail?")
     Panel.Source -> invoke("Akun", "Account")
     Panel.Destination -> invoke("Tujuan", "Destination")
     Panel.Category -> invoke("Kategori", "Category")
@@ -222,7 +224,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
+    val alert = panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
     val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.MetadataEditor && session.metadata != null -> {
@@ -364,6 +366,25 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (panel) {
                             Panel.Directory -> DirectoryPanel(session, model)
+                            Panel.Duplicate -> Confirmation(title,
+                                s("Buat draf baru dari rincian saat ini. Transaksi asli tidak berubah. Tanggal disesuaikan ke sesi ini.",
+                                    "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),
+                                s("Batal","Cancel"),s("Buat draf","Create draft"),"duplicate-confirm",
+                                !session.saving&&!closing,false,exit,intent=ActionIntent.Primary){model.update{confirmDuplicate()}}
+                            Panel.OptionalDraftRemove -> {
+                                val field=when(session.pendingOptionalField){
+                                    OptionalDraftField.Tags->s("tag","tags")
+                                    OptionalDraftField.Reference->s("referensi","reference")
+                                    OptionalDraftField.Url->s("tautan","link")
+                                    null->s("rincian","detail")
+                                }
+                                Confirmation(title,s("Hapus isi ","Clear ")+field+
+                                    s(" dari draf ini? Perubahan disimpan hanya jika transaksi disimpan."," from this draft? Changes apply only when the transaction is saved."),
+                                    s("Batal","Cancel"),s("Hapus rincian","Clear detail"),"optional-remove-confirm",
+                                    session.pendingOptionalField!=null&&!session.saving&&!closing,false,exit){
+                                    model.update{confirmOptionalRemoval()}
+                                }
+                            }
                             Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.TemplateDiscard,
                             Panel.TemplateDelete,Panel.TemplateApply -> TransactionTemplatePanel(session,ledger,model,title,exit)
                             Panel.Security -> SecurityPanel(session,model)
@@ -389,7 +410,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Household -> HouseholdPanel(session,model)
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
-                                session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId}) { target ->
+                                session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
+                                session.receipt?.let(ledger::canDuplicateReceipt)==true) { target ->
                                 opener = target
                                 model.update { if(target==Panel.Templates)openTemplates() else if (this.panel == Panel.Editor) copy(panel = target, draft=if(target==Panel.Category)draft?.copy(categoryUserTouched=true)else draft) else this }
                             }
@@ -575,7 +597,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
         }
     } }
-    if(!entry.balanceAdjustment&&!ledger.isLinkedLoanPayment(entry)&&ledger.paymentLoan(entry)?.archived!=true) RevealItem(3) {
+    if(ledger.canDuplicateReceipt(entry)) RevealItem(3) {
         Action(s("Duplikat transaksi", "Duplicate transaction"), Modifier.fillMaxWidth().testTag("receipt-duplicate"), onClick = model::duplicateReceipt)
     }
     if(ledger.isLinkedLoanPayment(entry)) RevealItem(3) {

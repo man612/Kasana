@@ -45,6 +45,84 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val row=ledger.entries.first{it.isCashFlow&&it.date<ledger.asOf&&ledger.canDuplicateReceipt(it)}
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Receipt,receipt=row)}}
+        ui.onNodeWithTag("receipt-duplicate").performScrollTo().performClick()
+        ui.onNodeWithTag("duplicate-confirm").assertIsDisplayed()
+        capture("duplicate-confirm-id-390")
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(Panel.Receipt,ui.activity.model.state.value.panel)
+        assertNull(ui.activity.model.state.value.draft)
+        ui.onNodeWithTag("receipt-edit").performScrollTo().performClick()
+        ui.onNodeWithTag("note").performScrollTo().performTextReplacement("Salinan revisi")
+        val source=ui.activity.model.state.value.draft!!
+        ui.onNodeWithTag("editor-duplicate").performScrollTo().performClick()
+        ui.onNodeWithTag("duplicate-confirm").performClick()
+        val result=ui.activity.model.state.value.draft!!
+        assertNotEquals(source.key,result.key)
+        assertNull(result.editingId)
+        assertEquals(ledger.asOf,result.date)
+        assertEquals(ledger.asOfTime,result.time)
+        assertEquals("Salinan revisi",result.note)
+        assertEquals(source.digits,result.digits)
+        assertEquals(row.account,result.from)
+        assertEquals(ledger,ui.activity.model.state.value.ledger)
+        capture("duplicate-new-draft-id-390")
+    }
+
+    @Test fun optionalDraftClearConfirmsAndInvalidLinkIsVisibleBeforeSave(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val tag=ledger.catalog.tags.first().id
+        val draft=ledger.begin().copy(digits="25000",reference="REFERENCE",url="file:///private",
+            tagIds=setOf(tag),autoCategoryTags=setOf(tag),autoPayeeTags=setOf(tag))
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Editor,draft=draft,original=draft)}}
+        ui.onNodeWithTag("url-error").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+        capture("editor-invalid-link-id-390")
+        ui.onNodeWithTag("optional-clear-url").performScrollTo().performClick()
+        ui.onNodeWithTag("optional-remove-confirm").assertIsDisplayed()
+        capture("editor-optional-remove-id-390")
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(draft,ui.activity.model.state.value.draft)
+        ui.onNodeWithTag("optional-clear-url").performScrollTo().performClick()
+        ui.onNodeWithTag("optional-remove-confirm").performClick()
+        assertNull(ui.activity.model.state.value.draft!!.url)
+        ui.onNodeWithTag("save").assertIsEnabled()
+        ui.onNodeWithTag("optional-clear-tags").performScrollTo().performClick()
+        ui.onNodeWithTag("optional-remove-confirm").performClick()
+        val cleared=ui.activity.model.state.value.draft!!
+        assertTrue(cleared.tagIds.isEmpty())
+        assertTrue(cleared.autoCategoryTags.isEmpty())
+        assertTrue(cleared.autoPayeeTags.isEmpty())
+        assertEquals("REFERENCE",cleared.reference)
+        ui.onNodeWithTag("optional-clear-reference").performScrollTo().performClick()
+        ui.onNodeWithTag("optional-remove-confirm").performClick()
+        assertNull(ui.activity.model.state.value.draft!!.reference)
+        assertEquals(ledger,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun duplicateTransferPairAndPlannedDraftRetainDirectionAndFutureFlag(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val positive=ledger.entries.first{it.transfer!=null&&it.signed>0&&ledger.canDuplicateReceipt(it)}
+        val original=ledger.edit(positive)
+        val copy=ledger.duplicateDraft(original)
+        assertEquals(Kind.Transfer,copy.kind)
+        assertEquals(original.from,copy.from)
+        assertEquals(original.to,copy.to)
+        assertNull(copy.editingId)
+        assertNotEquals(original.key,copy.key)
+        val planned=ledger.begin().copy(digits="100",isPlanned=true,date=ledger.asOf.plusMonths(3))
+        val copiedPlan=ledger.duplicateDraft(planned)
+        assertTrue(copiedPlan.isPlanned)
+        assertEquals(ledger.asOf.plusDays(1),copiedPlan.date)
+        assertTrue(ledger.accepts(copiedPlan))
+    }
+
     @Test fun transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave(){
         start()
         val original=ui.activity.model.state.value.ledger!!

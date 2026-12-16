@@ -36,7 +36,7 @@ import id.lajur.mobile.AmountInput
 @Composable
 internal fun Editor(
     draft: Draft, ledger: Ledger, model: LabModel, saving: Boolean, reduced: Boolean,
-    returningFrom: Panel?, appliedTemplate:TransactionTemplate?, open: (Panel) -> Unit
+    returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean, open: (Panel) -> Unit
 ) {
     val s = style
     fun edit(change: Draft.() -> Draft) = model.update {
@@ -139,6 +139,10 @@ internal fun Editor(
             if (it.length <= 1000) edit { copy(note = it) }
         }
     }
+    if(duplicateEligible&&draft.editingId!=null&&ledger.canDuplicateDraft(draft)) {
+        Action(s("Duplikat sebagai draf","Duplicate as draft"),Modifier.fillMaxWidth().testTag("editor-duplicate"),
+            enabled=!saving,onClick=model::duplicateReceipt)
+    }
     RevealItem(5) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!transfer) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -155,12 +159,16 @@ internal fun Editor(
             if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),
                 if (draft.splits.isEmpty()) s("Tambah", "Add") else draft.splits.size.toString() + s(" pembagian", " splits"),
                 Modifier.testTag("split-editor").focusRequester(splitFocus), !saving) { open(Panel.Split) }
+            val invalidUrl=!validLink(draft.url)
+            val expanded=more||invalidUrl
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("more-options")
-                .motionClick(enabled = !saving) { more = !more }, verticalAlignment = Alignment.CenterVertically) {
+                .motionClick(enabled = !saving&&!invalidUrl) { more = !more }
+                .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")},
+                verticalAlignment = Alignment.CenterVertically) {
                 Label(s("Detail tambahan", "More options"), 14, true, modifier = Modifier.weight(1f))
-                Label(if (more) "−" else "+", 22, color = s.muted)
+                Label(if (expanded) "−" else "+", 22, color = s.muted)
             }
-            AnimatedVisibility(more,
+            AnimatedVisibility(expanded,
                 enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically() + fadeIn(),
                 exit = if (reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically() + fadeOut()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -170,11 +178,26 @@ internal fun Editor(
                     DetailChoice(s("Tag", "Tags"),
                         ledger.catalog.tags(draft.tagIds).joinToString(", ") { it.name }.ifEmpty { s("Pilih", "Choose") },
                         Modifier.testTag("tags").focusRequester(tagsFocus), !saving) { open(Panel.Tags) }
+                    if(draft.hasOptionalValue(OptionalDraftField.Tags))Action(s("Lepas tag","Clear tags"),
+                        Modifier.fillMaxWidth().testTag("optional-clear-tags"),enabled=!saving){
+                        model.update{requestOptionalRemoval(OptionalDraftField.Tags)}
+                    }
                     Field(draft.reference.orEmpty(), s("Referensi eksternal", "External reference"), "reference") {
                         if (it.length <= 255) edit { copy(reference = it.takeIf(String::isNotBlank)) }
                     }
+                    if(draft.hasOptionalValue(OptionalDraftField.Reference))Action(s("Hapus referensi","Clear reference"),
+                        Modifier.fillMaxWidth().testTag("optional-clear-reference"),enabled=!saving){
+                        model.update{requestOptionalRemoval(OptionalDraftField.Reference)}
+                    }
                     Field(draft.url.orEmpty(), s("Tautan (https://…)", "Link (https://…)"), "url") {
                         if (it.length <= 2048) edit { copy(url = it.takeIf(String::isNotBlank)) }
+                    }
+                    if(invalidUrl)Label(s("Gunakan tautan HTTP atau HTTPS dengan alamat yang valid.",
+                        "Use an HTTP or HTTPS link with a valid address."),13,color=s.red,
+                        modifier=Modifier.testTag("url-error").semantics{liveRegion=LiveRegionMode.Polite})
+                    if(draft.hasOptionalValue(OptionalDraftField.Url))Action(s("Hapus tautan","Clear link"),
+                        Modifier.fillMaxWidth().testTag("optional-clear-url"),enabled=!saving){
+                        model.update{requestOptionalRemoval(OptionalDraftField.Url)}
                     }
                 }
             }

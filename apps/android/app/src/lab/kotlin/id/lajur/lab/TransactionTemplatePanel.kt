@@ -6,6 +6,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -116,7 +118,7 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
         Field(value.name,s("Nama template","Template name"),"template-name"){next->if(next.length<=100)change{copy(name=next)}}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             listOf(Kind.Expense,Kind.Income).forEach{kind->
-                Action(s.kind(kind),Modifier.weight(1f).testTag("template-kind-${kind.name}"),primary=value.kind==kind){
+                Action(s.kind(kind),Modifier.weight(1f).testTag("template-kind-${kind.name}").semantics{selected=value.kind==kind},primary=value.kind==kind){
                     change{copy(kind=kind)}
                 }
             }
@@ -197,7 +199,7 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
         matches.take(limit).forEach{opt->
             val selected=opt.id in selection
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("template-option-${opt.id?:"none"}")
-                .motionSelect(selected){
+                .motionSelect(selected,role=if(target==TemplateField.Tags)Role.Checkbox else Role.RadioButton){
                     model.update{
                         if(panel!=Panel.TemplateField||templateField!=target)return@update this
                         val next=modifyTemplate{
