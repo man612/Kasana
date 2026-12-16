@@ -223,16 +223,6 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
             Action("English", Modifier.fillMaxWidth(), s.english) { model.update { copy(english = true) } }
             Action(s("Ikuti sistem", "System"), Modifier.fillMaxWidth(), session.english == null) { model.update { copy(english = null) } }
         }
-        Panel.Trash -> {
-            if (ledger.deleted.isEmpty()) Label(s("Sampah kosong", "Trash is empty"), color = s.muted)
-            ledger.deleted.forEach { batch -> CatalogGroup {
-                val row = batch.entries.first()
-                CatalogRow(row.note.ifBlank { row.category.name }, s.day(row.date), row.signed)
-                Action(s("Pulihkan", "Restore"), Modifier.fillMaxWidth()) {
-                    model.update { copy(ledger = ledger.restore(batch), undoLedger = null, correctionUndoAccountId = null) }
-                }
-            } }
-        }
         Panel.Feature -> {
             Label(session.feature?.let(s::featureName).orEmpty(), 19, true)
             Label(s("Menu ini tetap tercatat. Modul asli belum tersambung ke versi percobaan offline.",

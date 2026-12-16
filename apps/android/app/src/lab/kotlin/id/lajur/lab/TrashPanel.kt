@@ -1,0 +1,101 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+@Composable internal fun TrashPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val selected=ledger.deleted.firstOrNull{it.key==session.selectedTrashId}
+    fun title(batch:DeletedBatch)=if(batch.entries.size>1)s("Transfer internal","Internal transfer")
+        else batch.entries.first().note.ifBlank{batch.entries.first().category.name}
+    when(session.panel){
+        Panel.Trash->{
+            if(ledger.deleted.isEmpty())RevealItem(0){Card{
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    LajurIcon(LajurGlyph.Trash,s.muted)
+                    Column{Label(s("Sampah kosong","Trash is empty"),18,true);Label(s("Transaksi yang dihapus akan muncul di sini.","Deleted transactions appear here."),13,color=s.muted)}
+                }
+            }}else{
+                RevealItem(0){Card{
+                    Label(ledger.deleted.size.toString()+" "+s("item di sampah","items in trash"),18,true)
+                    Label(s("Pulihkan atau hapus permanen data sesi ini.","Restore or permanently remove records in this session."),13,color=s.muted)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Pulihkan semua","Restore all"),Modifier.weight(1f).testTag("trash-restore-all"),true){
+                            model.update{copy(panel=Panel.TrashRestoreAll,trashFailed=false)}
+                        }
+                        IntentAction(s("Kosongkan","Empty trash"),Modifier.weight(1f).testTag("trash-purge-all"),ActionIntent.Destructive,true){
+                            model.update{copy(panel=Panel.TrashPurgeAll,trashFailed=false)}
+                        }
+                    }
+                }}
+                ledger.deleted.asReversed().forEachIndexed{i,batch->
+                    val row=batch.entries.first()
+                    RevealItem(i+1){CatalogGroup{
+                        CatalogRow(title(batch),s.day(row.date)+" · "+if(batch.entries.size>1)
+                            batch.entries.joinToString(" / "){it.account.name}else row.account.name,
+                            if(batch.entries.size>1)kotlin.math.abs(row.signed)else row.signed,pigment(row.category.color),
+                            modifier=Modifier.testTag("trash-row-"+batch.key),open={
+                                model.update{copy(panel=Panel.TrashDetail,selectedTrashId=batch.key,trashFailed=false)}
+                            })
+                    }}
+                }
+            }
+        }
+        Panel.TrashDetail->{
+            if(selected==null)return
+            val row=selected.entries.first()
+            RevealItem(0){Card{
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Entity(row.category)
+                    Column(Modifier.weight(1f)){Label(title(selected),18,true);Label(s.day(row.date)+" "+row.date.year,12,color=s.muted)}
+                }
+                FittedRollingMoney(if(selected.entries.size>1)kotlin.math.abs(row.signed)else row.signed,30)
+                Label(if(selected.planned)s("Transaksi terencana","Planned record")else s("Tidak termasuk saldo aktual","Excluded from actual balance"),12,color=s.muted)
+            }}
+            RevealItem(1){CatalogGroup{
+                selected.entries.forEachIndexed{i,e->
+                    if(i>0)SheetRule()
+                    CatalogRow(e.account.name,e.category.name,e.signed)
+                    if(e.note.isNotBlank())CatalogRow(s("Catatan","Note"),e.note)
+                    e.payeeId?.let{ledger.catalog.payee(it)?.let{p->CatalogRow(s("Penerima / pengirim","Payee / payer"),p.name)}}
+                    if(e.tagIds.isNotEmpty())CatalogRow(s("Tag","Tags"),ledger.catalog.tags(e.tagIds).joinToString(", "){it.name})
+                    e.splits.forEach{split->CatalogRow(split.category.name,split.note.ifBlank{null},split.amount)}
+                }
+            }}
+            RevealItem(2){Action(s("Pulihkan transaksi","Restore transaction"),Modifier.fillMaxWidth().testTag("trash-restore"),true,!session.saving){
+                model.applyTrash(TrashChange(TrashAction.Restore,selected.key))
+            }}
+            RevealItem(3){IntentAction(s("Hapus permanen","Delete permanently"),Modifier.fillMaxWidth().testTag("trash-purge"),ActionIntent.Destructive,!session.saving){
+                model.update{copy(panel=Panel.TrashPurge,trashFailed=false)}
+            }}
+            if(session.trashFailed)Label(s("Tidak dapat memulihkan transaksi.","Could not restore record."),13,color=s.red)
+        }
+        Panel.TrashPurge,Panel.TrashRestoreAll,Panel.TrashPurgeAll->{
+            val restore=session.panel==Panel.TrashRestoreAll
+            val all=session.panel!=Panel.TrashPurge
+            val count=if(all)ledger.deleted.size else 1
+            val action=if(restore)TrashAction.RestoreAll else if(all)TrashAction.PurgeAll else TrashAction.Purge
+            val headline=if(restore)s("Pulihkan semua?","Restore all?")else if(all)s("Kosongkan sampah?","Empty trash?")else s("Hapus permanen?","Delete permanently?")
+            val description=if(restore)s("$count item dipulihkan ke status awal; saldo aktual dihitung kembali.","$count items return to their original state; actual balances are recalculated.")
+                else s("$count item dihapus permanen. Tindakan ini tidak dapat dibatalkan dan tidak mengubah saldo aktual.","$count items will be permanently deleted. This cannot be undone and does not change actual balances.")
+            if(restore){
+                Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    RevealItem(0){Label(headline,19,true);Label(description,13,color=s.muted)}
+                    if(session.trashFailed)Label(s("Pemulihan gagal","Restore failed"),13,color=s.red)
+                    RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Batal","Cancel"),Modifier.weight(1f),enabled=!session.saving){model.update{back()}}
+                        Action(s("Pulihkan","Restore"),Modifier.weight(1f).testTag("trash-confirm"),true,!session.saving){model.applyTrash(TrashChange(action))}
+                    }}
+                }
+            }else Confirmation(headline,description,s("Batal","Cancel"),s("Hapus permanen","Delete permanently"),
+                "trash-confirm",!session.saving&&count>0&& (all||selected!=null),session.trashFailed,{model.update{back()}}){
+                model.applyTrash(TrashChange(action,if(all)null else selected?.key))
+            }
+        }
+        else->Unit
+    }
+}

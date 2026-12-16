@@ -382,7 +382,7 @@
       "component": "@/pages/transactions-trash/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Trash; restore; permanent delete/bulk missing."
+      "implementation": "Synthetic native list/detail, grouped transfer pair, individual restore/permanent delete, guarded restore-all and empty-all, atomic batch updates, pruning group/tracker/record references on purge. Production retention/expiry/refund recovery/server ownership and persistence/physical acceptance remain open."
     },
     {
       "line": 261,

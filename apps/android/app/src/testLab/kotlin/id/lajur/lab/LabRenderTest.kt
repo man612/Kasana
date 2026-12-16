@@ -45,6 +45,38 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun trashDetailRestoreAndPermanentDeleteUseAtomicBatches() {
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val transfer=original.entries.first{it.transfer!=null}
+        val expense=original.entries.first{it.isCashFlow}
+        val inTrash=original.trash(transfer.id).trash(expense.id)
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Trash,ledger=inTrash)}}
+        capture("trash-list-id-390",dialog=true)
+        ui.onNodeWithTag("trash-restore-all").performClick()
+        val heading=ui.onNodeWithText("Pulihkan semua?").fetchSemanticsNode().boundsInRoot
+        val body=ui.onNodeWithText("2 item dipulihkan ke status awal; saldo aktual dihitung kembali.").fetchSemanticsNode().boundsInRoot
+        assertTrue(body.top>=heading.bottom)
+        capture("trash-restore-all-confirm-id-390",dialog=true)
+        ui.onNodeWithText("Batal").performClick()
+        val batch=inTrash.deleted.first()
+        ui.onNodeWithTag("trash-row-"+batch.key).performScrollTo().performClick()
+        capture("trash-transfer-detail-id-390",dialog=true)
+        ui.onNodeWithTag("trash-restore").performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Trash}
+        val restored=ui.activity.model.state.value.ledger!!
+        assertEquals(2,restored.entries.count{it.transfer==transfer.transfer})
+        assertEquals(1,restored.deleted.size)
+        ui.onNodeWithTag("trash-purge-all").performClick()
+        capture("trash-purge-confirm-id-390",dialog=true)
+        ui.onNodeWithTag("trash-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Trash}
+        val after=ui.activity.model.state.value.ledger!!
+        assertTrue(after.deleted.isEmpty())
+        assertEquals(restored.balances,after.balances)
+        assertEquals(restored.entries,after.entries)
+    }
+
     @Test fun trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions() {
         start()
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Trackers)}}

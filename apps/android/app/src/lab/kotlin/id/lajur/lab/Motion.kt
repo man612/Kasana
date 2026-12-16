@@ -15,6 +15,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -92,9 +94,10 @@ internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float
 @Composable
 internal fun RevealItem(index: Int, content: @Composable () -> Unit) {
     val progress = LocalReveal.current
-    Box(if (progress == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().revealAt(progress, index)) {
-        content()
-    }
+    // Reveal clusters are vertical layout, not overlapping children. Intentional
+    // overlays must opt in with their own Box. This preserves single-child geometry.
+    Column(if (progress == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().revealAt(progress, index),
+        verticalArrangement=Arrangement.spacedBy(6.dp)) { content() }
 }
 
 // Actual click happens on release; outer hit region and accessibility are not

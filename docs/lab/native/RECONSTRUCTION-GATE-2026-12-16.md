@@ -197,3 +197,15 @@ the centered primary entry amount, 25/24sp for principal goal/tracker amounts
 and 21sp for ordinary money fields, without changing touch targets or IDR
 grouping. Real backend payee ranking and location inference remain outside this
 slice. Physical motion, optics and refresh-rate acceptance remain open.
+
+### Trash slice
+
+Oracle frontend transactions-trash route, entry detail and restore/remove
+mutation contracts. Session batch UI now shows full transfer-pair detail,
+individual restore and explicit permanent delete, confirmed restore-all and
+empty-all. Pair halves are not separately actionable. Bulk restore publishes
+once; permanent delete only touches already-trashed fixture records and
+prunes group/tracker/record references without changing live entries or
+balances. No server retention countdown is fabricated in the disposable
+session. Refund restoration, expiry scheduling, backend batch/permissions
+and physical acceptance remain open.

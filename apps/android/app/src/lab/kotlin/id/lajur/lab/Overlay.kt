@@ -102,6 +102,10 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Appearance -> invoke("Tampilan", "Appearance")
     Panel.Language -> invoke("Bahasa", "Language")
     Panel.Trash -> invoke("Sampah", "Trash")
+    Panel.TrashDetail -> invoke("Detail di sampah", "Trash details")
+    Panel.TrashPurge -> invoke("Hapus permanen?", "Delete permanently?")
+    Panel.TrashRestoreAll -> invoke("Pulihkan semua?", "Restore all?")
+    Panel.TrashPurgeAll -> invoke("Kosongkan sampah?", "Empty trash?")
     Panel.Feature -> invoke("Menu", "Menu")
 }
 
@@ -113,7 +117,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink)
+    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll)
     val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.MetadataEditor && session.metadata != null -> {
@@ -320,6 +324,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 }
                             }
                             Panel.Categories,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDetail,Panel.CategoryDelete -> CategoryPanel(session,ledger,model)
+                            Panel.Trash,Panel.TrashDetail,Panel.TrashPurge,Panel.TrashRestoreAll,Panel.TrashPurgeAll -> TrashPanel(session,ledger,model)
                             Panel.GoalCreate,Panel.GoalEdit,Panel.GoalDelete -> GoalEditorPanel(session,ledger,model)
                             Panel.TrackerDetail,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerDelete,Panel.TrackerLink,Panel.TrackerUnlink -> TrackerPanel(session,ledger,model)
                             Panel.GoalDetail, Panel.PayeeDetail, Panel.TagDetail -> EntityDetails(session, ledger, model)
@@ -327,7 +332,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
                             Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
                             Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate, Panel.AccountEdit, Panel.AccountAdjust, Panel.AccountSort,
-                            Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Trash, Panel.Language ->
+                            Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Language ->
                                 ExtendedPanel(session, ledger, model)
                             Panel.Source, Panel.Destination, Panel.Category, Panel.Payment ->
                                 Picker(panel, requireNotNull(session.draft), ledger, model)

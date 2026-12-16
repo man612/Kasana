@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -62,10 +62,13 @@ internal data class Session(
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
     val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
-    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null
+    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false
 ) {
     fun back(): Session = when {
         saving -> this
+        panel==Panel.TrashDetail -> copy(panel=Panel.Trash,selectedTrashId=null,trashFailed=false)
+        panel==Panel.TrashPurge -> copy(panel=Panel.TrashDetail,trashFailed=false)
+        panel in setOf(Panel.TrashRestoreAll,Panel.TrashPurgeAll) -> copy(panel=Panel.Trash,selectedTrashId=null,trashFailed=false)
         panel == Panel.TrackerCreate -> copy(panel=Panel.Trackers,selectedEntityId=null,trackerIssue=null)
         panel in setOf(Panel.TrackerEdit,Panel.TrackerDelete,Panel.TrackerLink,Panel.TrackerUnlink) -> copy(panel=Panel.TrackerDetail,trackerIssue=null,selectedTrackerRow=null)
         panel == Panel.GoalCreate -> copy(panel=Panel.Goals,goalIssue=null,selectedEntityId=null)
@@ -212,6 +215,29 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
+    fun applyTrash(change:TrashChange) {
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        if(current.saving||current.draft!=null)return
+        val expected=when(change.action){
+            TrashAction.Restore->Panel.TrashDetail
+            TrashAction.Purge->Panel.TrashPurge
+            TrashAction.RestoreAll->Panel.TrashRestoreAll
+            TrashAction.PurgeAll->Panel.TrashPurgeAll
+        }
+        if(current.panel!=expected|| (change.id!=null&&change.id!=current.selectedTrashId))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,trashFailed=false)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default){runCatching{ledger.changeTrash(change)}}
+            if(generation!=ticket||mutable.value.panel!=current.panel)return@launch
+            mutable.value=result.fold(onSuccess={next->
+                current.copy(ledger=next,panel=Panel.Trash,selectedTrashId=null,saving=false,trashFailed=false,
+                    saved=false,undoLedger=null,correctionUndoAccountId=null)
+            },onFailure={current.copy(saving=false,trashFailed=true)})
+        }
+    }
+
     fun applyTracker(change:TrackerChange) {
         val current=mutable.value
         val ledger=current.ledger ?: return
