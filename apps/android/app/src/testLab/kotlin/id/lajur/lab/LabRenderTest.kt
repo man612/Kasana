@@ -45,6 +45,64 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Security)}}
+        capture("security-overview-id-390")
+        ui.onNodeWithTag("security-fixture-oauth").performScrollTo().performClick()
+        ui.onNodeWithTag("security-methods").performScrollTo().performClick()
+        ui.onNodeWithTag("security-remove-sample-oauth").assertIsNotEnabled()
+        capture("security-methods-id-390")
+        ui.runOnIdle{ui.activity.onBackPressedDispatcher.onBackPressed()}
+        ui.onNodeWithTag("security-password").performScrollTo().performClick()
+        ui.onNodeWithTag("security-password-fill").performScrollTo().performClick()
+        capture("security-password-id-390")
+        ui.onNodeWithTag("security-password-submit").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.securityLab.hasPassword)
+        ui.runOnIdle{ui.activity.onBackPressedDispatcher.onBackPressed()}
+        ui.onNodeWithTag("security-methods").performScrollTo().performClick()
+        ui.onNodeWithTag("security-remove-sample-oauth").performScrollTo().performClick()
+        ui.onNodeWithTag("security-remove-confirm").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.securityLab.hasPassword)
+        assertEquals(1,ui.activity.model.state.value.securityLab.methods.size)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun securityRevokesOnlyOtherSyntheticSessions(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Security)}}
+        ui.onNodeWithTag("security-sessions").performClick()
+        capture("security-sessions-id-390")
+        ui.onNodeWithTag("security-revoke-current").assertDoesNotExist()
+        ui.onNodeWithTag("security-revoke-browser").performScrollTo().performClick()
+        ui.onNodeWithTag("security-revoke-confirm").performScrollTo().performClick()
+        assertEquals(listOf("current","tablet"),ui.activity.model.state.value.securityLab.sessions.map{it.id})
+        ui.onNodeWithTag("security-revoke-all").performScrollTo().performClick()
+        ui.onNodeWithTag("security-revoke-confirm").performScrollTo().performClick()
+        assertEquals(listOf("current"),ui.activity.model.state.value.securityLab.sessions.map{it.id})
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun dangerZoneRequiresExactTextAndSharingAcknowledgementButNeverDeletes(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Security)}}
+        ui.onNodeWithTag("security-danger").performScrollTo().performClick()
+        ui.onNodeWithTag("security-wipe").performScrollTo().performClick()
+        ui.onNodeWithTag("security-danger-review").assertIsNotEnabled()
+        ui.onNodeWithTag("security-danger-confirm").performScrollTo().performTextInput("WIPE MY DATA")
+        ui.onNodeWithTag("security-danger-review").performScrollTo().performClick()
+        capture("security-danger-review-id-390")
+        ui.onNodeWithTag("security-danger-review").assertIsNotEnabled()
+        ui.onNodeWithTag("security-sharing-ack").performScrollTo().performClick()
+        ui.onNodeWithTag("security-danger-review").performScrollTo().performClick()
+        ui.onNodeWithText("Konfirmasi uji lolos. Tidak ada akun, transaksi, sesi atau data yang dihapus.").assertExists()
+        assertEquals(original,ui.activity.model.state.value.ledger)
+        assertEquals(sampleSecurity(),ui.activity.model.state.value.securityLab)
+    }
+
     @Test fun sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger(){
         start()
         val original=ui.activity.model.state.value.ledger!!

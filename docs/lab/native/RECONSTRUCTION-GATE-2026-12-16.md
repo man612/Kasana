@@ -561,3 +561,23 @@ sessions, secure credential transport, verified links, provider capability and
 backend integration remain open. No manifest link, network permission or
 packaging change. References: Android Developers unsafe deep links, Android
 passkey architecture, Better Auth security documentation.
+
+### Security management contract and confirmations
+
+Oracle: security index, login-methods, active-sessions, password-section,
+wipe-data-section and delete-account-section; frontend API user.ts and
+backend user.route.ts, auth-sessions controller and list-auth-sessions service.
+Actual session list is user-scoped GET /user/sessions rather than the
+fresh-session-only Better Auth list endpoint; revoke one or other sessions
+uses Better Auth. Real provider unlink, passkey rename/delete, fresh-session
+password initialization and password change require server responses. The
+web guards the last usable login method; native sample projection protects it
+and never revokes its current/unknown session. KMP state uses opaque
+display-only IDs, no bearer token/IP/password. Dedicated Compose methods,
+sessions and password panels perform isolated fixture mutations and mask
+composable-local password inputs. OAuth/passkey linking is not connected.
+The danger panel validates exact WIPE MY DATA or the sample email and
+simulates a separate shared-resource acknowledgement before request readiness.
+It cannot wipe or delete even the disposable ledger, and does not claim
+shared-resource or billing data from production. The five security routes
+remain partial. No backend endpoint, live session or packaging was touched.

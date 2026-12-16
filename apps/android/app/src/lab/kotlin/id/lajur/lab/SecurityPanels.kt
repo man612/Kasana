@@ -1,0 +1,206 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.*
+
+internal fun sampleSecurity(oauthOnly:Boolean=false):SecurityContract=SecurityContract(
+    if(oauthOnly)listOf(LoginMethod("sample-oauth",LoginKind.OAuth,"Google"))else listOf(
+        LoginMethod("sample-password",LoginKind.Password,"Password"),
+        LoginMethod("sample-oauth",LoginKind.OAuth,"Google"),
+        LoginMethod("sample-passkey",LoginKind.Passkey,"Kunci uji")),
+    listOf(DeviceSession("current","Android uji"),DeviceSession("browser","Browser uji"),DeviceSession("tablet","Tablet uji")),"current")
+
+private fun Style.methodName(method:LoginMethod)=when(method.kind){
+    LoginKind.Password->invoke("Kata sandi","Password")
+    LoginKind.Passkey->method.label
+    LoginKind.OAuth->method.label
+}
+private fun Style.methodKind(method:LoginMethod)=when(method.kind){
+    LoginKind.Password->invoke("Kredensial uji","Test credential")
+    LoginKind.Passkey->invoke("Passkey sintetis","Synthetic passkey")
+    LoginKind.OAuth->invoke("Provider sintetis","Synthetic provider")
+}
+
+@Composable internal fun SecurityPanel(session:Session,model:LabModel){
+    val s=style
+    val snapshot=session.securityLab
+    fun open(panel:Panel){model.update{copy(panel=panel)}}
+    Card{
+        Label(s("Akun dan keamanan","Account and security"),17,true)
+        Label(s("Identitas produksi belum terhubung. Semua sesi dan metode di bawah ini sintetis.","Production identity is not connected. Sessions and methods below are synthetic."),13,color=s.muted)
+        Action(s("Uji alur autentikasi","Test authentication flow"),Modifier.fillMaxWidth().testTag("identity-open"),primary=true){
+            model.update{copy(identityLab=IdentityFlow())}
+        }
+    }
+    CatalogGroup{
+        CatalogRow(s("Metode masuk","Login methods"),s("${snapshot.methods.size} metode uji","${snapshot.methods.size} test methods"),modifier=Modifier.testTag("security-methods"),open={open(Panel.SecurityMethods)})
+        SheetRule()
+        CatalogRow(s("Sesi aktif","Active sessions"),s("${snapshot.sessions.size} sesi sintetis","${snapshot.sessions.size} synthetic sessions"),modifier=Modifier.testTag("security-sessions"),open={open(Panel.SecuritySessions)})
+        SheetRule()
+        CatalogRow(s("Kata sandi","Password"),if(snapshot.hasPassword)s("Kredensial uji tersedia","Test credential present")else s("Akun uji OAuth saja","OAuth-only test account"),
+            modifier=Modifier.testTag("security-password"),open={open(Panel.SecurityPassword)})
+        SheetRule()
+        CatalogRow(s("Zona berbahaya","Danger zone"),s("Validasi konfirmasi saja","Confirmation validation only"),modifier=Modifier.testTag("security-danger"),open={open(Panel.SecurityDanger)})
+    }
+    Card{
+        Label(s("Skenario uji","Test scenario"),14,true)
+        Label(s("Mengganti skenario hanya mereset contoh sesi dan metode masuk, bukan transaksi.","Changing scenarios resets only the sample sessions and login methods, not transactions."),12,color=s.muted)
+        Action(s("Akun dengan kata sandi","Password account"),Modifier.fillMaxWidth().testTag("security-fixture-password")){model.update{copy(securityLab=sampleSecurity())}}
+        Action(s("Akun OAuth saja","OAuth-only account"),Modifier.fillMaxWidth().testTag("security-fixture-oauth")){model.update{copy(securityLab=sampleSecurity(true))}}
+    }
+}
+
+@Composable internal fun SecurityMethodsPanel(session:Session,model:LabModel){
+    val s=style
+    val snapshot=session.securityLab
+    var selectedRemove by remember{mutableStateOf<String?>(null)}
+    var renameId by remember{mutableStateOf<String?>(null)}
+    var newName by remember{mutableStateOf("")}
+    var failed by remember{mutableStateOf(false)}
+    Label(s("Metode yang terhubung · uji","Connected methods · test"),14,true)
+    snapshot.methods.forEach{method->key(method.id){
+        Card{
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                Column(Modifier.weight(1f)){
+                    Label(s.methodName(method),16,true)
+                    Label(s.methodKind(method),12,color=s.muted)
+                }
+                Label(s("Terhubung","Linked"),12,color=s.green)
+            }
+            if(method.kind==LoginKind.Passkey)Action(s("Ubah nama uji","Rename test key"),Modifier.fillMaxWidth().testTag("security-rename-"+method.id)){
+                renameId=method.id;newName=method.label;selectedRemove=null;failed=false
+            }
+            if(renameId==method.id){
+                Field(newName,s("Nama passkey uji","Test passkey name"),"security-key-name"){newName=it.take(80);failed=false}
+                if(failed)Label(s("Nama tidak valid.","Invalid name."),12,color=s.red)
+                Action(s("Simpan nama","Save name"),Modifier.fillMaxWidth().testTag("security-save-name"),primary=true){
+                    val next=snapshot.renamePasskey(method.id,newName)
+                    if(next==null)failed=true else{model.update{copy(securityLab=next)};renameId=null}
+                }
+                Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){renameId=null}
+            }
+            if(method.kind!=LoginKind.Password){
+                Action(s("Lepaskan metode uji","Remove test method"),Modifier.fillMaxWidth().testTag("security-remove-"+method.id),enabled=snapshot.canRemove(method.id)){
+                    selectedRemove=method.id;renameId=null
+                }
+                if(!snapshot.canRemove(method.id))Label(s("Metode masuk terakhir tidak dapat dilepas.","The last login method cannot be removed."),12,color=s.muted)
+            }
+            if(selectedRemove==method.id){
+                Label(s("Lepaskan metode sintetis ini?","Remove this synthetic method?"),13,true,color=s.red)
+                IntentAction(s("Lepaskan","Remove"),Modifier.fillMaxWidth().testTag("security-remove-confirm"),ActionIntent.Destructive,snapshot.canRemove(method.id)){
+                    model.update{securityLab.remove(method.id)?.let{copy(securityLab=it)}?:this};selectedRemove=null
+                }
+                Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){selectedRemove=null}
+            }
+        }
+    }}
+    Card{
+        Label(s("Tambah metode","Add a method"),14,true)
+        Label(s("Penyambungan OAuth dan penambahan passkey memerlukan provider, challenge server dan asosiasi aplikasi yang terverifikasi. Tidak ada tindakan jaringan di lab.","Linking OAuth and adding a passkey requires provider configuration, a server challenge and verified app association. No network action is available in the lab."),12,color=s.muted)
+        if(!snapshot.hasPassword)Action(s("Atur kata sandi uji","Set test password"),Modifier.fillMaxWidth()){model.update{copy(panel=Panel.SecurityPassword)}}
+    }
+}
+
+@Composable internal fun SecuritySessionsPanel(session:Session,model:LabModel){
+    val s=style
+    val snapshot=session.securityLab
+    var selected by remember{mutableStateOf<String?>(null)}
+    var all by remember{mutableStateOf(false)}
+    Label(s("Sesi perangkat sintetis","Synthetic device sessions"),14,true)
+    CatalogGroup{
+        snapshot.sessions.sortedByDescending{it.id==snapshot.currentId}.forEachIndexed{i,device->
+            if(i>0)SheetRule()
+            CatalogRow(device.device,if(device.id==snapshot.currentId)s("Perangkat saat ini","Current device")else s("Sesi uji","Test session"),
+                modifier=Modifier.testTag("security-session-"+device.id))
+            if(snapshot.currentKnown&&device.id!=snapshot.currentId)Action(s("Cabut sesi uji","Revoke test session"),Modifier.fillMaxWidth().testTag("security-revoke-"+device.id)){
+                selected=device.id;all=false
+            }
+        }
+    }
+    if(snapshot.otherSessions.isNotEmpty())Action(s("Cabut semua sesi lain","Revoke all other sessions"),Modifier.fillMaxWidth().testTag("security-revoke-all")){
+        all=true;selected=null
+    }
+    if(selected!=null||all)Card{
+        Label(if(all)s("Cabut semua sesi uji lainnya?","Revoke all other test sessions?")else s("Cabut sesi uji ini?","Revoke this test session?"),15,true)
+        Label(s("Sesi saat ini tidak diubah. Ini hanya mengubah daftar sintetis.","The current session is untouched. This modifies only the synthetic list."),12,color=s.muted)
+        IntentAction(s("Cabut sesi","Revoke session"),Modifier.fillMaxWidth().testTag("security-revoke-confirm"),ActionIntent.Destructive,snapshot.currentKnown){
+            model.update{val next=if(all)securityLab.revokeOthers()else selected?.let(securityLab::revoke);if(next==null)this else copy(securityLab=next)}
+            selected=null;all=false
+        }
+        Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){selected=null;all=false}
+    }
+    if(!snapshot.currentKnown)Label(s("Identitas sesi saat ini tidak diketahui; tindakan diblokir.","Current session is unknown; actions are blocked."),13,color=s.red)
+    else if(snapshot.otherSessions.isEmpty())Label(s("Tidak ada sesi lain.","No other sessions."),13,color=s.muted)
+}
+
+@Composable internal fun SecurityPasswordPanel(session:Session,model:LabModel){
+    val s=style
+    val hasPassword=session.securityLab.hasPassword
+    var current by remember{mutableStateOf("")}
+    var password by remember{mutableStateOf("")}
+    var confirmation by remember{mutableStateOf("")}
+    var issue by remember{mutableStateOf<IdentityIssue?>(null)}
+    var success by remember{mutableStateOf(false)}
+    Card{
+        Label(if(hasPassword)s("Ubah kata sandi uji","Change test password")else s("Atur kata sandi uji","Set test password"),17,true)
+        Label(s("Tidak ada perubahan kata sandi akun nyata. Jangan gunakan kredensial asli.","No real account password is changed. Do not use real credentials."),12,color=s.muted)
+        if(hasPassword)IdentityPasswordField(current,s("Kata sandi uji saat ini","Current test password"),"security-current-password"){current=it;issue=null;success=false}
+        IdentityPasswordField(password,s("Kata sandi uji baru","New test password"),"security-new-password"){password=it;issue=null;success=false}
+        IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"security-confirm-password"){confirmation=it;issue=null;success=false}
+        issue?.let{Label(s.identityIssue(it),12,color=s.red)}
+        if(success)Label(s("Validasi uji berhasil; tidak ada kata sandi yang disimpan.","Test validation succeeded; no password was saved."),13,color=s.green)
+        Action(s("Isi data uji","Fill test data"),Modifier.fillMaxWidth().testTag("security-password-fill")){
+            current="sample-only";password="sample-new";confirmation=password;issue=null;success=false
+        }
+        Action(s("Uji pengaturan kata sandi","Test password update"),Modifier.fillMaxWidth().testTag("security-password-submit"),primary=true){
+            val validation=identityPasswordIssue(password,confirmation)
+            issue=if(hasPassword&&current!="sample-only")IdentityIssue.Rejected else validation
+            if(issue==null){model.update{copy(securityLab=securityLab.passwordConfirmed("sample-password")?:securityLab)};success=true}
+            current="";password="";confirmation=""
+        }
+    }
+}
+
+@Composable internal fun SecurityDangerPanel(){
+    val s=style
+    var operation by remember{mutableStateOf<DangerOperation?>(null)}
+    var input by remember{mutableStateOf("")}
+    var reviewed by remember{mutableStateOf(false)}
+    var acknowledge by remember{mutableStateOf(false)}
+    var done by remember{mutableStateOf(false)}
+    // Explicit sample preview with a sharing dependency; never queries or
+    // mutates the actual local journal. The server response is authoritative.
+    val demoEmail="demo@example.invalid"
+    fun choose(op:DangerOperation?){operation=op;input="";reviewed=false;acknowledge=false;done=false}
+    Card{
+        Label(s("Penghapusan data","Data deletion"),17,true,color=s.red)
+        Label(s("Hapus data finansial atau akun secara permanen pada aplikasi produksi. Pada lab ini hanya konfirmasi yang diuji.","Permanently delete financial data or an account in production. This lab tests confirmations only."),13,color=s.muted)
+        IntentAction(s("Uji hapus semua data","Test wipe data"),Modifier.fillMaxWidth().testTag("security-wipe"),ActionIntent.Destructive,true){choose(DangerOperation.WipeData)}
+        IntentAction(s("Uji hapus akun","Test delete account"),Modifier.fillMaxWidth().testTag("security-delete"),ActionIntent.Destructive,true){choose(DangerOperation.DeleteAccount)}
+    }
+    operation?.let{op->Card{
+        val phrase=if(op==DangerOperation.WipeData)"WIPE MY DATA"else demoEmail
+        Label(s("Ketik persis untuk melanjutkan","Type exactly to continue"),14,true)
+        Label(phrase,15,true)
+        Field(input,s("Konfirmasi uji","Test confirmation"),"security-danger-confirm"){input=it.take(254);reviewed=false;acknowledge=false;done=false}
+        val decision=dangerDecision(op,input,demoEmail,op==DangerOperation.WipeData,acknowledge)
+        if(reviewed&&decision==DangerDecision.NeedSharingAcknowledgement){
+            Label(s("Skenario uji: terdapat sumber daya bersama. Penghapusan production memerlukan persetujuan tambahan.","Test scenario: shared resources exist. Production deletion needs additional acknowledgement."),13,color=s.red)
+            CatalogRow(s("Saya memahami dampaknya","I understand the impact"),selected=acknowledge,multiple=true,modifier=Modifier.testTag("security-sharing-ack"),open={acknowledge=!acknowledge})
+        }else if(reviewed&&op==DangerOperation.WipeData&&acknowledge){
+            CatalogRow(s("Saya memahami dampaknya","I understand the impact"),selected=true,multiple=true,modifier=Modifier.testTag("security-sharing-ack"),open={acknowledge=false})
+        }
+        if(!done)IntentAction(if(reviewed)s("Konfirmasi simulasi","Confirm simulation")else s("Periksa konfirmasi","Review confirmation"),
+            Modifier.fillMaxWidth().testTag("security-danger-review"),ActionIntent.Destructive,
+            decision!=DangerDecision.InvalidConfirmation&&(!reviewed||decision==DangerDecision.ReadyForRequest)){
+            if(decision==DangerDecision.NeedSharingAcknowledgement)reviewed=true
+            else if(decision==DangerDecision.ReadyForRequest)done=true
+        }
+        if(done)Label(s("Konfirmasi uji lolos. Tidak ada akun, transaksi, sesi atau data yang dihapus.","Test confirmation passed. No account, transaction, session or data was deleted."),13,color=s.green)
+        Action(s("Tutup","Close"),Modifier.fillMaxWidth().testTag("security-danger-close")){choose(null)}
+    }}
+}

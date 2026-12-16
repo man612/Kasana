@@ -781,8 +781,8 @@
       "name": "settingsSecurity",
       "component": "@/pages/settings/subpages/security/index.vue",
       "redirect": true,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Dedicated security overview with navigation, sample-only identity and two explicit fixture scenarios. Server capability and actual security settings remain open."
     },
     {
       "line": 535,
@@ -791,8 +791,8 @@
       "name": "settingsSecurityLoginMethods",
       "component": "@/pages/settings/subpages/security/pages/login-methods.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native synthetic methods projection, guarded removal, passkey rename and last-method protection; no provider linking or genuine passkey creation without server/OS association."
     },
     {
       "line": 540,
@@ -801,8 +801,8 @@
       "name": "settingsSecuritySessions",
       "component": "@/pages/settings/subpages/security/pages/sessions.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native session list, current device protection, confirmation and single/all-other sample revocation; no genuine server session credentials or revoke endpoint."
     },
     {
       "line": 545,
@@ -811,8 +811,8 @@
       "name": "settingsSecurityPassword",
       "component": "@/pages/settings/subpages/security/pages/password.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native masked current/new/confirmation validation and explicit synthetic OAuth-only setup/change results; no real password persistence or server call."
     },
     {
       "line": 550,
@@ -821,8 +821,8 @@
       "name": "settingsSecurityDanger",
       "component": "@/pages/settings/subpages/security/pages/danger-zone.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native dry-run destructive confirmation, exact phrase/email and explicit sharing acknowledgement. No deletion of the financial fixture or live data; actual sharing/deletion/billing preflight and server mutation open."
     },
     {
       "line": 557,

@@ -224,14 +224,3 @@ private fun Style.identityTitle(page:IdentityPage)=when(page){
         }
     }
 }
-
-@Composable internal fun SecurityPanel(session:Session,model:LabModel){
-    val s=style
-    Card{
-        Label(s("Akun dan keamanan","Account and security"),17,true)
-        Label(s("Identitas produksi belum terhubung. Buku keuangan tetap menggunakan fixture lokal.","Production identity is not connected. The financial ledger still uses a local fixture."),13,color=s.muted)
-        Action(s("Uji alur autentikasi","Test authentication flow"),Modifier.fillMaxWidth().testTag("identity-open"),primary=true){
-            model.update{copy(identityLab=IdentityFlow())}
-        }
-    }
-}
