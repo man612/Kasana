@@ -340,3 +340,15 @@ classification, archived account dropdowns, bank sync, onboarding,
 unavailable optional transaction fields, loss alerts and server settings
 remain open; there are no inert toggles for them.
 37 partial, 50 missing, 9 structural-open; none production verified.
+
+### Vehicle visual correction based on actual host capture
+
+The first full detail capture showed a car glyph for a scooter and overly
+vertical information rows. Replace with original category glyphs (motorcycle,
+bicycle, land vehicle, mobility, watercraft, aircraft), right-aligned compact
+information values, a stable elastic selected tab island and per-section
+content reveal on the local tab rather than only at overlay open. Keep solid
+content tiers; translucent edge material belongs to floating controls and
+sheet, consistent with Apple Materials HIG. Dark and light actual Compose
+captures and an expanded create/edit/override/remove interaction test cover
+this change. No handset frame-rate, shader, touch, or production claim.

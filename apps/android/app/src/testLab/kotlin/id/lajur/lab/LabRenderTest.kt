@@ -146,6 +146,19 @@ class LabRenderTest {
         assertEquals(20000000L,created.vehicleBalance(id))
         assertEquals(initial.entries,created.entries)
         capture("vehicle-detail-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-edit").performClick()
+        ui.onNodeWithTag("vehicle-mileage").performScrollTo().performTextReplacement("8500")
+        ui.onNodeWithTag("vehicle-preset").performScrollTo().performClick()
+        ui.onNodeWithTag("vehicle-preset-custom").performScrollTo().performClick()
+        ui.onNodeWithTag("vehicle-rate").performScrollTo().performTextReplacement("20")
+        capture("vehicle-edit-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-save").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.VehicleDetail}
+        val revised=ui.activity.model.state.value.ledger!!
+        assertEquals(created.vehicleBalance(id),revised.vehicleBalance(id))
+        assertEquals(8500,revised.vehicle(id)!!.mileage)
+        assertEquals(VehiclePreset.Custom,revised.vehicle(id)!!.method.preset)
+        assertEquals(created.vehicle(id)!!.purchasePrice,revised.vehicle(id)!!.purchasePrice)
         ui.onNodeWithTag("vehicle-override").performClick()
         ui.onNodeWithTag("vehicle-override-amount").performTextReplacement("18000000")
         capture("vehicle-override-id-390",dialog=true)
@@ -159,6 +172,12 @@ class LabRenderTest {
         capture("vehicle-activity-id-390",dialog=true)
         ui.onNodeWithTag("vehicle-tab-2").performScrollTo().performClick()
         capture("vehicle-info-id-390",dialog=true)
+        ui.runOnIdle{ui.activity.model.update{copy(dark=false)}}
+        capture("vehicle-info-light-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-tab-0").performScrollTo().performClick()
+        capture("vehicle-detail-light-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-tab-2").performScrollTo().performClick()
+        ui.runOnIdle{ui.activity.model.update{copy(dark=true)}}
         ui.onNodeWithTag("vehicle-delete").performScrollTo().performClick()
         capture("vehicle-delete-id-390",dialog=true)
         ui.onNodeWithTag("vehicle-delete-confirm").performClick()

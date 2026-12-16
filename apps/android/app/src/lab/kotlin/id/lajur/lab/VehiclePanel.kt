@@ -40,6 +40,14 @@ import kotlin.math.roundToInt
 private fun Style.vehicleType(t:VehicleType)=if(english)t.key.replace(Regex("([a-z])([A-Z])"),"$1 $2").replaceFirstChar{it.uppercase()}else t.title
 private fun Style.vehiclePreset(p:VehiclePreset)=if(english)when(p){VehiclePreset.Default->"Standard curve";VehiclePreset.Slow->"Slow";VehiclePreset.Average->"Average";VehiclePreset.Fast->"Fast";VehiclePreset.Custom->"Fixed rate";VehiclePreset.Straight->"Straight line";VehiclePreset.Manual->"Manual value"}else p.title
 private fun Style.vehicleDate(d:LocalDate)=day(d)+" "+d.year
+private fun vehicleGlyph(t:VehicleType?)=when(t?.family){
+    "motorcycles"->LajurGlyph.Motorcycle
+    "watercraft"->LajurGlyph.Boat
+    "aircraft"->LajurGlyph.Plane
+    "mobility"->if(t==VehicleType.Bicycle||t==VehicleType.Ebike||t==VehicleType.KickScooter)LajurGlyph.Bicycle else LajurGlyph.Mobility
+    "fictional"->LajurGlyph.Spark
+    else->LajurGlyph.Vehicle
+}
 private fun Style.vehicleError(e:VehicleIssue)=when(e){
     VehicleIssue.Invalid->invoke("Periksa isian kendaraan dan metode penilaian.","Check vehicle details and valuation method.")
     VehicleIssue.Missing->invoke("Kendaraan tidak ditemukan.","Vehicle not found.")
@@ -77,7 +85,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                 list.forEachIndexed{i,v->
                     if(i>0)SheetRule()
                     CatalogRow(ledger.vehicleAccount(v.id).name,v.make+" "+v.model+" · "+v.year,ledger.vehicleBalance(v.id),
-                        glyph=LajurGlyph.Vehicle,modifier=Modifier.testTag("vehicle-row-"+v.id),
+                        glyph=vehicleGlyph(v.method.type),modifier=Modifier.testTag("vehicle-row-"+v.id),
                         open={model.update{copy(panel=Panel.VehicleDetail,selectedVehicleId=v.id,vehicleIssue=null,groupReturnId=null)}})
                 }
             }}
@@ -89,7 +97,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             var tab by remember{mutableIntStateOf(0)}
             RevealItem(0){Card{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                    LajurIcon(LajurGlyph.Vehicle,pigment(a.color),Modifier.size(30.dp))
+                    LajurIcon(vehicleGlyph(p.method.type),pigment(a.color),Modifier.size(30.dp))
                     Column(Modifier.weight(1f)){
                         Label(a.name,20,true);Label(p.make+" "+p.model+" · "+p.year,13,color=s.muted)
                     }
@@ -103,10 +111,11 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             }}
             RevealItem(1){VehicleTabs(tab){tab=it}}
             @Composable fun TabContent(selected:Int){
+                val reveal=rememberReveal(selected)
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
                     when(selected){
                         0->{
-                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            Row(Modifier.fillMaxWidth().revealAt(reveal,0).height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                                 Card(Modifier.weight(1f).fillMaxHeight()){
                                     Label(s("Harga perolehan","Acquisition cost"),12,color=s.muted)
                                     FittedRollingMoney(p.purchasePrice,20)
@@ -118,7 +127,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                                     Label(s.vehiclePreset(p.method.preset),11,color=s.muted)
                                 }
                             }
-                            Card{
+                            Card(Modifier.revealAt(reveal,1)){
                                 Label(s("Estimasi nilai","Estimated value"),16,true)
                                 VehicleChart(p,ledger.asOf)
                                 Label(s("Proyeksi berdasarkan metode penilaian; bukan harga jual pasar.","Projection based on valuation method; not a market sale price."),12,color=s.muted)
@@ -142,21 +151,22 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                             }
                         }
                         else->{
-                            CatalogGroup{
-                                CatalogRow(s("Jenis kendaraan","Vehicle type"),s.vehicleType(p.method.type));SheetRule()
-                                CatalogRow(s("Merek dan model","Make and model"),p.make+" "+p.model);SheetRule()
-                                CatalogRow(s("Varian","Trim"),p.trim.ifBlank{"—"});SheetRule()
-                                CatalogRow(s("Tahun","Year"),p.year.toString());SheetRule()
-                                CatalogRow(s("Pelat nomor","License plate"),p.plate.ifBlank{"—"});SheetRule()
-                                CatalogRow(s("Odometer","Mileage"),p.mileage?.let{"$it km"}?:"—")
-                            }
-                            CatalogGroup{
-                                CatalogRow(s("Metode penilaian","Valuation method"),s.vehiclePreset(p.method.preset));SheetRule()
-                                CatalogRow(s("Nilai sisa minimum","Salvage floor"),p.method.floor.toString()+"%")
-                                if(p.method.preset.hasRate){SheetRule();CatalogRow(s("Depresiasi tahunan","Annual depreciation"),p.method.rate.toString()+"%")}
-                                SheetRule();CatalogRow(s("Tanggal acuan","Anchor date"),s.vehicleDate(p.anchor.date),p.anchor.value)
-                            }
-                            IntentAction(s("Hapus kendaraan","Delete vehicle"),Modifier.fillMaxWidth().testTag("vehicle-delete"),ActionIntent.Destructive,!session.saving){open(Panel.VehicleDelete)}
+                            Column(Modifier.fillMaxWidth().revealAt(reveal,0)){CatalogGroup{
+                                VehicleInfoRow(s("Jenis kendaraan","Vehicle type"),s.vehicleType(p.method.type));SheetRule()
+                                VehicleInfoRow(s("Merek dan model","Make and model"),p.make+" "+p.model);SheetRule()
+                                VehicleInfoRow(s("Varian","Trim"),p.trim.ifBlank{"—"});SheetRule()
+                                VehicleInfoRow(s("Tahun","Year"),p.year.toString());SheetRule()
+                                VehicleInfoRow(s("Pelat nomor","License plate"),p.plate.ifBlank{"—"});SheetRule()
+                                VehicleInfoRow(s("Odometer","Mileage"),p.mileage?.let{"$it km"}?:"—")
+                            }}
+                            Column(Modifier.fillMaxWidth().revealAt(reveal,1)){CatalogGroup{
+                                VehicleInfoRow(s("Metode penilaian","Valuation method"),s.vehiclePreset(p.method.preset));SheetRule()
+                                VehicleInfoRow(s("Nilai sisa minimum","Salvage floor"),vehiclePercent(p.method.floor))
+                                if(p.method.preset.hasRate){SheetRule();VehicleInfoRow(s("Depresiasi tahunan","Annual depreciation"),vehiclePercent(requireNotNull(p.method.rate)))}
+                                SheetRule();VehicleInfoRow(s("Tanggal acuan","Anchor date"),s.vehicleDate(p.anchor.date))
+                                SheetRule();VehicleInfoRow(s("Nilai acuan","Anchor value"),s.money(p.anchor.value))
+                            }}
+                            IntentAction(s("Hapus kendaraan","Delete vehicle"),Modifier.fillMaxWidth().revealAt(reveal,2).testTag("vehicle-delete"),ActionIntent.Destructive,!session.saving){open(Panel.VehicleDelete)}
                         }
                     }
                 }
@@ -229,7 +239,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             Label(s("Nama kendaraan","Vehicle name"),12,true,s.muted)
             Field(name,s("Nama","Name"),"vehicle-name"){name=it.take(200)}
             CatalogRow(s("Jenis kendaraan","Vehicle type"),approvedType?.let{s.vehicleType(it)}?:s("Pilih jenis","Choose type"),
-                glyph=LajurGlyph.Vehicle,modifier=Modifier.testTag("vehicle-type"),open={typeOpen=!typeOpen})
+                glyph=vehicleGlyph(approvedType),modifier=Modifier.testTag("vehicle-type"),open={typeOpen=!typeOpen})
             AnimatedVisibility(typeOpen){
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Field(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
@@ -346,4 +356,16 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
     }
     if(vertical)Column(track){labels.indices.forEach{Option(it,Modifier.fillMaxWidth())}}
     else Row(track){labels.indices.forEach{Option(it,Modifier.weight(1f))}}
+}
+
+
+private fun vehiclePercent(rate:Double)=java.math.BigDecimal.valueOf(rate).stripTrailingZeros().toPlainString()+"%"
+
+@Composable private fun VehicleInfoRow(label:String,value:String){
+    val s=style
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=12.dp,vertical=8.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+        Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
+        Label(value,13,true,modifier=Modifier.weight(1.15f),align=TextAlign.End)
+    }
 }

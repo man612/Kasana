@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
 // Original common 24-unit stroke grammar; motion comes from the enclosing control.
-internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle }
+internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         scale(size.width / 24f, size.height / 24f, Offset.Zero) {
@@ -43,6 +43,11 @@ internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, T
                 LajurGlyph.Spark -> { line(12f,3f,12f,21f);line(3f,12f,21f,12f);line(6f,6f,18f,18f);line(6f,18f,18f,6f) }
                 LajurGlyph.Transfer -> { line(3f,8f,21f,8f);line(17f,4f,21f,8f);line(21f,8f,17f,12f);line(21f,16f,3f,16f);line(7f,12f,3f,16f);line(3f,16f,7f,20f) }
                 LajurGlyph.Vehicle -> { line(4f,14f,6f,8f);line(6f,8f,15f,8f);line(15f,8f,19f,12f);rect(3f,12f,18f,6f);circle(7f,18.5f,1.7f);circle(17f,18.5f,1.7f) }
+                LajurGlyph.Motorcycle -> { circle(5.5f,17f,3.1f);circle(18.5f,17f,3.1f);line(5.5f,17f,9.5f,11f);line(9.5f,11f,14f,11f);line(14f,11f,12.5f,15.5f);line(12.5f,15.5f,8.5f,15.5f);line(18.5f,17f,15.5f,7.5f);line(15.5f,7.5f,19f,7.5f);line(7f,9f,11f,9f) }
+                LajurGlyph.Bicycle -> { circle(5f,17f,3.1f);circle(19f,17f,3.1f);line(5f,17f,9f,9f);line(9f,9f,13f,17f);line(13f,17f,5f,17f);line(9f,9f,16f,9f);line(16f,9f,13f,17f);line(19f,17f,16f,6f);line(16f,6f,20f,6f);line(7f,7f,11f,7f) }
+                LajurGlyph.Mobility -> { circle(10f,5f,2f);circle(9f,16f,5f);line(10f,8f,12f,13f);line(12f,13f,17f,13f);line(17f,13f,20f,19f);line(20f,19f,22f,19f);line(12f,10f,16f,10f) }
+                LajurGlyph.Boat -> { line(12f,3f,12f,14f);line(12f,3f,19f,13f);line(19f,13f,12f,13f);line(11f,6f,5f,13f);line(5f,13f,10f,13f);line(3f,16f,21f,16f);line(3f,16f,6f,21f);line(21f,16f,18f,21f);line(6f,21f,18f,21f) }
+                LajurGlyph.Plane -> { line(12f,3f,12f,21f);line(12f,7f,3f,14f);line(3f,14f,3f,16f);line(3f,16f,12f,12f);line(12f,7f,21f,14f);line(21f,14f,21f,16f);line(21f,16f,12f,12f);line(12f,18f,8f,21f);line(12f,18f,16f,21f) }
                 LajurGlyph.Globe -> { circle(12f,12f,9f);line(3f,12f,21f,12f);line(12f,3f,12f,21f) }
             }
         }
