@@ -45,6 +45,29 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun portfolioCreatesAndRecordsCashWithoutChangingJournal(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Investments)}}
+        capture("investment-list-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-create").performClick()
+        ui.onNodeWithTag("portfolio-name").performTextInput("Portofolio uji")
+        capture("portfolio-edit-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.PortfolioDetail}
+        ui.onNodeWithTag("portfolio-add-event").performClick()
+        ui.onNodeWithTag("portfolio-event-amount").performScrollTo().performTextInput("250000")
+        capture("portfolio-event-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-event-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.PortfolioDetail}
+        val l=ui.activity.model.state.value.ledger!!
+        assertEquals(250000L,l.catalog.portfolios.single().balance(l.asOf).cash)
+        assertEquals(original.balances,l.balances)
+        capture("portfolio-detail-id-390",dialog=true)
+        ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
+        capture("investment-contributions-id-390",dialog=true)
+    }
+
     @Test fun ofxImportUsesFixedMappingReviewAndHistory(){
         start()
         val original=ui.activity.model.state.value.ledger!!

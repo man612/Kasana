@@ -450,3 +450,14 @@ are reused with an explicit OFX format label. Multi-account, other encodings,
 foreign currencies, investments, full OFX status/metadata, owner permissions,
 server lease/worker and device SAF acceptance remain open. 51 partial,
 36 missing, 9 structural-open.
+
+### Local manual investment portfolios
+Separate IDR portfolio book with create/edit/type/active status/delete; manually
+record deposit, withdrawal, whole-unit buy/sell, dividend, fee and valuation
+price. Replays entire chronological event history; refuses negative cash/units,
+overflow or invalid historical edits/deletions. Weighted-average whole-IDR basis
+allocates residual to final disposal. Missing prices do not become market
+values. Contribution report uses deposits minus withdrawals by month with
+portfolio filters. No journal-linked funding, market/provider data, fractional
+units, FX, holding import or production assets. No portfolio data included
+automatically in existing journal/asset totals. 54 partial, 33 missing, 9 structural-open.

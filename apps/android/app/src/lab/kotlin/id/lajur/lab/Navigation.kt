@@ -21,7 +21,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     AccountList(FeatureFamily.Assets, "Daftar akun", "Account list"),
     Loans(FeatureFamily.Assets, "Pinjaman", "Loans", Panel.Loans),
     Inventory(FeatureFamily.Assets, "Inventaris", "Inventory", Panel.Inventory),
-    Investments(FeatureFamily.Assets, "Investasi", "Investments"),
+    Investments(FeatureFamily.Assets, "Investasi", "Investments", Panel.Investments),
     Venture(FeatureFamily.Assets, "Usaha", "Venture"),
     Journal(FeatureFamily.Records, "Jurnal", "Journal"),
     Groups(FeatureFamily.Records, "Grup transaksi", "Transaction groups", Panel.Groups),
@@ -57,7 +57,7 @@ internal enum class ReportKind(val id: String, val en: String, val idDetail: Str
     NetWorth("Kekayaan bersih", "Net worth", "Aset dan kewajiban akun", "Account assets and liabilities"),
     Pivot("Pivot", "Pivot", "Alokasi per kategori", "Category allocation"),
     Drivers("Penggerak", "Drivers", "Perubahan bersih periode", "Period net change"),
-    Contributions("Kontribusi investasi", "Investment contributions", "Butuh portofolio investasi", "Requires investment portfolio"),
+    Contributions("Kontribusi investasi", "Investment contributions", "Setoran bersih portofolio", "Net portfolio contributions"),
     InvestmentCalculator("Kalkulator investasi", "Investment calculator", "Proyeksi, setoran dan inflasi", "Projection, contributions and inflation"),
     Fire("FIRE", "FIRE", "Target kebebasan finansial", "Financial independence target")
 }
@@ -198,6 +198,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 }
                 ReportKind.InvestmentCalculator -> InvestmentCalculator(ledger)
                 ReportKind.Fire -> FirePanel(session,ledger,model)
+                ReportKind.Contributions -> ContributionsPanel(ledger,model)
                 ReportKind.Drivers -> {
                     CashSummary(month)
                     CatalogGroup {

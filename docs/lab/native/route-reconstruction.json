@@ -111,8 +111,8 @@
       "name": "investments",
       "component": "@/pages/investments/investments.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Synthetic manual IDR portfolio directory, active summaries, create/edit/type/description and guarded deletion. Separate portfolio book; no market, provider, live FX or sync."
     },
     {
       "line": 90,
@@ -121,8 +121,8 @@
       "name": "portfolioDetail",
       "component": "@/pages/portfolios/portfolio-detail.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Synthetic manual portfolio cash ledger, deposits/withdrawals/dividends/fees, whole-unit buy/sell with exact replay and average cost, realized/unrealized P/L, explicit manual price, unknown-price state, activity edit/delete guarded by full replay. No fractional securities, quote/search/provider, cash transfers from journal, import, currency or production acceptance."
     },
     {
       "line": 99,
@@ -231,8 +231,8 @@
       "name": "analyticsInvestmentContributions",
       "component": "@/pages/analytics/subpages/investment-contributions/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Synthetic net external portfolio deposit minus withdrawal by month, 3/6/12-month selection and portfolio filters, chart and average. Separate from journal balances; no FX, server granularity, linked transfer, savings share or production acceptance."
     },
     {
       "line": 162,
