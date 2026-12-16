@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -67,7 +67,8 @@ internal data class Session(
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
     val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null,
-    val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null
+    val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
+    val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false
 ) {
     fun back(): Session = when {
         saving -> this
@@ -78,6 +79,15 @@ internal data class Session(
         panel==Panel.AccountGroupDetail -> copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)
         panel in setOf(Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete) ->
             copy(panel=Panel.AccountGroupDetail,selectedAccountGroupMember=null,accountGroupIssue=null)
+        panel==Panel.CsvBatchDelete -> copy(panel=Panel.CsvBatchDetail,csvHistoryError=false)
+        panel==Panel.CsvBatchDetail -> copy(panel=Panel.CsvHistory,selectedCsvBatchId=null,csvHistoryError=false)
+        panel==Panel.CsvHistory -> copy(panel=Panel.DataImport,selectedCsvBatchId=null,csvHistoryError=false)
+        panel==Panel.CsvImport -> when(csv.stage){
+            CsvStage.Upload,CsvStage.Done->copy(panel=Panel.DataImport,csv=CsvWizard(),csvPickPending=false)
+            CsvStage.Map->copy(csv=CsvWizard(),csvPickPending=false)
+            CsvStage.Review->copy(csv=csv.copy(stage=CsvStage.Map,issue=null))
+        }
+        panel==Panel.DataImport -> copy(panel=Panel.DataManagement,csv=CsvWizard(),csvPickPending=false)
         panel==Panel.DataExportConfigure -> copy(panel=Panel.DataExport,exportRequest=null,exportStatus=null)
         panel==Panel.DataExport -> copy(panel=Panel.DataManagement,exportRequest=null,exportStatus=null)
         panel in setOf(Panel.VehicleDetail,Panel.VehicleCreate) -> copy(panel=Panel.Inventory,selectedVehicleId=null,vehicleIssue=null)
@@ -270,6 +280,81 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                     selectedAccountGroupId=change.id.takeUnless{deleted},accountGroupParentId=null,selectedAccountGroupMember=null,
                     accountGroupIssue=null,saving=false,undoLedger=null,correctionUndoAccountId=null,saved=false)
             },onFailure={current.copy(saving=false,accountGroupIssue=(it as? AccountGroupFailure)?.issue?:AccountGroupIssue.Invalid)})
+        }
+    }
+
+    fun deleteCsvBatch(){
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        val id=current.selectedCsvBatchId?:return
+        if(current.panel!=Panel.CsvBatchDelete||current.saving)return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,csvHistoryError=false)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.removeCsvBatch(id)}}
+            if(generation!=ticket||mutable.value.panel!=Panel.CsvBatchDelete)return@launch
+            mutable.value=result.fold(onSuccess={next->current.copy(ledger=next,saving=false,panel=Panel.CsvHistory,
+                selectedCsvBatchId=null,csvHistoryError=false,undoLedger=ledger,correctionUndoAccountId=null,saved=true)},
+                onFailure={current.copy(saving=false,csvHistoryError=true)})
+        }
+    }
+
+    fun prepareCsvSelection():Boolean{
+        val current=mutable.value
+        if(current.panel!=Panel.CsvImport||current.csv.stage!=CsvStage.Upload||current.saving)return false
+        mutable.value=current.copy(saving=true,csvPickPending=true,csv=current.csv.copy(issue=null))
+        return true
+    }
+    fun failCsvSelection(){
+        val current=mutable.value
+        if(current.panel==Panel.CsvImport&&current.csvPickPending)
+            mutable.value=current.copy(saving=false,csvPickPending=false,csv=current.csv.copy(issue=CsvIssue.File))
+    }
+    fun completeCsvSelection(uri:android.net.Uri?){
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        if(current.panel!=Panel.CsvImport||!current.saving||!current.csvPickPending)return
+        mutable.value=current.copy(csvPickPending=false)
+        if(uri==null){mutable.value=current.copy(saving=false,csvPickPending=false);return}
+        val ticket=generation
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{
+                val input=getApplication<Application>().contentResolver.openInputStream(uri)?:error("Missing input")
+                input.use{parseCsv(readCsv(it))}
+            }}
+            if(generation!=ticket||mutable.value.panel!=Panel.CsvImport)return@launch
+            mutable.value=result.fold(onSuccess={table->current.copy(saving=false,csvPickPending=false,
+                csv=CsvWizard(CsvStage.Map,table,defaultCsvMap(table,ledger,current.general)))},
+                onFailure={current.copy(saving=false,csvPickPending=false,csv=CsvWizard(issue=CsvIssue.Format))})
+        }
+    }
+    fun reviewCsv(){
+        val current=mutable.value
+        val ledger=current.ledger?:return;val t=current.csv.table?:return;val map=current.csv.mapping?:return
+        if(current.panel!=Panel.CsvImport||current.csv.stage!=CsvStage.Map||current.saving||!map.valid(t,ledger))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,csv=current.csv.copy(issue=null))
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.previewCsv(t,map)}}
+            if(generation!=ticket||mutable.value.panel!=Panel.CsvImport)return@launch
+            mutable.value=result.fold(onSuccess={preview->current.copy(saving=false,csv=current.csv.copy(stage=CsvStage.Review,
+                preview=preview,selected=preview.recommended,issue=null))},
+                onFailure={current.copy(saving=false,csv=current.csv.copy(issue=CsvIssue.Mapping))})
+        }
+    }
+    fun commitCsv(){
+        val current=mutable.value
+        val ledger=current.ledger?:return;val t=current.csv.table?:return;val map=current.csv.mapping?:return
+        if(current.panel!=Panel.CsvImport||current.csv.stage!=CsvStage.Review||current.saving||current.csv.selected.isEmpty())return
+        val ticket=generation
+        val batchId=java.util.UUID.randomUUID().toString()
+        mutable.value=current.copy(saving=true,csv=current.csv.copy(issue=null))
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.importCsv(t,map,current.csv.selected,batchId)}}
+            if(generation!=ticket||mutable.value.panel!=Panel.CsvImport)return@launch
+            mutable.value=result.fold(onSuccess={(next,batch)->current.copy(ledger=next,saving=false,undoLedger=ledger,correctionUndoAccountId=null,
+                saved=true,csv=current.csv.copy(stage=CsvStage.Done,table=null,mapping=null,preview=null,selected=emptySet(),result=batch,issue=null))},
+                onFailure={current.copy(saving=false,csv=current.csv.copy(issue=CsvIssue.Commit))})
         }
     }
 

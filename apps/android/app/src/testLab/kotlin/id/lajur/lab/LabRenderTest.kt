@@ -96,6 +96,58 @@ class LabRenderTest {
         assertEquals(original.entries,after.entries)
     }
 
+    @Test fun importHistoryDeletesOnlyItsBatchAndRestoresOpeningOffset(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        val table=parseCsv("date,amount,note\n"+initial.asOf+",-12000,Impor histori uji")
+        val map=defaultCsvMap(table,initial,GeneralPrefs())
+        val (imported,batch)=initial.importCsv(table,map,setOf(1),"history-lab")
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.DataImport,ledger=imported)}}
+        ui.onNodeWithTag("import-history").performClick()
+        capture("csv-history-id-390",dialog=true)
+        ui.onNodeWithTag("csv-batch-"+batch.id).performClick()
+        capture("csv-batch-detail-id-390",dialog=true)
+        ui.onNodeWithTag("csv-batch-delete").performScrollTo().performClick()
+        capture("csv-batch-delete-id-390",dialog=true)
+        ui.onNodeWithTag("csv-batch-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.CsvHistory}
+        val after=ui.activity.model.state.value.ledger!!
+        assertEquals(initial.balances,after.balances)
+        assertEquals(initial.entries,after.entries)
+        assertTrue(after.catalog.csvBatches.isEmpty())
+    }
+
+    @Test fun csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        val account=initial.manualAccounts().first()
+        val table=parseCsv("date,amount,note\n"+initial.asOf+",-12000,Uji impor\n"+initial.asOf+",-12000,Uji impor\n"+initial.asOf+",25000,Uji masuk\n"+initial.asOf+",abc,Uji tidak valid")
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.DataManagement)}}
+        ui.onNodeWithTag("manage-data-import").performClick()
+        capture("data-import-id-390",dialog=true)
+        ui.onNodeWithTag("import-csv").performClick()
+        capture("csv-upload-id-390",dialog=true)
+        ui.runOnIdle{ui.activity.model.update{copy(csv=CsvWizard(CsvStage.Map,table,defaultCsvMap(table,initial,GeneralPrefs(account.id))))}}
+        capture("csv-map-id-390",dialog=true)
+        ui.onNodeWithTag("csv-review").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Review}
+        assertEquals(setOf(1,3),ui.activity.model.state.value.csv.selected)
+        capture("csv-review-id-390",dialog=true)
+        ui.onNodeWithTag("csv-commit").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Done}
+        val state=ui.activity.model.state.value
+        assertEquals(2,state.csv.result!!.imported)
+        assertEquals(1,state.csv.result!!.invalid)
+        assertEquals(state.csv.result!!.before,state.csv.result!!.after)
+        assertEquals(initial.entries.size+2,state.ledger!!.entries.size)
+        capture("csv-result-id-390",dialog=true)
+        ui.onNodeWithTag("csv-journal").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==null}
+        ui.onNodeWithTag("undo").performScrollTo().performClick()
+        assertEquals(initial.balances,ui.activity.model.state.value.ledger!!.balances)
+        assertEquals(initial.entries,ui.activity.model.state.value.ledger!!.entries)
+    }
+
     @Test fun dataExportConfigurationControlsRealSpecAndCancellation(){
         start()
         val initial=ui.activity.model.state.value.ledger!!

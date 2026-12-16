@@ -1,0 +1,63 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+@Composable internal fun CsvHistoryPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val b=ledger.csvBatch(session.selectedCsvBatchId)
+    when(session.panel){
+        Panel.CsvHistory->{
+            val batches=ledger.catalog.csvBatches.asReversed()
+            if(batches.isEmpty())RevealItem(0){Card{
+                Label(s("Belum ada riwayat impor","No import history"),16,true)
+                Action(s("Impor CSV","Import CSV"),Modifier.fillMaxWidth().testTag("csv-history-import"),true){model.update{copy(panel=Panel.CsvImport,csv=CsvWizard())}}
+            }}else RevealItem(0){CatalogGroup{
+                batches.forEachIndexed{i,batch->
+                    if(i>0)SheetRule()
+                    CatalogRow("CSV · "+s.day(batch.date)+" "+batch.date.year,
+                        batch.imported.toString()+s(" transaksi · "," transactions · ")+(ledger.accounts.firstOrNull{it.id==batch.accountId}?.name?:"—"),
+                        glyph=LajurGlyph.List,modifier=Modifier.testTag("csv-batch-"+batch.id),
+                        open={model.update{copy(panel=Panel.CsvBatchDetail,selectedCsvBatchId=batch.id,csvHistoryError=false)}})
+                }
+            }}
+        }
+        Panel.CsvBatchDetail->{
+            if(b==null)return
+            RevealItem(0){Card{
+                Label("CSV · "+s.day(b.date)+" "+b.date.year,16,true)
+                Label(b.imported.toString()+s(" transaksi diimpor"," imported transactions"),13,color=s.muted)
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Column(Modifier.weight(1f)){Label(s("Saldo sebelum","Before"),12,color=s.muted);FittedRollingMoney(b.before,20)}
+                    Column(Modifier.weight(1f)){Label(s("Saldo setelah","After"),12,color=s.muted);FittedRollingMoney(b.after,20)}
+                }
+            }}
+            val rows=ledger.entries.filter{it.id in b.rowIds}
+            RevealItem(1){CatalogGroup{
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max=288.dp)){
+                    itemsIndexed(rows,key={_,e->e.id}){i,e->
+                        if(i>0)SheetRule()
+                        CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed)
+                    }
+                }
+            }}
+            if(ledger.canRemoveCsvBatch(b.id))RevealItem(2){IntentAction(s("Hapus batch impor","Delete import batch"),
+                Modifier.fillMaxWidth().testTag("csv-batch-delete"),ActionIntent.Destructive,!session.saving){model.update{copy(panel=Panel.CsvBatchDelete,csvHistoryError=false)}}}
+            else RevealItem(2){Card{Label(s("Batch memiliki transaksi yang telah dipindah, ditautkan, atau dihapus. Penghapusan massal diblokir agar saldo dan referensi tetap aman.","This batch contains moved, linked or removed transactions. Batch deletion is blocked to preserve balances and references."),13,color=s.muted)}}
+        }
+        Panel.CsvBatchDelete->{
+            if(b==null)return
+            Confirmation(s("Hapus batch impor?","Delete import batch?"),
+                s("Hapus ","Remove ")+b.rowIds.size+s(" transaksi dan batalkan penyesuaian saldo awal batch ini. Transaksi lain tidak diubah."," transactions and reverse this batch's opening-balance adjustment. Other transactions remain unchanged."),
+                s("Batal","Cancel"),s("Hapus batch","Delete batch"),"csv-batch-confirm",!session.saving&&ledger.canRemoveCsvBatch(b.id),
+                session.csvHistoryError,{model.update{back()}}){model.deleteCsvBatch()}
+        }
+        else->Unit
+    }
+}

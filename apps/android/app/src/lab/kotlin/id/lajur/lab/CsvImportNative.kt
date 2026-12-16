@@ -1,0 +1,192 @@
+package id.lajur.lab
+
+import id.lajur.mobile.checkedSum
+import java.io.InputStream
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.UUID
+
+private const val CSV_MAX_BYTES=2*1024*1024
+private const val CSV_MAX_ROWS=2000
+internal data class CsvTable(val headers:List<String>,val rows:List<List<String>>,val delimiter:Char)
+internal enum class CsvDateOrder{DayFirst,MonthFirst}
+internal data class CsvMap(val date:String,val amount:String,val note:String?,val accountId:String,val categoryId:String,
+    val dateOrder:CsvDateOrder?=null,val recalculate:Boolean=false){
+    fun valid(t:CsvTable,l:Ledger)=date in t.headers&&amount in t.headers&&date!=amount&&(note==null||note in t.headers)&&
+        l.manualAccounts().any{it.id==accountId}&&l.categories.any{it.id==categoryId&&!it.protected}&&
+        (dateOrder!=null||!requiresDateOrder(t))
+    fun requiresDateOrder(t:CsvTable):Boolean{
+        val index=t.headers.indexOf(date)
+        return index>=0&&t.rows.any{row->row.getOrNull(index)?.trim()?.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}"))==true}
+    }
+}
+internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening}
+internal data class CsvRow(val index:Int,val date:LocalDate?,val amount:Long?,val note:String,val issue:CsvRowIssue?,val duplicate:Boolean=false)
+internal data class CsvPreview(val rows:List<CsvRow>){
+    val valid get()=rows.filter{it.issue==null}
+    val recommended get()=valid.filterNot{it.duplicate}.map{it.index}.toSet()
+    val invalid get()=rows.count{it.issue!=null}
+}
+internal data class CsvBatch(val id:String,val accountId:String,val imported:Int,val skipped:Int,val invalid:Int,
+    val before:Long,val after:Long,val rowIds:Set<String>,val date:LocalDate,val openingOffset:Long)
+internal enum class CsvStage{Upload,Map,Review,Done}
+internal enum class CsvIssue{File,Format,Mapping,Commit}
+internal data class CsvWizard(val stage:CsvStage=CsvStage.Upload,val table:CsvTable?=null,val mapping:CsvMap?=null,
+    val preview:CsvPreview?=null,val selected:Set<Int> = emptySet(),val result:CsvBatch?=null,val issue:CsvIssue?=null)
+
+internal fun readCsv(input:InputStream):String{
+    val b=ByteArrayOutputStream()
+    val buffer=ByteArray(8192)
+    while(true){
+        val n=input.read(buffer)
+        if(n<0)break
+        require(b.size()+n<=CSV_MAX_BYTES)
+        b.write(buffer,0,n)
+    }
+    return Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b.toByteArray())).toString()
+}
+internal fun parseCsv(text:String,delimiter:Char?=null):CsvTable{
+    require(text.length<=CSV_MAX_BYTES)
+    val src=text.removePrefix("\uFEFF")
+    val delim=delimiter?:run{
+        var quoted=false;val counts=mutableMapOf(',' to 0,';' to 0,'\t' to 0)
+        for(c in src){
+            if(c=='"')quoted=!quoted
+            if(!quoted&&(c=='\n'||c=='\r'))break
+            if(!quoted&&c in counts)counts[c]=counts.getValue(c)+1
+        }
+        counts.maxBy{it.value}.key
+    }
+    require(delim in listOf(',',';','\t'))
+    val raw=mutableListOf<List<String>>()
+    val fields=mutableListOf<String>();val cell=StringBuilder()
+    var quoted=false;var closed=false;var pos=0
+    fun finishField(){fields.add(cell.toString());cell.setLength(0);closed=false}
+    fun finishRow(){
+        finishField()
+        if(fields.any{it.isNotBlank()})raw.add(fields.toList())
+        fields.clear()
+        require(raw.size<=CSV_MAX_ROWS+1)
+    }
+    while(pos<src.length){
+        val c=src[pos++]
+        when{
+            quoted&&c=='"'->{if(pos<src.length&&src[pos]=='"'){cell.append('"');pos++}else{quoted=false;closed=true}}
+            quoted->cell.append(c)
+            c==delim->finishField()
+            c=='\r'||c=='\n'->{if(c=='\r'&&pos<src.length&&src[pos]=='\n')pos++;finishRow()}
+            c=='"'&&!closed&&cell.isEmpty()->quoted=true
+            closed&&(c==' '||c=='\t')->Unit
+            closed||c=='"'->error("Malformed CSV")
+            else->cell.append(c)
+        }
+        require(cell.length<=16384&&fields.size<=200)
+    }
+    require(!quoted)
+    if(fields.isNotEmpty()||cell.isNotEmpty()||closed)finishRow()
+    require(raw.size>=2)
+    val headers=raw.first().map{it.trim()}
+    require(headers.size in 2..200&&headers.all{it.isNotBlank()&&it.length<=200&&it.lowercase() !in setOf("__proto__","prototype","constructor")}&&
+        headers.map{it.lowercase()}.distinct().size==headers.size)
+    return CsvTable(headers,raw.drop(1),delim)
+}
+internal fun defaultCsvMap(t:CsvTable,ledger:Ledger,prefs:GeneralPrefs):CsvMap{
+    fun find(vararg tokens:String)=t.headers.firstOrNull{h->tokens.any{it.equals(h,true)}}
+    val date=find("date","tanggal","time","transaction_date")?:t.headers.first()
+    val amount=find("amount","nominal","amount_idr","jumlah")?.takeUnless{it==date}?:t.headers.first{it!=date}
+    return CsvMap(date,amount,find("note","description","catatan","keterangan"),prefs.source(ledger).id,ledger.defaultCategory.id)
+}
+private fun parseCsvDate(value:String,order:CsvDateOrder):LocalDate?{
+    val text=value.trim()
+    if(text.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))return runCatching{LocalDate.parse(text)}.getOrNull()
+    val parts=text.split('/','-','.')
+    if(parts.size!=3||parts[2].length!=4)return null
+    val a=parts[0].toIntOrNull()?:return null
+    val b=parts[1].toIntOrNull()?:return null
+    val year=parts[2].toIntOrNull()?:return null
+    return runCatching{if(order==CsvDateOrder.DayFirst)LocalDate.of(year,b,a)else LocalDate.of(year,a,b)}.getOrNull()
+}
+private data class CsvKey(val day:LocalDate,val amount:Long,val note:String)
+internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
+    require(map.valid(table,this))
+    val account=manualAccounts().single{it.id==map.accountId}
+    val existing=entries.filter{it.account.id==account.id&&it.isCashFlow}.map{CsvKey(it.date,it.signed,it.note.trim().lowercase())}.toMutableSet()
+    val dateIndex=table.headers.indexOf(map.date);val amountIndex=table.headers.indexOf(map.amount)
+    val noteIndex=map.note?.let{table.headers.indexOf(it)}
+    val earliest=months.last().month.atDay(1)
+    val rows=table.rows.mapIndexed{i,row->
+        if(row.size!=table.headers.size)return@mapIndexed CsvRow(i+1,null,null,"",CsvRowIssue.Width)
+        val day=parseCsvDate(row[dateIndex],map.dateOrder?:CsvDateOrder.DayFirst)
+        val raw=row[amountIndex].trim()
+        val amount=raw.takeIf{it.matches(Regex("[+-]?[0-9]{1,12}"))}?.toLongOrNull()?.takeIf{it!=0L&&it in -ACCOUNT_INPUT_LIMIT..ACCOUNT_INPUT_LIMIT}
+        val note=noteIndex?.let{row[it].trim()}.orEmpty()
+        val issue=when{
+            day==null||day<earliest||day>asOf->CsvRowIssue.Date
+            account.openingDate!=null&&day<account.openingDate->CsvRowIssue.BeforeOpening
+            amount==null->CsvRowIssue.Amount
+            note.length>1000->CsvRowIssue.Note
+            else->null
+        }
+        val duplicate=if(issue==null)!existing.add(CsvKey(requireNotNull(day),requireNotNull(amount),note.lowercase()))else false
+        CsvRow(i+1,day,amount,note,issue,duplicate)
+    }
+    return CsvPreview(rows)
+}
+internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchId:String):Pair<Ledger,CsvBatch>{
+    require(batchId.matches(Regex("[A-Za-z0-9-]{1,100}"))&&catalog.csvBatches.none{it.id==batchId})
+    val preview=previewCsv(table,map)
+    val accepted=preview.valid.filter{it.index in selected}
+    require(accepted.isNotEmpty()&&accepted.size==selected.size)
+    val a=manualAccounts().single{it.id==map.accountId}
+    val category=categories.single{it.id==map.categoryId&&!it.protected}
+    val old=balances.getValue(a)
+    // Same source balance policy: only new/at-boundary rows move existing
+    // current balance, and only when recalculation was explicitly enabled.
+    val boundary=entries.filter{it.account.id==a.id}.maxOfOrNull{it.date}
+    val backfill=accepted.filter{!map.recalculate||(boundary!=null&&requireNotNull(it.date)<boundary)}
+    val backfillDelta=backfill.fold(0L){sum,r->checkedSum(sum,requireNotNull(r.amount))}
+    val revised=a.copy(opening=checkedSum(a.opening,-backfillDelta))
+    fun remap(entry:Entry)=if(entry.account.id==a.id)entry.copy(account=revised)else entry
+    val payment=catalog.accounts[a.id]?.defaultPayment?:"bankTransfer"
+    val existingIds=(entries+planned+deleted.flatMap{it.entries}).map{it.id}.toSet()
+    val added=accepted.map{r->
+        val day=requireNotNull(r.date)
+        val id="csv-"+batchId+"-"+r.index
+        require(id !in existingIds)
+        Entry(id,day,revised,category,r.note,requireNotNull(r.amount),payment,null,time=if(day==asOf)minOf(LocalTime.NOON,asOfTime)else LocalTime.NOON)
+    }
+    val next=copy(accounts=accounts.map{if(it.id==a.id)revised else it},
+        entries=(entries.map(::remap)+added).sortedByDescending{it.date},planned=planned.map(::remap),
+        deleted=deleted.map{it.copy(entries=it.entries.map(::remap))}).reconcileTrackers()
+    val batch=CsvBatch(batchId,a.id,added.size,preview.valid.size-added.size,preview.invalid,old,next.balances.getValue(revised),added.map{it.id}.toSet(),asOf,-backfillDelta)
+    return next.copy(catalog=next.catalog.copy(csvBatches=next.catalog.csvBatches+batch)) to batch
+}
+
+
+internal fun Ledger.csvBatch(id:String?)=catalog.csvBatches.firstOrNull{it.id==id}
+internal fun Ledger.canRemoveCsvBatch(id:String):Boolean{
+    val b=csvBatch(id)?:return false
+    if(manualAccounts().none{it.id==b.accountId})return false
+    val rows=entries.filter{it.id in b.rowIds}
+    return rows.size==b.rowIds.size&&rows.all{it.account.id==b.accountId&&it.isCashFlow}&&
+        catalog.groups.none{g->g.transactionIds.any{it in b.rowIds}}&&
+        catalog.trackers.none{t->t.manualLinks.any{it in b.rowIds}}&&
+        bills.none{bill->bill.periods.any{it.transactionId in b.rowIds}}&&
+        catalog.loans.none{p->p.linkedCategories.keys.any{it in b.rowIds}}
+}
+internal fun Ledger.removeCsvBatch(id:String):Ledger{
+    require(canRemoveCsvBatch(id))
+    val b=requireNotNull(csvBatch(id))
+    val account=manualAccounts().single{it.id==b.accountId}
+    val revised=account.copy(opening=checkedSum(account.opening,-b.openingOffset))
+    fun remap(e:Entry)=if(e.account.id==account.id)e.copy(account=revised)else e
+    return copy(accounts=accounts.map{if(it.id==account.id)revised else it},
+        entries=entries.filterNot{it.id in b.rowIds}.map(::remap),
+        planned=planned.map(::remap),deleted=deleted.map{it.copy(entries=it.entries.map(::remap))},
+        catalog=catalog.copy(csvBatches=catalog.csvBatches.filterNot{it.id==id},records=catalog.records-b.rowIds,
+            trackers=catalog.trackers.map{t->t.copy(ruleLinks=t.ruleLinks-b.rowIds,rejected=t.rejected-b.rowIds)})).reconcileTrackers()
+}

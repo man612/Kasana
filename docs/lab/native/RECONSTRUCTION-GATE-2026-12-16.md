@@ -372,3 +372,37 @@ entitlement, remote permission or physical SAF roundtrip claimed. The shared
 toggle now draws a contrasting inactive track and smoothly retargets both
 track and thumb shade from the same spring. No additional dependencies.
 40 partial, 47 missing, 9 structural-open; no production-verified route.
+
+### CSV import workflow slice
+
+Oracle csv-import.vue, shared import-export/{csv-import,core}. Source
+stages upload, map, conditional account/category resolution, duplicate
+review and result. Local UTF-8 input from Android OpenDocument, limited to
+2 MB and 2,000 records, strict quoted multiline CSV, BOM and comma/semicolon/
+tab detection; header collision/forbidden names rejected. Single existing
+manual account/category, signed ungrouped whole-IDR amount, descriptive
+column, explicit day/month order for ambiguous dates, bounded fixture
+period. Duplicate exact account/date/amount/note and intra-file duplicate
+rows are deselected by default; invalid rows never selectable. Revalidated
+batch commits atomically. Preserve current balance by offsetting the
+account opening; opt-in recalculation moves only rows on or after the
+pre-import latest transaction day, while earlier rows backfill. All old
+transaction account objects are remapped consistently; batch result
+reports before/after and undo restores the whole ledger. No server
+worker/SSE, currency conversion, account/category creation/multi-resolution,
+tag/payee mapping, fuzzy match, planned merge, import history UI or real
+device/provider acceptance is claimed. This is a synthetic lab.
+42 partial, 45 missing, 9 structural-open; no production-verified routes.
+
+### Import batch history
+
+Oracle import-history/index.vue. Native local batch result, transaction
+list and guarded deletion with explicit confirmation. Delete reverses the
+specific batch opening offset and removes only its still-live cash-flow
+rows from the original account; unrelated records remain intact. Linked
+transfers, moved/trashed rows, group, manually-linked tracker, bill and
+loan references block deletion rather than performing source's separate
+linked-transfer confirmations without proof. Session undo is supported.
+Remote import history, pagination, linked-transfer deletion and provider
+authorization remain open.
+43 partial, 44 missing, 9 structural-open; no production-verified routes.

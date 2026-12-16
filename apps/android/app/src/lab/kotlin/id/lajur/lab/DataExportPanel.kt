@@ -21,13 +21,22 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
     when(session.panel){
         Panel.DataManagement->{
             RevealItem(0){CatalogGroup{
+                CatalogRow(s("Impor data","Import data"),s("Peta dan periksa file sebelum menyimpan","Map and review before saving"),glyph=LajurGlyph.List,
+                    modifier=Modifier.testTag("manage-data-import"),open={model.update{copy(panel=Panel.DataImport,csv=CsvWizard())}})
+                SheetRule()
                 CatalogRow(s("Ekspor data","Export data"),s("Simpan salinan data simulasi","Save simulation data"),glyph=LajurGlyph.Transfer,
                     modifier=Modifier.testTag("manage-data-export"),open={model.update{copy(panel=Panel.DataExport,exportStatus=null)}})
             }}
-            RevealItem(1){Card{
-                Label(s("Impor data","Import data"),15,true)
-                Label(s("Koneksi pengimpor belum tersedia di lab. Tidak ada data aplikasi asli yang dibaca atau diubah.","Importers are not connected to this lab. No real app data is read or changed."),12,color=s.muted)
+        }
+        Panel.DataImport->{
+            RevealItem(0){CatalogGroup{
+                CatalogRow("CSV",s("Pemetaan kolom dan pemeriksaan duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
+                    modifier=Modifier.testTag("import-csv"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard())}})
+                SheetRule()
+                CatalogRow(s("Riwayat impor","Import history"),ledger.catalog.csvBatches.size.toString()+s(" batch"," batches"),glyph=LajurGlyph.Calendar,
+                    modifier=Modifier.testTag("import-history"),open={model.update{copy(panel=Panel.CsvHistory,selectedCsvBatchId=null,csvHistoryError=false)}})
             }}
+            RevealItem(1){Label(s("Pengimpor OFX, YNAB, Wallet, MS Money dan pembaca mutasi belum terhubung.","OFX, YNAB, Wallet, MS Money and statement import are not connected."),12,color=s.muted)}
         }
         Panel.DataExport->{
             RevealItem(0){Card{

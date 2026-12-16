@@ -572,7 +572,7 @@
       "component": "@/pages/settings/subpages/data-management/index.vue",
       "redirect": true,
       "status": "partial",
-      "implementation": "Panel.DataManagement: actual session export entry and clear unavailable-import state; importer tabs and remote data management remain open."
+      "implementation": "Panel.DataManagement: actual session CSV import and export entries; other import providers and server settings remain open."
     },
     {
       "line": 407,
@@ -581,8 +581,8 @@
       "name": "settingsDataManagementImport",
       "component": "@/pages/settings/subpages/data-management/pages/import.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.DataImport: actual native CSV wizard and batch history; other data source importers and server-backed providers remain open."
     },
     {
       "line": 412,
@@ -611,8 +611,8 @@
       "name": "importCsv",
       "component": "@/pages/import-export/csv-import.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.CsvImport: bounded UTF-8 CSV, comma/semicolon/tab detection, column mapping, explicitly confirmed ambiguous date order, existing account/category, signed whole-IDR validation, duplicate/invalid preview, opt-in balance recalculation, atomic commit and session undo. Multi-account/category/tag/payee mapping, fuzzy match, planned merge, remote async jobs, provider and device proof remain open."
     },
     {
       "line": 433,
@@ -671,8 +671,8 @@
       "name": "importHistory",
       "component": "@/pages/import-export/import-history/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.CsvHistory: local session batches, actual transaction list, before/after balance, guarded batch deletion reverses its recorded opening offset and removes only its own unlinked live rows. Linked, moved, trashed or manually referenced rows block deletion. Server pagination, provider history, second linked-transfer confirmation, persistence and device proof remain open."
     },
     {
       "line": 477,

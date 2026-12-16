@@ -1,0 +1,186 @@
+package id.lajur.lab
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+private fun Style.csvProblem(issue:CsvRowIssue)=when(issue){
+    CsvRowIssue.Date->invoke("Tanggal tidak valid atau di luar periode lab","Invalid date or outside session period")
+    CsvRowIssue.Amount->invoke("Nominal harus rupiah bulat bertanda","Amount must be signed whole rupiah")
+    CsvRowIssue.Note->invoke("Catatan terlalu panjang","Note too long")
+    CsvRowIssue.Width->invoke("Jumlah kolom berbeda","Column count differs")
+    CsvRowIssue.BeforeOpening->invoke("Sebelum rekening dibuka","Before account opening")
+}
+private fun Style.csvStage(stage:CsvStage)=when(stage){
+    CsvStage.Upload->invoke("Pilih file","Select file")
+    CsvStage.Map->invoke("Petakan kolom","Map columns")
+    CsvStage.Review->invoke("Periksa","Review")
+    CsvStage.Done->invoke("Hasil","Results")
+}
+@Composable internal fun CsvImportPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val wizard=session.csv
+    val stage=wizard.stage
+    val reduced=LocalReducedMotion.current
+    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){model.completeCsvSelection(it)}
+    fun startFile(){
+        if(model.prepareCsvSelection()){
+            try{launcher.launch(arrayOf("text/*","application/csv","application/vnd.ms-excel"))}
+            catch(_:Exception){model.failCsvSelection()}
+        }
+    }
+    @Composable fun Error(){
+        wizard.issue?.let{issue->Label(when(issue){
+            CsvIssue.File->s("File tidak dapat dibaca.","Could not read the file.")
+            CsvIssue.Format->s("CSV tidak valid atau melebihi batas lab (2 MB / 2.000 baris).","Invalid CSV or exceeds lab limits (2 MB / 2,000 rows).")
+            CsvIssue.Mapping->s("Pemetaan kolom tidak valid.","Invalid column mapping.")
+            CsvIssue.Commit->s("Impor gagal; tidak ada saldo yang berubah.","Import failed; no balances changed.")
+        },13,color=s.red)}
+    }
+    @Composable fun StepContent(current:CsvStage){
+        val reveal=rememberReveal(current)
+        CompositionLocalProvider(LocalReveal provides reveal){
+            when(current){
+                CsvStage.Upload->{
+                    RevealItem(0){Card{
+                        LajurIcon(LajurGlyph.List,s.blue,Modifier.size(30.dp))
+                        Label(s("Impor CSV","Import CSV"),17,true)
+                        Label(s("Gunakan CSV sintetis UTF-8; maksimum 2 MB dan 2.000 baris.","Use synthetic UTF-8 CSV; up to 2 MB and 2,000 rows."),13,color=s.muted)
+                        Action(if(session.saving)s("Membaca file…","Reading file…")else s("Pilih file","Choose file"),
+                            Modifier.fillMaxWidth().testTag("csv-pick"),true,!session.saving){startFile()}
+                    }}
+                    Error()
+                }
+                CsvStage.Map->{
+                    val t=wizard.table?:return
+                    val map=wizard.mapping?:return
+                    var open by remember{mutableStateOf<String?>(null)}
+                    fun update(next:CsvMap)=model.update{if(csv.stage==CsvStage.Map&&!saving)copy(csv=csv.copy(mapping=next,issue=null))else this}
+                    FormWithPinnedAction(body={
+                        RevealItem(0){Card{
+                            Label(t.rows.size.toString()+s(" baris terdeteksi"," rows detected"),15,true)
+                            Label(s("Pemisah","Delimiter")+" · "+when(t.delimiter){','->s("Koma","Comma");';'->s("Titik koma","Semicolon");else->"Tab"},12,color=s.muted)
+                            Label(s("Nominal harus berupa rupiah bulat tanpa pemisah ribuan; minus = pengeluaran.","Whole rupiah without grouping; negative = expense."),12,color=s.muted)
+                        }}
+                        RevealItem(1){Card{
+                            Label(s("Kolom file","File columns"),15,true)
+                            @Composable fun choice(key:String,label:String,value:String?,optional:Boolean,select:(String?)->Unit){
+                                CatalogGroup{
+                                    CatalogRow(label,value?:s("Tidak dipetakan","Not mapped"),modifier=Modifier.testTag("csv-map-"+key),
+                                        open={if(!session.saving)open=if(open==key)null else key})
+                                    AnimatedVisibility(open==key){Column{
+                                        if(optional){SheetRule();CatalogRow(s("Tidak dipetakan","Not mapped"),selected=value==null,open={select(null);open=null})}
+                                        t.headers.take(200).forEach{h->SheetRule();CatalogRow(h,selected=h==value,
+                                            modifier=Modifier.testTag("csv-map-"+key+"-"+h),open={select(h);open=null})}
+                                    }}
+                                }
+                            }
+                            choice("date",s("Tanggal","Date"),map.date,false){if(it!=null)update(map.copy(date=it))}
+                            choice("amount",s("Nominal bertanda","Signed amount"),map.amount,false){if(it!=null)update(map.copy(amount=it))}
+                            choice("note",s("Catatan","Note"),map.note,true){update(map.copy(note=it))}
+                            if(map.requiresDateOrder(t)&&map.dateOrder==null)Label(s("Pilih urutan tanggal sebelum melanjutkan.","Choose the date order before continuing."),12,color=s.muted)
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Action("DD/MM/TTTT".let{if(s.english)"DD/MM/YYYY"else it},Modifier.weight(1f).testTag("csv-date-day"),map.dateOrder==CsvDateOrder.DayFirst,!session.saving){update(map.copy(dateOrder=CsvDateOrder.DayFirst))}
+                                Action("MM/DD/TTTT".let{if(s.english)"MM/DD/YYYY"else it},Modifier.weight(1f).testTag("csv-date-month"),map.dateOrder==CsvDateOrder.MonthFirst,!session.saving){update(map.copy(dateOrder=CsvDateOrder.MonthFirst))}
+                            }
+                        }}
+                        RevealItem(2){Card{
+                            Label(s("Rekening & kategori","Account & category"),15,true)
+                            CatalogGroup{
+                                CatalogRow(s("Rekening tujuan","Target account"),ledger.accounts.firstOrNull{it.id==map.accountId}?.name?:s("Pilih","Choose"),
+                                    modifier=Modifier.testTag("csv-account"),open={open=if(open=="account")null else "account"})
+                                AnimatedVisibility(open=="account"){Column{ledger.manualAccounts().forEach{a->
+                                    SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
+                                }}}
+                                SheetRule()
+                                CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),open={open=if(open=="category")null else "category"})
+                                AnimatedVisibility(open=="category"){Column{ledger.orderedCategories().filterNot{it.protected}.forEach{c->
+                                    SheetRule();CatalogRow(ledger.categoryPath(c.id),selected=c.id==map.categoryId,modifier=Modifier.testTag("csv-category-"+c.id),open={update(map.copy(categoryId=c.id));open=null})
+                                }}}
+                            }
+                        }}
+                        RevealItem(3){Card{
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Column(Modifier.weight(1f)){
+                                    Label(s("Hitung ulang saldo","Recalculate balance"),15,true)
+                                    Label(s("Jika nonaktif, saldo terkini tetap. Jika aktif, hanya transaksi baru sejak tanggal transaksi terakhir yang memindahkan saldo.","If off, current balance stays unchanged. If on, only new rows since the last transaction day move it."),12,color=s.muted)
+                                }
+                                SmallToggle(map.recalculate,!session.saving,"csv-recalculate"){update(map.copy(recalculate=!map.recalculate))}
+                            }
+                        }}
+                        Error()
+                    },footer={
+                        Action(if(session.saving)s("Memeriksa…","Checking…")else s("Periksa transaksi","Review transactions"),
+                            Modifier.fillMaxWidth().testTag("csv-review"),true,map.valid(t,ledger)&&!session.saving){model.reviewCsv()}
+                    })
+                }
+                CsvStage.Review->{
+                    val preview=wizard.preview?:return
+                    val selected=wizard.selected
+                    val rows=preview.rows
+                    val picked=preview.valid.filter{it.index in selected}
+                    val total=picked.sumOf{it.amount?:0L}
+                    FormWithPinnedAction(body={
+                        RevealItem(0){Card{
+                            Label(s("Siap diimpor","Ready to import"),13,color=s.muted)
+                            FittedRollingMoney(total,26)
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Column(Modifier.weight(1f)){Label(picked.size.toString(),20,true);Label(s("Dipilih","Selected"),12,color=s.muted)}
+                                Column(Modifier.weight(1f)){Label(preview.valid.count{it.duplicate}.toString(),20,true);Label(s("Duplikat","Duplicates"),12,color=s.muted)}
+                                Column(Modifier.weight(1f)){Label(preview.invalid.toString(),20,true,if(preview.invalid>0)s.red else s.text);Label(s("Tidak valid","Invalid"),12,color=s.muted)}
+                            }
+                            Label(s("Duplikat tidak dipilih otomatis; periksa sebelum menyertakannya.","Duplicates are not selected automatically; review before including them."),12,color=s.muted)
+                        }}
+                        RevealItem(1){CatalogGroup{
+                            LazyColumn(Modifier.fillMaxWidth().heightIn(max=290.dp).testTag("csv-preview-list")){
+                                itemsIndexed(rows,key={_,row->row.index}){i,row->
+                                    if(i>0)SheetRule()
+                                    val checked=row.index in selected
+                                    val label=row.note.ifBlank{s("Baris ","Row ")+row.index}
+                                    val subtitle=when{
+                                        row.issue!=null->s.csvProblem(row.issue)
+                                        row.duplicate->s("Kemungkinan duplikat","Potential duplicate")
+                                        else->row.date.toString()
+                                    }
+                                    CatalogRow(label,subtitle,row.amount,selected=checked,modifier=Modifier.testTag("csv-row-"+row.index),
+                                        open=if(row.issue==null&&!session.saving)({model.update{copy(csv=csv.copy(selected=if(checked)csv.selected-row.index else csv.selected+row.index))}})else null)
+                                }
+                            }
+                        }}
+                        Error()
+                    },footer={
+                        Action(if(session.saving)s("Mengimpor…","Importing…")else s("Impor ","Import ")+picked.size+s(" transaksi"," transactions"),
+                            Modifier.fillMaxWidth().testTag("csv-commit"),true,picked.isNotEmpty()&&!session.saving){model.commitCsv()}
+                    })
+                }
+                CsvStage.Done->{
+                    val r=wizard.result?:return
+                    RevealItem(0){Card{
+                        Label(s("Impor selesai","Import complete"),17,true,s.green)
+                        Label(r.imported.toString()+s(" transaksi disimpan"," transactions saved"),16,true)
+                        Label(r.skipped.toString()+s(" dilewati · "," skipped · ")+r.invalid+s(" tidak valid"," invalid"),12,color=s.muted)
+                    }}
+                    RevealItem(1){Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Card(Modifier.weight(1f).fillMaxHeight()){Label(s("Sebelum","Before"),12,color=s.muted);FittedRollingMoney(r.before,20)}
+                        Card(Modifier.weight(1f).fillMaxHeight()){Label(s("Sesudah","After"),12,color=s.muted);FittedRollingMoney(r.after,20)}
+                    }}
+                    RevealItem(2){Action(s("Buka jurnal","Open journal"),Modifier.fillMaxWidth().testTag("csv-journal"),true){
+                        model.update{copy(panel=null,tab=Tab.Journal,csv=CsvWizard(),filter="",filters=JournalFilter(),offset=0)}
+                    }}
+                }
+            }
+        }
+    }
+    Label(s.csvStage(stage)+" · "+(stage.ordinal+1)+"/4",12,true,s.muted,modifier=Modifier.padding(horizontal=4.dp))
+    if(reduced)key(stage){StepContent(stage)}
+    else AnimatedContent(stage,label="CSV import step"){StepContent(it)}
+}
