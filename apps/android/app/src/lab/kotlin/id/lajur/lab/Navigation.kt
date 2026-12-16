@@ -22,7 +22,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Loans(FeatureFamily.Assets, "Pinjaman", "Loans", Panel.Loans),
     Inventory(FeatureFamily.Assets, "Inventaris", "Inventory", Panel.Inventory),
     Investments(FeatureFamily.Assets, "Investasi", "Investments", Panel.Investments),
-    Venture(FeatureFamily.Assets, "Usaha", "Venture"),
+    Venture(FeatureFamily.Assets, "Venture", "Venture", Panel.Venture),
     Journal(FeatureFamily.Records, "Jurnal", "Journal"),
     Groups(FeatureFamily.Records, "Grup transaksi", "Transaction groups", Panel.Groups),
     Optimizations(FeatureFamily.Records, "Optimasi", "Optimizations", Panel.Optimizations),

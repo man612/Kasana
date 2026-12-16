@@ -461,3 +461,18 @@ values. Contribution report uses deposits minus withdrawals by month with
 portfolio filters. No journal-linked funding, market/provider data, fractional
 units, FX, holding import or production assets. No portfolio data included
 automatically in existing journal/asset totals. 54 partial, 33 missing, 9 structural-open.
+
+### Local venture book
+
+Oracle venture.vue, platforms.vue, deal-detail.vue, venture-deal-form,
+venture-platform-form, venture-event-form, metrics-summary, events-timeline
+and shared types/venture/{enums,deal.model,event.model,platform.model,metrics.model}.
+Local SPV single/multi-company terms, platform defaults snapshot, event lifecycle
+with initial investment, capital call/refund, manual distribution/carry, fee,
+NAV update, exit and writedown. Funded entry terms are locked; references and
+chronological replay guard deletion. Entry fee from basis points rounded to whole IDR
+unless manually entered. NAV becomes unknown after a cash movement without a new mark;
+no pretend market value. Local simple net-invested multiples and P/L explicitly
+not full upstream waterfall/IRR parity. No automatic carry, journal links,
+production provider access, logo or FX. Never moves journal money. 57 partial,
+30 missing, 9 structural-open. No APK or physical acceptance.

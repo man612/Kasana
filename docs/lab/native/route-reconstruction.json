@@ -141,8 +141,8 @@
       "name": "venture",
       "component": "@/pages/venture/venture.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Standalone local IDR venture deal list, search, create and explicit funding; aggregate recorded NAV remains unknown until valid marks. No journal/provider links, FX or API."
     },
     {
       "line": 114,
@@ -151,8 +151,8 @@
       "name": "venturePlatformsList",
       "component": "@/pages/venture/platforms.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local platform create/edit/delete, website text validation, entry/management/carry/hurdle terms, copy defaults during deal creation and protect referenced platforms."
     },
     {
       "line": 120,
@@ -161,8 +161,8 @@
       "name": "ventureDealDetail",
       "component": "@/pages/venture/deal-detail.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local detail with funding, calls, refunds, manual net distribution and carry, fee payments, NAV, exit, writedown, guarded event removal; exact whole-IDR replay, local simple multiples and P/L. No automatic waterfall, IRR, linked transactions, logo, multi-currency or backend."
     },
     {
       "line": 126,

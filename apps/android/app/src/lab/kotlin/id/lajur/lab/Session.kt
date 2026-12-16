@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -73,10 +73,16 @@ internal data class Session(
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
     val optimizeSelection:Set<String> = emptySet(),val optimizeKeep:String?=null,val optimizeMerge:Boolean=false,val optimizeEvent:String?=null,
     val optimizeTab:Int=0,val optimizeQuery:String="",val optimizeError:Boolean=false,val optimizeScan:List<TransferCandidate>?=null,
-    val portfolioId:String?=null,val portfolioEventId:String?=null,val portfolioError:Boolean=false
+    val portfolioId:String?=null,val portfolioEventId:String?=null,val portfolioError:Boolean=false,
+    val ventureDealId:String?=null,val venturePlatformId:String?=null,val ventureEventId:String?=null,val ventureError:Boolean=false
 ) {
     fun back(): Session = when {
         saving -> this
+        panel==Panel.VenturePlatforms -> copy(panel=Panel.Venture,venturePlatformId=null,ventureError=false)
+        panel in setOf(Panel.VenturePlatformEditor,Panel.VenturePlatformDelete) -> copy(panel=Panel.VenturePlatforms,venturePlatformId=null,ventureError=false)
+        panel==Panel.VentureDealDetail -> copy(panel=Panel.Venture,ventureDealId=null,ventureEventId=null,ventureError=false)
+        panel==Panel.VentureDealEditor -> copy(panel=if(ventureDealId==null)Panel.Venture else Panel.VentureDealDetail,ventureError=false)
+        panel in setOf(Panel.VentureDealDelete,Panel.VentureEventEditor,Panel.VentureEventDelete) -> copy(panel=Panel.VentureDealDetail,ventureEventId=null,ventureError=false)
         panel==Panel.PortfolioDetail -> copy(panel=Panel.Investments,portfolioId=null,portfolioEventId=null,portfolioError=false)
         panel==Panel.PortfolioEditor -> copy(panel=if(portfolioId==null)Panel.Investments else Panel.PortfolioDetail,portfolioError=false)
         panel in setOf(Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete) -> copy(panel=Panel.PortfolioDetail,portfolioEventId=null,portfolioError=false)
@@ -180,6 +186,17 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     fun update(block: Session.() -> Session) {
         val current = mutable.value
         if (!current.saving) mutable.value = current.block()
+    }
+    fun changeVenture(change:Ledger.()->Ledger,target:Panel,dealId:String?=null,platformId:String?=null){
+        val current=mutable.value;val ledger=current.ledger?:return
+        if(current.saving||current.panel !in setOf(Panel.VenturePlatformEditor,Panel.VenturePlatformDelete,Panel.VentureDealEditor,Panel.VentureDealDelete,Panel.VentureEventEditor,Panel.VentureEventDelete))return
+        val ticket=generation;mutable.value=current.copy(saving=true,ventureError=false)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.change()}}
+            if(ticket!=generation||mutable.value.panel!=current.panel)return@launch
+            mutable.value=result.fold(onSuccess={current.copy(ledger=it,panel=target,ventureDealId=dealId,venturePlatformId=platformId,ventureEventId=null,
+                ventureError=false,saving=false,undoLedger=null,saved=false)},onFailure={current.copy(saving=false,ventureError=true)})
+        }
     }
     fun changePortfolio(change:Ledger.()->Ledger,target:Panel,id:String?){
         val current=mutable.value;val ledger=current.ledger?:return

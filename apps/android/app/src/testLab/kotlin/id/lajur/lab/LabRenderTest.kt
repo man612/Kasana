@@ -45,6 +45,35 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun ventureCreatesPlatformDealAndInitialEvent(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Venture)}}
+        capture("venture-list-id-390",dialog=true)
+        ui.onNodeWithTag("venture-platforms").performClick()
+        ui.onNodeWithTag("venture-platform-create").performClick()
+        ui.onNodeWithTag("venture-platform-name").performTextInput("Platform uji")
+        capture("venture-platform-form-id-390",dialog=true)
+        ui.onNodeWithTag("venture-platform-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.VenturePlatforms}
+        capture("venture-platforms-id-390",dialog=true)
+        ui.runOnIdle{ui.activity.model.update{back()}}
+        ui.onNodeWithTag("venture-create").performClick()
+        ui.onNodeWithTag("venture-name").performTextInput("Venture uji")
+        ui.onNodeWithTag("venture-principal").performScrollTo().performTextInput("250000")
+        capture("venture-deal-form-id-390",dialog=true)
+        ui.onNodeWithTag("venture-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.VentureDealDetail}
+        ui.onNodeWithTag("venture-add-event").performScrollTo().performClick()
+        capture("venture-event-form-id-390",dialog=true)
+        ui.onNodeWithTag("venture-event-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.VentureDealDetail}
+        val l=ui.activity.model.state.value.ledger!!
+        assertEquals(250000L,l.catalog.ventureDeals.single().metrics(l.asOf).capital)
+        assertEquals(original.balances,l.balances)
+        capture("venture-deal-id-390",dialog=true)
+    }
+
     @Test fun portfolioCreatesAndRecordsCashWithoutChangingJournal(){
         start()
         val original=ui.activity.model.state.value.ledger!!

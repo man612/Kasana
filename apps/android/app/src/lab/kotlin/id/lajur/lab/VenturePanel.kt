@@ -1,0 +1,292 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.util.Locale
+import java.util.UUID
+
+private fun Style.ventureKind(k:VentureEventKind)=when(k){
+    VentureEventKind.Initial->invoke("Investasi awal","Initial investment")
+    VentureEventKind.CapitalCall->invoke("Tambahan modal","Capital call")
+    VentureEventKind.Distribution->invoke("Distribusi","Distribution")
+    VentureEventKind.NavUpdate->invoke("Pembaruan NAB","NAV update")
+    VentureEventKind.Exit->invoke("Pelepasan investasi","Exit")
+    VentureEventKind.Writedown->invoke("Penurunan nilai","Writedown")
+    VentureEventKind.FeePayment->invoke("Pembayaran biaya","Fee payment")
+    VentureEventKind.CapitalRefund->invoke("Pengembalian modal","Capital refund")
+}
+private fun Style.ventureStatus(k:VentureStatus)=when(k){
+    VentureStatus.Unfunded->invoke("Belum didanai","Unfunded")
+    VentureStatus.Outstanding->invoke("Berjalan","Outstanding")
+    VentureStatus.PartialExit->invoke("Keluar sebagian","Partial exit")
+    VentureStatus.FullyExited->invoke("Selesai","Fully exited")
+    VentureStatus.WrittenOff->invoke("Dihapus nilai","Written off")
+}
+private fun bpsText(value:Int)=BigDecimal.valueOf(value.toLong(),2).stripTrailingZeros().toPlainString()
+private fun bps(value:String):Int?=runCatching{
+    require(value.matches(Regex("[0-9]{1,3}([.,][0-9]{1,2})?")))
+    BigDecimal(value.replace(',','.')).movePointRight(2).intValueExact().also{require(it in 0..10000)}
+}.getOrNull()
+private data class VentureTermsText(val entry:String,val manage:String,val carry:String,val hurdle:String){
+    constructor(t:VentureTerms):this(bpsText(t.entryBps),bpsText(t.managementBps),bpsText(t.carryBps),bpsText(t.hurdleBps))
+    fun parsed():VentureTerms?{
+        return VentureTerms(bps(entry)?:return null,bps(manage)?:return null,bps(carry)?:return null,bps(hurdle)?:return null)
+    }
+}
+@Composable private fun VentureTermFields(t:VentureTermsText,change:(VentureTermsText)->Unit){
+    val s=style
+    Label(s("Ketentuan investasi (%)","Investment terms (%)"),14,true)
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.weight(1f)){Label(s("Biaya masuk","Entry fee"),12,color=s.muted);Field(t.entry,"0","venture-entry-percent"){change(t.copy(entry=it.take(6)))}}
+        Column(Modifier.weight(1f)){Label(s("Pengelolaan","Management"),12,color=s.muted);Field(t.manage,"0","venture-management-percent"){change(t.copy(manage=it.take(6)))}}
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.weight(1f)){Label("Carry",12,color=s.muted);Field(t.carry,"20","venture-carry-percent"){change(t.copy(carry=it.take(6)))}}
+        Column(Modifier.weight(1f)){Label("Hurdle",12,color=s.muted);Field(t.hurdle,"0","venture-hurdle-percent"){change(t.copy(hurdle=it.take(6)))}}
+    }
+}
+@Composable private fun VentureMoney(label:String,value:Long?,size:Int=19){
+    val s=style
+    Label(label,12,color=s.muted)
+    if(value==null)Label("—",size,true)else FittedRollingMoney(value,size)
+}
+@Composable internal fun VenturePanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val deal=ledger.ventureDeal(session.ventureDealId)
+    val platform=ledger.venturePlatform(session.venturePlatformId)
+    when(session.panel){
+        Panel.Venture->{
+            val deals=ledger.catalog.ventureDeals
+            val metrics=remember(deals,ledger.asOf){deals.map{it.metrics(ledger.asOf)}}
+            RevealItem(0){Card{
+                VentureMoney(s("NAB tercatat","Recorded NAV"),if(metrics.all{it.nav!=null||it.status==VentureStatus.Unfunded})metrics.sumOf{it.nav?:0L}else null,27)
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Column(Modifier.weight(1f)){VentureMoney(s("Modal & biaya bersih","Net capital & fees"),metrics.sumOf{it.paidNet})}
+                    Column(Modifier.weight(1f)){VentureMoney(s("Distribusi bersih","Net distributions"),metrics.sumOf{it.distributions})}
+                }
+                Action(s("Tambah venture","Add venture deal"),Modifier.fillMaxWidth().testTag("venture-create"),true,deals.size<100){model.update{copy(panel=Panel.VentureDealEditor,ventureDealId=null,ventureError=false)}}
+                Action(s("Kelola platform","Manage platforms"),Modifier.fillMaxWidth().testTag("venture-platforms")){model.update{copy(panel=Panel.VenturePlatforms,venturePlatformId=null,ventureError=false)}}
+            }}
+            if(deals.isEmpty())Label(s("Belum ada investasi venture","No venture investments yet"),14,color=s.muted)
+            var query by remember{mutableStateOf("")}
+            if(deals.isNotEmpty())Field(query,s("Cari venture","Search deals"),"venture-search"){query=it.take(100)}
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                items(deals.filter{it.name.contains(query,true)},key={it.id}){d->
+                    val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
+                    Card{
+                        CatalogRow(d.name,s.ventureStatus(m.status)+" · "+(ledger.venturePlatform(d.platformId)?.name?:s("Mandiri","Independent")),m.nav,modifier=Modifier.testTag("venture-"+d.id),glyph=LajurGlyph.Chart,
+                            open={model.update{copy(panel=Panel.VentureDealDetail,ventureDealId=d.id,ventureError=false)}})
+                        if(m.nav==null&&m.status!=VentureStatus.Unfunded)Label(s("Perbarui NAB setelah arus dana","Update NAV after cash flow"),12,color=s.muted)
+                    }
+                }
+            }
+            Label(s("Buku investasi manual IDR di luar rekening jurnal. Tidak ada perdagangan atau valuasi pasar otomatis.","Manual IDR investment book outside ledger accounts. No trading or automated market valuation."),12,color=s.muted)
+        }
+        Panel.VenturePlatforms->{
+            Action(s("Tambah platform","Add platform"),Modifier.fillMaxWidth().testTag("venture-platform-create"),true,ledger.catalog.venturePlatforms.size<100){model.update{copy(panel=Panel.VenturePlatformEditor,venturePlatformId=null,ventureError=false)}}
+            if(ledger.catalog.venturePlatforms.isEmpty())Label(s("Belum ada platform","No platforms yet"),14,color=s.muted)
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                items(ledger.catalog.venturePlatforms,key={it.id}){p->Card{
+                    Label(p.name,16,true)
+                    if(p.website.isNotBlank())Label(p.website,12,color=s.muted)
+                    if(p.description.isNotBlank())Label(p.description,13,color=s.muted)
+                    Label(s("Biaya masuk ","Entry ")+bpsText(p.terms.entryBps)+"% · Carry "+bpsText(p.terms.carryBps)+"%",12,color=s.muted)
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("venture-platform-edit-"+p.id)){model.update{copy(panel=Panel.VenturePlatformEditor,venturePlatformId=p.id,ventureError=false)}}
+                        IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("venture-platform-delete-"+p.id),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VenturePlatformDelete,venturePlatformId=p.id,ventureError=false)}}
+                    }
+                }}
+            }
+        }
+        Panel.VenturePlatformEditor->{
+            val id=remember(platform?.id){platform?.id?:UUID.randomUUID().toString()}
+            var name by remember(id){mutableStateOf(platform?.name.orEmpty())}
+            var website by remember(id){mutableStateOf(platform?.website.orEmpty())}
+            var description by remember(id){mutableStateOf(platform?.description.orEmpty())}
+            var terms by remember(id){mutableStateOf(VentureTermsText(platform?.terms?:VentureTerms()))}
+            FormWithPinnedAction({
+                Field(name,s("Nama platform","Platform name"),"venture-platform-name"){name=it.take(100)}
+                Field(website,s("Situs (opsional, https://)","Website (optional, https://)"),"venture-platform-website"){website=it.take(200)}
+                Field(description,s("Deskripsi","Description"),"venture-platform-description"){description=it.take(500)}
+                VentureTermFields(terms){terms=it}
+            },{
+                if(session.ventureError)Label(s("Nama, situs atau persentase tidak valid.","Invalid name, website or percentage."),13,color=s.red)
+                Action(s("Simpan platform","Save platform"),Modifier.fillMaxWidth().testTag("venture-platform-save"),true,name.isNotBlank()&&terms.parsed()!=null&&!session.saving){
+                    terms.parsed()?.let{t->model.changeVenture({saveVenturePlatform(VenturePlatform(id,name,website,description,t))},Panel.VenturePlatforms)}
+                }
+            })
+        }
+        Panel.VenturePlatformDelete->{
+            val p=platform?:return
+            Confirmation(s("Hapus platform?","Delete platform?"),s("Platform yang masih dipakai venture tidak bisa dihapus.","A platform in use by a deal cannot be deleted."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-platform-confirm",!session.saving,session.ventureError,{model.update{back()}}){
+                model.changeVenture({deleteVenturePlatform(p.id)},Panel.VenturePlatforms)
+            }
+        }
+        Panel.VentureDealEditor->{
+            val id=remember(deal?.id){deal?.id?:UUID.randomUUID().toString()}
+            var name by remember(id){mutableStateOf(deal?.name.orEmpty())}
+            var platformId by remember(id){mutableStateOf(deal?.platformId)}
+            var choosePlatform by remember(id){mutableStateOf(false)}
+            var subtype by remember(id){mutableStateOf(deal?.subtype?:VentureSubtype.MultiCompany)}
+            var company by remember(id){mutableStateOf(deal?.company.orEmpty())}
+            var principal by remember(id){mutableStateOf(deal?.principal?.toString().orEmpty())}
+            var fee by remember(id){mutableStateOf(deal?.entryFee?.toString().orEmpty())}
+            var invested by remember(id){mutableStateOf((deal?.investmentDate?:ledger.asOf).toString())}
+            var expected by remember(id){mutableStateOf(deal?.expectedExit?.toString().orEmpty())}
+            var notes by remember(id){mutableStateOf(deal?.notes.orEmpty())}
+            var terms by remember(id){mutableStateOf(VentureTermsText(deal?.terms?:VentureTerms()))}
+            val locked=deal?.events?.isNotEmpty()==true
+            val day=runCatching{LocalDate.parse(invested)}.getOrNull()
+            val exit=expected.takeIf{it.isNotBlank()}?.let{runCatching{LocalDate.parse(it)}.getOrNull()}
+            val valid=name.isNotBlank()&&(principal.toLongOrNull()?:0)>0&&day!=null&&(expected.isBlank()||exit!=null)&&terms.parsed()!=null&&(fee.isBlank()||fee.toLongOrNull()!=null)
+            FormWithPinnedAction({
+                Field(name,s("Nama venture","Deal name"),"venture-name"){name=it.take(100)}
+                DetailChoice(s("Platform","Platform"),ledger.venturePlatform(platformId)?.name?:s("Mandiri","Independent"),Modifier.testTag("venture-platform-choice")){choosePlatform=!choosePlatform}
+                if(choosePlatform)CatalogGroup{
+                    CatalogRow(s("Tanpa platform","No platform"),selected=platformId==null,open={platformId=null;choosePlatform=false})
+                    ledger.catalog.venturePlatforms.forEach{p->SheetRule();CatalogRow(p.name,selected=platformId==p.id,open={
+                        platformId=p.id;choosePlatform=false;if(deal==null)terms=VentureTermsText(p.terms)
+                    })}
+                }
+                Label(s("Jenis SPV","SPV subtype"),14,true)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Satu perusahaan","Single company"),Modifier.weight(1f),subtype==VentureSubtype.SingleCompany){subtype=VentureSubtype.SingleCompany}
+                    Action(s("Multi perusahaan","Multi company"),Modifier.weight(1f),subtype==VentureSubtype.MultiCompany){subtype=VentureSubtype.MultiCompany}
+                }
+                Field(company,s("Perusahaan target (opsional)","Target company (optional)"),"venture-company"){company=it.take(100)}
+                if(locked){
+                    Label(s("Modal dan ketentuan dikunci setelah investasi awal dicatat.","Capital and terms are locked after the initial event."),12,color=s.muted)
+                    CatalogGroup{CatalogRow(s("Pokok","Principal"),amount=deal!!.principal);SheetRule();CatalogRow(s("Biaya masuk","Entry fee"),amount=deal.actualEntryFee)}
+                }else{
+                    Label(s("Pokok investasi (IDR)","Investment principal (IDR)"),13,true)
+                    Field(principal,"IDR","venture-principal",true,18){principal=it.take(12)}
+                    Label(s("Biaya masuk tetap (opsional)","Fixed entry fee (optional)"),13,true)
+                    Field(fee,"IDR","venture-entry-fee",true,18){fee=it.take(12)}
+                    Label(s("Tanggal investasi (TTTT-BB-HH)","Investment date (YYYY-MM-DD)"),13,true)
+                    Field(invested,"YYYY-MM-DD","venture-investment-date"){invested=it.take(10)}
+                    VentureTermFields(terms){terms=it}
+                }
+                Label(s("Perkiraan exit (opsional)","Expected exit (optional)"),13,true)
+                Field(expected,"YYYY-MM-DD","venture-expected-exit"){expected=it.take(10)}
+                Field(notes,s("Catatan","Notes"),"venture-notes"){notes=it.take(500)}
+            },{
+                if(session.ventureError)Label(s("Periksa nama, pokok, tanggal dan ketentuan investasi.","Check name, principal, dates and terms."),13,color=s.red)
+                Action(s("Simpan venture","Save deal"),Modifier.fillMaxWidth().testTag("venture-save"),true,valid&&!session.saving){
+                    val d=VentureDeal(id,name,day!!,platformId,subtype,company,principal.toLong(),fee.toLongOrNull(),terms.parsed()!!,exit,notes,deal?.events.orEmpty())
+                    model.changeVenture({saveVentureDeal(d)},Panel.VentureDealDetail,dealId=id)
+                }
+            })
+        }
+        Panel.VentureDealDetail->{
+            val d=deal?:return
+            val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
+            val closed=m.status in setOf(VentureStatus.FullyExited,VentureStatus.WrittenOff)
+            RevealItem(0){Card{
+                Label(d.name,17,true)
+                Label(s.ventureStatus(m.status),13,color=s.muted)
+                VentureMoney(s("NAB tercatat","Recorded NAV"),m.nav,28)
+                Label(if(m.navDate!=null)s("Tanggal penilaian: ","Valuation date: ")+s.day(m.navDate)else s("Belum ada nilai yang valid setelah arus dana.","No valid valuation after cash flow."),12,color=s.muted)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Column(Modifier.weight(1f)){VentureMoney(s("Modal & biaya bersih","Net capital & fees"),m.paidNet)}
+                    Column(Modifier.weight(1f)){VentureMoney(s("Distribusi bersih","Net distributions"),m.distributions)}
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Column(Modifier.weight(1f)){VentureMoney(s("Laba/rugi tercatat","Recorded P/L"),m.pnl)}
+                    Column(Modifier.weight(1f)){VentureMoney(s("Modal dikembalikan","Capital refunded"),m.refunds)}
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Column(Modifier.weight(1f)){Label("TVPI",12,color=s.muted);Label(m.tvpi?.let{String.format(Locale.US,"%.2fx",it)}?:"—",19,true)}
+                    Column(Modifier.weight(1f)){Label("DPI",12,color=s.muted);Label(m.dpi?.let{String.format(Locale.US,"%.2fx",it)}?:"—",19,true)}
+                }
+                Label(s("Rasio lokal memakai modal dan biaya bersih; carry diisi manual. Bukan hasil waterfall otomatis.","Local multiples use net capital and fees; carry is entered manually. Not an automatic waterfall."),12,color=s.muted)
+            }}
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Action(s("Aktivitas","Activity"),Modifier.weight(1f).testTag("venture-add-event"),true,!closed){model.update{copy(panel=Panel.VentureEventEditor,ventureEventId=null,ventureError=false)}}
+                Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("venture-edit")){model.update{copy(panel=Panel.VentureDealEditor,ventureError=false)}}
+                IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("venture-delete"),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VentureDealDelete,ventureError=false)}}
+            }
+            CatalogGroup{
+                CatalogRow(s("Platform","Platform"),ledger.venturePlatform(d.platformId)?.name?:s("Mandiri","Independent"));SheetRule()
+                CatalogRow(s("Pokok investasi","Principal"),amount=d.principal);SheetRule()
+                CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee);SheetRule()
+                CatalogRow(s("Biaya dibayar","Fees paid"),amount=m.fees);SheetRule()
+                CatalogRow("Carry",amount=m.carry)
+                if(d.company.isNotBlank()){SheetRule();CatalogRow(d.company)}
+                if(d.notes.isNotBlank()){SheetRule();CatalogRow(d.notes)}
+            }
+            Label(s("Aktivitas","Activity"),15,true)
+            if(d.events.isEmpty())Label(s("Catat investasi awal untuk memulai.","Record the initial investment to begin."),13,color=s.muted)
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                items(d.events.sortedByDescending{it.date},key={it.id}){e->Card{
+                    CatalogRow(s.ventureKind(e.kind),s.day(e.date),e.nav?:e.gross.takeIf{it>0}?:d.principal.takeIf{e.kind==VentureEventKind.Initial})
+                    if(e.note.isNotBlank())Label(e.note,12,color=s.muted)
+                    if(e.carry>0)Label("Carry "+s.money(e.carry),12,color=s.muted)
+                    IntentAction(s("Hapus aktivitas","Delete activity"),Modifier.fillMaxWidth().testTag("venture-event-delete-"+e.id),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VentureEventDelete,ventureEventId=e.id,ventureError=false)}}
+                }}
+            }
+        }
+        Panel.VentureDealDelete->{
+            val d=deal?:return
+            Confirmation(s("Hapus venture?","Delete deal?"),s("Semua peristiwa venture lokal ini dihapus. Saldo jurnal tidak berubah.","All local venture events are removed. Journal balances stay unchanged."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-delete-confirm",!session.saving,session.ventureError,{model.update{back()}}){
+                model.changeVenture({deleteVentureDeal(d.id)},Panel.Venture)
+            }
+        }
+        Panel.VentureEventEditor->{
+            val d=deal?:return
+            val initial=d.events.isEmpty()
+            val id=remember(d.id){UUID.randomUUID().toString()}
+            var kind by remember(id){mutableStateOf(if(initial)VentureEventKind.Initial else VentureEventKind.Distribution)}
+            var expanded by remember(id){mutableStateOf(false)}
+            var date by remember(id){mutableStateOf((if(initial)d.investmentDate else ledger.asOf).toString())}
+            var gross by remember(id){mutableStateOf("")}
+            var carry by remember(id){mutableStateOf("")}
+            var nav by remember(id){mutableStateOf("")}
+            var note by remember(id){mutableStateOf("")}
+            val carryBearing=kind in setOf(VentureEventKind.Distribution,VentureEventKind.Exit)
+            val navRequired=kind in setOf(VentureEventKind.NavUpdate,VentureEventKind.Writedown,VentureEventKind.Exit)
+            val grossRequired=kind !in setOf(VentureEventKind.Initial,VentureEventKind.NavUpdate,VentureEventKind.Writedown)
+            val parsedDate=runCatching{LocalDate.parse(date)}.getOrNull()
+            val event=parsedDate?.let{VentureEvent(id,kind,it,if(grossRequired)gross.toLongOrNull()?:-1 else 0,if(carryBearing)carry.toLongOrNull()?:-1 else 0,if(navRequired)nav.toLongOrNull() else null,note)}
+            val valid=event!=null&&(runCatching{d.copy(events=d.events+event).metrics(ledger.asOf)}.isSuccess)
+            FormWithPinnedAction({
+                DetailChoice(s("Jenis aktivitas","Activity type"),s.ventureKind(kind),Modifier.testTag("venture-event-kind")){if(!initial)expanded=!expanded}
+                if(expanded)CatalogGroup{
+                    VentureEventKind.entries.filter{it!=VentureEventKind.Initial}.forEachIndexed{i,k->if(i>0)SheetRule();CatalogRow(s.ventureKind(k),selected=kind==k,modifier=Modifier.testTag("venture-kind-"+k.name),open={kind=k;expanded=false;gross="";carry="";nav=""})}
+                }
+                if(initial){
+                    CatalogGroup{CatalogRow(s("Pokok","Principal"),amount=d.principal);SheetRule();CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee)}
+                }else Field(date,"YYYY-MM-DD","venture-event-date"){date=it.take(10)}
+                if(grossRequired){Label(s("Jumlah bruto (IDR)","Gross amount (IDR)"),13,true);Field(gross,"IDR","venture-event-gross",true,18){gross=it.take(12)}}
+                if(carryBearing){
+                    Label(s("Carry aktual (isi 0 bila tidak ada)","Actual carry (enter 0 if none)"),13,true)
+                    Field(carry,"IDR","venture-event-carry",true,18){carry=it.take(12)}
+                    if(gross.toLongOrNull()!=null&&carry.toLongOrNull()!=null&&carry.toLong()<=gross.toLong())VentureMoney(s("Distribusi bersih","Net distribution"),gross.toLong()-carry.toLong())
+                }
+                if(navRequired){Label(s("NAB setelah aktivitas (IDR)","NAV after event (IDR)"),13,true);Field(nav,"IDR","venture-event-nav",true,18){nav=it.take(12)}}
+                Field(note,s("Catatan","Notes"),"venture-event-note"){note=it.take(500)}
+                Label(s("Aktivitas lokal di luar rekening jurnal. Perubahan divalidasi terhadap seluruh riwayat.","Local activity outside ledger accounts. Changes are validated against the full timeline."),12,color=s.muted)
+            },{
+                if(session.ventureError)Label(s("Urutan aktivitas atau nominal tidak valid.","Invalid event order or amount."),13,color=s.red)
+                Action(s("Simpan aktivitas","Save activity"),Modifier.fillMaxWidth().testTag("venture-event-save"),true,valid&&!session.saving){
+                    event?.let{e->model.changeVenture({addVentureEvent(d.id,e)},Panel.VentureDealDetail,dealId=d.id)}
+                }
+            })
+        }
+        Panel.VentureEventDelete->{
+            val d=deal?:return
+            val e=d.events.firstOrNull{it.id==session.ventureEventId}?:return
+            Confirmation(s("Hapus aktivitas?","Delete activity?"),s("Riwayat dihitung ulang. Penghapusan yang membuat urutan tidak valid akan ditolak.","History is replayed. Deletion that invalidates the timeline is rejected."),s("Batal","Cancel"),s("Hapus","Delete"),"venture-event-delete-confirm",!session.saving,session.ventureError,{model.update{back()}}){
+                model.changeVenture({deleteVentureEvent(d.id,e.id)},Panel.VentureDealDetail,dealId=d.id)
+            }
+        }
+        else->Unit
+    }
+}
