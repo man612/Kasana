@@ -52,7 +52,10 @@ android {
         all {
             it.systemProperty("lajur.previews", previews.get().asFile.absolutePath)
             it.systemProperty("lajur.fixture", ledgerAssets.get().file("ledger.json").asFile.absolutePath)
-            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            it.systemProperty("robolectric.dependency.repo.url",
+                if (System.getenv("LAJUR_HOST_CENTRAL_MIRROR") == "1")
+                    "https://maven-central.storage-download.googleapis.com/maven2/"
+                else "https://repo.maven.apache.org/maven2")
             it.outputs.dir(previews)
             it.maxHeapSize = "2g"
         }

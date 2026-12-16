@@ -79,3 +79,12 @@ FIRE link/entitlement and production integration remain open. Native safeguards 
 safe whole-IDR display; 0–100 years, annual returns -99.99–100%, inflation 0–15%.
 Status stays partial. Tests compare known JS recurrence results, zero/loss/invalid boundaries and
 actual Compose interaction; verification requires exact-head CI.
+
+## Host dependency transport remediation
+Exact run 49692604078 for f52424e encountered Maven Central HTTP 429 in AGP's transitive
+dependencies (gRPC, Guava, Tink, etc.) before tests. The isolated public, synthetic host-only
+workflow opts into the Google-hosted Maven Central mirror documented at
+https://docs.cloud.google.com/docs/buildpacks/java; normal builds keep the original repositories.
+Plugin versions, dependency versions, wrapper validation, cache read-only and preview-only
+task guards are unchanged. No third-party mirror, external secret or new installer. Treat the
+next exact run as unverified until completed.
