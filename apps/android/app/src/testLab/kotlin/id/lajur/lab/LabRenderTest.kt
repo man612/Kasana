@@ -60,9 +60,9 @@ class LabRenderTest {
         val account=original.accounts.first()
         val choice=ui.onNodeWithTag("ag-account-"+account.id).performScrollTo()
         choice.assertIsOff()
-        val before=choice.getUnclippedBoundsInRoot()
+        val before=choice.fetchSemanticsNode().boundsInRoot
         choice.performClick().assertIsOn()
-        assertEquals(before.width,choice.getUnclippedBoundsInRoot().width)
+        assertEquals(before.width,choice.fetchSemanticsNode().boundsInRoot.width)
         capture("account-group-link-id-390",dialog=true)
         ui.onNodeWithTag("ag-link-save").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.AccountGroupDetail}
@@ -145,9 +145,9 @@ class LabRenderTest {
         ui.onNodeWithTag("loan-link").performScrollTo().performClick()
         val choice=ui.onNodeWithTag("loan-link-loan-expense-ui").performScrollTo()
         choice.assertIsOff()
-        val before=choice.getUnclippedBoundsInRoot()
+        val before=choice.fetchSemanticsNode().boundsInRoot
         choice.performClick().assertIsOn()
-        assertEquals(before.width,choice.getUnclippedBoundsInRoot().width)
+        assertEquals(before.width,choice.fetchSemanticsNode().boundsInRoot.width)
         capture("loan-link-id-390",dialog=true)
         ui.onNodeWithTag("loan-link-save").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
