@@ -36,7 +36,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Appearance(FeatureFamily.Personal, "Tampilan", "Appearance", Panel.Appearance),
     Language(FeatureFamily.Personal, "Bahasa", "Language", Panel.Language),
     General(FeatureFamily.Personal, "Umum", "General", Panel.General),
-    Security(FeatureFamily.Personal, "Keamanan", "Security"),
+    Security(FeatureFamily.Personal, "Keamanan", "Security", Panel.Security),
     Billing(FeatureFamily.Personal, "Langganan Lajur", "Lajur subscription"),
     Currencies(FeatureFamily.Workspace, "Mata uang", "Currencies", Panel.Currencies),
     Categories(FeatureFamily.Workspace, "Kategori", "Categories", Panel.Categories),

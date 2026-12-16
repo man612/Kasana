@@ -533,3 +533,31 @@ venture NAV blocks inclusion, rather than using zero. Applies selected totals
 only on explicit action, preserves other assumptions, no journal mutation.
 Historical asset pace, recurring actual contributions, backend and device
 acceptance remain open.
+
+### Identity flow and credential-free transport boundary
+
+Oracle: auth login/register/verify-email/forgot-password/reset-password/welcome,
+routes/guards.ts, lib/auth-client.ts, lib/reset-password-token.ts, stores/auth.ts,
+shared const/auth.ts, backend config/auth.ts, better-auth middleware and
+extensions/routes. Better Auth uses /api/v1/auth, signed cookies and server
+authorization, conditional email verification, 8–128 password characters,
+60-second web resend cooldowns, IDR-only initial base currency, and server
+session revocation on password reset. The web callback handles OAuth and the
+backend includes an Expo bridge but does not trust the inherited native scheme.
+Do not register an unverified callback scheme or put cookies/reset tokens in
+navigation state; Android passkeys require server-side challenge verification
+and verified application/domain association.
+
+The KMP IdentityFlow guards route transitions and accepts typed, matching
+request replies; stale responses, wrong operation responses, missing reset
+authorization and invalid inputs fail closed. Reset and verification cooldowns
+are separate. Compose replaces the financial shell while the isolated identity
+flow is open. Credentials are composable-local, masked, not saved and restricted
+to explicitly synthetic email addresses; the only adapter is deterministic,
+synchronous sample behavior. It cannot send mail, grant server access, store
+or change a real password, or deliver tokens. The financial ledger is unchanged.
+Six auth routes are partial, not production-verified; OAuth, actual user
+sessions, secure credential transport, verified links, provider capability and
+backend integration remain open. No manifest link, network permission or
+packaging change. References: Android Developers unsafe deep links, Android
+passkey architecture, Better Auth security documentation.

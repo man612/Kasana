@@ -45,6 +45,48 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Security)}}
+        ui.onNodeWithTag("identity-open").performClick()
+        ui.onNodeWithTag("main").assertDoesNotExist()
+        capture("identity-signin-id-390")
+        ui.onNodeWithTag("identity-sign-up").performScrollTo().performClick()
+        capture("identity-signup-id-390")
+        ui.onNodeWithTag("identity-fill").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-submit").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-check").assertExists()
+        capture("identity-verification-id-390")
+        ui.onNodeWithTag("identity-check").performScrollTo().performClick()
+        capture("identity-welcome-id-390")
+        ui.onNodeWithTag("identity-currency").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.identityLab!!.canComplete)
+        ui.onNodeWithTag("identity-complete").performScrollTo().performClick()
+        assertNull(ui.activity.model.state.value.identityLab)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun sampleIdentityResetRequiresIssuedLinkAndReturnsToSignIn(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Security,identityLab=id.lajur.mobile.IdentityFlow())}}
+        ui.onNodeWithTag("identity-forgot").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-open-reset").assertDoesNotExist()
+        ui.onNodeWithTag("identity-fill").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-request-reset").performScrollTo().performClick()
+        capture("identity-forgot-id-390")
+        ui.onNodeWithTag("identity-open-reset").performScrollTo().performClick()
+        capture("identity-reset-id-390")
+        ui.onNodeWithTag("identity-fill").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-reset-submit").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-submit").assertExists()
+        assertEquals(id.lajur.mobile.IdentityAccess.Guest,ui.activity.model.state.value.identityLab!!.access)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+        ui.onNodeWithTag("identity-exit").performScrollTo().performClick()
+        assertNull(ui.activity.model.state.value.identityLab)
+    }
+
     @Test fun payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames(){
         start()
         val original=ui.activity.model.state.value.ledger!!

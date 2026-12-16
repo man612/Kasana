@@ -38,6 +38,7 @@ import kotlin.math.roundToInt
 
 private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Directory -> "Lajur."
+    Panel.Security -> invoke("Keamanan","Security")
     Panel.Trend -> invoke("Detail tren", "Explore trend")
     Panel.Bills -> invoke("Jadwal pembayaran", "Payment schedule")
     Panel.BillDetail -> invoke("Detail biaya berulang","Recurring payment details")
@@ -336,6 +337,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (panel) {
                             Panel.Directory -> DirectoryPanel(session, model)
+                            Panel.Security -> SecurityPanel(session,model)
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning) { target ->

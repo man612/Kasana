@@ -871,8 +871,8 @@
       "name": "signIn",
       "component": "@/pages/auth/login.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native fullscreen isolated IdentityScreen with masked ephemeral inputs, sample-only adapter, invalid/rejected states and guarded authenticated result. Real Better Auth transport/cookies/providers/session authorization remain unimplemented."
     },
     {
       "line": 590,
@@ -881,8 +881,8 @@
       "name": "signUp",
       "component": "@/pages/auth/register.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native form, 8–128 character validation and matching confirmation, explicit test-only signup result and verification transition. No server account creation."
     },
     {
       "line": 597,
@@ -891,8 +891,8 @@
       "name": "verifyEmail",
       "component": "@/pages/auth/verify-email.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Typed verification-pending state, explicit synthetic verified response, resend cooldown, no email delivery. Server verification and pending session restoration open."
     },
     {
       "line": 603,
@@ -901,8 +901,8 @@
       "name": "forgotPassword",
       "component": "@/pages/auth/forgot-password.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native generic sample reset request, resend cooldown and explicitly issued simulated link; no actual mail or token."
     },
     {
       "line": 610,
@@ -911,8 +911,8 @@
       "name": "resetPassword",
       "component": "@/pages/auth/reset-password.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Guarded reset state, two masked ephemeral fields, one-use authorized fixture entry, guest transition after success; production trusted link/token and server session revocation open."
     },
     {
       "line": 616,
@@ -921,8 +921,8 @@
       "name": "welcome",
       "component": "@/pages/auth/welcome.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native IDR-only base currency step, authenticated-result guard and explicit currency-confirmation reply. Production profile/currency API open."
     },
     {
       "line": 623,

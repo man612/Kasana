@@ -52,11 +52,14 @@ private fun LabApp(model: LabModel) {
     val english = shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
     val theme = remember(dark, english) { Style(dark, english) }
     val ledger = shell.ledger
-    BackHandler(!shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
+    val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
+    BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
     val reduced = animationsDisabled()
     CompositionLocalProvider(LocalStyle provides theme, LocalReducedMotion provides reduced) {
         Box(Modifier.fillMaxSize().background(theme.canvas), contentAlignment = Alignment.Center) {
-            if (ledger == null) {
+            val activeIdentity=identity
+            if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
+            else if (ledger == null) {
                 if (shell.failed) Action(theme("Gagal memuat. Coba lagi", "Could not load. Retry"), onClick = model::load)
                 else CircularProgressIndicator(color = theme.text)
             } else {
