@@ -115,7 +115,7 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
 internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, change: (String) -> Unit) {
     val s = style
     if (numeric) {
-        AmountInput(value, hint, tag, s.text, s.field, s.muted, change = change)
+        AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', change = change)
         return
     }
     val size = 15

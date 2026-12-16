@@ -67,7 +67,7 @@ internal fun Editor(
     }
     RevealItem(0) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
-            s.text, s.field, s.muted, centered = true, enabled = !saving) { edit { copy(digits = it) } }
+            s.text, s.field, s.muted, centered = true, enabled = !saving, groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = it) } }
         if (draft.digits.isNotEmpty() && draft.amount == null) {
             Label(s("Masukkan 1–12 digit, lebih dari nol.", "Enter 1–12 digits, above zero."), 13, color = s.red,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center)

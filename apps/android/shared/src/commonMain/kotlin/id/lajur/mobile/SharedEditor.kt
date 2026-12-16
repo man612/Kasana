@@ -25,14 +25,44 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+// Keep the editable value and ledger parser unchanged. The separator is presentation
+// only, and both offset directions are monotone so cursor/selection survive grouping.
+internal class RupiahGrouping(private val separator: Char) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw=text.text
+        if(raw.length<=3 || raw.any{it !in '0'..'9'}) return TransformedText(text,OffsetMapping.Identity)
+        val output=StringBuilder()
+        val forward=IntArray(raw.length+1)
+        val reverse=mutableListOf(0)
+        raw.forEachIndexed { i,digit->
+            if(i>0 && (raw.length-i)%3==0) {
+                output.append(separator)
+                reverse.add(i)
+            }
+            forward[i]=output.length
+            output.append(digit)
+            reverse.add(i+1)
+        }
+        forward[raw.length]=output.length
+        return TransformedText(AnnotatedString(output.toString()),object:OffsetMapping {
+            override fun originalToTransformed(offset:Int)=forward[offset]
+            override fun transformedToOriginal(offset:Int)=reverse[offset]
+        })
+    }
+}
 
 @Composable
 fun AmountInput(
     value: String, label: String, tag: String, ink: Color, field: Color, muted: Color,
-    centered: Boolean = false, enabled: Boolean = true, change: (String) -> Unit
+    centered: Boolean = false, enabled: Boolean = true, groupSeparator: Char? = null, change: (String) -> Unit
 ) {
+    val grouping=remember(groupSeparator){groupSeparator?.let(::RupiahGrouping) ?: VisualTransformation.None}
     val type = TextStyle(color = ink, fontSize = if (centered) 32.sp else 30.sp, fontFeatureSettings = "tnum",
         fontWeight = if (centered) FontWeight.SemiBold else null)
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
@@ -43,6 +73,7 @@ fun AmountInput(
         .heightIn(min = 52.dp).then(surface), enabled = enabled,
         textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        visualTransformation = grouping,
         decorationBox = { editor ->
             if (centered) {
                 val measurer = rememberTextMeasurer()
@@ -53,7 +84,7 @@ fun AmountInput(
                     measurer.measure(AnnotatedString(prefix), prefixStyle, maxLines = 1, softWrap = false).size.width.toDp()
                 }
                 val digitsWidth = with(density) {
-                    measurer.measure(AnnotatedString(value.ifEmpty { "0" }), type, maxLines = 1, softWrap = false).size.width.toDp()
+                    measurer.measure(grouping.filter(AnnotatedString(value.ifEmpty { "0" })).text, type, maxLines = 1, softWrap = false).size.width.toDp()
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val available = (maxWidth - prefixWidth).coerceAtLeast(12.dp)
@@ -95,7 +126,7 @@ fun BalanceTrial(dark: Boolean, english: Boolean = false) {
             BasicText(rupiah(state.balance), Modifier.testTag("trial-balance"),
                 TextStyle(color = ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
         }
-        AmountInput(state.input, copy("Jumlah", "Amount"), "trial-amount", ink, card, muted) { state = state.edit(it) }
+        AmountInput(state.input, copy("Jumlah", "Amount"), "trial-amount", ink, card, muted, groupSeparator=if(english) ',' else '.') { state = state.edit(it) }
         if (state.input.isNotEmpty() && !valid) {
             BasicText(copy("Gunakan 1–12 digit di atas nol", "Use 1–12 digits above zero"), style = TextStyle(color = ink))
         }

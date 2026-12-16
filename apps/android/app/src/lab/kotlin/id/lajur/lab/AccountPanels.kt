@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +60,15 @@ private fun SignedAccountAmount(label:String, raw:String, negative:Boolean, tag:
 }
 
 @Composable
+private fun AccountForm(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).fillMaxWidth(),
+            verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
+        footer()
+    }
+}
+
+@Composable
 internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val s=style
     val editing=session.panel==Panel.AccountEdit
@@ -77,6 +88,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val openAmount=parseAccountAmount(opening)?.takeIf{it>=0}?.let{if(negative)-it else it}
     val credit=parseAccountAmount(limit)?.takeIf{it>=0}
     val enabled=!session.saving
+    AccountForm(body={
     RevealItem(0) { Card {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountMark(Account(id,name,color,initials.ifBlank{name.take(2).uppercase()}.ifBlank{"?"},0),52.dp)
@@ -128,6 +140,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         Label(s("Limit dicatat terpisah dari saldo aktual. Pengaturan agregat kredit web belum terhubung.",
             "The limit is stored separately from the actual balance. Web credit aggregation settings are not connected."),12,color=s.muted)
     } }
+    },footer={
     if(session.saveFailed) Label(s("Akun gagal disimpan. Periksa data.","Account could not be saved. Check the input."),13,color=s.red)
     RevealItem(4) {
         Action(s("Simpan akun","Save account"),Modifier.fillMaxWidth().testTag("account-save"),true,
@@ -137,6 +150,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
             model.applyAccount(change)
         }
     }
+    })
 }
 
 @Composable
@@ -213,6 +227,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     val delta=target?.let{runCatching{checkedSum(it,-current)}.getOrNull()}?.takeIf{it in -ACCOUNT_INPUT_LIMIT..ACCOUNT_INPUT_LIMIT}
     val time=runCatching { LocalTime.parse(clock) }.getOrNull()
     val valid=delta!=null&&delta!=0L&&time!=null&&(day!=ledger.asOf||time<=ledger.asOfTime)
+    AccountForm(body={
     RevealItem(0) { Card {
         Label(account.name,16,true)
         Label(s("Saldo saat ini","Current balance"),12,color=s.muted)
@@ -274,12 +289,14 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
             Field(note,s("Opsional","Optional"),"adjust-note"){if(enabled)note=it.take(1000)}
         }
     } }
+    },footer={
     if(session.saveFailed) Label(s("Koreksi gagal disimpan. Data tetap utuh.","Correction failed. Data is unchanged."),13,color=s.red)
     RevealItem(3) {
         Action(s("Simpan koreksi","Save correction"),Modifier.fillMaxWidth().testTag("adjust-save"),true,enabled&&valid) {
             model.applyAccount(AccountChange.Adjust(account.id,id,requireNotNull(target),day,requireNotNull(time),note))
         }
     }
+    })
 }
 
 @Composable

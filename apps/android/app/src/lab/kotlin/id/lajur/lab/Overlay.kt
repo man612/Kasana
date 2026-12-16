@@ -234,7 +234,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel == Panel.Trial -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -288,9 +288,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 val group=ledger.catalog.groups.firstOrNull{it.id==session.selectedGroupId}
                                 val removing=panel==Panel.GroupRemove
                                 val member=session.selectedGroupMemberId
-                                val dissolve=if(removing && group!=null && member!=null)
-                                    runCatching { ledger.changeGroup(GroupChange.Remove(group.id,setOf(member))) }
-                                        .exceptionOrNull().let { (it as? GroupFailure)?.issue==GroupIssue.Dissolve } else false
+                                val dissolve=remember(ledger,group,member,removing) {
+                                    if(removing && group!=null && member!=null) {
+                                        val rest=group.transactionIds-ledger.expandGroupMembers(setOf(member))
+                                        (ledger.entries+ledger.planned).count{it.id in rest}<2
+                                    } else false
+                                }
                                 val body=if(removing && dissolve) s("Anggota tersisa kurang dari dua. Grup akan dibubarkan; transaksi tetap ada.",
                                     "Fewer than two members remain. The group is dissolved; transactions stay.")
                                     else if(removing) s("Transaksi dikeluarkan dari grup. Pasangan transfer ikut dikeluarkan, tanpa menghapus transaksi.",
