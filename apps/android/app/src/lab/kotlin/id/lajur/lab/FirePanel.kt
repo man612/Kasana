@@ -18,12 +18,11 @@ import id.lajur.mobile.FireParams
 import id.lajur.mobile.FireTarget
 import id.lajur.mobile.estimateFire
 import kotlin.math.roundToLong
-import kotlin.math.abs
 
 // Manual assumptions and a local, complete-month ledger seed. No portfolio/provider claims.
 internal data class FireDraft(val assets:String,val debts:String,val annual:String,val contribution:String,
     val returnPct:String="8",val inflation:String="3",val withdrawal:String="4",val lean:String="0.75",val fat:String="1.5",
-    val barista:String="",val coastYears:String="",val target:FireTarget=FireTarget.Regular){
+    val barista:String="",val coastYears:String="",val target:FireTarget=FireTarget.Regular,val sources:Set<FireSource> = emptySet()){
     fun params():FireParams?{
         fun String.num()=replace(',','.').toDoubleOrNull()
         return FireParams(assets.num()?:return null,debts.num()?:return null,annual.num()?:return null,
@@ -43,11 +42,16 @@ internal fun Ledger.fireSeed():FireSeed{
     return FireSeed(active.size,annual,net.coerceAtLeast(0.0).roundToLong(),net<0)
 }
 internal fun Ledger.fireDraft():FireDraft{
-    val cash=accounts.filter{val kind=catalog.accounts[it.id]?.kind;kind !in setOf("vehicle","loan","investment","crypto")}
-        .map{balances.getValue(it)}
+    val local=fireSources()
     val seed=fireSeed()
-    return FireDraft(cash.filter{it>0}.sum().toString(),abs(cash.filter{it<0}.sum()).toString(),
+    return FireDraft(local.cashAssets.toString(),local.cashDebt.toString(),
         seed.annual?.toString().orEmpty(),seed.contribution.toString())
+}
+private fun Style.fireSource(s:FireSource)=when(s){
+    FireSource.Portfolio->invoke("Portofolio manual","Manual portfolios")
+    FireSource.Venture->invoke("Venture","Venture")
+    FireSource.Vehicle->invoke("Kendaraan","Vehicles")
+    FireSource.Loan->invoke("Pinjaman","Dedicated loans")
 }
 private fun Style.fireTarget(t:FireTarget)=when(t){FireTarget.Lean->"Lean";FireTarget.Regular->invoke("Reguler","Regular");FireTarget.Fat->"Fat"}
 private fun Style.eta(month:Int?):String=when(month){
@@ -82,11 +86,13 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
     val s=style
     val seed=remember(ledger){ledger.fireSeed()}
     val initial=remember(ledger){ledger.fireDraft()}
+    val local=remember(ledger){ledger.fireSources()}
     val draft=session.fireDraft?:initial
     fun edit(change:FireDraft.()->FireDraft)=model.update{copy(fireDraft=(fireDraft?:initial).change())}
     val params=remember(draft){draft.params()}
     val plan=remember(params){params?.let(::estimateFire)}
     var assumptions by remember{mutableStateOf(plan==null)}
+    var sourceOpen by remember{mutableStateOf(false)}
     RevealItem(1){Card{
         Label(s("Kebebasan finansial","Financial independence"),14,color=s.muted)
         if(plan==null){
@@ -124,7 +130,26 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Field(draft.assets,s("Aset","Assets"),"fire-assets",true,18){edit{copy(assets=it.take(12))}}
                 Label(s("Kewajiban tetap (IDR)","Fixed liabilities (IDR)"),13,true)
                 Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it.take(12))}}
-                Action(s("Gunakan saldo akun lokal","Use local account balances"),Modifier.fillMaxWidth().testTag("fire-use-balance")){edit{copy(assets=initial.assets,debts=initial.debts)}}
+                Action(if(sourceOpen)s("Tutup sumber saldo","Close sources")else s("Pilih sumber saldo","Choose balance sources"),Modifier.fillMaxWidth().testTag("fire-source-choice")){sourceOpen=!sourceOpen}
+                AnimatedVisibility(sourceOpen){
+                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        CatalogGroup{
+                            CatalogRow(s("Akun lokal","Local accounts"),s("Aset dan kewajiban","Assets and liabilities"),local.cashAssets-local.cashDebt)
+                            FireSource.entries.forEach{source->
+                                val value=local.value(source)
+                                SheetRule()
+                                CatalogRow(s.fireSource(source),if(value==null)s("Valuasi belum lengkap","Valuation incomplete")else null,
+                                    value,selected=source in draft.sources,multiple=true,modifier=Modifier.testTag("fire-source-"+source.name),
+                                    open=if(value!=null||source in draft.sources)({edit{copy(sources=if(source in sources)sources-source else sources+source)}})else null)
+                            }
+                        }
+                        Label(s("Portofolio dan venture disimpan terpisah dari jurnal. Pilih hanya aset yang belum dihitung di rekening agar tidak ganda. Kendaraan bukan aset likuid otomatis.","Portfolio and venture books are separate from the journal. Select only assets not already counted in accounts. Vehicles are not automatically liquid."),12,color=s.muted)
+                        if(local.assumptions(draft.sources)==null)Label(s("Valuasi belum lengkap atau total melewati batas simulasi.","Valuation incomplete or total exceeds simulation bounds."),12,color=s.red)
+                    }
+                }
+                Action(if(draft.sources.isEmpty())s("Gunakan saldo akun lokal","Use local account balances")else s("Gunakan saldo sumber terpilih","Use selected source balances"),Modifier.fillMaxWidth().testTag("fire-use-balance"),enabled=local.assumptions(draft.sources)!=null){
+                    local.assumptions(draft.sources)?.let{(a,d)->edit{copy(assets=a.toString(),debts=d.toString())}}
+                }
                 Label(s("Pengeluaran per tahun (IDR)","Annual spending (IDR)"),13,true)
                 Field(draft.annual,s("Pengeluaran","Spending"),"fire-annual",true,18){edit{copy(annual=it.take(12))}}
                 Label(s("Arus dana bulanan (IDR)","Monthly contributions (IDR)"),13,true)
@@ -180,6 +205,6 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             }
         }}
     }
-    Label(s("Simulasi dalam rupiah hari ini, bukan jaminan hasil. Asumsi awal belum memasukkan portofolio, aset usaha, kendaraan atau pinjaman khusus. Tidak mengubah saldo transaksi.",
-        "Simulation in today's IDR, not a guaranteed return. Initial assumptions exclude portfolio, ventures, vehicles and dedicated loans. No ledger balances are modified."),12,color=s.muted)
+    Label(s("Simulasi dalam rupiah hari ini, bukan jaminan hasil. Portofolio, venture, kendaraan dan pinjaman dapat dimasukkan secara eksplisit dari saldo lokal. Tidak mengubah transaksi.",
+        "Simulation in today's IDR, not a guaranteed return. Portfolio, venture, vehicles and loans may be included explicitly from local balances. No ledger balances are modified."),12,color=s.muted)
 }

@@ -198,6 +198,21 @@ class LabRenderTest {
         assertEquals(fixture.balances,ui.activity.model.state.value.ledger!!.balances)
     }
 
+    @Test fun fireIncludesPortfolioOnlyAfterExplicitBalanceSourceSelection(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val l=original.savePortfolio(Portfolio("fire-p","Uji FIRE")).savePortfolioEvent("fire-p",PortfolioEvent("dep",PortfolioEventKind.Deposit,original.asOf,500000))
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,ledger=l,panel=Panel.Report,report=ReportKind.Fire,fireDraft=null)}}
+        ui.onNodeWithTag("fire-configure").performScrollTo().performClick()
+        ui.onNodeWithTag("fire-source-choice").performScrollTo().performClick()
+        ui.onNodeWithTag("fire-source-Portfolio").performScrollTo().performClick()
+        capture("fire-sources-id-390",dialog=true)
+        ui.onNodeWithTag("fire-use-balance").performScrollTo().performClick()
+        val state=ui.activity.model.state.value
+        assertEquals((original.fireSources().cashAssets+500000).toString(),state.fireDraft!!.assets)
+        assertEquals(original.balances,state.ledger!!.balances)
+    }
+
     @Test fun firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched(){
         start()
         val original=ui.activity.model.state.value.ledger!!

@@ -520,3 +520,16 @@ retains existing payee records rather than server force-deletion. Explicit sourc
 payee from register also respects ignored list. No new-payee threshold/promotion,
 AI extraction, backend settings or historical mutation. 61 partial, 26 missing,
 9 structural-open.
+
+### FIRE local asset-source connection
+
+Source composable/fire/build-fire-plan.ts buckets accounts, portfolios, ventures,
+vehicles and dedicated loans; liabilities remain fixed separately from invested
+assets. Native local snapshot adds explicitly selected portfolio and venture
+valuations, vehicle ledger values and dedicated outstanding loans. A standalone
+portfolio/venture book is not journal-linked: opt-in only to avoid counting the
+same funding twice; vehicles may be illiquid. Missing portfolio price or funded
+venture NAV blocks inclusion, rather than using zero. Applies selected totals
+only on explicit action, preserves other assumptions, no journal mutation.
+Historical asset pace, recurring actual contributions, backend and device
+acceptance remain open.

@@ -212,7 +212,7 @@
       "component": "@/pages/analytics/subpages/fire/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Common Kotlin FIRE math: real-return projection, 50-year horizon, net balance and fixed liabilities, spending/contribution manual overrides and local complete-month seed, regular/lean/fat/Barista/Coast assumptions, estimated ETA/range/milestones and chart. No connected portfolio/venture/vehicle/loan buckets, user settings persistence, historical pace, entitlement/API or device validation."
+      "implementation": "Common Kotlin FIRE projection, real return, complete-month cashflow, goal range and milestones; explicit optional local portfolio, venture, vehicle, and dedicated loan balances, unknown valuation blocks merge. Standalone investment books may overlap cash accounts, so default cash-only and opt-in; no historical source bucket pace, backend or device."
     },
     {
       "line": 152,
