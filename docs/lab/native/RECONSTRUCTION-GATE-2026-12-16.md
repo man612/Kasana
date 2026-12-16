@@ -809,3 +809,24 @@ normal save. Invalid HTTP(S) URLs automatically keep the details visible
 with an accessible error and existing save gate. Unlike the web, cleared
 optional fields stay available while the expanded detail section is open.
 Attachments, location and original currency removal remain unimplemented.
+
+### Transaction date and posted/planned status guard
+
+Oracle dialog-content.vue isPlannedToggleVisible, isSavedManualPlanTogglable,
+setPlannedMode, time watcher and date validation distinguish ordinary
+creation from editing an existing actual record; removing a plan clamps a
+future timestamp to now. Native now shares one draft-date policy between
+calendar and Ledger.accepts. Existing posted rows cannot become plans
+through toggle, calendar or direct draft submission; existing plans must
+be explicitly switched off before a posted date is allowed. The synthetic
+date floor combines history, applicable opening dates and loan anchor;
+transfer dates never extend into the future. New ordinary drafts retain
+the existing lab behavior of inferring planned status from a future day.
+Unchecking a future plan clamps both date and clock to the frozen session.
+Calendar gives explicit errors for malformed clock, unavailable day and
+future time and rechecks current draft key/ledger before applying. Editor
+exposes an inline date error. Existing posted/planned underlying ledgers
+remain unchanged until ordinary save. This lab uses future days only
+for planned rows, not the web's flexible historical/future-date behavior,
+and does not claim real live clocks, time zones, device keyboard or
+provider-specific planned account ownership.

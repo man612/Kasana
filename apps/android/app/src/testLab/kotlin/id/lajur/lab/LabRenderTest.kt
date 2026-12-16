@@ -45,6 +45,60 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun postedTransactionCannotBecomePlanAndCalendarExplainsInvalidClock(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val entry=ledger.entries.first{it.isCashFlow&&!it.category.protected&&ledger.canDuplicateReceipt(it)}
+        val draft=ledger.edit(entry).copy(date=ledger.asOf,time=ledger.asOfTime)
+        assertFalse(ledger.canToggleDraftPlan(draft))
+        val invalid=draft.copy(date=ledger.asOf.plusDays(1),isPlanned=true)
+        assertEquals(DraftDateIssue.PostedPlan,ledger.draftDateIssue(invalid))
+        assertFalse(ledger.accepts(invalid))
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Editor,draft=draft,original=draft,receipt=entry)}}
+        ui.onNodeWithTag("planned-toggle").assertDoesNotExist()
+        ui.onNodeWithTag("entry-date").performScrollTo().performClick()
+        if(ledger.asOf.month==ledger.asOf.plusDays(1).month)
+            ui.onNodeWithTag("date-${ledger.asOf.plusDays(1)}").assertIsNotEnabled()
+        ui.onNodeWithTag("transaction-clock").performScrollTo().performTextReplacement("99:99")
+        ui.onNodeWithTag("calendar-date-error").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("date-apply").performScrollTo().assertIsNotEnabled()
+        capture("calendar-invalid-clock-id-390")
+        ui.onNodeWithTag("transaction-clock").performScrollTo().performTextReplacement(
+            ledger.asOfTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
+        ui.onNodeWithTag("date-apply").performScrollTo().assertIsEnabled().performClick()
+        assertFalse(ui.activity.model.state.value.draft!!.isPlanned)
+        assertEquals(ledger,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun explicitPlanPostingClampsClockAndRespectsAccountOpeningDate(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val plan=ledger.begin().copy(digits="12000",isPlanned=true,date=ledger.asOf.plusDays(1),time=java.time.LocalTime.of(23,59))
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Editor,draft=plan,original=plan)}}
+        ui.onNodeWithTag("planned-toggle").performScrollTo().performClick()
+        val posted=ui.activity.model.state.value.draft!!
+        assertEquals(ledger.asOf,posted.date)
+        assertEquals(ledger.asOfTime,posted.time)
+        assertFalse(posted.isPlanned)
+        ui.onNodeWithTag("save").assertIsEnabled()
+        assertEquals(ledger,ui.activity.model.state.value.ledger)
+
+        val laterAccount=Account("opening-date-test","Rekening uji","#456789","RU",0,ledger.asOf.minusDays(2))
+        val isolated=ledger.copy(accounts=ledger.accounts+laterAccount)
+        val current=isolated.begin(laterAccount).copy(digits="1000")
+        assertEquals(laterAccount.openingDate,isolated.draftDateBounds(current).first)
+        assertNull(isolated.selectDraftDate(current,ledger.asOf.minusDays(3),ledger.asOfTime))
+        assertFalse(isolated.accepts(current.copy(date=ledger.asOf.minusDays(3))))
+        val future=isolated.selectDraftDate(current,ledger.asOf.plusDays(2),ledger.asOfTime)!!
+        assertTrue(future.isPlanned)
+        assertTrue(isolated.accepts(future))
+        val savedPlan=isolated.simulate(future)
+        val edit=savedPlan.edit(savedPlan.planned.single{it.id==future.key})
+        assertNull(savedPlan.selectDraftDate(edit,ledger.asOf,ledger.asOfTime))
+        assertTrue(savedPlan.canToggleDraftPlan(edit))
+        assertTrue(savedPlan.accepts(savedPlan.setDraftPlan(edit,false)))
+    }
+
     @Test fun duplicateReceiptAndUnsavedEditsCreateNewDatedDraftOnlyAfterConfirmation(){
         start()
         val ledger=ui.activity.model.state.value.ledger!!

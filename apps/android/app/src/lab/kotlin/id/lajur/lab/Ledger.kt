@@ -102,13 +102,9 @@ internal data class Ledger(
         date = minOf(previous.date ?: asOf, asOf))
 
     fun accepts(draft: Draft): Boolean {
-        val day = draft.date ?: asOf
-        val earliest = months.lastOrNull()?.month?.atDay(1) ?: asOf
-        return draft.valid && !(draft.isPlanned && draft.kind == Kind.Transfer) && loanDraftAllowed(draft) &&
-            (draft.kind == Kind.Transfer || !draft.category.protected) && day >= earliest && day <= asOf.plusYears(1) &&
-            (if (draft.isPlanned) day > asOf else day < asOf || (day == asOf && (draft.time ?: asOfTime) <= asOfTime)) &&
-            draft.from in accounts && (draft.from.openingDate == null || day >= draft.from.openingDate) && draft.category in categories &&
-            (draft.to?.openingDate?.let { day >= it } != false) &&
+        return draft.valid && draftDateIssue(draft)==null && loanDraftAllowed(draft) &&
+            (draft.kind == Kind.Transfer || !draft.category.protected) &&
+            draft.from in accounts && draft.category in categories &&
             (draft.editingId == null || (entries + planned).any { it.id == draft.editingId && !it.balanceAdjustment }) &&
             (draft.kind != Kind.Transfer || draft.to in accounts) &&
             draft.payment in payments && draft.note.length <= 1000 &&

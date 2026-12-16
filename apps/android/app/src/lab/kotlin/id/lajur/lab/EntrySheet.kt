@@ -86,12 +86,15 @@ internal fun Editor(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center)
         }
         val day = draft.date ?: ledger.asOf
+        val dateIssue=ledger.draftDateIssue(draft)
         Box(Modifier.heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
             .motionClick(enabled = !saving) { open(Panel.DatePicker) }.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center) {
             Label(s.day(day) + " " + day.year + " · " + (draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + if (draft.isPlanned) s(" · terencana", " · planned") else "",
-                13, color = s.muted, align = TextAlign.Center)
+                13, color = if(dateIssue==null)s.muted else s.red, align = TextAlign.Center)
         }
+        if(dateIssue!=null)Label(s.draftDateMessage(dateIssue),12,color=s.red,align=TextAlign.Center,
+            modifier=Modifier.testTag("entry-date-error").semantics{liveRegion=LiveRegionMode.Polite})
     } }
     RevealItem(1) { KindSelector(draft.kind, saving, reduced, draft.isPlanned || draft.splits.isNotEmpty()) { next ->
         edit { changeKind(next,ledger) }
@@ -145,15 +148,11 @@ internal fun Editor(
     }
     RevealItem(5) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!transfer) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            if (ledger.canToggleDraftPlan(draft)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Label(s("Terencana", "Planned"), 14, true, modifier = Modifier.weight(1f))
                 SmallToggle(draft.isPlanned, !saving, "planned-toggle") {
-                    edit {
-                        val scheduled = !isPlanned
-                        copy(isPlanned = scheduled, date = if (scheduled) maxOf(date ?: ledger.asOf, ledger.asOf.plusDays(1))
-                        else minOf(date ?: ledger.asOf, ledger.asOf))
-                    }
+                    edit { ledger.setDraftPlan(this,!isPlanned) }
                 }
             }
             if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),

@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -60,15 +62,26 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, toggle: 
     }
 }
 
+internal fun Style.draftDateMessage(issue:DraftDateIssue)=when(issue){
+    DraftDateIssue.Range -> invoke("Tanggal tidak tersedia untuk rekening atau status ini.","Date unavailable for this account or status.")
+    DraftDateIssue.FutureTime -> invoke("Jam transaksi belum boleh melebihi waktu sesi.","Transaction time cannot exceed the session time.")
+    DraftDateIssue.PlanDate -> invoke("Sesuaikan tanggal dengan status terencana.","Match the date to the planned status.")
+    DraftDateIssue.PostedPlan -> invoke("Transaksi yang sudah tercatat tidak dapat dijadikan rencana.","A posted transaction cannot become a plan.")
+    DraftDateIssue.PlannedTransfer -> invoke("Transfer tidak mendukung rencana.","Transfers cannot be planned.")
+}
+
 @Composable
 internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     val s = style
-    var month by remember { mutableStateOf(YearMonth.from(draft.date ?: ledger.asOf)) }
+    val bounds=remember(ledger,draft){ledger.draftDateBounds(draft)}
+    var month by remember { mutableStateOf(YearMonth.from((draft.date?:ledger.asOf).let{
+        if(bounds.first<=bounds.last)it.coerceIn(bounds.first,bounds.last)else ledger.asOf
+    })) }
     var day by remember { mutableStateOf(draft.date ?: ledger.asOf) }
     var clock by remember { mutableStateOf((draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
     val parsed = runCatching { java.time.LocalTime.parse(clock) }.getOrNull()
-    val earliest = ledger.months.last().month.atDay(1)
-    val latest = if (draft.kind == Kind.Transfer) ledger.asOf else ledger.asOf.plusYears(1)
+    val earliest = bounds.first
+    val latest = bounds.last
     val locale = if (s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     RevealItem(0) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +108,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                         else {
                             val date = month.atDay(number)
                             val active = date == day
-                            val enabled = date >= earliest && date <= latest
+                            val enabled = bounds.contains(date)
                             Box(Modifier.weight(1f).height(48.dp).testTag("date-${date}")
                                 .motionSelect(active, enabled) {
                                     day = date
@@ -110,16 +123,30 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         }
     }
     Field(clock, s("Jam (HH:mm)", "Time (HH:mm)"), "transaction-clock") { clock = it.take(5) }
+    val candidate=parsed?.let{ledger.selectDraftDate(draft,day,it)}
+    val dateError=when{
+        parsed==null -> s("Jam harus berformat HH:mm.","Enter time as HH:mm.")
+        !bounds.contains(day) -> s.draftDateMessage(DraftDateIssue.Range)
+        day==ledger.asOf&&parsed>ledger.asOfTime -> s.draftDateMessage(DraftDateIssue.FutureTime)
+        candidate==null -> s.draftDateMessage(DraftDateIssue.PlanDate)
+        else -> null
+    }
+    if(dateError!=null)Label(dateError,12,color=s.red,modifier=Modifier.testTag("calendar-date-error").semantics{liveRegion=LiveRegionMode.Polite})
     Action(s("Terapkan", "Apply"), Modifier.fillMaxWidth().testTag("date-apply"), true,
-        enabled = parsed != null && (day != ledger.asOf || parsed <= ledger.asOfTime)) {
+        enabled = candidate!=null) {
         model.update {
             val current = this.draft
-            if (panel != Panel.DatePicker || current == null || parsed == null) this
-            else copy(panel = Panel.Editor, draft = current.copy(date = day, time = parsed, isPlanned = day > ledger.asOf))
+            val actualLedger=this.ledger
+            val updated=if(current?.key==draft.key&&parsed!=null&&actualLedger!=null)
+                actualLedger.selectDraftDate(current,day,parsed)else null
+            if(panel!=Panel.DatePicker||updated==null)this else copy(panel=Panel.Editor,draft=updated)
         }
     }
-    Label(s("Tanggal mendatang menjadi transaksi terencana. Saldo aktual tidak berubah.",
-        "Future dates create planned records. Actual balances do not change."), 12, color = s.muted)
+    Label(if(draft.editingId==null&&draft.kind!=Kind.Transfer)
+        s("Tanggal mendatang menjadi transaksi terencana. Saldo aktual tidak berubah.",
+            "Future dates create planned records. Actual balances do not change.")
+        else s("Pemilihan tanggal tidak mengubah status transaksi.","Choosing a date does not change posting status."),
+        12,color=s.muted)
 }
 
 @Composable
