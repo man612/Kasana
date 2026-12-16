@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -65,17 +65,20 @@ internal data class Session(
     val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false, val selectedBillId:String?=null, val billIssue:BillIssue?=null,
     val selectedBudgetLineId:String?=null,val budgetIssue:BudgetIssue?=null,
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
-    val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null
+    val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
+    val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null
 ) {
     fun back(): Session = when {
         saving -> this
-        panel in setOf(Panel.AccountDetail,Panel.LoanDetail)&&groupReturnId!=null -> copy(panel=Panel.AccountGroupDetail,
-            selectedAccountGroupId=groupReturnId,groupReturnId=null,selectedAccountId=null,selectedLoanId=null,selectedLoanPaymentId=null)
+        panel in setOf(Panel.AccountDetail,Panel.LoanDetail,Panel.VehicleDetail)&&groupReturnId!=null -> copy(panel=Panel.AccountGroupDetail,
+            selectedAccountGroupId=groupReturnId,groupReturnId=null,selectedAccountId=null,selectedLoanId=null,selectedLoanPaymentId=null,selectedVehicleId=null)
         panel==Panel.AccountGroupCreate -> copy(panel=if(accountGroupParentId==null)Panel.AccountGroups else Panel.AccountGroupDetail,
             selectedAccountGroupId=accountGroupParentId,accountGroupParentId=null,accountGroupIssue=null)
         panel==Panel.AccountGroupDetail -> copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)
         panel in setOf(Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete) ->
             copy(panel=Panel.AccountGroupDetail,selectedAccountGroupMember=null,accountGroupIssue=null)
+        panel in setOf(Panel.VehicleDetail,Panel.VehicleCreate) -> copy(panel=Panel.Inventory,selectedVehicleId=null,vehicleIssue=null)
+        panel in setOf(Panel.VehicleEdit,Panel.VehicleOverride,Panel.VehicleDelete) -> copy(panel=Panel.VehicleDetail,vehicleIssue=null)
         panel in setOf(Panel.LoanDetail,Panel.LoanCreate) -> copy(panel=Panel.Loans,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)
         panel==Panel.LoanPay && selectedLoanPaymentId!=null -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
         panel in setOf(Panel.LoanPaymentDelete,Panel.LoanUnlink) -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
@@ -117,7 +120,8 @@ internal data class Session(
         else -> this
     }
     fun openGroupedAccount(account:Account,groupId:String,loan:Boolean)=
-        if(loan)copy(panel=Panel.LoanDetail,selectedLoanId=account.id,selectedLoanPaymentId=null,groupReturnId=groupId,loanIssue=null)
+        if(ledger?.vehicle(account.id)!=null)copy(panel=Panel.VehicleDetail,selectedVehicleId=account.id,groupReturnId=groupId,vehicleIssue=null)
+        else if(loan)copy(panel=Panel.LoanDetail,selectedLoanId=account.id,selectedLoanPaymentId=null,groupReturnId=groupId,loanIssue=null)
         else copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=groupId,saveFailed=false)
     fun cancelDraft() = copy(panel = if (draft?.editingId != null && receipt != null) Panel.Receipt else null,
         draft = null, original = null, saveFailed = false, createMore = false)
@@ -263,6 +267,32 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                     selectedAccountGroupId=change.id.takeUnless{deleted},accountGroupParentId=null,selectedAccountGroupMember=null,
                     accountGroupIssue=null,saving=false,undoLedger=null,correctionUndoAccountId=null,saved=false)
             },onFailure={current.copy(saving=false,accountGroupIssue=(it as? AccountGroupFailure)?.issue?:AccountGroupIssue.Invalid)})
+        }
+    }
+
+    fun applyVehicle(change:VehicleChange){
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        if(current.saving||current.draft!=null)return
+        val expected=when(change){
+            is VehicleChange.Save->if(change.create)Panel.VehicleCreate else Panel.VehicleEdit
+            is VehicleChange.Override->Panel.VehicleOverride
+            is VehicleChange.Delete->Panel.VehicleDelete
+        }
+        if(current.panel!=expected||(expected!=Panel.VehicleCreate&&current.selectedVehicleId!=change.id))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,vehicleIssue=null)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.changeVehicle(change)}}
+            if(generation!=ticket||mutable.value.panel!=expected)return@launch
+            mutable.value=result.fold(onSuccess={next->
+                val deleted=change is VehicleChange.Delete
+                val group=current.groupReturnId?.takeIf{deleted&&next.accountGroup(it)!=null}
+                current.copy(ledger=next,panel=if(deleted){if(group==null)Panel.Inventory else Panel.AccountGroupDetail}else Panel.VehicleDetail,
+                    selectedVehicleId=change.id.takeUnless{deleted},selectedAccountGroupId=group?:current.selectedAccountGroupId,
+                    groupReturnId=if(deleted)null else current.groupReturnId,saving=false,vehicleIssue=null,
+                    undoLedger=null,correctionUndoAccountId=null,saved=false)
+            },onFailure={current.copy(saving=false,vehicleIssue=(it as? VehicleFailure)?.issue?:VehicleIssue.Invalid)})
         }
     }
 

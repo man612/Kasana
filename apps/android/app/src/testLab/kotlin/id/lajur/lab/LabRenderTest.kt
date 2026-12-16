@@ -96,6 +96,49 @@ class LabRenderTest {
         assertEquals(original.entries,after.entries)
     }
 
+    @Test fun vehicleInventoryAndValuationUseNativeLedger(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Inventory)}}
+        capture("inventory-empty-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-create").performClick()
+        capture("vehicle-create-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-name").performTextInput("Motor uji")
+        ui.onNodeWithTag("vehicle-type").performScrollTo().performClick()
+        ui.onNodeWithTag("vehicle-type-search").performScrollTo().performTextInput("scooter")
+        ui.onNodeWithTag("vehicle-type-scooter").performScrollTo().performClick()
+        ui.onNodeWithTag("vehicle-make").performScrollTo().performTextReplacement("Honda")
+        ui.onNodeWithTag("vehicle-model").performScrollTo().performTextReplacement("Scoopy")
+        ui.onNodeWithTag("vehicle-price").performScrollTo().performTextReplacement("20000000")
+        capture("vehicle-acquisition-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.VehicleDetail}
+        val id=ui.activity.model.state.value.selectedVehicleId!!
+        val created=ui.activity.model.state.value.ledger!!
+        assertEquals(20000000L,created.vehicleBalance(id))
+        assertEquals(initial.entries,created.entries)
+        capture("vehicle-detail-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-override").performClick()
+        ui.onNodeWithTag("vehicle-override-amount").performTextReplacement("18000000")
+        capture("vehicle-override-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-override-save").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.VehicleDetail}
+        val adjusted=ui.activity.model.state.value.ledger!!
+        assertEquals(18000000L,adjusted.vehicleBalance(id))
+        assertEquals(initial.months.first().income,adjusted.months.first().income)
+        assertEquals(initial.months.first().expense,adjusted.months.first().expense)
+        ui.onNodeWithTag("vehicle-tab-1").performScrollTo().performClick()
+        capture("vehicle-activity-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-tab-2").performScrollTo().performClick()
+        capture("vehicle-info-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-delete").performScrollTo().performClick()
+        capture("vehicle-delete-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-delete-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Inventory}
+        assertEquals(initial.balances,ui.activity.model.state.value.ledger!!.balances)
+        assertEquals(initial.entries,ui.activity.model.state.value.ledger!!.entries)
+    }
+
     @Test fun loanCreationAndPaymentUseNativeLedger(){
         start()
         val initial=ui.activity.model.state.value.ledger!!

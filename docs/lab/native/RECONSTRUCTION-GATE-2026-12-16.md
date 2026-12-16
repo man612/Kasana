@@ -305,3 +305,24 @@ metrics use equal width and intrinsic equal height. This aligns with Apple's
 published Materials guidance (distinct floating control layer, standard
 materials in content), without copying a particular Apple application.
 No optical or frame-pacing claim can be inferred from a software screenshot.
+
+### Vehicle inventory and valuation slice
+
+Oracle inventory.vue, vehicle-details.vue, create-vehicle-form.vue,
+shared vehicle types, backend compute-vehicle-value, valuation-timeline,
+create/update/delete services. Empty fixture remains empty; no new fake
+server rows. Explicit taxonomy and available valuation methods, acquisition
+cost/date, profile, year, plate normalization, odometer, current valuation,
+summary/activity/information and editable valuation anchor. Anniversary
+calculation compounds before whole-IDR final rounding, uses actual calendar
+days on partial years, caps at the anchor-relative floor, supports manual,
+linear and custom methods. Method changes create a new current-date anchor;
+past estimates retain the prior method. Valuation adjustments are single
+protected noncash entries. The synthetic account is excluded from regular
+transaction sources/destinations and goal allocation. Deletion removes only
+this vehicle and its own adjustment rows if no external references remain.
+The source delegates deletion to server account services and has cent-level
+multi-currency valuation, permission/sharing, real historical transaction and
+revision time ordering, server synchronization and account logo integration;
+none of these are claimed as verified here. Chart is a local projection.
+36 partial, 51 missing, 9 structural-open; none verified for production.

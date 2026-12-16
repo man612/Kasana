@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
 // Original common 24-unit stroke grammar; motion comes from the enclosing control.
-internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe }
+internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         scale(size.width / 24f, size.height / 24f, Offset.Zero) {
@@ -42,6 +42,7 @@ internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, T
                 LajurGlyph.Box -> { rect(4f,5f,16f,15f);line(4f,10f,20f,10f);line(10f,14f,14f,14f) }
                 LajurGlyph.Spark -> { line(12f,3f,12f,21f);line(3f,12f,21f,12f);line(6f,6f,18f,18f);line(6f,18f,18f,6f) }
                 LajurGlyph.Transfer -> { line(3f,8f,21f,8f);line(17f,4f,21f,8f);line(21f,8f,17f,12f);line(21f,16f,3f,16f);line(7f,12f,3f,16f);line(3f,16f,7f,20f) }
+                LajurGlyph.Vehicle -> { line(4f,14f,6f,8f);line(6f,8f,15f,8f);line(15f,8f,19f,12f);rect(3f,12f,18f,6f);circle(7f,18.5f,1.7f);circle(17f,18.5f,1.7f) }
                 LajurGlyph.Globe -> { circle(12f,12f,9f);line(3f,12f,21f,12f);line(12f,3f,12f,21f) }
             }
         }
@@ -76,7 +77,8 @@ internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, T
 
 internal fun FeatureRoute.glyph(): LajurGlyph = when(this) {
     FeatureRoute.AccountList, FeatureRoute.Loans, FeatureRoute.Billing, FeatureRoute.Currencies -> LajurGlyph.Wallet
-    FeatureRoute.Inventory, FeatureRoute.Venture -> LajurGlyph.Box
+    FeatureRoute.Inventory -> LajurGlyph.Vehicle
+    FeatureRoute.Venture -> LajurGlyph.Box
     FeatureRoute.Investments, FeatureRoute.Budget -> LajurGlyph.Chart
     FeatureRoute.Journal, FeatureRoute.Groups, FeatureRoute.Optimizations -> LajurGlyph.List
     FeatureRoute.Automations, FeatureRoute.Ai -> LajurGlyph.Spark

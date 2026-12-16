@@ -137,7 +137,7 @@ internal data class Ledger(
 
     fun trash(id: String): Ledger {
         val row = (entries + planned).single { it.id == id }
-        require(!(row.balanceAdjustment&&loan(row.account.id)!=null))
+        require(!(row.balanceAdjustment&&(loan(row.account.id)!=null||vehicle(row.account.id)!=null)))
         require(paymentLoan(row)?.archived!=true&&!isLinkedLoanPayment(row))
         val batch = (entries + planned).filter { it.id == id || (row.transfer != null && it.transfer == row.transfer) }
         return erase(id).copy(deleted = deleted + DeletedBatch(batch, row.isPlanned))

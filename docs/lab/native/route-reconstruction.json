@@ -51,8 +51,8 @@
       "name": "inventory",
       "component": "@/pages/accounts/inventory.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.Inventory: empty state from frozen fixture, aggregate recorded value, native vehicle creation with explicit taxonomy, purchase price/date, details and valuation preset. Backend permission, sharing, persistence and sync remain open."
     },
     {
       "line": 51,
@@ -61,8 +61,8 @@
       "name": "accountsVehicleDetails",
       "component": "@/pages/accounts/vehicle-details.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.VehicleDetail: source-backed valuation estimates, rolling values, equal bento metrics, spring detail tabs, timeline, information, profile edit, dated protected noncash override, guarded deletion. Whole-IDR session only; full historical backend timeline, actual auto-sync, remote permission and market data remain open."
     },
     {
       "line": 61,

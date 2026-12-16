@@ -34,7 +34,7 @@ internal sealed interface LoanChange{
 private fun loanRequire(condition:Boolean,issue:LoanIssue=LoanIssue.Invalid){if(!condition)throw LoanFailure(issue)}
 internal fun Ledger.loan(id:String?)=catalog.loans.firstOrNull{it.id==id}
 internal fun Ledger.loanAccount(id:String)=accounts.single{it.id==id}
-internal fun Ledger.manualAccounts()=accounts.filter{loan(it.id)==null}
+internal fun Ledger.manualAccounts()=accounts.filter{loan(it.id)==null&&vehicle(it.id)==null}
 internal fun Ledger.outstanding(id:String)=(-balances.getValue(loanAccount(id))).coerceAtLeast(0L)
 internal fun Ledger.loanPayments(id:String):List<Entry>{
     val ids=entries.filter{it.account.id==id&&it.transfer!=null&&it.signed>0}.mapNotNull{it.transfer}.toSet()
@@ -53,7 +53,7 @@ internal fun Ledger.loanLinkCandidates(id:String):List<Entry>{
 internal fun Ledger.loanMax(id:String,editingId:String?):Long =
     checkedSum(outstanding(id),loanPayments(id).firstOrNull{it.id==editingId}?.signed?.let{-it}?:0L)
 internal fun Ledger.loanDraftAllowed(draft:Draft):Boolean{
-    if(loan(draft.from.id)!=null)return false
+    if(loan(draft.from.id)!=null||vehicle(draft.from.id)!=null||(draft.kind==Kind.Transfer&&vehicle(draft.to?.id)!=null))return false
     val priorEntry=draft.editingId?.let{id->entries.firstOrNull{it.id==id}}
     if(priorEntry?.let{isLinkedLoanPayment(it)}==true)return false
     val prior=priorEntry?.let{paymentLoan(it)}
@@ -65,6 +65,7 @@ internal fun Ledger.loanDraftAllowed(draft:Draft):Boolean{
     return amount<=loanMax(target.id,draft.editingId)
 }
 internal fun Ledger.loanRestoreAllowed(rows:List<Entry>):Boolean{
+    if(rows.any{vehicle(it.account.id)!=null})return false
     return rows.filter{loan(it.account.id)!=null}.groupBy{it.account.id}.all{(id,parts)->
         val profile=loan(id)?:return@all false
         !profile.archived&&parts.all{it.transfer!=null&&it.signed>0&&it.date>=profile.anchor}&&

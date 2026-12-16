@@ -20,7 +20,7 @@ internal enum class ManualAccountKind(val key: String, val id: String, val en: S
     Insurance("insurance", "Asuransi", "Insurance"),
     Overdraft("overdraft", "Cerukan", "Overdraft")
 }
-internal fun Style.accountKind(key: String?) = if(key=="loan")invoke("Pinjaman","Loan") else ManualAccountKind.entries.firstOrNull { it.key == key }
+internal fun Style.accountKind(key: String?) = if(key=="loan")invoke("Pinjaman","Loan") else if(key=="vehicle")invoke("Kendaraan","Vehicle") else ManualAccountKind.entries.firstOrNull { it.key == key }
     ?.let { invoke(it.id, it.en) } ?: invoke("Akun", "Account")
 
 internal enum class AccountSort { Auto, Name, Balance }
