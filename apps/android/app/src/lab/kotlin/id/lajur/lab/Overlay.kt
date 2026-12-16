@@ -68,6 +68,12 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.MetadataAlias -> invoke("Kelola alias", "Manage aliases")
     Panel.Trackers -> invoke("Pelacak", "Trackers")
     Panel.Groups -> invoke("Grup transaksi", "Transaction groups")
+    Panel.GroupCreate -> invoke("Buat grup", "Create group")
+    Panel.GroupDetail -> invoke("Detail grup", "Group details")
+    Panel.GroupEdit -> invoke("Ubah grup", "Edit group")
+    Panel.GroupAdd -> invoke("Tambah anggota", "Add members")
+    Panel.GroupRemove -> invoke("Keluarkan transaksi?", "Remove transaction?")
+    Panel.GroupDelete -> invoke("Hapus grup?", "Delete group?")
     Panel.PayeeDirectory -> invoke("Penerima / pengirim", "Payees")
     Panel.TagDirectory -> invoke("Tag transaksi", "Transaction tags")
     Panel.WidgetLayout -> invoke("Atur dashboard", "Customize dashboard")
@@ -95,7 +101,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete)
+    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete)
     val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.MetadataEditor && session.metadata != null -> {
@@ -274,8 +280,30 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     !session.saving && !closing, session.saveFailed, exit, model::deleteReceipt)
                             }
                             Panel.Filters -> FilterPanel(session, ledger, model)
-                            Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers, Panel.Groups,
+                            Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers,
                             Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
+                            Panel.Groups, Panel.GroupCreate, Panel.GroupDetail, Panel.GroupEdit, Panel.GroupAdd ->
+                                TransactionGroupPanel(session, ledger, model)
+                            Panel.GroupRemove, Panel.GroupDelete -> {
+                                val group=ledger.catalog.groups.firstOrNull{it.id==session.selectedGroupId}
+                                val removing=panel==Panel.GroupRemove
+                                val member=session.selectedGroupMemberId
+                                val dissolve=if(removing && group!=null && member!=null)
+                                    runCatching { ledger.changeGroup(GroupChange.Remove(group.id,setOf(member))) }
+                                        .exceptionOrNull().let { (it as? GroupFailure)?.issue==GroupIssue.Dissolve } else false
+                                val body=if(removing && dissolve) s("Anggota tersisa kurang dari dua. Grup akan dibubarkan; transaksi tetap ada.",
+                                    "Fewer than two members remain. The group is dissolved; transactions stay.")
+                                    else if(removing) s("Transaksi dikeluarkan dari grup. Pasangan transfer ikut dikeluarkan, tanpa menghapus transaksi.",
+                                        "Remove this member and its transfer pair without deleting transactions.")
+                                    else s("Grup dihapus, tetapi semua transaksi tetap ada.", "Delete the group without deleting transactions.")
+                                Confirmation(title,body,s("Batal","Cancel"),if(dissolve) s("Bubarkan","Dissolve") else if(removing) s("Keluarkan","Remove") else s("Hapus grup","Delete group"),
+                                    "group-confirm",group!=null && !session.saving && !closing,session.groupIssue!=null,exit) {
+                                    if(group!=null) {
+                                        if(removing && member!=null) model.applyGroup(GroupChange.Remove(group.id,setOf(member),force=dissolve))
+                                        else if(!removing) model.applyGroup(GroupChange.Delete(group.id))
+                                    }
+                                }
+                            }
                             Panel.GoalDetail, Panel.TrackerDetail, Panel.PayeeDetail, Panel.TagDetail -> EntityDetails(session, ledger, model)
                             Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias -> MetadataPanel(session, ledger, model)
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)

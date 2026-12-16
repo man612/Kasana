@@ -123,17 +123,6 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             }
             if (ledger.catalog.trackers.isEmpty()) Label(s("Belum ada pelacak", "No trackers"))
         }
-        Panel.Groups -> {
-            ledger.catalog.groups.forEachIndexed { index, group ->
-                val rows = ledger.entries.filter { it.id in group.transactionIds }
-                RevealItem(index) {
-                    CatalogGroup {
-                        CatalogRow(group.name, group.note, rows.sumOf { it.signed })
-                        rows.forEach { row -> SheetRule(); EntryLine(row, model, Panel.Groups) }
-                    }
-                }
-            }
-        }
         Panel.PayeeDirectory -> {
             var query by remember { mutableStateOf("") }
             RevealItem(0) {

@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -60,10 +60,15 @@ internal data class Session(
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
     val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null,
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
-    val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null
+    val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
+    val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel == Panel.GroupCreate -> copy(panel=Panel.Groups,groupIssue=null)
+        panel == Panel.GroupDetail -> copy(panel=Panel.Groups,selectedGroupId=null,groupIssue=null)
+        panel in setOf(Panel.GroupEdit,Panel.GroupAdd,Panel.GroupRemove,Panel.GroupDelete) ->
+            copy(panel=Panel.GroupDetail,selectedGroupMemberId=null,groupIssue=null)
         panel in setOf(Panel.AccountEdit, Panel.AccountAdjust) -> copy(panel = Panel.AccountDetail, saveFailed = false)
         metadata != null && panel in setOf(Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias) ->
             copy(panel = metadata.origin, metadata = null, metadataIssue = null)
@@ -198,6 +203,34 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         val previous=undoLedger ?: return@update this
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
+    }
+    fun applyGroup(change: GroupChange) {
+        val current=mutable.value
+        val ledger=current.ledger ?: return
+        if(current.saving || current.draft!=null) return
+        val expected=when(change) {
+            is GroupChange.Create -> Panel.GroupCreate
+            is GroupChange.Edit -> Panel.GroupEdit
+            is GroupChange.Add -> Panel.GroupAdd
+            is GroupChange.Remove -> Panel.GroupRemove
+            is GroupChange.Delete -> Panel.GroupDelete
+        }
+        if(current.panel!=expected || (change !is GroupChange.Create && current.selectedGroupId!=change.id)) return
+        if(change is GroupChange.Remove && change.members!=setOf(current.selectedGroupMemberId)) return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,groupIssue=null)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default) { runCatching { ledger.changeGroup(change) } }
+            if(generation!=ticket || mutable.value.panel!=current.panel) return@launch
+            mutable.value=result.fold(onSuccess={next->
+                val remains=next.catalog.groups.any{it.id==change.id}
+                // A snapshot from before a group mutation could undo unrelated membership
+                // metadata or refer to a row that did not exist then. Invalidate it explicitly.
+                current.copy(ledger=next,panel=if(remains) Panel.GroupDetail else Panel.Groups,
+                    selectedGroupId=change.id.takeIf{remains},selectedGroupMemberId=null,
+                    groupIssue=null,saving=false,undoLedger=null,correctionUndoAccountId=null,saved=false)
+            },onFailure={current.copy(saving=false,groupIssue=(it as? GroupFailure)?.issue ?: GroupIssue.Invalid)})
+        }
     }
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this

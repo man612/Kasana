@@ -392,7 +392,7 @@
       "component": "@/pages/transaction-groups/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Groups; read entries; group editing missing."
+      "implementation": "Panel.Groups with search/sort, detail, create/edit, member selection, pair expansion, add/remove, confirm dissolution and delete without changing ledger money. Journal multi-select initiation, group icon picker, exact web natural numeric sorting/date fallback, server ownership/authorization, multi-currency and group-aware kind conversion remain open."
     },
     {
       "line": 267,

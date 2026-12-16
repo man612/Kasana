@@ -96,6 +96,41 @@ class LabRenderTest {
         assertEquals(AccountSort.Balance,ui.activity.model.state.value.accountSort)
     }
 
+    @Test fun transactionGroupCreateEditAndDissolveKeepLedgerUnchanged() {
+        start()
+        ui.runOnIdle { ui.activity.model.update {copy(english=false,panel=Panel.Groups)} }
+        val before=ui.activity.model.state.value.ledger!!
+        val grouped=before.catalog.groups.flatMap{it.transactionIds}.toSet()
+        val candidates=(before.entries+before.planned).filter{it.id !in grouped}
+        val rows=candidates.take(12).filter{it.transfer==null}.take(2)
+        assertEquals(2,rows.size)
+        ui.onNodeWithTag("group-create").performClick()
+        ui.onNodeWithTag("group-name").performTextInput("Grup uji")
+        rows.forEach{ui.onNodeWithTag("group-pick-"+it.id).performScrollTo().performClick()}
+        ui.onNodeWithTag("group-count").assertTextEquals("2/50 anggota")
+        capture("group-create-id-390",dialog=true)
+        ui.onNodeWithTag("group-save").performScrollTo().performClick()
+        ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.GroupDetail}
+        val id=ui.activity.model.state.value.selectedGroupId!!
+        assertEquals(rows.map{it.id}.toSet(),ui.activity.model.state.value.ledger!!.catalog.groups.single{it.id==id}.transactionIds)
+        capture("group-detail-id-390",dialog=true)
+        ui.onNodeWithTag("group-edit").performClick()
+        ui.onNodeWithTag("group-name").performTextReplacement("Grup nama baru")
+        ui.onNodeWithTag("group-save").performScrollTo().performClick()
+        ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.GroupDetail}
+        ui.onNodeWithText("Grup nama baru").assertIsDisplayed()
+        ui.onNodeWithTag("group-remove-"+rows[0].id).performScrollTo().performClick()
+        ui.onNodeWithText("Bubarkan").assertIsDisplayed()
+        capture("group-dissolve-id-390",dialog=true)
+        ui.onNodeWithTag("group-confirm").performClick()
+        ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.Groups}
+        val after=ui.activity.model.state.value.ledger!!
+        assertEquals(before.entries,after.entries)
+        assertEquals(before.planned,after.planned)
+        assertEquals(before.balances,after.balances)
+        assertEquals(before.catalog.groups,after.catalog.groups)
+    }
+
     @Test fun investmentProjectionShowsRealInputsAndInteractiveChart() {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator,english=false) } }

@@ -12,7 +12,7 @@ internal data class Payee(val id: String, val name: String, val color: String, v
 internal data class TxTag(val id: String, val name: String, val color: String,
     val description: String = "", val icon: String? = null)
 internal data class RecordDetails(val payeeId: String?, val tagIds: Set<String>, val reference: String?, val url: String?)
-internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>)
+internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>, val color: String? = null)
 internal data class BudgetLine(val id: String, val name: String, val categoryIds: Set<String>, val assigned: Long)
 internal data class BudgetPlan(val name: String, val start: LocalDate, val end: LocalDate, val lines: List<BudgetLine>)
 internal data class GoalShare(val accountId: String, val percent: Int)
