@@ -219,7 +219,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .clip(RoundedCornerShape(settings.radius.dp))
                 .lensedGlass(source, settings.radius.dp, (settings.blur * 3).dp)
                 .glassFace(source, s.popup, opaque, (settings.opacity / 100f - .07f).coerceIn(.81f,.93f),
-                    fallbackTint = .99f, radius = settings.radius.dp, edge = 3.dp)
+                    fallbackTint = .99f, radius = settings.radius.dp, edge = 5.dp)
                 .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .then(heightMotion)

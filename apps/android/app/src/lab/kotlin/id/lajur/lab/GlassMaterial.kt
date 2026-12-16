@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import android.graphics.Shader
@@ -81,14 +82,13 @@ half4 main(float2 p) {
 """
 
 @RequiresApi(33)
-private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, blur: Float): androidx.compose.ui.graphics.RenderEffect? =
+private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, frost: PlatformEffect?): androidx.compose.ui.graphics.RenderEffect? =
     runCatching {
         shader.setFloatUniform("bounds", width, height)
         shader.setFloatUniform("depth", depth)
         shader.setFloatUniform("radius", radius)
         val optical = PlatformEffect.createRuntimeShaderEffect(shader, "content")
-        val effect = if (blur > 0f) PlatformEffect.createChainEffect(optical,
-            PlatformEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP)) else optical
+        val effect = if (frost != null) PlatformEffect.createChainEffect(optical,frost) else optical
         effect.asComposeRenderEffect()
     }.getOrNull()
 
@@ -98,10 +98,16 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
     val lens = rememberGraphicsLayer()
     // Construct the AGSL program once per material instance, not once per animated size.
     val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
+    val blurPixels=with(LocalDensity.current){blur.toPx()}
+    // The blur kernel is independent of animated sheet bounds. Do not recreate
+    // that GPU resource merely because the sheet height springs to a new value.
+    val frost=remember(blurPixels){if(blurPixels>0f)runCatching{
+        PlatformEffect.createBlurEffect(blurPixels,blurPixels,Shader.TileMode.CLAMP)
+    }.getOrNull()else null}
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
         val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && size.width > 0f && size.height > 0f)
-            lensEffect(shader, size.width, size.height, 5f * density, radius?.toPx() ?: size.height / 2f, blur.toPx()) else null
+            lensEffect(shader, size.width, size.height, 5f * density, radius?.toPx() ?: size.height / 2f, frost) else null
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                 source.layer.size.width > 0 && source.layer.size.height > 0) {
@@ -116,6 +122,16 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
 }
 
 
+internal data class GlassBlend(val edge:Float,val inner:Float) {
+    val center get()=edge+(1f-edge)*inner
+}
+internal fun glassBlend(faceTint:Float):GlassBlend {
+    val edge=(faceTint-.20f).coerceIn(.50f,.74f)
+    val center=(faceTint+.12f).coerceIn(.92f,.985f)
+    val inner=((center-edge)/(1f-edge)).coerceIn(0f,1f)
+    return GlassBlend(edge,inner)
+}
+
 // Paint the readable face after backdrop sampling. Host/software and old Android
 // have no real blur; they must never render an unblurred transparent duplicate.
 // Only the optional narrow edge retains more optical transmission.
@@ -127,10 +143,14 @@ internal fun Modifier.glassFace(
     val corner = (radius?.toPx() ?: size.height/2f).coerceAtMost(minOf(size.width,size.height)/2f)
     onDrawWithContent {
         val optical = !opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated
-        val tint = if (opaque) 1f else if (optical) hardwareTint else fallbackTint
+        val layered=optical && inset>0f && size.width>inset*2 && size.height>inset*2
+        val blend=glassBlend(hardwareTint)
+        val tint=if(opaque)1f else if(layered)blend.edge else if(optical)hardwareTint else fallbackTint
         drawRect(base.copy(alpha=tint))
-        if (optical && inset > 0f && size.width > inset*2 && size.height > inset*2) {
-            drawRoundRect(base.copy(alpha=.86f), topLeft=Offset(inset,inset),
+        if(layered) {
+            // Transmit more of the lensed content around the material's edge,
+            // while preserving a high-opacity, readable control field.
+            drawRoundRect(base.copy(alpha=blend.inner),topLeft=Offset(inset,inset),
                 size=Size(size.width-inset*2,size.height-inset*2),
                 cornerRadius=CornerRadius((corner-inset).coerceAtLeast(0f)))
         }

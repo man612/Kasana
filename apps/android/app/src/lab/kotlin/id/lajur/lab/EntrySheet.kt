@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -205,12 +206,19 @@ private fun ChoiceTile(
     open: () -> Unit, mark: @Composable () -> Unit
 ) {
     val s = style
+    val iconReveal=rememberReveal(value,260)
     Column(modifier.heightIn(min = 96.dp).motionClick(enabled = enabled, onClick = open)
         .clip(RoundedCornerShape(18.dp)).background(s.field).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            mark()
+            Box(Modifier.graphicsLayer {
+                val p=Motion.revealGeometry(iconReveal.value,0)
+                scaleX=.88f+.12f*p
+                scaleY=scaleX
+                rotationZ=-3f+3f*p
+                alpha=.72f+.28f*Motion.reveal(iconReveal.value,0)
+            }){mark()}
             ChoiceChevron()
         }
         Label(name, 12, color = s.muted)

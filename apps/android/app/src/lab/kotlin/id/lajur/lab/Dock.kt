@@ -147,7 +147,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         scaleY = 1f - .055f * moving - .035f * pulse.value
                         scaleX = 1f + .045f * moving + .040f * pulse.value
                     }.clip(CircleShape).lensedGlass(source, blur = 1.dp)
-                        .glassFace(source,s.text,opaque,.92f,fallbackTint=1f)
+                        .glassFace(source,s.text,opaque,.87f,fallbackTint=1f,edge=2.5.dp)
                         .glassRim(s.dark, opaque).drawWithContent {
                         drawContent()
                         val energy = pulse.value.coerceIn(0f, 1f)

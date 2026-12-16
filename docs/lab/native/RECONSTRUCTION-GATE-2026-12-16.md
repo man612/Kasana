@@ -209,3 +209,20 @@ prunes group/tracker/record references without changing live entries or
 balances. No server retention countdown is fabricated in the disposable
 session. Refund restoration, expiry scheduling, backend batch/permissions
 and physical acceptance remain open.
+
+### Optical material and motion refinement
+
+Apple HIG Materials: use glass as the functional layer above content, not
+as a universal card treatment. The Lajur palette/content surfaces remain
+distinct. Android hardware glass now transmits a wider five-dp rim zone on
+sheets and a narrow rim on the dock indicator, with composited center opacity
+bounded separately for readable content; a second fine edge highlight makes
+the material contour legible. The software fallback is intentionally solid
+and does not claim optical refraction. Cache the fixed blur resource across
+animated sheet bounds; shader effects may still be rebuilt when dimensions
+change. One shared reveal clock now drives monotonic alpha and a bounded
+underdamped geometric response, not one independent timer per list item.
+The reveal wrapper is vertical to avoid overlapping text in multi-item
+clusters. Unit tests measure tint math and response endpoints/overshoot.
+Macrobenchmark FrameTimingMetric and physical capture remain required;
+120Hz implies an 8.33ms frame interval, not a guarantee from host renders.

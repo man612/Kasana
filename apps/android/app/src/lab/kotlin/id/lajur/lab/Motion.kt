@@ -62,9 +62,24 @@ internal object Motion {
 
     // One page clock, bounded stagger. Rows created while scrolling do not start
     // a new animation or hide content indefinitely.
-    fun reveal(progress: Float, index: Int): Float {
-        val delay = index.coerceIn(0, MaximumStagger) * .065f
-        return smooth((progress - delay) / (1f - delay))
+    private fun localProgress(progress:Float,index:Int):Float {
+        val delay=index.coerceIn(0,MaximumStagger)*.065f
+        return ((progress-delay)/(1f-delay)).coerceIn(0f,1f)
+    }
+    fun reveal(progress: Float, index: Int): Float = smooth(localProgress(progress,index))
+
+    // Analytic underdamped response; alpha stays monotonic while geometry
+    // overshoots subtly. A single shared clock drives every visible item.
+    fun revealGeometry(progress:Float,index:Int):Float {
+        val x=localProgress(progress,index)
+        if(x<=0f)return 0f
+        if(x>=1f)return 1f
+        val d=5.8
+        val w=8.5
+        val response=1.0-kotlin.math.exp(-d*x)*(kotlin.math.cos(w*x)+(d/w)*kotlin.math.sin(w*x))
+        // Blend to the exact terminal position to avoid a discontinuity.
+        val terminal=smooth(((x-.82f)/.18f).coerceIn(0f,1f))
+        return (response+(1.0-response)*terminal).toFloat()
     }
 }
 
@@ -85,9 +100,10 @@ internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuratio
 internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float = 14f): Modifier =
     graphicsLayer {
         val p = Motion.reveal(progress.value, index)
+        val geometry=Motion.revealGeometry(progress.value,index)
         alpha = p
-        translationY = (travel.dp.toPx()) * (1f - p)
-        scaleX = .987f + .013f * p
+        translationY = (travel.dp.toPx()) * (1f - geometry)
+        scaleX = .987f + .013f * geometry
         scaleY = scaleX
     }
 
@@ -221,8 +237,16 @@ internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = nul
             .72f to low, 1f to Color.White.copy(if (dark) .14f else .70f),
             start = Offset.Zero, end = Offset(size.width, size.height)
         )
+        val innerInset=2.2.dp.toPx()
+        val innerBrush=Brush.linearGradient(0f to Color.White.copy(if(dark).13f else .50f),
+            .48f to Color.Transparent,.82f to Color.Black.copy(if(dark).15f else .06f),
+            1f to Color.White.copy(if(dark).10f else .30f),start=Offset.Zero,end=Offset(size.width,size.height))
         onDrawWithContent {
             drawContent()
+            if(size.width>innerInset*2&&size.height>innerInset*2)drawRoundRect(innerBrush,
+                topLeft=Offset(innerInset,innerInset),
+                size=androidx.compose.ui.geometry.Size(size.width-innerInset*2,size.height-innerInset*2),
+                cornerRadius=CornerRadius((shapeRadius-innerInset).coerceAtLeast(0f)),style=Stroke(.65.dp.toPx()))
             drawRoundRect(brush, topLeft = Offset(inset, inset),
                 size = androidx.compose.ui.geometry.Size((size.width-rimWidth).coerceAtLeast(0f), (size.height-rimWidth).coerceAtLeast(0f)),
                 cornerRadius = CornerRadius((shapeRadius-inset).coerceAtLeast(0f)), style = Stroke(rimWidth))
