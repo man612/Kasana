@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -61,10 +61,14 @@ internal data class Session(
     val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null,
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
     val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
-    val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null
+    val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
+    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel == Panel.CategoryCreate -> copy(panel=categoryOrigin ?: Panel.Categories,categoryIssue=null,categoryParentId=null,categoryOrigin=null)
+        panel == Panel.CategoryDetail -> copy(panel=Panel.Categories,selectedEntityId=null,categoryIssue=null)
+        panel in setOf(Panel.CategoryEdit,Panel.CategoryDelete) -> copy(panel=Panel.CategoryDetail,categoryIssue=null)
         panel == Panel.GroupCreate -> copy(panel=Panel.Groups,groupIssue=null)
         panel == Panel.GroupDetail -> copy(panel=Panel.Groups,selectedGroupId=null,groupIssue=null)
         panel in setOf(Panel.GroupEdit,Panel.GroupAdd,Panel.GroupRemove,Panel.GroupDelete) ->
@@ -204,6 +208,37 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
+    fun applyCategory(change: CategoryChange) {
+        val current=mutable.value
+        val ledger=current.ledger ?: return
+        if(current.saving) return
+        val expected=when(change) {
+            is CategoryChange.Save -> if(change.create) Panel.CategoryCreate else Panel.CategoryEdit
+            is CategoryChange.Delete -> Panel.CategoryDelete
+        }
+        val inline=current.categoryOrigin==Panel.Category
+        if(current.panel!=expected || (current.draft!=null && (!inline || expected!=Panel.CategoryCreate))) return
+        if(expected!=Panel.CategoryCreate && current.selectedEntityId!=change.id) return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,categoryIssue=null)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default) {
+                runCatching { ledger.changeCategory(change) to current.undoLedger?.changeCategory(change) }
+            }
+            if(generation!=ticket || mutable.value.panel!=current.panel) return@launch
+            mutable.value=result.fold(onSuccess={ (next,undo)->
+                val base=current.copy(ledger=next,undoLedger=undo,saving=false,categoryIssue=null,categoryOrigin=null,categoryParentId=null)
+                when(change) {
+                    is CategoryChange.Save -> if(inline) base.copy(panel=Panel.Editor,
+                        draft=base.draft?.chooseCategory(next.categories.single{it.id==change.id}))
+                    else base.copy(panel=Panel.CategoryDetail,selectedEntityId=change.id)
+                    is CategoryChange.Delete -> base.copy(panel=Panel.Categories,selectedEntityId=null,
+                        filters=if(base.filters.categoryId==change.id)base.filters.copy(categoryId=change.replacementId)else base.filters)
+                }
+            },onFailure={current.copy(saving=false,categoryIssue=(it as? CategoryFailure)?.issue ?: CategoryIssue.Invalid)})
+        }
+    }
+
     fun applyGroup(change: GroupChange) {
         val current=mutable.value
         val ledger=current.ledger ?: return

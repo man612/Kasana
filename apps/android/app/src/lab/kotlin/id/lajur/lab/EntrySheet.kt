@@ -81,8 +81,12 @@ internal fun Editor(
         }
     } }
     RevealItem(1) { KindSelector(draft.kind, saving, reduced, draft.isPlanned || draft.splits.isNotEmpty()) { next ->
-        edit { copy(kind = next, category = if (next != Kind.Transfer && category.icon.startsWith("arrow-swap"))
-            ledger.categories[2] else category, payeeId = payeeId.takeUnless { next == Kind.Transfer }) }
+        edit {
+            val revised = if (next != Kind.Transfer && category.protected) chooseCategory(ledger.defaultCategory) else this
+            revised.copy(kind = next, payeeId = payeeId.takeUnless { next == Kind.Transfer },
+                tagIds = if (next == Kind.Transfer) revised.tagIds - revised.autoCategoryTags
+                else if (kind == Kind.Transfer) revised.tagIds + revised.autoCategoryTags else revised.tagIds)
+        }
     } }
     val transfer = draft.kind == Kind.Transfer
     val large = LocalDensity.current.fontScale > 1.15f
@@ -254,8 +258,8 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
             Panel.Destination -> ledger.accounts.filterNot { it == draft.from }.map {
                 Option(it.name, draft.copy(to = it), account = it)
             }
-            Panel.Category -> ledger.categories.filterNot { it.icon.startsWith("arrow-swap") }.map {
-                Option(it.name, draft.copy(category = it), category = it)
+            Panel.Category -> ledger.orderedCategories().filterNot { it.protected }.map {
+                Option(ledger.categoryPath(it.id), draft.chooseCategory(it), category = it)
             }
             else -> payments.map { Option(s.payment(it), draft.copy(payment = it)) }
         }
@@ -263,6 +267,12 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
     val term = filter.trim()
     val matches = remember(options, term) { options.filter { it.title.contains(term, true) } }
     RevealItem(0) { Field(filter, s("Cari", "Search"), "pickerSearch") { filter = it.take(100) } }
+    if(panel==Panel.Category) RevealItem(1) {
+        Action(s("Tambah kategori","Add category"),Modifier.fillMaxWidth().testTag("picker-category-create")) {
+            model.update { if(this.panel==Panel.Category) copy(panel=Panel.CategoryCreate,categoryOrigin=Panel.Category,
+                categoryParentId=null,categoryIssue=null) else this }
+        }
+    }
     // Bound the viewport using the unfiltered option count so the search field
     // doesn't move under the user's fingers while they type.
     val reveal = LocalReveal.current

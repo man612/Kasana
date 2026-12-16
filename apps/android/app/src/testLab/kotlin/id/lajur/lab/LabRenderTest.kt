@@ -45,6 +45,49 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances() {
+        start()
+        ui.runOnIdle { ui.activity.model.update { copy(english=false,panel=Panel.Categories) } }
+        val before=ui.activity.model.state.value.ledger!!
+        ui.onNodeWithTag("category-add").performClick()
+        ui.onNodeWithTag("category-name").performTextInput("Kategori Uji")
+        capture("category-create-id-390",dialog=true)
+        ui.onNodeWithTag("category-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.CategoryDetail}
+        val id=ui.activity.model.state.value.selectedEntityId!!
+        ui.onNodeWithTag("category-child").performClick()
+        ui.onNodeWithTag("category-name").performTextInput("Subkategori Uji")
+        ui.onNodeWithTag("category-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.CategoryDetail}
+        val child=ui.activity.model.state.value.selectedEntityId!!
+        assertEquals(id,ui.activity.model.state.value.ledger!!.categories.single{it.id==child}.parentId)
+        ui.onNodeWithTag("category-edit").performClick()
+        ui.onNodeWithTag("category-name").performTextReplacement("Subkategori Baru")
+        ui.onNodeWithTag("category-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.CategoryDetail}
+        assertEquals("Subkategori Baru",ui.activity.model.state.value.ledger!!.categories.single{it.id==child}.name)
+        capture("category-detail-id-390",dialog=true)
+        ui.onNodeWithTag("category-delete").performScrollTo().performClick()
+        capture("category-delete-id-390",dialog=true)
+        ui.onNodeWithTag("category-confirm").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Categories}
+        assertFalse(ui.activity.model.state.value.ledger!!.categories.any{it.id==child})
+        ui.runOnIdle{ui.activity.model.update{copy(panel=null)}}
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("42000")
+        ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.Category)}}
+        val draft=ui.activity.model.state.value.draft!!
+        ui.onNodeWithTag("picker-category-create").performClick()
+        ui.onNodeWithTag("category-name").performTextInput("Kategori dari transaksi")
+        ui.onNodeWithTag("category-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Editor}
+        val after=ui.activity.model.state.value
+        assertEquals("Kategori dari transaksi",after.draft!!.category.name)
+        assertEquals(draft.key,after.draft!!.key)
+        assertEquals(draft.digits,after.draft!!.digits)
+        assertEquals(before.balances,after.ledger!!.balances)
+    }
+
     @Test fun accountCreateEditSortAndReconciliationPreserveHistory() {
         start()
         ui.runOnIdle { ui.activity.model.update {copy(english=false,tab=Tab.Accounts)} }

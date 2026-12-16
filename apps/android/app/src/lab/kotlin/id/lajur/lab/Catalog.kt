@@ -81,11 +81,24 @@ internal fun parseCatalog(root: JSONObject): Catalog {
     return Catalog(accounts, payees, tags, records, groups, budget, goals, trackers)
 }
 
-internal fun Ledger.netForCategories(ids: Set<String>, start: LocalDate, endInclusive: LocalDate): Long =
-    entries.asSequence().filter { it.isCashFlow && it.date >= start && it.date <= endInclusive }
+internal fun Ledger.netForCategories(ids: Set<String>, start: LocalDate, endInclusive: LocalDate): Long {
+    val covered=categories.filter{it.id in ids || categoryAncestors(it.id).any{parent->parent in ids}}.map{it.id}.toSet()
+    return entries.asSequence().filter { it.isCashFlow && it.date >= start && it.date <= endInclusive }
         .flatMap { it.categoryAllocations().asSequence() }
-        .filter { it.first.id in ids }
+        .filter { it.first.id in covered }
         .fold(0L) { sum, part -> checkedSum(sum, part.second) }
+}
+
+// A category allocation belongs to its exact line or closest ancestor line;
+// all ancestors do not count on competing budget lines.
+internal fun Ledger.budgetNet(line:BudgetLine,plan:BudgetPlan):Long {
+    val holders=plan.lines.flatMap{row->row.categoryIds.map{it to row.id}}.toMap()
+    val covered=categories.filter{c->(listOf(c.id)+categoryAncestors(c.id)).firstNotNullOfOrNull{holders[it]}==line.id}.map{it.id}.toSet()
+    return entries.asSequence().filter{it.isCashFlow && it.date>=plan.start && it.date<plan.end}
+        .flatMap{it.categoryAllocations().asSequence()}
+        .filter{it.first.id in covered}
+        .fold(0L){sum,part->checkedSum(sum,part.second)}
+}
 
 internal fun Ledger.goalValue(goal: Goal): Long = goal.shares.fold(0L) { sum, share ->
     val account = accounts.single { it.id == share.accountId }

@@ -1,0 +1,219 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import java.util.UUID
+
+private val categoryIcons=listOf("food","vehicle-car","shopping-bag","briefcase","people","home","heart-pulse","movies-and-tv","money","wallet")
+private fun Style.categoryIssue(issue:CategoryIssue)=when(issue) {
+    CategoryIssue.Invalid -> invoke("Periksa nama, warna, ikon dan tag.","Check name, color, icon and tags.")
+    CategoryIssue.Missing -> invoke("Kategori tidak ditemukan.","Category no longer exists.")
+    CategoryIssue.Protected -> invoke("Kategori sistem tidak dapat diubah atau dihapus.","System categories cannot be edited or deleted.")
+    CategoryIssue.Hierarchy -> invoke("Kategori tidak dapat disusun melingkar atau melebihi tiga tingkat. Hapus subkategori terlebih dahulu.","Avoid cycles and more than three levels. Remove children first.")
+    CategoryIssue.Replacement -> invoke("Pilih kategori pengganti untuk menjaga data terkait.","Choose a replacement to preserve linked data.")
+    CategoryIssue.Planning -> invoke("Anggaran terkait tidak dapat dipindahkan dengan aman.","Linked budget cannot be moved safely.")
+}
+
+@Composable
+private fun CategoryChoice(c:Category,title:String,selected:Boolean?,tag:String,enabled:Boolean=true,open:()->Unit) {
+    val s=style
+    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag(tag)
+        .then(if(selected==null) Modifier.motionClick(enabled=enabled,onClick=open) else Modifier.motionSelect(selected,enabled,onClick=open))
+        .padding(horizontal=12.dp,vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Entity(c)
+        Label(title,14,selected==true,modifier=Modifier.weight(1f))
+        if(selected==true) Label("✓",16,true,s.green) else if(selected==null) ChoiceChevron()
+    }
+}
+
+@Composable
+internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
+    val s=style
+    val category=ledger.categories.firstOrNull{it.id==session.selectedEntityId}
+    val busy=session.saving
+    val ordered=remember(ledger.categories){ledger.orderedCategories()}
+    fun edit(target:Panel) = model.update{copy(panel=target,categoryIssue=null)}
+    fun create(parent:String?)=model.update{copy(panel=Panel.CategoryCreate,categoryParentId=parent,
+        categoryOrigin=panel,categoryIssue=null)}
+    @Composable fun Error() { session.categoryIssue?.let{Label(s.categoryIssue(it),13,color=s.red)} }
+    when(session.panel) {
+        Panel.Categories -> {
+            var query by remember{mutableStateOf("")}
+            RevealItem(0){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)){Label(s("Kategori","Categories"),17,true);Label(s("Kelola pengelompokan transaksi","Organize transactions"),12,color=s.muted)}
+                Action(s("Tambah","Add"),Modifier.testTag("category-add"),true){create(null)}
+            }}
+            RevealItem(1){Field(query,s("Cari kategori","Search categories"),"category-search"){query=it.take(100)}}
+            val matches=remember(query,ordered){ordered.filter{ledger.categoryPath(it.id).contains(query.trim(),true)}}
+            if(matches.isEmpty()) RevealItem(2){Label(s("Tidak ada kategori","No categories"),color=s.muted)}
+            CatalogGroup {
+                matches.forEachIndexed{i,c->
+                    if(i>0) SheetRule()
+                    RevealItem(i+2) {
+                        Box(Modifier.padding(start=(ledger.categoryAncestors(c.id).size*15).dp)) {
+                            CategoryChoice(c,c.name,null,"category-row-"+c.id) {
+                                model.update{copy(panel=Panel.CategoryDetail,selectedEntityId=c.id,categoryIssue=null)}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Panel.CategoryDetail -> {
+            if(category==null)return
+            val children=ordered.filter{it.parentId==category.id}
+            val count=remember(ledger,category.id){ledger.categoryReferenceCount(category.id)}
+            RevealItem(0){Card{
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Entity(category)
+                    Column(Modifier.weight(1f)){Label(category.name,22,true);Label(ledger.categoryPath(category.id),12,color=s.muted)}
+                }
+                Label(count.toString()+" "+s("transaksi terkait","linked transactions"),13,color=s.muted)
+                if(category.protected) Label(s("Kategori sistem","System category"),13,color=s.muted)
+                else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("category-edit"),true){edit(Panel.CategoryEdit)}
+                    Action(s("Subkategori","Subcategory"),Modifier.weight(1f).testTag("category-child"),
+                        enabled=ledger.categoryAncestors(category.id).size+1<CATEGORY_MAX_DEPTH){create(category.id)}
+                }
+            }}
+            RevealItem(1){CatalogGroup {
+                CatalogRow(s("Lihat transaksi","View transactions"),open={model.update{
+                    copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(categoryId=category.id),selectedEntityId=null)
+                }})
+                if(category.defaultTagIds.isNotEmpty()) {SheetRule();CatalogRow(s("Tag bawaan","Default tags"),
+                    ledger.catalog.tags(category.defaultTagIds).joinToString(", "){it.name})}
+            }}
+            if(children.isNotEmpty()) RevealItem(2){CatalogGroup {
+                children.forEachIndexed{i,c->if(i>0)SheetRule();CategoryChoice(c,c.name,null,"category-row-"+c.id){
+                    model.update{copy(selectedEntityId=c.id,categoryIssue=null)}
+                }}
+            }}
+            if(!category.protected) RevealItem(3){
+                IntentAction(s("Hapus kategori","Delete category"),Modifier.fillMaxWidth().testTag("category-delete"),
+                    ActionIntent.Destructive,children.isEmpty()){edit(Panel.CategoryDelete)}
+                if(children.isNotEmpty()) Label(s("Hapus atau pindahkan subkategori terlebih dahulu.","Remove or move subcategories first."),12,color=s.muted)
+            }
+        }
+        Panel.CategoryCreate,Panel.CategoryEdit -> {
+            val creating=session.panel==Panel.CategoryCreate
+            if(!creating&&category==null)return
+            val id=remember{if(creating)UUID.randomUUID().toString()else requireNotNull(category).id}
+            var name by remember{mutableStateOf(if(creating)"" else category?.name.orEmpty())}
+            var parent by remember{mutableStateOf(if(creating)session.categoryParentId else category?.parentId)}
+            var icon by remember{mutableStateOf(if(creating)"wallet-20-filled" else category?.icon ?: "wallet-20-filled")}
+            var color by remember{mutableStateOf(if(creating)ledger.categories.firstOrNull{it.id==parent}?.color ?: "#4384ce" else category?.color ?: "#4384ce")}
+            var tags by remember{mutableStateOf(if(creating)emptySet() else category?.defaultTagIds.orEmpty())}
+            var ai by remember{mutableStateOf(!creating && category?.applyDefaultTagsOnAiCategorization==true)}
+            var parentsOpen by remember{mutableStateOf(false)}
+            var iconsOpen by remember{mutableStateOf(false)}
+            var tagsOpen by remember{mutableStateOf(false)}
+            val validParents=remember(ledger.categories,id){ordered.filter{ledger.validCategoryParent(id,it.id)}}
+            FormWithPinnedAction(body={
+                RevealItem(0){Card{
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Entity(Category(id,name,color,icon))
+                        Column(Modifier.weight(1f)){Label(s("Nama kategori","Category name"),12,true,s.muted)
+                            Field(name,s("Nama","Name"),"category-name"){name=it.take(200)}}
+                    }
+                    Palette(color,!busy){color=it}
+                }}
+                RevealItem(1){CatalogGroup {
+                    CatalogRow(s("Kategori induk","Parent category"),parent?.let{ledger.categoryPath(it)} ?: s("Tidak ada","None"),
+                        modifier=Modifier.testTag("category-parent"),open={parentsOpen=!parentsOpen})
+                    AnimatedVisibility(parentsOpen) {
+                        Column {
+                            CatalogRow(s("Tidak ada","None"),modifier=Modifier.testTag("category-parent-root"),open={parent=null;parentsOpen=false})
+                            validParents.forEach{candidate->SheetRule()
+                                CategoryChoice(candidate,ledger.categoryPath(candidate.id),candidate.id==parent,"category-parent-"+candidate.id,!busy){
+                                    parent=candidate.id;parentsOpen=false
+                                }
+                            }
+                        }
+                    }
+                    SheetRule()
+                    CatalogRow(s("Ikon","Icon"),modifier=Modifier.testTag("category-icons"),open={iconsOpen=!iconsOpen})
+                    AnimatedVisibility(iconsOpen) {
+                        Column {
+                            categoryIcons.chunked(5).forEach{icons->
+                                Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
+                                    icons.forEach{value->
+                                        val code=value+"-20-filled"
+                                        Box(Modifier.weight(1f).height(51.dp).testTag("category-icon-"+value)
+                                            .motionSelect(icon==code,!busy){icon=code;iconsOpen=false},contentAlignment=Alignment.Center){
+                                            Entity(Category(id,name,color,code))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    SheetRule()
+                    CatalogRow(s("Tag bawaan","Default tags"),if(tags.isEmpty())s("Tidak ada","None")else ledger.catalog.tags(tags).joinToString(", "){it.name},
+                        modifier=Modifier.testTag("category-tags"),open={tagsOpen=!tagsOpen})
+                    AnimatedVisibility(tagsOpen) {
+                        Column {
+                            ledger.catalog.tags.forEach{tag->
+                                SheetRule()
+                                Row(Modifier.fillMaxWidth().heightIn(min=50.dp).testTag("category-tag-"+tag.id)
+                                    .motionSelect(tag.id in tags,!busy){tags=if(tag.id in tags)tags-tag.id else if(tags.size<20)tags+tag.id else tags}
+                                    .padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                                    Label(tag.name,14,modifier=Modifier.weight(1f))
+                                    if(tag.id in tags)Label("✓",16,true,s.green)
+                                }
+                            }
+                        }
+                    }
+                }}
+                RevealItem(2){Card{
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)){Label(s("Tag bawaan untuk AI","Default tags for AI"),14,true)
+                            Label(s("Aturan disimpan; AI tidak dijalankan pada sesi offline.","Preference saved; AI is not run offline."),12,color=s.muted)}
+                        SmallToggle(ai,!busy,"category-ai"){ai=!ai}
+                    }
+                }}
+                Error()
+            },footer={
+                Action(if(busy)s("Menyimpan…","Saving…")else s("Simpan","Save"),Modifier.fillMaxWidth().testTag("category-save"),
+                    true,!busy && name.isNotBlank() && ledger.validCategoryParent(id,parent)){
+                    model.applyCategory(CategoryChange.Save(id,name,color,icon,parent,tags,ai,creating))
+                }
+            })
+        }
+        Panel.CategoryDelete -> {
+            if(category==null)return
+            val requires=ledger.categoryRequiresReplacement(category.id)
+            val available=ordered.filter{it.id!=category.id&&!it.protected}
+            var replacement by remember{mutableStateOf<String?>(null)}
+            var query by remember{mutableStateOf("")}
+            FormWithPinnedAction(body={
+                RevealItem(0){Card{
+                    Label(category.name,18,true)
+                    Label(s("Kategori akan dihapus. Transaksi dan nominalnya tetap utuh.","The category will be deleted. Transactions and amounts stay intact."),14)
+                    if(requires)Label(s("Pilih kategori pengganti untuk transaksi atau anggaran/pelacak terkait.","Choose a replacement for linked transactions or planning."),13,color=s.muted)
+                }}
+                RevealItem(1){Field(query,s("Cari pengganti","Find replacement"),"category-replacement-search"){query=it.take(100)}}
+                CatalogGroup {
+                    if(!requires)CatalogRow(s("Tanpa pengganti","No replacement"),modifier=Modifier.testTag("category-no-replacement"),open={replacement=null})
+                    available.filter{ledger.categoryPath(it.id).contains(query.trim(),true)}.forEach{c->
+                        SheetRule()
+                        CategoryChoice(c,ledger.categoryPath(c.id),c.id==replacement,"category-replacement-"+c.id,!busy){replacement=c.id}
+                    }
+                }
+                Error()
+            },footer={
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Batal","Cancel"),Modifier.weight(1f),enabled=!busy){model.update{back()}}
+                    IntentAction(s("Hapus kategori","Delete category"),Modifier.weight(1f).testTag("category-confirm"),
+                        ActionIntent.Destructive,!busy&&(!requires||replacement!=null)){model.applyCategory(CategoryChange.Delete(category.id,replacement))}
+                }
+            })
+        }
+        else -> Unit
+    }
+}

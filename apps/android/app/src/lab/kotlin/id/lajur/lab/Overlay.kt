@@ -86,6 +86,10 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.AccountAdjust -> invoke("Penyesuaian saldo", "Balance adjustment")
     Panel.AccountSort -> invoke("Urutkan akun", "Sort accounts")
     Panel.Categories -> invoke("Kategori", "Categories")
+    Panel.CategoryCreate -> invoke("Tambah kategori", "Add category")
+    Panel.CategoryEdit -> invoke("Ubah kategori", "Edit category")
+    Panel.CategoryDetail -> invoke("Detail kategori", "Category details")
+    Panel.CategoryDelete -> invoke("Hapus kategori?", "Delete category?")
     Panel.Currencies -> invoke("Mata uang", "Currencies")
     Panel.Appearance -> invoke("Tampilan", "Appearance")
     Panel.Language -> invoke("Bahasa", "Language")
@@ -234,7 +238,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -307,12 +311,13 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     }
                                 }
                             }
+                            Panel.Categories,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDetail,Panel.CategoryDelete -> CategoryPanel(session,ledger,model)
                             Panel.GoalDetail, Panel.TrackerDetail, Panel.PayeeDetail, Panel.TagDetail -> EntityDetails(session, ledger, model)
                             Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias -> MetadataPanel(session, ledger, model)
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
                             Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
                             Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate, Panel.AccountEdit, Panel.AccountAdjust, Panel.AccountSort,
-                            Panel.Categories, Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Trash, Panel.Language ->
+                            Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Trash, Panel.Language ->
                                 ExtendedPanel(session, ledger, model)
                             Panel.Source, Panel.Destination, Panel.Category, Panel.Payment ->
                                 Picker(panel, requireNotNull(session.draft), ledger, model)

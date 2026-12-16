@@ -117,7 +117,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
             val budget = catalog.budget
             if (budget == null) WidgetValue(null, t("Belum ada anggaran", "No budget"))
             else {
-                val rows = budget.lines.map { line -> WidgetLine(line.name, checkedSum(line.assigned, netForCategories(line.categoryIds, budget.start, budget.end.minusDays(1)))) }
+                val rows = budget.lines.map { line -> WidgetLine(line.name, checkedSum(line.assigned, budgetNet(line,budget))) }
                 WidgetValue(rows.map { it.amount }.sumChecked(), t("Anggaran tersisa", "Budget available"), rows)
             }
         }

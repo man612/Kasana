@@ -15,7 +15,7 @@ internal data class SplitAllocation(val category: Category, val amount: Long, va
 internal fun Draft.validSplits(categories: List<Category>): Boolean {
     if (splits.isEmpty()) return true
     if (kind == Kind.Transfer || splits.size > 10) return false
-    if (splits.any { it.category == null || it.category !in categories || it.category.icon.startsWith("arrow-swap") ||
+    if (splits.any { it.category == null || it.category !in categories || it.category.protected ||
         it.amount == null || it.note.length > 100 }) return false
     if (splits.map { it.category?.id }.distinct().size != splits.size) return false
     val cap = amount ?: return false

@@ -68,7 +68,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             val budget = ledger.catalog.budget
             if (budget == null) Label(s("Belum ada anggaran", "No budget"))
             else {
-                val remaining = budget.lines.map { line -> line.assigned + ledger.netForCategories(line.categoryIds, budget.start, budget.end.minusDays(1)) }
+                val remaining = budget.lines.map { line -> line.assigned + ledger.budgetNet(line,budget) }
                 RevealItem(0) {
                     Column {
                         Label(budget.name, 15, true)

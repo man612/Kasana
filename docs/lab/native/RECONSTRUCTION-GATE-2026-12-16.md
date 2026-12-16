@@ -134,3 +134,20 @@ Exact df07326784755faafb5bbbe15742c4eeeb819091, run 49695925022: 57 app and 3 sh
 ## Source palette parity
 Exact oracle styles/theme-tokens.css sets the legacy warm base; styles/worthful-lab.css overrides it for approved Lajur with #f2f2f7 / #080809 canvas, white / #1c1c1e card/dialog, #ededf0 / #29292c input, #1c1c1e / #f5f5f7 ink and inverse action ink. Use those actual overrides rather than an invented grayscale or the earlier legacy warmth. Native semantic financial accents are modestly adjusted to meet 4.5:1 on dense solid surfaces (WCAG 2.2 SC 1.4.3 used as measurable text criterion). Selected palette swatch mark adapts to luminance. This test is solid-surface math, not glass composite or TalkBack/device acceptance. Source: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html.
 - Exact b417f4a676396d949064a592c403be644ee0fea6, run 49696858512: 61 app + 5 shared host tests, zero failures/errors/skips; 39 actual PNGs, verified artifact SHA256 7a9ff05362be4c7167bf55e000dddfb13f1f168532543bcd4ebe16220100eece. Visual review confirms Rp 250.000 / Rp 300.000 grouped inputs and persistent visible account submit action. The long 12-digit English test intentionally opts into English and fits its editable run; default remains Indonesian. No APK, device proof or production connections.
+
+### Category management slice
+
+Source oracle: web settings categories directory, shared category types (maximum
+three levels), categories parent validation, delete-category, repoint-splits,
+and auto-tag application. The immutable lab now exposes create/edit/move,
+category path search, default tags, palette, icon selection and guarded deletion
+with replacement. It rebinds live/planned/trash records; same-target split
+amounts merge. A single-period budget transfers assignment amounts when the
+source line empties; nearest ancestor claims an allocation once. Planning
+references require replacement in this synthetic scope to avoid accidental
+loss of limits. Payee default-category references are cleared rather than
+inventing a reassignment. The offline editor retracts only previously auto-applied
+category tags and preserves independently manual tags. System transfer/adjustment
+categories are protected. No claim of historical budget parity, category drag
+ordering, full icon parity, AI execution, templates/automations, sync, permissions
+or physical acceptance; no installer.

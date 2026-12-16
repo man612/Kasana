@@ -482,7 +482,7 @@
       "component": "@/pages/settings/subpages/categories/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Categories; list/filter; CRUD missing."
+      "implementation": "Synthetic category directory, search, hierarchy to three levels, create/edit/move, color/icon/default tags, leaf deletion with required replacement, reference remap across live/planned/trash/splits and single-period budget/tracker. Inline creation preserves draft. Ordering, full icon library, AI execution, historical budget merge, templates/automations, backend sync, auth and physical acceptance open."
     },
     {
       "line": 350,

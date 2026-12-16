@@ -12,7 +12,11 @@ import org.json.JSONObject
 
 // Lab only: positive, whole IDR API units. No conversion of DB cents or production writes.
 internal data class Account(val id: String, val name: String, val color: String, val initials: String, val opening: Long, val openingDate: LocalDate? = null)
-internal data class Category(val id: String, val name: String, val color: String, val icon: String)
+internal data class Category(val id: String, val name: String, val color: String, val icon: String,
+    val parentId: String? = null, val type: String = "custom",
+    val defaultTagIds: Set<String> = emptySet(), val applyDefaultTagsOnAiCategorization: Boolean = false) {
+    val protected get() = type == "internal" || icon.startsWith("arrow-swap")
+}
 internal data class Bill(val name: String, val due: LocalDate, val amount: Long)
 internal data class Entry(
     val id: String, val date: LocalDate, val account: Account, val category: Category,
@@ -30,7 +34,8 @@ internal data class Draft(
     val from: Account, val to: Account? = null, val category: Category, val payment: String = "bankTransfer",
     val date: LocalDate? = null, val isPlanned: Boolean = false, val payeeId: String? = null,
     val tagIds: Set<String> = emptySet(), val reference: String? = null, val editingId: String? = null,
-    val url: String? = null, val splits: List<SplitDraft> = emptyList(), val time: LocalTime? = null
+    val url: String? = null, val splits: List<SplitDraft> = emptyList(), val time: LocalTime? = null,
+    val autoCategoryTags: Set<String> = emptySet()
 ) {
     val amount get() = parseLabAmount(digits)
     val valid get() = amount != null && (kind != Kind.Transfer || (to != null && to != from))
@@ -54,7 +59,8 @@ internal data class Ledger(
     val asOf: LocalDate, val accounts: List<Account>, val categories: List<Category>,
     val entries: List<Entry>, val planned: List<Entry>, val bills: List<Bill>,
     val catalog: Catalog = Catalog(), val appliedDrafts: Set<String> = emptySet(),
-    val deleted: List<DeletedBatch> = emptyList(), val asOfTime: LocalTime = LocalTime.of(18, 0)
+    val deleted: List<DeletedBatch> = emptyList(), val asOfTime: LocalTime = LocalTime.of(18, 0),
+    val defaultCategoryId: String = categories[2].id
 ) {
     val journal = JournalIndex(entries)
     val balances = accounts.associateWith { account ->
@@ -76,7 +82,8 @@ internal data class Ledger(
         }
         MonthView(month, opening, points, rows)
     }.toList()
-    fun begin(account: Account = accounts.first()) = Draft(java.util.UUID.randomUUID().toString(), from = account, category = categories[2],
+    val defaultCategory get() = categories.single { it.id == defaultCategoryId }
+    fun begin(account: Account = accounts.first()) = Draft(java.util.UUID.randomUUID().toString(), from = account, category = defaultCategory,
         payment = catalog.accounts[account.id]?.defaultPayment ?: "bankTransfer", date = asOf, time = asOfTime)
 
     fun createMore(previous: Draft) = begin().copy(kind = previous.kind, from = previous.from,
@@ -87,7 +94,7 @@ internal data class Ledger(
         val day = draft.date ?: asOf
         val earliest = months.lastOrNull()?.month?.atDay(1) ?: asOf
         return draft.valid && !(draft.isPlanned && draft.kind == Kind.Transfer) &&
-            (draft.kind == Kind.Transfer || !draft.category.icon.startsWith("arrow-swap")) && day >= earliest && day <= asOf.plusYears(1) &&
+            (draft.kind == Kind.Transfer || !draft.category.protected) && day >= earliest && day <= asOf.plusYears(1) &&
             (if (draft.isPlanned) day > asOf else day < asOf || (day == asOf && (draft.time ?: asOfTime) <= asOfTime)) &&
             draft.from in accounts && (draft.from.openingDate == null || day >= draft.from.openingDate) && draft.category in categories &&
             (draft.to?.openingDate?.let { day >= it } != false) &&

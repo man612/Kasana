@@ -168,7 +168,7 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                         model.update {
                             val active = this.draft
                             if (panel != Panel.Tags || active?.key != draft.key) this
-                            else copy(draft = active.copy(tagIds = if (tag.id in active.tagIds) active.tagIds - tag.id else active.tagIds + tag.id))
+                            else copy(draft = active.copy(tagIds = if (tag.id in active.tagIds) active.tagIds - tag.id else active.tagIds + tag.id, autoCategoryTags = active.autoCategoryTags - tag.id))
                         }
                     }.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -51,7 +51,7 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
         is MetadataChange.SavePayee -> {
             val name = change.name.trim()
             checkMetadata(name.length in 1..200 && validColor(change.color) && change.initials.length <= 8)
-            checkMetadata(change.categoryId == null || categories.any { it.id == change.categoryId && !it.icon.startsWith("arrow-swap") })
+            checkMetadata(change.categoryId == null || categories.any { it.id == change.categoryId && !it.protected })
             uniquePayee(name, change.id)
             val previous = old.payee(change.id)
             checkMetadata(if (change.create) previous == null else previous != null, MetadataIssue.Missing)
@@ -108,14 +108,19 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
             next = old.copy(payees = old.payees.map { if (it.id == source.id) it.copy(aliases = it.aliases - change.value) else it })
         }
     }
+    val revisedCategories = if (change is MetadataChange.DeleteTag) categories.map {
+        it.copy(defaultTagIds = it.defaultTagIds - change.id)
+    } else categories
+    val byCategory = revisedCategories.associateBy { it.id }
     fun remap(entry: Entry): Entry {
         val payee = mapPayee(entry.payeeId)
         val tags = mapTags(entry.tagIds)
-        return if (payee == entry.payeeId && tags == entry.tagIds) entry else entry.copy(payeeId = payee, tagIds = tags)
+        return entry.copy(payeeId = payee, tagIds = tags, category = byCategory.getValue(entry.category.id),
+            splits = entry.splits.map { it.copy(category = byCategory.getValue(it.category.id)) })
     }
     val current = entries.map(::remap)
     val future = planned.map(::remap)
     // Keep fixture-derived lookup in sync with live rows, rather than retaining stale metadata.
     next = next.copy(records = (current + future).associate { it.id to RecordDetails(it.payeeId, it.tagIds, it.reference, it.url) })
-    return copy(entries = current, planned = future, deleted = deleted.map { it.copy(entries = it.entries.map(::remap)) }, catalog = next)
+    return copy(categories = revisedCategories, entries = current, planned = future, deleted = deleted.map { it.copy(entries = it.entries.map(::remap)) }, catalog = next)
 }

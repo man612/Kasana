@@ -212,12 +212,6 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
         Panel.AccountCreate, Panel.AccountEdit -> AccountEditor(session,ledger,model)
         Panel.AccountAdjust -> AccountAdjustment(session,ledger,model)
         Panel.AccountSort -> AccountSortPanel(session,model)
-        Panel.Categories -> CatalogGroup { ledger.categories.forEachIndexed { i, c ->
-            if (i > 0) SheetRule()
-            CatalogRow(c.name, tint = pigment(c.color), open = { model.update {
-                copy(tab = Tab.Journal, panel = null, filter = "", filters = JournalFilter(categoryId = c.id))
-            } })
-        } }
         Panel.Currencies -> CatalogGroup { CatalogRow("IDR · Rupiah", s("Mata uang fixture offline", "Offline fixture currency")) }
         Panel.Appearance -> {
             Action(s("Terang", "Light"), Modifier.fillMaxWidth(), !s.dark) { model.update { copy(dark = false) } }
