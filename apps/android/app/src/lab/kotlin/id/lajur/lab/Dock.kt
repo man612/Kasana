@@ -178,11 +178,11 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                 }
                                 .semantics { contentDescription = name },
                             content = {
-                                Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.canvas)
+                                Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.actionText)
                                 if (!large) {
                                     // Keep both old/new captions measured so the label continuously
                                     // follows the island rather than popping at a selected threshold.
-                                    Label(name, if (compact) 11 else 12, true, s.canvas,
+                                    Label(name, if (compact) 11 else 12, true, s.actionText,
                                         Modifier.clearAndSetSemantics { })
                                 }
                             }

@@ -36,15 +36,21 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal class Style(val dark: Boolean, val english: Boolean) {
-    val canvas = if (dark) Color(0xff0b0b0b) else Color(0xffedede9)
-    val card = if (dark) Color(0xff1a1a1a) else Color.White
-    val field = if (dark) Color(0xff2b2b2b) else Color(0xffefefef)
-    val text = if (dark) Color(0xfffafafa) else Color(0xff151515)
-    val muted = if (dark) Color(0xffb5b5b5) else Color(0xff626262)
-    val popup = if (dark) Color(0xff181818) else Color(0xfffafafc)
-    val green = if (dark) Color(0xff35b779) else Color(0xff176b43)
-    val red = if (dark) Color(0xffff8588) else Color(0xffb22d38)
-    val blue = if (dark) Color(0xff467fe0) else Color(0xff306ac5)
+    // Canonical mobile Lajur overrides in styles/worthful-lab.css, not the
+    // warmer legacy theme-tokens.css palette. Keep content solid and use
+    // material effects only on navigation and overlays.
+    val canvas = if (dark) Color(0xff080809) else Color(0xfff2f2f7)
+    val card = if (dark) Color(0xff1c1c1e) else Color.White
+    val field = if (dark) Color(0xff29292c) else Color(0xffededf0)
+    val text = if (dark) Color(0xfff5f5f7) else Color(0xff1c1c1e)
+    val muted = if (dark) Color(0xffa1a1aa) else Color(0xff68686f)
+    val popup = if (dark) Color(0xff1c1c1e) else Color.White
+    val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff5f5f7)
+    // Slightly adjust the original accent shades for normal-size text on
+    // the densest field surface; hue/financial semantics stay unchanged.
+    val green = if (dark) Color(0xff35b779) else Color(0xff1b794b)
+    val red = if (dark) Color(0xffeb7275) else Color(0xffb83742)
+    val blue = if (dark) Color(0xff6594f1) else Color(0xff2f68bf)
     private val locale = if (english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     private val number = NumberFormat.getIntegerInstance(locale)
     private val date = DateTimeFormatter.ofPattern("d MMM", locale)
@@ -105,7 +111,7 @@ internal enum class ActionIntent { Primary, Secondary, Destructive }
 internal fun IntentAction(title: String, modifier: Modifier, intent: ActionIntent, enabled: Boolean, onClick: () -> Unit) {
     val s = style
     val background = when { !enabled -> s.field; intent == ActionIntent.Primary -> s.text; intent == ActionIntent.Destructive -> s.red.copy(.13f); else -> s.field }
-    val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.canvas; intent == ActionIntent.Destructive -> s.red; else -> s.text }
+    val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.actionText; intent == ActionIntent.Destructive -> s.red; else -> s.text }
     Box(modifier.heightIn(min = 48.dp).motionClick(enabled = enabled, onClick = onClick)
         .clip(RoundedCornerShape(22.dp)).background(background).padding(horizontal = 12.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center) {

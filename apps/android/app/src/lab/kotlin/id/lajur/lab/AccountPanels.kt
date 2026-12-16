@@ -40,7 +40,7 @@ private fun AccountTwoChoice(left: String, right: String, selected: Boolean, tag
                 val active=selected==(index==1)
                 Box(Modifier.weight(1f).height(48.dp).testTag("$tag-$index")
                     .motionSelect(active,enabled) { choose(index==1) },contentAlignment=Alignment.Center) {
-                    Label(label,13,true,if(active) s.canvas else s.muted,align=TextAlign.Center)
+                    Label(label,13,true,if(active) s.actionText else s.muted,align=TextAlign.Center)
                 }
             }
         }
@@ -263,7 +263,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                                     .motionSelect(day==date,enabled&&allowed){day=date;calendar=false}
                                     .padding(2.dp).clip(CircleShape).background(if(day==date)s.text else androidx.compose.ui.graphics.Color.Transparent),
                                     contentAlignment=Alignment.Center) {
-                                    Label(n.toString(),13,day==date,if(!allowed)s.muted.copy(.4f) else if(day==date)s.canvas else s.text)
+                                    Label(n.toString(),13,day==date,if(!allowed)s.muted.copy(.4f) else if(day==date)s.actionText else s.text)
                                 }
                             }
                         }

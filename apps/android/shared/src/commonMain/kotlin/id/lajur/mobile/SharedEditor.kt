@@ -109,10 +109,10 @@ fun AmountInput(
 
 @Composable
 fun BalanceTrial(dark: Boolean, english: Boolean = false) {
-    val ink = if (dark) Color(0xfffafafa) else Color(0xff151515)
-    val canvas = if (dark) Color(0xff0b0b0b) else Color(0xffedede9)
-    val card = if (dark) Color(0xff1a1a1a) else Color.White
-    val muted = if (dark) Color(0xffb5b5b5) else Color(0xff626262)
+    val ink = if (dark) Color(0xfff5f5f7) else Color(0xff1c1c1e)
+    val canvas = if (dark) Color(0xff080809) else Color(0xfff2f2f7)
+    val card = if (dark) Color(0xff1c1c1e) else Color.White
+    val muted = if (dark) Color(0xffa1a1aa) else Color(0xff68686f)
     var state by remember { mutableStateOf(Trial()) }
     val valid = state.amount != null
     fun copy(id: String, en: String) = if (english) en else id

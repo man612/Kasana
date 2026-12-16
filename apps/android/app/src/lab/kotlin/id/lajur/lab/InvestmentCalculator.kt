@@ -101,7 +101,7 @@ internal fun InvestmentCalculator(ledger: Ledger) {
                                 .testTag("projection-seed-"+n).motionSelect(seedPeriod==n) {
                                     seedPeriod=n;contribution=ledger.averageContribution(if(n<0)ledger.months.size else n).toString()
                                 }.padding(4.dp),contentAlignment=Alignment.Center) {
-                                Label(if(n<0)s("Semua","All") else n.toString()+s(" bln"," mo"),12,true,if(seedPeriod==n)s.canvas else s.text,align=TextAlign.Center)
+                                Label(if(n<0)s("Semua","All") else n.toString()+s(" bln"," mo"),12,true,if(seedPeriod==n)s.actionText else s.text,align=TextAlign.Center)
                             }
                         }
                     }

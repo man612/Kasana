@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,7 +45,7 @@ internal fun Palette(color: String, enabled: Boolean, choose: (String) -> Unit) 
                 .semantics { contentDescription = s("Warna ", "Color ") + value }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(pigment(value))
                     .border(if(value.equals(color,true)) 2.dp else 0.dp, s.text, CircleShape), contentAlignment = Alignment.Center) {
-                    if(value.equals(color,true)) Label("✓", 17, true, s.canvas)
+                    if(value.equals(color,true)) Label("✓", 17, true, if(pigment(value).luminance()>.179f) Color.Black else Color.White)
                 }
             }
         }

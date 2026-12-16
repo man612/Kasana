@@ -50,7 +50,7 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, toggle: 
         Canvas(Modifier.size(50.dp, 30.dp).clip(CircleShape).background(if (value) s.text else s.field)) {
             val r = 12.dp.toPx()
             val x = 15.dp.toPx() + (size.width - 30.dp.toPx()) * position.value.coerceIn(0f, 1f)
-            drawCircle(if (value) s.canvas else s.muted, r, Offset(x, center.y))
+            drawCircle(if (value) s.actionText else s.muted, r, Offset(x, center.y))
         }
     }
 }
@@ -96,7 +96,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                                     day = date
                                 }.padding(2.dp).clip(CircleShape).background(if (active) s.text else Color.Transparent),
                                 contentAlignment = Alignment.Center) {
-                                Label(number.toString(), 14, active, if (!enabled) s.muted.copy(.4f) else if (active) s.canvas else s.text)
+                                Label(number.toString(), 14, active, if (!enabled) s.muted.copy(.4f) else if (active) s.actionText else s.text)
                             }
                         }
                     }
