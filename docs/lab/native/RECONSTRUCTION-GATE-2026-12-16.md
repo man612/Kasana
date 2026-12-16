@@ -3,7 +3,7 @@ This branch is an isolated synthetic lab, not Lajur release. Owner rejected the 
 The web router at oracle 3f19afa12a51723886f3807238986538edc23b91 and the prior integration head
 06d3d157bccd7ccad8cbdc7dfb72a3835ea4a879 have identical router blob bff4764c6403540bafcf903acb06f3f8c698ed0c.
 See route-reconstruction.json: 96 records, 89 component bindings, 88 unique Vue files.
-Seven redirect-only records plus two layout records: structural-open. 29 partial and 58 missing.
+Initial baseline: seven redirect-only records plus two layout records structural-open, 29 partial and 58 missing. Current counts come from route-reconstruction.json: 87 partial, nine structural-open and zero missing.
 No route is production-verified. A menu, generic placeholder, or read-only fixture does not establish route parity.
 
 ## Non-route contracts (all open until route/action evidence)
@@ -708,3 +708,38 @@ deep link or actual production auth/base-currency guard. Structural
 records remain open pending complete navigation/guard verification.
 All 87 nonstructural records now have *partial* implementations; no
 production route, action-instance or device coverage claim is implied.
+
+
+### Exact host evidence and overlay action inventory
+
+Exact bf1ca92d0e4d03eab4b193f506873ab68f078e49 (tree
+3c51e2dab0fd2d4da2da4fd2241a50fa498f1dc9), run
+https://github.com/man612/Kasana/actions/runs/49919132702: 178 app and
+44 shared host tests, zero failures/errors/skips; 173 source-rendered PNGs;
+artifact SHA256 3a9d206539e6d883e05f3ed737a91d44a3d186460128d8c1f2af8d83e17d5a80.
+The previous 488b307 run caught the AI categorization review's clipped
+pinned action. Fixed the outer scroll ownership, then asserted the
+review heading and visible disabled run button. Physical NOT_RUN,
+installer NOT_BUILT, no production verification.
+
+Scanner scripts/lab/native/scan-overlay-actions.py verified all 237 exact
+Vue blob hashes against overlay-source-inventory.json at oracle
+3f19afa12a51723886f3807238986538edc23b91 before scanning template
+attributes/tags. 1,364 source candidate anchors (676 event, 359 model,
+519 overlay, 428 native control, overlapping kinds); 28 dynamic
+anchors, 18 files with no recognized anchors need manual review.
+Transaction-editor dialog-content.vue alone has 91 candidates. This is
+neither unique popup count nor complete runtime-action inventory.
+The deterministic data includes only source locations, kinds, tag and
+attribute names, never expressions or payloads. All candidate behavior
+remains unverified; reviewers must resolve callers, aliases, slots,
+dynamic state, navigation, negative/error cases, native equivalents
+and device/host acceptance separately. No gate change.
+
+Reproduce against a checkout of the pinned web oracle:
+```sh
+python3 scripts/lab/native/scan-overlay-actions.py --root /path/to/oracle   --output docs/lab/native/overlay-action-candidates.json --compact
+python3 scripts/lab/native/test-scan-overlay-actions.py
+```
+
+The audit is source-only; it does not expand native runtime capability.
