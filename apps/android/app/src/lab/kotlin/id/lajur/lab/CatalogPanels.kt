@@ -19,13 +19,14 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, open: (() -> Unit)? = null) {
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, open: (() -> Unit)? = null) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 58.dp)
         .then(if (open != null) Modifier.motionClick(onClick = open) else Modifier)
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (glyph != null) Box(Modifier.size(34.dp).background(s.field, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { LajurIcon(glyph, s.text) }
+        if (selected != null) SelectionGlyph(selected)
+        else if (glyph != null) Box(Modifier.size(34.dp).background(s.field, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { LajurIcon(glyph, s.text) }
         else if (tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Label(title, 14, true)

@@ -160,6 +160,16 @@ internal fun Modifier.motionToggle(value: Boolean, enabled: Boolean, onClick: ()
         onValueChange = { onClick() }).graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }
 
+internal fun Modifier.motionCheckbox(checked:Boolean,enabled:Boolean=true,onClick:()->Unit):Modifier=composed{
+    val reduced=LocalReducedMotion.current
+    val interaction=remember{MutableInteractionSource()}
+    val pressed by interaction.collectIsPressedAsState()
+    val scale=animateFloatAsState(if(pressed&&enabled&&!reduced).965f else 1f,
+        if(reduced)snap() else spring(Motion.PressDamping,Motion.PressStiffness),label="Checkbox press")
+    toggleable(checked,interaction,indication=null,enabled=enabled,role=Role.Checkbox,onValueChange={onClick()})
+        .graphicsLayer{scaleX=scale.value;scaleY=scale.value}
+}
+
 // A real amount rolls as one clipped run. Do not interpolate ledger values or
 // animate editable text/caret. Display the exact old and new formatted numbers.
 @Composable

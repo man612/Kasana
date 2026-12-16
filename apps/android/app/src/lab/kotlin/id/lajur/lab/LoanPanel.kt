@@ -85,7 +85,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                         if(i>0)SheetRule()
                         val a=ledger.loanAccount(p.id);val amount=ledger.outstanding(p.id)
                         CatalogRow(a.name,s.loanType(p.type)+" · "+s.loanRate(p.annualRate),amount,pigment(a.color),
-                            modifier=Modifier.testTag("loan-row-"+p.id),open={model.update{copy(panel=Panel.LoanDetail,selectedLoanId=p.id,selectedLoanPaymentId=null,loanIssue=null)}})
+                            modifier=Modifier.testTag("loan-row-"+p.id),open={model.update{copy(panel=Panel.LoanDetail,selectedLoanId=p.id,selectedLoanPaymentId=null,loanIssue=null,groupReturnId=null)}})
                         Meter((p.original-amount).coerceAtLeast(0),p.original,s.green)
                     }}
                 }}
@@ -294,8 +294,8 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     if(i>0)SheetRule()
                     val chosen=row.id in selected
                     CatalogRow(row.note.ifBlank{row.category.name},row.account.name+" · "+s.loanDate(row.date),-row.signed,
-                        modifier=Modifier.testTag("loan-link-"+row.id).motionSelect(chosen){selected=if(chosen)selected-row.id else selected+row.id},
-                        glyph=if(chosen)LajurGlyph.Link else null)
+                        modifier=Modifier.testTag("loan-link-"+row.id).motionCheckbox(chosen){selected=if(chosen)selected-row.id else selected+row.id},
+                        selected=chosen)
                 }}}
                 Error()
             },footer={

@@ -45,7 +45,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             @Composable fun Branch(g:AccountGroup,depth:Int){
                 val children=ledger.childAccountGroups(g.id)
                 val accounts=ledger.accounts.filter{it.id in g.accountIds}
-                Column(Modifier.fillMaxWidth().padding(start=depth.coerceAtMost(3).times(10).dp)){
+                Column(Modifier.fillMaxWidth().padding(start=if(depth in 1..3)10.dp else 0.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         GroupMark(g)
                         CatalogRow(g.name,children.size.toString()+s(" subgrup · "," subgroups · ")+accounts.size+s(" akun"," accounts"),
@@ -56,7 +56,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     AnimatedVisibility(g.id in expanded){Column{
                         children.forEach{child->Branch(child,depth+1)}
                         accounts.forEach{a->CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),
-                            modifier=Modifier.padding(start=10.dp),glyph=LajurGlyph.Wallet)}
+                            modifier=Modifier.padding(start=10.dp),glyph=LajurGlyph.Wallet,open={model.update{openGroupedAccount(a,g.id,ledger.loan(a.id)!=null)}})}
                     }}
                 }
             }
@@ -98,7 +98,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 else CatalogGroup{accounts.forEachIndexed{i,a->
                     if(i>0)SheetRule()
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),glyph=LajurGlyph.Wallet,modifier=Modifier.weight(1f))
+                        CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),glyph=LajurGlyph.Wallet,modifier=Modifier.weight(1f).testTag("ag-detail-account-"+a.id),open={model.update{openGroupedAccount(a,group.id,ledger.loan(a.id)!=null)}})
                         Action(s("Lepas","Remove"),Modifier.testTag("ag-unlink-"+a.id)){model.update{copy(panel=Panel.AccountGroupUnlink,selectedAccountGroupMember=a.id,accountGroupIssue=null)}}
                     }
                 }}
@@ -168,7 +168,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     val chosen=already||a.id in selected
                     CatalogRow(a.name,if(already)s("Sudah di grup","Already in group")else if(chosen)s("Dipilih","Selected")else current?.let{ledger.groupPathLabel(it.id)},
                         ledger.balances.getValue(a),modifier=Modifier.testTag("ag-account-"+a.id)
-                            .motionSelect(chosen,!already){selected=if(chosen)selected-a.id else selected+a.id},glyph=if(chosen)LajurGlyph.Link else LajurGlyph.Wallet)
+                            .motionCheckbox(chosen,!already){selected=if(chosen)selected-a.id else selected+a.id},selected=chosen)
                 }}
             }
             FormWithPinnedAction(body={

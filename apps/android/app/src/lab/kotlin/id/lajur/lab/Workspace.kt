@@ -129,9 +129,10 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                                 modifier=Modifier.padding(start=(depth.coerceAtMost(3)*10).dp).testTag("accounts-group-"+group.id),
                                 open={model.update{copy(panel=Panel.AccountGroupDetail,selectedAccountGroupId=group.id,accountGroupIssue=null)}})
                             ledger.childAccountGroups(group.id).forEach{GroupRows(it,depth+1)}
-                            sorted.filter{it.id in group.accountIds}.forEach{account->
+                            val members=sorted.filter{it.id in group.accountIds}+ledger.accounts.filter{it.id in group.accountIds&&ledger.loan(it.id)!=null}
+                            members.forEach{account->
                                 Hairline();Box(Modifier.padding(start=((depth+1).coerceAtMost(3)*10).dp)){
-                                    AccountLine(account,ledger.balances.getValue(account),ledger.catalog.accounts[account.id]){model.update{copy(panel=Panel.AccountDetail,selectedAccountId=account.id)}}
+                                    AccountLine(account,ledger.balances.getValue(account),ledger.catalog.accounts[account.id]){model.update{openGroupedAccount(account,group.id,ledger.loan(account.id)!=null)}}
                                 }
                             }
                         }
@@ -141,7 +142,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         ungrouped.forEachIndexed { index, account ->
                             if (index > 0) Hairline()
                             AccountLine(account, ledger.balances.getValue(account), ledger.catalog.accounts[account.id]) {
-                                model.update { copy(panel = Panel.AccountDetail, selectedAccountId = account.id) }
+                                model.update { copy(panel = Panel.AccountDetail, selectedAccountId = account.id, groupReturnId=null) }
                             }
                         }
                     }

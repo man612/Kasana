@@ -1,5 +1,8 @@
 package id.lajur.lab
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -44,6 +47,33 @@ internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, T
         }
     }
 }
+// Stable selection geometry: the icon slot never appears/disappears on tap.
+// A single retargetable spring drives the fill and two-stroke checkmark.
+@Composable internal fun SelectionGlyph(selected:Boolean,modifier:Modifier=Modifier){
+    val s=style
+    val reduced=LocalReducedMotion.current
+    val phase=animateFloatAsState(if(selected)1f else 0f,
+        if(reduced)snap() else spring(dampingRatio=.78f,stiffness=510f),label="Selection glyph")
+    Canvas(modifier.size(34.dp)){
+        val p=phase.value.coerceIn(0f,1f)
+        val r=minOf(size.width,size.height)*.31f
+        val c=center
+        val fill=s.blue
+        drawCircle(s.muted.copy(alpha=.52f*(1f-p)),r,c,style=Stroke(1.5.dp.toPx()))
+        if(p>0f){
+            drawCircle(fill,r*(.82f+.18f*p),c,alpha=p)
+            val a=Offset(c.x-r*.48f,c.y)
+            val b=Offset(c.x-r*.12f,c.y+r*.35f)
+            val end=Offset(c.x+r*.54f,c.y-r*.40f)
+            val one=(p/.43f).coerceIn(0f,1f)
+            val two=((p-.43f)/.57f).coerceIn(0f,1f)
+            val ink=if(s.dark)Color(0xff141418)else Color.White
+            drawLine(ink,a,a+(b-a)*one,1.8.dp.toPx(),StrokeCap.Round,alpha=p)
+            if(two>0f)drawLine(ink,b,b+(end-b)*two,1.8.dp.toPx(),StrokeCap.Round,alpha=p)
+        }
+    }
+}
+
 internal fun FeatureRoute.glyph(): LajurGlyph = when(this) {
     FeatureRoute.AccountList, FeatureRoute.Loans, FeatureRoute.Billing, FeatureRoute.Currencies -> LajurGlyph.Wallet
     FeatureRoute.Inventory, FeatureRoute.Venture -> LajurGlyph.Box

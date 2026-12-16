@@ -65,9 +65,9 @@ internal fun Style.reportName(kind: ReportKind) = invoke(kind.id, kind.en)
 internal fun Style.reportDescription(kind: ReportKind) = invoke(kind.idDetail, kind.enDetail)
 internal fun Style.featureName(route: FeatureRoute) = invoke(route.id, route.en)
 internal fun Session.openFeature(route: FeatureRoute): Session = when (route) {
-    FeatureRoute.AccountList -> copy(tab = Tab.Accounts, panel = null)
+    FeatureRoute.AccountList -> copy(tab = Tab.Accounts, panel = null,groupReturnId=null)
     FeatureRoute.Journal -> copy(tab = Tab.Journal, panel = null, filters = JournalFilter(), filter = "")
-    else -> copy(panel = route.target ?: Panel.Feature, feature = route)
+    else -> copy(panel = route.target ?: Panel.Feature, feature = route,groupReturnId=null)
 }
 
 @Composable

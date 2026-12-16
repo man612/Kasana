@@ -65,10 +65,12 @@ internal data class Session(
     val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false, val selectedBillId:String?=null, val billIssue:BillIssue?=null,
     val selectedBudgetLineId:String?=null,val budgetIssue:BudgetIssue?=null,
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
-    val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null
+    val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel in setOf(Panel.AccountDetail,Panel.LoanDetail)&&groupReturnId!=null -> copy(panel=Panel.AccountGroupDetail,
+            selectedAccountGroupId=groupReturnId,groupReturnId=null,selectedAccountId=null,selectedLoanId=null,selectedLoanPaymentId=null)
         panel==Panel.AccountGroupCreate -> copy(panel=if(accountGroupParentId==null)Panel.AccountGroups else Panel.AccountGroupDetail,
             selectedAccountGroupId=accountGroupParentId,accountGroupParentId=null,accountGroupIssue=null)
         panel==Panel.AccountGroupDetail -> copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)
@@ -110,10 +112,13 @@ internal data class Session(
         panel == Panel.PayeeDetail -> copy(panel = Panel.PayeeDirectory, selectedEntityId = null)
         panel == Panel.TagDetail -> copy(panel = Panel.TagDirectory, selectedEntityId = null)
         panel == Panel.WidgetLayout -> copy(panel = null, widgetDraft = null)
-        panel != null -> copy(panel = null, receipt = null, receiptOrigin = null)
+        panel != null -> copy(panel = null, receipt = null, receiptOrigin = null,groupReturnId=null)
         tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
         else -> this
     }
+    fun openGroupedAccount(account:Account,groupId:String,loan:Boolean)=
+        if(loan)copy(panel=Panel.LoanDetail,selectedLoanId=account.id,selectedLoanPaymentId=null,groupReturnId=groupId,loanIssue=null)
+        else copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=groupId,saveFailed=false)
     fun cancelDraft() = copy(panel = if (draft?.editingId != null && receipt != null) Panel.Receipt else null,
         draft = null, original = null, saveFailed = false, createMore = false)
 }
@@ -287,7 +292,9 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             if(generation!=ticket||mutable.value.panel!=expected)return@launch
             mutable.value=result.fold(onSuccess={next->
                 val deleted=change is LoanChange.Delete
-                current.copy(ledger=next,panel=if(deleted)Panel.Loans else Panel.LoanDetail,
+                val returnGroup=current.groupReturnId?.takeIf{deleted&&next.accountGroup(it)!=null}
+                current.copy(ledger=next,panel=if(deleted){if(returnGroup==null)Panel.Loans else Panel.AccountGroupDetail}else Panel.LoanDetail,
+                    selectedAccountGroupId=returnGroup?:current.selectedAccountGroupId,groupReturnId=if(deleted)null else current.groupReturnId,
                     selectedLoanId=change.id.takeUnless{deleted},selectedLoanPaymentId=null,saving=false,loanIssue=null,
                     undoLedger=null,correctionUndoAccountId=null,saved=false)
             },onFailure={current.copy(saving=false,loanIssue=(it as? LoanFailure)?.issue?:LoanIssue.Invalid)})
