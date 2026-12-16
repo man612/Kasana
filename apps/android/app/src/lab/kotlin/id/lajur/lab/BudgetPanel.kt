@@ -1,0 +1,213 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.checkedSum
+import id.lajur.mobile.parseLabAmount
+import java.util.UUID
+
+private fun Style.budgetIssue(issue:BudgetIssue)=when(issue){
+    BudgetIssue.Missing->invoke("Alokasi tidak ditemukan.","Allocation no longer exists.")
+    BudgetIssue.Invalid->invoke("Periksa nama, nominal, kategori dan grup.","Check name, amount, categories and group.")
+    BudgetIssue.CategoryConflict->invoke("Kategori atau cabangnya sudah digunakan alokasi lain.","A category or its branch is already allocated elsewhere.")
+}
+private fun budgetAmount(digits:String):Long? =
+    if(digits.isNotEmpty()&&digits.length<=12&&digits.all{it=='0'})0L else parseLabAmount(digits)
+
+@Composable private fun BudgetMetric(title:String,value:Long,tone:androidx.compose.ui.graphics.Color,modifier:Modifier=Modifier){
+    Card(modifier){Label(title,12,color=style.muted);FittedRollingMoney(value,22,tone)}
+}
+
+@Composable internal fun BudgetPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val budget=ledger.catalog.budget
+    if(budget==null){Label(s("Belum ada anggaran","No budget"),color=s.muted);return}
+    val line=budget.lines.firstOrNull{it.id==session.selectedBudgetLineId}
+    fun navigate(panel:Panel)=model.update{copy(panel=panel,budgetIssue=null)}
+    @Composable fun Error(){session.budgetIssue?.let{Label(s.budgetIssue(it),13,color=s.red)}}
+    when(session.panel){
+        Panel.Budget->{
+            val activity=remember(ledger,budget){budget.lines.associate{it.id to ledger.budgetNet(it,budget)}}
+            val assigned=budget.lines.fold(0L){sum,row->checkedSum(sum,row.assigned)}
+            val net=activity.values.fold(0L,::checkedSum)
+            val remaining=checkedSum(assigned,net)
+            RevealItem(0){Card{
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){
+                        Label(budget.name,18,true)
+                        Label(s.day(budget.start)+" – "+s.day(budget.end.minusDays(1))+" "+budget.start.year,12,color=s.muted)
+                    }
+                    Action(s("Ubah nama","Rename"),Modifier.testTag("budget-rename")){navigate(Panel.BudgetRename)}
+                }
+                Spacer(Modifier.height(3.dp))
+                Label(s("Tersedia","Available"),13,color=s.muted)
+                FittedRollingMoney(remaining,30,if(remaining<0)s.red else s.text)
+                Meter((-net).coerceAtLeast(0),assigned,if(remaining<0)s.red else s.green)
+            }}
+            RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                BudgetMetric(s("Dialokasikan","Assigned"),assigned,s.text,Modifier.weight(1f))
+                BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.weight(1f))
+            }}
+            RevealItem(2){Action(s("Tambah alokasi","Add allocation"),Modifier.fillMaxWidth().testTag("budget-create"),true){
+                model.update{copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=null,budgetIssue=null)}
+            }}
+            val groups=budget.groups.map{it.id to it.name}+listOf(null to s("Tanpa grup","Ungrouped"))
+            groups.forEachIndexed{index,(groupId,groupName)->
+                val rows=budget.lines.filter{it.groupId==groupId}
+                if(rows.isNotEmpty())RevealItem(index+3){
+                    Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+                        Label(groupName,13,true,color=s.muted,modifier=Modifier.padding(start=5.dp))
+                        CatalogGroup{
+                            rows.forEachIndexed{i,row->
+                                if(i>0)SheetRule()
+                                val netLine=activity.getValue(row.id)
+                                CatalogRow(row.name,s("Alokasi ","Assigned ")+s.money(row.assigned),checkedSum(row.assigned,netLine),
+                                    modifier=Modifier.testTag("budget-"+row.id),open={model.update{copy(panel=Panel.BudgetLineDetail,selectedBudgetLineId=row.id,budgetIssue=null)}})
+                                Box(Modifier.padding(start=12.dp,end=12.dp,bottom=9.dp)){
+                                    Meter((-netLine).coerceAtLeast(0),row.assigned,if(checkedSum(row.assigned,netLine)<0)s.red else s.green)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if(budget.lines.isEmpty())RevealItem(4){Label(s("Belum ada alokasi kategori","No category allocations"),color=s.muted)}
+        }
+        Panel.BudgetLineDetail->{
+            if(line==null)return
+            val rows=remember(ledger,budget,line){ledger.budgetAllocations(line,budget).sortedByDescending{it.first.date}.toList()}
+            val net=rows.fold(0L){sum,pair->checkedSum(sum,pair.second)}
+            val remaining=checkedSum(line.assigned,net)
+            RevealItem(0){Card{
+                Label(line.name,22,true)
+                Label(s.day(budget.start)+" – "+s.day(budget.end.minusDays(1)),13,color=s.muted)
+                Label(s("Tersedia","Available"),12,color=s.muted)
+                FittedRollingMoney(remaining,30,if(remaining<0)s.red else s.text)
+                Meter((-net).coerceAtLeast(0),line.assigned,if(remaining<0)s.red else s.green)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Atur nominal","Set amount"),Modifier.weight(1f).testTag("budget-assign"),true){navigate(Panel.BudgetAssign)}
+                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("budget-edit")){navigate(Panel.BudgetLineEdit)}
+                }
+            }}
+            RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                BudgetMetric(s("Dialokasikan","Assigned"),line.assigned,s.text,Modifier.weight(1f))
+                BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.weight(1f))
+            }}
+            RevealItem(2){CatalogGroup{
+                CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==line.groupId}?.name?:s("Tanpa grup","Ungrouped"))
+                SheetRule()
+                CatalogRow(s("Kategori","Categories"),line.categoryIds.map{ledger.categoryPath(it)}.sorted().joinToString(", "))
+            }}
+            RevealItem(3){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Label(s("Aktivitas transaksi","Transaction activity"),16,true,modifier=Modifier.weight(1f))
+                Label(rows.size.toString(),13,color=s.muted)
+            }}
+            if(rows.isEmpty())RevealItem(4){Card{Label(s("Belum ada aktivitas periode ini","No activity this period"),13,color=s.muted)}}
+            else CatalogGroup{
+                rows.forEachIndexed{i,(entry,contribution)->
+                    if(i>0)SheetRule()
+                    RevealItem(i+4){CatalogRow(entry.note.ifBlank{entry.category.name},
+                        s.day(entry.date)+" · "+entry.account.name,contribution,modifier=Modifier.testTag("budget-tx-"+entry.id),
+                        open={model.update{copy(panel=Panel.Receipt,receipt=entry,receiptOrigin=Panel.BudgetLineDetail)}})}
+                }
+            }
+            RevealItem(rows.size+5){IntentAction(s("Hapus alokasi","Delete allocation"),Modifier.fillMaxWidth().testTag("budget-delete"),
+                ActionIntent.Destructive,!session.saving){navigate(Panel.BudgetLineDelete)}}
+        }
+        Panel.BudgetLineCreate,Panel.BudgetLineEdit->{
+            val creating=session.panel==Panel.BudgetLineCreate
+            if(!creating&&line==null)return
+            val id=remember{line?.id?:UUID.randomUUID().toString()}
+            var name by remember{mutableStateOf(line?.name.orEmpty())}
+            var categories by remember{mutableStateOf(line?.categoryIds.orEmpty())}
+            var groupId by remember{mutableStateOf(line?.groupId)}
+            var groupsOpen by remember{mutableStateOf(false)}
+            val choices=remember(ledger,budget,id){ledger.orderedCategories().filterNot{it.protected}}
+            FormWithPinnedAction(body={
+                RevealItem(0){Card{
+                    Label(s("Nama alokasi","Allocation name"),12,true,s.muted)
+                    Field(name,s("Nama","Name"),"budget-line-name"){name=it.take(100)}
+                    if(creating)Label(s("Atur nominal setelah menambahkan alokasi.","Set the amount after adding the allocation."),12,color=s.muted)
+                }}
+                RevealItem(1){CatalogGroup{
+                    CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
+                        modifier=Modifier.testTag("budget-line-group"),open={groupsOpen=!groupsOpen})
+                    AnimatedVisibility(groupsOpen){Column{
+                        SheetRule();CatalogRow(s("Tanpa grup","Ungrouped"),open={groupId=null;groupsOpen=false})
+                        budget.groups.forEach{group->SheetRule();CatalogRow(group.name,modifier=Modifier.testTag("budget-group-"+group.id),open={groupId=group.id;groupsOpen=false})}
+                    }}
+                }}
+                RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Label(s("Kategori","Categories"),15,true)
+                    Label(s("Kategori yang dipilih mencakup subkategorinya. Satu cabang tidak boleh masuk dua alokasi.","A selected category includes its descendants. A branch cannot belong to two allocations."),12,color=s.muted)
+                }}
+                CatalogGroup{
+                    choices.forEachIndexed{i,c->
+                        if(i>0)SheetRule()
+                        val selected=c.id in categories
+                        val inherited=ledger.categoryAncestors(c.id).any{it in categories}
+                        val conflict=ledger.budgetConflict(budget,c.id,id)
+                        val enabled=!session.saving&&!inherited&&(conflict==null||selected)
+                        RevealItem(i+3){Row(Modifier.fillMaxWidth().heightIn(min=52.dp)
+                            .testTag("budget-category-"+c.id).motionSelect(selected||inherited,enabled){
+                                categories=if(selected)categories-c.id else ledger.collapseBudgetCategories(categories+c.id)
+                                if(name.isBlank())name=c.name.take(100)
+                            }.padding(start=(12+ledger.categoryAncestors(c.id).size*10).dp,end=12.dp,top=6.dp,bottom=6.dp),
+                            horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                            Entity(c)
+                            Column(Modifier.weight(1f)){
+                                Label(c.name,14,selected,color=if(enabled||inherited)s.text else s.muted)
+                                if(conflict!=null&&!selected)Label(conflict.name,12,color=s.muted)
+                            }
+                            if(selected||inherited)Label("✓",16,true,if(selected)s.green else s.muted)
+                        }}
+                    }
+                }
+                Error()
+            },footer={
+                Action(s("Simpan alokasi","Save allocation"),Modifier.fillMaxWidth().testTag("budget-line-save"),true,
+                    !session.saving&&name.isNotBlank()&&categories.isNotEmpty()){
+                    model.applyBudget(BudgetChange.SaveLine(id,name,categories,groupId,creating))
+                }
+            })
+        }
+        Panel.BudgetAssign->{
+            if(line==null)return
+            var digits by remember{mutableStateOf(line.assigned.toString())}
+            val parsed=budgetAmount(digits)
+            RevealItem(0){Card{
+                Label(line.name,18,true)
+                Label(s.day(budget.start)+" – "+s.day(budget.end.minusDays(1)),13,color=s.muted)
+                Label(s("Nominal alokasi","Allocation amount"),12,true,s.muted)
+                Field(digits,s("Nominal","Amount"),"budget-assign-amount",true,26){digits=it}
+                Label(s("Berlaku pada periode ini di sesi simulasi; saldo akun tidak berubah.","Applies to this period in the simulation; account balances do not change."),12,color=s.muted)
+            }}
+            Error()
+            RevealItem(1){Action(s("Simpan nominal","Save amount"),Modifier.fillMaxWidth().testTag("budget-assign-save"),true,!session.saving&&parsed!=null){
+                model.applyBudget(BudgetChange.Assign(line.id,requireNotNull(parsed)))
+            }}
+        }
+        Panel.BudgetRename->{
+            var name by remember{mutableStateOf(budget.name)}
+            RevealItem(0){Field(name,s("Nama anggaran","Budget name"),"budget-rename-name"){name=it.take(100)}}
+            Error()
+            RevealItem(1){Action(s("Simpan nama","Save name"),Modifier.fillMaxWidth().testTag("budget-rename-save"),true,!session.saving&&name.isNotBlank()){
+                model.applyBudget(BudgetChange.Rename(name))
+            }}
+        }
+        Panel.BudgetLineDelete->{
+            if(line==null)return
+            Error()
+            Confirmation(s("Hapus alokasi?","Delete allocation?"),s("Alokasi periode ini dihapus. Transaksi dan saldo akun tetap utuh.","Remove this period allocation. Transactions and balances stay intact."),
+                s("Batal","Cancel"),s("Hapus alokasi","Delete allocation"),"budget-confirm",!session.saving,false,{model.update{back()}}){
+                model.applyBudget(BudgetChange.DeleteLine(line.id))
+            }
+        }
+        else->Unit
+    }
+}

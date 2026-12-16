@@ -64,34 +64,6 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             }
             if (ledger.planned.isEmpty()) Label(s("Belum ada transaksi terencana", "No planned records"), color = s.muted)
         }
-        Panel.Budget -> {
-            val budget = ledger.catalog.budget
-            if (budget == null) Label(s("Belum ada anggaran", "No budget"))
-            else {
-                val remaining = budget.lines.map { line -> line.assigned + ledger.budgetNet(line,budget) }
-                RevealItem(0) {
-                    Column {
-                        Label(budget.name, 15, true)
-                        Label(s.day(budget.start) + " – " + s.day(budget.end.minusDays(1)), 12, color = s.muted)
-                        RollingMoney(remaining.sum(), 28)
-                        Label(s("Tersedia dari ", "Available of ") + s.money(budget.lines.sumOf { it.assigned }), 12, color = s.muted)
-                    }
-                }
-                budget.lines.forEachIndexed { index, line ->
-                    val used = line.assigned - remaining[index]
-                    RevealItem(index + 1) {
-                        CatalogGroup {
-                            CatalogRow(line.name, s("Batas ", "Limit ") + s.money(line.assigned), remaining[index],
-                                modifier = Modifier.testTag("budget-${line.id}"), open = {
-                                    model.update { copy(tab = Tab.Journal, panel = null, filter = "", filters =
-                                        JournalFilter(categoryId = line.categoryIds.singleOrNull(), monthOnly = true), offset = 0) }
-                                })
-                            Meter(used, line.assigned, if (used > line.assigned) s.red else s.green)
-                        }
-                    }
-                }
-            }
-        }
         Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> TrackerDirectory(ledger,model)
         Panel.PayeeDirectory -> {

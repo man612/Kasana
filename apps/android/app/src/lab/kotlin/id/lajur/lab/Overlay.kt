@@ -63,6 +63,12 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Filters -> invoke("Filter jurnal", "Journal filters")
     Panel.Planned -> invoke("Transaksi terencana", "Planned records")
     Panel.Budget -> invoke("Anggaran", "Budget")
+    Panel.BudgetLineDetail -> invoke("Detail alokasi","Allocation detail")
+    Panel.BudgetLineCreate -> invoke("Tambah alokasi","Add allocation")
+    Panel.BudgetLineEdit -> invoke("Ubah alokasi","Edit allocation")
+    Panel.BudgetAssign -> invoke("Atur nominal","Set allocation")
+    Panel.BudgetLineDelete -> invoke("Hapus alokasi?","Delete allocation?")
+    Panel.BudgetRename -> invoke("Ubah nama anggaran","Rename budget")
     Panel.Goals -> invoke("Tujuan", "Goals")
     Panel.GoalCreate -> invoke("Tambah tujuan", "Create goal")
     Panel.GoalEdit -> invoke("Ubah tujuan", "Edit goal")
@@ -123,7 +129,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete)
+    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete)
     val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.MetadataEditor && session.metadata != null -> {
@@ -256,7 +262,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -291,7 +297,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     !session.saving && !closing, session.saveFailed, exit, proceed = model::deleteReceipt)
                             }
                             Panel.Filters -> FilterPanel(session, ledger, model)
-                            Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers,
+                            Panel.Budget,Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete,Panel.BudgetRename -> BudgetPanel(session,ledger,model)
+                            Panel.Planned, Panel.Goals, Panel.Trackers,
                             Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
                             Panel.Groups, Panel.GroupCreate, Panel.GroupDetail, Panel.GroupEdit, Panel.GroupAdd ->
                                 TransactionGroupPanel(session, ledger, model)

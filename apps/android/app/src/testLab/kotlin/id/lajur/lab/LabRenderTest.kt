@@ -45,6 +45,44 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun budgetDetailAssignmentAndCreationPreserveCash(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        val ledger=initial.changeCategory(CategoryChange.Save("budget-new","Kategori uji","#4384ce","food-20-filled",null,emptySet(),false,true))
+        val plan=ledger.catalog.budget!!
+        val line=plan.lines.first()
+        ui.runOnIdle { ui.activity.model.update{copy(english=false,panel=Panel.Budget,ledger=ledger)} }
+        capture("budget-overview-id-390",dialog=true)
+        ui.onNodeWithTag("budget-"+line.id).performScrollTo().performClick()
+        capture("budget-line-detail-id-390",dialog=true)
+        ui.onNodeWithTag("budget-assign").performClick()
+        ui.onNodeWithTag("budget-assign-amount").performTextReplacement("1200000")
+        capture("budget-assign-id-390",dialog=true)
+        ui.onNodeWithTag("budget-assign-save").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.BudgetLineDetail}
+        val assigned=ui.activity.model.state.value.ledger!!
+        assertEquals(1200000L,assigned.catalog.budget!!.lines.first().assigned)
+        assertEquals(ledger.balances,assigned.balances)
+        ui.runOnIdle{ui.activity.model.update{back()}}
+        ui.onNodeWithTag("budget-create").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-line-name").performTextInput("Alokasi uji")
+        ui.onNodeWithTag("budget-category-budget-new").performScrollTo().performClick()
+        capture("budget-line-create-id-390",dialog=true)
+        ui.onNodeWithTag("budget-line-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.BudgetLineDetail}
+        val created=ui.activity.model.state.value.ledger!!
+        val id=ui.activity.model.state.value.selectedBudgetLineId!!
+        assertEquals(setOf("budget-new"),created.catalog.budget!!.lines.single{it.id==id}.categoryIds)
+        ui.onNodeWithTag("budget-delete").performScrollTo().performClick()
+        capture("budget-delete-id-390",dialog=true)
+        ui.onNodeWithTag("budget-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Budget}
+        val after=ui.activity.model.state.value.ledger!!
+        assertEquals(assigned.catalog.budget,after.catalog.budget)
+        assertEquals(ledger.balances,after.balances)
+        assertEquals(ledger.entries,after.entries)
+    }
+
     @Test fun recurringScheduleDetailAndMarkOnlyDoNotMoveMoney() {
         start()
         val original=ui.activity.model.state.value.ledger!!

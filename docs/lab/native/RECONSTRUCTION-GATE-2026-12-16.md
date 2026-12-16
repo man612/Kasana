@@ -241,3 +241,21 @@ payee/tag editing on schedules, automatic matching, reminders, history
 reversal, full service occurrence semantics and backend/physical acceptance
 remain open. New payment posts on the synthetic session date, not the due
 date; it cannot reuse a ledger ID or settle a period twice.
+
+### Budget current-period slice
+
+Source oracle budget.vue, budget-plan.vue, line-dialog.vue, assign-popover.vue,
+line-categories.ts, helpers/assignment.ts, plan-settings-sheet.vue, and
+manage-layout-dialog.vue. The frozen schema 5 retains original plan, group
+and line IDs, eight allocated lines in two groups and Rp5,850,000 assigned
+without changing the core fixture. Current-period allocation detail uses
+the same nearest-category rule as the total, aggregating only each
+transaction's contributing split parts; planned/transfer and balance
+adjustment rows are excluded. Session edits name, line categories/group,
+nonnegative amount and deletion, with a checked collision guard on new
+category branches. None of those metadata changes post cash transactions.
+Current-period deletion does not stand in for server history deletion;
+multiple plans, creation and plan trash, period navigation, baseline and
+future assignment scopes, account coverage, carry-forward/pool, archive and
+layout management, budget goals, AI suggestion and backend/physical
+acceptance remain unimplemented. Do not represent this as full parity.

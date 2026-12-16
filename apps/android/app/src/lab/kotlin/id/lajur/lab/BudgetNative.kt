@@ -1,0 +1,66 @@
+package id.lajur.lab
+
+import id.lajur.mobile.checkedSum
+
+internal enum class BudgetIssue { Missing, Invalid, CategoryConflict }
+internal class BudgetFailure(val issue:BudgetIssue):IllegalArgumentException(issue.name)
+
+// Current fixture period only. This is not a recurrence or carry-forward engine.
+internal sealed interface BudgetChange {
+    data class Rename(val name:String):BudgetChange
+    data class SaveLine(val id:String,val name:String,val categories:Set<String>,val groupId:String?,val create:Boolean):BudgetChange
+    data class Assign(val id:String,val amount:Long):BudgetChange
+    data class DeleteLine(val id:String):BudgetChange
+}
+
+internal fun Ledger.budgetAllocations(line:BudgetLine,plan:BudgetPlan):Sequence<Pair<Entry,Long>>{
+    val holders=plan.lines.flatMap{row->row.categoryIds.map{it to row.id}}.toMap()
+    val covered=categories.filter{c->(listOf(c.id)+categoryAncestors(c.id)).firstNotNullOfOrNull{holders[it]}==line.id}.map{it.id}.toSet()
+    return entries.asSequence().filter{it.isCashFlow&&it.date>=plan.start&&it.date<plan.end}
+        .mapNotNull{entry->
+            val allocations=entry.categoryAllocations().filter{it.first.id in covered}
+            if(allocations.isEmpty())null else entry to allocations.fold(0L){sum,part->checkedSum(sum,part.second)}
+        }
+}
+
+internal fun Ledger.budgetConflict(plan:BudgetPlan,categoryId:String,editing:String?):BudgetLine? =
+    plan.lines.firstOrNull{line->line.id!=editing&&line.categoryIds.any{held->
+        held==categoryId||held in categoryAncestors(categoryId)||categoryId in categoryAncestors(held)
+    }}
+
+internal fun Ledger.collapseBudgetCategories(ids:Set<String>):Set<String> =
+    ids.filter{categoryAncestors(it).none{a->a in ids}}.toSet()
+
+private fun need(value:Boolean,issue:BudgetIssue=BudgetIssue.Invalid){if(!value)throw BudgetFailure(issue)}
+internal fun Ledger.changeBudget(change:BudgetChange):Ledger{
+    val plan=catalog.budget?:throw BudgetFailure(BudgetIssue.Missing)
+    val next=when(change){
+        is BudgetChange.Rename->{
+            need(change.name.trim().length in 1..100)
+            plan.copy(name=change.name.trim())
+        }
+        is BudgetChange.SaveLine->{
+            val old=plan.lines.firstOrNull{it.id==change.id}
+            need((old==null)==change.create,BudgetIssue.Missing)
+            need(change.id.isNotBlank()&&change.name.trim().length in 1..100&&change.categories.isNotEmpty())
+            need(change.groupId==null||plan.groups.any{it.id==change.groupId})
+            need(change.categories.all{id->categories.any{it.id==id&&!it.protected}})
+            val ids=collapseBudgetCategories(change.categories)
+            // Preserve pre-existing legacy hierarchy assignments on a rename;
+            // new overlapping ownership is forbidden by the web picker.
+            need(ids.all{it in old?.categoryIds.orEmpty()||budgetConflict(plan,it,change.id)==null},BudgetIssue.CategoryConflict)
+            val line=BudgetLine(change.id,change.name.trim(),ids,old?.assigned?:0,change.groupId)
+            plan.copy(lines=if(old==null)plan.lines+line else plan.lines.map{if(it.id==line.id)line else it})
+        }
+        is BudgetChange.Assign->{
+            need(plan.lines.any{it.id==change.id},BudgetIssue.Missing)
+            need(change.amount in 0..999_999_999_999L)
+            plan.copy(lines=plan.lines.map{if(it.id==change.id)it.copy(assigned=change.amount)else it})
+        }
+        is BudgetChange.DeleteLine->{
+            need(plan.lines.any{it.id==change.id},BudgetIssue.Missing)
+            plan.copy(lines=plan.lines.filterNot{it.id==change.id})
+        }
+    }
+    return copy(catalog=catalog.copy(budget=next))
+}

@@ -62,7 +62,7 @@ console.log('Lajur. Lab core projection SHA-256:', sha(text));
 // Preserve the exact core projection above, then extend with fixture-backed
 // metadata. Store only mapped fields and checked IDs, never a mock session.
 const details = {
-  schema: 4,
+  schema: 5,
   defaultCategoryId: data.user.defaultCategoryId,
   subscriptionMetadata: select(data.subscriptions, ['id','name','dueDate','expectedAmount','type','frequency','transactionType',
     'isActive','startDate','endDate','anchorDay','accountId','categoryId','payeeId','tagIds','notes','logoColor','maxOccurrences',
@@ -77,9 +77,10 @@ const details = {
   })),
   groups: data.groups.map(row => ({id: row.id, name: row.name, note: row.note,
     transactionIds: row.transactions.map(tx => tx.id)})),
-  budget: {name: data.budgetPlan.name, start: data.budgetView.period.startDate,
+  budget: {id: data.budgetPlan.id, name: data.budgetPlan.name, start: data.budgetView.period.startDate,
     end: data.budgetView.period.endDate,
-    lines: select(data.budgetView.lines, ['lineId', 'name', 'categoryIds', 'assigned'])},
+    groups: select(data.budgetView.groups, ['id','name','sortOrder']),
+    lines: select(data.budgetView.lines, ['lineId', 'name', 'categoryIds', 'assigned','groupId'])},
   goals: data.goals.map(row => ({id: row.id, name: row.name, target: row.targetAmount,
     due: row.targetDate, color: row.logoColor, current: row.insights.currentValue,
     plannedMonthly: row.plannedMonthly, status: row.status, holdDays: row.reachedHoldDays,
@@ -98,6 +99,8 @@ assert.equal(details.payees.length, 14);
 assert.equal(details.tags.length, 5);
 assert.equal(details.groups.length, 2);
 assert.equal(details.budget.lines.length, 8);
+assert.equal(details.budget.groups.length, 2);
+assert.ok(details.budget.lines.every(line=>details.budget.groups.some(group=>group.id===line.groupId)));
 assert.equal(details.goals.length, 3);
 assert.equal(details.trackers.length, 3);
 for (const row of details.goals) {
@@ -105,7 +108,7 @@ for (const row of details.goals) {
   for (const share of row.shares) assert.ok(Number.isSafeInteger(share.percent));
 }
 const extended = JSON.stringify({...ledger, details});
-assert.equal(sha(extended), 'b65ae76ab9df88bdd511300e976f74ecffe5f907307ba0d35bb1f366dffc1bd4');
+assert.equal(sha(extended), 'b15798ccfbb2e1e9d7bc07118ff076c4eaba57bcd6bcd52f216cfdb20f029d16');
 console.log('Lajur. Lab expanded SHA-256:', sha(extended));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'ledger.json'), extended);

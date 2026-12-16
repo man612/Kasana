@@ -13,8 +13,10 @@ internal data class TxTag(val id: String, val name: String, val color: String,
     val description: String = "", val icon: String? = null)
 internal data class RecordDetails(val payeeId: String?, val tagIds: Set<String>, val reference: String?, val url: String?)
 internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>, val color: String? = null)
-internal data class BudgetLine(val id: String, val name: String, val categoryIds: Set<String>, val assigned: Long)
-internal data class BudgetPlan(val name: String, val start: LocalDate, val end: LocalDate, val lines: List<BudgetLine>)
+internal data class BudgetLine(val id: String, val name: String, val categoryIds: Set<String>, val assigned: Long, val groupId:String?=null)
+internal data class BudgetGroup(val id:String,val name:String,val order:Int)
+internal data class BudgetPlan(val name: String, val start: LocalDate, val end: LocalDate, val lines: List<BudgetLine>,
+    val id:String="session-budget",val groups:List<BudgetGroup> = emptyList())
 internal data class GoalShare(val accountId: String, val percent: Int, val fraction: Int = 0,
     val fixedAmount: Long? = null, val fixedPosition: Int? = null) {
     val basisPoints get() = percent * 100 + fraction
@@ -50,7 +52,7 @@ private fun <T> JSONArray.mapRows(transform: (JSONObject) -> T) = List(length())
 
 internal fun parseCatalog(root: JSONObject): Catalog {
     val details = root.optJSONObject("details") ?: return Catalog()
-    require(details.getInt("schema") == 4)
+    require(details.getInt("schema") == 5)
     val accounts = details.getJSONArray("accounts").mapRows {
         it.getString("id") to AccountInfo(it.getString("accountCategory"), it.getLong("creditLimit"))
     }.toMap()
@@ -74,8 +76,8 @@ internal fun parseCatalog(root: JSONObject): Catalog {
     val b = details.getJSONObject("budget")
     val budget = BudgetPlan(b.getString("name"), LocalDate.parse(b.getString("start")), LocalDate.parse(b.getString("end")),
         b.getJSONArray("lines").mapRows {
-            BudgetLine(it.getString("lineId"), it.getString("name"), it.getJSONArray("categoryIds").strings(), it.getLong("assigned"))
-        })
+            BudgetLine(it.getString("lineId"), it.getString("name"), it.getJSONArray("categoryIds").strings(), it.getLong("assigned"),it.optionalString("groupId"))
+        },b.getString("id"),b.getJSONArray("groups").mapRows{BudgetGroup(it.getString("id"),it.getString("name"),it.getInt("sortOrder"))}.sortedBy{it.order})
     val goals = details.getJSONArray("goals").mapRows { row ->
         Goal(row.getString("id"), row.getString("name"), row.getLong("target"),
             row.optionalString("due")?.let(LocalDate::parse), row.getString("color"), row.getLong("current"),
@@ -107,12 +109,7 @@ internal fun Ledger.netForCategories(ids: Set<String>, start: LocalDate, endIncl
 // A category allocation belongs to its exact line or closest ancestor line;
 // all ancestors do not count on competing budget lines.
 internal fun Ledger.budgetNet(line:BudgetLine,plan:BudgetPlan):Long {
-    val holders=plan.lines.flatMap{row->row.categoryIds.map{it to row.id}}.toMap()
-    val covered=categories.filter{c->(listOf(c.id)+categoryAncestors(c.id)).firstNotNullOfOrNull{holders[it]}==line.id}.map{it.id}.toSet()
-    return entries.asSequence().filter{it.isCashFlow && it.date>=plan.start && it.date<plan.end}
-        .flatMap{it.categoryAllocations().asSequence()}
-        .filter{it.first.id in covered}
-        .fold(0L){sum,part->checkedSum(sum,part.second)}
+    return budgetAllocations(line,plan).fold(0L){sum,part->checkedSum(sum,part.second)}
 }
 
 internal fun Ledger.goalContribution(goal:Goal,share:GoalShare):Long {

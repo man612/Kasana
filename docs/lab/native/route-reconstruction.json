@@ -262,7 +262,7 @@
       "component": "@/pages/budget/budget.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Budget; single fixture plan, no complete editing."
+      "implementation": "Synthetic current period grouped view, available/assigned/activity totals, plan rename, add/edit/delete line, category branch validation and current-period amount assignment; multiple plans, period selection, carry/rollover, pool, history and server/physical acceptance open."
     },
     {
       "line": 181,
@@ -272,7 +272,7 @@
       "component": "@/pages/budget/budget-plan.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Same fixture plan; plan-specific edit/detail incomplete."
+      "implementation": "Single source-backed fixture plan with grouped allocations, split-aware transaction detail, category conflict guard, editable line name/category/group, current-period assignment and delete. Multi-plan settings, account scope, periods, layout editing, archive/history, goals and backend open."
     },
     {
       "line": 187,
