@@ -13,6 +13,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,9 +68,9 @@ private fun LabApp(model: LabModel) {
                 Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
                     .then(if (shell.hasPanel) Modifier.clearAndSetSemantics {} else Modifier).testTag("main"), contentAlignment = Alignment.TopCenter) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
-                        .background(theme.canvas).padding(horizontal = 16.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Label("Lajur.", 25, true)
+                        .background(theme.canvas).padding(horizontal = 12.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Label("Lajur.", 22, true)
                             Spacer(Modifier.weight(1f))
                             Box(Modifier.size(48.dp).clip(CircleShape)
                                 .background(theme.card).testTag("directory")
@@ -84,7 +86,28 @@ private fun LabApp(model: LabModel) {
                                 }
                             }
                         }
-                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f), transitionSpec = {
+                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f).pointerInput(shell.tab, shell.hasPanel) {
+                            if (!shell.hasPanel) {
+                                var distance = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { distance = 0f },
+                                    onDragCancel = { distance = 0f },
+                                    onDragEnd = {
+                                        val step = when {
+                                            distance < -64.dp.toPx() -> 1
+                                            distance > 64.dp.toPx() -> -1
+                                            else -> 0
+                                        }
+                                        if (step != 0) model.update {
+                                            if (panel == null) copy(tab = Tab.entries[(tab.ordinal + step).coerceIn(0, Tab.entries.lastIndex)], saved = false) else this
+                                        }
+                                    }
+                                ) { change, dx ->
+                                    distance += dx
+                                    change.consume()
+                                }
+                            }
+                        }, transitionSpec = {
                             val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                             if (reduced) (EnterTransition.None togetherWith ExitTransition.None)
                             else (fadeIn(tween(230)) + slideInHorizontally(spring(.88f, 420f)) { direction * it / 18 }) togetherWith

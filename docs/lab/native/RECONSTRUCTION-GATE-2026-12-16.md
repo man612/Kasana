@@ -30,3 +30,19 @@ The integration workflow is host-only. It must not assemble, sign, or publish an
 Run `python3 scripts/lab/native/check-route-reconstruction.py --require-complete` before considering
 a later packaging workflow. It fails unless every route status is verified, every non-route flow is verified,
 and actual handset acceptance has been recorded. Do not flip booleans to satisfy the gate without evidence.
+
+## Overlay inventory and visual source anchors
+The exact oracle subtree inventories comprised 970 Vue blobs across components/pages/ui-next/layouts;
+237 dialog/sheet/picker/popover/alert/dropdown candidate source files are listed by path and SHA in
+overlay-source-inventory.json. This is not a count of unique popup instances. Every caller/state must still be audited.
+
+Native geometry follows the project's existing mobile DashboardPage (12px horizontal spacing and compact header)
+and NxGlassDock (57px glass controls, 8px gap, selected expanding caption; neutral floating add). Use an original
+Android implementation with familiar Lajur layout, not an exact clone of Apple proprietary interfaces.
+
+Official references: 
+- https://developer.apple.com/design/human-interface-guidelines/materials — functional glass above solid content.
+- https://developer.apple.com/design/human-interface-guidelines/typography — default iOS type 17pt, minimum 11pt.
+  Translate to Android scalable sp, not literal point conversion; compact table metadata still needs real legibility tests.
+- https://developer.android.com/develop/ui/compose/accessibility/api-defaults — 48dp target minimum.
+- https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics — FrameTimingMetric.

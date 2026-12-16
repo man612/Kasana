@@ -90,8 +90,7 @@ internal fun Action(
 
 // Dense financial metadata is never the same size as a page title or input.
 internal fun typeSize(requested: Int): Int = when (requested) {
-    in 0..9 -> 10
-    10 -> 11
+    in 0..10 -> 11
     11 -> 12
     12 -> 13
     13 -> 14

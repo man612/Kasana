@@ -94,7 +94,7 @@ internal fun animationsDisabled(): Boolean {
 internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modifier) {
     val s = style
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val face = s.card.copy(alpha = if (opaque) 1f else if (source != null) .72f else .90f)
+    val face = s.card.copy(alpha = if (opaque) 1f else if (source != null) .52f else .90f)
     val large = LocalDensity.current.fontScale > 1.2f
     val reduce = LocalReducedMotion.current
     val density = LocalDensity.current.density
@@ -113,10 +113,10 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         if (reduce) androidx.compose.animation.core.snap() else
             spring(dampingRatio = .75f, stiffness = 630f), label = "Dock light")
 
-    Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .clip(CircleShape).lensedGlass(source).background(face).glassRim(s.dark, opaque).padding(5.dp)) {
+            .clip(CircleShape).lensedGlass(source, blur = 2.dp).background(face).glassRim(s.dark, opaque).padding(5.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
             val slotHeight = if (compact) 52.dp else 50.dp
@@ -146,8 +146,10 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                         val transition = 1f - abs(position.value - position.value.roundToInt())
                         val moving = 1f - transition.coerceIn(0f, 1f)
                         scaleY = 1f - .055f * moving - .035f * pulse.value
-                        scaleX = 1f + .025f * pulse.value
-                    }.clip(CircleShape).background(s.text).drawWithContent {
+                        scaleX = 1f + .045f * moving + .040f * pulse.value
+                    }.clip(CircleShape).lensedGlass(source, blur = 1.dp)
+                        .background(s.text.copy(alpha = if (opaque || source == null) 1f else .86f))
+                        .glassRim(s.dark, opaque).drawWithContent {
                         drawContent()
                         val energy = pulse.value.coerceIn(0f, 1f)
                         if (energy > .001f) {
@@ -236,14 +238,14 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
             }
         }
         val add = s("Tambah transaksi", "Add transaction")
-        Box(Modifier.size(61.dp).testTag("add").motionClick(onClick = model::openEditor)
+        Box(Modifier.size(57.dp).testTag("add").motionClick(onClick = model::openEditor)
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
-            .lensedGlass(source).background(s.text.copy(alpha = if (opaque) 1f else .92f)).glassRim(s.dark, opaque)
+            .lensedGlass(source, blur = 2.dp).background(face).glassRim(s.dark, opaque)
             .semantics { contentDescription = add },
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {
-                drawLine(s.canvas, Offset(0f, center.y), Offset(size.width, center.y), 1.6.dp.toPx(), StrokeCap.Round)
-                drawLine(s.canvas, Offset(center.x, 0f), Offset(center.x, size.height), 1.6.dp.toPx(), StrokeCap.Round)
+                drawLine(s.text, Offset(0f, center.y), Offset(size.width, center.y), 1.6.dp.toPx(), StrokeCap.Round)
+                drawLine(s.text, Offset(center.x, 0f), Offset(center.x, size.height), 1.6.dp.toPx(), StrokeCap.Round)
             }
         }
     }
@@ -255,7 +257,7 @@ private fun Glyph(tab: Tab, position: State<Float>, trackWidth: Float, press: St
         val geometry = DockGeometry(trackWidth, position.value)
         val phase = Motion.smooth(geometry.phase(tab.ordinal))
         val tone = if (geometry.highlightedCenter(tab.ordinal)) inverse else foreground
-        val edge = Stroke(1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val edge = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         scale(size.width / 24, pivot = Offset.Zero) {
             fun frame(x: Float, y: Float, w: Float, h: Float) =
                 drawRoundRect(tone, Offset(x, y), Size(w, h), CornerRadius(2f), style = edge)

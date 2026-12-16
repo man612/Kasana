@@ -262,12 +262,12 @@ internal fun WorkspaceHeading(title: String, period: (@Composable () -> Unit)? =
         }
         if (wide || period == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Label(title, 23, true, modifier = Modifier.weight(1f).semantics { heading() })
+            Label(title, 20, true, modifier = Modifier.weight(1f).semantics { heading() })
             period?.invoke()
             Tool()
         } else Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Label(title, 23, true, modifier = Modifier.weight(1f).semantics { heading() })
+                Label(title, 20, true, modifier = Modifier.weight(1f).semantics { heading() })
                 Tool()
             }
             period?.invoke()

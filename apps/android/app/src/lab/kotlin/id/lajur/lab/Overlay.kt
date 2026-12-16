@@ -61,7 +61,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.GoalDetail -> invoke("Detail tujuan", "Goal details")
     Panel.TrackerDetail -> invoke("Detail pelacak", "Tracker details")
     Panel.PayeeDetail -> invoke("Detail penerima / pengirim", "Payee details")
-    Panel.Trackers -> invoke("Tracker", "Trackers")
+    Panel.Trackers -> invoke("Pelacak", "Trackers")
     Panel.Groups -> invoke("Grup transaksi", "Transaction groups")
     Panel.PayeeDirectory -> invoke("Penerima / pengirim", "Payees")
     Panel.TagDirectory -> invoke("Tag transaksi", "Transaction tags")
@@ -181,7 +181,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .then(heightMotion)
                 .clip(RoundedCornerShape(settings.radius.dp))
                 .lensedGlass(source, settings.radius.dp, settings.blur.dp)
-                .background(s.popup.copy(alpha = when { opaque -> 1f; source == null -> .96f; else -> (settings.opacity / 100f).coerceIn(.86f, .96f) }))
+                .background(s.popup.copy(alpha = when { opaque -> 1f; source == null -> .96f; else -> (settings.opacity / 100f - .05f).coerceIn(.83f, .95f) }))
                 .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })

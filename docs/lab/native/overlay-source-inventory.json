@@ -1,0 +1,1198 @@
+{
+  "oracle_commit": "3f19afa12a51723886f3807238986538edc23b91",
+  "scope": [
+    "components",
+    "pages",
+    "ui-next",
+    "layouts"
+  ],
+  "vue_files": 970,
+  "candidate_files": [
+    {
+      "path": "packages/frontend/src/components/common/ai-usage/ai-usage-dialog.vue",
+      "sha": "6923824b10ba1820633fc61da04d48477dec1064",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/alert-dialog.vue",
+      "sha": "c3dad68a66116fd07eb601bfd8c601a142276fa0",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/category-exclusions/exclude-categories-dialog.vue",
+      "sha": "d44a6a86e1941e4d6ad0770f98bf7a2629f17451",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/column-config-popover.vue",
+      "sha": "5c279e0e7aca8d0d3086aa1531ca057f2e13e357",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/dialog-header-actions.vue",
+      "sha": "f895bca535c917e6b7f69e25e32fb266f98cec90",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/dropdown-menu/dropdown-menu-content.vue",
+      "sha": "e572f7305bab2ff8d8e408cff0c80bfeeebef7d4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/dropdown-menu/dropdown-menu-item.vue",
+      "sha": "a55fd7f9bceb2a4cfc942e427a901f0925dbb76c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/dropdown-menu/dropdown-menu-radio-item.vue",
+      "sha": "c85473d423054516d94899e5efe05e4bc6eb9e82",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/dropdown-menu/dropdown-menu-separator.vue",
+      "sha": "3eef06b46ca74813356eb3b4bd4bdf14cf92ff22",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/dropdown-menu/dropdown-menu-trigger.vue",
+      "sha": "48a9e0fa3321a7b4a03b984b0cd39ea2e06ff4f8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/dropdown-menu/dropdown-menu.vue",
+      "sha": "8883e8ae9bf7bc18c4cd34f140e11ab04c71eafa",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/entity-logo-picker.vue",
+      "sha": "6b2d0b9de3bfea381ef71bbf30465282cfc672c4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/icons/icon-picker-dropdown.vue",
+      "sha": "b199aae8d29af146c16496bb3b4ec38b4f6070d4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/logo-color-picker.vue",
+      "sha": "a4984c666b85a78802fa0cc837e22ed6560f25b6",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/responsive-alert-dialog.vue",
+      "sha": "8ea774daf0d0bf19010288af1f48d1e0788cb64d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/responsive-dialog.vue",
+      "sha": "9f7bebd940171c86fa1516ea8f1d828fe5727a3b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/responsive-popover.vue",
+      "sha": "3c280158afffa11feef45dd9bd794706b66aa43f",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/common/widget-settings-popover.vue",
+      "sha": "b4f34390881ad448b9eae6dd956b6b86043ed3b2",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/account-groups/create-account-group-dialog.vue",
+      "sha": "f930a7ffb093c19052bd190b29e58b849dbb14f1",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/account-groups/link-account-group-dialog.vue",
+      "sha": "2f1b1095d0d9fa5acf176e10e993549000fb228b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/add-currency-dialog.vue",
+      "sha": "99dc1afff719d4628ed12b0d2ec5141f7e600c22",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/add-symbols-dialog.vue",
+      "sha": "41f06214145f31aad03c6f9427a3a0df14e01d87",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/attach-invoice/index.vue",
+      "sha": "7cbcc5b0f27432f979546c02ec66bf352cf4e952",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/attach-invoice/invoice-details-form.vue",
+      "sha": "ed27e931354adc4cc43db8979f0bcd0383cb49e1",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/attach-invoice/invoice-direction-toggle.vue",
+      "sha": "9a2fe8e276ca9009df8945b52ac9eff3bd1cdbf9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/category-form-dialog.vue",
+      "sha": "55a5531d326b32e33f4a3cc453da3afafee8bd76",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/create-account-dialog.vue",
+      "sha": "502c559c0f53badd23fe2da32771182bf3c51f2c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/create-portfolio-dialog.vue",
+      "sha": "0304a5ad95dad111dfc9017f154366617d9bb9d7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/create-vehicle-dialog.vue",
+      "sha": "179c3f5457884e2406c127dcc2b568f15e617e39",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/delete-investment-transaction-dialog.vue",
+      "sha": "4721c003fb9e1d88aef585e382d9c29ffd626d0f",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/delete-portfolio-dialog.vue",
+      "sha": "dc5698032b1767109b70d63ecd1d1ff40dbed2ff",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/direct-cash-transaction-dialog.vue",
+      "sha": "2d225d599888d7250a7bf738193b0a58bd03bc4a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/edit-portfolio-dialog.vue",
+      "sha": "09caf830d76a89412aa69b5bf241f75ea2f9d80b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/edit-vehicle-dialog.vue",
+      "sha": "c8ce8b434767b1208bffdb70d0672639f522cccb",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/exchange-currency-dialog.vue",
+      "sha": "549a7961ea59a91f04aaf98baa8922c2a0a6cc1d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/feedback-dialog.vue",
+      "sha": "ef46675bad2bacb9a25dee3aea3164a2d54fb669",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/account-field.vue",
+      "sha": "245df2a007bc6ebbe3d12521a1a2e7c9dd65ebca",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/account-option-row.vue",
+      "sha": "d157573b7744958957adfbc423bb651240737b90",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/amount-with-currency-field.vue",
+      "sha": "216820665566679f9692713f79dc4f89a5cc6390",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/attachment-viewer-dialog.vue",
+      "sha": "e7478ac5c9a0faa62fa0acee5be769b3ccbba573",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/attachments-section.vue",
+      "sha": "d48e039a45ebe0fc2464df1b1ef42e16e0409042",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/destination-panel.vue",
+      "sha": "d37e4fc7ac17dac19fe3fdeee3e2ebdcbd7685ee",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/form-row.vue",
+      "sha": "5583f8fab9146940a651e7b6de4ac42b8f123c5a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/label-pill.vue",
+      "sha": "d5b572a86593a3f10976898e40ae636ad84060a9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/link-payment-candidates.vue",
+      "sha": "a8946013e7e678d8237bbe025e7f83e7b6151e98",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/link-payment-transactions-dialog.vue",
+      "sha": "cffedb5b3d4952d4aa88f67b0b890ea99b657ac7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/link-transaction-section.vue",
+      "sha": "5e00a926961d6fb648d02914de7760020e09d63a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/linked-transaction-row.vue",
+      "sha": "54256128c2fda33293ac71958f56963cf10f294b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/location-picker-dialog.vue",
+      "sha": "b5765e0d158aec0b320f03fdba4f3e82deabde24",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/mark-as-refund/mark-as-refund-dialog.vue",
+      "sha": "0c82ea2799ea8e0be8bafe77392843db925108d0",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/mark-as-refund/mark-as-refund-field.vue",
+      "sha": "1019e49c9492e24eb88eef7fc8c27f4b0ad4b42e",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/mark-as-refund/mark-as-refund-info.vue",
+      "sha": "208bc8282cb2cd1ef310c74ba6dd6ee99d0cae9d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/mark-as-refund/refund-records-list.vue",
+      "sha": "3ae6801d60f96f578f6955a6082326796ad50eee",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/mark-as-refund/refund-share-meter.vue",
+      "sha": "51ff0c773f99980137af5f7982f782d6f4cfaad4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/mark-as-refund/refund-shares-adjust-dialog.vue",
+      "sha": "ebba535b882f99eb634f2f8410ea39b3bd57ff5c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/optional-remove-button.vue",
+      "sha": "7bb9c869d4fcb4e09bb88662dfed6c1b40faa3aa",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/payment-leg-row.vue",
+      "sha": "f7f032d1cbcc87b3908a640becec6f87c6226c98",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/payment-legs-field.vue",
+      "sha": "84a3d3da982065e244ac3dad01110dd550e0d9e9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/planned-toggle.vue",
+      "sha": "f42295c2506ee4e8efa4bf44d8824d128f345e57",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/planned-unlock-hint.vue",
+      "sha": "b0d8ea16d8cc4d4e1b3231bb9f5329cde414d555",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/portfolio-linked-view.vue",
+      "sha": "a373e426b31f6b02c4276d425ebbd73c4908e363",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/split-dialog.vue",
+      "sha": "873538871815eec31f2cb13434af2dbbcc9b85b3",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/templates/template-form-dialog.vue",
+      "sha": "da93f15e3adee3caf5f7ff43d77afc94074dec38",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/templates/template-preview.vue",
+      "sha": "c7d986ad50f247da5faac76249c1ba5abd536f4d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/templates/template-row-content.vue",
+      "sha": "b8d98e92d783e7487500bcffe74bdf95e77e9641",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/templates/templates-drawer.vue",
+      "sha": "fdd21a0bed32604507939ca93997e50cb5570f9a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/templates/templates-panel.vue",
+      "sha": "beeac943dd9180a501ad0e9af45353bd627f76ef",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/transaction-time-label.vue",
+      "sha": "83adb0da15bf43b94e0b609e8af48b5f83523773",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/transfer-records-list.vue",
+      "sha": "5c9d4151702bece65dd63bf4e65f9a3987ffd1d9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/type-selector.vue",
+      "sha": "e38f930837e9a82da4fb0f6ca8555579c483fe8c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/vehicle-linked-view.vue",
+      "sha": "95426cac50b1462b279d69752f6fe016b811bd32",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/components/venture-linked-view.vue",
+      "sha": "9999f0d5e37b99e76da35e136e30e5b236728aa8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/dialog-content.vue",
+      "sha": "9f1421d36717f23dc180bc835fbf6dee4d029219",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/manage-transaction/index.vue",
+      "sha": "f1ea2579a2e4bdb2e629405e6097ed68564ef19d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/pick-transaction-dialog.vue",
+      "sha": "95099aa6470503f856b564e846e43f812e7d94ab",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/portfolio-transfer-dialog.vue",
+      "sha": "a85834b6f463d637dd482a580217194fa0e194a5",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/reassign-category-dialog.vue",
+      "sha": "cb2a519c24c542f2c54b7748aeb1eeaab9b9db0e",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/share-account-dialog.vue",
+      "sha": "058ead9cb9db1462797226e447915ee34fc68247",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/share-invitation-dialog.vue",
+      "sha": "0fbb8db323af5c03d04e2767245e364fb608b3d9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/share-invitation/household-invitation-content.vue",
+      "sha": "531617dc679ad67ef5bf1d53b8dbb7028ae0e0ef",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/share-invitation/resource-share-invitation-content.vue",
+      "sha": "39f707da370e25ef967045515a974121636256f2",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/share-tracker-dialog.vue",
+      "sha": "6f97a74df996600ccd146eb5b70dbd4eb99007f6",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/tag-details-form.vue",
+      "sha": "7b1905b9d4b8f67faf96f10fb4f88308f6629ce2",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/tag-form-dialog.vue",
+      "sha": "ec2a273088b42b50296da4c6a3fb822e3b2dbcc7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/dialogs/tag-reminder-form.vue",
+      "sha": "4dec17f19663f4e1953734df58cf415287be1e8b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/account-multi-select-field.vue",
+      "sha": "99d8dbfb2e837a2e1694db6b99cbfaa70e365ba7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/account-select-field.vue",
+      "sha": "a8eb308fdc35ecfe23ee69596d9ce238ba72e560",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/category-multi-select-field.vue",
+      "sha": "6e79ccf6e8265a8cfe75ffda8b9cab108aaeb047",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/category-select-field.vue",
+      "sha": "8189e6fd687b8a1e1aa9f7b455129142566904d3",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/color-select-field.vue",
+      "sha": "b8566dcd5299a98fdb8a509e28df8ee471c4f80f",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/components/picker-dialog-trigger.vue",
+      "sha": "0b593d9885c3278de9a99c4391e32e752cd18755",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/multi-select-field.vue",
+      "sha": "e53e315e3b49947db4de31417bdfbc4325b68a79",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/option-picker-dialog.vue",
+      "sha": "75688f4855a3022c5d847852fd1013460afbe44a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/payee-multi-select-field.vue",
+      "sha": "adfaabacd786844527c3f648ef7afeb780cfaa12",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/payee-select-field.vue",
+      "sha": "f4844fa70d0641e0b037541bdd93dab497c30353",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/payment-method-dialog.vue",
+      "sha": "07432975108b2ab0d4f19c09edc96ca2277a9e9d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/select-field.vue",
+      "sha": "c40b3e13b919292325f2cfe23ac12a51b3673948",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/tag-select-field.vue",
+      "sha": "735259440ec9da0bac823c68c9b8fe6854184a5d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/fields/tracker-multi-select-field.vue",
+      "sha": "ec0aa6b986edf0456d9d55b8bbe01f2bd61ba601",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/forms/venture-event-cash-flow-picker.vue",
+      "sha": "99ceb7b77c25906e9ad5a082cdfee4a47b836f8a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialog.vue",
+      "sha": "1b484fac86cb1c503dd6a608e60e19830d49d918",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogAction.vue",
+      "sha": "e5fad01110f867a5864c4bd093696405852978b1",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogCancel.vue",
+      "sha": "1abae04e86b2e1fd30e69dd3b1219d06ee71e573",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogContent.vue",
+      "sha": "d607a6569ef0e2f1d12455208b2b18e9eab2f70c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogDescription.vue",
+      "sha": "10e054be1dc674a32d31c3ba74f1338d9d7f31cf",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogFooter.vue",
+      "sha": "b5516b0dda044b897cc30ba0a7a60bcb49a781be",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogHeader.vue",
+      "sha": "14e74817c054cafc74e4f13f77df000d2621fc65",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogTitle.vue",
+      "sha": "33a5497fa1b7288f09ef10e30cfc99745739ba8c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/alert-dialog/AlertDialogTrigger.vue",
+      "sha": "3f03f56877c0c95bf0f29d21b0243194706e6109",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/date-selector/date-selector-dialog.vue",
+      "sha": "80b941c369231857834ae3e67c4e34c786d318c6",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/Dialog.vue",
+      "sha": "f0fc654a49456c66f5619de064b6f7b21b0c306a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogClose.vue",
+      "sha": "cfdda3a7004b47d8969b5e6eb6699b0ce303e443",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogContent.vue",
+      "sha": "cec1056c464ba61268c278de22e94c8b430f65d0",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogDescription.vue",
+      "sha": "8f21586fbefc584c4ba4eee67f6239415c0ae838",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogFooter.vue",
+      "sha": "5b6ab3111640b3c7533b856019153304074e0b05",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogHeader.vue",
+      "sha": "5fd5f72e403b3dff6107874b6a043f73daa067ce",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogScrollContent.vue",
+      "sha": "e6a2060c8c9651abec814b841752a772eceaf29d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogTitle.vue",
+      "sha": "a8cb7ddae6620bad5edf2b69e42382be5585bade",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/dialog/DialogTrigger.vue",
+      "sha": "152a211cf86c5201ccf3b5b131ccd1d8dddd60e0",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/Drawer.vue",
+      "sha": "81f8c2ea0064981d5fb29a9f5c81c270b1fd496b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/DrawerContent.vue",
+      "sha": "d6b5fcc3e6f864b6a9d9f9b840f3548db94700e9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/DrawerDescription.vue",
+      "sha": "eb45fa1142a74852879af70619497d96d2e516d0",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/DrawerFooter.vue",
+      "sha": "92911b164950d75ccfdc035a0d5a33a34c781104",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/DrawerHeader.vue",
+      "sha": "cdd91d37dfd4572cf555baf3b9e9986ddb235819",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/DrawerIndicator.vue",
+      "sha": "496bc02221621e72c6e991e29c495de9abd0ad5c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/DrawerOverlay.vue",
+      "sha": "ddab3b6922c2eeb7b881180bba4e1848235e4d05",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/drawer/DrawerTitle.vue",
+      "sha": "1765f5508b11e0bb37f0ee8bdcbe69b5f2d66db1",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/popover/Popover.vue",
+      "sha": "0a07e31c5b024a33d6df9c7429e0f5e9577b3fc2",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/popover/PopoverContent.vue",
+      "sha": "58ad59b9e50e709d809b22719e24a73da9ee275d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/popover/PopoverTrigger.vue",
+      "sha": "0816e858ddf018dcff384932a34a6a4e6b2fecc7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/Sheet.vue",
+      "sha": "f0fc654a49456c66f5619de064b6f7b21b0c306a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/SheetClose.vue",
+      "sha": "cfdda3a7004b47d8969b5e6eb6699b0ce303e443",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/SheetContent.vue",
+      "sha": "c28525c8359acb3520b2f71cc7d7396639950a69",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/SheetDescription.vue",
+      "sha": "4d549d0911a1f1cb7d450e82fe6317c7ea30f351",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/SheetFooter.vue",
+      "sha": "4ee0475c112794db35cfc957e68b72588079cd21",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/SheetHeader.vue",
+      "sha": "b1c08f15914c95eacf9124565398d8a321a1c325",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/SheetTitle.vue",
+      "sha": "e2a3d81e39bd1b27ee0bfeeed9f9cf30a3a20bf7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/lib/ui/sheet/SheetTrigger.vue",
+      "sha": "152a211cf86c5201ccf3b5b131ccd1d8dddd60e0",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/notifications-popover/changelog-content.vue",
+      "sha": "1e0ccaeee305ccef156b194c0e9a0959581fc1e7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/notifications-popover/default-content.vue",
+      "sha": "0e3e2297b2b31515130a1a3599f2d45ff8921327",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/notifications-popover/index.vue",
+      "sha": "40d73f63cf92c8e9591f54fabcd2b091f9420ac5",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/notifications-popover/notification-item.vue",
+      "sha": "14641ddd7ab5cfed1f624c3a0f373eedc96a5e17",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/notifications-popover/share-content.vue",
+      "sha": "8ccc64bdce93349cc913ed7887bf7d80e23c7d3e",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/notifications-popover/tag-reminder-content.vue",
+      "sha": "8146a7bc4a3c9e28cbca37ec60ea060c0b60124a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/records-filters/filters-dialog.vue",
+      "sha": "a70e5609f7d054f2faa5d7ad87f41550d231f046",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/sidebar/sidebar-settings-popover.vue",
+      "sha": "cd134804e6197822bd482be317381db169bbba39",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/sync-confirmation-dialog.vue",
+      "sha": "fa3edba40823eb894556f0a83c5bb298dadd01a5",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/transactions-list/add-to-group-dialog.vue",
+      "sha": "56354f8b4d70c46cb4ba33e40081523819c8dea1",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/transactions-list/bulk-action-dialogs.vue",
+      "sha": "d9677c258bc22221b26e87e6bc064292113cc280",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/transactions-list/bulk-edit-dialog.vue",
+      "sha": "6729dc855b4741808ff1bef1b11b7b3bdc9ed143",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/transactions-list/create-group-dialog.vue",
+      "sha": "82fa8dd179aea521d07810798f3f29af31251dc2",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/transactions-list/transaction-details-modal.vue",
+      "sha": "dbe95da2133e3bdc9ce18468d7bc4318b2f291fa",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/widgets/category-spending-tracker/category-picker-dialog.vue",
+      "sha": "665bccc8c0d7ee6c96ceb88f5ab8cc13106e1b2e",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/widgets/components/balance-trend-settings-popover.vue",
+      "sha": "18a507a2e27b19b2d16145a06f8dc2b700d41c7e",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/widgets/components/latest-records-settings-popover.vue",
+      "sha": "befa0c8abb6dd79579555596e8e5ac64ab51111d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/widgets/components/subscriptions-overview-settings-popover.vue",
+      "sha": "518ff736d5fe16da3a3422c44998ffbcc3f3f47a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/widgets/net-worth-widget/net-worth-settings-popover.vue",
+      "sha": "637b2bf49ceb8e22d071deef7093af877ab32314",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/widgets/spending-pace-widget/spending-pace-settings-popover.vue",
+      "sha": "5e224cc0976ea3219a99bc84f98798549ca29844",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/components/widgets/tag-analysis/tag-analysis-settings-popover.vue",
+      "sha": "cdd445764fb51bb8a2f3996e5a5719e912095180",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/account/components/account-category-edit-popover.vue",
+      "sha": "00d8c3c81b1cee6ca2c71891ea3dfca5323808fd",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/account/components/account-default-payment-type-edit-popover.vue",
+      "sha": "05227a29e622416a0a5045e6d31355872ec9ed86",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/account/components/account-logo-picker.vue",
+      "sha": "5f4c19ee1c153a4723b614eb14297fffe4cde228",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/account/components/balance-adjustment-dialog.vue",
+      "sha": "212fa59503d4f4dd440e83c04dc9fb55eaeccc89",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/account/components/credit-limit-edit-popover.vue",
+      "sha": "57b968a0b995e6593d408e3a1611f926174ccfd0",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/account/components/initial-balance-edit-popover.vue",
+      "sha": "7b617603e5becb9fd15b6719428d90288948f405",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/accounts/integrations/components/add-integration-dialog.vue",
+      "sha": "f6033fb597ccf5bc272c75a628045db6dcd4c4a8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/accounts/integrations/components/disconnect-integration-dialog.vue",
+      "sha": "70ca0d63f36caef6ecd1dcdbcb3e911ec6ee1b82",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/accounts/integrations/components/edit-connection-name-dialog.vue",
+      "sha": "020ed68c4cf5c59bf035abcddc1f571a5d5c8388",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/accounts/integrations/components/shared/instructions-dialog.vue",
+      "sha": "c917c25562226bc9694391e43ac6dfa89900682b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/analytics/subpages/fire/components/fire-pace-anchor-picker.vue",
+      "sha": "89058a8314e984b005139a1656c5cc28c82f7a92",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/analytics/subpages/net-worth-drivers/components/calculation-info-dialog.vue",
+      "sha": "e4777e8016386dc15e13f63d236fe90fc29c3373",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/analytics/subpages/net-worth-history/components/net-worth-history-settings-popover.vue",
+      "sha": "518e66745976462b28409eaf8e0d120b0a2e2135",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/auth/oauth-authorize/toolset-picker.vue",
+      "sha": "0de9aca6ba4ca02e942dbcc426664bd04b086cb8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/automations/components/apply-to-history-dialog.vue",
+      "sha": "966f8d858c3103de7cae8e0f5b620c3ced65ba63",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/archived-lines-dialog.vue",
+      "sha": "ec9b8cc70adb6151cb7c43ef1c267895117007a9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/assign-popover.vue",
+      "sha": "3d758f23f23c22a7d40fad9189804a9f5b3820e8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/create-plan-dialog.vue",
+      "sha": "3bc81ffdd552e2151d531bd4e8bffef3eba4147b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/delete-goal-dialog.vue",
+      "sha": "4eb73b9ef4a58e0512d515a8bf8797ea3b29f6d8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/delete-line-dialog.vue",
+      "sha": "def7f33c87b72ab118abd07157895253114287d5",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/deleted-plans-dialog.vue",
+      "sha": "f030b2e3dff7f9dd4202c8f9d3c6a1a3bd8dfaa8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/goal-editor-dialog.vue",
+      "sha": "adf572283ddfb729d7b1c4e972c86a65293e2e08",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/goal-peek-popover.vue",
+      "sha": "846057a0651afbcbe764cf1351fa86f6966cc7c4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/group-name-dialog.vue",
+      "sha": "9ede1fa4dcff897b97b4b0bfac157becc1799806",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/line-dialog.vue",
+      "sha": "19c01694b356aeaefc003653942297aa32bfb6ae",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/manage-layout-dialog.vue",
+      "sha": "0196620c962239dde8a5b17ae456e5e11a769dde",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/period-picker.vue",
+      "sha": "f8c624ea4ae77e8fbb789b1ea356aa8a64e5c0f3",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/plan-settings-sheet.vue",
+      "sha": "ef59ff5045cfdd5e1216ab8a787a22e40456f4ee",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/pool-assign-popover.vue",
+      "sha": "f9a9a65ddd2c28513f0c9a46ff9bb263265651d4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/pool-calculation-dialog.vue",
+      "sha": "386267ec9b18da60cf063bd0419b0f5110513aeb",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/budget/components/pool-fix-popover.vue",
+      "sha": "be941af5ba55d52020ac53f39d02482f39e066f7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/goals/components/delete-goal-dialog.vue",
+      "sha": "c968593dcb98ff6565bac712831ed475d9abe6d2",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/goals/components/goal-accounts-dialog.vue",
+      "sha": "844644af5d233de25021338a76ad7af3f5f57130",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/goals/components/goal-form-dialog.vue",
+      "sha": "cac218f5a3d4c78b8e1e6d02ac4908602fcffc49",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/import-export/statement-parser/components/account-select-field.vue",
+      "sha": "1ad527c59940f3b67c5e48fc5ccb95f40e36525c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/import-export/statement-parser/components/create-account-for-import-dialog.vue",
+      "sha": "14e272ea5c4d65cad77d2b608619ef897ae6fafb",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/loans/components/create-loan-dialog.vue",
+      "sha": "ef71b1b6a476d7192ef4cb415f6124df785c578f",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/loans/components/edit-loan-dialog.vue",
+      "sha": "c17c93658ee79c2a0a952e09194d1051970a47bf",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/loans/components/link-payments-dialog.vue",
+      "sha": "dc66b23efa49803f91b042f70781d8bdd27c6d80",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/loans/components/loan-payment-dialog/index.vue",
+      "sha": "e75faeb81fb5e45a51c4266fc19d5d4ab9400c03",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/loans/components/loan-payment-dialog/loan-payment-form.vue",
+      "sha": "3babb2702a4dbef1969fa459ea232cc878f3f0a4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/loans/components/loan-payment-dialog/source-account-info-popover.vue",
+      "sha": "acea9bbb116cd8b192fa9f0515d38903f0735d13",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/optimizations/ai-categorization/components/run-setup-popover.vue",
+      "sha": "747a654d5cfe0b0917151971162af03a160bde9d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/optimizations/reconciliation/components/merge-dialog.vue",
+      "sha": "49d086a3c7857c1a8ca3eb18101c1a15e6f6081c",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/optimizations/reconciliation/components/remove-dialog.vue",
+      "sha": "f63f25a8c5ec04f20bb8e3bd448595eb74b059ed",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/optimizations/reconciliation/components/restore-dialog.vue",
+      "sha": "06972d5404c936d7c91432b5ef276712fbd5758b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/candidate-transactions-dialog.vue",
+      "sha": "c9439390dfdc54cb5210116de6c3daa874ae6a62",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/discover-candidates-dialog.vue",
+      "sha": "a7158b6e151288f581a4e9d6b653935704a55ff7",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/edit-automation-dialog.vue",
+      "sha": "f39f60cc3b70d66463473f9f49e787d09045af3f",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/edit-basics-dialog.vue",
+      "sha": "2fad4856877035174c84ba33ad0b8068b08acc16",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/edit-organize-dialog.vue",
+      "sha": "547eab480f95ee26af7fefa59e14d53ac29e09cf",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/edit-schedule-dialog.vue",
+      "sha": "d5c925445bf94555d533dca419bb4ea13cce38e1",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/quick-add-subscription-dialog.vue",
+      "sha": "8d4d0e4ee911f13b53cc7009c9b8531a9903b4ce",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/planned/subscriptions/components/subscription-mark-paid-dialog.vue",
+      "sha": "e9f13dc1d1f12db8b9347334d524622ac69bd4a2",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/portfolios/components/edit-cash-transaction-dialog.vue",
+      "sha": "5fcd1de00bfbe87aa4b6131bd40c71ee4b311912",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/accounts-groups/dialogs/add-accounts-dialog.vue",
+      "sha": "05dd37f736104825f9338226f076b46747f5d03e",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/accounts-groups/dialogs/add-accounts-row.vue",
+      "sha": "8ef1d083927be11d755f972ff778190a13aafaef",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/accounts-groups/dialogs/delete-group-dialog.vue",
+      "sha": "04be53dcc415be212676ece88e12b12f9d81bfbb",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/accounts-groups/dialogs/move-group-dialog.vue",
+      "sha": "06a42cc8b8ea73a82a4763a9780c3162eb76fe5d",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/accounts-groups/dialogs/rename-group-dialog.vue",
+      "sha": "e3350c63b25810aa91a92fb287046793a76db611",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/ai/components/ai-connection-dialog.vue",
+      "sha": "0a76a8eedc7a9146a5232b264646bd0a25b6e866",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/ai/components/shared/model-guide-popover.vue",
+      "sha": "f5d03b56e84839d5d05dc1ff320e6ff7a1372298",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/categories/components/move-category-dialog.vue",
+      "sha": "2e5d8241957682b58e88db26b1550bbbda044a5a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/currencies/how-it-works-popover.vue",
+      "sha": "2cdcfe26a3d0f86ac0c57f855d347e10b648b1f8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/general/rows/account-dropdown-rows.vue",
+      "sha": "ac67833257a8e3fe875c9aac533fc1860704dcea",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/general/rows/unrealized-loss-alert-rows.vue",
+      "sha": "cbe2f3ec6a0a66a468b368b9857c5ce81fe48d76",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/payees/components/payee-actions-dropdown.vue",
+      "sha": "3a4e637ba0e003c046e7a1f3bdc0e945c207e25b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/payees/components/payee-form-dialog.vue",
+      "sha": "715c3ff61201084b9ba80cdf34717abdb9ec928a",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/payees/components/payee-logo-picker.vue",
+      "sha": "b9d4433fe7413f52bd0d8d2e24620d6fe25585cf",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/settings/subpages/payees/components/payee-transactions-dialog.vue",
+      "sha": "ab9424edc6dd9c1fbbb4adb548b033fbc7a9e59b",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/trackers/components/archive-prompt-dialog.vue",
+      "sha": "ed5dcff2ed670cfd5796831acf4e99cc9e05c240",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/trackers/components/delete-tracker-dialog.vue",
+      "sha": "c6d07629ef5a67bf1b632408baab2a008fcf5be9",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/trackers/trackers-info/add-transactions-dialog.vue",
+      "sha": "928036f187c6ffc45359020bb1c7ac1ba9c5ccd6",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/trackers/trackers-info/limits/line-dialog.vue",
+      "sha": "e9a9e909fc32710c6ee047bae7c83a6cd27976c8",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/trackers/trackers-info/limits/line-limit-popover.vue",
+      "sha": "3377f088dbe16e9c041736bfecc6e5991dad7558",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/trackers/trackers-info/rejected-transactions-dialog.vue",
+      "sha": "476549ec63a9aac44fb5ee35d29bb1f096d532d4",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/transaction-groups/edit-group-dialog.vue",
+      "sha": "529a293fc2239e99a883e8f6b06d2c414154e4aa",
+      "status": "source-candidate-unverified"
+    },
+    {
+      "path": "packages/frontend/src/pages/transaction-groups/transaction-group-dialog.vue",
+      "sha": "f2e4e2b83259a7d315c069e22677e0f1a9004227",
+      "status": "source-candidate-unverified"
+    }
+  ],
+  "warning": "Name/path-based inventory only, includes support components; not a count of distinct popups or action states."
+}

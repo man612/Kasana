@@ -58,6 +58,53 @@ class LabRenderTest {
         ui.onNodeWithTag("close").performClick()
     }
 
+    @Test fun entityDetailsRemainReachableAndBackRestoresList() {
+        start()
+        val ledger = requireNotNull(ui.activity.model.state.value.ledger)
+        ui.runOnIdle { ui.activity.model.update { copy(english = false, panel = Panel.Goals) } }
+        val goal = ledger.catalog.goals.first()
+        ui.onNodeWithTag("goal-" + goal.id).performClick()
+        ui.onNodeWithText("Detail tujuan").assertIsDisplayed()
+        capture("goal-detail-id-390", dialog = true)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("goal-" + goal.id).assertExists()
+        ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.Trackers) } }
+        val tracker = ledger.catalog.trackers.first()
+        ui.onNodeWithTag("tracker-" + tracker.id).performClick()
+        ui.onNodeWithText("Detail pelacak").assertIsDisplayed()
+        capture("tracker-detail-id-390", dialog = true)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("tracker-" + tracker.id).assertExists()
+        ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.PayeeDirectory) } }
+        val payee = ledger.catalog.payees.first()
+        ui.onNodeWithTag("payee-" + payee.id).performClick()
+        ui.onNodeWithText("Detail penerima / pengirim").assertIsDisplayed()
+        capture("payee-detail-id-390", dialog = true)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("payee-" + payee.id).assertExists()
+    }
+
+    @Test fun sheetRetargetsHeightAndCaptureIncludesUnderlyingApp() {
+        animationScale(1f)
+        start()
+        ui.runOnIdle { ui.activity.model.openEditor() }
+        ui.mainClock.autoAdvance = false
+        try {
+            ui.mainClock.advanceTimeBy(1000)
+            val before = bounds("sheet").height
+            capture("sheet-editor-height-start")
+            ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.Payment) } }
+            ui.mainClock.advanceTimeBy(80)
+            val middle = bounds("sheet").height
+            capture("sheet-height-travel-80ms")
+            ui.mainClock.advanceTimeBy(1000)
+            val end = bounds("sheet").height
+            capture("sheet-payment-height-end")
+            assertTrue("Different content must produce different measured heights", kotlin.math.abs(before - end) > 32f)
+            assertTrue("The height must be between the terminal sizes", middle > minOf(before, end) && middle < maxOf(before, end))
+        } finally { ui.mainClock.autoAdvance = true }
+    }
+
     @Test fun actualDestinationsAndTheme() {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(dark = true) } }

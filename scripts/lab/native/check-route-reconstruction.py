@@ -36,6 +36,7 @@ def main():
     p.add_argument('--routes', default='packages/frontend/src/routes/index.ts')
     p.add_argument('--inventory', default='docs/lab/native/route-reconstruction.json')
     p.add_argument('--require-complete', action='store_true')
+    p.add_argument('--overlay-inventory', default='docs/lab/native/overlay-source-inventory.json')
     a = p.parse_args()
     rows=route_records(Path(a.routes).read_text())
     inventory=json.loads(Path(a.inventory).read_text())
@@ -47,6 +48,12 @@ def main():
     for r in inventory['routes']:
         statuses[r['status']]=statuses.get(r['status'],0)+1
     print(f"96 route records: {statuses}")
-    if a.require_complete and (any(r['status'] not in ('verified','structural-verified') for r in inventory['routes']) or not inventory['non_route_flows_verified'] or not inventory['physical_device_verified']):
+    overlay_path = Path(a.overlay_inventory)
+    overlay_complete = False
+    if overlay_path.exists():
+        overlays = json.loads(overlay_path.read_text())
+        overlay_complete = all(r['status'] == 'verified' for r in overlays['candidate_files'])
+        print(f"{len(overlays['candidate_files'])} candidate source files; action-instance coverage still separate")
+    if a.require_complete and (not overlay_complete or any(r['status'] not in ('verified','structural-verified') for r in inventory['routes']) or not inventory['non_route_flows_verified'] or not inventory['physical_device_verified']):
         sys.exit("BLOCKED: no APK candidate; route, dialog/action and device acceptance incomplete")
 if __name__ == '__main__': main()

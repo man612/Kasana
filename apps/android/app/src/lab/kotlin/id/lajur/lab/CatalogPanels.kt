@@ -121,7 +121,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     }
                 }
             }
-            if (ledger.catalog.trackers.isEmpty()) Label(s("Belum ada tracker", "No trackers"))
+            if (ledger.catalog.trackers.isEmpty()) Label(s("Belum ada pelacak", "No trackers"))
         }
         Panel.Groups -> {
             ledger.catalog.groups.forEachIndexed { index, group ->
