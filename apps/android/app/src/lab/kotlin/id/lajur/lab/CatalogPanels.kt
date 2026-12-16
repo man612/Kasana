@@ -92,21 +92,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 }
             }
         }
-        Panel.Goals -> {
-            ledger.catalog.goals.forEachIndexed { index, goal ->
-                val progress = ledger.goalValue(goal)
-                RevealItem(index) {
-                    CatalogGroup {
-                        CatalogRow(goal.name, s("Target ", "Target ") + s.money(goal.target), progress, pigment(goal.color),
-                            modifier = Modifier.testTag("goal-"+goal.id), open = { model.update { copy(panel = Panel.GoalDetail, selectedEntityId = goal.id) } })
-                        Meter(progress, goal.target, pigment(goal.color))
-                        Label(s("Target ", "Target ") + s.day(goal.due) + " " + goal.due.year, 12, color = s.muted,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-                    }
-                }
-            }
-            if (ledger.catalog.goals.isEmpty()) Label(s("Belum ada tujuan", "No goals"))
-        }
+        Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> {
             ledger.catalog.trackers.forEachIndexed { index, tracker ->
                 val used = -ledger.netForCategories(tracker.categoryIds, tracker.start, tracker.end)

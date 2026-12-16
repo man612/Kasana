@@ -58,6 +58,9 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Planned -> invoke("Transaksi terencana", "Planned records")
     Panel.Budget -> invoke("Anggaran", "Budget")
     Panel.Goals -> invoke("Tujuan", "Goals")
+    Panel.GoalCreate -> invoke("Tambah tujuan", "Create goal")
+    Panel.GoalEdit -> invoke("Ubah tujuan", "Edit goal")
+    Panel.GoalDelete -> invoke("Hapus tujuan?", "Delete goal?")
     Panel.GoalDetail -> invoke("Detail tujuan", "Goal details")
     Panel.TrackerDetail -> invoke("Detail pelacak", "Tracker details")
     Panel.PayeeDetail -> invoke("Detail penerima / pengirim", "Payee details")
@@ -105,7 +108,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete)
+    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete)
     val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.MetadataEditor && session.metadata != null -> {
@@ -238,7 +241,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -312,6 +315,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 }
                             }
                             Panel.Categories,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDetail,Panel.CategoryDelete -> CategoryPanel(session,ledger,model)
+                            Panel.GoalCreate,Panel.GoalEdit,Panel.GoalDelete -> GoalEditorPanel(session,ledger,model)
                             Panel.GoalDetail, Panel.TrackerDetail, Panel.PayeeDetail, Panel.TagDetail -> EntityDetails(session, ledger, model)
                             Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias -> MetadataPanel(session, ledger, model)
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
@@ -358,7 +362,7 @@ private fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
 }
 
 @Composable
-private fun Confirmation(title: String, description: String, cancel: String, confirm: String,
+internal fun Confirmation(title: String, description: String, cancel: String, confirm: String,
     tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, proceed: () -> Unit) {
     val s = style
     val large = LocalDensity.current.fontScale > 1.15f

@@ -15,9 +15,14 @@ internal data class RecordDetails(val payeeId: String?, val tagIds: Set<String>,
 internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>, val color: String? = null)
 internal data class BudgetLine(val id: String, val name: String, val categoryIds: Set<String>, val assigned: Long)
 internal data class BudgetPlan(val name: String, val start: LocalDate, val end: LocalDate, val lines: List<BudgetLine>)
-internal data class GoalShare(val accountId: String, val percent: Int)
-internal data class Goal(val id: String, val name: String, val target: Long, val due: LocalDate, val color: String,
-    val initialValue: Long, val shares: List<GoalShare>)
+internal data class GoalShare(val accountId: String, val percent: Int, val fraction: Int = 0,
+    val fixedAmount: Long? = null, val fixedPosition: Int? = null) {
+    val basisPoints get() = percent * 100 + fraction
+    val percentText get() = java.math.BigDecimal.valueOf(basisPoints.toLong(), 2).stripTrailingZeros().toPlainString()
+}
+internal data class Goal(val id: String, val name: String, val target: Long, val due: LocalDate?, val color: String,
+    val initialValue: Long, val shares: List<GoalShare>, val plannedMonthly: Long? = null,
+    val status: GoalStatus = GoalStatus.Active, val holdDays: Int = 30)
 internal data class Tracker(val id: String, val name: String, val start: LocalDate, val end: LocalDate,
     val limit: Long, val categoryIds: Set<String>, val color: String)
 internal data class AccountInfo(val kind: String, val creditLimit: Long, val defaultPayment: String? = null)
@@ -42,7 +47,7 @@ private fun <T> JSONArray.mapRows(transform: (JSONObject) -> T) = List(length())
 
 internal fun parseCatalog(root: JSONObject): Catalog {
     val details = root.optJSONObject("details") ?: return Catalog()
-    require(details.getInt("schema") == 1)
+    require(details.getInt("schema") == 2)
     val accounts = details.getJSONArray("accounts").mapRows {
         it.getString("id") to AccountInfo(it.getString("accountCategory"), it.getLong("creditLimit"))
     }.toMap()
@@ -70,8 +75,11 @@ internal fun parseCatalog(root: JSONObject): Catalog {
         })
     val goals = details.getJSONArray("goals").mapRows { row ->
         Goal(row.getString("id"), row.getString("name"), row.getLong("target"),
-            LocalDate.parse(row.getString("due")), row.getString("color"), row.getLong("current"),
-            row.getJSONArray("shares").mapRows { GoalShare(it.getString("accountId"), it.getInt("percent")) })
+            row.optionalString("due")?.let(LocalDate::parse), row.getString("color"), row.getLong("current"),
+            row.getJSONArray("shares").mapRows { GoalShare(it.getString("accountId"), it.getInt("percent")) },
+            if(row.isNull("plannedMonthly"))null else row.getLong("plannedMonthly"),
+            when(row.getString("status")){"active"->GoalStatus.Active;"paused"->GoalStatus.Paused;"archived"->GoalStatus.Archived;else->error("Invalid goal status")},
+            row.getInt("holdDays"))
     }
     val trackers = details.getJSONArray("trackers").mapRows {
         Tracker(it.getString("id"), it.getString("name"), LocalDate.parse(it.getString("startDate")),
@@ -100,12 +108,18 @@ internal fun Ledger.budgetNet(line:BudgetLine,plan:BudgetPlan):Long {
         .fold(0L){sum,part->checkedSum(sum,part.second)}
 }
 
-internal fun Ledger.goalValue(goal: Goal): Long = goal.shares.fold(0L) { sum, share ->
+internal fun Ledger.goalContribution(goal:Goal,share:GoalShare):Long {
     val account = accounts.single { it.id == share.accountId }
-    // Percent products are exact decimal IDR under this fixture's integer share contract.
-    // Do not silently round fractional currency; scope this preview to whole IDR.
-    val amount = BigDecimal.valueOf(balances.getValue(account).coerceAtLeast(0))
-        .multiply(BigDecimal.valueOf(share.percent.toLong()))
-        .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).longValueExact()
-    checkedSum(sum, amount)
+    val available=checkedSum(balances.getValue(account),-(catalog.accounts[account.id]?.creditLimit ?: 0L)).coerceAtLeast(0)
+    val otherFixed=catalog.goals.filter{it.id!=goal.id && it.status!=GoalStatus.Archived}
+        .flatMap{g->g.shares.filter{it.accountId==account.id && it.fixedAmount!=null}}
+    val ahead=if(share.fixedAmount!=null)otherFixed.filter{(it.fixedPosition?:Int.MAX_VALUE)<(share.fixedPosition?:Int.MAX_VALUE)}else otherFixed
+    val reserved=ahead.fold(0L){sum,it->checkedSum(sum,requireNotNull(it.fixedAmount))}
+    val remainder=(available-reserved).coerceAtLeast(0)
+    return share.fixedAmount?.let{minOf(it,remainder)} ?: BigDecimal.valueOf(remainder)
+        .multiply(BigDecimal.valueOf(share.basisPoints.toLong()))
+        .divide(BigDecimal.valueOf(10000), 0, RoundingMode.HALF_UP).longValueExact()
+}
+internal fun Ledger.goalValue(goal: Goal): Long = goal.shares.fold(0L) { sum, share ->
+    checkedSum(sum,goalContribution(goal,share))
 }

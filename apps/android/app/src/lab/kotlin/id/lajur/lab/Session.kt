@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -62,10 +62,12 @@ internal data class Session(
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
     val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
-    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null
+    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel == Panel.GoalCreate -> copy(panel=Panel.Goals,goalIssue=null,selectedEntityId=null)
+        panel in setOf(Panel.GoalEdit,Panel.GoalDelete) -> copy(panel=Panel.GoalDetail,goalIssue=null)
         panel == Panel.CategoryCreate -> copy(panel=categoryOrigin ?: Panel.Categories,categoryIssue=null,categoryParentId=null,categoryOrigin=null)
         panel == Panel.CategoryDetail -> copy(panel=Panel.Categories,selectedEntityId=null,categoryIssue=null)
         panel in setOf(Panel.CategoryEdit,Panel.CategoryDelete) -> copy(panel=Panel.CategoryDetail,categoryIssue=null)
@@ -208,6 +210,29 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
+    fun applyGoal(change:GoalChange) {
+        val current=mutable.value
+        val ledger=current.ledger ?: return
+        if(current.saving||current.draft!=null)return
+        val expected=when(change){
+            is GoalChange.Save -> if(change.create)Panel.GoalCreate else Panel.GoalEdit
+            is GoalChange.Status -> Panel.GoalDetail
+            is GoalChange.Delete -> Panel.GoalDelete
+        }
+        if(current.panel!=expected||(expected!=Panel.GoalCreate&&current.selectedEntityId!=change.id))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,goalIssue=null)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default){runCatching{ledger.changeGoal(change) to current.undoLedger?.changeGoal(change)}}
+            if(generation!=ticket||mutable.value.panel!=current.panel)return@launch
+            mutable.value=result.fold(onSuccess={ (next,undo)->
+                current.copy(ledger=next,undoLedger=undo,saving=false,goalIssue=null,
+                    panel=if(change is GoalChange.Delete)Panel.Goals else Panel.GoalDetail,
+                    selectedEntityId=if(change is GoalChange.Delete)null else change.id)
+            },onFailure={current.copy(saving=false,goalIssue=(it as? GoalFailure)?.issue ?: GoalIssue.Invalid)})
+        }
+    }
+
     fun applyCategory(change: CategoryChange) {
         val current=mutable.value
         val ledger=current.ledger ?: return

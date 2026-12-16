@@ -22,7 +22,9 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                 RollingMoney(saved, 30)
                 Meter(saved, goal.target, pigment(goal.color))
                 Label(s("Target ", "Target ") + s.money(goal.target), 13)
-                Label(s("Tanggal target: ", "Target date: ") + s.day(goal.due) + " " + goal.due.year, 12, color = s.muted)
+                goal.plannedMonthly?.let{Label(s("Rencana per bulan: ","Monthly plan: ")+s.money(it),13)}
+                Label(s.goalStatus(goal.status),12,color=s.muted)
+                Label(s("Tanggal target: ", "Target date: ") + ledger.goalDateLabel(goal,s), 12, color = s.muted)
             } }
             RevealItem(1) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -43,11 +45,12 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     goal.shares.forEachIndexed { i, share ->
                         val a=ledger.accounts.single { it.id==share.accountId }
                         if(i>0) SheetRule()
-                        CatalogRow(a.name, "${share.percent}%", ledger.balances[a], glyph=LajurGlyph.Wallet,
+                        CatalogRow(a.name, share.fixedAmount?.let { s.money(it)+" · "+s("nominal tetap","fixed") } ?: (share.percentText+"%"), ledger.goalContribution(goal,share), glyph=LajurGlyph.Wallet,
                             open={model.update { copy(panel=Panel.AccountDetail, selectedAccountId=a.id) }})
                     }
                 }
             } }
+            RevealItem(3) { GoalActions(goal,session,model) }
         }
         Panel.TrackerDetail -> {
             val tracker=ledger.catalog.trackers.firstOrNull { it.id==id } ?: return

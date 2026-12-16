@@ -151,3 +151,17 @@ category tags and preserves independently manual tags. System transfer/adjustmen
 categories are protected. No claim of historical budget parity, category drag
 ordering, full icon parity, AI execution, templates/automations, sync, permissions
 or physical acceptance; no installer.
+
+### Savings goal management slice
+
+Oracle: GoalsPage, goal-details, goal-form-dialog, goal-accounts-dialog, shared
+goal types and goal-math. The frozen source now retains the actual default
+category ID and metadata, plus goal monthly plan, status and reached hold-days.
+The original transaction core digest is unchanged. Goal CRUD uses eligible
+owned fixture account kinds, percentage capacity across active/paused goals
+(two decimal percent places), ordered fixed reservations ahead of percentage
+shares, archive releases capacity, and restoration rechecks it. Goal operations
+never change balances or transaction history. IDR-only projection rounds
+displayed contributions to whole IDR; actual cross-currency precision, reached
+hold lifecycle, historical pace/feasibility, what-if, access and persistence are
+not implemented. No physical verification or installer.

@@ -62,7 +62,9 @@ console.log('Lajur. Lab core projection SHA-256:', sha(text));
 // Preserve the exact core projection above, then extend with fixture-backed
 // metadata. Store only mapped fields and checked IDs, never a mock session.
 const details = {
-  schema: 1,
+  schema: 2,
+  defaultCategoryId: data.user.defaultCategoryId,
+  categoryMetadata: select(data.categories, ['id', 'parentId', 'type', 'defaultTagIds', 'applyDefaultTagsOnAiCategorization']),
   accounts: select(data.accounts, ['id', 'accountCategory', 'creditLimit']),
   payees: select(data.payees, ['id', 'name', 'logoColor', 'logoInitials', 'defaultCategoryId']),
   tags: select(data.tags, ['id', 'name', 'color']),
@@ -77,6 +79,7 @@ const details = {
     lines: select(data.budgetView.lines, ['lineId', 'name', 'categoryIds', 'assigned'])},
   goals: data.goals.map(row => ({id: row.id, name: row.name, target: row.targetAmount,
     due: row.targetDate, color: row.logoColor, current: row.insights.currentValue,
+    plannedMonthly: row.plannedMonthly, status: row.status, holdDays: row.reachedHoldDays,
     // The fixture uses percent-only account allocation. Keep it explicit.
     shares: row.accounts.map(a => ({accountId: a.accountId, percent: a.sharePercent}))})),
   trackers: select(data.trackers, ['id', 'name', 'startDate', 'endDate', 'limitAmount', 'categoryIds', 'logoColor']),
@@ -93,7 +96,7 @@ for (const row of details.goals) {
   for (const share of row.shares) assert.ok(Number.isSafeInteger(share.percent));
 }
 const extended = JSON.stringify({...ledger, details});
-assert.equal(sha(extended), 'c46dffaa77aa9a0d6255a7fdc47b547d496c12d6dd57fe30445f181b49f54a08');
+assert.equal(sha(extended), '84ea1b95daa96cf873fc94587b196061e5ed98c29e07319eb68285435d3e1419');
 console.log('Lajur. Lab expanded SHA-256:', sha(extended));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'ledger.json'), extended);

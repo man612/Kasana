@@ -124,7 +124,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
         WidgetId.Trackers -> WidgetValue(null, t("Pemantauan pengeluaran", "Spending trackers"), catalog.trackers.map {
             WidgetLine(it.name, -netForCategories(it.categoryIds, it.start, it.end), it.color)
         })
-        WidgetId.Goals -> WidgetValue(null, t("Tujuan tabungan", "Savings goals"), catalog.goals.map { WidgetLine(it.name, goalValue(it), it.color) })
+        WidgetId.Goals -> WidgetValue(null, t("Tujuan tabungan", "Savings goals"), catalog.goals.filter{it.status!=GoalStatus.Archived}.map { WidgetLine(it.name, goalValue(it), it.color) })
         // The verified web fixture lacks FIRE entitlement/settings. Do not fake an
         // investment forecast or imply this lab has the complete calculator.
         WidgetId.Fire -> WidgetValue(null, t("FIRE belum tersedia untuk fixture ini", "FIRE is unavailable for this fixture"))

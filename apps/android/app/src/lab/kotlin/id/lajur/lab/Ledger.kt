@@ -183,8 +183,14 @@ internal fun parseLedger(text: String): Ledger {
         Account(it.getString("id"), it.getString("name"), it.getString("logoColor"),
             it.getString("logoInitials"), it.getLong("initialBalance"))
     }.associateBy { it.id }
+    val details=json.getJSONObject("details")
+    val categoryMetadata=details.getJSONArray("categoryMetadata").read{it}.associateBy{it.getString("id")}
     val categories = json.getJSONArray("categories").read {
-        Category(it.getString("id"), it.getString("name"), it.getString("color"), it.getString("icon"))
+        val meta=categoryMetadata.getValue(it.getString("id"))
+        val tags=meta.getJSONArray("defaultTagIds")
+        Category(it.getString("id"), it.getString("name"), it.getString("color"), it.getString("icon"),
+            if(meta.isNull("parentId"))null else meta.getString("parentId"),meta.getString("type"),
+            List(tags.length()){i->tags.getString(i)}.toSet(),meta.getBoolean("applyDefaultTagsOnAiCategorization"))
     }.associateBy { it.id }
     fun rows(key: String) = json.getJSONArray(key).read {
         val amount = it.getLong("amount")
@@ -205,7 +211,8 @@ internal fun parseLedger(text: String): Ledger {
         Bill(it.getString("name"), LocalDate.parse(it.getString("dueDate")), it.getLong("expectedAmount"))
     }.sortedBy { it.due }
     val ledger = Ledger(date(json.getString("asOf")), accounts.values.toList(), categories.values.toList(),
-        rows("transactions"), rows("planned"), bills, catalog, asOfTime = time(json.getString("asOf")))
+        rows("transactions"), rows("planned"), bills, catalog, asOfTime = time(json.getString("asOf")),
+        defaultCategoryId=details.getString("defaultCategoryId"))
     require(ledger.accounts.size == 6 && ledger.entries.size == 572 && ledger.entries.distinctBy { it.id }.size == 572)
     if (catalog.records.isNotEmpty()) {
         require(catalog.records.keys == (ledger.entries + ledger.planned).map { it.id }.toSet())

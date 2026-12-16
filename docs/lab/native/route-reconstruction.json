@@ -332,7 +332,7 @@
       "component": "@/ui-next/planning/GoalsPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Goals; fixture-backed list."
+      "implementation": "Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, aggregate feasibility, what-if, currency conversion, server persistence/auth and physical acceptance remain open."
     },
     {
       "line": 227,
@@ -342,7 +342,7 @@
       "component": "@/pages/goals/goal-details.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.GoalDetail; actual goal allocation and remaining; history/what-if/edit missing."
+      "implementation": "Synthetic goal list/detail, search/archive filter, create/edit/delete, optional target date, monthly plan, hold-days setting, pause/archive/restore; linked eligible accounts with two-decimal percentages or fixed amount and priority, capacity validation. History, reached-status lifecycle, aggregate feasibility, what-if, currency conversion, server persistence/auth and physical acceptance remain open."
     },
     {
       "line": 236,

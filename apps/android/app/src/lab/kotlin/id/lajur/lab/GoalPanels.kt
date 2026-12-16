@@ -1,0 +1,236 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.parseLabAmount
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+
+internal fun Style.goalStatus(status:GoalStatus)=when(status){
+    GoalStatus.Active->invoke("Aktif","Active")
+    GoalStatus.Paused->invoke("Dijeda","Paused")
+    GoalStatus.Archived->invoke("Diarsipkan","Archived")
+}
+private fun Style.goalIssue(issue:GoalIssue)=when(issue){
+    GoalIssue.Invalid->invoke("Periksa target, nama dan alokasi.","Check target, name and allocations.")
+    GoalIssue.Missing->invoke("Tujuan tidak ditemukan.","Goal no longer exists.")
+    GoalIssue.Capacity->invoke("Alokasi akun melebihi sisa persentase yang tersedia.","Account shares exceed available capacity.")
+    GoalIssue.Account->invoke("Jenis akun ini tidak dapat menjadi sumber tujuan.","This account cannot fund a goal.")
+    GoalIssue.Date->invoke("Tanggal target baru harus setelah hari ini.","New target date must be in the future.")
+}
+@Composable private fun GoalError(session:Session){session.goalIssue?.let{Label(style.goalIssue(it),13,color=style.red)}}
+
+@Composable internal fun GoalDirectory(ledger:Ledger,model:LabModel){
+    val s=style
+    var query by remember{mutableStateOf("")}
+    var archived by remember{mutableStateOf(false)}
+    RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.weight(1f)){Field(query,s("Cari tujuan","Find goals"),"goal-search"){query=it.take(100)}}
+        Action(s("Tambah","Add"),Modifier.testTag("goal-create"),true){model.update{copy(panel=Panel.GoalCreate,selectedEntityId=null,goalIssue=null)}}
+    }}
+    RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Action(s("Aktif & jeda","Active & paused"),Modifier.weight(1f),!archived){archived=false}
+        Action(s("Arsip","Archived"),Modifier.weight(1f).testTag("goal-archived"),archived){archived=true}
+    }}
+    val list=ledger.catalog.goals.filter{(it.status==GoalStatus.Archived)==archived&&it.name.contains(query.trim(),true)}
+    list.forEachIndexed{index,goal->
+        val progress=remember(ledger,goal){ledger.goalValue(goal)}
+        RevealItem(index+2){CatalogGroup{
+            CatalogRow(goal.name,s("Target ","Target ")+s.money(goal.target),progress,pigment(goal.color),
+                modifier=Modifier.testTag("goal-"+goal.id),open={model.update{copy(panel=Panel.GoalDetail,selectedEntityId=goal.id,goalIssue=null)}})
+            Meter(progress,goal.target,pigment(goal.color))
+            Label(s.goalStatus(goal.status)+" · "+ledger.goalDateLabel(goal,s),12,color=s.muted,modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
+        }}
+    }
+    if(list.isEmpty()) RevealItem(2){Card{Label(s("Tidak ada tujuan","No goals"),14,color=s.muted)}}
+}
+
+@Composable internal fun GoalActions(goal:Goal,session:Session,model:LabModel){
+    val s=style
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+        if(goal.status!=GoalStatus.Archived)Action(s("Ubah tujuan","Edit goal"),Modifier.fillMaxWidth().testTag("goal-edit"),true,!session.saving){
+            model.update{copy(panel=Panel.GoalEdit,goalIssue=null)}
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            if(goal.status!=GoalStatus.Archived){
+                Action(if(goal.status==GoalStatus.Paused)s("Lanjutkan","Resume")else s("Jeda","Pause"),
+                    Modifier.weight(1f).testTag("goal-pause"),enabled=!session.saving){
+                    model.applyGoal(GoalChange.Status(goal.id,if(goal.status==GoalStatus.Paused)GoalStatus.Active else GoalStatus.Paused))
+                }
+            }
+            Action(if(goal.status==GoalStatus.Archived)s("Pulihkan","Unarchive")else s("Arsipkan","Archive"),
+                Modifier.weight(1f).testTag("goal-archive"),enabled=!session.saving){
+                model.applyGoal(GoalChange.Status(goal.id,if(goal.status==GoalStatus.Archived)GoalStatus.Active else GoalStatus.Archived))
+            }
+        }
+        IntentAction(s("Hapus tujuan","Delete goal"),Modifier.fillMaxWidth().testTag("goal-delete"),ActionIntent.Destructive,!session.saving){
+            model.update{copy(panel=Panel.GoalDelete,goalIssue=null)}
+        }
+        GoalError(session)
+    }
+}
+
+// Calendar stays in the editor, so changing its height does not navigate away
+// or drop the account allocation draft.
+@Composable internal fun PlanningDate(value:LocalDate?,earliest:LocalDate?,tag:String,change:(LocalDate?)->Unit){
+    val s=style
+    var expanded by remember{mutableStateOf(false)}
+    var month by remember{mutableStateOf(YearMonth.from(value ?: earliest ?: LocalDate.now()))}
+    CatalogGroup{
+        CatalogRow(s("Tanggal target","Target date"),value?.let{s.day(it)+" "+it.year} ?: s("Tidak ditentukan","Not set"),
+            modifier=Modifier.testTag(tag),open={expanded=!expanded})
+        AnimatedVisibility(expanded){
+            Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Action("‹",Modifier.width(48.dp),enabled=earliest==null||month.atDay(1)>earliest){month=month.minusMonths(1)}
+                    Label(s.month(month),14,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
+                    Action("›",Modifier.width(48.dp)){month=month.plusMonths(1)}
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                    listOf("Sen","Sel","Rab","Kam","Jum","Sab","Min").zip(listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")).forEach{
+                        Label(s(it.first,it.second),11,color=s.muted,modifier=Modifier.weight(1f),align=TextAlign.Center)
+                    }
+                }
+                val offset=month.atDay(1).dayOfWeek.value-1
+                repeat((offset+month.lengthOfMonth()+6)/7){r->
+                    Row {
+                        repeat(7){c->
+                            val n=r*7+c-offset+1
+                            if(n !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f).height(46.dp))
+                            else{
+                                val d=month.atDay(n)
+                                val enabled=earliest==null||d>=earliest||d==value
+                                Box(Modifier.weight(1f).height(46.dp).testTag(tag+"-"+d)
+                                    .motionSelect(d==value,enabled){change(d);expanded=false}
+                                    .padding(2.dp).clip(CircleShape).background(if(d==value)s.text else Color.Transparent),contentAlignment=Alignment.Center){
+                                    Label(n.toString(),14,d==value,if(d==value)s.actionText else if(enabled)s.text else s.muted.copy(.5f))
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    Action("−1 "+s("tahun","year"),Modifier.weight(1f),enabled=earliest==null||month.minusYears(1).atEndOfMonth()>=earliest){month=month.minusYears(1)}
+                    Action("+1 "+s("tahun","year"),Modifier.weight(1f)){month=month.plusYears(1)}
+                    Action(s("Kosongkan","Clear"),Modifier.weight(1f)){change(null);expanded=false}
+                }
+            }
+        }
+    }
+}
+private data class ShareEdit(val fixed:Boolean,val amount:String,val position:String)
+private fun ShareEdit.asShare(account:String):GoalShare?{
+    if(fixed){
+        val value=parseLabAmount(amount)?:return null
+        val p=position.toIntOrNull()?.takeIf{it>=1}?:return null
+        return GoalShare(account,0,fixedAmount=value,fixedPosition=p-1)
+    }
+    val percent=amount.replace(',','.').toBigDecimalOrNull()?:return null
+    val points=runCatching{percent.movePointRight(2).intValueExact()}.getOrNull()?.takeIf{it in 1..10000}?:return null
+    return GoalShare(account,points/100,points%100)
+}
+
+@Composable internal fun GoalEditorPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val goal=ledger.catalog.goals.firstOrNull{it.id==session.selectedEntityId}
+    val creating=session.panel==Panel.GoalCreate
+    if(!creating&&goal==null)return
+    if(session.panel==Panel.GoalDelete){
+        if(goal==null)return
+        Confirmation(s("Hapus tujuan?","Delete goal?"),
+            s("Tujuan akan dihapus. Saldo akun dan transaksi tidak berubah.","The goal will be deleted. Account balances and transactions stay unchanged."),
+            s("Batal","Cancel"),s("Hapus tujuan","Delete goal"),"goal-confirm",!session.saving,session.goalIssue!=null,
+            {model.update{back()}}){model.applyGoal(GoalChange.Delete(goal.id))}
+        return
+    }
+    val id=remember{goal?.id ?: UUID.randomUUID().toString()}
+    var name by remember{mutableStateOf(goal?.name.orEmpty())}
+    var target by remember{mutableStateOf(goal?.target?.toString().orEmpty())}
+    var date by remember{mutableStateOf(goal?.due)}
+    var monthly by remember{mutableStateOf(goal?.plannedMonthly?.toString().orEmpty())}
+    var color by remember{mutableStateOf(goal?.color ?: "#4384ce")}
+    var hold by remember{mutableStateOf((goal?.holdDays ?: 30).toString())}
+    var allocationsOpen by remember{mutableStateOf(false)}
+    val links=remember{mutableStateMapOf<String,ShareEdit>().apply{
+        goal?.shares?.forEach{share->put(share.accountId,ShareEdit(share.fixedAmount!=null,share.fixedAmount?.toString()?:share.percentText,
+            (1+(share.fixedPosition?:0)).toString()))}
+    }}
+    val eligible=ledger.goalEligibleAccounts()
+    val parsed=links.map{it.value.asShare(it.key)}
+    val valid=parsed.all{it!=null}&&parsed.filterNotNull().all{
+        it.fixedAmount!=null||it.basisPoints<=ledger.goalFreeBasisPoints(it.accountId,id)
+    }
+    FormWithPinnedAction(body={
+        RevealItem(0){Card{
+            Label(s("Nama tujuan","Goal name"),12,true,s.muted)
+            Field(name,s("Nama","Name"),"goal-name"){name=it.take(100)}
+            Label(s("Nominal target","Target amount"),12,true,s.muted)
+            Field(target,s("Rp 0","Rp 0"),"goal-target",numeric=true){target=it}
+            Palette(color,!session.saving){color=it}
+        }}
+        RevealItem(1){PlanningDate(date,ledger.asOf.plusDays(1),"goal-date"){date=it}}
+        RevealItem(2){Card{
+            Label(s("Rencana tabungan per bulan","Monthly savings plan"),13,true)
+            Field(monthly,s("Opsional","Optional"),"goal-monthly",numeric=true){monthly=it}
+            Label(s("Hari toleransi setelah tercapai","Days to hold reached status"),12,true,s.muted)
+            Field(hold,"30","goal-hold"){hold=it.filter(Char::isDigit).take(3)}
+        }}
+        RevealItem(3){CatalogGroup{
+            CatalogRow(s("Alokasi akun","Account allocations"),links.size.toString()+" "+s("akun","accounts"),
+                modifier=Modifier.testTag("goal-allocations"),open={allocationsOpen=!allocationsOpen})
+            AnimatedVisibility(allocationsOpen){
+                Column(Modifier.padding(horizontal=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    eligible.forEach{account->
+                        val linked=links[account.id]
+                        val free=ledger.goalFreeBasisPoints(account.id,id)
+                        CatalogRow(account.name,s("Tersedia ","Available ")+java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()+"%",
+                            modifier=Modifier.testTag("goal-link-"+account.id),open={
+                                if(linked!=null)links.remove(account.id)else links[account.id]=ShareEdit(free<=0,
+                                    if(free>0)java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()else "","1")
+                            })
+                        if(linked!=null){
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Action(s("Persentase","Share"),Modifier.weight(1f),!linked.fixed,free>0){
+                                    links[account.id]=linked.copy(fixed=false,amount=java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString())
+                                }
+                                Action(s("Nominal tetap","Fixed amount"),Modifier.weight(1f),linked.fixed){
+                                    links[account.id]=linked.copy(fixed=true,amount="",position=(1+ledger.catalog.goals.filter{it.id!=id&&it.status!=GoalStatus.Archived}.count{
+                                        g->g.shares.any{it.accountId==account.id&&it.fixedAmount!=null}}).toString())
+                                }
+                            }
+                            Field(linked.amount,if(linked.fixed)s("Nominal","Amount")else s("Persentase (%)","Share (%)"),
+                                "goal-share-"+account.id,numeric=linked.fixed){links[account.id]=linked.copy(amount=it.take(15))}
+                            if(linked.fixed)Field(linked.position,s("Urutan prioritas (1 teratas)","Priority (1 first)"),"goal-position-"+account.id){
+                                links[account.id]=linked.copy(position=it.filter(Char::isDigit).take(3))
+                            }
+                        }
+                        SheetRule()
+                    }
+                    Label(s("Nominal tetap didahulukan. Persentase menggunakan saldo yang tersisa. Alokasi tidak memindahkan dana.","Fixed amounts take priority. Shares use remaining balance. Allocations do not move money."),12,color=s.muted,
+                        modifier=Modifier.padding(bottom=8.dp))
+                }
+            }
+        }}
+        GoalError(session)
+    },footer={
+        val amount=parseLabAmount(target)
+        val plan=parseLabAmount(monthly)
+        val days=hold.toIntOrNull()
+        Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan tujuan","Save goal"),Modifier.fillMaxWidth().testTag("goal-save"),
+            true,!session.saving&&name.isNotBlank()&&amount!=null&&(monthly.isBlank()||plan!=null)&&valid&&days!=null&&days in 0..365){
+            if(amount!=null&&days!=null)model.applyGoal(GoalChange.Save(id,name,amount,date,plan,color,parsed.filterNotNull(),days,creating))
+        }
+    })
+}

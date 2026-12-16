@@ -45,6 +45,38 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney() {
+        start()
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Goals)}}
+        val before=ui.activity.model.state.value.ledger!!
+        ui.onNodeWithTag("goal-create").performClick()
+        ui.onNodeWithTag("goal-name").performTextInput("Dana uji")
+        ui.onNodeWithTag("goal-target").performTextInput("10000000")
+        ui.onNodeWithTag("goal-monthly").performScrollTo().performTextInput("500000")
+        capture("goal-create-id-390",dialog=true)
+        ui.onNodeWithTag("goal-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.GoalDetail}
+        val id=ui.activity.model.state.value.selectedEntityId!!
+        ui.onNodeWithTag("goal-edit").performScrollTo().performClick()
+        ui.onNodeWithTag("goal-name").performTextReplacement("Dana uji baru")
+        ui.onNodeWithTag("goal-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.GoalDetail}
+        assertEquals("Dana uji baru",ui.activity.model.state.value.ledger!!.catalog.goals.single{it.id==id}.name)
+        capture("goal-managed-id-390",dialog=true)
+        ui.onNodeWithTag("goal-archive").performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.ledger!!.catalog.goals.single{it.id==id}.status==GoalStatus.Archived}
+        ui.onNodeWithTag("goal-archive").performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.ledger!!.catalog.goals.single{it.id==id}.status==GoalStatus.Active}
+        ui.onNodeWithTag("goal-delete").performScrollTo().performClick()
+        capture("goal-delete-id-390",dialog=true)
+        ui.onNodeWithTag("goal-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Goals}
+        val after=ui.activity.model.state.value.ledger!!
+        assertFalse(after.catalog.goals.any{it.id==id})
+        assertEquals(before.balances,after.balances)
+        assertEquals(before.entries,after.entries)
+    }
+
     @Test fun categoryCreateHierarchyEditDeleteAndInlineDraftPreserveBalances() {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(english=false,panel=Panel.Categories) } }
