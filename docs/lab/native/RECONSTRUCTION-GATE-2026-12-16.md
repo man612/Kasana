@@ -259,3 +259,24 @@ multiple plans, creation and plan trash, period navigation, baseline and
 future assignment scopes, account coverage, carry-forward/pool, archive and
 layout management, budget goals, AI suggestion and backend/physical
 acceptance remain unimplemented. Do not represent this as full parity.
+
+### Loan liability and payment slice
+
+Oracle: pages/loans/{index,detail}.vue, the loan form/actions/payment/link
+dialogs, summary and projection cards, next-scheduled-payment and api/loans,
+and shared loan types. No fabricated loans are seeded into schema 5.
+Create a negative IDR account opening on the session snapshot, keeping
+the actual principal immutable and all prior periods unchanged. Principal
+payments are paired transfers, never new cash-flow expenses; edit, trash,
+restore and bulk restore enforce the outstanding cap. Linked nonsplit
+post-anchor expenses retain the original source ID, original category for
+unlink, and the original cash-account balance. Existing group members are
+excluded; grouped linked payments must be removed from their group first.
+Correction is a dated, protected noncash balance adjustment, not a historical
+anchor rebase. Optional planned/minimum payment and month-end due-day
+clamping are supported; fixed-rate estimated projection is a bounded
+common Kotlin computation, not the lender's amortization quote. The
+original web supports historical pre-anchor linking/recording, overpayment
+confirmation and cross-currency; these are deliberately not emulated.
+Server persistence, authorization, interest accrual, exact backend
+amortization parity and physical frame/render acceptance remain open.

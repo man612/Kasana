@@ -91,8 +91,8 @@
       "name": "loans",
       "component": "@/pages/loans/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Source-backed empty/list, active/settled/archived, create and edit current-session IDR liability; no backend, permission, multi-currency or physical acceptance."
     },
     {
       "line": 77,
@@ -101,8 +101,8 @@
       "name": "loanDetail",
       "component": "@/pages/loans/detail.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Source-backed synthetic principal transfer, strict overpay/restore guards, payment detail/edit/delete, link/unlink eligible nonsplit post-anchor expenses, noncash session correction, note/timeline, archive, bounded estimated projection. Pre-anchor history, historical rebase, split/group linking, cross-currency and server/physical verification remain open."
     },
     {
       "line": 84,

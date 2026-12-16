@@ -165,7 +165,7 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                         modifier=Modifier.testTag("bill-account"),open={expand("account")})
                     AnimatedVisibility(open=="account"){Column{
                         CatalogRow(s("Tidak ditentukan","Not set"),open={account=null;open=null})
-                        ledger.accounts.forEach{a->SheetRule();CatalogRow(a.name,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
+                        ledger.manualAccounts().forEach{a->SheetRule();CatalogRow(a.name,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
                     }}
                     SheetRule()
                     CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==category}?.name?:s("Tidak ditentukan","Not set"),

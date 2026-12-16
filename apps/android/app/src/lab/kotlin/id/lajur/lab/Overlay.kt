@@ -62,6 +62,18 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Delete -> invoke("Hapus transaksi?", "Delete transaction?")
     Panel.Filters -> invoke("Filter jurnal", "Journal filters")
     Panel.Planned -> invoke("Transaksi terencana", "Planned records")
+    Panel.Loans -> invoke("Pinjaman","Loans")
+    Panel.LoanDetail -> invoke("Detail pinjaman","Loan detail")
+    Panel.LoanCreate -> invoke("Tambah pinjaman","Add loan")
+    Panel.LoanEdit -> invoke("Ubah pinjaman","Edit loan")
+    Panel.LoanPay -> invoke("Catat pembayaran","Record payment")
+    Panel.LoanPaymentDetail -> invoke("Detail pembayaran","Payment detail")
+    Panel.LoanPaymentDelete -> invoke("Hapus pembayaran?","Delete payment?")
+    Panel.LoanCorrect -> invoke("Koreksi saldo pinjaman","Correct loan balance")
+    Panel.LoanDelete -> invoke("Hapus pinjaman?","Delete loan?")
+    Panel.LoanNote -> invoke("Tambah catatan","Add note")
+    Panel.LoanLink -> invoke("Tautkan pembayaran","Link payments")
+    Panel.LoanUnlink -> invoke("Lepas tautan pembayaran?","Unlink payment?")
     Panel.Budget -> invoke("Anggaran", "Budget")
     Panel.BudgetLineDetail -> invoke("Detail alokasi","Allocation detail")
     Panel.BudgetLineCreate -> invoke("Tambah alokasi","Add allocation")
@@ -129,7 +141,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete)
+    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink)
     val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.MetadataEditor && session.metadata != null -> {
@@ -262,7 +274,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -297,6 +309,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     !session.saving && !closing, session.saveFailed, exit, proceed = model::deleteReceipt)
                             }
                             Panel.Filters -> FilterPanel(session, ledger, model)
+                            Panel.Loans,Panel.LoanDetail,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanPaymentDetail,
+                            Panel.LoanPaymentDelete,Panel.LoanCorrect,Panel.LoanDelete,Panel.LoanNote,Panel.LoanLink,Panel.LoanUnlink -> LoanPanel(session,ledger,model)
                             Panel.Budget,Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete,Panel.BudgetRename -> BudgetPanel(session,ledger,model)
                             Panel.Planned, Panel.Goals, Panel.Trackers,
                             Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
@@ -442,10 +456,17 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
         }
     } }
-    if(!entry.balanceAdjustment) RevealItem(3) {
+    if(!entry.balanceAdjustment&&!ledger.isLinkedLoanPayment(entry)&&ledger.paymentLoan(entry)?.archived!=true) RevealItem(3) {
         Action(s("Duplikat transaksi", "Duplicate transaction"), Modifier.fillMaxWidth().testTag("receipt-duplicate"), onClick = model::duplicateReceipt)
     }
-    RevealItem(4) {
+    if(ledger.isLinkedLoanPayment(entry)) RevealItem(3) {
+        Action(s("Kelola pembayaran","Manage payment"),Modifier.fillMaxWidth().testTag("receipt-loan")) {
+            val profile=ledger.paymentLoan(entry)
+            val payment=profile?.let{p->ledger.loanPayments(p.id).firstOrNull{it.transfer==entry.transfer}}
+            if(profile!=null&&payment!=null)model.update{copy(panel=Panel.LoanPaymentDetail,selectedLoanId=profile.id,selectedLoanPaymentId=payment.id,loanIssue=null,receipt=null,receiptOrigin=null)}
+        }
+    }
+    if(!(entry.balanceAdjustment&&ledger.loan(entry.account.id)!=null)&&ledger.paymentLoan(entry)?.archived!=true&&!ledger.isLinkedLoanPayment(entry)) RevealItem(4) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Action(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete")) {
                 model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }

@@ -50,7 +50,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             checkBill(change.due==null||(change.due>=change.start&&(change.end==null||change.due<=change.end)),BillIssue.Schedule)
             checkBill(change.type!=BillType.Installment||change.due!=null,BillIssue.Schedule)
             checkBill(change.maxOccurrences==null||change.type==BillType.Installment&&change.maxOccurrences in 1..9999,BillIssue.Schedule)
-            checkBill(change.accountId==null||accounts.any{it.id==change.accountId})
+            checkBill(change.accountId==null||manualAccounts().any{it.id==change.accountId})
             checkBill(change.categoryId==null||categories.any{it.id==change.categoryId&&!it.protected})
             updated=Bill(change.id,change.name.trim(),change.due,change.expected,change.type,change.frequency,
                 change.direction,old?.active?:true,change.start,change.end,
@@ -69,7 +69,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             checkBill(b.active&&!b.completed&&b.due==due&&b.periods.none{it.due==due},BillIssue.Schedule)
             var linked:String?=null
             if(change is BillChange.Pay&&change.createTransaction){
-                val account=accounts.firstOrNull{it.id==b.accountId}?:throw BillFailure(BillIssue.Record)
+                val account=manualAccounts().firstOrNull{it.id==b.accountId}?:throw BillFailure(BillIssue.Record)
                 val category=categories.firstOrNull{it.id==b.categoryId&&!it.protected}?:defaultCategory
                 val amount=b.expectedAmount?:throw BillFailure(BillIssue.Record)
                 val draft=begin(account).copy(key=change.key,kind=b.direction,digits=amount.toString(),note=b.name,

@@ -13,6 +13,7 @@ internal fun Ledger.changeTrash(change:TrashChange):Ledger {
     require(ids.size==rows.size && (entries+planned).none{it.id in ids})
     // A transfer is in a single DeletedBatch; callers cannot select a leg.
     return if(change.action in setOf(TrashAction.Restore,TrashAction.RestoreAll)) {
+        require(loanRestoreAllowed(rows))
         copy(entries=(entries+selected.filterNot{it.planned}.flatMap{it.entries}).sortedByDescending{it.date},
             planned=(planned+selected.filter{it.planned}.flatMap{it.entries}).sortedBy{it.date},
             deleted=deleted-selected.toSet()).reconcileTrackers()

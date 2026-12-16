@@ -93,7 +93,7 @@ internal data class Ledger(
         MonthView(month, opening, points, rows)
     }.toList()
     val defaultCategory get() = categories.single { it.id == defaultCategoryId }
-    fun begin(account: Account = accounts.first()) = Draft(java.util.UUID.randomUUID().toString(), from = account, category = defaultCategory,
+    fun begin(account: Account = manualAccounts().first()) = Draft(java.util.UUID.randomUUID().toString(), from = account, category = defaultCategory,
         payment = catalog.accounts[account.id]?.defaultPayment ?: "bankTransfer", date = asOf, time = asOfTime)
 
     fun createMore(previous: Draft) = begin().copy(kind = previous.kind, from = previous.from,
@@ -103,7 +103,7 @@ internal data class Ledger(
     fun accepts(draft: Draft): Boolean {
         val day = draft.date ?: asOf
         val earliest = months.lastOrNull()?.month?.atDay(1) ?: asOf
-        return draft.valid && !(draft.isPlanned && draft.kind == Kind.Transfer) &&
+        return draft.valid && !(draft.isPlanned && draft.kind == Kind.Transfer) && loanDraftAllowed(draft) &&
             (draft.kind == Kind.Transfer || !draft.category.protected) && day >= earliest && day <= asOf.plusYears(1) &&
             (if (draft.isPlanned) day > asOf else day < asOf || (day == asOf && (draft.time ?: asOfTime) <= asOfTime)) &&
             draft.from in accounts && (draft.from.openingDate == null || day >= draft.from.openingDate) && draft.category in categories &&
@@ -137,18 +137,20 @@ internal data class Ledger(
 
     fun trash(id: String): Ledger {
         val row = (entries + planned).single { it.id == id }
+        require(!(row.balanceAdjustment&&loan(row.account.id)!=null))
+        require(paymentLoan(row)?.archived!=true&&!isLinkedLoanPayment(row))
         val batch = (entries + planned).filter { it.id == id || (row.transfer != null && it.transfer == row.transfer) }
         return erase(id).copy(deleted = deleted + DeletedBatch(batch, row.isPlanned))
     }
     fun restore(batch: DeletedBatch): Ledger {
-        require(batch in deleted && batch.entries.none { row -> (entries + planned).any { it.id == row.id } })
+        require(batch in deleted && batch.entries.none { row -> (entries + planned).any { it.id == row.id } } && loanRestoreAllowed(batch.entries))
         return (if (batch.planned) copy(planned = (planned + batch.entries).sortedBy { it.date }, deleted = deleted - batch)
         else copy(entries = (entries + batch.entries).sortedByDescending { it.date }, deleted = deleted - batch)).reconcileTrackers()
     }
 
     // Both transfer legs are published together, or neither. A replay of the same draft is a no-op.
     fun simulate(draft: Draft): Ledger {
-        if (draft.key in appliedDrafts || entries.any { it.id == draft.key } || planned.any { it.id == draft.key }) return this
+        if (draft.key in appliedDrafts || (entries+planned+deleted.flatMap{it.entries}).any { it.id == draft.key || it.id == draft.key+":in" }) return this
         require(accepts(draft))
         val prior = draft.editingId?.let { id -> (entries + planned).single { it.id == id } }
         val base = prior?.let { erase(it.id) } ?: this

@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -63,10 +63,16 @@ internal data class Session(
     val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
     val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false, val selectedBillId:String?=null, val billIssue:BillIssue?=null,
-    val selectedBudgetLineId:String?=null,val budgetIssue:BudgetIssue?=null
+    val selectedBudgetLineId:String?=null,val budgetIssue:BudgetIssue?=null,
+    val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel in setOf(Panel.LoanDetail,Panel.LoanCreate) -> copy(panel=Panel.Loans,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)
+        panel==Panel.LoanPay && selectedLoanPaymentId!=null -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
+        panel in setOf(Panel.LoanPaymentDelete,Panel.LoanUnlink) -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
+        panel in setOf(Panel.LoanEdit,Panel.LoanPay,Panel.LoanPaymentDetail,Panel.LoanCorrect,Panel.LoanDelete,Panel.LoanNote,Panel.LoanLink) ->
+            copy(panel=Panel.LoanDetail,selectedLoanPaymentId=null,loanIssue=null)
         panel in setOf(Panel.BudgetLineDetail,Panel.BudgetLineCreate,Panel.BudgetRename) -> copy(panel=Panel.Budget,selectedBudgetLineId=null,budgetIssue=null)
         panel in setOf(Panel.BudgetLineEdit,Panel.BudgetAssign,Panel.BudgetLineDelete) -> copy(panel=Panel.BudgetLineDetail,budgetIssue=null)
         panel in setOf(Panel.BillDetail,Panel.BillCreate) -> copy(panel=Panel.Bills,selectedBillId=null,billIssue=null)
@@ -220,6 +226,39 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
+    fun applyLoan(change:LoanChange){
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        if(current.saving||current.draft!=null)return
+        val expected=when(change){
+            is LoanChange.Save->if(change.create)Panel.LoanCreate else Panel.LoanEdit
+            is LoanChange.Pay->Panel.LoanPay
+            is LoanChange.DeletePayment->Panel.LoanPaymentDelete
+            is LoanChange.Correct->Panel.LoanCorrect
+            is LoanChange.Archive->Panel.LoanDetail
+            is LoanChange.Delete->Panel.LoanDelete
+            is LoanChange.Note->Panel.LoanNote
+            is LoanChange.Link->Panel.LoanLink
+            is LoanChange.Unlink->Panel.LoanUnlink
+        }
+        if(current.panel!=expected||(expected!=Panel.LoanCreate&&current.selectedLoanId!=change.id))return
+        if(change is LoanChange.Pay&&change.editingId!=current.selectedLoanPaymentId)return
+        if(change is LoanChange.DeletePayment&&change.paymentId!=current.selectedLoanPaymentId)return
+        if(change is LoanChange.Unlink&&change.paymentId!=current.selectedLoanPaymentId)return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,loanIssue=null)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default){runCatching{ledger.changeLoan(change)}}
+            if(generation!=ticket||mutable.value.panel!=expected)return@launch
+            mutable.value=result.fold(onSuccess={next->
+                val deleted=change is LoanChange.Delete
+                current.copy(ledger=next,panel=if(deleted)Panel.Loans else Panel.LoanDetail,
+                    selectedLoanId=change.id.takeUnless{deleted},selectedLoanPaymentId=null,saving=false,loanIssue=null,
+                    undoLedger=null,correctionUndoAccountId=null,saved=false)
+            },onFailure={current.copy(saving=false,loanIssue=(it as? LoanFailure)?.issue?:LoanIssue.Invalid)})
+        }
+    }
+
     fun applyBudget(change:BudgetChange){
         val current=mutable.value
         val ledger=current.ledger?:return
@@ -416,12 +455,12 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false)
     }
     fun editReceipt() = update {
-        if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment) return@update this
+        if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
         val new = ledger.edit(receipt)
         copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false)
     }
     fun duplicateReceipt() = update {
-        if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment) return@update this
+        if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
         val new = ledger.edit(receipt).copy(editingId = null)
         copy(panel = Panel.Editor, draft = new, original = new, receipt = null, receiptOrigin = null,
             saved = false, saveFailed = false, createMore = false)

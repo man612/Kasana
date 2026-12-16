@@ -16,6 +16,7 @@ private fun Style.categoryIssue(issue:CategoryIssue)=when(issue) {
     CategoryIssue.Protected -> invoke("Kategori sistem tidak dapat diubah atau dihapus.","System categories cannot be edited or deleted.")
     CategoryIssue.Hierarchy -> invoke("Kategori tidak dapat disusun melingkar atau melebihi tiga tingkat. Hapus subkategori terlebih dahulu.","Avoid cycles and more than three levels. Remove children first.")
     CategoryIssue.Replacement -> invoke("Pilih kategori pengganti untuk menjaga data terkait.","Choose a replacement to preserve linked data.")
+    CategoryIssue.LoanLink -> invoke("Lepas pembayaran pinjaman terkait sebelum menghapus kategori ini.","Unlink the related loan payment before deleting this category.")
     CategoryIssue.Planning -> invoke("Anggaran terkait tidak dapat dipindahkan dengan aman.","Linked budget cannot be moved safely.")
 }
 

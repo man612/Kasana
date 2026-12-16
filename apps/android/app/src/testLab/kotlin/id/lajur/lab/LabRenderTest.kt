@@ -45,6 +45,44 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun loanCreationAndPaymentUseNativeLedger(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Loans)}}
+        capture("loans-empty-id-390",dialog=true)
+        ui.onNodeWithTag("loan-create").performClick()
+        ui.onNodeWithTag("loan-name").performTextInput("Pinjaman uji")
+        ui.onNodeWithTag("loan-original").performScrollTo().performTextReplacement("12000000")
+        ui.onNodeWithTag("loan-same").performScrollTo().performClick()
+        ui.onNodeWithTag("loan-rate").performScrollTo().performTextReplacement("12")
+        ui.onNodeWithTag("loan-planned").performScrollTo().performTextReplacement("1000000")
+        capture("loan-create-id-390",dialog=true)
+        ui.onNodeWithTag("loan-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
+        val created=ui.activity.model.state.value.ledger!!
+        val id=ui.activity.model.state.value.selectedLoanId!!
+        assertEquals(12000000L,created.outstanding(id))
+        assertEquals(initial.entries,created.entries)
+        capture("loan-detail-id-390",dialog=true)
+        ui.onNodeWithTag("loan-pay").performClick()
+        ui.onNodeWithTag("loan-amount").performTextReplacement("1000000")
+        capture("loan-pay-id-390",dialog=true)
+        ui.onNodeWithTag("loan-pay-save").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
+        val paid=ui.activity.model.state.value.ledger!!
+        assertEquals(11000000L,paid.outstanding(id))
+        assertEquals(initial.entries.size+2,paid.entries.size)
+        assertEquals(created.months.first().closing,paid.months.first().closing)
+        val row=paid.loanPayments(id).single()
+        ui.onNodeWithTag("loan-payment-"+row.id).performScrollTo().performClick()
+        capture("loan-payment-detail-id-390",dialog=true)
+        ui.onNodeWithTag("loan-payment-delete").performScrollTo().performClick()
+        capture("loan-payment-delete-id-390",dialog=true)
+        ui.onNodeWithTag("loan-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
+        assertEquals(created.balances,ui.activity.model.state.value.ledger!!.balances)
+    }
+
     @Test fun budgetDetailAssignmentAndCreationPreserveCash(){
         start()
         val initial=ui.activity.model.state.value.ledger!!

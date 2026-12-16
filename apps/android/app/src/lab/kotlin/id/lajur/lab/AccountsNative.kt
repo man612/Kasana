@@ -20,7 +20,7 @@ internal enum class ManualAccountKind(val key: String, val id: String, val en: S
     Insurance("insurance", "Asuransi", "Insurance"),
     Overdraft("overdraft", "Cerukan", "Overdraft")
 }
-internal fun Style.accountKind(key: String?) = ManualAccountKind.entries.firstOrNull { it.key == key }
+internal fun Style.accountKind(key: String?) = if(key=="loan")invoke("Pinjaman","Loan") else ManualAccountKind.entries.firstOrNull { it.key == key }
     ?.let { invoke(it.id, it.en) } ?: invoke("Akun", "Account")
 
 internal enum class AccountSort { Auto, Name, Balance }
@@ -39,7 +39,7 @@ internal fun Ledger.sortedAccounts(order: AccountSort): List<Account> {
         }
         return x.size.compareTo(y.size)
     }
-    return accounts.sortedWith { a,b ->
+    return manualAccounts().sortedWith { a,b ->
         val primary = if(order==AccountSort.Balance) balances.getValue(b).compareTo(balances.getValue(a)) else 0
         if(primary!=0) primary else byName(a.name,b.name).takeIf { it!=0 } ?: a.id.compareTo(b.id)
     }
@@ -76,7 +76,7 @@ internal fun Ledger.changeAccount(change: AccountChange): Ledger {
         }
         is AccountChange.Edit -> {
             validMeta(change.name,change.color,change.initials,change.payment)
-            val old=accounts.single { it.id==change.id }
+            val old=manualAccounts().single { it.id==change.id }
             val info=catalog.accounts.getValue(old.id)
             val revised=old.copy(name=change.name.trim(), color=change.color,
                 initials=change.initials.trim().ifEmpty { change.name.trim().take(2).uppercase() })

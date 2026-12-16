@@ -2,7 +2,7 @@ package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
 
-internal enum class CategoryIssue { Invalid, Missing, Protected, Hierarchy, Replacement, Planning }
+internal enum class CategoryIssue { Invalid, Missing, Protected, Hierarchy, Replacement, Planning, LoanLink }
 internal class CategoryFailure(val issue: CategoryIssue): IllegalArgumentException(issue.name)
 internal sealed interface CategoryChange {
     val id: String
@@ -92,6 +92,7 @@ internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
         is CategoryChange.Save -> {
             ensureCategory((old==null)==change.create,CategoryIssue.Invalid)
             ensureCategory(old?.protected!=true,CategoryIssue.Protected)
+            ensureCategory(catalog.loans.none{change.id in it.linkedCategories.values},CategoryIssue.LoanLink)
             ensureCategory(change.id.isNotBlank() && change.name.trim().length in 1..200 &&
                 Regex("^#[0-9a-fA-F]{6}$").matches(change.color) && change.icon.length in 1..50 &&
                 !change.icon.startsWith("arrow-swap") && change.tagIds.size<=20 &&
@@ -104,6 +105,7 @@ internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
         is CategoryChange.Delete -> {
             ensureCategory(old!=null,CategoryIssue.Missing)
             ensureCategory(old?.protected!=true,CategoryIssue.Protected)
+            ensureCategory(catalog.loans.none{change.id in it.linkedCategories.values},CategoryIssue.LoanLink)
             ensureCategory(categories.none{it.parentId==change.id},CategoryIssue.Hierarchy)
             replacement=change.replacementId
             ensureCategory(replacement==null || categories.any{it.id==replacement && it.id!=change.id && !it.protected},CategoryIssue.Replacement)
