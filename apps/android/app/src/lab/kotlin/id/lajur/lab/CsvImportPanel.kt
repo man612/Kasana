@@ -117,6 +117,15 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                                 SmallToggle(map.recalculate,!session.saving,"csv-recalculate"){update(map.copy(recalculate=!map.recalculate))}
                             }
                         }}
+                        RevealItem(4){Card{
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Column(Modifier.weight(1f)){
+                                    Label(s("Izinkan kategori otomatis","Allow automatic category"),15,true)
+                                    Label(s("Aturan otomasi boleh mengganti kategori yang dipetakan. Nonaktif melindungi pilihan kategori.","Rules may replace the mapped category. Off protects your category choice."),12,color=s.muted)
+                                }
+                                SmallToggle(map.allowAutoCategory,!session.saving,"csv-auto-category"){update(map.copy(allowAutoCategory=!map.allowAutoCategory))}
+                            }
+                        }}
                         Error()
                     },footer={
                         Action(if(session.saving)s("Memeriksa…","Checking…")else s("Periksa transaksi","Review transactions"),

@@ -26,7 +26,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Journal(FeatureFamily.Records, "Jurnal", "Journal"),
     Groups(FeatureFamily.Records, "Grup transaksi", "Transaction groups", Panel.Groups),
     Optimizations(FeatureFamily.Records, "Optimasi", "Optimizations"),
-    Automations(FeatureFamily.Records, "Otomasi", "Automations"),
+    Automations(FeatureFamily.Records, "Otomasi", "Automations", Panel.Automations),
     Trash(FeatureFamily.Records, "Sampah", "Trash", Panel.Trash),
     Budget(FeatureFamily.Plans, "Anggaran", "Budget", Panel.Budget),
     Goals(FeatureFamily.Plans, "Tujuan", "Goals", Panel.Goals),
@@ -66,6 +66,7 @@ internal fun Style.reportDescription(kind: ReportKind) = invoke(kind.idDetail, k
 internal fun Style.featureName(route: FeatureRoute) = invoke(route.id, route.en)
 internal fun Session.openFeature(route: FeatureRoute): Session = when (route) {
     FeatureRoute.AccountList -> copy(tab = Tab.Accounts, panel = null,groupReturnId=null)
+    FeatureRoute.Automations -> copy(panel=Panel.Automations,feature=route,ledger=ledger?.pauseInvalidRules(),autoResult=null)
     FeatureRoute.Journal -> copy(tab = Tab.Journal, panel = null, filters = JournalFilter(), filter = "")
     else -> copy(panel = route.target ?: Panel.Feature, feature = route,groupReturnId=null)
 }

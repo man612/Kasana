@@ -441,8 +441,8 @@
       "name": "automations",
       "component": "@/pages/automations/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
     },
     {
       "line": 309,
@@ -451,8 +451,8 @@
       "name": "automationCreate",
       "component": "@/pages/automations/editor.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
     },
     {
       "line": 315,
@@ -461,8 +461,8 @@
       "name": "automationDetails",
       "component": "@/pages/automations/editor.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Synthetic CSV-only automation: ordered rules, active/pause, all/any conditions, eight local fields, category/tag/payee/note actions, preview and explicitly selected history apply with undo; immutable source duplicate identity, manual/transfer/planned/split/correction exclusions. Bank connections, external providers/API, FX amount modes, durable backend, full web validation/action parity, physical acceptance open."
     },
     {
       "line": 322,

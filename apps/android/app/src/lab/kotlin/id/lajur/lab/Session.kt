@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -68,10 +68,15 @@ internal data class Session(
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
     val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null,
     val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
-    val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false
+    val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
+    val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
+    val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false
 ) {
     fun back(): Session = when {
         saving -> this
+        panel==Panel.AutomationDiscard -> copy(panel=Panel.AutomationEditor)
+        panel==Panel.AutomationEditor && autoDraft!=autoOriginal -> copy(panel=Panel.AutomationDiscard)
+        panel in setOf(Panel.AutomationEditor,Panel.AutomationDelete,Panel.AutomationHistory) -> closeAutomationDetail()
         panel in setOf(Panel.AccountDetail,Panel.LoanDetail,Panel.VehicleDetail)&&groupReturnId!=null -> copy(panel=Panel.AccountGroupDetail,
             selectedAccountGroupId=groupReturnId,groupReturnId=null,selectedAccountId=null,selectedLoanId=null,selectedLoanPaymentId=null,selectedVehicleId=null)
         panel==Panel.AccountGroupCreate -> copy(panel=if(accountGroupParentId==null)Panel.AccountGroups else Panel.AccountGroupDetail,
@@ -132,6 +137,9 @@ internal data class Session(
         tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
         else -> this
     }
+    fun closeAutomationDetail()=copy(panel=Panel.Automations,autoDraft=null,autoOriginal=null,autoId=null,
+        autoPreview=null,autoSelected=emptySet(),autoError=false)
+    fun editAutomation(r:AutoRule)=copy(panel=Panel.AutomationEditor,autoDraft=r,autoOriginal=r,autoId=r.id,autoPreview=null,autoResult=null,autoError=false)
     fun openGroupedAccount(account:Account,groupId:String,loan:Boolean)=
         if(ledger?.vehicle(account.id)!=null)copy(panel=Panel.VehicleDetail,selectedVehicleId=account.id,groupReturnId=groupId,vehicleIssue=null)
         else if(loan)copy(panel=Panel.LoanDetail,selectedLoanId=account.id,selectedLoanPaymentId=null,groupReturnId=groupId,loanIssue=null)
@@ -162,6 +170,41 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     fun update(block: Session.() -> Session) {
         val current = mutable.value
         if (!current.saving) mutable.value = current.block()
+    }
+    fun previewAutomation(history:Boolean){
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        val rule=if(history)ledger.rule(current.autoId) else current.autoDraft
+        if(current.saving||rule==null||current.panel!=(if(history)Panel.AutomationHistory else Panel.AutomationEditor))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,autoError=false,autoPreview=null,autoSelected=emptySet())
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.previewRule(rule,history)}}
+            if(ticket!=generation||mutable.value.panel!=current.panel)return@launch
+            mutable.value=result.fold(onSuccess={preview->current.copy(saving=false,autoPreview=preview,
+                autoSelected=if(history)preview.matches.map{it.id}.toSet() else emptySet(),autoError=false)},
+                onFailure={current.copy(saving=false,autoError=true)})
+        }
+    }
+    fun undoAutomationHistory()=update{
+        val previous=undoLedger?:return@update this
+        if(panel!=Panel.Automations||autoResult==null)this else copy(ledger=previous,undoLedger=null,autoResult=null,saved=false)
+    }
+    fun applyAutomationHistory(){
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        val id=current.autoId?:return
+        if(current.saving||current.panel!=Panel.AutomationHistory||current.autoSelected.isEmpty()||
+            current.autoPreview?.matches?.map{it.id}?.toSet()?.containsAll(current.autoSelected)!=true)return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,autoError=false)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.applyHistory(id,current.autoSelected)}}
+            if(ticket!=generation||mutable.value.panel!=current.panel)return@launch
+            mutable.value=result.fold(onSuccess={current.closeAutomationDetail().copy(ledger=it.ledger,saving=false,
+                autoResult=it.applied to it.skipped,undoLedger=if(it.applied>0)ledger else current.undoLedger,saved=it.applied>0)},
+                onFailure={current.copy(saving=false,autoError=true)})
+        }
     }
     fun openMetadata(kind: MetadataKind, target: Panel = Panel.MetadataEditor, id: String? = null, seed: String = "") = update {
         val origin = panel ?: return@update this

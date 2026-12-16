@@ -33,7 +33,8 @@ internal data class Entry(
     val payeeId: String? = null, val tagIds: Set<String> = emptySet(),
     val reference: String? = null, val url: String? = null, val isPlanned: Boolean = false,
     val splits: List<SplitAllocation> = emptyList(), val time: LocalTime = LocalTime.NOON,
-    val balanceAdjustment: Boolean = false
+    val balanceAdjustment: Boolean = false,
+    val importedForAutomation:Boolean=false,val automationCategoryProtected:Boolean=true,val csvOrigin:CsvOrigin?=null
 ) {
     val isCashFlow get() = transfer == null && !balanceAdjustment
 }
@@ -164,7 +165,7 @@ internal data class Ledger(
             draft.payeeId.takeUnless { pair }, draft.tagIds, draft.reference?.trim()?.takeIf { it.isNotEmpty() },
             draft.url, draft.isPlanned, draft.splits.map {
                 SplitAllocation(requireNotNull(it.category), requireNotNull(it.amount), it.note.trim())
-            }, draft.time ?: asOfTime)
+            }, draft.time ?: asOfTime, importedForAutomation=false,automationCategoryProtected=true,csvOrigin=prior?.csvOrigin)
         val next = if (pair) {
             val target = requireNotNull(draft.to)
             require(target in accounts)

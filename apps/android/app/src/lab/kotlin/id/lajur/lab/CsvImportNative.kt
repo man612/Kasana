@@ -14,7 +14,7 @@ private const val CSV_MAX_ROWS=2000
 internal data class CsvTable(val headers:List<String>,val rows:List<List<String>>,val delimiter:Char)
 internal enum class CsvDateOrder{DayFirst,MonthFirst}
 internal data class CsvMap(val date:String,val amount:String,val note:String?,val accountId:String,val categoryId:String,
-    val dateOrder:CsvDateOrder?=null,val recalculate:Boolean=false){
+    val dateOrder:CsvDateOrder?=null,val recalculate:Boolean=false,val allowAutoCategory:Boolean=false){
     fun valid(t:CsvTable,l:Ledger)=date in t.headers&&amount in t.headers&&date!=amount&&(note==null||note in t.headers)&&
         l.manualAccounts().any{it.id==accountId}&&l.categories.any{it.id==categoryId&&!it.protected}&&
         (dateOrder!=null||!requiresDateOrder(t))
@@ -110,11 +110,13 @@ private fun parseCsvDate(value:String,order:CsvDateOrder):LocalDate?{
     val year=parts[2].toIntOrNull()?:return null
     return runCatching{if(order==CsvDateOrder.DayFirst)LocalDate.of(year,b,a)else LocalDate.of(year,a,b)}.getOrNull()
 }
+internal data class CsvOrigin(val accountId:String,val day:LocalDate,val amount:Long,val originalNote:String)
 private data class CsvKey(val day:LocalDate,val amount:Long,val note:String)
 internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
     require(map.valid(table,this))
     val account=manualAccounts().single{it.id==map.accountId}
     val existing=entries.filter{it.account.id==account.id&&it.isCashFlow}.map{CsvKey(it.date,it.signed,it.note.trim().lowercase())}.toMutableSet()
+    entries.asSequence().mapNotNull{it.csvOrigin}.filter{it.accountId==account.id}.forEach{existing.add(CsvKey(it.day,it.amount,it.originalNote.trim().lowercase()))}
     val dateIndex=table.headers.indexOf(map.date);val amountIndex=table.headers.indexOf(map.amount)
     val noteIndex=map.note?.let{table.headers.indexOf(it)}
     val earliest=months.last().month.atDay(1)
@@ -157,13 +159,13 @@ internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchI
         val day=requireNotNull(r.date)
         val id="csv-"+batchId+"-"+r.index
         require(id !in existingIds)
-        Entry(id,day,revised,category,r.note,requireNotNull(r.amount),payment,null,time=if(day==asOf)minOf(LocalTime.NOON,asOfTime)else LocalTime.NOON)
+        Entry(id,day,revised,category,r.note,requireNotNull(r.amount),payment,null,time=if(day==asOf)minOf(LocalTime.NOON,asOfTime)else LocalTime.NOON,importedForAutomation=true,automationCategoryProtected=!map.allowAutoCategory,csvOrigin=CsvOrigin(a.id,day,requireNotNull(r.amount),r.note))
     }
     val next=copy(accounts=accounts.map{if(it.id==a.id)revised else it},
         entries=(entries.map(::remap)+added).sortedByDescending{it.date},planned=planned.map(::remap),
         deleted=deleted.map{it.copy(entries=it.entries.map(::remap))}).reconcileTrackers()
     val batch=CsvBatch(batchId,a.id,added.size,preview.valid.size-added.size,preview.invalid,old,next.balances.getValue(revised),added.map{it.id}.toSet(),asOf,-backfillDelta)
-    return next.copy(catalog=next.catalog.copy(csvBatches=next.catalog.csvBatches+batch)) to batch
+    return next.copy(catalog=next.catalog.copy(csvBatches=next.catalog.csvBatches+batch)).applyLiveRules(batch.rowIds) to batch
 }
 
 

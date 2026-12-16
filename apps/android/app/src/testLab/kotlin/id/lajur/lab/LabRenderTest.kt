@@ -45,6 +45,37 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun automationRuleEditorAndHistoryAreInteractive(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val t=parseCsv("date,amount,note\n2026-12-01,-8765,Kopi uji layar")
+        val map=defaultCsvMap(t,original,GeneralPrefs(original.manualAccounts().first().id))
+        val imported=original.importCsv(t,map,setOf(1),"ui-auto").first
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Automations,ledger=imported)}}
+        capture("automation-list-empty-id-390",dialog=true)
+        ui.onNodeWithTag("auto-create").performClick()
+        ui.onNodeWithTag("auto-name").performTextInput("Kopi otomatis")
+        ui.onNodeWithTag("auto-c-0-text").performScrollTo().performTextInput("Kopi uji layar")
+        ui.onNodeWithTag("auto-preview").performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.autoPreview!=null}
+        capture("automation-editor-id-390",dialog=true)
+        ui.onNodeWithTag("auto-a-0-kind").performScrollTo().performClick()
+        ui.onNodeWithTag("auto-a-0-kind-3").performScrollTo().performClick()
+        ui.onNodeWithTag("auto-a-0-note").performScrollTo().performTextInput("Catatan uji otomatis")
+        ui.onNodeWithTag("auto-save").assertIsDisplayed().performClick()
+        val id=ui.activity.model.state.value.ledger!!.catalog.automations.single().id
+        capture("automation-list-id-390",dialog=true)
+        ui.onNodeWithTag("auto-history-"+id).performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.autoPreview!=null}
+        capture("automation-history-id-390",dialog=true)
+        ui.onNodeWithTag("auto-history-apply").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.autoResult!=null}
+        assertEquals(1,ui.activity.model.state.value.autoResult!!.first)
+        assertEquals(imported.balances,ui.activity.model.state.value.ledger!!.balances)
+        ui.onNodeWithTag("auto-undo").performScrollTo().performClick()
+        assertEquals(imported.entries,ui.activity.model.state.value.ledger!!.entries)
+    }
+
     @Test fun accountGroupsAreNavigableAndDoNotMoveBalances(){
         start()
         val original=ui.activity.model.state.value.ledger!!

@@ -406,3 +406,15 @@ linked-transfer confirmations without proof. Session undo is supported.
 Remote import history, pagination, linked-transfer deletion and provider
 authorization remain open.
 43 partial, 44 missing, 9 structural-open; no production-verified routes.
+
+### Native transaction automation slice
+
+Local transaction rules for CSV imports: eight condition fields, all/any,
+four metadata actions, rule ordering and enable/disable, individual editor
+with dirty guard and bounded match preview, history selection/recheck and undo.
+Category changes require explicit import opt-in; manual edits stop automation
+eligibility and original CSV identity survives note changes to avoid duplicate
+imports. Financial fields and account balance policy are untouched. Rules with
+missing references are paused before execution. No bank/provider data, remote
+worker, FX amount modes, persisted production rule state, complete overlay
+coverage or physical performance accepted. 46 partial, 41 missing, 9 structural-open.

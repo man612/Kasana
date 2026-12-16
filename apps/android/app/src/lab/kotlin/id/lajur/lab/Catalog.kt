@@ -44,7 +44,8 @@ internal data class Catalog(
     val loans:List<LoanProfile> = emptyList(),
     val accountGroups:List<AccountGroup> = emptyList(),
     val vehicles:List<VehicleProfile> = emptyList(),
-    val csvBatches:List<CsvBatch> = emptyList()
+    val csvBatches:List<CsvBatch> = emptyList(),
+    val automations:List<AutoRule> = emptyList()
 ) {
     fun payee(id: String?) = payees.firstOrNull { it.id == id }
     fun tags(ids: Set<String>) = tags.filter { it.id in ids }
