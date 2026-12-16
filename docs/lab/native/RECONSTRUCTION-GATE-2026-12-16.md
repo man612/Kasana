@@ -226,3 +226,18 @@ The reveal wrapper is vertical to avoid overlapping text in multi-item
 clusters. Unit tests measure tint math and response endpoints/overshoot.
 Macrobenchmark FrameTimingMetric and physical capture remain required;
 120Hz implies an 8.33ms frame interval, not a guarantee from host renders.
+
+### Recurring schedule slice
+
+Oracle web subscription list/detail, quick-add, schedule and mark-paid dialogs
+and shared subscription types; fixture schema 4 adds the source schedule IDs,
+dates, recurrence, account/category and original history counts without
+changing the core ledger. The session supports list/search/type/status,
+expense/income estimates, schedule edit/create/delete, pause, skipping a
+current period, mark-only and creating a new cash transaction atomically.
+Monthly anchors preserve month-end clamping. Old history is represented as
+counts only, not fictitious linked rows. Existing-transaction linking,
+payee/tag editing on schedules, automatic matching, reminders, history
+reversal, full service occurrence semantics and backend/physical acceptance
+remain open. New payment posts on the synthetic session date, not the due
+date; it cannot reuse a ledger ID or settle a period twice.

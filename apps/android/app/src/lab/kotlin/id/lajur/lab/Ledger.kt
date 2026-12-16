@@ -17,7 +17,16 @@ internal data class Category(val id: String, val name: String, val color: String
     val defaultTagIds: Set<String> = emptySet(), val applyDefaultTagsOnAiCategorization: Boolean = false) {
     val protected get() = type == "internal" || icon.startsWith("arrow-swap")
 }
-internal data class Bill(val name: String, val due: LocalDate, val amount: Long)
+internal data class Bill(
+    val id:String,val name:String,val due:LocalDate?,val expectedAmount:Long?,
+    val type:BillType,val frequency:BillFrequency,val direction:Kind,val active:Boolean,
+    val start:LocalDate,val end:LocalDate?,val anchorDay:Int?,val accountId:String?,val categoryId:String?,
+    val payeeId:String?=null,val tagIds:Set<String> = emptySet(),val notes:String="",val color:String="#467fe0",
+    val maxOccurrences:Int?=null,val historicalPaid:Int=0,val historicalLinks:Int=0,val periods:List<BillPeriod> = emptyList(),
+    val completed:Boolean=false
+) {
+    val amount get()=expectedAmount ?: 0L
+}
 internal data class Entry(
     val id: String, val date: LocalDate, val account: Account, val category: Category,
     val note: String, val signed: Long, val payment: String, val transfer: String?,
@@ -208,9 +217,18 @@ internal fun parseLedger(text: String): Ledger {
             it.getString("paymentType"), if (it.isNull("transferId")) null else it.getString("transferId"),
             details?.payeeId, details?.tagIds.orEmpty(), details?.reference, details?.url, key == "planned", time = time(it.getString("time")))
     }
-    val bills = json.getJSONArray("subscriptions").read {
-        Bill(it.getString("name"), LocalDate.parse(it.getString("dueDate")), it.getLong("expectedAmount"))
-    }.sortedBy { it.due }
+    val bills = details.getJSONArray("subscriptionMetadata").read { row->
+        fun opt(key:String)=if(row.isNull(key))null else row.getString(key)
+        val tags=row.getJSONArray("tagIds")
+        Bill(row.getString("id"),row.getString("name"),opt("dueDate")?.let(LocalDate::parse),
+            if(row.isNull("expectedAmount"))null else row.getLong("expectedAmount"),
+            BillType.entries.single{it.key==row.getString("type")},BillFrequency.entries.single{it.key==row.getString("frequency")},
+            if(row.getString("transactionType")=="expense")Kind.Expense else Kind.Income,row.getBoolean("isActive"),
+            LocalDate.parse(row.getString("startDate")),opt("endDate")?.let(LocalDate::parse),
+            if(row.isNull("anchorDay"))null else row.getInt("anchorDay"),opt("accountId"),opt("categoryId"),opt("payeeId"),
+            List(tags.length()){tags.getString(it)}.toSet(),opt("notes").orEmpty(),row.getString("logoColor"),
+            if(row.isNull("maxOccurrences"))null else row.getInt("maxOccurrences"),row.getInt("paidPeriodsCount"),row.getInt("linkedTransactionsCount"))
+    }.sortedWith(compareBy<Bill>{it.due==null}.thenBy{it.due})
     val ledger = Ledger(date(json.getString("asOf")), accounts.values.toList(), categories.values.toList(),
         rows("transactions"), rows("planned"), bills, catalog, asOfTime = time(json.getString("asOf")),
         defaultCategoryId=details.getString("defaultCategoryId"))

@@ -50,7 +50,7 @@ private fun <T> JSONArray.mapRows(transform: (JSONObject) -> T) = List(length())
 
 internal fun parseCatalog(root: JSONObject): Catalog {
     val details = root.optJSONObject("details") ?: return Catalog()
-    require(details.getInt("schema") == 3)
+    require(details.getInt("schema") == 4)
     val accounts = details.getJSONArray("accounts").mapRows {
         it.getString("id") to AccountInfo(it.getString("accountCategory"), it.getLong("creditLimit"))
     }.toMap()

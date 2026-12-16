@@ -1,0 +1,95 @@
+package id.lajur.lab
+
+import id.lajur.mobile.checkedSum
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.YearMonth
+
+internal enum class BillType(val key:String){ Subscription("subscription"),Bill("bill"),Installment("installment") }
+internal enum class BillFrequency(val key:String,val weeks:Long,val months:Long,val annualCount:Int){
+    Weekly("weekly",1,0,52),Biweekly("biweekly",2,0,26),Monthly("monthly",0,1,12),
+    Quarterly("quarterly",0,3,4),SemiAnnual("semi_annual",0,6,2),Annual("annual",0,12,1)
+    fun after(date:LocalDate,anchor:Int?):LocalDate {
+        if(weeks>0)return date.plusWeeks(weeks)
+        val month=YearMonth.from(date).plusMonths(months)
+        return month.atDay((anchor?:date.dayOfMonth).coerceAtMost(month.lengthOfMonth()))
+    }
+}
+internal enum class BillPeriodStatus{Paid,Skipped}
+internal data class BillPeriod(val due:LocalDate,val status:BillPeriodStatus,val transactionId:String?=null)
+internal enum class BillIssue{Invalid,Missing,Schedule,Record}
+internal class BillFailure(val issue:BillIssue):IllegalArgumentException(issue.name)
+internal sealed interface BillChange{
+    val id:String
+    data class Save(override val id:String,val name:String,val expected:Long?,val type:BillType,val frequency:BillFrequency,
+        val direction:Kind,val start:LocalDate,val end:LocalDate?,val due:LocalDate?,val accountId:String?,val categoryId:String?,
+        val notes:String,val color:String,val maxOccurrences:Int?,val create:Boolean):BillChange
+    data class Toggle(override val id:String):BillChange
+    data class Pay(override val id:String,val due:LocalDate,val createTransaction:Boolean,val key:String):BillChange
+    data class Skip(override val id:String,val due:LocalDate):BillChange
+    data class Delete(override val id:String):BillChange
+}
+private fun checkBill(condition:Boolean,issue:BillIssue=BillIssue.Invalid){if(!condition)throw BillFailure(issue)}
+internal fun Ledger.activeBills()=bills.filter{it.active&&!it.completed}
+internal fun List<Bill>.yearly(direction:Kind=Kind.Expense)=filter{it.direction==direction&&it.active&&!it.completed}
+    .fold(0L){sum,b->checkedSum(sum,Math.multiplyExact(b.amount,b.frequency.annualCount.toLong()))}
+internal fun List<Bill>.monthly(direction:Kind=Kind.Expense)=BigDecimal.valueOf(yearly(direction))
+    .divide(BigDecimal.valueOf(12),0,RoundingMode.HALF_UP).longValueExact()
+internal fun Ledger.changeBill(change:BillChange):Ledger{
+    val old=bills.firstOrNull{it.id==change.id}
+    var next=this
+    var updated:Bill?=null
+    when(change){
+        is BillChange.Save->{
+            checkBill((old==null)==change.create,BillIssue.Missing)
+            checkBill(change.id.isNotBlank()&&change.name.trim().length in 1..100&&change.direction!=Kind.Transfer&&
+                (change.expected==null||change.expected in 1..999_999_999_999L)&&change.notes.length<=1000&&
+                Regex("^#[0-9a-fA-F]{6}$").matches(change.color))
+            checkBill(change.end==null||change.end>=change.start,BillIssue.Schedule)
+            checkBill(change.due==null||(change.due>=change.start&&(change.end==null||change.due<=change.end)),BillIssue.Schedule)
+            checkBill(change.type!=BillType.Installment||change.due!=null,BillIssue.Schedule)
+            checkBill(change.maxOccurrences==null||change.type==BillType.Installment&&change.maxOccurrences in 1..9999,BillIssue.Schedule)
+            checkBill(change.accountId==null||accounts.any{it.id==change.accountId})
+            checkBill(change.categoryId==null||categories.any{it.id==change.categoryId&&!it.protected})
+            updated=Bill(change.id,change.name.trim(),change.due,change.expected,change.type,change.frequency,
+                change.direction,old?.active?:true,change.start,change.end,
+                if(old?.due==change.due)old?.anchorDay?:change.due?.dayOfMonth else change.due?.dayOfMonth,change.accountId,change.categoryId,
+                old?.payeeId,old?.tagIds.orEmpty(),change.notes.trim(),change.color,change.maxOccurrences,
+                old?.historicalPaid?:0,old?.historicalLinks?:0,old?.periods.orEmpty(),old?.completed?:false)
+        }
+        is BillChange.Toggle->{
+            val b=old?:throw BillFailure(BillIssue.Missing)
+            checkBill(!b.completed,BillIssue.Schedule)
+            updated=b.copy(active=!b.active)
+        }
+        is BillChange.Pay,is BillChange.Skip->{
+            val b=old?:throw BillFailure(BillIssue.Missing)
+            val due=when(change){is BillChange.Pay->change.due;is BillChange.Skip->change.due;else->error("unreachable")}
+            checkBill(b.active&&!b.completed&&b.due==due&&b.periods.none{it.due==due},BillIssue.Schedule)
+            var linked:String?=null
+            if(change is BillChange.Pay&&change.createTransaction){
+                val account=accounts.firstOrNull{it.id==b.accountId}?:throw BillFailure(BillIssue.Record)
+                val category=categories.firstOrNull{it.id==b.categoryId&&!it.protected}?:defaultCategory
+                val amount=b.expectedAmount?:throw BillFailure(BillIssue.Record)
+                val draft=begin(account).copy(key=change.key,kind=b.direction,digits=amount.toString(),note=b.name,
+                    category=category,payeeId=b.payeeId,tagIds=b.tagIds,date=asOf,time=asOfTime)
+                checkBill(change.key.isNotBlank()&&accepts(draft)&&change.key !in appliedDrafts&&
+                    (entries+planned).none{it.id==change.key}&&deleted.none{batch->batch.entries.any{it.id==change.key}},BillIssue.Record)
+                next=simulate(draft)
+                linked=change.key
+                checkBill(next.entries.any{it.id==linked},BillIssue.Record)
+            }
+            val period=BillPeriod(due,if(change is BillChange.Pay)BillPeriodStatus.Paid else BillPeriodStatus.Skipped,linked)
+            val advanced=b.frequency.after(due,b.anchorDay)
+            val consumed=b.historicalPaid+b.periods.size+1
+            val finishedInstallment=b.type==BillType.Installment&&b.maxOccurrences?.let{consumed>=it}==true
+            val done=finishedInstallment||(b.end?.let{advanced>it}==true)
+            updated=b.copy(due=advanced.takeUnless{done},active=b.active&&!done,completed=done&&b.type==BillType.Installment,periods=b.periods+period)
+        }
+        is BillChange.Delete->{checkBill(old!=null,BillIssue.Missing)}
+    }
+    val revised=if(change is BillChange.Delete)bills.filterNot{it.id==change.id}
+        else if(old==null)bills+requireNotNull(updated) else bills.map{if(it.id==change.id)requireNotNull(updated)else it}
+    return next.copy(bills=revised.sortedWith(compareBy<Bill>{it.due==null}.thenBy{it.due}))
+}

@@ -45,6 +45,40 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun recurringScheduleDetailAndMarkOnlyDoNotMoveMoney() {
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val bill=original.bills.first()
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Bills)}}
+        ui.onNodeWithTag("bill-row-"+bill.id).performScrollTo().performClick()
+        capture("bill-detail-id-390",dialog=true)
+        ui.onNodeWithTag("bill-pay").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-pay-mark").assertIsSelected()
+        capture("bill-pay-id-390",dialog=true)
+        ui.onNodeWithTag("bill-pay-confirm").performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.BillDetail}
+        val after=ui.activity.model.state.value.ledger!!
+        assertEquals(original.balances,after.balances)
+        assertEquals(original.entries,after.entries)
+        assertEquals(bill.frequency.after(requireNotNull(bill.due),bill.anchorDay),after.bills.single{it.id==bill.id}.due)
+        ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.Bills,selectedBillId=null)}}
+        ui.onNodeWithTag("bill-create").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-name").performTextInput("Jadwal uji")
+        ui.onNodeWithTag("bill-amount").performScrollTo().performTextInput("120000")
+        capture("bill-create-id-390",dialog=true)
+        ui.onNodeWithTag("bill-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.BillDetail}
+        val created=ui.activity.model.state.value.ledger!!
+        val id=ui.activity.model.state.value.selectedBillId!!
+        assertEquals(120000L,created.bills.single{it.id==id}.amount)
+        ui.onNodeWithTag("bill-delete").performScrollTo().performClick()
+        capture("bill-delete-id-390",dialog=true)
+        ui.onNodeWithTag("bill-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Bills}
+        assertEquals(original.balances,ui.activity.model.state.value.ledger!!.balances)
+        assertEquals(after.bills,ui.activity.model.state.value.ledger!!.bills)
+    }
+
     @Test fun trashDetailRestoreAndPermanentDeleteUseAtomicBatches() {
         start()
         val original=ui.activity.model.state.value.ledger!!

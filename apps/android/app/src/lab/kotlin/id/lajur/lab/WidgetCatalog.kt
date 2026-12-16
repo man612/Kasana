@@ -112,7 +112,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
         }
         WidgetId.Planned -> WidgetValue(planned.map { it.signed }.sumChecked(), t("Arus kas terencana · bukan saldo aktual", "Planned flow · not actual balance"),
             planned.map { WidgetLine(it.note, it.signed, it.category.color) })
-        WidgetId.Subscriptions -> WidgetValue(bills.map { it.amount }.sumChecked(), t("Jadwal berikutnya", "Upcoming schedule"), bills.map { WidgetLine(it.name, it.amount) })
+        WidgetId.Subscriptions -> WidgetValue(bills.monthly(), t("Jadwal berikutnya", "Upcoming schedule"), activeBills().filter{it.direction==Kind.Expense}.map { WidgetLine(it.name, it.amount) })
         WidgetId.Budget -> {
             val budget = catalog.budget
             if (budget == null) WidgetValue(null, t("Belum ada anggaran", "No budget"))

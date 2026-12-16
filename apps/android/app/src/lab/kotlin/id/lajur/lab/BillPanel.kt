@@ -1,0 +1,239 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.parseLabAmount
+import java.time.LocalDate
+import java.util.UUID
+
+private fun Style.billType(t:BillType)=when(t){
+    BillType.Subscription->invoke("Langganan","Subscription")
+    BillType.Bill->invoke("Tagihan","Bill")
+    BillType.Installment->invoke("Cicilan","Installment")
+}
+private fun Style.frequency(f:BillFrequency)=when(f){
+    BillFrequency.Weekly->invoke("Mingguan","Weekly")
+    BillFrequency.Biweekly->invoke("Dua mingguan","Biweekly")
+    BillFrequency.Monthly->invoke("Bulanan","Monthly")
+    BillFrequency.Quarterly->invoke("Triwulan","Quarterly")
+    BillFrequency.SemiAnnual->invoke("Enam bulanan","Semiannual")
+    BillFrequency.Annual->invoke("Tahunan","Annual")
+}
+private fun Style.fullDate(d:LocalDate?)=d?.let{day(it)+" "+it.year}?:invoke("Tidak ditentukan","Not set")
+private fun Style.billIssue(issue:BillIssue)=when(issue){
+    BillIssue.Invalid->invoke("Periksa kembali pengaturan jadwal.","Check schedule settings.")
+    BillIssue.Missing->invoke("Jadwal tidak ditemukan.","Schedule no longer exists.")
+    BillIssue.Schedule->invoke("Periksa tanggal, status, atau batas periode.","Check dates, status or period count.")
+    BillIssue.Record->invoke("Transaksi tidak dapat dicatat. Periksa akun, kategori dan nominal.","Could not record the entry. Check account, category and amount.")
+}
+
+@Composable internal fun BillPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val b=ledger.bills.firstOrNull{it.id==session.selectedBillId}
+    fun navigate(p:Panel)=model.update{copy(panel=p,billIssue=null)}
+    @Composable fun Error(){session.billIssue?.let{Label(s.billIssue(it),13,color=s.red)}}
+    when(session.panel){
+        Panel.Bills->{
+            var query by remember{mutableStateOf("")}
+            var activeOnly by remember{mutableStateOf(true)}
+            var type by remember{mutableStateOf<BillType?>(null)}
+            var typesOpen by remember{mutableStateOf(false)}
+            RevealItem(0){Card{
+                Label(s("Estimasi pengeluaran bulanan","Estimated monthly spending"),13,color=s.muted)
+                FittedRollingMoney(ledger.bills.monthly(),30)
+                Label(s("Tahunan ","Yearly ")+s.money(ledger.bills.yearly()),13,color=s.muted)
+                if(ledger.bills.monthly(Kind.Income)>0)Label(s("Pemasukan bulanan ","Monthly income ")+s.money(ledger.bills.monthly(Kind.Income)),13,color=s.green)
+                Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
+                    model.update{copy(panel=Panel.BillCreate,selectedBillId=null,billIssue=null)}
+                }
+            }}
+            RevealItem(1){Field(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
+            RevealItem(2){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Action(if(activeOnly)s("Aktif","Active")else s("Semua status","All statuses"),Modifier.weight(1f).testTag("bill-active-filter"),activeOnly){activeOnly=!activeOnly}
+                Action(type?.let{s.billType(it)}?:s("Semua jenis","All types"),Modifier.weight(1f)){typesOpen=!typesOpen}
+            }}
+            AnimatedVisibility(typesOpen){CatalogGroup{
+                CatalogRow(s("Semua jenis","All types"),open={type=null;typesOpen=false})
+                BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
+            }}
+            val rows=ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
+            rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
+                CatalogRow(row.name,s.billType(row.type)+" · "+s.frequency(row.frequency)+" · "+s.fullDate(row.due),
+                    row.expectedAmount?.let{if(row.direction==Kind.Expense)-it else it},pigment(row.color),
+                    modifier=Modifier.testTag("bill-row-"+row.id),open={model.update{copy(panel=Panel.BillDetail,selectedBillId=row.id,billIssue=null)}})
+            }}}
+            if(rows.isEmpty())RevealItem(3){Card{Label(s("Tidak ada jadwal","No schedules"),14,color=s.muted)}}
+        }
+        Panel.BillDetail->{
+            if(b==null)return
+            RevealItem(0){Card{
+                Label(b.name,23,true)
+                Label(s.billType(b.type)+" · "+s.frequency(b.frequency),13,color=s.muted)
+                if(b.expectedAmount==null)Label(s("Nominal belum ditentukan","Amount not set"),18,true)
+                else FittedRollingMoney(b.amount,30,if(b.direction==Kind.Income)s.green else s.text)
+                Label(if(b.completed)s("Selesai","Completed")else if(b.active)s("Aktif","Active")else s("Dijeda","Paused"),13,color=s.muted)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("bill-edit"),true){navigate(Panel.BillEdit)}
+                    Action(if(b.active)s("Jeda","Pause")else s("Aktifkan","Activate"),Modifier.weight(1f).testTag("bill-toggle"),enabled=!b.completed&&!session.saving){
+                        model.applyBill(BillChange.Toggle(b.id))
+                    }
+                }
+            }}
+            RevealItem(1){Card{
+                Label(s("Periode pembayaran","Payment period"),15,true)
+                Label(s.fullDate(b.due),20,true)
+                if(b.active&&b.due!=null&&!b.completed)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Tandai lunas","Mark paid"),Modifier.weight(1f).testTag("bill-pay"),true){navigate(Panel.BillPay)}
+                    Action(s("Lewati","Skip"),Modifier.weight(1f).testTag("bill-skip")){navigate(Panel.BillSkip)}
+                }
+            }}
+            RevealItem(2){CatalogGroup{
+                CatalogRow(s("Rekening","Account"),ledger.accounts.firstOrNull{it.id==b.accountId}?.name?:s("Tidak ditentukan","Not set"))
+                SheetRule();CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==b.categoryId}?.name?:s("Tidak ditentukan","Not set"))
+                SheetRule();CatalogRow(s("Mulai","Start"),s.fullDate(b.start))
+                SheetRule();CatalogRow(s("Berakhir","End"),s.fullDate(b.end))
+                if(b.notes.isNotBlank()){SheetRule();CatalogRow(s("Catatan","Notes"),b.notes)}
+                b.maxOccurrences?.let{SheetRule();CatalogRow(s("Jumlah periode","Periods"),it.toString())}
+            }}
+            RevealItem(3){Card{
+                Label(s("Riwayat pembayaran","Payment history"),16,true)
+                Label((b.historicalPaid+b.periods.count{it.status==BillPeriodStatus.Paid}).toString()+" "+s("periode lunas","paid periods"),13,color=s.muted)
+                if(b.historicalPaid>0)Label(s("Rincian periode lama belum dimuat di sesi offline.","Older period details are not loaded offline."),12,color=s.muted)
+                b.periods.asReversed().forEach{period->
+                    val row=ledger.entries.firstOrNull{it.id==period.transactionId}
+                    CatalogRow(s.fullDate(period.due),if(period.status==BillPeriodStatus.Paid)s("Lunas","Paid")else s("Dilewati","Skipped"),
+                        row?.signed,open=row?.let{e->{model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.BillDetail)}}})
+                }
+            }}
+            RevealItem(4){IntentAction(s("Hapus jadwal","Delete schedule"),Modifier.fillMaxWidth().testTag("bill-delete"),ActionIntent.Destructive,!session.saving){
+                navigate(Panel.BillDelete)
+            }}
+            Error()
+        }
+        Panel.BillCreate,Panel.BillEdit->{
+            val creating=session.panel==Panel.BillCreate
+            if(!creating&&b==null)return
+            val id=remember{b?.id?:UUID.randomUUID().toString()}
+            var name by remember{mutableStateOf(b?.name.orEmpty())}
+            var amount by remember{mutableStateOf(b?.expectedAmount?.toString().orEmpty())}
+            var type by remember{mutableStateOf(b?.type?:BillType.Bill)}
+            var kind by remember{mutableStateOf(b?.direction?:Kind.Expense)}
+            var frequency by remember{mutableStateOf(b?.frequency?:BillFrequency.Monthly)}
+            var start by remember{mutableStateOf<LocalDate?>(b?.start?:ledger.asOf)}
+            var end by remember{mutableStateOf(b?.end)}
+            var due by remember{mutableStateOf(b?.due)}
+            var account by remember{mutableStateOf(b?.accountId)}
+            var category by remember{mutableStateOf(b?.categoryId)}
+            var notes by remember{mutableStateOf(b?.notes.orEmpty())}
+            var color by remember{mutableStateOf(b?.color?:"#467fe0")}
+            var occurrences by remember{mutableStateOf(b?.maxOccurrences?.toString().orEmpty())}
+            var open by remember{mutableStateOf<String?>(null)}
+            fun expand(value:String){open=if(open==value)null else value}
+            FormWithPinnedAction(body={
+                RevealItem(0){Card{
+                    Label(s("Nama jadwal","Schedule name"),12,true,s.muted)
+                    Field(name,s("Nama","Name"),"bill-name"){name=it.take(100)}
+                    Palette(color,!session.saving){color=it}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Action(s("Pengeluaran","Expense"),Modifier.weight(1f),kind==Kind.Expense){kind=Kind.Expense}
+                        Action(s("Pemasukan","Income"),Modifier.weight(1f),kind==Kind.Income){kind=Kind.Income}
+                    }
+                    Label(s("Nominal yang diperkirakan","Expected amount"),12,true,s.muted)
+                    Field(amount,s("Opsional","Optional"),"bill-amount",true,24){amount=it}
+                }}
+                RevealItem(1){CatalogGroup{
+                    CatalogRow(s("Jenis","Type"),s.billType(type),modifier=Modifier.testTag("bill-type"),open={expand("type")})
+                    AnimatedVisibility(open=="type"){Column{BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;open=null})}}}
+                    SheetRule()
+                    CatalogRow(s("Frekuensi","Frequency"),s.frequency(frequency),modifier=Modifier.testTag("bill-frequency"),open={expand("frequency")})
+                    AnimatedVisibility(open=="frequency"){Column{BillFrequency.entries.forEach{f->SheetRule();CatalogRow(s.frequency(f),open={frequency=f;open=null})}}}
+                }}
+                RevealItem(2){PlanningDate(start,null,"bill-start",s("Tanggal mulai","Start date"),ledger.asOf){start=it?:ledger.asOf}}
+                RevealItem(3){PlanningDate(due,start,"bill-due",s("Jatuh tempo berikutnya","Next due date"),ledger.asOf){due=it}}
+                RevealItem(4){PlanningDate(end,start,"bill-end",s("Tanggal akhir","End date"),ledger.asOf){end=it}}
+                if(type==BillType.Installment)RevealItem(5){Card{Label(s("Jumlah periode","Number of periods"),12,true,s.muted)
+                    Field(occurrences,s("Opsional","Optional"),"bill-occurrences"){occurrences=it.filter(Char::isDigit).take(4)}}}
+                RevealItem(6){CatalogGroup{
+                    CatalogRow(s("Rekening","Account"),ledger.accounts.firstOrNull{it.id==account}?.name?:s("Tidak ditentukan","Not set"),
+                        modifier=Modifier.testTag("bill-account"),open={expand("account")})
+                    AnimatedVisibility(open=="account"){Column{
+                        CatalogRow(s("Tidak ditentukan","Not set"),open={account=null;open=null})
+                        ledger.accounts.forEach{a->SheetRule();CatalogRow(a.name,modifier=Modifier.testTag("bill-account-"+a.id),open={account=a.id;open=null})}
+                    }}
+                    SheetRule()
+                    CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==category}?.name?:s("Tidak ditentukan","Not set"),
+                        modifier=Modifier.testTag("bill-category"),open={expand("category")})
+                    AnimatedVisibility(open=="category"){Column{
+                        CatalogRow(s("Tidak ditentukan","Not set"),open={category=null;open=null})
+                        ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule();CatalogRow(ledger.categoryPath(c.id),
+                            modifier=Modifier.testTag("bill-category-"+c.id),open={category=c.id;open=null})}
+                    }}
+                }}
+                RevealItem(7){Card{Label(s("Catatan","Notes"),12,true,s.muted);Field(notes,s("Opsional","Optional"),"bill-notes"){notes=it.take(1000)}}}
+                Error()
+            },footer={
+                val parsed=parseLabAmount(amount)
+                val count=occurrences.toIntOrNull()
+                Action(s("Simpan jadwal","Save schedule"),Modifier.fillMaxWidth().testTag("bill-save"),true,
+                    !session.saving&&name.isNotBlank()&&(amount.isBlank()||parsed!=null)&&start!=null&&
+                        (type!=BillType.Installment||due!=null&&(occurrences.isBlank()||count!=null&&count>0))){
+                    model.applyBill(BillChange.Save(id,name,parsed,type,frequency,kind,requireNotNull(start),end,due,account,category,
+                        notes,color,count.takeIf{type==BillType.Installment},creating))
+                }
+            })
+        }
+        Panel.BillPay->{
+            if(b==null||b.due==null)return
+            var record by remember{mutableStateOf(false)}
+            val canRecord=b.accountId!=null&&b.expectedAmount!=null
+            val key=remember{UUID.randomUUID().toString()}
+            RevealItem(0){Card{Label(b.name,18,true);Label(s.fullDate(b.due),13,color=s.muted);
+                if(b.expectedAmount==null) Label(s("Nominal belum ditentukan","Amount not set"),16,true) else FittedRollingMoney(b.amount,26)}}
+            RevealItem(1){CatalogGroup{
+                BillPayChoice(s("Tandai saja","Mark only"),s("Tidak membuat transaksi atau mengubah saldo.","No record or balance change."),
+                    !record,true,"bill-pay-mark"){record=false}
+                SheetRule()
+                BillPayChoice(s("Catat transaksi","Record transaction"),if(canRecord)s("Buat transaksi di rekening terkait.","Create a record in the linked account.")else s("Atur rekening dan nominal terlebih dahulu.","Set account and amount first."),
+                    record,canRecord,"bill-pay-record"){record=true}
+            }}
+            RevealItem(2){Label(if(record)s("Transaksi baru dicatat pada tanggal simulasi saat ini.","A new transaction is booked on the current simulated date.") else s("Hanya status periode yang berubah.","Only period status changes."),13,color=s.muted)}
+            Error()
+            RevealItem(3){Action(if(record)s("Catat dan tandai lunas","Record and mark paid")else s("Tandai lunas","Mark paid"),Modifier.fillMaxWidth().testTag("bill-pay-confirm"),true,!session.saving){
+                model.applyBill(BillChange.Pay(b.id,b.due,record,key))
+            }}
+        }
+        Panel.BillSkip,Panel.BillDelete->{
+            if(b==null)return
+            val skip=session.panel==Panel.BillSkip
+            Error()
+            Confirmation(if(skip)s("Lewati periode?","Skip period?")else s("Hapus jadwal?","Delete schedule?"),
+                if(skip)s("Periode ini dilewati tanpa membuat transaksi.","This period is skipped without creating a transaction.")else s("Jadwal dihapus. Transaksi yang telah dicatat tetap ada.","Delete the schedule. Recorded transactions remain."),
+                s("Batal","Cancel"),if(skip)s("Lewati","Skip")else s("Hapus jadwal","Delete schedule"),"bill-confirm",!session.saving,false,{model.update{back()}},intent=if(skip)ActionIntent.Primary else ActionIntent.Destructive){
+                if(skip)b.due?.let{model.applyBill(BillChange.Skip(b.id,it))}else model.applyBill(BillChange.Delete(b.id))
+            }
+        }
+        else->Unit
+    }
+}
+
+@Composable private fun BillPayChoice(title:String,subtitle:String,selected:Boolean,enabled:Boolean,tag:String,select:()->Unit){
+    val s=style
+    Row(Modifier.fillMaxWidth().heightIn(min=64.dp).testTag(tag)
+        .motionSelect(selected,enabled,onClick=select).padding(horizontal=12.dp,vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Label(title,14,true,if(enabled)s.text else s.muted)
+            Label(subtitle,12,color=s.muted)
+        }
+        Box(Modifier.size(26.dp).background(if(selected)s.text else s.field,CircleShape),contentAlignment=Alignment.Center){
+            if(selected)Label("✓",15,true,s.actionText)
+        }
+    }
+}

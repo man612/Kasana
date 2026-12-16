@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -62,10 +62,12 @@ internal data class Session(
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
     val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
-    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false
+    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false, val selectedBillId:String?=null, val billIssue:BillIssue?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel in setOf(Panel.BillDetail,Panel.BillCreate) -> copy(panel=Panel.Bills,selectedBillId=null,billIssue=null)
+        panel in setOf(Panel.BillEdit,Panel.BillPay,Panel.BillSkip,Panel.BillDelete) -> copy(panel=Panel.BillDetail,billIssue=null)
         panel==Panel.TrashDetail -> copy(panel=Panel.Trash,selectedTrashId=null,trashFailed=false)
         panel==Panel.TrashPurge -> copy(panel=Panel.TrashDetail,trashFailed=false)
         panel in setOf(Panel.TrashRestoreAll,Panel.TrashPurgeAll) -> copy(panel=Panel.Trash,selectedTrashId=null,trashFailed=false)
@@ -215,6 +217,31 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
+    fun applyBill(change:BillChange) {
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        if(current.saving||current.draft!=null)return
+        val expected=when(change){
+            is BillChange.Save->if(change.create)Panel.BillCreate else Panel.BillEdit
+            is BillChange.Toggle->Panel.BillDetail
+            is BillChange.Pay->Panel.BillPay
+            is BillChange.Skip->Panel.BillSkip
+            is BillChange.Delete->Panel.BillDelete
+        }
+        if(current.panel!=expected||(expected!=Panel.BillCreate&&current.selectedBillId!=change.id))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,billIssue=null)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default){runCatching{ledger.changeBill(change)}}
+            if(generation!=ticket||mutable.value.panel!=current.panel)return@launch
+            mutable.value=result.fold(onSuccess={next->
+                current.copy(ledger=next,panel=if(change is BillChange.Delete)Panel.Bills else Panel.BillDetail,
+                    selectedBillId=if(change is BillChange.Delete)null else change.id,billIssue=null,saving=false,
+                    undoLedger=null,correctionUndoAccountId=null,saved=false)
+            },onFailure={current.copy(saving=false,billIssue=(it as? BillFailure)?.issue?:BillIssue.Invalid)})
+        }
+    }
+
     fun applyTrash(change:TrashChange) {
         val current=mutable.value
         val ledger=current.ledger?:return

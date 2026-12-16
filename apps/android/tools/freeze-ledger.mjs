@@ -62,8 +62,11 @@ console.log('Lajur. Lab core projection SHA-256:', sha(text));
 // Preserve the exact core projection above, then extend with fixture-backed
 // metadata. Store only mapped fields and checked IDs, never a mock session.
 const details = {
-  schema: 3,
+  schema: 4,
   defaultCategoryId: data.user.defaultCategoryId,
+  subscriptionMetadata: select(data.subscriptions, ['id','name','dueDate','expectedAmount','type','frequency','transactionType',
+    'isActive','startDate','endDate','anchorDay','accountId','categoryId','payeeId','tagIds','notes','logoColor','maxOccurrences',
+    'paidPeriodsCount','linkedTransactionsCount']),
   categoryMetadata: select(data.categories, ['id', 'parentId', 'type', 'defaultTagIds', 'applyDefaultTagsOnAiCategorization']),
   accounts: select(data.accounts, ['id', 'accountCategory', 'creditLimit']),
   payees: select(data.payees, ['id', 'name', 'logoColor', 'logoInitials', 'defaultCategoryId', 'defaultTagIds']),
@@ -102,7 +105,7 @@ for (const row of details.goals) {
   for (const share of row.shares) assert.ok(Number.isSafeInteger(share.percent));
 }
 const extended = JSON.stringify({...ledger, details});
-assert.equal(sha(extended), '96521bdfda9d42f460d89f99b411950a30ce4859f2d7556c19895737f31835a1');
+assert.equal(sha(extended), 'b65ae76ab9df88bdd511300e976f74ecffe5f907307ba0d35bb1f366dffc1bd4');
 console.log('Lajur. Lab expanded SHA-256:', sha(extended));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'ledger.json'), extended);

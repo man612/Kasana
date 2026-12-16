@@ -292,7 +292,7 @@
       "component": "@/pages/planned/subscriptions/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Bills; list only."
+      "implementation": "Synthetic recurring schedule list with search/type/status filters, monthly and yearly expense estimates, income estimate, create/edit/detail, pause, skip, mark-only or new transaction and delete. Server, reminders, automatic matching and historical detail remain open."
     },
     {
       "line": 199,
@@ -301,8 +301,8 @@
       "name": "plannedSubscriptionDetails",
       "component": "@/pages/planned/subscriptions/subscription-details.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Synthetic detail using fixture schedule fields, new session period history, edit schedule, payment/skip and pause controls. Existing transaction linking, full historical records, automatic matching, schedule service semantics and physical acceptance open."
     },
     {
       "line": 205,

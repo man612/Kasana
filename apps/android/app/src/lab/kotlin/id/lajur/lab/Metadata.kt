@@ -127,5 +127,5 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
         tracker.copy(tagIds=tags,rulesEnabled=tracker.rulesEnabled&&(tracker.categoryIds.isNotEmpty()||tags.isNotEmpty()))
     })
     next = next.copy(records = (current + future).associate { it.id to RecordDetails(it.payeeId, it.tagIds, it.reference, it.url) })
-    return copy(categories = revisedCategories, entries = current, planned = future, deleted = deleted.map { it.copy(entries = it.entries.map(::remap)) }, catalog = next).reconcileTrackers()
+    return copy(bills=bills.map{it.copy(payeeId=mapPayee(it.payeeId),tagIds=mapTags(it.tagIds))},categories = revisedCategories, entries = current, planned = future, deleted = deleted.map { it.copy(entries = it.entries.map(::remap)) }, catalog = next).reconcileTrackers()
 }

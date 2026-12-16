@@ -360,20 +360,20 @@ private fun Highlights(month: MonthView, ledger: Ledger, onSpending: () -> Unit,
             }
         }
         @Composable fun Bills(mod: Modifier) {
-            Insight(mod.testTag("insight-bills"), s("Biaya berulang", "Recurring bills"), ledger.bills.sumOf { it.amount }, onBills) {
-                Label(s("${ledger.bills.size} aktif", "${ledger.bills.size} active") + " · " +
-                    s.money(ledger.bills.sumOf { it.amount } * 12) + s("/thn", "/yr"), 10, color = s.muted)
-                val days = ledger.bills.map { it.due.dayOfMonth }.toSet()
+            Insight(mod.testTag("insight-bills"), s("Biaya berulang", "Recurring bills"), ledger.bills.monthly(), onBills) {
+                Label(s("${ledger.activeBills().count{it.direction==Kind.Expense}} aktif", "${ledger.activeBills().count{it.direction==Kind.Expense}} active") + " · " +
+                    s.money(ledger.bills.yearly()) + s("/thn", "/yr"), 10, color = s.muted)
+                val days = ledger.activeBills().filter{it.direction==Kind.Expense}.mapNotNull { it.due?.dayOfMonth }.toSet()
                 Column(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     repeat(2) { r -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         repeat(15) { c -> Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(2.dp))
                             .background(if (r * 15 + c + 1 in days) s.text else s.field)) }
                     } }
                 }
-                ledger.bills.minByOrNull { it.due }?.let { bill ->
+                ledger.activeBills().filter{it.direction==Kind.Expense&&it.due!=null}.minByOrNull { requireNotNull(it.due) }?.let { bill ->
                     Label(s("Berikutnya", "Next due"), 10, color = s.muted)
                     Label(bill.name, 12, true)
-                    Label(s.day(bill.due) + " · " + s.money(bill.amount), 10, color = s.muted)
+                    Label(s.day(requireNotNull(bill.due)) + " · " + (bill.expectedAmount?.let{s.money(it)}?:s("Belum ditentukan","Not set")), 10, color = s.muted)
                 }
                 Spacer(Modifier.weight(1f))
                 Label(s("Lihat pembayaran  ›", "View schedule  ›"), 11, true)

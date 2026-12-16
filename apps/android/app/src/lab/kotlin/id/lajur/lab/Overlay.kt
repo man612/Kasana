@@ -40,6 +40,12 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Directory -> "Lajur."
     Panel.Trend -> invoke("Detail tren", "Explore trend")
     Panel.Bills -> invoke("Jadwal pembayaran", "Payment schedule")
+    Panel.BillDetail -> invoke("Detail biaya berulang","Recurring payment details")
+    Panel.BillCreate -> invoke("Tambah biaya berulang","Add recurring payment")
+    Panel.BillEdit -> invoke("Ubah biaya berulang","Edit recurring payment")
+    Panel.BillPay -> invoke("Tandai lunas","Mark paid")
+    Panel.BillSkip -> invoke("Lewati periode?","Skip period?")
+    Panel.BillDelete -> invoke("Hapus jadwal?","Delete schedule?")
     Panel.Receipt -> invoke("Detail transaksi", "Transaction details")
     Panel.Editor -> invoke("Tambah transaksi", "Add transaction")
     Panel.Source -> invoke("Akun", "Account")
@@ -117,7 +123,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll)
+    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete)
     val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.MetadataEditor && session.metadata != null -> {
@@ -250,7 +256,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -271,18 +277,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 }
                             }
                             Panel.Trend -> Explorer(ledger, session.offset)
-                            Panel.Bills -> ledger.bills.forEachIndexed { index, bill ->
-                                if (index > 0) Hairline()
-                                RevealItem(index) { Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Label(bill.name, 15, true)
-                                        Label(s.day(bill.due) + " " + bill.due.year, 13, color = s.muted)
-                                    }
-                                    Label(s.money(bill.amount), 15, true,
-                                        modifier = Modifier.weight(1f), align = TextAlign.End)
-                                } }
-                            }
+                            Panel.Bills,Panel.BillDetail,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BillSkip,Panel.BillDelete -> BillPanel(session,ledger,model)
                             Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model)
                             Panel.Lab -> Lab(settings, model)
                             Panel.DatePicker -> CalendarPanel(requireNotNull(session.draft), ledger, model)
@@ -293,7 +288,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 Confirmation(title, s("Transaksi akan dihapus dari sesi simulasi. Transfer menghapus kedua sisi.",
                                     "Delete from this simulation. Transfers remove both legs."),
                                     s("Batal", "Cancel"), s("Hapus transaksi", "Delete transaction"), "confirm-delete",
-                                    !session.saving && !closing, session.saveFailed, exit, model::deleteReceipt)
+                                    !session.saving && !closing, session.saveFailed, exit, proceed = model::deleteReceipt)
                             }
                             Panel.Filters -> FilterPanel(session, ledger, model)
                             Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers,
@@ -369,12 +364,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
 private fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
     val s = style
     Confirmation(title, s("Perubahan ini belum disimpan.", "Your changes have not been saved."),
-        s("Lanjut mengisi", "Keep editing"), s("Buang draf", "Discard draft"), "discard", true, false, exit, confirm)
+        s("Lanjut mengisi", "Keep editing"), s("Buang draf", "Discard draft"), "discard", true, false, exit, proceed = confirm)
 }
 
 @Composable
 internal fun Confirmation(title: String, description: String, cancel: String, confirm: String,
-    tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, proceed: () -> Unit) {
+    tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, intent:ActionIntent=ActionIntent.Destructive, proceed: () -> Unit) {
     val s = style
     val large = LocalDensity.current.fontScale > 1.15f
     Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -389,7 +384,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
         }
         RevealItem(1) {
             @Composable fun Cancel(m: Modifier) = Action(cancel, m.testTag("close"), enabled = enabled, onClick = exit)
-            @Composable fun Confirm(m: Modifier) = IntentAction(confirm, m.testTag(tag), ActionIntent.Destructive, enabled, proceed)
+            @Composable fun Confirm(m: Modifier) = IntentAction(confirm, m.testTag(tag), intent, enabled, proceed)
             if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Cancel(Modifier.fillMaxWidth()); Confirm(Modifier.fillMaxWidth())
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

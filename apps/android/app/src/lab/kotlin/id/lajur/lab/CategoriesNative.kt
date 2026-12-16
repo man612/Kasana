@@ -146,6 +146,7 @@ internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
         }
         return e.copy(category=mapped(e.category),splits=splits)
     }
-    return copy(categories=nextCategories,defaultCategoryId=nextDefault,catalog=nextCatalog,
+    val revisedBills=if(change is CategoryChange.Delete)bills.map{b->if(b.categoryId==change.id)b.copy(categoryId=replacement)else b}else bills
+    return copy(categories=nextCategories,defaultCategoryId=nextDefault,catalog=nextCatalog,bills=revisedBills,
         entries=entries.map(::row),planned=planned.map(::row),deleted=deleted.map{it.copy(entries=it.entries.map(::row))}).reconcileTrackers()
 }
