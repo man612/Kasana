@@ -84,12 +84,12 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
 
 // Calendar stays in the editor, so changing its height does not navigate away
 // or drop the account allocation draft.
-@Composable internal fun PlanningDate(value:LocalDate?,earliest:LocalDate?,tag:String,change:(LocalDate?)->Unit){
+@Composable internal fun PlanningDate(value:LocalDate?,earliest:LocalDate?,tag:String,title:String?=null,anchor:LocalDate?=null,change:(LocalDate?)->Unit){
     val s=style
     var expanded by remember{mutableStateOf(false)}
-    var month by remember{mutableStateOf(YearMonth.from(value ?: earliest ?: LocalDate.now()))}
+    var month by remember{mutableStateOf(YearMonth.from(value ?: earliest ?: anchor ?: LocalDate.now()))}
     CatalogGroup{
-        CatalogRow(s("Tanggal target","Target date"),value?.let{s.day(it)+" "+it.year} ?: s("Tidak ditentukan","Not set"),
+        CatalogRow(title ?: s("Tanggal target","Target date"),value?.let{s.day(it)+" "+it.year} ?: s("Tidak ditentukan","Not set"),
             modifier=Modifier.testTag(tag),open={expanded=!expanded})
         AnimatedVisibility(expanded){
             Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){

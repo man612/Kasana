@@ -312,7 +312,7 @@
       "component": "@/ui-next/planning/TrackersPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Trackers; fixture-backed list."
+      "implementation": "Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, per-category lines, complete statistics/filtering or physical acceptance."
     },
     {
       "line": 211,
@@ -322,7 +322,7 @@
       "component": "@/pages/trackers/trackers-info/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.TrackerDetail; actual fixture allocation, related transactions; rules/edit missing."
+      "implementation": "Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, per-category lines, complete statistics/filtering or physical acceptance."
     },
     {
       "line": 221,

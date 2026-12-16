@@ -132,8 +132,8 @@ internal data class Ledger(
     }
     fun restore(batch: DeletedBatch): Ledger {
         require(batch in deleted && batch.entries.none { row -> (entries + planned).any { it.id == row.id } })
-        return if (batch.planned) copy(planned = (planned + batch.entries).sortedBy { it.date }, deleted = deleted - batch)
-        else copy(entries = (entries + batch.entries).sortedByDescending { it.date }, deleted = deleted - batch)
+        return (if (batch.planned) copy(planned = (planned + batch.entries).sortedBy { it.date }, deleted = deleted - batch)
+        else copy(entries = (entries + batch.entries).sortedByDescending { it.date }, deleted = deleted - batch)).reconcileTrackers()
     }
 
     // Both transfer legs are published together, or neither. A replay of the same draft is a no-op.
@@ -160,10 +160,10 @@ internal data class Ledger(
             listOf(primary, primary.copy(id = oldDestination ?: rootId + ":in", account = target, signed = value))
         } else listOf(primary)
         // Stable date sort: new same-day rows retain insertion order and both transfer legs.
-        return if (draft.isPlanned) base.copy(planned = (next + base.planned).sortedBy { it.date },
+        return (if (draft.isPlanned) base.copy(planned = (next + base.planned).sortedBy { it.date },
             appliedDrafts = appliedDrafts + draft.key)
         else base.copy(entries = (next + base.entries).sortedByDescending { it.date },
-            appliedDrafts = appliedDrafts + draft.key)
+            appliedDrafts = appliedDrafts + draft.key)).reconcileTrackers()
     }
 }
 

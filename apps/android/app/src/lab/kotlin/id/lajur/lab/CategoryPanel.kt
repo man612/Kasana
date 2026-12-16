@@ -46,7 +46,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
         Panel.Categories -> {
             var query by remember{mutableStateOf("")}
             RevealItem(0){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)){Label(s("Kategori","Categories"),17,true);Label(s("Kelola pengelompokan transaksi","Organize transactions"),12,color=s.muted)}
+                Column(Modifier.weight(1f)){Label(s("Kelola pengelompokan transaksi","Organize transactions"),13,color=s.muted)}
                 Action(s("Tambah","Add"),Modifier.testTag("category-add"),true){create(null)}
             }}
             RevealItem(1){Field(query,s("Cari kategori","Search categories"),"category-search"){query=it.take(100)}}
@@ -190,6 +190,7 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
             val requires=ledger.categoryRequiresReplacement(category.id)
             val available=ordered.filter{it.id!=category.id&&!it.protected}
             var replacement by remember{mutableStateOf<String?>(null)}
+            var replacementExpanded by remember{mutableStateOf(requires)}
             var query by remember{mutableStateOf("")}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
@@ -197,12 +198,20 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                     Label(s("Kategori akan dihapus. Transaksi dan nominalnya tetap utuh.","The category will be deleted. Transactions and amounts stay intact."),14)
                     if(requires)Label(s("Pilih kategori pengganti untuk transaksi atau anggaran/pelacak terkait.","Choose a replacement for linked transactions or planning."),13,color=s.muted)
                 }}
-                RevealItem(1){Field(query,s("Cari pengganti","Find replacement"),"category-replacement-search"){query=it.take(100)}}
-                CatalogGroup {
-                    if(!requires)CatalogRow(s("Tanpa pengganti","No replacement"),modifier=Modifier.testTag("category-no-replacement"),open={replacement=null})
-                    available.filter{ledger.categoryPath(it.id).contains(query.trim(),true)}.forEach{c->
-                        SheetRule()
-                        CategoryChoice(c,ledger.categoryPath(c.id),c.id==replacement,"category-replacement-"+c.id,!busy){replacement=c.id}
+                if(!requires)RevealItem(1){CatalogGroup{
+                    CatalogRow(s("Kategori pengganti (opsional)","Replacement category (optional)"),replacement?.let{ledger.categoryPath(it)}
+                        ?: s("Tidak ada","None"),modifier=Modifier.testTag("category-replacement-options"),open={replacementExpanded=!replacementExpanded})
+                }}
+                AnimatedVisibility(replacementExpanded){
+                    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Field(query,s("Cari pengganti","Find replacement"),"category-replacement-search"){query=it.take(100)}
+                        CatalogGroup {
+                            if(!requires)CatalogRow(s("Tanpa pengganti","No replacement"),modifier=Modifier.testTag("category-no-replacement"),open={replacement=null;replacementExpanded=false})
+                            available.filter{ledger.categoryPath(it.id).contains(query.trim(),true)}.forEach{c->
+                                SheetRule()
+                                CategoryChoice(c,ledger.categoryPath(c.id),c.id==replacement,"category-replacement-"+c.id,!busy){replacement=c.id;if(!requires)replacementExpanded=false}
+                            }
+                        }
                     }
                 }
                 Error()

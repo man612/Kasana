@@ -93,22 +93,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             }
         }
         Panel.Goals -> GoalDirectory(ledger,model)
-        Panel.Trackers -> {
-            ledger.catalog.trackers.forEachIndexed { index, tracker ->
-                val used = -ledger.netForCategories(tracker.categoryIds, tracker.start, tracker.end)
-                RevealItem(index) {
-                    CatalogGroup {
-                        CatalogRow(tracker.name, s("Batas ", "Limit ") + s.money(tracker.limit), used, pigment(tracker.color),
-                            modifier = Modifier.testTag("tracker-"+tracker.id),
-                            open = { model.update { copy(panel = Panel.TrackerDetail, selectedEntityId = tracker.id) } })
-                        Meter(used, tracker.limit, pigment(tracker.color))
-                        Label(s.day(tracker.start) + " – " + s.day(tracker.end), 12, color = s.muted,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-                    }
-                }
-            }
-            if (ledger.catalog.trackers.isEmpty()) Label(s("Belum ada pelacak", "No trackers"))
-        }
+        Panel.Trackers -> TrackerDirectory(ledger,model)
         Panel.PayeeDirectory -> {
             var query by remember { mutableStateOf("") }
             RevealItem(0) {

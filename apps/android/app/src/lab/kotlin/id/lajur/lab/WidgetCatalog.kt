@@ -121,8 +121,8 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
                 WidgetValue(rows.map { it.amount }.sumChecked(), t("Anggaran tersisa", "Budget available"), rows)
             }
         }
-        WidgetId.Trackers -> WidgetValue(null, t("Pemantauan pengeluaran", "Spending trackers"), catalog.trackers.map {
-            WidgetLine(it.name, -netForCategories(it.categoryIds, it.start, it.end), it.color)
+        WidgetId.Trackers -> WidgetValue(null, t("Pemantauan pengeluaran", "Spending trackers"), catalog.trackers.filter{it.status!=TrackerStatus.Archived}.map {
+            WidgetLine(it.name, trackerValue(it), it.color)
         })
         WidgetId.Goals -> WidgetValue(null, t("Tujuan tabungan", "Savings goals"), catalog.goals.filter{it.status!=GoalStatus.Archived}.map { WidgetLine(it.name, goalValue(it), it.color) })
         // The verified web fixture lacks FIRE entitlement/settings. Do not fake an

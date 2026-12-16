@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -62,10 +62,12 @@ internal data class Session(
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
     val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
-    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null
+    val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel == Panel.TrackerCreate -> copy(panel=Panel.Trackers,selectedEntityId=null,trackerIssue=null)
+        panel in setOf(Panel.TrackerEdit,Panel.TrackerDelete,Panel.TrackerLink,Panel.TrackerUnlink) -> copy(panel=Panel.TrackerDetail,trackerIssue=null,selectedTrackerRow=null)
         panel == Panel.GoalCreate -> copy(panel=Panel.Goals,goalIssue=null,selectedEntityId=null)
         panel in setOf(Panel.GoalEdit,Panel.GoalDelete) -> copy(panel=Panel.GoalDetail,goalIssue=null)
         panel == Panel.CategoryCreate -> copy(panel=categoryOrigin ?: Panel.Categories,categoryIssue=null,categoryParentId=null,categoryOrigin=null)
@@ -210,6 +212,35 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
+    fun applyTracker(change:TrackerChange) {
+        val current=mutable.value
+        val ledger=current.ledger ?: return
+        if(current.saving||current.draft!=null)return
+        val expected=when(change){
+            is TrackerChange.Save -> if(change.create)Panel.TrackerCreate else Panel.TrackerEdit
+            is TrackerChange.Status, is TrackerChange.Duplicate -> Panel.TrackerDetail
+            is TrackerChange.Link -> Panel.TrackerLink
+            is TrackerChange.Unlink -> Panel.TrackerUnlink
+            is TrackerChange.Delete -> Panel.TrackerDelete
+        }
+        if(current.panel!=expected||(expected!=Panel.TrackerCreate&&current.selectedEntityId!=change.id))return
+        if(change is TrackerChange.Unlink&&change.rows!=setOf(current.selectedTrackerRow))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,trackerIssue=null)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default){runCatching{ledger.changeTracker(change)}}
+            if(generation!=ticket||mutable.value.panel!=current.panel)return@launch
+            mutable.value=result.fold(onSuccess={next->
+                // A prior transaction snapshot could resurrect a removed tracker
+                // membership. Clear it explicitly rather than reverting new metadata.
+                current.copy(ledger=next,undoLedger=null,saved=false,correctionUndoAccountId=null,saving=false,
+                    trackerIssue=null,selectedTrackerRow=null,
+                    panel=if(change is TrackerChange.Delete)Panel.Trackers else Panel.TrackerDetail,
+                    selectedEntityId=when(change){is TrackerChange.Delete->null;is TrackerChange.Duplicate->change.copyId;else->change.id})
+            },onFailure={current.copy(saving=false,trackerIssue=(it as? TrackerFailure)?.issue ?: TrackerIssue.Invalid)})
+        }
+    }
+
     fun applyGoal(change:GoalChange) {
         val current=mutable.value
         val ledger=current.ledger ?: return

@@ -23,8 +23,11 @@ internal data class GoalShare(val accountId: String, val percent: Int, val fract
 internal data class Goal(val id: String, val name: String, val target: Long, val due: LocalDate?, val color: String,
     val initialValue: Long, val shares: List<GoalShare>, val plannedMonthly: Long? = null,
     val status: GoalStatus = GoalStatus.Active, val holdDays: Int = 30)
-internal data class Tracker(val id: String, val name: String, val start: LocalDate, val end: LocalDate,
-    val limit: Long, val categoryIds: Set<String>, val color: String)
+internal data class Tracker(val id: String, val name: String, val start: LocalDate?, val end: LocalDate?,
+    val limit: Long?, val categoryIds: Set<String>, val color: String,
+    val kind:TrackerKind=TrackerKind.Spending,val status:TrackerStatus=TrackerStatus.Active,
+    val tagIds:Set<String> = emptySet(),val rulesEnabled:Boolean=true,val rulesCleanup:Boolean=true,
+    val ruleLinks:Set<String> = emptySet(),val manualLinks:Set<String> = emptySet(),val rejected:Set<String> = emptySet())
 internal data class AccountInfo(val kind: String, val creditLimit: Long, val defaultPayment: String? = null)
 
 internal data class Catalog(
@@ -47,7 +50,7 @@ private fun <T> JSONArray.mapRows(transform: (JSONObject) -> T) = List(length())
 
 internal fun parseCatalog(root: JSONObject): Catalog {
     val details = root.optJSONObject("details") ?: return Catalog()
-    require(details.getInt("schema") == 2)
+    require(details.getInt("schema") == 3)
     val accounts = details.getJSONArray("accounts").mapRows {
         it.getString("id") to AccountInfo(it.getString("accountCategory"), it.getLong("creditLimit"))
     }.toMap()
@@ -82,9 +85,13 @@ internal fun parseCatalog(root: JSONObject): Catalog {
             row.getInt("holdDays"))
     }
     val trackers = details.getJSONArray("trackers").mapRows {
-        Tracker(it.getString("id"), it.getString("name"), LocalDate.parse(it.getString("startDate")),
-            LocalDate.parse(it.getString("endDate")), it.getLong("limitAmount"),
-            it.getJSONArray("categoryIds").strings(), it.getString("logoColor"))
+        Tracker(it.getString("id"), it.getString("name"),it.optionalString("startDate")?.let(LocalDate::parse),
+            it.optionalString("endDate")?.let(LocalDate::parse),if(it.isNull("limitAmount"))null else it.getLong("limitAmount"),
+            it.getJSONArray("categoryIds").strings(),it.getString("logoColor"),
+            TrackerKind.entries.single{kind->kind.key==it.getString("limitKind")},
+            TrackerStatus.entries.single{status->status.key==it.getString("status")},
+            it.getJSONArray("tagIds").strings(),it.getBoolean("rulesEnabled"),it.getBoolean("rulesCleanup"),
+            it.getJSONArray("ruleLinks").strings())
     }
     return Catalog(accounts, payees, tags, records, groups, budget, goals, trackers)
 }

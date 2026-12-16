@@ -1,0 +1,235 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.parseLabAmount
+import java.time.LocalDate
+import java.util.UUID
+
+private fun Style.kind(k:TrackerKind)=when(k){
+    TrackerKind.Spending->invoke("Batas pengeluaran","Spending limit")
+    TrackerKind.IncomeTarget->invoke("Target pemasukan","Income target")
+    TrackerKind.IncomeCap->invoke("Batas pemasukan","Income cap")
+}
+private fun Style.trackerStatus(t:Tracker)=when(t.status){
+    TrackerStatus.Active->invoke("Aktif","Active")
+    TrackerStatus.Closed->invoke("Selesai","Closed")
+    TrackerStatus.Archived->invoke("Diarsipkan","Archived")
+}
+private fun Style.range(t:Tracker)=listOf(t.start?.let{day(it)+" "+it.year}?:invoke("Sejak awal","Any start"),
+    t.end?.let{day(it)+" "+it.year}?:invoke("Tanpa akhir","No end")).joinToString(" – ")
+private fun Style.trackerIssue(i:TrackerIssue)=when(i){
+    TrackerIssue.Invalid->invoke("Periksa data pelacak atau transaksi terkait.","Check tracker data or linked records.")
+    TrackerIssue.Missing->invoke("Pelacak tidak ditemukan.","Tracker no longer exists.")
+    TrackerIssue.Rules->invoke("Pilih kategori atau tag jika aturan aktif.","Select a category or tag when rules are enabled.")
+    TrackerIssue.Date->invoke("Tanggal mulai tidak boleh setelah tanggal akhir.","Start date must not follow end date.")
+}
+@Composable private fun TrackerError(session:Session){session.trackerIssue?.let{Label(style.trackerIssue(it),13,color=style.red)}}
+
+@Composable internal fun TrackerDirectory(ledger:Ledger,model:LabModel){
+    val s=style
+    var query by remember{mutableStateOf("")}
+    var archived by remember{mutableStateOf(false)}
+    RevealItem(0){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.weight(1f)){Field(query,s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
+        Action(s("Tambah","Add"),Modifier.testTag("tracker-create"),true){model.update{copy(panel=Panel.TrackerCreate,selectedEntityId=null,trackerIssue=null)}}
+    }}
+    RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Action(s("Berjalan","Current"),Modifier.weight(1f),!archived){archived=false}
+        Action(s("Arsip","Archived"),Modifier.weight(1f),archived){archived=true}
+    }}
+    val visible=ledger.catalog.trackers.filter{(it.status==TrackerStatus.Archived)==archived&&it.name.contains(query.trim(),true)}
+    visible.forEachIndexed{i,t->
+        val value=remember(ledger,t){ledger.trackerValue(t)}
+        RevealItem(i+2){CatalogGroup{
+            CatalogRow(t.name,t.limit?.let{s.kind(t.kind)+" · "+s.money(it)}?:s("Tanpa batas","No limit"),value,pigment(t.color),
+                modifier=Modifier.testTag("tracker-"+t.id),open={model.update{copy(panel=Panel.TrackerDetail,selectedEntityId=t.id,trackerIssue=null)}})
+            t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color))}
+            Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted,modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
+        }}
+    }
+    if(visible.isEmpty())RevealItem(2){Card{Label(s("Tidak ada pelacak","No trackers"),14,color=s.muted)}}
+}
+
+@Composable internal fun TrackerPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val t=ledger.catalog.trackers.firstOrNull{it.id==session.selectedEntityId}
+    val creating=session.panel==Panel.TrackerCreate
+    if(!creating&&t==null)return
+    fun navigate(panel:Panel)=model.update{copy(panel=panel,trackerIssue=null)}
+    when(session.panel){
+        Panel.TrackerCreate,Panel.TrackerEdit->{
+            val id=remember{t?.id?:UUID.randomUUID().toString()}
+            var name by remember{mutableStateOf(t?.name.orEmpty())}
+            var start by remember{mutableStateOf(t?.start)}
+            var end by remember{mutableStateOf(t?.end)}
+            var limit by remember{mutableStateOf(t?.limit?.toString().orEmpty())}
+            var kind by remember{mutableStateOf(t?.kind?:TrackerKind.Spending)}
+            var color by remember{mutableStateOf(t?.color?:"#4384ce")}
+            var enabled by remember{mutableStateOf(t?.rulesEnabled?:false)}
+            var cleanup by remember{mutableStateOf(t?.rulesCleanup?:true)}
+            var categories by remember{mutableStateOf(t?.categoryIds.orEmpty())}
+            var tags by remember{mutableStateOf(t?.tagIds.orEmpty())}
+            var catOpen by remember{mutableStateOf(false)}
+            var tagsOpen by remember{mutableStateOf(false)}
+            var kindOpen by remember{mutableStateOf(false)}
+            FormWithPinnedAction(body={
+                RevealItem(0){Card{
+                    Label(s("Nama pelacak","Tracker name"),12,true,s.muted)
+                    Field(name,s("Nama","Name"),"tracker-name"){name=it.take(100)}
+                    Palette(color,!session.saving){color=it}
+                }}
+                RevealItem(1){CatalogGroup{
+                    CatalogRow(s("Jenis batas","Limit type"),s.kind(kind),modifier=Modifier.testTag("tracker-kind"),open={kindOpen=!kindOpen})
+                    AnimatedVisibility(kindOpen){Column{
+                        TrackerKind.entries.forEach{k->SheetRule();CatalogRow(s.kind(k),if(k==kind)"✓"else null,
+                            modifier=Modifier.testTag("tracker-kind-"+k.key),open={kind=k;kindOpen=false})}
+                    }}
+                }}
+                RevealItem(2){Card{
+                    Label(s.kind(kind),13,true)
+                    Field(limit,s("Opsional","Optional"),"tracker-limit",numeric=true){limit=it}
+                }}
+                RevealItem(3){PlanningDate(start,null,"tracker-start",s("Mulai","Start"),ledger.asOf){start=it}}
+                RevealItem(4){PlanningDate(end,start,"tracker-end",s("Selesai","End"),ledger.asOf){end=it}}
+                RevealItem(5){Card{
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f)){Label(s("Aturan otomatis","Automatic rules"),14,true);Label(s("Hubungkan transaksi yang cocok dengan kategori atau tag","Link records matching categories or tags"),12,color=s.muted)}
+                        SmallToggle(enabled,!session.saving,"tracker-rules"){enabled=!enabled}
+                    }
+                    AnimatedVisibility(enabled){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        CatalogGroup{
+                            CatalogRow(s("Kategori","Categories"),categories.size.toString(),modifier=Modifier.testTag("tracker-categories"),open={catOpen=!catOpen})
+                            AnimatedVisibility(catOpen){Column{
+                                ledger.orderedCategories().filter{!it.protected}.forEach{c->SheetRule()
+                                    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("tracker-category-"+c.id)
+                                        .motionSelect(c.id in categories){categories=if(c.id in categories)categories-c.id else categories+c.id}
+                                        .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                        Entity(c);Label(ledger.categoryPath(c.id),14,modifier=Modifier.weight(1f))
+                                        if(c.id in categories)Label("✓",16,true,s.green)
+                                    }
+                                }
+                            }}
+                            SheetRule()
+                            CatalogRow(s("Tag","Tags"),tags.size.toString(),modifier=Modifier.testTag("tracker-tags"),open={tagsOpen=!tagsOpen})
+                            AnimatedVisibility(tagsOpen){Column{
+                                ledger.catalog.tags.forEach{tag->SheetRule();CatalogRow(tag.name,if(tag.id in tags)"✓"else null,
+                                    modifier=Modifier.testTag("tracker-tag-"+tag.id),open={tags=if(tag.id in tags)tags-tag.id else tags+tag.id})}
+                            }}
+                        }
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            Column(Modifier.weight(1f)){Label(s("Lepas otomatis","Automatic cleanup"),14,true);Label(s("Lepas transaksi aturan yang tidak cocok lagi","Unlink rule records that no longer match"),12,color=s.muted)}
+                            SmallToggle(cleanup,!session.saving,"tracker-cleanup"){cleanup=!cleanup}
+                        }
+                    }}
+                }}
+                TrackerError(session)
+            },footer={
+                val parsed=parseLabAmount(limit)
+                Action(s("Simpan pelacak","Save tracker"),Modifier.fillMaxWidth().testTag("tracker-save"),true,
+                    !session.saving&&name.isNotBlank()&&(limit.isBlank()||parsed!=null)&&
+                        (start==null||end==null||start!!<=end!!)&&(!enabled||categories.isNotEmpty()||tags.isNotEmpty())){
+                    model.applyTracker(TrackerChange.Save(id,name,start,end,parsed,color,kind,enabled,cleanup,categories,tags,creating))
+                }
+            })
+        }
+        Panel.TrackerDetail->{
+            if(t==null)return
+            val rows=remember(ledger,t){ledger.trackerRows(t)}
+            val value=remember(ledger,t){ledger.trackerValue(t)}
+            RevealItem(0){Card{
+                Label(t.name,20,true)
+                Label(s.kind(t.kind),12,color=s.muted)
+                FittedRollingMoney(value,30)
+                t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color));Label(s("Batas ","Limit ")+s.money(it),13)}
+                Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
+                    Action(if(t.status==TrackerStatus.Archived)s("Pulihkan","Restore")else s("Arsipkan","Archive"),
+                        Modifier.weight(1f).testTag("tracker-archive"),enabled=!session.saving){
+                        model.applyTracker(TrackerChange.Status(t.id,if(t.status==TrackerStatus.Archived)TrackerStatus.Active else TrackerStatus.Archived))
+                    }
+                }
+            }}
+            RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.weight(1f)){Label(s("Transaksi terkait","Related records"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
+                Action(s("Tambah","Add"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}
+            }}
+            // Keep long lists bounded; the user can reveal all records without
+            // abandoning the detail modal or the current scroll position.
+            var shown by remember{mutableIntStateOf(12)}
+            rows.take(shown).forEachIndexed{i,e->RevealItem(i+2){CatalogGroup{
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.weight(1f)){
+                        CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+
+                            if(e.isPlanned)" · "+s("terencana","planned")else "",e.signed,
+                            modifier=Modifier.testTag("tracker-row-"+e.id),open={model.update{copy(panel=Panel.Receipt,receipt=e,receiptOrigin=Panel.TrackerDetail)}})
+                    }
+                    Box(Modifier.size(48.dp).testTag("tracker-unlink-"+e.id).motionClick{
+                        model.update{copy(panel=Panel.TrackerUnlink,selectedTrackerRow=e.id,trackerIssue=null)}
+                    },contentAlignment=Alignment.Center){Label("−",20,true,s.red)}
+                }
+            }}}
+            if(rows.size>shown)Action(s("Tampilkan lagi","Show more"),Modifier.fillMaxWidth()){shown+=12}
+            if(rows.isEmpty())RevealItem(2){Label(s("Belum ada transaksi terkait","No linked records"),14,color=s.muted)}
+            RevealItem(rows.take(shown).size+3){Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Action(s("Duplikat pelacak","Duplicate tracker"),Modifier.fillMaxWidth().testTag("tracker-duplicate"),enabled=!session.saving){
+                    model.applyTracker(TrackerChange.Duplicate(t.id,UUID.randomUUID().toString()))
+                }
+                IntentAction(s("Hapus pelacak","Delete tracker"),Modifier.fillMaxWidth().testTag("tracker-delete"),ActionIntent.Destructive,!session.saving){navigate(Panel.TrackerDelete)}
+                TrackerError(session)
+            }}
+        }
+        Panel.TrackerLink->{
+            if(t==null)return
+            var query by remember{mutableStateOf("")}
+            var selected by remember{mutableStateOf(emptySet<String>())}
+            var shown by remember(query){mutableIntStateOf(12)}
+            val linked=t.ruleLinks+t.manualLinks
+            val candidates=remember(ledger,t,query){(ledger.entries+ledger.planned).filter{it.id !in linked&&
+                listOf(it.note,it.category.name,it.account.name).any{label->label.contains(query.trim(),true)}}}
+            FormWithPinnedAction(body={
+                RevealItem(0){Field(query,s("Cari transaksi","Find records"),"tracker-link-search"){query=it.take(100)}}
+                CatalogGroup{candidates.take(shown).forEachIndexed{i,e->
+                    if(i>0)SheetRule()
+                    Row(Modifier.fillMaxWidth().heightIn(min=55.dp).motionSelect(e.id in selected){
+                        selected=if(e.id in selected)selected-e.id else selected+e.id
+                    }.testTag("tracker-link-row-"+e.id).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Entity(e.category)
+                        Column(Modifier.weight(1f)){Label(e.note.ifBlank{e.category.name},14,true);Label(s.day(e.date)+" · "+e.account.name,12,color=s.muted)}
+                        Label(s.money(e.signed),13,true)
+                        if(e.id in selected)Label("✓",16,true,s.green)
+                    }
+                }}
+                if(candidates.size>shown)Action(s("Tampilkan lagi","Show more"),Modifier.fillMaxWidth()){shown+=12}
+                TrackerError(session)
+            },footer={
+                Action(s("Tambahkan","Attach")+" ("+selected.size+")",Modifier.fillMaxWidth().testTag("tracker-link-save"),true,!session.saving&&selected.isNotEmpty()){
+                    model.applyTracker(TrackerChange.Link(t.id,selected))
+                }
+            })
+        }
+        Panel.TrackerDelete,Panel.TrackerUnlink->{
+            if(t==null)return
+            val unlink=session.panel==Panel.TrackerUnlink
+            Confirmation(if(unlink)s("Lepas transaksi?","Unlink transaction?")else s("Hapus pelacak?","Delete tracker?"),
+                if(unlink)s("Transaksi hanya dilepas dari pelacak dan tidak ditautkan ulang oleh aturan.","The record is detached and will not be relinked by rules.")
+                else s("Pelacak dan kaitannya dihapus. Transaksi dan saldo akun tetap utuh.","The tracker and its links are removed. Transactions and balances stay intact."),
+                s("Batal","Cancel"),if(unlink)s("Lepas","Unlink")else s("Hapus pelacak","Delete tracker"),
+                "tracker-confirm",!session.saving,session.trackerIssue!=null,{model.update{back()}}){
+                if(unlink)session.selectedTrackerRow?.let{model.applyTracker(TrackerChange.Unlink(t.id,setOf(it)))}
+                else model.applyTracker(TrackerChange.Delete(t.id))
+            }
+        }
+        else->Unit
+    }
+}

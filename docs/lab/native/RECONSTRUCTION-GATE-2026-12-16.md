@@ -165,3 +165,19 @@ never change balances or transaction history. IDR-only projection rounds
 displayed contributions to whole IDR; actual cross-currency precision, reached
 hold lifecycle, historical pace/feasibility, what-if, access and persistence are
 not implemented. No physical verification or installer.
+
+### Tracker management slice
+
+Source oracle: tracker creation/edit/detail, shared tracker types,
+save-tracker-rules, sync-tracker-rules, add/remove-transactions and duplicate.
+Rule links use the full matching record, matching primary category, split
+category or tag once. Rule cleanup does not remove manual links; explicit
+unlink is rejected for future auto-linking; trash keeps membership and
+restore recovers it. Dates and limit are optional; support spending, income
+target and income cap. Actual metrics deliberately exclude planned rows
+(which may still be attached and shown) and balance adjustments/transfers.
+Synthetic CRUD, duplicate, archive and restore are metadata only; tracker
+mutations clear the previous ledger undo snapshot to avoid resurrecting
+removed links. The live fixture has no category limit lines or AI links.
+Per-line limits, AI, full statistics, shared permissions, production persistence
+and physical verification remain open. No APK.

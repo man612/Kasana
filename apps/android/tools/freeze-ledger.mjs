@@ -62,7 +62,7 @@ console.log('Lajur. Lab core projection SHA-256:', sha(text));
 // Preserve the exact core projection above, then extend with fixture-backed
 // metadata. Store only mapped fields and checked IDs, never a mock session.
 const details = {
-  schema: 2,
+  schema: 3,
   defaultCategoryId: data.user.defaultCategoryId,
   categoryMetadata: select(data.categories, ['id', 'parentId', 'type', 'defaultTagIds', 'applyDefaultTagsOnAiCategorization']),
   accounts: select(data.accounts, ['id', 'accountCategory', 'creditLimit']),
@@ -82,7 +82,13 @@ const details = {
     plannedMonthly: row.plannedMonthly, status: row.status, holdDays: row.reachedHoldDays,
     // The fixture uses percent-only account allocation. Keep it explicit.
     shares: row.accounts.map(a => ({accountId: a.accountId, percent: a.sharePercent}))})),
-  trackers: select(data.trackers, ['id', 'name', 'startDate', 'endDate', 'limitAmount', 'categoryIds', 'logoColor']),
+  trackers: data.trackers.map(row=>({
+    ...select([row], ['id', 'name', 'startDate', 'endDate', 'limitAmount', 'categoryIds', 'logoColor', 'limitKind', 'status', 'rulesEnabled', 'rulesCleanup'])[0],
+    tagIds: row.tags.map(tag=>tag.id),
+    // Exact source fixture's linked row definition. Seed has no split rows.
+    ruleLinks: data.transactions.filter(tx=>!tx.transferId && tx.time.slice(0,10)>=row.startDate &&
+      tx.time.slice(0,10)<=row.endDate && row.categoryIds.includes(tx.categoryId)).map(tx=>tx.id)
+  })),
 };
 assert.equal(details.records.length, 575);
 assert.equal(details.payees.length, 14);
@@ -96,7 +102,7 @@ for (const row of details.goals) {
   for (const share of row.shares) assert.ok(Number.isSafeInteger(share.percent));
 }
 const extended = JSON.stringify({...ledger, details});
-assert.equal(sha(extended), '84ea1b95daa96cf873fc94587b196061e5ed98c29e07319eb68285435d3e1419');
+assert.equal(sha(extended), '025520d2d1edbd8880381fe5453ce20b2d8bfc431363ae3fada9c81ace3361f6');
 console.log('Lajur. Lab expanded SHA-256:', sha(extended));
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'ledger.json'), extended);

@@ -45,6 +45,36 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun trackerCreatesLinksRejectsAndDeletesWithoutChangingTransactions() {
+        start()
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Trackers)}}
+        val before=ui.activity.model.state.value.ledger!!
+        val row=before.entries.first()
+        ui.onNodeWithTag("tracker-create").performClick()
+        ui.onNodeWithTag("tracker-name").performTextInput("Pelacak uji")
+        ui.onNodeWithTag("tracker-limit").performScrollTo().performTextInput("750000")
+        capture("tracker-create-id-390",dialog=true)
+        ui.onNodeWithTag("tracker-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.TrackerDetail}
+        val id=ui.activity.model.state.value.selectedEntityId!!
+        ui.onNodeWithTag("tracker-link").performScrollTo().performClick()
+        ui.onNodeWithTag("tracker-link-row-"+row.id).performScrollTo().performClick()
+        ui.onNodeWithTag("tracker-link-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.TrackerDetail}
+        assertTrue(row.id in ui.activity.model.state.value.ledger!!.catalog.trackers.single{it.id==id}.manualLinks)
+        capture("tracker-managed-id-390",dialog=true)
+        ui.onNodeWithTag("tracker-unlink-"+row.id).performScrollTo().performClick()
+        ui.onNodeWithTag("tracker-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.TrackerDetail}
+        assertTrue(row.id in ui.activity.model.state.value.ledger!!.catalog.trackers.single{it.id==id}.rejected)
+        ui.onNodeWithTag("tracker-delete").performScrollTo().performClick()
+        capture("tracker-delete-id-390",dialog=true)
+        ui.onNodeWithTag("tracker-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Trackers}
+        val after=ui.activity.model.state.value.ledger!!
+        assertEquals(before.entries,after.entries);assertEquals(before.balances,after.balances)
+    }
+
     @Test fun goalCreateEditArchiveRestoreAndDeleteNeverMovesMoney() {
         start()
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Goals)}}

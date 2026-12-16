@@ -123,5 +123,5 @@ internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
         return e.copy(category=mapped(e.category),splits=splits)
     }
     return copy(categories=nextCategories,defaultCategoryId=nextDefault,catalog=nextCatalog,
-        entries=entries.map(::row),planned=planned.map(::row),deleted=deleted.map{it.copy(entries=it.entries.map(::row))})
+        entries=entries.map(::row),planned=planned.map(::row),deleted=deleted.map{it.copy(entries=it.entries.map(::row))}).reconcileTrackers()
 }

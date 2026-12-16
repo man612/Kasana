@@ -121,6 +121,10 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
     val current = entries.map(::remap)
     val future = planned.map(::remap)
     // Keep fixture-derived lookup in sync with live rows, rather than retaining stale metadata.
+    if(change is MetadataChange.DeleteTag)next=next.copy(trackers=next.trackers.map{tracker->
+        val tags=tracker.tagIds-change.id
+        tracker.copy(tagIds=tags,rulesEnabled=tracker.rulesEnabled&&(tracker.categoryIds.isNotEmpty()||tags.isNotEmpty()))
+    })
     next = next.copy(records = (current + future).associate { it.id to RecordDetails(it.payeeId, it.tagIds, it.reference, it.url) })
-    return copy(categories = revisedCategories, entries = current, planned = future, deleted = deleted.map { it.copy(entries = it.entries.map(::remap)) }, catalog = next)
+    return copy(categories = revisedCategories, entries = current, planned = future, deleted = deleted.map { it.copy(entries = it.entries.map(::remap)) }, catalog = next).reconcileTrackers()
 }
