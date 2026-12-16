@@ -16,6 +16,8 @@ class WorkspaceProjectionTest {
         assertEquals(4, material.shell().backdropBlur)
         assertEquals(0, material.copy(tuning = material.tuning.copy(solid = true)).shell().backdropBlur)
         assertEquals(Tab.Accounts, base.copy(tab = Tab.Accounts).shell().tab)
+        assertNotEquals(base.workspace(),base.copy(accountSort=AccountSort.Balance).workspace())
+        assertEquals(AccountSort.Balance,base.copy(accountSort=AccountSort.Balance).workspace().accountSort)
     }
 
     @Test fun exactJournalIndexMatchesExistingGroupingAndFiltering() {

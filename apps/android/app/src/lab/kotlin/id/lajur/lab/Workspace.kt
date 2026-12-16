@@ -225,10 +225,10 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
 }
 
 internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean,
-    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean)
+    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort)
 
 internal fun Session.workspace(): WorkspaceState =
-    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null)
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort)
 
 @Composable
 private fun PageTitle(value: String) {

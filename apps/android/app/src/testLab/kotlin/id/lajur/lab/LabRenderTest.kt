@@ -85,6 +85,11 @@ class LabRenderTest {
         assertEquals(300000L,revised.balances.entries.single{it.key.id==id}.value)
         assertEquals(before.months.map{it.income to it.expense},revised.months.map{it.income to it.expense})
         assertEquals(50000L,revised.entries.single{it.balanceAdjustment}.signed)
+        ui.onNodeWithTag("account-undo-adjustment").performScrollTo().performClick()
+        val undone=ui.activity.model.state.value
+        assertEquals(250000L,undone.ledger!!.balances.entries.single{it.key.id==id}.value)
+        assertTrue(undone.ledger!!.entries.none{it.balanceAdjustment})
+        assertNull(undone.correctionUndoAccountId)
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("account-sort").performScrollTo().performClick()
         ui.onNodeWithTag("account-sort-Balance").performClick()

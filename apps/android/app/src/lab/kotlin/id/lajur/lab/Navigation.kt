@@ -235,7 +235,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 val row = batch.entries.first()
                 CatalogRow(row.note.ifBlank { row.category.name }, s.day(row.date), row.signed)
                 Action(s("Pulihkan", "Restore"), Modifier.fillMaxWidth()) {
-                    model.update { copy(ledger = ledger.restore(batch), undoLedger = null) }
+                    model.update { copy(ledger = ledger.restore(batch), undoLedger = null, correctionUndoAccountId = null) }
                 }
             } }
         }

@@ -164,6 +164,10 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
                 model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)}
             }
         }
+        AnimatedVisibility(session.correctionUndoAccountId==account.id && session.undoLedger!=null) {
+            Action(s("Urungkan koreksi","Undo adjustment"),Modifier.fillMaxWidth().testTag("account-undo-adjustment"),
+                onClick=model::undoAccountCorrection)
+        }
     } }
     RevealItem(1) { CatalogGroup {
         CatalogRow(s("Saldo awal","Opening balance"),amount=account.opening)

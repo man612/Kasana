@@ -60,7 +60,7 @@ internal data class Session(
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
     val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null,
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
-    val accountSort: AccountSort = AccountSort.Auto
+    val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null
 ) {
     fun back(): Session = when {
         saving -> this
@@ -182,16 +182,22 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             val result=withContext(Dispatchers.Default) {
                 runCatching {
                     val next=ledger.changeAccount(change)
-                    val undo=if(change is AccountChange.Adjust) ledger else current.undoLedger?.changeAccount(change)
+                    val undo=if(change is AccountChange.Adjust) { if(next === ledger) current.undoLedger else ledger } else current.undoLedger?.changeAccount(change)
                     next to undo
                 }
             }
             if(generation!=ticket || mutable.value.panel!=current.panel) return@launch
             mutable.value=result.fold(onSuccess={ (next,undo) ->
                 current.copy(ledger=next,undoLedger=undo,selectedAccountId=change.id,panel=Panel.AccountDetail,
-                    saving=false,saveFailed=false,saved=change is AccountChange.Adjust && next!==ledger)
+                    saving=false,saveFailed=false,saved=if(change is AccountChange.Adjust && next!==ledger) true else current.saved,
+                    correctionUndoAccountId=if(change is AccountChange.Adjust && next!==ledger) change.id else current.correctionUndoAccountId)
             },onFailure={current.copy(saving=false,saveFailed=true)})
         }
+    }
+    fun undoAccountCorrection() = update {
+        val previous=undoLedger ?: return@update this
+        if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
+        else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this
@@ -220,13 +226,13 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             val next = withContext(Dispatchers.Default) { runCatching { ledger.trash(id) }.getOrNull() }
             if (generation != ticket || mutable.value.receipt?.id != id) return@launch
             mutable.value = if (next == null) current.copy(saveFailed = true) else current.copy(
-                ledger = next, undoLedger = ledger, panel = null, receipt = null, receiptOrigin = null,
+                ledger = next, undoLedger = ledger, correctionUndoAccountId = null, panel = null, receipt = null, receiptOrigin = null,
                 tab = Tab.Journal, offset = 0, saved = true, saveFailed = false)
         }
     }
     fun undo() = update {
         val previous = undoLedger ?: return@update this
-        if (panel != null) this else copy(ledger = previous, undoLedger = null, saved = false, offset = 0)
+        if (panel != null) this else copy(ledger = previous, undoLedger = null, correctionUndoAccountId = null, saved = false, offset = 0)
     }
     fun save() {
         val current = mutable.value
@@ -240,7 +246,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             val next = withContext(Dispatchers.Default) { runCatching { ledger.simulate(draft) }.getOrNull() }
             if (generation != ticket || mutable.value.draft?.key != draft.key) return@launch
             mutable.value = if (next == null) current.copy(saveFailed = true) else {
-                val base = current.copy(ledger = next, undoLedger = ledger, panel = null,
+                val base = current.copy(ledger = next, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
                     draft = null, original = null, receipt = null, receiptOrigin = null, saved = true,
                     tab = Tab.Journal, offset = 0, filter = "", filters = JournalFilter(), saveFailed = false)
                 if (current.createMore && draft.editingId == null) {

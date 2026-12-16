@@ -120,3 +120,5 @@ The exact account routes are still partial: server authorization/persistence, fu
 types/credit semantics, opening/category edit side effects, archive/deletion, groups, sharing,
 linked providers, visibility and editing correction rows are open. Loan/vehicle are not
 generic manual accounts. The next host evidence is required before claiming this slice passed.
+
+- Account slice follow-up: initial exact-head host compilation at 0b773f8 rejected an omitted account sort projection; correction carries only sort into WorkspaceState. Correction undo is exposed in account detail, preserves the account and prior metadata changes, and is cleared when a different ledger mutation takes over the undo snapshot. The exact-head interaction test now exercises undo. Physical evidence and packaging remain blocked.
