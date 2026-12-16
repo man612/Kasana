@@ -45,11 +45,83 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.AiModels)}}
+        capture("ai-models-empty-id-390")
+        ui.onNodeWithTag("ai-profile-add").performScrollTo().performClick()
+        ui.onNodeWithTag("ai-profile-name").performScrollTo().performTextInput("Profil uji")
+        ui.onNodeWithTag("ai-profile-model").performScrollTo().performTextInput("model-uji")
+        ui.onNodeWithTag("ai-profile-save").performScrollTo().performClick()
+        ui.onNodeWithTag("ai-profile-health-sample-ai-1").performScrollTo().performClick()
+        capture("ai-models-configured-id-390")
+        ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.AiFeatures)}}
+        ui.onNodeWithTag("ai-feature-Categorization").performScrollTo().performClick()
+        ui.onNodeWithTag("ai-pick-sample-ai-1").performScrollTo().performClick()
+        assertEquals(id.lajur.mobile.AiPick.Connection("sample-ai-1"),ui.activity.model.state.value.aiConfiguration.picks[id.lajur.mobile.AiFeature.Categorization])
+        capture("ai-feature-configured-id-390")
+        ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.AiModels)}}
+        ui.onNodeWithTag("ai-profile-health-sample-ai-1").performScrollTo().performClick()
+        ui.onNodeWithTag("ai-profile-delete-sample-ai-1").performScrollTo().performClick()
+        ui.onNodeWithTag("ai-profile-delete-confirm").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.aiConfiguration.picks.isEmpty())
+        assertTrue(ui.activity.model.state.value.aiConfiguration.profiles.isEmpty())
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun aiAutomaticNeverShowsServerFallbackForInvalidPrivateConnection(){
+        start()
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.AiFeatures,
+            aiConfiguration=id.lajur.mobile.AiConfiguration().add("Koneksi uji",id.lajur.mobile.AiProvider.Custom,"model-uji")!!)}}
+        ui.onAllNodesWithText("Diblokir: semua koneksi pribadi gagal").assertCountEquals(6)
+        capture("ai-features-blocked-id-390")
+        assertTrue(ui.activity.model.state.value.aiConfiguration.resolve(id.lajur.mobile.AiFeature.Categorization,true) is id.lajur.mobile.AiResolution.AllConnectionsDown)
+    }
+
+    @Test fun sharingInboxGuardsCurrencyAndSupportsAcceptLeaveWithoutLedgerChanges(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.SharedWithMe)}}
+        capture("shared-with-me-id-390")
+        ui.onNodeWithTag("share-review-invite-tracker").performScrollTo().performClick()
+        ui.onNodeWithTag("share-accept-invite-tracker").assertIsNotEnabled()
+        ui.onNodeWithTag("share-review-invite-house").performScrollTo().performClick()
+        capture("share-invitation-review-id-390")
+        ui.onNodeWithTag("share-accept-invite-house").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.sharingLab.received.any{it.id=="accepted-invite-house"})
+        ui.onNodeWithTag("share-leave-accepted-invite-house").performScrollTo().performClick()
+        ui.onNodeWithTag("share-leave-confirm").performScrollTo().performClick()
+        assertFalse(ui.activity.model.state.value.sharingLab.received.any{it.id=="accepted-invite-house"})
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun householdInvitationAndPermissionFlowsAreLocalAndGuarded(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Household)}}
+        capture("household-overview-id-390")
+        ui.onNodeWithTag("house-member-edit-member-1").performScrollTo().performClick()
+        ui.onNodeWithTag("house-member-Read").performScrollTo().performClick()
+        ui.onNodeWithTag("house-member-save").performScrollTo().performClick()
+        assertEquals(id.lajur.mobile.SharePermission.Read,ui.activity.model.state.value.sharingLab.members.single().access.permission)
+        ui.onNodeWithTag("house-invite-email").performScrollTo().performTextInput("friend@example.invalid")
+        ui.onNodeWithTag("house-invite-Write").performScrollTo().performClick()
+        ui.onNodeWithTag("house-invite-Own").performScrollTo().performClick()
+        capture("household-invite-id-390")
+        ui.onNodeWithTag("house-invite-create").performScrollTo().performClick()
+        assertEquals("friend@example.invalid",ui.activity.model.state.value.sharingLab.sent.single().recipientEmail)
+        ui.onNodeWithTag("house-invite-cancel-sent-1").performScrollTo().performClick()
+        ui.onNodeWithTag("house-invite-cancel-confirm").performScrollTo().performClick()
+        assertEquals(id.lajur.mobile.ShareInvitationStatus.Revoked,ui.activity.model.state.value.sharingLab.sent.single().status)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes(){
         start()
         val original=ui.activity.model.state.value.ledger!!
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.AiSettings)}}
-        ui.onNodeWithTag("ai-connected-apps").performClick()
+        ui.onNodeWithTag("ai-connected-apps").performScrollTo().performClick()
         capture("connected-apps-empty-id-390")
         ui.onNodeWithTag("consent-open").performClick()
         capture("oauth-permissions-id-390")

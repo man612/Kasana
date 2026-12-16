@@ -603,3 +603,42 @@ only a matched correlation and typed server-like outcome, maps to internal
 destinations, and is exercised with a one-use local scenario; does not claim
 server verification or actual navigation on an external callback. Four
 routes partial, live integration, AI models and feature configuration open.
+
+### Sharing and household sample lifecycle
+
+Oracle: shared-with-me.vue, household/index.vue, frontend API share.ts, shared
+types/sharing.ts and backend share.route.ts, invitation create/accept/resend,
+member update/leave and authorize-account-write/can-user-access-resource.
+Household resource IDs belong to the owner; no manage permission for a
+household. Account/household write scopes permit own/all transactions;
+tracker write only attaches/detaches the recipient's own transaction and
+does not grant account writes. Read drops the write policy. Invitation
+acceptance requires the rightful recipient, active nonexpired invitation,
+matching base currency and backend seat/currency locks. The common
+contract tests these local predicates; the isolated fixture supports
+receive/review/accept/decline/leave, member permission update/revoke, and
+sample invitations with 7-day expiry, at most 10 pending, and 3 resends
+per 24h. Only @example.invalid addresses are accepted. No genuine emails,
+invite links, tokens, externally shared resources or financial transactions
+are created/deleted/changed. No real seat entitlements, reciprocal
+back-invite, cross-tenant access/cleanup, notification delivery or backend
+transactions; both routes remain partial.
+
+### AI configuration privacy and model resolution
+
+Oracle: shared settings types, ai-connections, ai-feature-settings,
+resolve-feature-model-display, ai-model resolution ladder and
+ai-custom-instructions, frontend AI models and features pages. The common
+projection preserves six feature types, 20-profile cap, case-insensitive
+names (50 characters), model limit (200), instructions (2000), default
+profile ordering and deletion clearing explicit pins. Explicit invalid
+private selection remains a retry candidate; automatic selects the first
+valid private profile. If any private profiles exist and none is usable,
+automatic resolution refuses instead of sending data to an included
+server. The pure contract also covers eligible explicit server selection
+and no-private-profile server default; actual server availability is false
+in native lab. Custom instructions cannot be applied to server-served
+features. Native profiles contain only local sample provider/name/model
+metadata; no credentials, custom provider URLs, model listing, real
+connection validation, production settings, AI requests or ledger mutation.
+Two additional routes partial, actual AI categorization remains missing.

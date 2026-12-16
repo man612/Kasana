@@ -42,6 +42,10 @@ private fun Style.scopeDetail(scope:String):String=when(scope){
         Label(s("Tidak ada koneksi ke provider atau server pada lingkungan ini.","No provider or server connection in this environment."),13,color=s.muted)
     }
     CatalogGroup{
+        CatalogRow(s("Model AI","AI models"),s("${session.aiConfiguration.profiles.size} profil uji","${session.aiConfiguration.profiles.size} test profiles"),modifier=Modifier.testTag("ai-models"),open={model.update{copy(panel=Panel.AiModels)}})
+        SheetRule()
+        CatalogRow(s("Fitur AI","AI features"),s("Pilihan model per fitur","Model selection by feature"),modifier=Modifier.testTag("ai-features"),open={model.update{copy(panel=Panel.AiFeatures)}})
+        SheetRule()
         CatalogRow(s("Aplikasi terhubung","Connected apps"),s("${session.sampleApps.size} koneksi uji","${session.sampleApps.size} test connections"),
             modifier=Modifier.testTag("ai-connected-apps"),open={model.update{copy(panel=Panel.AiConnectedApps)}})
     }

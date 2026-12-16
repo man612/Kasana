@@ -731,8 +731,8 @@
       "name": "settingsAiFeatures",
       "component": "@/pages/settings/subpages/ai/pages/features.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.AiFeatures: six feature model picks and shared resolution ladder, automatic private-first selection, invalid-all privacy guard, explicit sample connection selection, local instructions. No server entitlement, network, API key, inference or real settings persistence."
     },
     {
       "line": 514,
@@ -741,8 +741,8 @@
       "name": "settingsAiModels",
       "component": "@/pages/settings/subpages/ai/pages/models.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.AiModels: local metadata-only profile add/edit/duplicate/delete/default order, 20-profile and name/model limits, synthetic health scenarios, deleted pins reset to automatic. No credential storage, custom endpoint, live model list, actual test or provider calls."
     },
     {
       "line": 519,
@@ -841,8 +841,8 @@
       "name": "settingsSharedWithMe",
       "component": "@/pages/shared-with-me/shared-with-me.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Dedicated received sample resource groups, invitation review, recipient/expiry/base-currency guards, accept/decline and leave confirmation. No real account/tracker access, invite tokens or server permission checks."
     },
     {
       "line": 567,
@@ -851,8 +851,8 @@
       "name": "settingsHousehold",
       "component": "@/pages/settings/subpages/household/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Dedicated sample household member edit/revoke, read/write and own/all scope, bounded IDR test invitations with resend/cancel and received household list. No emails, tokens, seat entitlement, back-invite or cross-tenant mutations."
     },
     {
       "line": 577,

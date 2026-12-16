@@ -44,9 +44,13 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.SecurityPassword -> invoke("Kata sandi","Password")
     Panel.SecurityDanger -> invoke("Zona berbahaya","Danger zone")
     Panel.AiSettings -> invoke("Pengaturan AI","AI settings")
+    Panel.AiModels -> invoke("Model AI","AI models")
+    Panel.AiFeatures -> invoke("Fitur AI","AI features")
     Panel.AiConnectedApps -> invoke("Aplikasi terhubung","Connected apps")
     Panel.OAuthConsent -> invoke("Persetujuan akses","Access consent")
     Panel.OAuthCallbackLab -> invoke("Callback OAuth","OAuth callback")
+    Panel.SharedWithMe -> invoke("Berbagi dengan saya","Shared with me")
+    Panel.Household -> invoke("Rumah tangga","Household")
     Panel.Trend -> invoke("Detail tren", "Explore trend")
     Panel.Bills -> invoke("Jadwal pembayaran", "Payment schedule")
     Panel.BillDetail -> invoke("Detail biaya berulang","Recurring payment details")
@@ -351,9 +355,13 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.SecurityPassword -> SecurityPasswordPanel(session,model)
                             Panel.SecurityDanger -> SecurityDangerPanel()
                             Panel.AiSettings -> AiSettingsPanel(session,model)
+                            Panel.AiModels -> AiModelsPanel(session,model)
+                            Panel.AiFeatures -> AiFeaturesPanel(session,model)
                             Panel.AiConnectedApps -> ConnectedAppsPanel(session,model)
                             Panel.OAuthConsent -> ConsentPanel(model)
                             Panel.OAuthCallbackLab -> OAuthCallbackPanel()
+                            Panel.SharedWithMe -> SharedWithMePanel(session,model)
+                            Panel.Household -> HouseholdPanel(session,model)
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning) { target ->

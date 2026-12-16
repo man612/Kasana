@@ -46,8 +46,8 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     ImportExport(FeatureFamily.Workspace, "Impor / ekspor", "Import / export", Panel.DataManagement),
     Ai(FeatureFamily.Workspace, "AI", "AI", Panel.AiSettings),
     Connected(FeatureFamily.Workspace, "Koneksi", "Connections"),
-    Sharing(FeatureFamily.Workspace, "Berbagi", "Sharing"),
-    Household(FeatureFamily.Workspace, "Rumah tangga", "Household"),
+    Sharing(FeatureFamily.Workspace, "Berbagi", "Sharing", Panel.SharedWithMe),
+    Household(FeatureFamily.Workspace, "Rumah tangga", "Household", Panel.Household),
     Administration(FeatureFamily.Workspace, "Administrasi", "Administration")
 }
 internal enum class ReportKind(val id: String, val en: String, val idDetail: String, val enDetail: String) {
