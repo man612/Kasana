@@ -131,8 +131,8 @@
       "name": "portfolioTransactionsImport",
       "component": "@/pages/portfolios/transactions-import/page.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local UTF-8 CSV file/paste, configurable source columns and explicit date order, whole-unit IDR buy/sell only, invalid and duplicate exclusion, selected review and atomic full replay; no invented cash funding or provider security resolution, fractional/FX, AI or backend."
     },
     {
       "line": 108,

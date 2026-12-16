@@ -76,6 +76,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.VentureDealDelete -> invoke("Hapus venture?","Delete venture deal?")
     Panel.VentureEventEditor -> invoke("Catat aktivitas","Record activity")
     Panel.VentureEventDelete -> invoke("Hapus aktivitas?","Delete activity?")
+    Panel.PortfolioImport -> invoke("Impor investasi","Import investments")
     Panel.PortfolioDetail -> invoke("Detail portofolio","Portfolio details")
     Panel.PortfolioEditor -> invoke("Atur portofolio","Manage portfolio")
     Panel.PortfolioDelete -> invoke("Hapus portofolio?","Delete portfolio?")
@@ -324,7 +325,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -365,6 +366,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.CsvHistory,Panel.CsvBatchDetail,Panel.CsvBatchDelete -> CsvHistoryPanel(session,ledger,model)
                             Panel.CsvImport -> CsvImportPanel(session,ledger,model)
                             Panel.Venture,Panel.VenturePlatforms,Panel.VenturePlatformEditor,Panel.VenturePlatformDelete,Panel.VentureDealDetail,Panel.VentureDealEditor,Panel.VentureDealDelete,Panel.VentureEventEditor,Panel.VentureEventDelete -> VenturePanel(session,ledger,model)
+                            Panel.PortfolioImport -> PortfolioImportPanel(session,ledger,model)
                             Panel.Investments,Panel.PortfolioDetail,Panel.PortfolioEditor,Panel.PortfolioDelete,Panel.PortfolioEventEditor,Panel.PortfolioEventDelete -> PortfolioPanel(session,ledger,model)
                             Panel.Optimizations,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.ReconcileRestore,Panel.TransferScan,Panel.TransferConfirm -> OptimizationPanel(session,ledger,model)
                             Panel.Automations,Panel.AutomationEditor,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.AutomationHistory -> AutomationPanel(session,ledger,model)

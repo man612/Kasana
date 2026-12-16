@@ -45,6 +45,27 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun portfolioImportMapsAndCommitsRealTrades(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val l=original.savePortfolio(Portfolio("import-p","Uji impor")).savePortfolioEvent("import-p",PortfolioEvent("dep",PortfolioEventKind.Deposit,original.asOf.minusDays(1),100000))
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,ledger=l,panel=Panel.PortfolioDetail,portfolioId="import-p")}}
+        ui.onNodeWithTag("portfolio-import").performScrollTo().performClick()
+        capture("portfolio-import-upload-id-390",dialog=true)
+        ui.runOnIdle{ui.activity.model.pastePortfolioCsv("date,symbol,side,quantity,price,fee,currency\n"+l.asOf+",TEST,buy,10,5000,100,IDR")}
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.stage==CsvStage.Map}
+        capture("portfolio-import-map-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-import-review").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.stage==CsvStage.Review}
+        ui.onNodeWithTag("portfolio-import-row-1").assertExists()
+        capture("portfolio-import-review-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-import-commit").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.stage==CsvStage.Done}
+        assertEquals(49_900L,ui.activity.model.state.value.ledger!!.portfolio("import-p")!!.balance(l.asOf).cash)
+        assertEquals(original.balances,ui.activity.model.state.value.ledger!!.balances)
+        capture("portfolio-import-done-id-390",dialog=true)
+    }
+
     @Test fun ventureCreatesPlatformDealAndInitialEvent(){
         start()
         val original=ui.activity.model.state.value.ledger!!

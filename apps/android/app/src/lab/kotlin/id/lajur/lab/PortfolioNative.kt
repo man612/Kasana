@@ -8,7 +8,7 @@ import java.time.YearMonth
 internal enum class PortfolioKind{Investment,Retirement,Savings,Other}
 internal enum class PortfolioEventKind{Deposit,Withdraw,Buy,Sell,Dividend,Fee,Price}
 internal data class PortfolioEvent(val id:String,val kind:PortfolioEventKind,val date:LocalDate,val amount:Long=0,
-    val symbol:String="",val units:Long=0,val price:Long=0,val fee:Long=0,val note:String="")
+    val symbol:String="",val units:Long=0,val price:Long=0,val fee:Long=0,val note:String="",val sourceRef:String?=null)
 internal data class Portfolio(val id:String,val name:String,val kind:PortfolioKind=PortfolioKind.Investment,
     val description:String="",val enabled:Boolean=true,val events:List<PortfolioEvent> = emptyList())
 internal data class HoldingPosition(val symbol:String,val units:Long,val basis:Long,val price:Long?=null){
@@ -26,7 +26,7 @@ private const val PORTFOLIO_LIMIT=9_000_000_000_000_000L
 private fun portfolioSum(a:Long,b:Long)=Math.addExact(a,b).also{require(it in -PORTFOLIO_LIMIT..PORTFOLIO_LIMIT)}
 private fun portfolioExact(a:Long,b:Long)=Math.multiplyExact(a,b).also{require(it in 0..PORTFOLIO_LIMIT)}
 private fun PortfolioEvent.valid(asOf:LocalDate):Boolean{
-    if(id.isBlank()||date>asOf||date.year<1900||note.length>500||amount !in 0..ACCOUNT_INPUT_LIMIT||
+    if((sourceRef!=null&&!sourceRef.matches(Regex("[a-f0-9]{64}")))||id.isBlank()||date>asOf||date.year<1900||note.length>500||amount !in 0..ACCOUNT_INPUT_LIMIT||
         units !in 0..1_000_000_000L||price !in 0..ACCOUNT_INPUT_LIMIT||fee !in 0..ACCOUNT_INPUT_LIMIT)return false
     val symbolValid=symbol.matches(Regex("[A-Z0-9][A-Z0-9._-]{0,29}"))
     return when(kind){
@@ -88,7 +88,8 @@ internal fun Ledger.deletePortfolio(id:String):Ledger{
 internal fun Ledger.savePortfolioEvent(id:String,e:PortfolioEvent):Ledger{
     val p=requireNotNull(portfolio(id));require(p.enabled)
     val old=p.events.find{it.id==e.id}
-    return savePortfolio(p.copy(events=if(old==null)p.events+e else p.events.map{if(it.id==e.id)e else it}))
+    val saved=e.copy(sourceRef=old?.sourceRef)
+    return savePortfolio(p.copy(events=if(old==null)p.events+saved else p.events.map{if(it.id==e.id)saved else it}))
 }
 internal fun Ledger.removePortfolioEvent(id:String,eventId:String):Ledger{
     val p=requireNotNull(portfolio(id));require(p.enabled&&p.events.any{it.id==eventId})

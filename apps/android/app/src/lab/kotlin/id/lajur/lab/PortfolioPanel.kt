@@ -80,6 +80,9 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("portfolio-edit")){model.update{copy(panel=Panel.PortfolioEditor,portfolioError=false)}}
                 IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("portfolio-delete"),ActionIntent.Destructive,true){model.update{copy(panel=Panel.PortfolioDelete,portfolioError=false)}}
             }}
+            if(p.enabled)Action(s("Impor transaksi CSV","Import CSV trades"),Modifier.fillMaxWidth().testTag("portfolio-import")){
+                model.update{copy(panel=Panel.PortfolioImport,portfolioImport=PortfolioImportWizard(),portfolioPickPending=false)}
+            }
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 listOf(s("Ringkasan","Summary"),s("Posisi","Holdings"),s("Aktivitas","Activity")).forEachIndexed{i,label->
                     Action(label,Modifier.weight(1f).testTag("portfolio-tab-"+i),tab==i){tab=i}

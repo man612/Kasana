@@ -148,6 +148,19 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
         })
 }
 
+@Composable
+internal fun MultilineField(value:String,hint:String,tag:String,change:(String)->Unit){
+    val s=style
+    var focused by remember{mutableStateOf(false)}
+    BasicTextField(value,change,Modifier.fillMaxWidth().testTag(tag).semantics{contentDescription=hint}
+        .onFocusChanged{focused=it.isFocused}.heightIn(min=110.dp,max=180.dp)
+        .background(s.field,RoundedCornerShape(17.dp))
+        .border(1.dp,if(focused)s.text.copy(.4f)else Color.Transparent,RoundedCornerShape(17.dp)).padding(14.dp),
+        textStyle=TextStyle(color=s.text,fontSize=13.sp,fontFeatureSettings="tnum"),
+        cursorBrush=SolidColor(s.text),singleLine=false,minLines=4,maxLines=8,
+        decorationBox={editor->Box{if(value.isEmpty())Label(hint,13,color=s.muted);editor()}})
+}
+
 // The parent sheet supplies a finite safe-area height. Only the content is
 // scrollable; the action and error state occupy the bottom of the same material.
 @Composable

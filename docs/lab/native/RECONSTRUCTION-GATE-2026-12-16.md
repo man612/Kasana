@@ -476,3 +476,16 @@ no pretend market value. Local simple net-invested multiples and P/L explicitly
 not full upstream waterfall/IRR parity. No automatic carry, journal links,
 production provider access, logo or FX. Never moves journal money. 57 partial,
 30 missing, 9 structural-open. No APK or physical acceptance.
+
+### Portfolio trade CSV import
+
+Oracle portfolios/transactions-import/{page.vue,upload-step.vue,column-mapping-step.vue,
+review-step.vue,parse-csv-local.ts}. Native local UTF-8 file or paste (bounded parser)
+and configurable source column mapping with explicit date order, review of whole IDR
+buy/sell rows, optional fee and IDR column. Invalid quantities, fractional prices,
+foreign currency, unrecognized sides and exact duplicates are excluded. Replay source
+hash survives edits; deletion is explicit. All selected events must replay without
+negative cash or units; no auto-deposit, quote lookup, AI or real trades. Local result
+reports before/after cash. No provider security resolution, support for all side
+mapping values, fractional assets, FX, linked journal funding, API or physical evidence.
+58 partial, 29 missing, 9 structural-open.
