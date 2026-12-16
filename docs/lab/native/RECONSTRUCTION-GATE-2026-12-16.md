@@ -681,3 +681,30 @@ limits. Structured CSV paste invokes the existing actual parser, mapping
 and review instead of guessing free text. Existing CSV commit still
 requires its normal explicit review. PDF/image AI extraction, encrypted
 MNY decoding, mapping/transfer/void handling and server jobs remain open.
+
+### Provider, billing, administration and route compatibility boundaries
+
+Oracle: accounts integration details and rename/disconnect dialogs,
+bank-data providers API and route/controller; billing guard, plan-billing
+view-model and shared billing types; admin page, notification draft and
+admin routes; not-found and current router. The synthetic connection uses
+only existing disposable ledger account references, supports rename
+(255 characters), consent expiration inspection and explicit disconnect
+without deleting accounts. Actual provider capability, credentials,
+entitlement, ownership and sync responses must be server verified; lab
+cannot call these endpoints. Billing starts unverified and uses clearly
+labeled sample projections for trial, expired period, paused, past due,
+cancellation, lifetime, activation and App Store versus Stripe provider.
+No price or entitlement claims for the real user, checkout, charge,
+portal or plan mutations. Admin starts unauthorized, sample preview is
+not a role grant; price sync/upload remain disabled, draft notification
+requires explicit @example.invalid recipients (max 20), title ≤200,
+message ≤1,000; no all-user or real notifications or URL. The compatibility
+resolver covers nine structural aliases, the newly implemented routes and
+unknown/missing resource recovery. It rejects external, query-bearing,
+encoded and malformed paths and never echoes the attempted path.
+Internal route check is explicitly lab-only; no intent receiver, OAuth
+deep link or actual production auth/base-currency guard. Structural
+records remain open pending complete navigation/guard verification.
+All 87 nonstructural records now have *partial* implementations; no
+production route, action-instance or device coverage claim is implied.

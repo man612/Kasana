@@ -37,7 +37,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Language(FeatureFamily.Personal, "Bahasa", "Language", Panel.Language),
     General(FeatureFamily.Personal, "Umum", "General", Panel.General),
     Security(FeatureFamily.Personal, "Keamanan", "Security", Panel.Security),
-    Billing(FeatureFamily.Personal, "Langganan Lajur", "Lajur subscription"),
+    Billing(FeatureFamily.Personal, "Langganan Lajur", "Lajur subscription", Panel.Billing),
     Currencies(FeatureFamily.Workspace, "Mata uang", "Currencies", Panel.Currencies),
     Categories(FeatureFamily.Workspace, "Kategori", "Categories", Panel.Categories),
     Tags(FeatureFamily.Workspace, "Tag", "Tags", Panel.TagDirectory),
@@ -45,10 +45,10 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     AccountGroups(FeatureFamily.Workspace, "Grup akun", "Account groups", Panel.AccountGroups),
     ImportExport(FeatureFamily.Workspace, "Impor / ekspor", "Import / export", Panel.DataManagement),
     Ai(FeatureFamily.Workspace, "AI", "AI", Panel.AiSettings),
-    Connected(FeatureFamily.Workspace, "Koneksi", "Connections"),
+    Connected(FeatureFamily.Workspace, "Koneksi", "Connections", Panel.BankConnections),
     Sharing(FeatureFamily.Workspace, "Berbagi", "Sharing", Panel.SharedWithMe),
     Household(FeatureFamily.Workspace, "Rumah tangga", "Household", Panel.Household),
-    Administration(FeatureFamily.Workspace, "Administrasi", "Administration")
+    Administration(FeatureFamily.Workspace, "Administrasi", "Administration", Panel.Administration)
 }
 internal enum class ReportKind(val id: String, val en: String, val idDetail: String, val enDetail: String) {
     Spending("Pengeluaran", "Spending", "Komposisi kategori", "Category breakdown"),
@@ -65,6 +65,7 @@ internal fun Style.reportName(kind: ReportKind) = invoke(kind.id, kind.en)
 internal fun Style.reportDescription(kind: ReportKind) = invoke(kind.idDetail, kind.enDetail)
 internal fun Style.featureName(route: FeatureRoute) = invoke(route.id, route.en)
 internal fun Session.openFeature(route: FeatureRoute): Session = when (route) {
+    FeatureRoute.Connected -> copy(panel=Panel.BankConnections,feature=route,bankConnection=bankConnection?:ledger?.let(::sampleBank),bankConnectionId=null)
     FeatureRoute.AccountList -> copy(tab = Tab.Accounts, panel = null,groupReturnId=null)
     FeatureRoute.Automations -> copy(panel=Panel.Automations,feature=route,ledger=ledger?.pauseInvalidRules(),autoResult=null)
     FeatureRoute.Journal -> copy(tab = Tab.Journal, panel = null, filters = JournalFilter(), filter = "")
@@ -100,6 +101,8 @@ internal fun DirectoryPanel(session: Session, model: LabModel) {
             SheetRule()
             CatalogRow(s("Simulasi saldo", "Balance trial"), modifier = Modifier.testTag("trial"),
                 open = { model.update { copy(panel = Panel.Trial) } })
+            SheetRule()
+            CatalogRow(s("Uji navigasi internal","Test internal navigation"),modifier=Modifier.testTag("route-check"),open={model.update{copy(panel=Panel.RouteCheck)}})
         }
     }
     FeatureFamily.entries.forEachIndexed { i, family -> RevealItem(i+1) {

@@ -45,6 +45,80 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun sampleBankConnectionRenameExpireDisconnectPreservesLedger(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false).openFeature(FeatureRoute.Connected)}}
+        ui.onNodeWithTag("bank-open-sample-bank").performScrollTo().performClick()
+        capture("bank-connection-detail-id-390")
+        ui.onNodeWithTag("bank-rename").performScrollTo().performClick()
+        ui.onNodeWithTag("bank-name").performTextClearance()
+        ui.onNodeWithTag("bank-name").performTextInput("Rekening contoh")
+        ui.onNodeWithTag("bank-save-name").performScrollTo().performClick()
+        assertEquals("Rekening contoh",ui.activity.model.state.value.bankConnection!!.name)
+        ui.onNodeWithTag("bank-consent-scenario").performScrollTo().performClick()
+        ui.onNodeWithText("Skenario consent kedaluwarsa").assertExists()
+        ui.onNodeWithTag("bank-sync").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithTag("bank-disconnect").performScrollTo().performClick()
+        capture("bank-disconnect-confirm-id-390")
+        ui.onNodeWithTag("bank-disconnect-confirm").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.bankConnection!!.disconnected)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun billingScenarioDoesNotAuthorizeCheckoutOrChangeEntitlements(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Billing)}}
+        capture("billing-unverified-id-390")
+        ui.onNodeWithTag("billing-manage").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithTag("billing-scenario").performScrollTo().performClick()
+        ui.onNodeWithTag("billing-scenario-PastDue").performScrollTo().performClick()
+        ui.onNodeWithTag("billing-status").assertTextEquals("Pembayaran tertunda")
+        capture("billing-past-due-id-390")
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun adminPreviewNeverGrantsAuthorityOrSends(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Administration)}}
+        capture("admin-unverified-id-390")
+        ui.onNodeWithTag("admin-sample").performScrollTo().performClick()
+        ui.onNodeWithTag("admin-price-sync").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithTag("admin-notifications").performScrollTo().performClick()
+        ui.onNodeWithTag("admin-review").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithTag("admin-title").performScrollTo().performTextInput("Notifikasi contoh")
+        ui.onNodeWithTag("admin-recipients").performScrollTo().performTextInput("sample@example.invalid")
+        ui.onNodeWithTag("admin-review").performScrollTo().performClick()
+        ui.onNodeWithTag("admin-send").performScrollTo().assertIsNotEnabled()
+        capture("admin-broadcast-preview-id-390")
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun internalLegacyPathsAndUnknownRecoveryNeverExposeExternalUrl(){
+        start()
+        val current=ui.activity.model.state.value
+        val original=current.ledger!!
+        assertEquals(Panel.AiModels,current.openInternalPath("/settings/ai/endpoints").panel)
+        assertEquals(Panel.AiConnectedApps,current.openInternalPath("/settings/ai-integrations").panel)
+        assertEquals(Panel.Bills,current.openInternalPath("/planned/subscriptions").panel)
+        val bill=original.bills.first()
+        assertEquals(bill.id,current.openInternalPath("/planned/subscriptions/"+bill.id).selectedBillId)
+        assertEquals(Tab.Accounts,current.openInternalPath("/accounts/integrations").tab)
+        assertEquals(id.lajur.mobile.IdentityPage.SignIn,current.openInternalPath("/auth").identityLab?.page)
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.RouteCheck)}}
+        ui.onNodeWithTag("route-check-value").performTextInput("/rute-uji-tidak-ada")
+        ui.onNodeWithTag("route-check-open").performScrollTo().performClick()
+        capture("not-found-id-390")
+        ui.onNodeWithTag("route-notfound-back").performScrollTo().performClick()
+        assertEquals(Panel.RouteCheck,ui.activity.model.state.value.panel)
+        ui.runOnIdle{ui.activity.model.update{openInternalPath("/unknown")}}
+        ui.onNodeWithTag("route-notfound-home").performScrollTo().performClick()
+        assertEquals(Tab.Dashboard,ui.activity.model.state.value.tab)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun statementTextUsesExistingCsvMappingWithoutAutomaticCommit(){
         start()
         val original=ui.activity.model.state.value.ledger!!
@@ -82,7 +156,8 @@ class LabRenderTest {
         ui.onNodeWithTag("opt-ai-cat").performScrollTo().performClick()
         capture("ai-categorization-candidates-id-390")
         ui.onNodeWithTag("ai-cat-all").performScrollTo().performClick()
-        ui.onNodeWithTag("ai-cat-run").assertIsNotEnabled()
+        ui.onNodeWithText("Tinjau cakupan").assertExists()
+        ui.onNodeWithTag("ai-cat-run").assertIsDisplayed().assertIsNotEnabled()
         capture("ai-categorization-review-id-390")
         ui.onNodeWithTag("ai-cat-cancel").performScrollTo().performClick()
         ui.onNodeWithTag("ai-cat-history").performScrollTo().performClick()

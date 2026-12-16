@@ -12,7 +12,7 @@
       "component": "@/layouts/dashboard.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 26,
@@ -72,7 +72,7 @@
       "component": null,
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 65,
@@ -81,8 +81,8 @@
       "name": "accountIntegrationDetails",
       "component": "@/pages/accounts/integrations/details.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "BankConnections/BankConnectionDetail: synthetic owner-only connection projection, linked sample journal balances, rename, missing record, consent status scenario, explicit disconnect preserving all ledger accounts/transactions. Actual provider credentials/reauthorization, sync, currency and entitlement APIs unconnected."
     },
     {
       "line": 71,
@@ -352,7 +352,7 @@
       "component": null,
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 241,
@@ -362,7 +362,7 @@
       "component": null,
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 249,
@@ -491,8 +491,8 @@
       "name": "settingsPlanBilling",
       "component": "@/pages/settings/subpages/plan-billing/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.Billing: truthful unverified default and pure scenario projection of trial, active, past-due, paused, cancellation, ended, lifetime, activation and Apple management. No real entitlement, purchase, payment, price, checkout or portal action."
     },
     {
       "line": 357,
@@ -711,8 +711,8 @@
       "name": "settingsAdmin",
       "component": "@/pages/settings/subpages/admin/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.Administration: unverified admin default, explicitly sample-only investment/notification tabs, recipient/title/message/icon preview validator, no all-user or real recipient broadcast. No actual admin grant, security price import, sync, user plan update or notification dispatch."
     },
     {
       "line": 501,
@@ -762,7 +762,7 @@
       "component": null,
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 524,
@@ -772,7 +772,7 @@
       "component": null,
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 528,
@@ -832,7 +832,7 @@
       "component": null,
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 561,
@@ -862,7 +862,7 @@
       "component": "@/layouts/auth.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 583,
@@ -952,7 +952,7 @@
       "component": null,
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
     },
     {
       "line": 642,
@@ -961,8 +961,8 @@
       "name": "notFound",
       "component": "@/pages/not-found/not-found.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.NotFound: allowlisted query-free internal compatibility resolver, missing resource fallback, back to internal route check/home without echoing unknown path; no external deep link, OAuth, production authentication or full route dispatch."
     }
   ]
 }

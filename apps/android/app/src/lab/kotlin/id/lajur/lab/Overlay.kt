@@ -82,6 +82,12 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.DataImport -> invoke("Impor data","Import data")
     Panel.StatementImport -> invoke("Impor mutasi","Import statement")
     Panel.MoneyImport -> invoke("Microsoft Money","Microsoft Money")
+    Panel.BankConnections -> invoke("Koneksi rekening","Bank connections")
+    Panel.BankConnectionDetail -> invoke("Detail koneksi","Connection details")
+    Panel.Billing -> invoke("Paket & tagihan","Plan & billing")
+    Panel.Administration -> invoke("Administrasi","Administration")
+    Panel.RouteCheck -> invoke("Uji navigasi","Route check")
+    Panel.NotFound -> invoke("Rute tidak tersedia","Route unavailable")
     Panel.Investments -> invoke("Investasi","Investments")
     Panel.Venture -> invoke("Venture","Venture")
     Panel.VenturePlatforms -> invoke("Platform venture","Venture platforms")
@@ -344,7 +350,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
@@ -362,6 +368,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.AiFeatures -> AiFeaturesPanel(session,model)
                             Panel.AiCategorization -> AiCategorizationPanel(session,ledger,model)
                             Panel.StatementImport,Panel.MoneyImport -> SourceImportPanel(session,model)
+                            Panel.BankConnections -> BankConnectionsPanel(session,ledger,model)
+                            Panel.BankConnectionDetail -> BankConnectionDetailPanel(session,ledger,model)
+                            Panel.Billing -> BillingPanel(ledger)
+                            Panel.Administration -> AdministrationPanel()
+                            Panel.RouteCheck -> RouteCheckPanel(model)
+                            Panel.NotFound -> NotFoundPanel(session,model)
                             Panel.AiConnectedApps -> ConnectedAppsPanel(session,model)
                             Panel.OAuthConsent -> ConsentPanel(model)
                             Panel.OAuthCallbackLab -> OAuthCallbackPanel()
