@@ -571,8 +571,8 @@
       "name": "settingsDataManagement",
       "component": "@/pages/settings/subpages/data-management/index.vue",
       "redirect": true,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.DataManagement: actual session export entry and clear unavailable-import state; importer tabs and remote data management remain open."
     },
     {
       "line": 407,
@@ -591,8 +591,8 @@
       "name": "settingsDataManagementExport",
       "component": "@/pages/settings/subpages/data-management/pages/export.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.DataExport: actual native session data export, configuration and file picker entry; backend entitlement and server format remain open."
     },
     {
       "line": 419,
@@ -601,8 +601,8 @@
       "name": "settingsDataManagementExportConfigure",
       "component": "@/pages/settings/subpages/data-management/pages/export-configure.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.DataExportConfigure: JSON, CSV ZIP and XLSX local schema, optional date bounds, account/group filtering, native document picker, explicit cancellation/failure/result; no investments export, server schema, entitlement or physical provider proof."
     },
     {
       "line": 425,

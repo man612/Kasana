@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -67,7 +67,7 @@ internal data class Session(
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
     val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null,
-    val general:GeneralPrefs=GeneralPrefs()
+    val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null
 ) {
     fun back(): Session = when {
         saving -> this
@@ -78,6 +78,8 @@ internal data class Session(
         panel==Panel.AccountGroupDetail -> copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)
         panel in setOf(Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete) ->
             copy(panel=Panel.AccountGroupDetail,selectedAccountGroupMember=null,accountGroupIssue=null)
+        panel==Panel.DataExportConfigure -> copy(panel=Panel.DataExport,exportRequest=null,exportStatus=null)
+        panel==Panel.DataExport -> copy(panel=Panel.DataManagement,exportRequest=null,exportStatus=null)
         panel in setOf(Panel.VehicleDetail,Panel.VehicleCreate) -> copy(panel=Panel.Inventory,selectedVehicleId=null,vehicleIssue=null)
         panel in setOf(Panel.VehicleEdit,Panel.VehicleOverride,Panel.VehicleDelete) -> copy(panel=Panel.VehicleDetail,vehicleIssue=null)
         panel in setOf(Panel.LoanDetail,Panel.LoanCreate) -> copy(panel=Panel.Loans,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)
@@ -268,6 +270,39 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                     selectedAccountGroupId=change.id.takeUnless{deleted},accountGroupParentId=null,selectedAccountGroupMember=null,
                     accountGroupIssue=null,saving=false,undoLedger=null,correctionUndoAccountId=null,saved=false)
             },onFailure={current.copy(saving=false,accountGroupIssue=(it as? AccountGroupFailure)?.issue?:AccountGroupIssue.Invalid)})
+        }
+    }
+
+    fun prepareExport(spec:ExportSpec):Boolean{
+        val current=mutable.value
+        val ledger=current.ledger?:return false
+        if(current.panel!=Panel.DataExportConfigure||current.saving||!spec.valid(ledger))return false
+        mutable.value=current.copy(saving=true,exportRequest=spec,exportStatus=null)
+        return true
+    }
+    fun failExport(){
+        val current=mutable.value
+        if(current.panel==Panel.DataExportConfigure&&current.exportRequest!=null)
+            mutable.value=current.copy(saving=false,exportRequest=null,exportStatus=ExportStatus.Failed)
+    }
+    fun completeExport(uri:android.net.Uri?){
+        val current=mutable.value
+        val request=current.exportRequest?:return
+        val ledger=current.ledger?:return
+        if(current.panel!=Panel.DataExportConfigure||!current.saving)return
+        // A duplicate ActivityResult cannot run a second write.
+        mutable.value=current.copy(exportRequest=null)
+        if(uri==null){mutable.value=current.copy(exportRequest=null,saving=false,exportStatus=ExportStatus.Cancelled);return}
+        val ticket=generation
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{
+                val bundle=ledger.exportBundle(request)
+                val output=getApplication<Application>().contentResolver.openOutputStream(uri,"wt")
+                    ?:error("Document output is unavailable")
+                output.use{writeExport(bundle,request.format,it)}
+            }}
+            if(generation!=ticket||mutable.value.panel!=Panel.DataExportConfigure)return@launch
+            mutable.value=mutable.value.copy(saving=false,exportRequest=null,exportStatus=if(result.isSuccess)ExportStatus.Saved else ExportStatus.Failed)
         }
     }
 

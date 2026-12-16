@@ -1,0 +1,143 @@
+package id.lajur.lab
+
+import java.io.OutputStream
+import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal enum class ExportFormat(val extension:String,val mime:String,val title:String){
+    Json("json","application/json","JSON"),Csv("zip","application/zip","CSV (ZIP)"),
+    Xlsx("xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Excel (XLSX)")
+}
+internal enum class ExportGroup(val key:String){Transactions("transactions"),Budgets("budgets"),Subscriptions("subscriptions")}
+internal data class ExportSpec(val format:ExportFormat=ExportFormat.Json,val groups:Set<ExportGroup> = ExportGroup.entries.toSet(),
+    val from:LocalDate?=null,val to:LocalDate?=null,val accounts:Set<String> = emptySet()){
+    fun valid(ledger:Ledger)=groups.isNotEmpty()&&(from==null||to==null||from<=to)&&accounts.all{id->ledger.accounts.any{it.id==id}}
+    fun includes(date:LocalDate)=(from==null||date>=from)&&(to==null||date<=to)
+    fun overlaps(start:LocalDate,end:LocalDate)=(from==null||end>=from)&&(to==null||start<=to)
+    fun filename(date:LocalDate)="Lajur-Lab-"+date+"."+format.extension
+}
+internal data class ExportTable(val name:String,val columns:List<String>,val rows:List<List<Any?>>){
+    init{require(name.matches(Regex("[a-z_]{1,31}"))&&columns.isNotEmpty()&&rows.all{it.size==columns.size})}
+}
+internal data class ExportBundle(val date:LocalDate,val tables:List<ExportTable>){
+    val rowCount=tables.sumOf{it.rows.size}
+    init{require(rowCount<=250_000&&tables.map{it.name}.distinct().size==tables.size)}
+}
+internal enum class ExportStatus{Cancelled,Failed,Saved}
+internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
+    require(spec.valid(this))
+    val chosen=accounts.filter{spec.accounts.isEmpty()||it.id in spec.accounts}
+    val chosenIds=chosen.map{it.id}.toSet()
+    val rows=(entries+planned).filter{it.account.id in chosenIds&&spec.includes(it.date)}
+    fun table(name:String,columns:String,rows:List<List<Any?>>)=ExportTable(name,columns.split(" "),rows)
+    val tables=buildList{
+        add(table("manifest","key value",listOf(listOf("schema","lajur-native-lab-1"),listOf("synthetic",true),listOf("currency","IDR"),listOf("as_of",asOf.toString()))))
+        if(ExportGroup.Transactions in spec.groups){
+            add(table("transactions","id date time account_id category_id amount_idr payment note transfer_id payee_id tags reference url planned balance_adjustment",
+                rows.map{e->listOf(e.id,e.date.toString(),e.time.toString(),e.account.id,e.category.id,e.signed,e.payment,e.note,e.transfer,e.payeeId,e.tagIds.sorted().joinToString("|"),e.reference,e.url,e.isPlanned,e.balanceAdjustment)}))
+            add(table("splits","transaction_id category_id amount_idr note",rows.flatMap{e->e.splits.map{sp->listOf(e.id,sp.category.id,sp.amount,sp.note)}}))
+            add(table("accounts","id name category opening_idr opening_date balance_idr credit_limit_idr default_payment",
+                chosen.map{a->listOf(a.id,a.name,catalog.accounts[a.id]?.kind,a.opening,a.openingDate?.toString(),balances.getValue(a),catalog.accounts[a.id]?.creditLimit,catalog.accounts[a.id]?.defaultPayment)}))
+            add(table("categories","id name parent_id type color icon",categories.map{c->listOf(c.id,c.name,c.parentId,c.type,c.color,c.icon)}))
+            add(table("tags","id name color description",catalog.tags.map{t->listOf(t.id,t.name,t.color,t.description)}))
+            add(table("payees","id name default_category_id aliases",catalog.payees.map{p->listOf(p.id,p.name,p.categoryId,p.aliases.sorted().joinToString("|"))}))
+            add(table("vehicles","id account_id type make model year purchase_price_idr purchase_date anchor_value_idr anchor_date preset rate_pct floor_pct",
+                catalog.vehicles.filter{it.id in chosenIds}.map{v->listOf(v.id,v.id,v.method.type.key,v.make,v.model,v.year,v.purchasePrice,v.purchaseDate.toString(),v.anchor.value,v.anchor.date.toString(),v.method.preset.key,v.method.rate,v.method.floor)}))
+        }
+        if(ExportGroup.Budgets in spec.groups){
+            val b=catalog.budget?.takeIf{spec.overlaps(it.start,it.end)}
+            add(table("budgets","id name start end",listOfNotNull(b?.let{listOf(it.id,it.name,it.start.toString(),it.end.toString())})))
+            add(table("budget_lines","budget_id id name group_id assigned_idr category_ids",b?.lines.orEmpty().map{l->listOf(b!!.id,l.id,l.name,l.groupId,l.assigned,l.categoryIds.sorted().joinToString("|"))}))
+            add(table("budget_groups","budget_id id name sort_order",b?.groups.orEmpty().map{g->listOf(b!!.id,g.id,g.name,g.order)}))
+        }
+        if(ExportGroup.Subscriptions in spec.groups){
+            add(table("subscriptions","id name type frequency direction active amount_idr start end due account_id category_id notes",
+                bills.map{b->listOf(b.id,b.name,b.type.key,b.frequency.key,b.direction.name.lowercase(),b.active,b.expectedAmount,b.start.toString(),b.end?.toString(),b.due?.toString(),b.accountId,b.categoryId,b.notes)}))
+            add(table("subscription_periods","subscription_id due status transaction_id",bills.flatMap{b->b.periods.map{p->listOf(b.id,p.due.toString(),p.status.name.lowercase(),p.transactionId)}}))
+        }
+    }
+    return ExportBundle(asOf,tables)
+}
+
+private fun exportJson(bundle:ExportBundle):String{
+    val tables=JSONObject()
+    bundle.tables.forEach{table->
+        val array=JSONArray()
+        table.rows.forEach{row->
+            val item=JSONObject()
+            table.columns.zip(row).forEach{(key,value)->item.put(key,value?:JSONObject.NULL)}
+            array.put(item)
+        }
+        tables.put(table.name,array)
+    }
+    return JSONObject().put("schema","lajur-native-lab-1").put("synthetic",true).put("currency","IDR")
+        .put("as_of",bundle.date.toString()).put("tables",tables).toString(2)
+}
+private fun csvCell(v:Any?):String{
+    val original=v?.toString().orEmpty()
+    val safe=if(v is String&&original.trimStart().firstOrNull() in listOf('=','+','-','@'))"'"+original else original
+    return "\""+safe.replace("\"","\"\"")+"\""
+}
+private fun xml(v:Any?):String=(v?.toString().orEmpty()).filter{it=='\t'||it=='\n'||it=='\r'||(it.code>=32&&it.code!=0xfffe&&it.code!=0xffff)}
+    .replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
+private fun col(index:Int):String{
+    var n=index+1;var s=""
+    while(n>0){n--;s=('A'+n%26)+s;n/=26}
+    return s
+}
+private fun ZipOutputStream.writeText(name:String,value:String){
+    putNextEntry(ZipEntry(name));write(value.toByteArray(Charsets.UTF_8));closeEntry()
+}
+private const val SHEET_NS="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+private const val REL_NS="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+private const val PKG_NS="http://schemas.openxmlformats.org/package/2006/relationships"
+private fun xlsx(bundle:ExportBundle,out:OutputStream){
+    val decl="<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+    ZipOutputStream(out).use{zip->
+        val overrides=bundle.tables.indices.joinToString(""){i->"<Override PartName=\"/xl/worksheets/sheet${i+1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"}
+        zip.writeText("[Content_Types].xml",decl+"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"+overrides+"</Types>")
+        zip.writeText("_rels/.rels",decl+"<Relationships xmlns=\"$PKG_NS\"><Relationship Id=\"rId1\" Type=\"$REL_NS/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")
+        val sheets=bundle.tables.mapIndexed{i,t->"<sheet name=\"${xml(t.name)}\" sheetId=\"${i+1}\" r:id=\"rId${i+1}\"/>"}.joinToString("")
+        zip.writeText("xl/workbook.xml",decl+"<workbook xmlns=\"$SHEET_NS\" xmlns:r=\"$REL_NS\"><sheets>$sheets</sheets></workbook>")
+        val links=bundle.tables.indices.joinToString(""){i->"<Relationship Id=\"rId${i+1}\" Type=\"$REL_NS/worksheet\" Target=\"worksheets/sheet${i+1}.xml\"/>"}
+        zip.writeText("xl/_rels/workbook.xml.rels",decl+"<Relationships xmlns=\"$PKG_NS\">$links</Relationships>")
+        bundle.tables.forEachIndexed{i,t->
+            zip.putNextEntry(ZipEntry("xl/worksheets/sheet${i+1}.xml"))
+            fun part(s:String)=zip.write(s.toByteArray(Charsets.UTF_8))
+            part(decl+"<worksheet xmlns=\"$SHEET_NS\"><sheetData>")
+            (listOf(t.columns)+t.rows).forEachIndexed{r,row->
+                val rid=r+1
+                part("<row r=\"$rid\">")
+                row.forEachIndexed{c,v->
+                    val cell=col(c)+rid
+                    when(v){
+                        null->Unit
+                        is Number->part("<c r=\"$cell\"><v>${xml(v)}</v></c>")
+                        is Boolean->part("<c r=\"$cell\" t=\"b\"><v>${if(v)1 else 0}</v></c>")
+                        else->part("<c r=\"$cell\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${xml(v)}</t></is></c>")
+                    }
+                }
+                part("</row>")
+            }
+            part("</sheetData></worksheet>");zip.closeEntry()
+        }
+    }
+}
+internal fun writeExport(bundle:ExportBundle,format:ExportFormat,out:OutputStream){
+    when(format){
+        ExportFormat.Json->out.write(exportJson(bundle).toByteArray(Charsets.UTF_8))
+        ExportFormat.Csv->ZipOutputStream(out).use{zip->
+            zip.writeText("manifest.json",JSONObject().put("schema","lajur-native-lab-1").put("synthetic",true).put("currency","IDR").put("as_of",bundle.date.toString()).toString(2))
+            bundle.tables.forEach{t->
+                zip.putNextEntry(ZipEntry(t.name+".csv"))
+                zip.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()))
+                (listOf(t.columns)+t.rows).forEach{row->zip.write((row.joinToString(","){csvCell(it)}+"\r\n").toByteArray(Charsets.UTF_8))}
+                zip.closeEntry()
+            }
+        }
+        ExportFormat.Xlsx->xlsx(bundle,out)
+    }
+}

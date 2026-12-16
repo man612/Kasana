@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -47,10 +49,13 @@ internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, toggle: 
     Box(Modifier.size(60.dp, 48.dp).testTag(tag)
         .motionToggle(value, enabled, onClick = toggle),
         contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(50.dp, 30.dp).clip(CircleShape).background(if (value) s.text else s.field)) {
-            val r = 12.dp.toPx()
-            val x = 15.dp.toPx() + (size.width - 30.dp.toPx()) * position.value.coerceIn(0f, 1f)
-            drawCircle(if (value) s.actionText else s.muted, r, Offset(x, center.y))
+        Canvas(Modifier.size(50.dp, 30.dp)) {
+            val p=position.value.coerceIn(0f,1f)
+            val off=if(s.dark)Color(0xff454549)else Color(0xffd5d5da)
+            val r=12.dp.toPx()
+            val x=15.dp.toPx()+(size.width-30.dp.toPx())*p
+            drawRoundRect(lerp(off,s.text,p),cornerRadius=CornerRadius(size.height/2))
+            drawCircle(lerp(Color(0xfff5f5f7),s.actionText,p),r,Offset(x,center.y))
         }
     }
 }

@@ -96,6 +96,36 @@ class LabRenderTest {
         assertEquals(original.entries,after.entries)
     }
 
+    @Test fun dataExportConfigurationControlsRealSpecAndCancellation(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.DataManagement)}}
+        capture("data-management-id-390",dialog=true)
+        ui.onNodeWithTag("manage-data-export").performClick()
+        ui.onNodeWithTag("configure-export").performClick()
+        capture("data-export-configure-id-390",dialog=true)
+        ui.onNodeWithTag("export-format-Xlsx").performScrollTo().performClick()
+        ui.onNodeWithTag("export-from").performScrollTo().performTextInput("2026-12-01")
+        ui.onNodeWithTag("export-to").performScrollTo().performTextInput("2026-12-15")
+        ui.onNodeWithTag("export-accounts").performScrollTo().performClick()
+        val a=initial.accounts.first()
+        ui.onNodeWithTag("export-account-"+a.id).performScrollTo().performClick()
+        ui.onNodeWithTag("export-groups-all").performScrollTo().performClick()
+        ui.onNodeWithTag("export-save").assertIsNotEnabled()
+        ui.onNodeWithTag("export-group-Transactions").performScrollTo().performClick()
+        ui.onNodeWithTag("export-save").assertIsEnabled()
+        capture("data-export-configure-selected-id-390",dialog=true)
+        ui.runOnIdle{
+            assertTrue(ui.activity.model.prepareExport(ExportSpec(ExportFormat.Xlsx,setOf(ExportGroup.Transactions),
+                initial.asOf.withDayOfMonth(1),initial.asOf,setOf(a.id))))
+            ui.activity.model.completeExport(null)
+        }
+        ui.waitUntil(20000){ui.activity.model.state.value.exportStatus==ExportStatus.Cancelled}
+        assertFalse(ui.activity.model.state.value.saving)
+        assertEquals(initial.entries,ui.activity.model.state.value.ledger!!.entries)
+        ui.onNodeWithTag("export-save").assertIsEnabled()
+    }
+
     @Test fun generalSettingsDriveActualEditorAndJournal(){
         start()
         val initial=ui.activity.model.state.value.ledger!!

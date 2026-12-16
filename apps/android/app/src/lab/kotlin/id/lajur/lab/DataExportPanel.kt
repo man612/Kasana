@@ -1,0 +1,128 @@
+package id.lajur.lab
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+
+private fun Style.exportGroup(group:ExportGroup)=when(group){
+    ExportGroup.Transactions->invoke("Transaksi & akun","Transactions & accounts")
+    ExportGroup.Budgets->invoke("Anggaran","Budgets")
+    ExportGroup.Subscriptions->invoke("Biaya berulang","Recurring bills")
+}
+@Composable internal fun DataExportPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    when(session.panel){
+        Panel.DataManagement->{
+            RevealItem(0){CatalogGroup{
+                CatalogRow(s("Ekspor data","Export data"),s("Simpan salinan data simulasi","Save simulation data"),glyph=LajurGlyph.Transfer,
+                    modifier=Modifier.testTag("manage-data-export"),open={model.update{copy(panel=Panel.DataExport,exportStatus=null)}})
+            }}
+            RevealItem(1){Card{
+                Label(s("Impor data","Import data"),15,true)
+                Label(s("Koneksi pengimpor belum tersedia di lab. Tidak ada data aplikasi asli yang dibaca atau diubah.","Importers are not connected to this lab. No real app data is read or changed."),12,color=s.muted)
+            }}
+        }
+        Panel.DataExport->{
+            RevealItem(0){Card{
+                Label(s("Ekspor data simulasi","Export simulation data"),17,true)
+                Label(s("Pilih format, periode, rekening dan kelompok data. Simpan melalui pemilih file Android.","Choose format, period, accounts and data groups. Save through Android's file picker."),13,color=s.muted)
+                Action(s("Atur ekspor","Configure export"),Modifier.fillMaxWidth().testTag("configure-export"),true){model.update{copy(panel=Panel.DataExportConfigure,exportStatus=null)}}
+            }}
+        }
+        Panel.DataExportConfigure->{
+            var format by remember{mutableStateOf(ExportFormat.Json)}
+            var groups by remember{mutableStateOf(ExportGroup.entries.toSet())}
+            var from by remember{mutableStateOf("")}
+            var to by remember{mutableStateOf("")}
+            var accounts by remember{mutableStateOf(emptySet<String>())}
+            var accountOpen by remember{mutableStateOf(false)}
+            val start=runCatching{LocalDate.parse(from)}.getOrNull()
+            val end=runCatching{LocalDate.parse(to)}.getOrNull()
+            val spec=ExportSpec(format,groups,start,end,accounts)
+            val valid=spec.valid(ledger)&&(from.isBlank()||start!=null)&&(to.isBlank()||end!=null)
+            val jsonLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Json.mime)){model.completeExport(it)}
+            val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Csv.mime)){model.completeExport(it)}
+            val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Xlsx.mime)){model.completeExport(it)}
+            FormWithPinnedAction(body={
+                RevealItem(0){Card{
+                    Label(s("Format file","File format"),15,true)
+                    CatalogGroup{ExportFormat.entries.forEachIndexed{i,f->
+                        if(i>0)SheetRule()
+                        CatalogRow(f.title,selected=format==f,modifier=Modifier.testTag("export-format-"+f.name),
+                            open={if(!session.saving)format=f})
+                    }}
+                }}
+                RevealItem(1){Card{
+                    Label(s("Periode (opsional)","Period (optional)"),15,true)
+                    Label(s("Mulai · TTTT-BB-HH","From · YYYY-MM-DD"),12,color=s.muted)
+                    Field(from,"2026-01-01","export-from"){if(!session.saving)from=it.take(10)}
+                    Label(s("Sampai · TTTT-BB-HH","To · YYYY-MM-DD"),12,color=s.muted)
+                    Field(to,"2026-12-15","export-to"){if(!session.saving)to=it.take(10)}
+                    if(from.isNotBlank()||to.isNotBlank())Action(s("Semua tanggal","All dates"),Modifier.fillMaxWidth(),enabled=!session.saving){from="";to=""}
+                    if((from.isNotBlank()&&start==null)||(to.isNotBlank()&&end==null)||(start!=null&&end!=null&&start>end))
+                        Label(s("Rentang tanggal tidak valid.","Invalid date range."),12,color=s.red)
+                }}
+                RevealItem(2){Card{
+                    Label(s("Rekening","Accounts"),15,true)
+                    CatalogGroup{
+                        CatalogRow(s("Filter rekening","Account filter"),if(accounts.isEmpty())s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
+                            modifier=Modifier.testTag("export-accounts"),open={if(!session.saving)accountOpen=!accountOpen})
+                        AnimatedVisibility(accountOpen){Column{
+                            SheetRule()
+                            CatalogRow(s("Semua rekening","All accounts"),selected=accounts.isEmpty(),modifier=Modifier.testTag("export-account-all"),
+                                open={if(!session.saving)accounts=emptySet()})
+                            ledger.accounts.forEach{a->
+                                SheetRule()
+                                val chosen=a.id in accounts
+                                CatalogRow(a.name,selected=chosen,modifier=Modifier.testTag("export-account-"+a.id),
+                                    open={if(!session.saving)accounts=if(chosen)accounts-a.id else accounts+a.id})
+                            }
+                        }}
+                    }
+                    Label(s("Filter berlaku untuk transaksi dan daftar rekening.","Filters transaction rows and account list."),12,color=s.muted)
+                }}
+                RevealItem(3){Card{
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Label(s("Kelompok data","Data groups"),15,true,modifier=Modifier.weight(1f))
+                        Action(if(groups.size==ExportGroup.entries.size)s("Kosongkan","Clear")else s("Semua","All"),
+                            Modifier.testTag("export-groups-all"),enabled=!session.saving){
+                            groups=if(groups.size==ExportGroup.entries.size)emptySet()else ExportGroup.entries.toSet()
+                        }
+                    }
+                    CatalogGroup{ExportGroup.entries.forEachIndexed{i,g->
+                        if(i>0)SheetRule()
+                        val chosen=g in groups
+                        CatalogRow(s.exportGroup(g),selected=chosen,modifier=Modifier.testTag("export-group-"+g.name),
+                            open={if(!session.saving)groups=if(chosen)groups-g else groups+g})
+                    }}
+                    Label(s("Portofolio investasi belum terhubung; tidak diekspor.","Investment portfolios are not connected; excluded."),12,color=s.muted)
+                }}
+                session.exportStatus?.let{status->Label(when(status){
+                    ExportStatus.Cancelled->s("Penyimpanan dibatalkan.","Save cancelled.")
+                    ExportStatus.Failed->s("File gagal disimpan. Coba lagi.","Could not save the file. Try again.")
+                    ExportStatus.Saved->s("File simulasi berhasil disimpan.","Simulation file saved.")
+                },13,color=if(status==ExportStatus.Failed)s.red else if(status==ExportStatus.Saved)s.green else s.muted)}
+                Label(s("Format lab sintetis; bukan arsip pemulihan server Lajur.","Synthetic lab format; not a Lajur server backup."),12,color=s.muted)
+            },footer={
+                Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan file","Save file"),
+                    Modifier.fillMaxWidth().testTag("export-save"),true,valid&&!session.saving){
+                    if(model.prepareExport(spec)){
+                        try{when(format){
+                            ExportFormat.Json->jsonLauncher.launch(spec.filename(ledger.asOf))
+                            ExportFormat.Csv->csvLauncher.launch(spec.filename(ledger.asOf))
+                            ExportFormat.Xlsx->xlsxLauncher.launch(spec.filename(ledger.asOf))
+                        }}catch(_:Exception){model.failExport()}
+                    }
+                }
+            })
+        }
+        else->Unit
+    }
+}

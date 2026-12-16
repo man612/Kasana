@@ -352,3 +352,23 @@ content tiers; translucent edge material belongs to floating controls and
 sheet, consistent with Apple Materials HIG. Dark and light actual Compose
 captures and an expanded create/edit/override/remove interaction test cover
 this change. No handset frame-rate, shader, touch, or production claim.
+
+### Data export and shared switch correction
+
+Oracle settings/data-management index, export and export-configure pages,
+shared import-export/data-export.ts. All three source format choices
+implemented through local serializers: JSON, CSV ZIP (quoted UTF-8 BOM,
+spreadsheet formula-leading text prefixed with apostrophe), and actual
+OOXML XLSX package with explicit numeric, boolean and string cells, not
+CSV renamed to XLSX. Export filters closed date interval for transaction
+events and overlapping budgets, account selection for transaction/account
+tables, and chosen transaction, budget and subscription groups. Native
+document picker requires an explicit user-selected destination; IO occurs
+outside the UI thread, duplicate results cannot trigger a second write, and
+cancellation/failure never reports success. The local lab schema explicitly
+marks synthetic/IDR data and is not the server's v2 import/export schema or
+backup. No investments export, importers, provider sign-in, backend plan
+entitlement, remote permission or physical SAF roundtrip claimed. The shared
+toggle now draws a contrasting inactive track and smoothly retargets both
+track and thumb shade from the same spring. No additional dependencies.
+40 partial, 47 missing, 9 structural-open; no production-verified route.
