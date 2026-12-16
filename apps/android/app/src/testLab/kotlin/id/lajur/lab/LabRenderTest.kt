@@ -96,6 +96,34 @@ class LabRenderTest {
         assertEquals(original.entries,after.entries)
     }
 
+    @Test fun generalSettingsDriveActualEditorAndJournal(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        val account=initial.manualAccounts().last()
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.General)}}
+        capture("general-settings-id-390",dialog=true)
+        ui.onNodeWithTag("general-account").performClick()
+        ui.onNodeWithTag("general-account-"+account.id).performScrollTo().performClick()
+        ui.onNodeWithTag("general-payment").performScrollTo().performClick()
+        ui.onNodeWithTag("general-payment-cash").performScrollTo().performClick()
+        ui.onNodeWithTag("general-upcoming").performScrollTo().performClick()
+        capture("general-settings-selected-id-390",dialog=true)
+        ui.runOnIdle{
+            ui.activity.model.update{copy(panel=null,tab=Tab.Journal)}
+            ui.activity.model.openEditor()
+        }
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Editor}
+        val current=ui.activity.model.state.value
+        assertEquals(account,current.draft!!.from)
+        assertEquals("cash",current.draft!!.payment)
+        assertFalse(current.general.showUpcoming)
+        assertEquals(initial.entries,current.ledger!!.entries)
+        ui.runOnIdle{ui.activity.model.update{cancelDraft()}}
+        ui.onNodeWithTag("journal-upcoming").assertDoesNotExist()
+        ui.onNodeWithTag("journal-planned").performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Planned}
+    }
+
     @Test fun vehicleInventoryAndValuationUseNativeLedger(){
         start()
         val initial=ui.activity.model.state.value.ledger!!

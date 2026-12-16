@@ -19,6 +19,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -231,12 +233,18 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             AnimatedVisibility(typeOpen){
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Field(query,s("Cari jenis kendaraan","Search vehicle type"),"vehicle-type-search"){query=it}
-                    CatalogGroup{VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query,true)||it.key.contains(query,true)}.forEachIndexed{i,t->
-                        if(i>0)SheetRule()
-                        CatalogRow(s.vehicleType(t),modifier=Modifier.testTag("vehicle-type-"+t.key),selected=t==type,open={
-                            type=t;preset=t.defaultPreset();rate="";query="";typeOpen=false
-                        })
-                    }}
+                    val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query,true)||it.key.contains(query,true)}
+                    if(matches.isEmpty())Label(s("Jenis tidak ditemukan","No matching vehicle type"),13,color=s.muted)
+                    else CatalogGroup{
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max=260.dp).testTag("vehicle-type-list")){
+                            itemsIndexed(matches,key={_,t->t.key}){i,t->
+                                if(i>0)SheetRule()
+                                CatalogRow(s.vehicleType(t),modifier=Modifier.testTag("vehicle-type-"+t.key),selected=t==type,open={
+                                    type=t;preset=t.defaultPreset();rate="";query="";typeOpen=false
+                                })
+                            }
+                        }
+                    }
                 }
             }
             Label(s("Merek","Make"),12,true,s.muted);Field(make,s("Merek kendaraan","Vehicle make"),"vehicle-make"){make=it.take(100)}

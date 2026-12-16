@@ -200,6 +200,14 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         12, color = s.muted, modifier = Modifier.padding(top = 12.dp, bottom = 3.dp))
                     }
                 }
+                val upcoming=upcomingRows(ledger,session.showUpcoming,filter,filters)
+                if(upcoming.isNotEmpty())item("upcoming"){
+                    val next=upcoming.first()
+                    Column(Modifier.fillMaxWidth().padding(top=4.dp,bottom=6.dp).clip(RoundedCornerShape(18.dp)).background(s.card)){
+                        CatalogRow(s("Mendatang","Upcoming"),upcoming.size.toString()+s(" terencana · "," planned · ")+s.day(next.date),
+                            glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("journal-upcoming"),open={model.update{copy(panel=Panel.Planned)}})
+                    }
+                }
                 if (records.isEmpty()) item("empty") {
                     Label(s("Tidak ada transaksi yang cocok", "No matching transactions"), modifier = Modifier.padding(top = 24.dp))
                     BareAction(s("Hapus pencarian", "Clear search")) { model.update { copy(filter = "", filters = JournalFilter()) } }
@@ -249,10 +257,10 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
 }
 
 internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean,
-    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort)
+    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean)
 
 internal fun Session.workspace(): WorkspaceState =
-    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort)
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming)
 
 @Composable
 private fun PageTitle(value: String) {

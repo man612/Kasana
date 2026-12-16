@@ -701,8 +701,8 @@
       "name": "settingsGeneral",
       "component": "@/pages/settings/subpages/general/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.General: native transaction default source and payment preferences feed actual editor, per-account default priority, upcoming journal preview toggle; planned list remains reachable. Payday, credit stats, category semantics, bank sync, onboarding, optional fields, unrealized loss alerts, remote settings persistence remain open."
     },
     {
       "line": 495,

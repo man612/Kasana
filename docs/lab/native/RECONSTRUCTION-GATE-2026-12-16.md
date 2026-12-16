@@ -326,3 +326,17 @@ multi-currency valuation, permission/sharing, real historical transaction and
 revision time ordering, server synchronization and account logo integration;
 none of these are claimed as verified here. Chart is a local projection.
 36 partial, 51 missing, 9 structural-open; none verified for production.
+
+### Connected local general preferences
+
+Oracle settings/subpages/general/index.vue plus account-dropdown-rows and
+transaction-rows. Default source excludes system accounts, falls back
+safely when no longer available; a specific account payment preference
+takes precedence over user default. The journal's upcoming summary is
+independently toggleable and its planned detail remains accessible. No
+ledger data is removed or affected. Preferences are session-only, not
+persisted to server. Payday, credit-limit statistics, savings/tax/income
+classification, archived account dropdowns, bank sync, onboarding,
+unavailable optional transaction fields, loss alerts and server settings
+remain open; there are no inert toggles for them.
+37 partial, 50 missing, 9 structural-open; none production verified.

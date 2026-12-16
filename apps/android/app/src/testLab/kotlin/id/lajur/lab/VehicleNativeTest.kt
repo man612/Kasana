@@ -27,6 +27,7 @@ class VehicleNativeTest{
         assertFalse(VehicleMethod(VehicleType.Bicycle,VehiclePreset.Default).valid)
         assertTrue(VehicleMethod(VehicleType.Bicycle,VehiclePreset.Straight,20.0).valid)
         assertFalse(VehicleMethod(VehicleType.Ufo,VehiclePreset.Straight,20.0).valid)
+        assertFalse(VehicleMethod(VehicleType.Rocket,VehiclePreset.Straight,20.0).valid)
         assertFalse(VehicleMethod(VehicleType.Sedan,VehiclePreset.Custom).valid)
     }
     @Test fun assetSnapshotNeverCreatesCashFlowOrRewritesEarlierPeriods(){

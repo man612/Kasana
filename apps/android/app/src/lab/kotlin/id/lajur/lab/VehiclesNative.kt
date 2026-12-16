@@ -8,27 +8,27 @@ import java.time.temporal.ChronoUnit
 
 internal enum class VehicleClass(val rates:List<Int>){
     Sedan(listOf(20,15,12,10,8,7,6,5,5,4)),Suv(listOf(18,14,11,10,8,7,6,5,5,4)),
-    Truck(listOf(15,12,10,9,8,7,6,5,5,4)),Luxury(listOf(25,18,14,12,10,8,7,6,5,5)),Ev(listOf(22,17,13,10,8,7,6,5,5,4))
+    Truck(listOf(15,12,10,9,8,7,6,5,5,4)),Luxury(listOf(25,18,14,12,10,8,7,6,5,5)),Ev(listOf(22,17,13,10,8,7,6,5,5,4)),Motorcycle(listOf(20,15,12,10,8,7,6,5,5,4))
 }
 internal enum class VehicleType(val key:String,val title:String,val family:String,val curve:VehicleClass?=null){
-    Motorcycle("motorcycle","Motor","motor",VehicleClass.Sedan),Scooter("scooter","Skuter","motor",VehicleClass.Sedan),
-    Automatic("automatic","Motor matik","motor",VehicleClass.Sedan),SportBike("sportBike","Motor sport","motor",VehicleClass.Sedan),
-    Underbone("underbone","Motor bebek","motor",VehicleClass.Sedan),Trail("trail","Motor trail","motor",VehicleClass.Sedan),
-    Cruiser("cruiser","Motor cruiser","motor",VehicleClass.Sedan),Touring("touring","Motor touring","motor",VehicleClass.Sedan),
-    ElectricBike("electricBike","Motor listrik","motor",VehicleClass.Ev),
-    Sedan("sedan","Sedan","car",VehicleClass.Sedan),Hatchback("hatchback","Hatchback","car",VehicleClass.Sedan),
-    Hybrid("hybrid","Mobil hibrida","car",VehicleClass.Sedan),Suv("suv","SUV","car",VehicleClass.Suv),
-    Mpv("mpv","MPV","car",VehicleClass.Suv),Pickup("pickup","Pikap","car",VehicleClass.Truck),
-    Van("van","Van","car",VehicleClass.Truck),Truck("truck","Truk","car",VehicleClass.Truck),
-    Ev("ev","Mobil listrik","car",VehicleClass.Ev),SportCar("sportCar","Mobil sport","car",VehicleClass.Luxury),
-    ClassicCar("classicCar","Mobil klasik","car"),Bus("bus","Bus","commercial"),Minibus("minibus","Minibus","commercial"),
+    Motorcycle("motorcycle","Motor","motorcycles",VehicleClass.Motorcycle),Scooter("scooter","Skuter","motorcycles",VehicleClass.Motorcycle),
+    Automatic("automatic","Motor matik","motorcycles",VehicleClass.Motorcycle),SportBike("sportBike","Motor sport","motorcycles",VehicleClass.Motorcycle),
+    Underbone("underbone","Motor bebek","motorcycles",VehicleClass.Motorcycle),Trail("trail","Motor trail","motorcycles",VehicleClass.Motorcycle),
+    Cruiser("cruiser","Motor cruiser","motorcycles",VehicleClass.Motorcycle),Touring("touring","Motor touring","motorcycles",VehicleClass.Motorcycle),
+    ElectricBike("electricBike","Motor listrik","motorcycles",VehicleClass.Ev),
+    Sedan("sedan","Sedan","cars",VehicleClass.Sedan),Hatchback("hatchback","Hatchback","cars",VehicleClass.Sedan),
+    Hybrid("hybrid","Mobil hibrida","cars",VehicleClass.Sedan),Suv("suv","SUV","cars",VehicleClass.Suv),
+    Mpv("mpv","MPV","cars",VehicleClass.Suv),Pickup("pickup","Pikap","cars",VehicleClass.Truck),
+    Van("van","Van","cars",VehicleClass.Truck),Truck("truck","Truk","commercial",VehicleClass.Truck),
+    Ev("ev","Mobil listrik","cars",VehicleClass.Ev),SportCar("sportCar","Mobil sport","cars",VehicleClass.Luxury),
+    ClassicCar("classicCar","Mobil klasik","cars"),Bus("bus","Bus","commercial"),Minibus("minibus","Minibus","commercial"),
     Taxi("taxi","Taksi","commercial"),Angkot("angkot","Angkot","commercial"),Emergency("emergency","Kendaraan darurat","commercial"),
     HeavyEquipment("heavyEquipment","Alat berat","commercial"),
     Bicycle("bicycle","Sepeda","mobility"),Ebike("ebike","Sepeda listrik","mobility"),Wheelchair("wheelchair","Kursi roda","mobility"),
     Powerchair("powerchair","Kursi roda listrik","mobility"),MobilityScooter("mobilityScooter","Skuter mobilitas","mobility"),
-    KickScooter("kickScooter","Skuter dorong","mobility"),Ship("ship","Kapal","water"),Boat("boat","Perahu","water"),Yacht("yacht","Yacht","water"),
-    Helicopter("helicopter","Helikopter","air"),Plane("plane","Pesawat","air"),Jet("jet","Jet","air"),
-    Ufo("ufo","UFO","fictional"),Rocket("rocket","Roket","air"),Trex("trex","T-Rex","fictional"),
+    KickScooter("kickScooter","Skuter dorong","mobility"),Ship("ship","Kapal","watercraft"),Boat("boat","Perahu","watercraft"),Yacht("yacht","Yacht","watercraft"),
+    Helicopter("helicopter","Helikopter","aircraft"),Plane("plane","Pesawat","aircraft"),Jet("jet","Jet","aircraft"),
+    Ufo("ufo","UFO","fictional"),Rocket("rocket","Roket","fictional"),Trex("trex","T-Rex","fictional"),
     Velociraptor("velociraptor","Velociraptor","fictional"),Triceratops("triceratops","Triceratops","fictional"),Other("other","Lainnya","other");
     fun presets()=if(curve!=null)VehiclePreset.entries else if(family=="fictional")listOf(VehiclePreset.Manual)else listOf(VehiclePreset.Straight,VehiclePreset.Manual)
     fun defaultPreset()=if(curve==null)VehiclePreset.Manual else VehiclePreset.Default
@@ -59,7 +59,7 @@ internal fun vehicleValue(anchor:VehicleAnchor,asOf:LocalDate):Long{
     var year=0
     fun yearly():Double=when(m.preset){
         VehiclePreset.Custom,VehiclePreset.Straight->requireNotNull(m.rate)/100.0
-        else->((m.type.curve?.rates?.getOrNull(year)?:4)/100.0*when(m.preset){VehiclePreset.Slow->.7;VehiclePreset.Fast->1.3;else->1.0}).coerceAtMost(1.0)
+        else->((m.type.curve?.rates?.getOrNull(year)?:4)*when(m.preset){VehiclePreset.Slow->.7;VehiclePreset.Fast->1.3;else->1.0}/100.0).coerceAtMost(1.0)
     }
     while(cursor<asOf&&value>floor){
         val next=cursor.plusYears(1)

@@ -1,0 +1,83 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+// Settings remain scoped to the disposable lab; only preferences with an actual
+// consumer in native are selectable. Per-account default payment takes precedence.
+internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true){
+    init{require(defaultPayment==null||defaultPayment in payments)}
+    fun source(ledger:Ledger):Account =
+        ledger.manualAccounts().firstOrNull{it.id==defaultAccountId}?:ledger.manualAccounts().first()
+    fun draft(ledger:Ledger,explicit:Account?=null):Draft{
+        val account=explicit?.let{a->ledger.manualAccounts().single{it.id==a.id}}?:source(ledger)
+        val selected=ledger.catalog.accounts[account.id]?.defaultPayment?:defaultPayment?:"bankTransfer"
+        return ledger.begin(account).copy(payment=selected)
+    }
+}
+internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:JournalFilter):List<Entry> =
+    if(!visible||filter.isNotBlank()||filters.active)emptyList() else ledger.planned
+        .filter{it.date>ledger.asOf}.sortedWith(compareBy<Entry>{it.date}.thenBy{it.time})
+
+@Composable internal fun GeneralPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val prefs=session.general
+    var accountsOpen by remember{mutableStateOf(false)}
+    var paymentsOpen by remember{mutableStateOf(false)}
+    val reduced=LocalReducedMotion.current
+    val source=ledger.manualAccounts().firstOrNull{it.id==prefs.defaultAccountId}
+    RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Label(s("Pilihan transaksi","Transaction defaults"),13,true,s.muted)
+        CatalogGroup{
+            CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),glyph=LajurGlyph.Wallet,
+                modifier=Modifier.testTag("general-account"),open={accountsOpen=!accountsOpen;paymentsOpen=false})
+            AnimatedVisibility(accountsOpen,enter=if(reduced)androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically()+androidx.compose.animation.fadeIn(),
+                exit=if(reduced)androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()+androidx.compose.animation.fadeOut()){
+                Column(Modifier.padding(horizontal=4.dp)){
+                    SheetRule()
+                    CatalogRow(s("Otomatis","Automatic"),selected=source==null,modifier=Modifier.testTag("general-account-auto"),open={
+                        model.update{copy(general=general.copy(defaultAccountId=null))};accountsOpen=false
+                    })
+                    ledger.manualAccounts().forEach{a->
+                        SheetRule();CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),selected=source?.id==a.id,
+                            modifier=Modifier.testTag("general-account-"+a.id),open={model.update{copy(general=general.copy(defaultAccountId=a.id))};accountsOpen=false})
+                    }
+                }
+            }
+            SheetRule()
+            CatalogRow(s("Metode pembayaran bawaan","Default payment"),prefs.defaultPayment?.let{s.payment(it)}?:s("Otomatis","Automatic"),
+                glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),open={paymentsOpen=!paymentsOpen;accountsOpen=false})
+            AnimatedVisibility(paymentsOpen,enter=if(reduced)androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically()+androidx.compose.animation.fadeIn(),
+                exit=if(reduced)androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()+androidx.compose.animation.fadeOut()){
+                Column(Modifier.padding(horizontal=4.dp)){
+                    SheetRule();CatalogRow(s("Otomatis","Automatic"),selected=prefs.defaultPayment==null,modifier=Modifier.testTag("general-payment-auto"),open={
+                        model.update{copy(general=general.copy(defaultPayment=null))};paymentsOpen=false
+                    })
+                    payments.forEach{payment->
+                        SheetRule();CatalogRow(s.payment(payment),selected=payment==prefs.defaultPayment,
+                            modifier=Modifier.testTag("general-payment-"+payment),open={model.update{copy(general=general.copy(defaultPayment=payment))};paymentsOpen=false})
+                    }
+                }
+            }
+        }
+        Label(s("Pengaturan pembayaran rekening tertentu tetap diutamakan.","An account-specific payment setting takes precedence."),12,color=s.muted,modifier=Modifier.padding(horizontal=4.dp))
+    }}
+    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Label(s("Tampilan jurnal","Journal view"),13,true,s.muted)
+        CatalogGroup{
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.weight(1f)){
+                    Label(s("Transaksi mendatang","Upcoming transactions"),14,true)
+                    Label(s("Tampilkan ringkasan terencana di jurnal.","Show the planned summary in the journal."),12,color=s.muted)
+                }
+                SmallToggle(prefs.showUpcoming,true,"general-upcoming"){model.update{copy(general=general.copy(showUpcoming=!general.showUpcoming))}}
+            }
+        }
+    }}
+    RevealItem(2){Label(s("Preferensi berlaku dalam sesi ini. Pengaturan server belum tersambung.","Preferences apply to this session. Server settings are not connected."),12,color=s.muted,modifier=Modifier.padding(horizontal=4.dp))}
+}
