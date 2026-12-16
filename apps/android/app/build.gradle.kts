@@ -20,16 +20,19 @@ android {
         targetSdk = 35
         versionCode = labVersion
         versionName = "0.1.$labVersion"
+        buildConfigField("boolean", "LAB_CAPTURE_ALLOWED", "false")
     }
     flavorDimensions += "channel"
     productFlavors {
         create("lab") { dimension = "channel" }
     }
     buildTypes {
+        getByName("debug") { buildConfigField("boolean", "LAB_CAPTURE_ALLOWED", "true") }
         // Optimized local measurement fixture, not a production Android release.
         create("profile") {
             initWith(getByName("release"))
             isDebuggable = false
+            buildConfigField("boolean", "LAB_CAPTURE_ALLOWED", (profileTrack == "sample").toString())
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = null
@@ -39,7 +42,7 @@ android {
         }
     }
     sourceSets["lab"].assets.srcDir(ledgerAssets)
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

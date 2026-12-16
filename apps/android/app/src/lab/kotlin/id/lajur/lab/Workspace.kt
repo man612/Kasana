@@ -28,11 +28,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel) {
+internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel, renderTab: Tab) {
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
     val s = style
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
-    val tab = session.tab
+    val tab = renderTab
     val reveal = rememberReveal(tab)
     val filter = session.filter
     val filters = session.filters
@@ -108,7 +108,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.revealAt(reveal, 0)) {
-                    WorkspaceHeading(s("Akun", "Accounts"), null, s("Tambah akun", "Add account")) {
+                    WorkspaceHeading(s("Akun", "Accounts"), null, s("Tambah akun", "Add account"), LajurGlyph.Plus) {
                         model.update { copy(panel = Panel.AccountCreate) }
                     }
                     PortfolioFolio(ledger)
@@ -200,7 +200,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
             }
             Tab.Analysis -> {
                 item("analysis-period") {
-                    WorkspaceHeading(s("Analitik", "Analytics"), period, s("Pilih periode", "Select period")) {
+                    WorkspaceHeading(s("Analitik", "Analytics"), period, s("Pilih periode", "Select period"), LajurGlyph.Calendar) {
                         model.update { copy(panel = Panel.Period) }
                     }
                 }
@@ -248,32 +248,26 @@ private fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boo
 
 @Composable
 internal fun WorkspaceHeading(title: String, period: (@Composable () -> Unit)? = null,
-    actionLabel: String, action: () -> Unit) {
+    actionLabel: String, glyph: LajurGlyph = LajurGlyph.Sliders, action: () -> Unit) {
     val s = style
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         val wide = maxWidth >= 330.dp && LocalDensity.current.fontScale <= 1.12f
         @Composable fun Tool() {
-            Box(Modifier.size(42.dp).background(s.card, CircleShape).motionClick(onClick = action)
+            Box(Modifier.size(48.dp).motionClick(onClick = action)
                 .semantics { contentDescription = actionLabel }, contentAlignment = Alignment.Center) {
-                // Precision thin edit/plus control; title remains the main hierarchy.
-                Canvas(Modifier.size(19.dp)) {
-                    drawLine(s.text, Offset(size.width * .25f, size.height * .75f), Offset(size.width * .75f, size.height * .25f),
-                        1.35.dp.toPx(), StrokeCap.Round)
-                    drawLine(s.text, Offset(size.width * .25f, size.height * .75f), Offset(size.width * .25f, size.height * .49f),
-                        1.35.dp.toPx(), StrokeCap.Round)
-                    drawLine(s.text, Offset(size.width * .25f, size.height * .75f), Offset(size.width * .51f, size.height * .75f),
-                        1.35.dp.toPx(), StrokeCap.Round)
+                Box(Modifier.size(36.dp).background(s.card, CircleShape), contentAlignment = Alignment.Center) {
+                    LajurIcon(glyph, s.text)
                 }
             }
         }
         if (wide || period == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Label(title, 21, true, modifier = Modifier.weight(1f).semantics { heading() })
+            Label(title, 23, true, modifier = Modifier.weight(1f).semantics { heading() })
             period?.invoke()
             Tool()
         } else Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Label(title, 21, true, modifier = Modifier.weight(1f).semantics { heading() })
+                Label(title, 23, true, modifier = Modifier.weight(1f).semantics { heading() })
                 Tool()
             }
             period?.invoke()
@@ -327,12 +321,12 @@ private fun BalanceFolio(month: MonthView, ledger: Ledger, model: LabModel) {
                             1 -> copy(tab = Tab.Accounts)
                             else -> openFeature(FeatureRoute.Investments)
                         } }
-                    }, contentAlignment = Alignment.Center) { Label(name, 10, index == 0) }
+                    }, contentAlignment = Alignment.Center) { Label(name, 11, index == 0) }
             }
         }
         Trend(month, Modifier.fillMaxWidth().height(68.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Label(s.day(month.points.first().date), 10, color = s.muted)
+            Label(s.day(month.points.first().date), 11, color = s.muted)
             Label(s("Detail tren  ›", "Explore trend  ›"), 11, true,
                 modifier = Modifier.motionClick { model.update { copy(panel = Panel.Trend) } }.padding(4.dp))
         }

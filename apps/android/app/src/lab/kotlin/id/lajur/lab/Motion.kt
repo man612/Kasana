@@ -13,6 +13,16 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -70,7 +80,7 @@ internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuratio
 internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float = 14f): Modifier =
     graphicsLayer {
         val p = Motion.reveal(progress.value, index)
-        alpha = .20f + .80f * p
+        alpha = p
         translationY = (travel.dp.toPx()) * (1f - p)
         scaleX = .987f + .013f * p
         scaleY = scaleX
@@ -140,24 +150,42 @@ internal fun RollingMoney(
         Label(s.money(value, signed), size, true, color, modifier)
         return
     }
-    AnimatedContent(value, modifier = modifier.clearAndSetSemantics {
-        text = AnnotatedString(s.money(value, signed))
-    }, transitionSpec = {
-        val direction = if (targetState >= initialState) 1 else -1
-        (slideInVertically(tween(245, easing = FastOutSlowInEasing)) { direction * it / 2 } +
-            fadeIn(tween(180))) togetherWith
-            (slideOutVertically(tween(190, easing = FastOutSlowInEasing)) { -direction * it / 2 } +
-                fadeOut(tween(150)))
-    }, label = "Exact money roll") { amount ->
-        Label(s.money(amount, signed), size, true, color)
+    val amount = s.money(value, signed)
+    val measurer = rememberTextMeasurer()
+    val textStyle = TextStyle(fontSize = typeSize(size).sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val density = LocalDensity.current
+    val measured = measurer.measure(AnnotatedString(amount), textStyle).size.width
+    val digit = with(density) { measurer.measure(AnnotatedString("0"), textStyle).size.width.toDp() }
+    val available = with(density) { (LocalConfiguration.current.screenWidthDp - 110).coerceAtLeast(120).dp.toPx() }
+    val semanticModifier = modifier.clearAndSetSemantics { text = AnnotatedString(amount) }
+    // Do not use a subcompose layout here: bento rows require intrinsic measurement.
+    // Smaller or tightly constrained amounts preserve the whole-run transition.
+    if (size < 28 || available < measured + amount.length || amount.length > 22) {
+        AnimatedContent(value, modifier = semanticModifier, transitionSpec = {
+            val dir = if(targetState >= initialState) 1 else -1
+            (slideInVertically(tween(235)) { dir * it / 2 } + fadeIn(tween(180))) togetherWith
+                (slideOutVertically(tween(190)) { -dir * it / 2 } + fadeOut(tween(145)))
+        }, label = "Amount roll") { v -> Label(s.money(v,signed),size,true,color) }
+    } else Row(semanticModifier, verticalAlignment = Alignment.CenterVertically) {
+        amount.forEachIndexed { index, char ->
+            key(amount.lastIndex - index) {
+                if (!char.isDigit()) Label(char.toString(), size, true, color)
+                else AnimatedContent(char, modifier = Modifier.width(digit).clipToBounds(), transitionSpec = {
+                    val dir = if (targetState >= initialState) 1 else -1
+                    (slideInVertically(tween(235, easing = FastOutSlowInEasing)) { dir * it } + fadeIn(tween(180))) togetherWith
+                        (slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { -dir * it } + fadeOut(tween(145)))
+                }, label = "Digit roll") { c -> Label(c.toString(), size, true, color) }
+            }
+        }
     }
 }
 
 internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =
     if (opaque) this else this.then(Modifier.drawWithCache {
-        val rimWidth = .85.dp.toPx()
+        val rimWidth = 1.15.dp.toPx()
+        val inset = rimWidth / 2f
         val shapeRadius = (radius?.toPx() ?: (size.height / 2)).coerceAtMost(size.height / 2)
-        val top = Color.White.copy(alpha = if (dark) .34f else .95f)
+        val top = Color.White.copy(alpha = if (dark) .56f else .95f)
         val low = if (dark) Color.White.copy(.08f) else Color.Black.copy(.09f)
         val brush = Brush.linearGradient(
             0f to top, .38f to Color.White.copy(if (dark) .10f else .36f),
@@ -166,7 +194,8 @@ internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = nul
         )
         onDrawWithContent {
             drawContent()
-            drawRoundRect(brush, cornerRadius = CornerRadius(shapeRadius),
-                style = Stroke(rimWidth))
+            drawRoundRect(brush, topLeft = Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size((size.width-rimWidth).coerceAtLeast(0f), (size.height-rimWidth).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius((shapeRadius-inset).coerceAtLeast(0f)), style = Stroke(rimWidth))
         }
     })

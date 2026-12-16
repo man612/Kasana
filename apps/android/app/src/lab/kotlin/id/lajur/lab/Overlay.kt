@@ -2,7 +2,7 @@ package id.lajur.lab
 
 import id.lajur.mobile.BalanceTrial
 import android.os.Build
-import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -33,10 +33,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -51,7 +47,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Category -> invoke("Kategori", "Category")
     Panel.Payment -> invoke("Pembayaran", "Payment")
     Panel.Discard -> invoke("Buang draf?", "Discard draft?")
-    Panel.Lab -> "Design Lab"
+    Panel.Lab -> invoke("Laboratorium desain", "Design Lab")
     Panel.Trial -> invoke("Simulasi saldo", "Balance trial")
     Panel.DatePicker -> invoke("Tanggal transaksi", "Transaction date")
     Panel.Payee -> invoke("Penerima / pengirim", "Payee / payer")
@@ -62,6 +58,9 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Planned -> invoke("Transaksi terencana", "Planned records")
     Panel.Budget -> invoke("Anggaran", "Budget")
     Panel.Goals -> invoke("Tujuan", "Goals")
+    Panel.GoalDetail -> invoke("Detail tujuan", "Goal details")
+    Panel.TrackerDetail -> invoke("Detail pelacak", "Tracker details")
+    Panel.PayeeDetail -> invoke("Detail penerima / pengirim", "Payee details")
     Panel.Trackers -> invoke("Tracker", "Trackers")
     Panel.Groups -> invoke("Grup transaksi", "Transaction groups")
     Panel.PayeeDirectory -> invoke("Penerima / pengirim", "Payees")
@@ -86,7 +85,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val panel = requireNotNull(session.panel)
     val settings = session.tuning
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
-    val opaque = settings.solid || Build.VERSION.SDK_INT < 31
+    val opaque = settings.solid
+    val source = LocalGlassSource.current.takeUnless { opaque }
+    val alert = panel == Panel.Discard || panel == Panel.Delete
+    val directory = panel == Panel.Directory
     val title = when {
         panel == Panel.Editor && session.draft?.editingId != null -> s("Ubah transaksi", "Edit transaction")
         panel == Panel.WidgetDetail && session.widgetDetail != null -> s.widgetName(session.widgetDetail)
@@ -100,7 +102,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val returning = remember(panel) { if (panel == Panel.Editor) opener else null }
     // Keep gesture, presentation and model lifecycles separate. Keyboard insets
     // are platform-owned; visual clocks are read inside layer/draw callbacks.
-    val reveal = remember(panel) { Animatable(if (reduced) 1f else 0f) }
+    val reveal = remember { Animatable(if (reduced) 1f else 0f) }
     val recoil = remember(panel) { Animatable(0f) }
     var drag by remember(panel) { mutableFloatStateOf(0f) }
     val contentReveal = rememberReveal(panel, 360)
@@ -110,7 +112,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         if (reduced) dim.snapTo(target) else dim.animateTo(target, spring(.95f, 600f))
     }
     val closed by rememberUpdatedState(onClosed)
-    LaunchedEffect(panel, reduced, closing) {
+    LaunchedEffect(reduced, closing) {
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
         else reveal.animateTo(target, spring(dampingRatio = if (closing) .95f else .81f,
@@ -141,51 +143,51 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             )
         }
     }
-    // One platform dialog owns IME, focus and Back. Pickers replace content, never nest windows.
-    Dialog(onDismissRequest = exit, properties = DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.SecureOn
-    )) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
+    // Same-window presentation permits a real sampled backdrop and inherits the
+    // activity capture policy. The scrim consumes input; Back always uses the draft guard.
+    BackHandler(!closing, onBack = exit)
+    run {
         val focus = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
         val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         // Retarget measured sheet height only when the keyboard is not moving.
         // IME and safety insets remain controlled by the platform.
-        val heightMotion = if (reduced || imeVisible || panel == Panel.Discard) Modifier else
-            Modifier.animateContentSize(spring(.90f, 460f), alignment = Alignment.BottomCenter)
-        LaunchedEffect(closing) {
-            if (closing) { focus.clearFocus(force = true); keyboard?.hide() }
+        val heightMotion = if (reduced || imeVisible) Modifier else
+            Modifier.animateContentSize(spring(.85f, 380f), alignment = Alignment.BottomCenter)
+        LaunchedEffect(panel, closing) {
+            if (closing || panel != Panel.Editor) { focus.clearFocus(force = true); keyboard?.hide() }
         }
         Box(Modifier.fillMaxSize().drawWithContent {
             drawRect(Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
             drawContent()
         }.testTag("backdrop"),
-            contentAlignment = if (panel == Panel.Discard) Alignment.Center else Alignment.BottomCenter) {
+            contentAlignment = when { alert -> Alignment.Center; directory -> Alignment.TopEnd; else -> Alignment.BottomCenter }) {
             Box(Modifier.matchParentSize()
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
-            Column(Modifier.safeDrawingPadding().imePadding().padding(8.dp).widthIn(max = 560.dp).fillMaxWidth()
+            Column(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
+                .widthIn(max = if (alert) 340.dp else if (directory) 370.dp else 560.dp).fillMaxWidth()
+                .then(if (directory) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
                     val remaining = (1f - reveal.value).coerceIn(0f, 1f)
-                    val direction = when { picker -> 1; returning != null -> -1; else -> 0 }
                     val travel = if (closing) 28.dp.toPx() else 24.dp.toPx()
-                    alpha = if (closing) reveal.value.coerceIn(0f, 1f) else .62f + .38f * (1f - remaining)
-                    translationX = if (closing) 0f else direction * 18.dp.toPx() * remaining
-                    translationY = drag + recoil.value + if (direction == 0 || closing) remaining * travel else 0f
+                    alpha = reveal.value.coerceIn(0f, 1f)
+                    translationX = if (directory) 42.dp.toPx() * remaining else 0f
+                    translationY = if (directory) 0f else drag + recoil.value + remaining * (if (alert) 8.dp.toPx() else travel)
                     val compression = (drag / 124.dp.toPx()).coerceIn(0f, 1f)
                     scaleX = 1f - .022f * remaining - .018f * compression
                     scaleY = 1f - .018f * remaining
                 }
                 .then(heightMotion)
                 .clip(RoundedCornerShape(settings.radius.dp))
-                .background(s.popup.copy(alpha = if (opaque) 1f else settings.opacity / 100f))
+                .lensedGlass(source, settings.radius.dp, settings.blur.dp)
+                .background(s.popup.copy(alpha = when { opaque -> 1f; source == null -> .96f; else -> (settings.opacity / 100f).coerceIn(.86f, .96f) }))
                 .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
                 .padding(horizontal = 16.dp).padding(bottom = 14.dp)
             ) {
-                if (panel != Panel.Discard) {
+                if (!alert) {
                     Column(handle.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
@@ -250,16 +252,15 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Tags -> TagPicker(requireNotNull(session.draft), ledger, model)
                             Panel.Split -> SplitPanel(requireNotNull(session.draft), ledger, model)
                             Panel.Delete -> {
-                                Label(s("Transaksi akan dihapus dari sesi simulasi. Transfer menghapus kedua sisi.",
-                                    "Delete from this simulation. Transfers remove both legs."), 14, color = s.muted)
-                                if (session.saveFailed) Label(s("Gagal menghapus", "Delete failed"), color = s.red)
-                                Action(s("Hapus transaksi", "Delete transaction"), Modifier.fillMaxWidth().testTag("confirm-delete"),
-                                    primary = true, enabled = !session.saving && !closing, onClick = model::deleteReceipt)
-                                Action(s("Batal", "Cancel"), Modifier.fillMaxWidth(), onClick = exit)
+                                Confirmation(title, s("Transaksi akan dihapus dari sesi simulasi. Transfer menghapus kedua sisi.",
+                                    "Delete from this simulation. Transfers remove both legs."),
+                                    s("Batal", "Cancel"), s("Hapus transaksi", "Delete transaction"), "confirm-delete",
+                                    !session.saving && !closing, session.saveFailed, exit, model::deleteReceipt)
                             }
                             Panel.Filters -> FilterPanel(session, ledger, model)
                             Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers, Panel.Groups,
                             Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
+                            Panel.GoalDetail, Panel.TrackerDetail, Panel.PayeeDetail -> EntityDetails(session, ledger, model)
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
                             Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
                             Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate,
@@ -299,38 +300,33 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
 @Composable
 private fun Discard(title: String, exit: () -> Unit, confirm: () -> Unit) {
     val s = style
-    val large = LocalDensity.current.fontScale > 1.2f
-    val reveal = LocalReveal.current
-    Column(Modifier.fillMaxWidth().then(if (reveal != null) Modifier.revealAt(reveal, 1) else Modifier).padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(Modifier.size(64.dp).background(s.red.copy(.06f), RoundedCornerShape(20.dp)).padding(15.dp)) {
-            fun line(x: Int, y: Int, x2: Int, y2: Int) = drawLine(s.red,
-                Offset(size.width * x / 24, size.height * y / 24),
-                Offset(size.width * x2 / 24, size.height * y2 / 24), size.width * 1.15f / 24, StrokeCap.Round)
-            line(4, 6, 20, 6); line(9, 3, 15, 3)
-            line(6, 9, 7, 21); line(7, 21, 17, 21); line(17, 21, 18, 9)
-            line(10, 10, 10, 17); line(14, 10, 14, 17)
-        }
-        Label(title, 18, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
-        Label(s("Perubahan ini belum disimpan.", "Your changes have not been saved."),
-            color = s.muted, align = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        @Composable fun Continue(modifier: Modifier) {
-            Action(s("Lanjut mengisi", "Keep editing"), modifier.testTag("close"), onClick = exit)
-        }
-        @Composable fun Remove(modifier: Modifier) {
-            Box(modifier.heightIn(min = 48.dp).testTag("discard").clip(RoundedCornerShape(24.dp))
-                .background(s.red).motionClick(onClick = confirm)
-                .padding(8.dp), contentAlignment = Alignment.Center) {
-                Label(s("Buang draf", "Discard draft"), 14, true, s.canvas, align = TextAlign.Center)
+    Confirmation(title, s("Perubahan ini belum disimpan.", "Your changes have not been saved."),
+        s("Lanjut mengisi", "Keep editing"), s("Buang draf", "Discard draft"), "discard", true, false, exit, confirm)
+}
+
+@Composable
+private fun Confirmation(title: String, description: String, cancel: String, confirm: String,
+    tag: String, enabled: Boolean, failed: Boolean, exit: () -> Unit, proceed: () -> Unit) {
+    val s = style
+    val large = LocalDensity.current.fontScale > 1.15f
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RevealItem(0) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Label(title, 18, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
+                Spacer(Modifier.height(6.dp))
+                Label(description, 13, color = s.muted, align = TextAlign.Center)
+                if (failed) Label(s("Gagal menghapus", "Delete failed"), color = s.red)
             }
         }
-        if (large) {
-            Continue(Modifier.fillMaxWidth())
-            Remove(Modifier.fillMaxWidth())
-        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Continue(Modifier.weight(1f))
-            Remove(Modifier.weight(1f))
+        RevealItem(1) {
+            @Composable fun Cancel(m: Modifier) = Action(cancel, m.testTag("close"), enabled = enabled, onClick = exit)
+            @Composable fun Confirm(m: Modifier) = IntentAction(confirm, m.testTag(tag), ActionIntent.Destructive, enabled, proceed)
+            if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Cancel(Modifier.fillMaxWidth()); Confirm(Modifier.fillMaxWidth())
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Cancel(Modifier.weight(1f)); Confirm(Modifier.weight(1f))
+            }
         }
     }
 }

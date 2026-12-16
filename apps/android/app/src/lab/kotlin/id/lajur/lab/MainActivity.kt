@@ -8,7 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,7 +35,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (!BuildConfig.LAB_CAPTURE_ALLOWED) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContent { LabApp(model) }
     }
 }
@@ -57,13 +59,12 @@ private fun LabApp(model: LabModel) {
                 else CircularProgressIndicator(color = theme.text)
             } else {
                 val scrolls = Tab.entries.map { rememberLazyListState() }
-                val blur = if (Build.VERSION.SDK_INT >= 31) shell.backdropBlur else 0
+
                 val canvas = animateColorAsState(theme.canvas, animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "Theme")
-                val glass = rememberGlassSource(!shell.opaqueDock && !reduced)
+                val glass = rememberGlassSource(!shell.opaqueDock)
                 CompositionLocalProvider(LocalGlassSource provides glass) {
-                Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.blur(blur.dp).safeDrawingPadding()
-                    .testTag("main"), contentAlignment = Alignment.TopCenter) {
-                    val scroll = scrolls[shell.tab.ordinal]
+                Box(Modifier.fillMaxSize().drawBehind { drawRect(canvas.value) }.safeDrawingPadding()
+                    .then(if (shell.hasPanel) Modifier.clearAndSetSemantics {} else Modifier).testTag("main"), contentAlignment = Alignment.TopCenter) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
                         .background(theme.canvas).padding(horizontal = 16.dp)) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -83,12 +84,21 @@ private fun LabApp(model: LabModel) {
                                 }
                             }
                         }
-                        Workspace(session, ledger, scroll, model)
+                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f), transitionSpec = {
+                            val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                            if (reduced) (EnterTransition.None togetherWith ExitTransition.None)
+                            else (fadeIn(tween(230)) + slideInHorizontally(spring(.88f, 420f)) { direction * it / 18 }) togetherWith
+                                (fadeOut(tween(145)) + slideOutHorizontally(tween(180)) { -direction * it / 28 })
+                        }, label = "Workspace transition") { shownTab ->
+                            Box(Modifier.fillMaxSize().then(if (shownTab != shell.tab) Modifier.clearAndSetSemantics {} else Modifier)) {
+                                Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
+                            }
+                        }
                     }
                     Dock(shell.tab, model, shell.opaqueDock, Modifier.align(Alignment.BottomCenter))
                 }
-                }
                 ActivePanel(session, ledger, model)
+                }
             }
         }
     }
@@ -101,7 +111,7 @@ internal data class ShellState(
 )
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid) tuning.blur else 0, tuning.solid || panel != null, english)
+    if (panel != null && !tuning.solid) tuning.blur else 0, tuning.solid, english)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {

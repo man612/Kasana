@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -58,7 +58,7 @@ internal data class Session(
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
-    val feature: FeatureRoute? = null, val english: Boolean? = null
+    val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null
 ) {
     fun back(): Session = when {
         saving -> this
@@ -67,6 +67,9 @@ internal data class Session(
         draft != null -> copy(panel = Panel.Editor)
         panel == Panel.Delete -> copy(panel = Panel.Receipt)
         panel == Panel.Receipt -> copy(panel = receiptOrigin, receipt = null, receiptOrigin = null)
+        panel == Panel.GoalDetail -> copy(panel = Panel.Goals, selectedEntityId = null)
+        panel == Panel.TrackerDetail -> copy(panel = Panel.Trackers, selectedEntityId = null)
+        panel == Panel.PayeeDetail -> copy(panel = Panel.PayeeDirectory, selectedEntityId = null)
         panel == Panel.WidgetLayout -> copy(panel = null, widgetDraft = null)
         panel != null -> copy(panel = null, receipt = null, receiptOrigin = null)
         tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)

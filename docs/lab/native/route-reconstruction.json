@@ -1,0 +1,968 @@
+{
+  "oracle_commit": "3f19afa12a51723886f3807238986538edc23b91",
+  "router_blob": "bff4764c6403540bafcf903acb06f3f8c698ed0c",
+  "non_route_flows_verified": false,
+  "physical_device_verified": false,
+  "routes": [
+    {
+      "line": 12,
+      "path": "/app",
+      "record_path": "/app",
+      "name": "dashboard",
+      "component": "@/layouts/dashboard.vue",
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 26,
+      "path": "/dashboard",
+      "record_path": "/dashboard",
+      "name": "home",
+      "component": "@/ui-next/dashboard/DashboardPage.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Workspace: Dashboard + widget layout and detail; widget parity incomplete."
+    },
+    {
+      "line": 32,
+      "path": "/accounts",
+      "record_path": "/accounts",
+      "name": "accounts",
+      "component": "@/pages/accounts/accounts.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Workspace: Accounts; account CRUD/integration types incomplete."
+    },
+    {
+      "line": 38,
+      "path": "/account/:id",
+      "record_path": "/account/:id",
+      "name": "account",
+      "component": "@/pages/account/account.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.AccountDetail; read, filtered journal, add record; edit and reconciliation missing."
+    },
+    {
+      "line": 45,
+      "path": "/accounts/inventory",
+      "record_path": "/accounts/inventory",
+      "name": "inventory",
+      "component": "@/pages/accounts/inventory.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 51,
+      "path": "/accounts/vehicles/:id",
+      "record_path": "/accounts/vehicles/:id",
+      "name": "accountsVehicleDetails",
+      "component": "@/pages/accounts/vehicle-details.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 61,
+      "path": "/accounts/integrations",
+      "record_path": "/accounts/integrations",
+      "name": null,
+      "component": null,
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 65,
+      "path": "/accounts/integrations/:connectionId",
+      "record_path": "/accounts/integrations/:connectionId",
+      "name": "accountIntegrationDetails",
+      "component": "@/pages/accounts/integrations/details.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 71,
+      "path": "/loans",
+      "record_path": "/loans",
+      "name": "loans",
+      "component": "@/pages/loans/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 77,
+      "path": "/loans/:id",
+      "record_path": "/loans/:id",
+      "name": "loanDetail",
+      "component": "@/pages/loans/detail.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 84,
+      "path": "/investments",
+      "record_path": "/investments",
+      "name": "investments",
+      "component": "@/pages/investments/investments.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 90,
+      "path": "/portfolios/:portfolioId",
+      "record_path": "/portfolios/:portfolioId",
+      "name": "portfolioDetail",
+      "component": "@/pages/portfolios/portfolio-detail.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 99,
+      "path": "/portfolios/:portfolioId/import-transactions",
+      "record_path": "/portfolios/:portfolioId/import-transactions",
+      "name": "portfolioTransactionsImport",
+      "component": "@/pages/portfolios/transactions-import/page.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 108,
+      "path": "/venture",
+      "record_path": "/venture",
+      "name": "venture",
+      "component": "@/pages/venture/venture.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 114,
+      "path": "/venture/platforms",
+      "record_path": "/venture/platforms",
+      "name": "venturePlatformsList",
+      "component": "@/pages/venture/platforms.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 120,
+      "path": "/venture/deals/:dealId",
+      "record_path": "/venture/deals/:dealId",
+      "name": "ventureDealDetail",
+      "component": "@/pages/venture/deal-detail.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 126,
+      "path": "/analytics",
+      "record_path": "/analytics",
+      "name": "analytics",
+      "component": "@/pages/analytics/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Workspace: Analysis; reports incomplete."
+    },
+    {
+      "line": 132,
+      "path": "/analytics/trends-comparison",
+      "record_path": "trends-comparison",
+      "name": "analyticsTrendsComparison",
+      "component": "@/pages/analytics/subpages/annual-overview/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "ReportKind.Trends; full web comparisons missing."
+    },
+    {
+      "line": 137,
+      "path": "/analytics/cash-flow",
+      "record_path": "cash-flow",
+      "name": "analyticsCashFlow",
+      "component": "@/pages/analytics/subpages/cash-flow/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "ReportKind.CashFlow; full web report missing."
+    },
+    {
+      "line": 142,
+      "path": "/analytics/net-worth-history",
+      "record_path": "net-worth-history",
+      "name": "analyticsNetWorthHistory",
+      "component": "@/pages/analytics/subpages/net-worth-history/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "ReportKind.NetWorth; full history missing."
+    },
+    {
+      "line": 147,
+      "path": "/analytics/fire",
+      "record_path": "fire",
+      "name": "analyticsFire",
+      "component": "@/pages/analytics/subpages/fire/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 152,
+      "path": "/analytics/net-worth-drivers",
+      "record_path": "net-worth-drivers",
+      "name": "analyticsNetWorthDrivers",
+      "component": "@/pages/analytics/subpages/net-worth-drivers/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "ReportKind.Drivers; web detail missing."
+    },
+    {
+      "line": 157,
+      "path": "/analytics/investment-contributions",
+      "record_path": "investment-contributions",
+      "name": "analyticsInvestmentContributions",
+      "component": "@/pages/analytics/subpages/investment-contributions/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 162,
+      "path": "/analytics/pivot-report",
+      "record_path": "pivot-report",
+      "name": "analyticsPivotReport",
+      "component": "@/pages/analytics/subpages/pivot-report/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "ReportKind.Pivot; dimensions/export missing."
+    },
+    {
+      "line": 167,
+      "path": "/analytics/investment-calculator",
+      "record_path": "investment-calculator",
+      "name": "analyticsInvestmentCalculator",
+      "component": "@/pages/analytics/subpages/investment-calculator/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 175,
+      "path": "/budget",
+      "record_path": "/budget",
+      "name": "budget",
+      "component": "@/pages/budget/budget.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Budget; single fixture plan, no complete editing."
+    },
+    {
+      "line": 181,
+      "path": "/budget/:planId",
+      "record_path": "/budget/:planId",
+      "name": "budgetPlan",
+      "component": "@/pages/budget/budget-plan.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Same fixture plan; plan-specific edit/detail incomplete."
+    },
+    {
+      "line": 187,
+      "path": "/planned",
+      "record_path": "/planned",
+      "name": "planned",
+      "component": "@/pages/planned/index.vue",
+      "redirect": true,
+      "status": "partial",
+      "implementation": "Panel.Planned; offline draft/post; web controls incomplete."
+    },
+    {
+      "line": 194,
+      "path": "/planned/recurring-payments",
+      "record_path": "recurring-payments",
+      "name": "plannedSubscriptions",
+      "component": "@/pages/planned/subscriptions/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Bills; list only."
+    },
+    {
+      "line": 199,
+      "path": "/planned/recurring-payments/:id",
+      "record_path": "recurring-payments/:id",
+      "name": "plannedSubscriptionDetails",
+      "component": "@/pages/planned/subscriptions/subscription-details.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 205,
+      "path": "/planned/trackers",
+      "record_path": "trackers",
+      "name": "plannedTrackers",
+      "component": "@/ui-next/planning/TrackersPage.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Trackers; fixture-backed list."
+    },
+    {
+      "line": 211,
+      "path": "/planned/trackers/:id",
+      "record_path": "trackers/:id",
+      "name": "plannedTrackerDetails",
+      "component": "@/pages/trackers/trackers-info/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.TrackerDetail; actual fixture allocation, related transactions; rules/edit missing."
+    },
+    {
+      "line": 221,
+      "path": "/goals",
+      "record_path": "/goals",
+      "name": "goals",
+      "component": "@/ui-next/planning/GoalsPage.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Goals; fixture-backed list."
+    },
+    {
+      "line": 227,
+      "path": "/goals/:goalId",
+      "record_path": "/goals/:goalId",
+      "name": "goalDetails",
+      "component": "@/pages/goals/goal-details.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.GoalDetail; actual goal allocation and remaining; history/what-if/edit missing."
+    },
+    {
+      "line": 236,
+      "path": "/planned/subscriptions",
+      "record_path": "/planned/subscriptions",
+      "name": "subscriptions",
+      "component": null,
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 241,
+      "path": "/planned/subscriptions/:id",
+      "record_path": "/planned/subscriptions/:id",
+      "name": "subscriptionDetails",
+      "component": null,
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 249,
+      "path": "/transactions",
+      "record_path": "/transactions",
+      "name": "transactions",
+      "component": "@/ui-next/transactions/JournalPage.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Workspace: Journal; add/edit/delete/duplicate/split/payee/tag; parity incomplete."
+    },
+    {
+      "line": 255,
+      "path": "/transactions/trash",
+      "record_path": "/transactions/trash",
+      "name": "transactionsTrash",
+      "component": "@/pages/transactions-trash/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Trash; restore; permanent delete/bulk missing."
+    },
+    {
+      "line": 261,
+      "path": "/transaction-groups",
+      "record_path": "/transaction-groups",
+      "name": "transactionGroups",
+      "component": "@/pages/transaction-groups/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Groups; read entries; group editing missing."
+    },
+    {
+      "line": 267,
+      "path": "/transactions/optimizations",
+      "record_path": "/transactions/optimizations",
+      "name": "optimizations",
+      "component": "@/pages/optimizations/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 276,
+      "path": "/transactions/optimizations/transfers",
+      "record_path": "/transactions/optimizations/transfers",
+      "name": "optimizationsTransfers",
+      "component": "@/pages/optimizations/transfers/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 285,
+      "path": "/transactions/optimizations/ai-categorization",
+      "record_path": "/transactions/optimizations/ai-categorization",
+      "name": "optimizationsAiCategorization",
+      "component": "@/pages/optimizations/ai-categorization/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 294,
+      "path": "/transactions/optimizations/reconciliation",
+      "record_path": "/transactions/optimizations/reconciliation",
+      "name": "optimizationsReconciliation",
+      "component": "@/pages/optimizations/reconciliation/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 303,
+      "path": "/transactions/automations",
+      "record_path": "/transactions/automations",
+      "name": "automations",
+      "component": "@/pages/automations/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 309,
+      "path": "/transactions/automations/new",
+      "record_path": "/transactions/automations/new",
+      "name": "automationCreate",
+      "component": "@/pages/automations/editor.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 315,
+      "path": "/transactions/automations/:id",
+      "record_path": "/transactions/automations/:id",
+      "name": "automationDetails",
+      "component": "@/pages/automations/editor.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 322,
+      "path": "/settings",
+      "record_path": "/settings",
+      "name": "settings",
+      "component": "@/pages/settings/settings.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Directory; route navigation incomplete."
+    },
+    {
+      "line": 344,
+      "path": "/settings/categories",
+      "record_path": "categories",
+      "name": "settingsCategories",
+      "component": "@/pages/settings/subpages/categories/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Categories; list/filter; CRUD missing."
+    },
+    {
+      "line": 350,
+      "path": "/settings/plan-billing",
+      "record_path": "plan-billing",
+      "name": "settingsPlanBilling",
+      "component": "@/pages/settings/subpages/plan-billing/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 357,
+      "path": "/settings/tags",
+      "record_path": "tags",
+      "name": "settingsTags",
+      "component": "@/pages/settings/subpages/tags/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.TagDirectory; list/filter; CRUD missing."
+    },
+    {
+      "line": 363,
+      "path": "/settings/payees",
+      "record_path": "payees",
+      "name": "settingsPayees",
+      "component": "@/pages/settings/subpages/payees/index.vue",
+      "redirect": true,
+      "status": "partial",
+      "implementation": "Panel.PayeeDirectory; list."
+    },
+    {
+      "line": 370,
+      "path": "/settings/payees/manage",
+      "record_path": "manage",
+      "name": "settingsPayeesManage",
+      "component": "@/pages/settings/subpages/payees/pages/manage.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.PayeeDirectory; management operations missing."
+    },
+    {
+      "line": 375,
+      "path": "/settings/payees/settings",
+      "record_path": "settings",
+      "name": "settingsPayeesSettings",
+      "component": "@/pages/settings/subpages/payees/pages/settings.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 382,
+      "path": "/settings/payees/:id",
+      "record_path": "payees/:id",
+      "name": "settingsPayeeDetail",
+      "component": "@/pages/settings/subpages/payees/detail.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.PayeeDetail; actual linked transactions/default category; rename/merge/aliases missing."
+    },
+    {
+      "line": 388,
+      "path": "/settings/currencies",
+      "record_path": "currencies",
+      "name": "settingsCurrencies",
+      "component": "@/pages/settings/subpages/currencies/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Currencies; IDR fixture only."
+    },
+    {
+      "line": 394,
+      "path": "/settings/accounts",
+      "record_path": "accounts",
+      "name": "settingsAccounts",
+      "component": "@/pages/settings/subpages/accounts-groups/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 400,
+      "path": "/settings/data-management",
+      "record_path": "data-management",
+      "name": "settingsDataManagement",
+      "component": "@/pages/settings/subpages/data-management/index.vue",
+      "redirect": true,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 407,
+      "path": "/settings/data-management/import",
+      "record_path": "import",
+      "name": "settingsDataManagementImport",
+      "component": "@/pages/settings/subpages/data-management/pages/import.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 412,
+      "path": "/settings/data-management/export",
+      "record_path": "export",
+      "name": "settingsDataManagementExport",
+      "component": "@/pages/settings/subpages/data-management/pages/export.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 419,
+      "path": "/settings/data-management/export/configure",
+      "record_path": "data-management/export/configure",
+      "name": "settingsDataManagementExportConfigure",
+      "component": "@/pages/settings/subpages/data-management/pages/export-configure.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 425,
+      "path": "/settings/data-management/import/csv",
+      "record_path": "data-management/import/csv",
+      "name": "importCsv",
+      "component": "@/pages/import-export/csv-import.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 433,
+      "path": "/settings/data-management/import/text-source",
+      "record_path": "data-management/import/text-source",
+      "name": "importStatement",
+      "component": "@/pages/import-export/statement-parser/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 439,
+      "path": "/settings/data-management/import/ynab",
+      "record_path": "data-management/import/ynab",
+      "name": "importYnab",
+      "component": "@/pages/import-export/ynab-import/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 447,
+      "path": "/settings/data-management/import/budget-bakers-wallet",
+      "record_path": "data-management/import/budget-bakers-wallet",
+      "name": "importBudgetBakersWallet",
+      "component": "@/pages/import-export/budget-bakers-wallet-import/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 455,
+      "path": "/settings/data-management/import/ms-money",
+      "record_path": "data-management/import/ms-money",
+      "name": "importMsMoney",
+      "component": "@/pages/import-export/ms-money-import/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 463,
+      "path": "/settings/data-management/import/ofx",
+      "record_path": "data-management/import/ofx",
+      "name": "importOfx",
+      "component": "@/pages/import-export/ofx-import/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 471,
+      "path": "/settings/data-management/import/history",
+      "record_path": "data-management/import/history",
+      "name": "importHistory",
+      "component": "@/pages/import-export/import-history/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 477,
+      "path": "/settings/appearance",
+      "record_path": "appearance",
+      "name": "settingsAppearance",
+      "component": "@/pages/settings/subpages/appearance/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Appearance; theme switching; complete preference persistence missing."
+    },
+    {
+      "line": 483,
+      "path": "/settings/language",
+      "record_path": "language",
+      "name": "settingsLanguage",
+      "component": "@/pages/settings/subpages/language/index.vue",
+      "redirect": false,
+      "status": "partial",
+      "implementation": "Panel.Language; ID/en/system; localization parity incomplete."
+    },
+    {
+      "line": 489,
+      "path": "/settings/general",
+      "record_path": "general",
+      "name": "settingsGeneral",
+      "component": "@/pages/settings/subpages/general/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 495,
+      "path": "/settings/admin",
+      "record_path": "admin",
+      "name": "settingsAdmin",
+      "component": "@/pages/settings/subpages/admin/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 501,
+      "path": "/settings/ai",
+      "record_path": "ai",
+      "name": "settingsAi",
+      "component": "@/pages/settings/subpages/ai/index.vue",
+      "redirect": true,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 509,
+      "path": "/settings/ai/features",
+      "record_path": "features",
+      "name": "settingsAiFeatures",
+      "component": "@/pages/settings/subpages/ai/pages/features.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 514,
+      "path": "/settings/ai/models",
+      "record_path": "models",
+      "name": "settingsAiModels",
+      "component": "@/pages/settings/subpages/ai/pages/models.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 519,
+      "path": "/settings/ai/connected-apps",
+      "record_path": "connected-apps",
+      "name": "settingsAiConnectedApps",
+      "component": "@/pages/settings/subpages/ai/pages/connected-apps.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 523,
+      "path": "/settings/ai/keys",
+      "record_path": "keys",
+      "name": null,
+      "component": null,
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 524,
+      "path": "/settings/ai/endpoints",
+      "record_path": "endpoints",
+      "name": null,
+      "component": null,
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 528,
+      "path": "/settings/security",
+      "record_path": "security",
+      "name": "settingsSecurity",
+      "component": "@/pages/settings/subpages/security/index.vue",
+      "redirect": true,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 535,
+      "path": "/settings/security/login-methods",
+      "record_path": "login-methods",
+      "name": "settingsSecurityLoginMethods",
+      "component": "@/pages/settings/subpages/security/pages/login-methods.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 540,
+      "path": "/settings/security/sessions",
+      "record_path": "sessions",
+      "name": "settingsSecuritySessions",
+      "component": "@/pages/settings/subpages/security/pages/sessions.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 545,
+      "path": "/settings/security/password",
+      "record_path": "password",
+      "name": "settingsSecurityPassword",
+      "component": "@/pages/settings/subpages/security/pages/password.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 550,
+      "path": "/settings/security/danger",
+      "record_path": "danger",
+      "name": "settingsSecurityDanger",
+      "component": "@/pages/settings/subpages/security/pages/danger-zone.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 557,
+      "path": "/settings/ai-integrations",
+      "record_path": "ai-integrations",
+      "name": null,
+      "component": null,
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 561,
+      "path": "/settings/shared-with-me",
+      "record_path": "shared-with-me",
+      "name": "settingsSharedWithMe",
+      "component": "@/pages/shared-with-me/shared-with-me.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 567,
+      "path": "/settings/household",
+      "record_path": "household",
+      "name": "settingsHousehold",
+      "component": "@/pages/settings/subpages/household/index.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 577,
+      "path": "/auth",
+      "record_path": "/auth",
+      "name": "auth",
+      "component": "@/layouts/auth.vue",
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 583,
+      "path": "/sign-in",
+      "record_path": "/sign-in",
+      "name": "signIn",
+      "component": "@/pages/auth/login.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 590,
+      "path": "/sign-up",
+      "record_path": "/sign-up",
+      "name": "signUp",
+      "component": "@/pages/auth/register.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 597,
+      "path": "/verify-email",
+      "record_path": "/verify-email",
+      "name": "verifyEmail",
+      "component": "@/pages/auth/verify-email.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 603,
+      "path": "/forgot-password",
+      "record_path": "/forgot-password",
+      "name": "forgotPassword",
+      "component": "@/pages/auth/forgot-password.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 610,
+      "path": "RESET_PASSWORD_PATH",
+      "record_path": "RESET_PASSWORD_PATH",
+      "name": "resetPassword",
+      "component": "@/pages/auth/reset-password.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 616,
+      "path": "/welcome",
+      "record_path": "/welcome",
+      "name": "welcome",
+      "component": "@/pages/auth/welcome.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 623,
+      "path": "/auth/callback",
+      "record_path": "/auth/callback",
+      "name": "authCallback",
+      "component": "@/pages/auth/oauth-callback.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 629,
+      "path": "/oauth/authorize",
+      "record_path": "/oauth/authorize",
+      "name": "oauthAuthorize",
+      "component": "@/pages/auth/oauth-authorize.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    },
+    {
+      "line": 638,
+      "path": "/",
+      "record_path": "/",
+      "name": null,
+      "component": null,
+      "redirect": true,
+      "status": "structural-open",
+      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen."
+    },
+    {
+      "line": 642,
+      "path": "/:pathMatch(.*)*",
+      "record_path": "/:pathMatch(.*)*",
+      "name": "notFound",
+      "component": "@/pages/not-found/not-found.vue",
+      "redirect": false,
+      "status": "missing",
+      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+    }
+  ]
+}

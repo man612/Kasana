@@ -13,7 +13,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -25,6 +24,7 @@ class LabRenderTest {
 
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        ui.runOnIdle { ui.activity.model.update { copy(english = true) } }
         ui.onNodeWithTag("balance").assertIsDisplayed()
         ui.onNodeWithText("Rp101,288,000").assertExists()
     }
@@ -33,11 +33,7 @@ class LabRenderTest {
     private fun capture(name: String, dialog: Boolean = false) {
         ui.waitForIdle()
         val bitmap = ui.runOnIdle {
-            val root = if (dialog) {
-                val current = requireNotNull(ShadowDialog.getLatestDialog())
-                check(current.isShowing)
-                requireNotNull(current.window).decorView
-            } else ui.activity.window.decorView
+            val root = ui.activity.window.decorView
             Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
         }
         val colors = mutableSetOf<Int>()
@@ -47,6 +43,19 @@ class LabRenderTest {
         target.parentFile?.mkdirs()
         target.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         bitmap.recycle()
+    }
+
+    @Test fun defaultIndonesianAndCapturePolicy() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        assertEquals(false, ui.activity.model.state.value.english)
+        assertEquals(0, ui.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        ui.onNodeWithText("Rp101.288.000").assertExists()
+        ui.runOnIdle { ui.activity.model.update { copy(dark = false) } }
+        capture("dashboard-light-id-390")
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("sheet").assertIsDisplayed()
+        capture("directory-light-id-390", dialog = true)
+        ui.onNodeWithTag("close").performClick()
     }
 
     @Test fun actualDestinationsAndTheme() {

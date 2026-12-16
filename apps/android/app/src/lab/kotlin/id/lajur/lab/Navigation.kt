@@ -16,7 +16,7 @@ import java.util.UUID
 
 internal enum class FeatureFamily(val id: String, val en: String) {
     Assets("Akun & aset", "Accounts & assets"), Records("Transaksi", "Transactions"),
-    Plans("Perencanaan", "Planning"), Personal("Pribadi", "Personal"), Workspace("Workspace", "Workspace")
+    Plans("Perencanaan", "Planning"), Personal("Pribadi", "Personal"), Workspace("Ruang kerja", "Workspace")
 }
 internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val en: String, val target: Panel? = null) {
     AccountList(FeatureFamily.Assets, "Daftar akun", "Account list"),
@@ -31,7 +31,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Trash(FeatureFamily.Records, "Sampah", "Trash", Panel.Trash),
     Budget(FeatureFamily.Plans, "Anggaran", "Budget", Panel.Budget),
     Goals(FeatureFamily.Plans, "Tujuan", "Goals", Panel.Goals),
-    Trackers(FeatureFamily.Plans, "Tracker", "Trackers", Panel.Trackers),
+    Trackers(FeatureFamily.Plans, "Pelacak", "Trackers", Panel.Trackers),
     Subscriptions(FeatureFamily.Plans, "Biaya berulang", "Recurring bills", Panel.Bills),
     Planned(FeatureFamily.Plans, "Terencana", "Planned records", Panel.Planned),
     Appearance(FeatureFamily.Personal, "Tampilan", "Appearance", Panel.Appearance),
@@ -77,7 +77,7 @@ internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)) {
         routes.forEachIndexed { i, route ->
             if (i > 0) Hairline()
-            CatalogRow(s.featureName(route), tint = s.muted,
+            CatalogRow(s.featureName(route), glyph = route.glyph(), tint = s.muted,
                 modifier = Modifier.testTag("feature-" + route.name),
                 open = { model.update { openFeature(route) } })
         }
@@ -96,7 +96,7 @@ internal fun DirectoryPanel(session: Session, model: LabModel) {
             CatalogRow(s("Ganti tema", "Switch theme"), modifier = Modifier.testTag("theme"),
                 open = { model.update { copy(dark = !s.dark) } })
             SheetRule()
-            CatalogRow("Design Lab", modifier = Modifier.testTag("lab"), open = { model.update { copy(panel = Panel.Lab) } })
+            CatalogRow(s("Laboratorium desain", "Design Lab"), modifier = Modifier.testTag("lab"), open = { model.update { copy(panel = Panel.Lab) } })
             SheetRule()
             CatalogRow(s("Simulasi saldo", "Balance trial"), modifier = Modifier.testTag("trial"),
                 open = { model.update { copy(panel = Panel.Trial) } })

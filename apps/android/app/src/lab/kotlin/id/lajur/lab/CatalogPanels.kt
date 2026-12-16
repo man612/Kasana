@@ -19,13 +19,14 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, open: (() -> Unit)? = null) {
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, open: (() -> Unit)? = null) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 58.dp)
         .then(if (open != null) Modifier.motionClick(onClick = open) else Modifier)
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
+        if (glyph != null) Box(Modifier.size(34.dp).background(s.field, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { LajurIcon(glyph, s.text) }
+        else if (tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Label(title, 14, true)
             subtitle?.let { Label(it, 12, color = s.muted) }
@@ -96,7 +97,8 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 val progress = ledger.goalValue(goal)
                 RevealItem(index) {
                     CatalogGroup {
-                        CatalogRow(goal.name, s("Target ", "Target ") + s.money(goal.target), progress, pigment(goal.color))
+                        CatalogRow(goal.name, s("Target ", "Target ") + s.money(goal.target), progress, pigment(goal.color),
+                            modifier = Modifier.testTag("goal-"+goal.id), open = { model.update { copy(panel = Panel.GoalDetail, selectedEntityId = goal.id) } })
                         Meter(progress, goal.target, pigment(goal.color))
                         Label(s("Target ", "Target ") + s.day(goal.due) + " " + goal.due.year, 12, color = s.muted,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
@@ -111,8 +113,8 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 RevealItem(index) {
                     CatalogGroup {
                         CatalogRow(tracker.name, s("Batas ", "Limit ") + s.money(tracker.limit), used, pigment(tracker.color),
-                            open = { model.update { copy(tab = Tab.Journal, panel = null, filter = "",
-                                filters = JournalFilter(categoryId = tracker.categoryIds.singleOrNull(), monthOnly = true), offset = 0) } })
+                            modifier = Modifier.testTag("tracker-"+tracker.id),
+                            open = { model.update { copy(panel = Panel.TrackerDetail, selectedEntityId = tracker.id) } })
                         Meter(used, tracker.limit, pigment(tracker.color))
                         Label(s.day(tracker.start) + " – " + s.day(tracker.end), 12, color = s.muted,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
@@ -139,8 +141,8 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                         if (index > 0) SheetRule()
                         val rows = ledger.entries.filter { it.payeeId == payee.id }
                         CatalogRow(payee.name, rows.size.toString() + s(" transaksi", " entries"), rows.sumOf { it.signed },
-                            pigment(payee.color), open = { model.update { copy(panel = null, tab = Tab.Journal, filter = "",
-                                filters = JournalFilter(payeeId = payee.id)) } })
+                            pigment(payee.color), modifier = Modifier.testTag("payee-"+payee.id),
+                            open = { model.update { copy(panel = Panel.PayeeDetail, selectedEntityId = payee.id) } })
                     }
                 }
             }

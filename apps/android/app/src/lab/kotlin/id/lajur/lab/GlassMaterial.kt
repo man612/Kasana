@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import android.graphics.Shader
 
 // Android-only experiment: one in-memory GPU display list, one small dock lens.
 // No bitmap readback, screenshot, network, third-party dependency or refraction
@@ -53,13 +56,16 @@ private const val LensShader = """
 uniform shader content;
 uniform float2 bounds;
 uniform float depth;
+uniform float radius;
 half4 main(float2 p) {
-    float r = bounds.y * 0.5;
-    float2 nearest = float2(clamp(p.x, r, max(r, bounds.x - r)), r);
+    float r = min(radius, min(bounds.x, bounds.y) * 0.5);
+    float2 center = bounds * 0.5;
+    float2 halfBox = max(float2(0.0), center - float2(r));
+    float2 nearest = clamp(p, center - halfBox, center + halfBox);
     float2 delta = p - nearest;
-    float lengthN = max(length(delta), 0.001);
-    float2 normal = delta / lengthN;
-    float inside = max(r - lengthN, 0.0);
+    float d = length(delta);
+    float2 normal = delta / max(d, 0.001);
+    float inside = max(r - d, 0.0);
     float rim = 1.0 - smoothstep(0.0, max(1.0, depth * 1.6), inside);
     float2 sampleP = clamp(p - normal * depth * rim * rim,
         float2(0.5), max(float2(0.5), bounds - float2(0.5)));
@@ -72,22 +78,26 @@ half4 main(float2 p) {
 """
 
 @RequiresApi(33)
-private fun lensEffect(width: Float, height: Float, depth: Float): androidx.compose.ui.graphics.RenderEffect? =
+private fun lensEffect(width: Float, height: Float, depth: Float, radius: Float, blur: Float): androidx.compose.ui.graphics.RenderEffect? =
     runCatching {
         val shader = RuntimeShader(LensShader)
         shader.setFloatUniform("bounds", width, height)
         shader.setFloatUniform("depth", depth)
-        PlatformEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+        shader.setFloatUniform("radius", radius)
+        val optical = PlatformEffect.createRuntimeShaderEffect(shader, "content")
+        val effect = if (blur > 0f) PlatformEffect.createChainEffect(optical,
+            PlatformEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP)) else optical
+        effect.asComposeRenderEffect()
     }.getOrNull()
 
 @Composable
-internal fun Modifier.lensedGlass(source: GlassSource?): Modifier {
+internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur: Dp = 0.dp): Modifier {
     if (source == null || Build.VERSION.SDK_INT < 33) return this
     val lens = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
-        val effect = if (Build.VERSION.SDK_INT >= 33 && size.width >= size.height && size.height > 0f)
-            lensEffect(size.width, size.height, 5f * density) else null
+        val effect = if (Build.VERSION.SDK_INT >= 33 && size.width > 0f && size.height > 0f)
+            lensEffect(size.width, size.height, 5f * density, radius?.toPx() ?: size.height / 2f, blur.toPx()) else null
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                 source.layer.size.width > 0 && source.layer.size.height > 0) {

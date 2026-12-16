@@ -43,6 +43,7 @@ jobs:
       - name: Preflight source and preinstalled SDK (no installer build)
         run: |
           bash scripts/lab/native/preflight.sh --require-sdk
+          python3 scripts/lab/native/check-route-reconstruction.py
           git diff --check
       - name: Run actual Compose host tests and render captures
         working-directory: apps/android
@@ -90,42 +91,4 @@ jobs:
             printf 'Source: `%s`\n\n' "$LAJUR_ANDROID_EXPECTED_SHA"
             printf '[Preview ZIP](%s) · SHA-256 `%s`\n\n' "$URL" "$DIGEST"
             echo 'Actual Android Compose UI run by Robolectric on synthetic data. Not handset, GPU, or performance evidence.'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Assemble and lint optimized synthetic Profile APK (one-off sample)
-        if: github.event_name == 'push'
-        working-directory: apps/android
-        shell: bash
-        run: |
-          python3 ../../scripts/lab/native/test-check-profile-apk.py -v
-          time ./gradlew --no-daemon --build-cache --max-workers=2 --stacktrace \
-            -PlabVersionCode="$GITHUB_RUN_NUMBER" -PlabProfileTrack=sample \
-            :app:assembleLabDebug :app:assembleLabProfile :app:lintLabProfile
-      - name: Verify R8, sign and inspect Profile APK using a disposable sample key
-        if: github.event_name == 'push'
-        shell: bash
-        run: bash scripts/lab/native/collect-profile-evidence.sh sample "$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/lajur-native-profile"
-      - name: Publish bounded Profile sample (not a stable update channel)
-        if: github.event_name == 'push'
-        id: profile
-        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        with:
-          name: lajur-native-profile-sample-${{ github.sha }}
-          path: ${{ runner.temp }}/lajur-native-profile/
-          retention-days: 1
-          if-no-files-found: error
-          compression-level: 0
-      - name: Record Profile artifact and physical test scope
-        if: github.event_name == 'push'
-        shell: bash
-        env:
-          ARTIFACT_URL: ${{ steps.profile.outputs.artifact-url }}
-          ARTIFACT_SHA: ${{ steps.profile.outputs.artifact-digest }}
-        run: |
-          {
-            echo '### Android Profile sample (synthetic only)'
-            printf '[Download Profile ZIP](%s) · ZIP SHA-256 `%s`\n\n' "$ARTIFACT_URL" "$ARTIFACT_SHA"
-            echo 'Separate package id.lajur.lab.profile.sample. Do not uninstall the existing Android Debug lab.'
-            echo 'One-off certificate: this is not an in-place update channel.'
-            echo 'R8, profileable non-debuggable APK and signature are checked. Physical performance was not run.'
           } >> "$GITHUB_STEP_SUMMARY"

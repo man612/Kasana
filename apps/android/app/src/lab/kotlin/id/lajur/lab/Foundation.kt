@@ -75,7 +75,7 @@ internal val style: Style @Composable get() = LocalStyle.current
 @Composable
 internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified) {
     Text(value, modifier, color = color, textAlign = align, style = TextStyle(
-        fontSize = size.sp, lineHeight = (size * 1.27).sp, fontFeatureSettings = "tnum",
+        fontSize = typeSize(size).sp, lineHeight = (typeSize(size) * 1.30f).sp, fontFeatureSettings = "tnum",
         fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
     ))
 }
@@ -85,14 +85,30 @@ internal fun Action(
     title: String, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    IntentAction(title, modifier, if (primary) ActionIntent.Primary else ActionIntent.Secondary, enabled, onClick)
+}
+
+// Dense financial metadata is never the same size as a page title or input.
+internal fun typeSize(requested: Int): Int = when (requested) {
+    in 0..9 -> 10
+    10 -> 11
+    11 -> 12
+    12 -> 13
+    13 -> 14
+    14 -> 15
+    15 -> 16
+    else -> requested
+}
+internal enum class ActionIntent { Primary, Secondary, Destructive }
+@Composable
+internal fun IntentAction(title: String, modifier: Modifier, intent: ActionIntent, enabled: Boolean, onClick: () -> Unit) {
     val s = style
-    Box(modifier.heightIn(min = 48.dp)
-        .motionClick(enabled = enabled, onClick = onClick)
-        .clip(RoundedCornerShape(24.dp))
-        .background(if (primary && enabled) s.text else s.field)
-        .padding(horizontal = 12.dp, vertical = 8.dp),
+    val background = when { !enabled -> s.field; intent == ActionIntent.Primary -> s.text; intent == ActionIntent.Destructive -> s.red.copy(.13f); else -> s.field }
+    val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.canvas; intent == ActionIntent.Destructive -> s.red; else -> s.text }
+    Box(modifier.heightIn(min = 48.dp).motionClick(enabled = enabled, onClick = onClick)
+        .clip(RoundedCornerShape(22.dp)).background(background).padding(horizontal = 12.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center) {
-        Label(title, 14, true, if (!enabled) s.muted else if (primary) s.canvas else s.text)
+        Label(title, 14, true, foreground, align = TextAlign.Center)
     }
 }
 
