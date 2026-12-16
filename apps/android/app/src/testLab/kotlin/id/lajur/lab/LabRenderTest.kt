@@ -45,6 +45,50 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun consentSelectionGrantsOnlyChosenSyntheticScopesThenRevokes(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.AiSettings)}}
+        ui.onNodeWithTag("ai-connected-apps").performClick()
+        capture("connected-apps-empty-id-390")
+        ui.onNodeWithTag("consent-open").performClick()
+        capture("oauth-permissions-id-390")
+        ui.onNodeWithTag("consent-scope-finance:delete").performScrollTo().performClick()
+        ui.onNodeWithTag("consent-next").performScrollTo().performClick()
+        ui.onNodeWithTag("consent-all").performScrollTo().performClick()
+        ui.onNodeWithText("Pilihan melampaui batas kompatibilitas klien.").assertExists()
+        capture("oauth-toolsets-over-cap-id-390")
+        ui.onNodeWithTag("consent-core").performScrollTo().performClick()
+        ui.onNodeWithTag("consent-tool-investments").performScrollTo().performClick()
+        ui.onNodeWithTag("consent-review").performScrollTo().performClick()
+        capture("oauth-review-id-390")
+        ui.onNodeWithTag("consent-approve").performScrollTo().performClick()
+        val app=ui.activity.model.state.value.sampleApps.single()
+        assertEquals(listOf("finance:read","finance:delete","profile:read","offline_access","toolset:investments"),app.scopes)
+        capture("connected-apps-granted-id-390")
+        ui.onNodeWithTag("consent-revoke-sample-mcp").performScrollTo().performClick()
+        ui.onNodeWithTag("consent-revoke-confirm").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.sampleApps.isEmpty())
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun oauthCallbackResultIsTypedAndCannotGrantRealSession(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Security)}}
+        ui.onNodeWithTag("callback-open").performScrollTo().performClick()
+        ui.onNodeWithTag("callback-origin-SignUp").performScrollTo().performClick()
+        ui.onNodeWithTag("callback-Denied").performScrollTo().performClick()
+        ui.onNodeWithTag("callback-result").assertTextEquals("Daftar")
+        ui.onNodeWithTag("callback-VerifiedReady").assertIsNotEnabled()
+        capture("oauth-callback-denied-id-390")
+        assertNull(ui.activity.model.state.value.identityLab)
+        ui.onNodeWithTag("callback-restart").performScrollTo().performClick()
+        ui.onNodeWithTag("callback-VerifiedNeedsCurrency").performScrollTo().performClick()
+        ui.onNodeWithTag("callback-result").assertTextEquals("Onboarding")
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun securityMethodsProtectLastMethodAndPermitOnlySyntheticPasswordSetup(){
         start()
         val original=ui.activity.model.state.value.ledger!!

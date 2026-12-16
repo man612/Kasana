@@ -44,7 +44,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Payees(FeatureFamily.Workspace, "Penerima / pengirim", "Payees", Panel.PayeeDirectory),
     AccountGroups(FeatureFamily.Workspace, "Grup akun", "Account groups", Panel.AccountGroups),
     ImportExport(FeatureFamily.Workspace, "Impor / ekspor", "Import / export", Panel.DataManagement),
-    Ai(FeatureFamily.Workspace, "AI", "AI"),
+    Ai(FeatureFamily.Workspace, "AI", "AI", Panel.AiSettings),
     Connected(FeatureFamily.Workspace, "Koneksi", "Connections"),
     Sharing(FeatureFamily.Workspace, "Berbagi", "Sharing"),
     Household(FeatureFamily.Workspace, "Rumah tangga", "Household"),

@@ -35,6 +35,7 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
         Action(s("Uji alur autentikasi","Test authentication flow"),Modifier.fillMaxWidth().testTag("identity-open"),primary=true){
             model.update{copy(identityLab=IdentityFlow())}
         }
+        Action(s("Uji callback OAuth","Test OAuth callback"),Modifier.fillMaxWidth().testTag("callback-open")){model.update{copy(panel=Panel.OAuthCallbackLab)}}
     }
     CatalogGroup{
         CatalogRow(s("Metode masuk","Login methods"),s("${snapshot.methods.size} metode uji","${snapshot.methods.size} test methods"),modifier=Modifier.testTag("security-methods"),open={open(Panel.SecurityMethods)})

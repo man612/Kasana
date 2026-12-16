@@ -43,6 +43,10 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.SecuritySessions -> invoke("Sesi aktif","Active sessions")
     Panel.SecurityPassword -> invoke("Kata sandi","Password")
     Panel.SecurityDanger -> invoke("Zona berbahaya","Danger zone")
+    Panel.AiSettings -> invoke("Pengaturan AI","AI settings")
+    Panel.AiConnectedApps -> invoke("Aplikasi terhubung","Connected apps")
+    Panel.OAuthConsent -> invoke("Persetujuan akses","Access consent")
+    Panel.OAuthCallbackLab -> invoke("Callback OAuth","OAuth callback")
     Panel.Trend -> invoke("Detail tren", "Explore trend")
     Panel.Bills -> invoke("Jadwal pembayaran", "Payment schedule")
     Panel.BillDetail -> invoke("Detail biaya berulang","Recurring payment details")
@@ -346,6 +350,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.SecuritySessions -> SecuritySessionsPanel(session,model)
                             Panel.SecurityPassword -> SecurityPasswordPanel(session,model)
                             Panel.SecurityDanger -> SecurityDangerPanel()
+                            Panel.AiSettings -> AiSettingsPanel(session,model)
+                            Panel.AiConnectedApps -> ConnectedAppsPanel(session,model)
+                            Panel.OAuthConsent -> ConsentPanel(model)
+                            Panel.OAuthCallbackLab -> OAuthCallbackPanel()
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning) { target ->

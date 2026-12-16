@@ -721,8 +721,8 @@
       "name": "settingsAi",
       "component": "@/pages/settings/subpages/ai/index.vue",
       "redirect": true,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Dedicated AI settings hub and connected-apps navigation; other AI feature/model configuration and server capability remain open."
     },
     {
       "line": 509,
@@ -751,8 +751,8 @@
       "name": "settingsAiConnectedApps",
       "component": "@/pages/settings/subpages/ai/pages/connected-apps.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native sample grant list with exact consent scopes and explicit confirmation to revoke a sample client; no server URL, tokens, real connected-app retrieval or revocation."
     },
     {
       "line": 523,
@@ -931,8 +931,8 @@
       "name": "authCallback",
       "component": "@/pages/auth/oauth-callback.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Typed correlation/origin/result contract and native synthetic one-use callback result review. No URL intake, external redirect, real cookie or authorization-code exchange; verified App Links/server session validation open."
     },
     {
       "line": 629,
@@ -941,8 +941,8 @@
       "name": "oauthAuthorize",
       "component": "@/pages/auth/oauth-authorize.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native consent stages for required/optional scopes, toolsets, core, cap warning, review/deny and isolated sample grant; requested and offered allowlists prevent escalation. No raw signed OAuth query submission or real redirect/token."
     },
     {
       "line": 638,

@@ -581,3 +581,25 @@ simulates a separate shared-resource acknowledgement before request readiness.
 It cannot wipe or delete even the disposable ledger, and does not claim
 shared-resource or billing data from production. The five security routes
 remain partial. No backend endpoint, live session or packaging was touched.
+
+### OAuth/MCP consent scope contract and sample connected applications
+
+Oracle: oauth-authorize.vue, oauth-callback.vue, toolset-selection.ts,
+toolset-picker.vue, common/const/oauth-scopes.ts, API mcp.ts, shared types/mcp.ts,
+backend services/mcp/oauth-scopes.ts and AI connected-apps page. Server consent
+signs the raw oauth_query verbatim (including repeated keys) and relies on
+Better Auth authorization and redirect validation. Native must not reconstruct
+that query from parsed parameters, consume an arbitrary callback, or retain a
+cookie in navigation state. No callback manifest or network transport added.
+KMP ConsentOffer rejects unknown, unverified or malformed offers and limits
+selected scopes to originally requested and actually offered toolsets. Core is
+always counted; the compatibility warning is 128 tools, not a universal server
+limit. Unlike web's initial write-on selection, native sample mutation
+permissions start off deliberately; hidden claudeai is only retained if
+requested. Tool counts and destination hostname are explicitly synthetic.
+Compose review/deny creates only a sample projection of scopes (no token),
+and connected-apps can revoke that projection. The callback contract accepts
+only a matched correlation and typed server-like outcome, maps to internal
+destinations, and is exercised with a one-use local scenario; does not claim
+server verification or actual navigation on an external callback. Four
+routes partial, live integration, AI models and feature configuration open.
