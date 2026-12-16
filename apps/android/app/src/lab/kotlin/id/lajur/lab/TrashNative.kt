@@ -26,7 +26,7 @@ internal fun Ledger.changeTrash(change:TrashChange):Ledger {
         }
         val trackers=catalog.trackers.map{t->t.copy(ruleLinks=t.ruleLinks-ids,
             manualLinks=t.manualLinks-ids,rejected=t.rejected-ids)}
-        copy(deleted=deleted-selected.toSet(),bills=bills.map{b->b.copy(periods=b.periods.map{p->if(p.transactionId in ids)p.copy(transactionId=null)else p})},catalog=catalog.copy(groups=groups,trackers=trackers,
+        copy(refunds=refunds.filterNot { it.original in ids || it.refund in ids },deleted=deleted-selected.toSet(),bills=bills.map{b->b.copy(periods=b.periods.map{p->if(p.transactionId in ids)p.copy(transactionId=null)else p})},catalog=catalog.copy(groups=groups,trackers=trackers,
             records=catalog.records-ids))
     }
 }

@@ -48,7 +48,7 @@ internal fun Ledger.isLinkedLoanPayment(entry:Entry):Boolean =
 internal fun Ledger.loanLinkCandidates(id:String):List<Entry>{
     val p=loan(id)?:return emptyList()
     val grouped=catalog.groups.flatMap{it.transactionIds}.toSet()
-    return entries.filter{it.isCashFlow&&it.signed<0&&it.splits.isEmpty()&&!it.category.protected&&it.date>=p.anchor&&loan(it.account.id)==null&&it.id !in grouped}
+    return entries.filter{!refundIndex.linked(it.id)&&it.isCashFlow&&it.signed<0&&it.splits.isEmpty()&&!it.category.protected&&it.date>=p.anchor&&loan(it.account.id)==null&&it.id !in grouped}
 }
 internal fun Ledger.loanMax(id:String,editingId:String?):Long =
     checkedSum(outstanding(id),loanPayments(id).firstOrNull{it.id==editingId}?.signed?.let{-it}?:0L)

@@ -108,7 +108,7 @@ internal fun parseCatalog(root: JSONObject): Catalog {
 internal fun Ledger.netForCategories(ids: Set<String>, start: LocalDate, endInclusive: LocalDate): Long {
     val covered=categories.filter{it.id in ids || categoryAncestors(it.id).any{parent->parent in ids}}.map{it.id}.toSet()
     return entries.asSequence().filter { it.isCashFlow && it.date >= start && it.date <= endInclusive }
-        .flatMap { it.categoryAllocations().asSequence() }
+        .flatMap { refundIndex.net(it).categoryAllocations().asSequence() }
         .filter { it.first.id in covered }
         .fold(0L) { sum, part -> checkedSum(sum, part.second) }
 }

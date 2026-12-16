@@ -18,7 +18,7 @@ internal fun Ledger.budgetAllocations(line:BudgetLine,plan:BudgetPlan):Sequence<
     val covered=categories.filter{c->(listOf(c.id)+categoryAncestors(c.id)).firstNotNullOfOrNull{holders[it]}==line.id}.map{it.id}.toSet()
     return entries.asSequence().filter{it.isCashFlow&&it.date>=plan.start&&it.date<plan.end}
         .mapNotNull{entry->
-            val allocations=entry.categoryAllocations().filter{it.first.id in covered}
+            val allocations=refundIndex.budgetParts(entry,plan).filter{it.first.id in covered}
             if(allocations.isEmpty())null else entry to allocations.fold(0L){sum,part->checkedSum(sum,part.second)}
         }
 }

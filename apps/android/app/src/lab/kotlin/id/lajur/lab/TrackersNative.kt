@@ -26,7 +26,7 @@ internal fun Ledger.trackerRows(tracker:Tracker):List<Entry>{
     return (entries+planned).filter{it.id in linked}.sortedByDescending{it.date}
 }
 internal fun Ledger.trackerActualNet(tracker:Tracker):Long=trackerRows(tracker).filter{!it.isPlanned&&it.isCashFlow}
-    .fold(0L){sum,e->checkedSum(sum,e.signed)}
+    .fold(0L){sum,e->checkedSum(sum,refundIndex.net(e).signed)}
 internal fun Ledger.trackerValue(tracker:Tracker):Long=trackerActualNet(tracker).let{if(tracker.kind==TrackerKind.Spending)-it else it}
 internal fun Ledger.trackerRuleMatches(tracker:Tracker):Set<String>{
     val covered=categories.filter{it.id in tracker.categoryIds||categoryAncestors(it.id).any{p->p in tracker.categoryIds}}.map{it.id}.toSet()

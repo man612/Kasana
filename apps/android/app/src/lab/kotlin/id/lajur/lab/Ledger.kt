@@ -55,9 +55,10 @@ private fun List<Entry>.signedSum(initial: Long = 0L) = fold(initial) { value, e
 
 internal data class DayPoint(val date: LocalDate, val value: Long)
 internal data class MonthView(
-    val month: YearMonth, val opening: Long, val points: List<DayPoint>, val entries: List<Entry>
+    val month: YearMonth, val opening: Long, val points: List<DayPoint>, val entries: List<Entry>,
+    private val reportRows: List<Entry> = entries
 ) {
-    private val flows = entries.filter { it.isCashFlow }
+    private val flows = reportRows.filter { it.isCashFlow }
     val income = flows.filter { it.signed > 0 }.signedSum()
     val expense = -flows.filter { it.signed < 0 }.signedSum()
     val spending = flows.filter { it.signed < 0 }.flatMap { it.categoryAllocations() }.groupBy { it.first }
@@ -71,8 +72,10 @@ internal data class Ledger(
     val entries: List<Entry>, val planned: List<Entry>, val bills: List<Bill>,
     val catalog: Catalog = Catalog(), val appliedDrafts: Set<String> = emptySet(),
     val deleted: List<DeletedBatch> = emptyList(), val asOfTime: LocalTime = LocalTime.of(18, 0),
-    val defaultCategoryId: String = categories[2].id
+    val defaultCategoryId: String = categories[2].id,
+    val refunds: List<RefundShare> = emptyList()
 ) {
+    val refundIndex = RefundIndex(entries, deleted, refunds)
     val journal = JournalIndex(entries)
     val balances = accounts.associateWith { account ->
         entries.filter { it.account == account }.signedSum(account.opening)
@@ -91,7 +94,7 @@ internal data class Ledger(
             value = daily[day].orEmpty().signedSum(value)
             DayPoint(day, value)
         }
-        MonthView(month, opening, points, rows)
+        MonthView(month, opening, points, rows, if (refunds.isEmpty()) rows else rows.map(refundIndex::net))
     }.toList()
     val defaultCategory get() = categories.single { it.id == defaultCategoryId }
     fun begin(account: Account = manualAccounts().first()) = Draft(java.util.UUID.randomUUID().toString(), from = account, category = defaultCategory,
@@ -102,7 +105,7 @@ internal data class Ledger(
         date = minOf(previous.date ?: asOf, asOf))
 
     fun accepts(draft: Draft): Boolean {
-        return draft.valid && draftDateIssue(draft)==null && loanDraftAllowed(draft) &&
+        return draft.valid && !refundIndex.linked(draft.editingId) && draftDateIssue(draft)==null && loanDraftAllowed(draft) &&
             (draft.kind == Kind.Transfer || !draft.category.protected) &&
             draft.from in accounts && draft.category in categories &&
             (draft.editingId == null || (entries + planned).any { it.id == draft.editingId && !it.balanceAdjustment }) &&
@@ -137,7 +140,9 @@ internal data class Ledger(
         require(!(row.balanceAdjustment&&(loan(row.account.id)!=null||vehicle(row.account.id)!=null)))
         require(paymentLoan(row)?.archived!=true&&!isLinkedLoanPayment(row))
         val batch = (entries + planned).filter { it.id == id || (row.transfer != null && it.transfer == row.transfer) }
-        return erase(id).copy(deleted = deleted + DeletedBatch(batch, row.isPlanned))
+        val removed = batch.map { it.id }.toSet()
+        return copy(entries = entries.filterNot { it.id in removed }, planned = planned.filterNot { it.id in removed },
+            deleted = deleted + DeletedBatch(batch, row.isPlanned))
     }
     fun restore(batch: DeletedBatch): Ledger {
         require(batch in deleted && batch.entries.none { row -> (entries + planned).any { it.id == row.id } } && loanRestoreAllowed(batch.entries))

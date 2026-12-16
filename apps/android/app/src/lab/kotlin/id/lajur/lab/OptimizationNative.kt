@@ -9,7 +9,7 @@ internal data class TransferCandidate(val outgoing:Entry,val incoming:Entry)
 private data class DuplicateKey(val account:String,val date:LocalDate,val signed:Long,val note:String)
 private fun Entry.duplicateKey()=DuplicateKey(account.id,date,signed,note.trim().lowercase(Locale.ROOT))
 internal fun Ledger.optimizationEligible(e:Entry):Boolean =
-    e.isCashFlow&&!e.isPlanned&&e.splits.isEmpty()&&!e.category.protected&&
+    !refundIndex.linked(e.id)&&e.isCashFlow&&!e.isPlanned&&e.splits.isEmpty()&&!e.category.protected&&
     e.account in manualAccounts()&&paymentLoan(e)==null&&!isLinkedLoanPayment(e)&&
     catalog.loans.none{e.id in it.linkedCategories}&&
     catalog.groups.none{e.id in it.transactionIds}&&catalog.trackers.none{e.id in it.manualLinks}&&

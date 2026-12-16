@@ -184,7 +184,7 @@ internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchI
 internal fun Ledger.csvBatch(id:String?)=catalog.csvBatches.firstOrNull{it.id==id}
 internal fun Ledger.canRemoveCsvBatch(id:String):Boolean{
     val b=csvBatch(id)?:return false
-    if(manualAccounts().none{it.id==b.accountId})return false
+    if(b.rowIds.any { refundIndex.linked(it) } || manualAccounts().none{it.id==b.accountId})return false
     val rows=entries.filter{it.id in b.rowIds}
     return rows.size==b.rowIds.size&&rows.all{it.account.id==b.accountId&&it.isCashFlow}&&
         catalog.groups.none{g->g.transactionIds.any{it in b.rowIds}}&&
