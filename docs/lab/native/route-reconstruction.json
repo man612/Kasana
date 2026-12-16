@@ -251,8 +251,8 @@
       "name": "analyticsInvestmentCalculator",
       "component": "@/pages/analytics/subpages/investment-calculator/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.Report InvestmentCalculator: web monthly recurrence, current balance and 3/6/12/all fixture net cash flow seeds, editable assumptions, six market scenarios, custom return, inflation, summary and interactive chart. Portfolio TWR, full history/API, fractional currency and FIRE navigation remain open."
     },
     {
       "line": 175,

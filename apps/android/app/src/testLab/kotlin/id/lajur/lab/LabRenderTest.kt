@@ -45,6 +45,27 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun investmentProjectionShowsRealInputsAndInteractiveChart() {
+        start()
+        ui.runOnIdle { ui.activity.model.update { copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator,english=false) } }
+        ui.onNodeWithText("Kalkulator investasi").assertIsDisplayed()
+        ui.onNodeWithTag("projection-real").assertExists()
+        capture("investment-calculator-id-390", dialog=true)
+        ui.onNodeWithTag("projection-configure").performClick()
+        ui.onNodeWithTag("projection-initial").performScrollTo().assertIsDisplayed()
+        capture("investment-config-id-390", dialog=true)
+        ui.onNodeWithTag("projection-seed-3").performScrollTo().performClick()
+        ui.onNodeWithTag("projection-seed-3").assertIsSelected()
+        ui.onNodeWithTag("projection-years").performScrollTo().performTextReplacement("0")
+        ui.onNodeWithTag("projection-years").assertTextContains("0")
+        ui.onNodeWithTag("projection-configure").performScrollTo().performClick()
+        ui.onNodeWithTag("projection-chart").performScrollTo().assertIsDisplayed()
+            .performTouchInput { click(center) }
+        ui.onNodeWithText("Bulan 0").assertExists()
+        capture("investment-chart-zero-id-390", dialog=true)
+        ui.onNodeWithTag("close").performClick()
+    }
+
     @Test fun defaultIndonesianAndCapturePolicy() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         assertEquals(false, ui.activity.model.state.value.english)
@@ -164,7 +185,7 @@ class LabRenderTest {
         ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDetail }
         ui.onNodeWithTag("edit-payee").performScrollTo().performClick()
-        ui.onNodeWithTag("metadata-name").performTextClearance().performTextInput("Penerima Uji Baru")
+        ui.onNodeWithTag("metadata-name").performTextReplacement("Penerima Uji Baru")
         ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDetail }
         val after=ui.activity.model.state.value

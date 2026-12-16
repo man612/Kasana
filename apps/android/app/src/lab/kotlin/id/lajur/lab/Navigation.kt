@@ -59,7 +59,7 @@ internal enum class ReportKind(val id: String, val en: String, val idDetail: Str
     Pivot("Pivot", "Pivot", "Alokasi per kategori", "Category allocation"),
     Drivers("Penggerak", "Drivers", "Perubahan bersih periode", "Period net change"),
     Contributions("Kontribusi investasi", "Investment contributions", "Butuh portofolio investasi", "Requires investment portfolio"),
-    InvestmentCalculator("Kalkulator investasi", "Investment calculator", "Belum tersedia di lab", "Not available in lab"),
+    InvestmentCalculator("Kalkulator investasi", "Investment calculator", "Proyeksi, setoran dan inflasi", "Projection, contributions and inflation"),
     Fire("FIRE", "FIRE", "Belum tersedia di lab", "Not available in lab")
 }
 internal fun Style.reportName(kind: ReportKind) = invoke(kind.id, kind.en)
@@ -196,6 +196,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                         CatalogRow(a.name, amount = ledger.balances.getValue(a), tint = pigment(a.color))
                     } }
                 }
+                ReportKind.InvestmentCalculator -> InvestmentCalculator(ledger)
                 ReportKind.Drivers -> {
                     CashSummary(month)
                     CatalogGroup {

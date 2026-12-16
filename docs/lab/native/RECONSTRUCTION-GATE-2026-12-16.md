@@ -65,3 +65,17 @@ Official references:
   and transfer legs do not change. Inline creation preserves the transaction draft.
   Full server CRUD, authorization, location, category mode, default-tag rules, reminders, bulk operations,
   sharing and integration remain open. Do not mark the routes verified merely for the synthetic slice.
+
+## Investment projection slice
+
+Read the web investment-calculator route, its use-projection-calc.ts and use-seed-data.ts,
+calculator-inputs.vue, summary-cards.vue and market-indicators.ts. New common KMP projection
+uses the same monthly recurrence and inflation formula with the month-zero point.
+Native input fields seed from the synthetic current balance and 3/6/12/all available history
+(net excludes transfers and negative savings are floored at zero). Static market rates are assumptions,
+not forecasts. Compact expandable settings, bento results and scrubbable chart are original native
+adaptations. Portfolio TWR backend source, all-history outside the fixture, fractional input currency,
+FIRE link/entitlement and production integration remain open. Native safeguards limit results to
+safe whole-IDR display; 0–100 years, annual returns -99.99–100%, inflation 0–15%.
+Status stays partial. Tests compare known JS recurrence results, zero/loss/invalid boundaries and
+actual Compose interaction; verification requires exact-head CI.
