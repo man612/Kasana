@@ -9,7 +9,7 @@ import java.time.YearMonth
 internal enum class BillType(val key:String){ Subscription("subscription"),Bill("bill"),Installment("installment") }
 internal enum class BillFrequency(val key:String,val weeks:Long,val months:Long,val annualCount:Int){
     Weekly("weekly",1,0,52),Biweekly("biweekly",2,0,26),Monthly("monthly",0,1,12),
-    Quarterly("quarterly",0,3,4),SemiAnnual("semi_annual",0,6,2),Annual("annual",0,12,1)
+    Quarterly("quarterly",0,3,4),SemiAnnual("semi_annual",0,6,2),Annual("annual",0,12,1);
     fun after(date:LocalDate,anchor:Int?):LocalDate {
         if(weeks>0)return date.plusWeeks(weeks)
         val month=YearMonth.from(date).plusMonths(months)
