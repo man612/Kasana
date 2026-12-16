@@ -13,6 +13,7 @@ import org.json.JSONObject
 internal enum class Tab { Dashboard, Accounts, Journal, Analysis }
 internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
+    Templates, TemplateEditor, TemplateField, TemplateDiscard, TemplateDelete, TemplateApply,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
     Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, PortfolioImport, RegisterImport, PayeeSettings, PayeeBulkConfirm, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete, Security, SecurityMethods, SecuritySessions, SecurityPassword, SecurityDanger, AiSettings, AiConnectedApps, OAuthConsent, OAuthCallbackLab, SharedWithMe, Household, AiModels, AiFeatures, AiCategorization, StatementImport, MoneyImport, BankConnections, BankConnectionDetail, Billing, Administration, RouteCheck, NotFound
@@ -85,10 +86,17 @@ internal data class Session(
     val aiReturnToCategorization:Boolean=false,
     val sourceFiles:List<id.lajur.mobile.PreflightFile> = emptyList(),
     val sourceIssue:id.lajur.mobile.PreflightIssue?=null,val sourcePickPending:Boolean=false,val csvFromStatement:Boolean=false,
-    val bankConnection:id.lajur.mobile.SampleBankConnection?=null,val bankConnectionId:String?=null,val notFoundFromCheck:Boolean=false
+    val bankConnection:id.lajur.mobile.SampleBankConnection?=null,val bankConnectionId:String?=null,val notFoundFromCheck:Boolean=false,
+    val templates:List<TransactionTemplate> = emptyList(),val appliedTemplateId:String?=null,
+    val templateEdit:TemplateEdit?=null,val templateField:TemplateField?=null,val pendingTemplateId:String?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel==Panel.TemplateField -> copy(panel=Panel.TemplateEditor,templateField=null)
+        panel in setOf(Panel.TemplateDiscard,Panel.TemplateDelete) -> copy(panel=Panel.TemplateEditor)
+        panel==Panel.TemplateEditor -> if(templateEdit?.dirty==true)copy(panel=Panel.TemplateDiscard)else closeTemplateEdit()
+        panel==Panel.TemplateApply -> copy(panel=Panel.Templates,pendingTemplateId=null)
+        panel==Panel.Templates -> copy(panel=Panel.Editor)
         panel==Panel.BankConnectionDetail -> copy(panel=Panel.BankConnections,bankConnectionId=null)
         panel==Panel.RouteCheck -> copy(panel=Panel.Directory)
         panel==Panel.NotFound -> copy(panel=if(notFoundFromCheck)Panel.RouteCheck else null,notFoundFromCheck=false)
@@ -191,7 +199,8 @@ internal data class Session(
         else if(loan)copy(panel=Panel.LoanDetail,selectedLoanId=account.id,selectedLoanPaymentId=null,groupReturnId=groupId,loanIssue=null)
         else copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=groupId,saveFailed=false)
     fun cancelDraft() = copy(panel = if (draft?.editingId != null && receipt != null) Panel.Receipt else null,
-        draft = null, original = null, saveFailed = false, createMore = false)
+        draft = null, original = null, saveFailed = false, createMore = false, appliedTemplateId=null,
+        templateEdit=null,templateField=null,pendingTemplateId=null)
 }
 
 // One disposable synthetic session. Draft survives activity recreation, never written to disk.
@@ -955,18 +964,18 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this
         val new = general.draft(ledger)
-        copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false)
+        copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false, appliedTemplateId=null)
     }
     fun editReceipt() = update {
         if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
         val new = ledger.edit(receipt)
-        copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false)
+        copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false, appliedTemplateId=null)
     }
     fun duplicateReceipt() = update {
         if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
         val new = ledger.edit(receipt).copy(editingId = null)
         copy(panel = Panel.Editor, draft = new, original = new, receipt = null, receiptOrigin = null,
-            saved = false, saveFailed = false, createMore = false)
+            saved = false, saveFailed = false, createMore = false, appliedTemplateId=null)
     }
     fun deleteReceipt() {
         val current = mutable.value
@@ -1000,7 +1009,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             if (generation != ticket || mutable.value.draft?.key != draft.key) return@launch
             mutable.value = if (next == null) current.copy(saveFailed = true) else {
                 val base = current.copy(ledger = next, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
-                    draft = null, original = null, receipt = null, receiptOrigin = null, saved = true,
+                    draft = null, original = null, receipt = null, receiptOrigin = null, saved = true, appliedTemplateId=null,
                     tab = Tab.Journal, offset = 0, filter = "", filters = JournalFilter(), saveFailed = false)
                 if (current.createMore && draft.editingId == null) {
                     val fresh = next.createMore(draft)

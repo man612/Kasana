@@ -45,6 +45,112 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun transactionTemplateLifecycleLeavesLedgerUntouchedUntilActualSave(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle { ui.activity.model.update{copy(english=false)} }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("template-open").performClick()
+        ui.onNodeWithTag("template-save-current").assertIsDisplayed().assertIsNotEnabled()
+        capture("template-empty-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("amount").performTextInput("42000")
+        ui.onNodeWithTag("note").performScrollTo().performTextInput("Kopi")
+        ui.onNodeWithTag("template-open").performScrollTo().performClick()
+        ui.onNodeWithTag("template-save-current").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("template-name").performTextReplacement("Kopi rutin")
+        ui.onNodeWithTag("template-save").assertIsDisplayed().assertIsEnabled()
+        capture("template-editor-id-390")
+        ui.onNodeWithTag("template-save").performClick()
+        val saved=ui.activity.model.state.value.templates.single()
+        assertEquals("Kopi rutin",saved.name)
+        assertEquals(42000L,saved.amount)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("template-detach").performScrollTo().performClick()
+        assertNull(ui.activity.model.state.value.appliedTemplateId)
+        assertEquals("42000",ui.activity.model.state.value.draft!!.digits)
+        // Applying replaces draft fields but does not create or modify a journal row.
+        ui.onNodeWithTag("amount").performTextReplacement("999")
+        ui.onNodeWithTag("template-open").performScrollTo().performClick()
+        ui.onNodeWithTag("template-detail-${saved.id}").performScrollTo().performClick()
+        capture("template-preview-id-390")
+        ui.onNodeWithTag("template-use-${saved.id}").performScrollTo().performClick()
+        assertEquals(saved.id,ui.activity.model.state.value.appliedTemplateId)
+        assertEquals("42000",ui.activity.model.state.value.draft!!.digits)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+        ui.onNodeWithTag("template-open").performScrollTo().performClick()
+        ui.onNodeWithTag("template-edit-${saved.id}").performScrollTo().performClick()
+        ui.onNodeWithTag("template-name").performTextReplacement("Kopi pagi")
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("template-discard-confirm").assertIsDisplayed()
+        capture("template-discard-id-390")
+        ui.onNodeWithTag("template-discard-confirm").performClick()
+        assertEquals("Kopi rutin",ui.activity.model.state.value.templates.single().name)
+        ui.onNodeWithTag("template-edit-${saved.id}").performScrollTo().performClick()
+        ui.onNodeWithTag("template-delete").performScrollTo().performClick()
+        capture("template-delete-id-390")
+        ui.onNodeWithTag("template-delete-confirm").performClick()
+        assertTrue(ui.activity.model.state.value.templates.isEmpty())
+        assertNull(ui.activity.model.state.value.appliedTemplateId)
+        assertEquals("42000",ui.activity.model.state.value.draft!!.digits)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun templateApplyRequiresConfirmationBeforeDroppingSplitsAndPreservesPlan(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val cat=ledger.categories.first{it!=ledger.defaultCategory&&!it.protected}
+        val draft=ledger.begin().copy(digits="100000",note="Original",isPlanned=true,date=ledger.asOf.plusDays(2),
+            splits=listOf(SplitDraft(category=cat,digits="30000")),reference="old",url="https://example.invalid")
+        val template=draft.toTemplate(ledger).copy(id="template-guard",name="Sample",amountDigits="25000",note="Template")
+        ui.runOnIdle {
+            ui.activity.model.update{copy(english=false,panel=Panel.Templates,draft=draft,original=draft,templates=listOf(template))}
+        }
+        ui.onNodeWithTag("template-detail-template-guard").performScrollTo().performClick()
+        ui.onNodeWithTag("template-use-template-guard").performScrollTo().performClick()
+        ui.onNodeWithTag("template-apply-confirm").assertIsDisplayed()
+        capture("template-apply-confirm-id-390")
+        assertEquals(draft,ui.activity.model.state.value.draft)
+        ui.onNodeWithTag("template-apply-confirm").performClick()
+        val next=ui.activity.model.state.value.draft!!
+        assertEquals(draft.key,next.key)
+        assertEquals(draft.date,next.date)
+        assertTrue(next.isPlanned)
+        assertTrue(next.splits.isEmpty())
+        assertNull(next.reference)
+        assertNull(next.url)
+        assertEquals("25000",next.digits)
+        assertEquals(ledger,ui.activity.model.state.value.ledger)
+        assertTrue(ledger.accepts(next))
+    }
+
+    @Test fun templateContractRejectsStaleReferencesDuplicateNamesAndUnpinnedAmounts(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val d=ledger.begin().copy(digits="20000",note="Sample")
+        val t=d.toTemplate(ledger).copy(name="Pagi")
+        assertNull(t.issue(ledger,emptyList()))
+        assertEquals(TemplateIssue.Duplicate,t.copy(id="other",name=" pagi ").issue(ledger,listOf(t)))
+        assertEquals(TemplateIssue.Reference,t.copy(accountId="missing").issue(ledger,listOf(t)))
+        assertEquals(TemplateIssue.Reference,t.copy(categoryId="missing").issue(ledger,listOf(t)))
+        assertEquals(TemplateIssue.Reference,t.copy(payeeId="missing").issue(ledger,listOf(t)))
+        assertEquals(TemplateIssue.Reference,t.copy(tagIds=setOf("missing")).issue(ledger,listOf(t)))
+        assertEquals(TemplateIssue.Amount,t.copy(accountId=null).issue(ledger,listOf(t)))
+        assertEquals(TemplateIssue.Amount,t.copy(amountDigits="abc").issue(ledger,listOf(t)))
+        val flexible=t.copy(accountId=null,amountDigits=null)
+        val current=d.copy(categoryUserTouched=true)
+        val applied=flexible.applyTo(current,ledger)
+        assertEquals(current.from,applied.from)
+        assertEquals("",applied.digits)
+        assertFalse(ledger.accepts(applied))
+        val stale=Session(ledger=ledger,panel=Panel.Templates,draft=d,original=d,templates=listOf(t.copy(accountId="missing")))
+        assertEquals(stale,stale.chooseTemplate(t.id))
+        val kindSwitch=d.copy(kind=Kind.Transfer)
+        assertFalse(kindSwitch.templateVisible())
+        assertFalse(d.copy(editingId="existing").templateVisible())
+    }
+
     @Test fun sampleBankConnectionRenameExpireDisconnectPreservesLedger(){
         start()
         val original=ui.activity.model.state.value.ledger!!

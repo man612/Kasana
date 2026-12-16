@@ -36,13 +36,15 @@ import id.lajur.mobile.AmountInput
 @Composable
 internal fun Editor(
     draft: Draft, ledger: Ledger, model: LabModel, saving: Boolean, reduced: Boolean,
-    returningFrom: Panel?, open: (Panel) -> Unit
+    returningFrom: Panel?, appliedTemplate:TransactionTemplate?, open: (Panel) -> Unit
 ) {
     val s = style
     fun edit(change: Draft.() -> Draft) = model.update {
         val current = this.draft
-        if (panel == Panel.Editor && current?.key == draft.key)
-            copy(draft = current.change(), saveFailed = false) else this
+        if (panel == Panel.Editor && current?.key == draft.key) {
+            val next=current.change()
+            copy(draft=next,saveFailed=false,appliedTemplateId=appliedTemplateId.takeIf{next.kind==current.kind})
+        } else this
     }
     val source = remember { FocusRequester() }
     val other = remember { FocusRequester() }
@@ -51,6 +53,7 @@ internal fun Editor(
     val payeeFocus = remember { FocusRequester() }
     val tagsFocus = remember { FocusRequester() }
     val splitFocus = remember { FocusRequester() }
+    val templateFocus = remember { FocusRequester() }
     var more by remember(draft.key) { mutableStateOf(draft.payeeId != null ||
         draft.tagIds.isNotEmpty() || draft.splits.isNotEmpty() || draft.reference != null || draft.url != null || returningFrom in listOf(Panel.Payee, Panel.Tags)) }
     LaunchedEffect(Unit) {
@@ -63,7 +66,16 @@ internal fun Editor(
             Panel.Payee -> payeeFocus.requestFocus()
             Panel.Tags -> tagsFocus.requestFocus()
             Panel.Split -> splitFocus.requestFocus()
+            Panel.Templates -> if(draft.templateVisible())templateFocus.requestFocus()
             else -> Unit
+        }
+    }
+    if(draft.templateVisible()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        DetailChoice(s("Template","Template"),appliedTemplate?.name?:s("Pilih","Choose"),
+            Modifier.weight(1f).testTag("template-open").focusRequester(templateFocus),!saving) { open(Panel.Templates) }
+        if(appliedTemplate!=null) Action(s("Lepas","Detach"),Modifier.testTag("template-detach"),enabled=!saving) {
+            model.update{if(panel==Panel.Editor&&this.draft?.key==draft.key)copy(appliedTemplateId=null)else this}
         }
     }
     RevealItem(0) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

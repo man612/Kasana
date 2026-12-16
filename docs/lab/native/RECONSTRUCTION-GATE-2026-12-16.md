@@ -743,3 +743,45 @@ python3 scripts/lab/native/test-scan-overlay-actions.py
 ```
 
 The audit is source-only; it does not expand native runtime capability.
+
+### Transaction editor: reusable template actions
+
+The exact prior audit-only head 3ef5080063c64e2c2d465fd042893cfbefde00ad
+passed host preview run 49920708135. Reviewed pinned web oracle
+manage-transaction/components/templates/{templates-drawer,templates-panel,
+template-form-dialog,template-preview,template-row-content}.vue,
+use-template-list.ts, use-transaction-templating.ts, use-applied-template.ts,
+template-to-form.ts, form-to-template.ts, template-staleness.ts and frontend
+transaction-templates API. The inventory contains 45 candidate anchors in
+those five Vue files (not 45 independent behaviors).
+
+Local ordinary creation exposes a reusable template list: search, expand
+preview, save from current draft, update applied, save as new, edit, remove,
+apply and detach. Template edit pins or omits each account/amount/category/
+payee/tag/payment/note field; amount requires a pinned eligible manual
+account, supports zero as a saved template value (actual transaction still
+requires positive amount) and keeps the whole-IDR limit. Selected category
+is explicit; unspecified category resolves to the lab default. Updating an
+existing template retains its unpinned account/amount choices. Names are
+case-insensitively unique, max 100 characters; max 100 templates is a
+conservative synthetic-session limit, not a server entitlement. Refuse
+application while any pinned reference is missing, rather than silently
+applying a stale or different account/category/payee/tag. Edit can repair
+those references, including deleted tags. The web resolves some stale
+references into blank fields instead; this conservative deviation is
+intentional until full account/category validation and server parity.
+
+Template identity is session-only and separate from the immutable journal
+and its undo snapshot. Apply explicitly replaces template-carried values,
+clears auto-tag ownership, and requires confirmation when splits or the
+external reference/link would be dropped. No money moves; ordinary
+Ledger.accepts and save remain separate. The date/time/planned status stays
+as chosen in the isolated date model. Detach or delete keeps draft values;
+changing transaction type drops the association. Edit cancel/dirty
+discard, delete confirmation, and nested picker back preserve the parent
+draft. No transfer/edit-receipt templates, actual network CRUD, tenant
+scope, entitlement, durable storage, FX, original currency, multi-account,
+full keyboard shortcuts, hover/prefetch/retry or physical focus/optics
+parity is claimed. Software host screenshots and exact-head tests are
+required before claiming this slice passes; route/action/device release
+gate remains closed.
