@@ -121,12 +121,35 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                 }
                 item("account-rows") {
                     Column(Modifier.clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp)) {
-                        ledger.sortedAccounts(session.accountSort).forEachIndexed { index, account ->
+                        val sorted=ledger.sortedAccounts(session.accountSort)
+                        val roots=ledger.childAccountGroups(null)
+                        @Composable fun GroupRows(group:AccountGroup,depth:Int){
+                            if(depth>0||group!=roots.firstOrNull())Hairline()
+                            CatalogRow(group.name,s("Grup akun","Account group"),ledger.accountGroupBalance(group.id),glyph=LajurGlyph.Group,
+                                modifier=Modifier.padding(start=(depth.coerceAtMost(3)*10).dp).testTag("accounts-group-"+group.id),
+                                open={model.update{copy(panel=Panel.AccountGroupDetail,selectedAccountGroupId=group.id,accountGroupIssue=null)}})
+                            ledger.childAccountGroups(group.id).forEach{GroupRows(it,depth+1)}
+                            sorted.filter{it.id in group.accountIds}.forEach{account->
+                                Hairline();Box(Modifier.padding(start=((depth+1).coerceAtMost(3)*10).dp)){
+                                    AccountLine(account,ledger.balances.getValue(account),ledger.catalog.accounts[account.id]){model.update{copy(panel=Panel.AccountDetail,selectedAccountId=account.id)}}
+                                }
+                            }
+                        }
+                        roots.forEach{GroupRows(it,0)}
+                        val ungrouped=sorted.filter{ledger.groupForAccount(it.id)==null}
+                        if(roots.isNotEmpty()&&ungrouped.isNotEmpty()){Hairline();Label(s("Tanpa grup","Ungrouped"),12,true,s.muted,modifier=Modifier.padding(top=10.dp))}
+                        ungrouped.forEachIndexed { index, account ->
                             if (index > 0) Hairline()
                             AccountLine(account, ledger.balances.getValue(account), ledger.catalog.accounts[account.id]) {
                                 model.update { copy(panel = Panel.AccountDetail, selectedAccountId = account.id) }
                             }
                         }
+                    }
+                }
+                item("account-groups") {
+                    Card{
+                        CatalogRow(s("Grup akun","Account groups"),ledger.catalog.accountGroups.size.toString()+s(" grup"," groups"),glyph=LajurGlyph.Group,
+                            modifier=Modifier.testTag("account-groups"),open={model.update{copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)}})
                     }
                 }
                 item("account-navigation") {

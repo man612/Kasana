@@ -16,8 +16,9 @@ class ThemeContrastTest {
             assertEquals(if(dark) Color(0xff080809) else Color(0xfff2f2f7),s.canvas)
             assertEquals(if(dark) Color(0xff1c1c1e) else Color.White,s.card)
             assertEquals(if(dark) Color(0xff29292c) else Color(0xffededf0),s.field)
+            assertNotEquals(s.popup,s.sheetCard)
             assertTrue(ratio(s.actionText,s.text)>=4.5f)
-            for(surface in listOf(s.canvas,s.card,s.field,s.popup)) {
+            for(surface in listOf(s.canvas,s.card,s.field,s.popup,s.sheetCard)) {
                 for(ink in listOf(s.text,s.muted,s.green,s.red,s.blue))
                     assertTrue("Theme dark=$dark ink=$ink surface=$surface ratio=${ratio(ink,surface)}",ratio(ink,surface)>=4.5f)
             }

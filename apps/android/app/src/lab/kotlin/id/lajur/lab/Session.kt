@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -64,10 +64,16 @@ internal data class Session(
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
     val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false, val selectedBillId:String?=null, val billIssue:BillIssue?=null,
     val selectedBudgetLineId:String?=null,val budgetIssue:BudgetIssue?=null,
-    val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null
+    val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
+    val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel==Panel.AccountGroupCreate -> copy(panel=if(accountGroupParentId==null)Panel.AccountGroups else Panel.AccountGroupDetail,
+            selectedAccountGroupId=accountGroupParentId,accountGroupParentId=null,accountGroupIssue=null)
+        panel==Panel.AccountGroupDetail -> copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)
+        panel in setOf(Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete) ->
+            copy(panel=Panel.AccountGroupDetail,selectedAccountGroupMember=null,accountGroupIssue=null)
         panel in setOf(Panel.LoanDetail,Panel.LoanCreate) -> copy(panel=Panel.Loans,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)
         panel==Panel.LoanPay && selectedLoanPaymentId!=null -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
         panel in setOf(Panel.LoanPaymentDelete,Panel.LoanUnlink) -> copy(panel=Panel.LoanPaymentDetail,loanIssue=null)
@@ -226,6 +232,35 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         if(panel!=Panel.AccountDetail || correctionUndoAccountId==null || selectedAccountId!=correctionUndoAccountId) this
         else copy(ledger=previous,undoLedger=null,correctionUndoAccountId=null,saved=false)
     }
+    fun applyAccountGroup(change:AccountGroupChange){
+        val current=mutable.value
+        val ledger=current.ledger?:return
+        if(current.saving||current.draft!=null)return
+        val expected=when(change){
+            is AccountGroupChange.Create->Panel.AccountGroupCreate
+            is AccountGroupChange.Edit->Panel.AccountGroupEdit
+            is AccountGroupChange.Move->Panel.AccountGroupMove
+            is AccountGroupChange.Link->Panel.AccountGroupLink
+            is AccountGroupChange.Unlink->Panel.AccountGroupUnlink
+            is AccountGroupChange.Delete->Panel.AccountGroupDelete
+        }
+        if(current.panel!=expected||(expected!=Panel.AccountGroupCreate&&current.selectedAccountGroupId!=change.id))return
+        if(change is AccountGroupChange.Create&&change.parentId!=current.accountGroupParentId)return
+        if(change is AccountGroupChange.Unlink&&change.accountIds!=setOf(current.selectedAccountGroupMember))return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,accountGroupIssue=null)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.changeAccountGroup(change)}}
+            if(generation!=ticket||mutable.value.panel!=expected)return@launch
+            mutable.value=result.fold(onSuccess={next->
+                val deleted=change is AccountGroupChange.Delete
+                current.copy(ledger=next,panel=if(deleted)Panel.AccountGroups else Panel.AccountGroupDetail,
+                    selectedAccountGroupId=change.id.takeUnless{deleted},accountGroupParentId=null,selectedAccountGroupMember=null,
+                    accountGroupIssue=null,saving=false,undoLedger=null,correctionUndoAccountId=null,saved=false)
+            },onFailure={current.copy(saving=false,accountGroupIssue=(it as? AccountGroupFailure)?.issue?:AccountGroupIssue.Invalid)})
+        }
+    }
+
     fun applyLoan(change:LoanChange){
         val current=mutable.value
         val ledger=current.ledger?:return

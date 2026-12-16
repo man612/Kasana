@@ -121,14 +121,14 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                 }
                 else Label(s("Kewajiban tercatat tetap dihitung pada kekayaan bersih.","Recorded debt remains included in net worth."),12,color=s.muted)
             }}
-            RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                Card(Modifier.weight(1f)){
+            RevealItem(1){Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Card(Modifier.weight(1f).fillMaxHeight()){
                     Label(s("Bunga tahunan","Annual rate"),12,color=s.muted)
                     Label(s.loanRate(loan.annualRate),23,true)
                     Label(s("Estimasi bunga/bln","Est. monthly interest"),11,color=s.muted)
                     FittedRollingMoney(projection?.monthlyInterest?.roundToLong()?:0L,16)
                 }
-                Card(Modifier.weight(1f)){
+                Card(Modifier.weight(1f).fillMaxHeight()){
                     Label(s("Rencana bayar/bln","Planned monthly"),12,color=s.muted)
                     if(loan.plannedPayment==null)Label("—",23,true)else FittedRollingMoney(loan.plannedPayment,23)
                     Label(s("Jadwal berikutnya","Next scheduled"),11,color=s.muted)

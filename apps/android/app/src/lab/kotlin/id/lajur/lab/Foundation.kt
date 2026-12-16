@@ -44,6 +44,9 @@ internal class Style(val dark: Boolean, val english: Boolean) {
     val field = if (dark) Color(0xff29292c) else Color(0xffededf0)
     val text = if (dark) Color(0xfff5f5f7) else Color(0xff1c1c1e)
     val muted = if (dark) Color(0xffa1a1aa) else Color(0xff68686f)
+    // Solid content tier inside a translucent control layer. Never refract
+    // transaction text or amount cells; distinguish cards from the sheet face.
+    val sheetCard = if(dark) Color(0xff232326) else Color(0xfff7f7fa)
     val popup = if (dark) Color(0xff1c1c1e) else Color.White
     val actionText = if(dark) Color(0xff1c1c1e) else Color(0xfff5f5f7)
     // Slightly adjust the original accent shades for normal-size text on
@@ -77,6 +80,7 @@ internal class Style(val dark: Boolean, val english: Boolean) {
         else -> invoke("Transfer bank", "Bank transfer")
     }
 }
+internal val LocalSheetContent = staticCompositionLocalOf { false }
 internal val LocalStyle = staticCompositionLocalOf<Style> { error("Missing Lajur theme") }
 internal val style: Style @Composable get() = LocalStyle.current
 
@@ -157,7 +161,7 @@ internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@
 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(style.card).padding(16.dp),
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(LocalSheetContent.current)style.sheetCard else style.card).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp), content = body)
 }
 

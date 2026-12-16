@@ -280,3 +280,28 @@ original web supports historical pre-anchor linking/recording, overpayment
 confirmation and cross-currency; these are deliberately not emulated.
 Server persistence, authorization, interest accrual, exact backend
 amortization parity and physical frame/render acceptance remain open.
+
+### Account group organization slice
+
+Oracle: settings/subpages/accounts-groups index, list, dialogs for move,
+add-accounts, rename and deletion; create-account-group dialog and API;
+backend services account-groups/{create-account-group,add-account-to-group,
+remove-account-from-group,delete-account-group}. No account groups seeded.
+Local single-user membership mirrors the source one-group-per-account rule,
+moving from an existing group instead of duplicating money. Deletion unlinks
+direct accounts, promotes direct children to the deleted group's former parent,
+and preserves the ledger. Nested groups and aggregate subtree balances appear
+in the native accounts list; touch move selector prevents cycles. Local
+monogram and palette are not server-backed brand search. Bank-linked group
+badges/sync, per-user shared account authorization, server persistence and
+pause-automation side-effects are open; physical acceptance remains open.
+
+### Surface hierarchy correction
+
+The host loan captures exposed identical dark card and sheet face tones, so
+standard content cards inside sheets now use a distinct solid surface tier
+in both themes. The underlying dashboard palette stays unchanged. Loan bento
+metrics use equal width and intrinsic equal height. This aligns with Apple's
+published Materials guidance (distinct floating control layer, standard
+materials in content), without copying a particular Apple application.
+No optical or frame-pacing claim can be inferred from a software screenshot.

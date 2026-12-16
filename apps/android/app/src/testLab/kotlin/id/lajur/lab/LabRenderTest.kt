@@ -45,12 +45,56 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun accountGroupsAreNavigableAndDoNotMoveBalances(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.AccountGroups)}}
+        capture("account-groups-empty-id-390",dialog=true)
+        ui.onNodeWithTag("ag-create").performClick()
+        ui.onNodeWithTag("ag-name").performTextInput("Rekening kerja")
+        capture("account-group-create-id-390",dialog=true)
+        ui.onNodeWithTag("ag-save").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.AccountGroupDetail}
+        val root=ui.activity.model.state.value.selectedAccountGroupId!!
+        ui.onNodeWithTag("ag-link").performClick()
+        val account=original.accounts.first()
+        ui.onNodeWithTag("ag-account-"+account.id).performScrollTo().performClick()
+        capture("account-group-link-id-390",dialog=true)
+        ui.onNodeWithTag("ag-link-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.AccountGroupDetail}
+        assertEquals(setOf(account.id),ui.activity.model.state.value.ledger!!.accountGroup(root)!!.accountIds)
+        capture("account-group-detail-id-390",dialog=true)
+        ui.onNodeWithTag("ag-subgroup").performClick()
+        ui.onNodeWithTag("ag-name").performTextInput("Cadangan")
+        ui.onNodeWithTag("ag-save").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.AccountGroupDetail}
+        val child=ui.activity.model.state.value.selectedAccountGroupId!!
+        assertEquals(root,ui.activity.model.state.value.ledger!!.accountGroup(child)!!.parentId)
+        ui.onNodeWithTag("ag-move").performScrollTo().performClick()
+        ui.onNodeWithTag("ag-move-root").performClick()
+        capture("account-group-move-id-390",dialog=true)
+        ui.onNodeWithTag("ag-move-save").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.AccountGroupDetail}
+        assertNull(ui.activity.model.state.value.ledger!!.accountGroup(child)!!.parentId)
+        ui.runOnIdle{ui.activity.model.update{copy(tab=Tab.Accounts,panel=null)}}
+        ui.onNodeWithTag("accounts-group-"+root).performScrollTo().performClick()
+        ui.onNodeWithTag("ag-delete").performScrollTo().performClick()
+        capture("account-group-delete-id-390",dialog=true)
+        ui.onNodeWithTag("ag-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.AccountGroups}
+        val after=ui.activity.model.state.value.ledger!!
+        assertNull(after.groupForAccount(account.id))
+        assertEquals(original.balances,after.balances)
+        assertEquals(original.entries,after.entries)
+    }
+
     @Test fun loanCreationAndPaymentUseNativeLedger(){
         start()
         val initial=ui.activity.model.state.value.ledger!!
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Loans)}}
         capture("loans-empty-id-390",dialog=true)
         ui.onNodeWithTag("loan-create").performClick()
+        capture("loan-create-top-id-390",dialog=true)
         ui.onNodeWithTag("loan-name").performTextInput("Pinjaman uji")
         ui.onNodeWithTag("loan-original").performScrollTo().performTextReplacement("12000000")
         ui.onNodeWithTag("loan-same").performScrollTo().performClick()
@@ -81,6 +125,36 @@ class LabRenderTest {
         ui.onNodeWithTag("loan-confirm").performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
         assertEquals(created.balances,ui.activity.model.state.value.ledger!!.balances)
+    }
+
+    @Test fun linkedLoanPaymentCanBeRestoredFromNativeReceipt(){
+        start()
+        val initial=ui.activity.model.state.value.ledger!!
+        val ledger=initial.changeLoan(LoanChange.Save("link-loan","Pinjaman tautan",LoanKind.Personal,10000000,10000000,0.0,12,
+            initial.asOf,500000,1000000,15,"","",true))
+        val made=ledger.simulate(ledger.begin().copy(key="loan-expense-ui",digits="150000",note="Cicilan uji"))
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.LoanDetail,selectedLoanId="link-loan",ledger=made)}}
+        ui.onNodeWithTag("loan-link").performScrollTo().performClick()
+        ui.onNodeWithTag("loan-link-loan-expense-ui").performScrollTo().performClick()
+        capture("loan-link-id-390",dialog=true)
+        ui.onNodeWithTag("loan-link-save").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
+        val linked=ui.activity.model.state.value.ledger!!
+        assertEquals(9850000L,linked.outstanding("link-loan"))
+        val item=linked.entries.single{it.id=="loan-expense-ui"}
+        ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.Receipt,receipt=item,receiptOrigin=Panel.LoanDetail)}}
+        ui.onNodeWithTag("receipt-duplicate").assertDoesNotExist()
+        ui.onNodeWithTag("receipt-edit").assertDoesNotExist()
+        ui.onNodeWithTag("receipt-loan").performScrollTo().performClick()
+        ui.onNodeWithTag("loan-unlink").performScrollTo().performClick()
+        capture("loan-unlink-id-390",dialog=true)
+        ui.onNodeWithTag("loan-unlink-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
+        val after=ui.activity.model.state.value.ledger!!
+        assertEquals(made.balances,after.balances)
+        assertEquals(made.entries.single{it.id=="loan-expense-ui"},after.entries.single{it.id=="loan-expense-ui"})
+        ui.runOnIdle{ui.activity.model.update{copy(dark=false)}}
+        capture("loan-detail-light-id-390",dialog=true)
     }
 
     @Test fun budgetDetailAssignmentAndCreationPreserveCash(){

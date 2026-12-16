@@ -561,8 +561,8 @@
       "name": "settingsAccounts",
       "component": "@/pages/settings/subpages/accounts-groups/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Native single-user nested group tree, create/subgroup, local monogram/color, rename, move with cycle guards, account selection/move/unlink, deletion preserves accounts and reparents direct children, account-list grouping and group totals. Brand lookup, bank sync, multi-user sharing and automation pause, backend persistence and physical acceptance remain open."
     },
     {
       "line": 400,

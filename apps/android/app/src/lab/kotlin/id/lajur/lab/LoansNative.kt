@@ -202,7 +202,7 @@ internal fun Ledger.changeLoan(change:LoanChange):Ledger{
             loanRequire((entries+planned+deleted.flatMap{it.entries}).none{it.account.id==change.id}&&
                 catalog.goals.none{g->g.shares.any{it.accountId==change.id}}&&bills.none{it.accountId==change.id},LoanIssue.History)
             copy(accounts=accounts.filterNot{it.id==change.id},catalog=catalog.copy(accounts=catalog.accounts-change.id,
-                loans=catalog.loans.filterNot{it.id==change.id}))
+                loans=catalog.loans.filterNot{it.id==change.id},accountGroups=catalog.accountGroups.map{it.copy(accountIds=it.accountIds-change.id)}))
         }
     }
 }
