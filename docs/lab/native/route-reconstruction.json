@@ -211,8 +211,8 @@
       "name": "analyticsFire",
       "component": "@/pages/analytics/subpages/fire/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Common Kotlin FIRE math: real-return projection, 50-year horizon, net balance and fixed liabilities, spending/contribution manual overrides and local complete-month seed, regular/lean/fat/Barista/Coast assumptions, estimated ETA/range/milestones and chart. No connected portfolio/venture/vehicle/loan buckets, user settings persistence, historical pace, entitlement/API or device validation."
     },
     {
       "line": 152,

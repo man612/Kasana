@@ -70,7 +70,7 @@ internal data class Session(
     val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
     val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
-    val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false
+    val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null
 ) {
     fun back(): Session = when {
         saving -> this

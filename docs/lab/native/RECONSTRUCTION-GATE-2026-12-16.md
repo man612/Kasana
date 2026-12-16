@@ -418,3 +418,13 @@ imports. Financial fields and account balance policy are untouched. Rules with
 missing references are paused before execution. No bank/provider data, remote
 worker, FX amount modes, persisted production rule state, complete overlay
 coverage or physical performance accepted. 46 partial, 41 missing, 9 structural-open.
+
+### FIRE planner
+Common Kotlin math follows web fire-math.ts and build-fire-plan.ts: purchasing
+power via real annual returns, fixed liabilities, end-of-month contributions,
+selected Lean/Regular/Fat threshold, Barista and Coast estimates, +/- 2 point
+real-return range, 25/50/75/100% milestones and unreachable 20-year savings
+requirement. Local session assumptions and seed from complete active months
+(>=3); manual parameters do not modify ledger. Portfolio, venture, vehicle and
+dedicated loan buckets, historical pace and settings, entitlement/backend and
+physical acceptance remain open. 47 partial, 40 missing, 9 structural-open.

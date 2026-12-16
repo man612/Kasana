@@ -1,0 +1,178 @@
+package id.lajur.lab
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.FireEstimate
+import id.lajur.mobile.FireParams
+import id.lajur.mobile.FireTarget
+import id.lajur.mobile.estimateFire
+import kotlin.math.roundToLong
+import kotlin.math.abs
+
+// Manual assumptions and a local, complete-month ledger seed. No portfolio/provider claims.
+internal data class FireDraft(val assets:String,val debts:String,val annual:String,val contribution:String,
+    val returnPct:String="8",val inflation:String="3",val withdrawal:String="4",val lean:String="0.75",val fat:String="1.5",
+    val barista:String="",val coastYears:String="",val target:FireTarget=FireTarget.Regular){
+    fun params():FireParams?{
+        fun String.num()=replace(',','.').toDoubleOrNull()
+        return FireParams(assets.num()?:return null,debts.num()?:return null,annual.num()?:return null,
+            contribution.num()?:return null,returnPct.num()?:return null,inflation.num()?:return null,withdrawal.num()?:return null,
+            lean.num()?:return null,fat.num()?:return null,
+            if(barista.isBlank())null else barista.num()?:return null,
+            if(coastYears.isBlank())null else (coastYears.toIntOrNull()?.takeIf{it in 1..50}?:return null)*12,target)
+    }
+}
+internal data class FireSeed(val months:Int,val annual:Long?,val contribution:Long,val negative:Boolean)
+internal fun Ledger.fireSeed():FireSeed{
+    // Match complete-month window, discard leading inactive months; no venture adjustment without source data.
+    val active=months.drop(1).asReversed().dropWhile{it.income==0L&&it.expense==0L}
+    if(active.size<3)return FireSeed(active.size,null,0,false)
+    val annual=(active.map{it.expense.toDouble()}.average()*12).roundToLong().takeIf{it>0}
+    val net=active.map{it.income.toDouble()-it.expense}.average()
+    return FireSeed(active.size,annual,net.coerceAtLeast(0.0).roundToLong(),net<0)
+}
+internal fun Ledger.fireDraft():FireDraft{
+    val cash=accounts.filter{val kind=catalog.accounts[it.id]?.kind;kind !in setOf("vehicle","loan","investment","crypto")}
+        .map{balances.getValue(it)}
+    val seed=fireSeed()
+    return FireDraft(cash.filter{it>0}.sum().toString(),abs(cash.filter{it<0}.sum()).toString(),
+        seed.annual?.toString().orEmpty(),seed.contribution.toString())
+}
+private fun Style.fireTarget(t:FireTarget)=when(t){FireTarget.Lean->"Lean";FireTarget.Regular->invoke("Reguler","Regular");FireTarget.Fat->"Fat"}
+private fun Style.eta(month:Int?):String=when(month){
+    null->invoke("Lebih dari 50 tahun","Beyond 50 years")
+    0->invoke("Tercapai","Reached")
+    else->listOfNotNull((month/12).takeIf{it>0}?.let{it.toString()+invoke(" th"," yr")},
+        (month%12).takeIf{it>0}?.let{it.toString()+invoke(" bln"," mo")}).joinToString(" ")
+}
+private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
+@Composable private fun FireLine(plan:FireEstimate){
+    val s=style
+    val horizon=(plan.eta?.coerceAtLeast(12)?:600).coerceAtMost(600)
+    val points=plan.series.take(horizon+1)
+    val low=minOf(0.0,points.minOrNull()?:0.0)
+    val high=maxOf(plan.target,points.maxOrNull()?:plan.target,low+1)
+    Canvas(Modifier.fillMaxWidth().height(144.dp).testTag("fire-chart")){
+        fun y(v:Double)=(size.height-((v-low)/(high-low)*size.height).toFloat()).coerceIn(0f,size.height)
+        fun x(i:Int)=i.toFloat()/horizon*size.width
+        val targetY=y(plan.target)
+        drawLine(s.muted,Offset(0f,targetY),Offset(size.width,targetY),1.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(8f,6f)))
+        val path=Path()
+        points.forEachIndexed{i,v->if(i==0)path.moveTo(x(i),y(v))else path.lineTo(x(i),y(v))}
+        drawPath(path,s.blue,style=Stroke(2.5.dp.toPx()))
+        if(points.size==1)drawCircle(s.blue,4.dp.toPx(),Offset(x(0),y(points[0])))
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+        Label(s("Sekarang","Now"),12,color=s.muted)
+        Label(s.eta(horizon),12,color=s.muted)
+    }
+}
+@Composable internal fun FirePanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    val seed=remember(ledger){ledger.fireSeed()}
+    val initial=remember(ledger){ledger.fireDraft()}
+    val draft=session.fireDraft?:initial
+    fun edit(change:FireDraft.()->FireDraft)=model.update{copy(fireDraft=(fireDraft?:initial).change())}
+    val params=remember(draft){draft.params()}
+    val plan=remember(params){params?.let(::estimateFire)}
+    var assumptions by remember{mutableStateOf(plan==null)}
+    RevealItem(1){Card{
+        Label(s("Kebebasan finansial","Financial independence"),14,color=s.muted)
+        if(plan==null){
+            Label(s("Atur pengeluaran tahunan","Set annual spending"),19,true)
+            Label(s("Lengkapi asumsi yang valid untuk menghitung target.","Complete valid assumptions to calculate the target."),12,color=s.muted)
+        }else{
+            FittedRollingMoney(safeMoney(plan.target),28)
+            Label(s("Target dana · ","Target fund · ")+s.fireTarget(draft.target),12,color=s.muted)
+            Box(Modifier.fillMaxWidth().height(7.dp).background(s.field,RoundedCornerShape(8.dp))){
+                Box(Modifier.fillMaxWidth(plan.progress.coerceIn(0.0,1.0).toFloat()).fillMaxHeight().background(s.blue,RoundedCornerShape(8.dp)))
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Column(Modifier.weight(1f)){
+                    Label(s("Saldo asumsi","Assumed balance"),12,color=s.muted)
+                    FittedRollingMoney(safeMoney(plan.balance),19)
+                }
+                Column(Modifier.weight(1f)){
+                    Label(s("Estimasi waktu","Estimated time"),12,color=s.muted)
+                    Label(s.eta(plan.eta),20,true)
+                }
+            }
+            if(plan.rangeEarly!=null)Label(s("Rentang ±2 poin imbal hasil riil: ","Range ±2 points real return: ")+s.eta(plan.rangeEarly)+" – "+s.eta(plan.rangeLate),12,color=s.muted)
+            if(plan.realAnnual<=0)Label(s("Imbal hasil riil tidak positif.","Real return is not positive."),13,color=s.red)
+            plan.requiredMonthly20Years?.let{required->
+                Label(s("Setoran bulanan agar mencapai target dalam 20 tahun","Monthly contribution to reach target in 20 years"),12,color=s.muted)
+                FittedRollingMoney(safeMoney(required),21)
+            }
+            Label(s("Pendapatan bulanan dari saldo saat ini (asumsi)","Monthly income from current balance (assumption)"),12,color=s.muted)
+            FittedRollingMoney(safeMoney(plan.monthlyIncome),22)
+        }
+        Action(if(assumptions)s("Tutup asumsi","Close assumptions")else s("Atur asumsi","Edit assumptions"),Modifier.fillMaxWidth().testTag("fire-configure")){assumptions=!assumptions}
+        AnimatedVisibility(assumptions){
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Label(s("Aset likuid (IDR)","Liquid assets (IDR)"),13,true)
+                Field(draft.assets,s("Aset","Assets"),"fire-assets",true,18){edit{copy(assets=it.take(12))}}
+                Label(s("Kewajiban tetap (IDR)","Fixed liabilities (IDR)"),13,true)
+                Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it.take(12))}}
+                Action(s("Gunakan saldo akun lokal","Use local account balances"),Modifier.fillMaxWidth().testTag("fire-use-balance")){edit{copy(assets=initial.assets,debts=initial.debts)}}
+                Label(s("Pengeluaran per tahun (IDR)","Annual spending (IDR)"),13,true)
+                Field(draft.annual,s("Pengeluaran","Spending"),"fire-annual",true,18){edit{copy(annual=it.take(12))}}
+                Label(s("Setoran per bulan (IDR)","Monthly contribution (IDR)"),13,true)
+                Field(draft.contribution,s("Setoran","Contribution"),"fire-contribution"){value->edit{copy(contribution=value.filter{it.isDigit()||it=='-'}.take(13))}}
+                Action(s("Gunakan arus kas ","Use cash flow ")+seed.months+s(" bulan lengkap"," complete months"),
+                    Modifier.fillMaxWidth().testTag("fire-use-cashflow"),enabled=seed.annual!=null){edit{copy(annual=seed.annual.toString(),contribution=seed.contribution.toString())}}
+                if(seed.negative)Label(s("Arus kas bersih historis negatif; setoran otomatis dibatasi ke nol.","Historical cash flow is negative; automatic contribution is clamped to zero."),12,color=s.muted)
+                Label(s("Imbal hasil nominal (%)","Nominal return (%)"),13,true)
+                Field(draft.returnPct,"-10 – 30","fire-return"){edit{copy(returnPct=it.take(6))}}
+                Label(s("Inflasi (%)","Inflation (%)"),13,true)
+                Field(draft.inflation,"0 – 15","fire-inflation"){edit{copy(inflation=it.take(6))}}
+                Label(s("Tingkat penarikan tahunan (%)","Annual withdrawal rate (%)"),13,true)
+                Field(draft.withdrawal,"1 – 10","fire-withdrawal"){edit{copy(withdrawal=it.take(6))}}
+                Label(s("Pengali Lean / Fat","Lean / Fat multiplier"),13,true)
+                Field(draft.lean,"0.25 – 1","fire-lean"){edit{copy(lean=it.take(6))}}
+                Field(draft.fat,"1 – 3","fire-fat"){edit{copy(fat=it.take(6))}}
+                Label(s("Penghasilan Barista per bulan (opsional)","Barista monthly income (optional)"),13,true)
+                Field(draft.barista,"IDR","fire-barista",true,18){edit{copy(barista=it.take(12))}}
+                Label(s("Coast: jangka waktu tanpa setoran (tahun, opsional)","Coast: years without contributions (optional)"),13,true)
+                Field(draft.coastYears,"1 – 50","fire-coast"){edit{copy(coastYears=it.filter(Char::isDigit).take(2))}}
+                if(plan==null)Label(s("Periksa batas dan format masukan.","Check input ranges and format."),13,color=s.red)
+            }
+        }
+    }}
+    RevealItem(2){Card{
+        Label(s("Skenario target","Target scenarios"),16,true)
+        FireTarget.entries.forEach{t->
+            val amount=plan?.targets?.get(t)
+            CatalogRow(s.fireTarget(t),plan?.let{s.eta(it.targetMonths[t])},amount=amount?.let(::safeMoney),
+                selected=t==draft.target,modifier=Modifier.testTag("fire-target-"+t.name),open={edit{copy(target=t)}})
+        }
+        plan?.baristaTarget?.let{CatalogRow("Barista",s.eta(plan.baristaEta),safeMoney(it))}
+        plan?.coastTarget?.let{CatalogRow("Coast",s.eta(plan.coastEta),safeMoney(it))}
+    }}
+    if(plan!=null){
+        RevealItem(3){Card{
+            Label(s("Proyeksi daya beli","Purchasing power projection"),16,true)
+            Label(s("Garis putus-putus: target dana","Dashed line: target fund"),12,color=s.muted)
+            FireLine(plan)
+        }}
+        RevealItem(4){Card{
+            Label(s("Tahapan","Milestones"),16,true)
+            plan.milestones.forEachIndexed{i,m->
+                if(i>0)SheetRule()
+                CatalogRow(m.percent.toString()+"%",s.eta(m.hitMonth),safeMoney(m.amount))
+            }
+        }}
+    }
+    Label(s("Simulasi dalam rupiah hari ini, bukan jaminan hasil. Asumsi awal belum memasukkan portofolio, aset usaha, kendaraan atau pinjaman khusus. Tidak mengubah saldo transaksi.",
+        "Simulation in today's IDR, not a guaranteed return. Initial assumptions exclude portfolio, ventures, vehicles and dedicated loans. No ledger balances are modified."),12,color=s.muted)
+}

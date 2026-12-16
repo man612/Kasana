@@ -45,6 +45,21 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Report,report=ReportKind.Fire,
+            fireDraft=FireDraft("120000000","0","48000000","5000000",returnPct="3",inflation="3"))}}
+        assertEquals(1200000000.0,id.lajur.mobile.estimateFire(ui.activity.model.state.value.fireDraft!!.params()!!)!!.target,0.0)
+        capture("fire-planner-id-390",dialog=true)
+        ui.onNodeWithTag("fire-target-Lean").performScrollTo().performClick()
+        assertEquals(id.lajur.mobile.FireTarget.Lean,ui.activity.model.state.value.fireDraft!!.target)
+        ui.onNodeWithTag("fire-configure").performScrollTo().performClick()
+        ui.onNodeWithTag("fire-annual").performScrollTo().assertExists()
+        capture("fire-assumptions-id-390",dialog=true)
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun automationRuleEditorAndHistoryAreInteractive(){
         start()
         val original=ui.activity.model.state.value.ledger!!
