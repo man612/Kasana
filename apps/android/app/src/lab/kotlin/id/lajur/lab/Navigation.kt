@@ -25,7 +25,7 @@ internal enum class FeatureRoute(val family: FeatureFamily, val id: String, val 
     Venture(FeatureFamily.Assets, "Usaha", "Venture"),
     Journal(FeatureFamily.Records, "Jurnal", "Journal"),
     Groups(FeatureFamily.Records, "Grup transaksi", "Transaction groups", Panel.Groups),
-    Optimizations(FeatureFamily.Records, "Optimasi", "Optimizations"),
+    Optimizations(FeatureFamily.Records, "Optimasi", "Optimizations", Panel.Optimizations),
     Automations(FeatureFamily.Records, "Otomasi", "Automations", Panel.Automations),
     Trash(FeatureFamily.Records, "Sampah", "Trash", Panel.Trash),
     Budget(FeatureFamily.Plans, "Anggaran", "Budget", Panel.Budget),

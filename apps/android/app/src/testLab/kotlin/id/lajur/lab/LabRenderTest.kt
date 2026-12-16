@@ -45,6 +45,35 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun optimizationReconciliationRequiresSurvivorAndRestoresBalance(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val account=original.manualAccounts().first()
+        val row=Entry("ui-duplicate-a",original.asOf,account,original.defaultCategory,"Rekonsiliasi UI unik",-91234,"bankTransfer",null)
+        val duplicate=row.copy(id="ui-duplicate-b")
+        val fixture=original.copy(entries= listOf(row,duplicate)+original.entries)
+        val group=fixture.duplicateSets().indexOfFirst{it.rows.any{e->e.id==row.id}}
+        assertTrue(group>=0)
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Optimizations,feature=FeatureRoute.Optimizations,ledger=fixture)}}
+        capture("optimization-menu-id-390",dialog=true)
+        ui.onNodeWithTag("opt-reconcile").performClick()
+        capture("reconcile-list-id-390",dialog=true)
+        ui.onNodeWithTag("reconcile-group-"+group).performScrollTo().performClick()
+        ui.onNodeWithTag("reconcile-confirm").assertIsNotEnabled()
+        ui.onNodeWithTag("reconcile-keep-"+row.id).performClick()
+        capture("reconcile-confirm-id-390",dialog=true)
+        ui.onNodeWithTag("reconcile-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.Reconciliation}
+        assertEquals(fixture.balances.getValue(account)-duplicate.signed,ui.activity.model.state.value.ledger!!.balances.getValue(account))
+        ui.onNodeWithTag("reconcile-tab-2").performClick()
+        val id=ui.activity.model.state.value.ledger!!.catalog.reconciliation.single().id
+        capture("reconcile-history-id-390",dialog=true)
+        ui.onNodeWithTag("reconcile-restore-"+id).performScrollTo().performClick()
+        ui.onNodeWithTag("reconcile-restore-confirm").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.ledger!!.catalog.reconciliation.isEmpty()}
+        assertEquals(fixture.balances,ui.activity.model.state.value.ledger!!.balances)
+    }
+
     @Test fun firePlannerUsesLocalAssumptionsAndLeavesLedgerUntouched(){
         start()
         val original=ui.activity.model.state.value.ledger!!

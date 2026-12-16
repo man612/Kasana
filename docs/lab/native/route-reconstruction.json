@@ -401,8 +401,8 @@
       "name": "optimizations",
       "component": "@/pages/optimizations/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local optimization menu with functional transfer detection, reconciliation and automation history; AI provider/category flow remains unimplemented."
     },
     {
       "line": 276,
@@ -411,8 +411,8 @@
       "name": "optimizationsTransfers",
       "component": "@/pages/optimizations/transfers/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local exact same-day amount opposite-direction different-account scan and explicit validated atomic link, preserving account balances; linked/split/correction/metadata rows excluded. No AI/FX/fuzzy/multi-day/provider or production sync."
     },
     {
       "line": 285,
@@ -431,8 +431,8 @@
       "name": "optimizationsReconciliation",
       "component": "@/pages/optimizations/reconciliation/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Exact duplicate grouping, explicit survivor, filtered selection, balance impact preview, trash-backed removal and restore history. Links, splits, dedicated assets and adjustments excluded. No pending-bank operations, remote merge history or production authorization."
     },
     {
       "line": 303,

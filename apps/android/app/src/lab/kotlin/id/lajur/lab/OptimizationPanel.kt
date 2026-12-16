@@ -1,0 +1,154 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+
+@Composable internal fun OptimizationPanel(session:Session,ledger:Ledger,model:LabModel){
+    val s=style
+    fun resetTo(panel:Panel)=model.update{copy(panel=panel,optimizeSelection=emptySet(),optimizeKeep=null,optimizeMerge=false,optimizeEvent=null,
+        optimizeQuery="",optimizeTab=0,optimizeScan=null,optimizeError=false)}
+    fun pick(id:String)=model.update{
+        copy(optimizeSelection=if(id in optimizeSelection)optimizeSelection-id else if(optimizeSelection.size<100)optimizeSelection+id else optimizeSelection)
+    }
+    when(session.panel){
+        Panel.Optimizations->{
+            RevealItem(0){CatalogGroup{
+                CatalogRow(s("Deteksi transfer","Transfer detection"),s("Pasangkan arus keluar dan masuk","Pair outgoing and incoming records"),
+                    glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("opt-transfers"),open={resetTo(Panel.TransferScan)})
+                SheetRule()
+                CatalogRow(s("Rekonsiliasi","Reconciliation"),s("Telaah duplikat, hapus atau pulihkan","Review duplicates, remove or restore"),
+                    glyph=LajurGlyph.List,modifier=Modifier.testTag("opt-reconcile"),open={resetTo(Panel.Reconciliation)})
+                SheetRule()
+                CatalogRow(s("Terapkan aturan otomasi","Apply automation rules"),s("Aturan dan riwayat transaksi","Rules and transaction history"),
+                    glyph=LajurGlyph.Gear,modifier=Modifier.testTag("opt-auto"),open={model.update{copy(panel=Panel.Automations,ledger=this.ledger?.pauseInvalidRules(),autoResult=null)}})
+                SheetRule()
+                CatalogRow(s("Kategorisasi AI","AI categorization"),s("Belum terhubung ke layanan AI","AI service not connected"),glyph=LajurGlyph.Spark)
+            }}
+        }
+        Panel.Reconciliation->{
+            val duplicates=remember(ledger){ledger.duplicateSets()}
+            val eligible=remember(ledger){ledger.entries.filter{ledger.optimizationEligible(it)}}
+            val shown=remember(eligible,session.optimizeQuery){eligible.filter{e->e.note.contains(session.optimizeQuery,true)||e.account.name.contains(session.optimizeQuery,true)||e.category.name.contains(session.optimizeQuery,true)}}
+            FormWithPinnedAction({
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    listOf(s("Duplikat","Duplicates"),s("Transaksi","Records"),s("Riwayat","History")).forEachIndexed{i,title->
+                        Action(title,Modifier.weight(1f).testTag("reconcile-tab-"+i),session.optimizeTab==i){
+                            model.update{copy(optimizeTab=i,optimizeSelection=emptySet(),optimizeKeep=null,optimizeQuery="",optimizeError=false)}
+                        }
+                    }
+                }
+                when(session.optimizeTab){
+                    0->{
+                        Label(s("Kecocokan persis: akun, tanggal, nominal dan catatan. Selalu periksa sebelum menghapus.","Exact account, date, amount and note matches. Always review before removing."),12,color=s.muted)
+                        if(duplicates.isEmpty())Card{Label(s("Tidak ada duplikat yang cocok","No exact duplicates"),16,true)}
+                        duplicates.forEachIndexed{i,group->key(group.rows.first().id){Card{
+                            CatalogRow(group.rows.first().note.ifBlank{group.rows.first().category.name},
+                                group.rows.size.toString()+s(" transaksi · "," records · ")+group.rows.first().account.name+" · "+s.day(group.rows.first().date),group.rows.first().signed)
+                            Action(s("Bandingkan dan pilih","Compare and choose"),Modifier.fillMaxWidth().testTag("reconcile-group-"+i)){
+                                model.update{copy(panel=Panel.ReconcileConfirm,optimizeSelection=group.rows.map{it.id}.toSet(),optimizeKeep=null,optimizeMerge=true,optimizeError=false)}
+                            }
+                        }}}
+                    }
+                    1->{
+                        Field(session.optimizeQuery,s("Cari transaksi","Search transactions"),"reconcile-search"){v->model.update{copy(optimizeQuery=v.take(100),optimizeSelection=emptySet())}}
+                        Label(s("Transaksi tertaut, transfer, split dan koreksi saldo tidak dapat direkonsiliasi di lab.","Linked, transfer, split and balance adjustment records are excluded in the lab."),12,color=s.muted)
+                        CatalogGroup{LazyColumn(Modifier.fillMaxWidth().heightIn(max=440.dp)){
+                            itemsIndexed(shown,key={_,e->e.id}){i,e->
+                                if(i>0)SheetRule()
+                                CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed,
+                                    selected=e.id in session.optimizeSelection,multiple=true,modifier=Modifier.testTag("reconcile-row-"+e.id),open={pick(e.id)})
+                            }
+                        }}
+                        if(shown.isEmpty())Label(s("Tidak ada transaksi","No records"),13,color=s.muted)
+                    }
+                    2->{
+                        val events=ledger.catalog.reconciliation.asReversed()
+                        if(events.isEmpty())Card{Label(s("Belum ada riwayat","No history yet"),16,true)}
+                        events.forEach{event->key(event.id){Card{
+                            Label((if(event.kept==null)s("Hapus","Remove")else s("Gabung","Merge"))+" · "+s.day(event.date),15,true)
+                            ledger.entries.firstOrNull{it.id==event.kept}?.let{CatalogRow(it.note.ifBlank{it.category.name},s("Dipertahankan","Kept"),it.signed)}
+                            ledger.deleted.flatMap{it.entries}.filter{it.id in event.removed}.forEach{CatalogRow(it.note.ifBlank{it.category.name},s("Di sampah","In trash"),it.signed)}
+                            if(ledger.canRestoreReconcile(event))Action(s("Pulihkan ","Restore ")+event.removed.size,Modifier.fillMaxWidth().testTag("reconcile-restore-"+event.id)){
+                                model.update{copy(panel=Panel.ReconcileRestore,optimizeEvent=event.id,optimizeError=false)}
+                            }else Label(s("Sebagian transaksi sudah dipulihkan atau dihapus permanen melalui Sampah.","Some records were restored or permanently deleted via Trash."),12,color=s.muted)
+                        }}}
+                    }
+                }
+                Label(s("Status pending dan pemeriksaan bank memerlukan koneksi asli.","Pending records and bank checks require a real connection."),12,color=s.muted)
+            },{
+                if(session.optimizeTab==1)Action(s("Periksa ","Review ")+session.optimizeSelection.size,Modifier.fillMaxWidth().testTag("reconcile-review"),true,session.optimizeSelection.isNotEmpty()){
+                    model.update{copy(panel=Panel.ReconcileConfirm,optimizeKeep=null,optimizeMerge=false,optimizeError=false)}
+                }
+            })
+        }
+        Panel.ReconcileConfirm->{
+            val rows=ledger.entries.filter{it.id in session.optimizeSelection}
+            val removals=if(session.optimizeMerge&&session.optimizeKeep==null)emptyList()else rows.filterNot{it.id==session.optimizeKeep}
+            FormWithPinnedAction({
+                Label(if(!session.optimizeMerge)s("Pindahkan ke sampah","Move to trash")else s("Pilih transaksi yang dipertahankan","Choose the transaction to keep"),16,true)
+                CatalogGroup{LazyColumn(Modifier.fillMaxWidth().heightIn(max=360.dp)){
+                    itemsIndexed(rows,key={_,e->e.id}){i,e->
+                        if(i>0)SheetRule()
+                        CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+" · "+e.category.name,e.signed,
+                            selected=if(session.optimizeMerge)e.id==session.optimizeKeep else null,
+                            modifier=Modifier.testTag("reconcile-keep-"+e.id),
+                            open=if(session.optimizeMerge)({model.update{copy(optimizeKeep=e.id)}})else null)
+                    }
+                }}
+                Card{
+                    Label(s("Dampak saldo","Balance impact"),15,true)
+                    if(session.optimizeMerge&&session.optimizeKeep==null)Label(s("Pilih satu transaksi untuk dipertahankan.","Select one record to keep."),13,color=s.muted)
+                    removals.groupBy{it.account}.forEach{(account,list)->
+                        val delta=-list.sumOf{it.signed}
+                        CatalogRow(account.name,s("Saldo setelah: ","New balance: ")+s.money(ledger.balances.getValue(account)+delta),delta)
+                    }
+                    Label(s("Baris akan masuk Sampah. Jika ternyata bukan duplikat, pulihkan melalui riwayat.","Records move to Trash. If they were not duplicates, restore from history."),12,color=s.muted)
+                }
+                if(session.optimizeError)Label(s("Pilihan berubah atau tidak lagi aman.","Selection changed or is no longer safe."),13,color=s.red)
+            },{
+                IntentAction(s("Hapus ","Remove ")+removals.size,Modifier.fillMaxWidth().testTag("reconcile-confirm"),ActionIntent.Destructive,!session.saving&&removals.isNotEmpty()){model.commitOptimization()}
+            })
+        }
+        Panel.ReconcileRestore->{
+            val event=ledger.catalog.reconciliation.firstOrNull{it.id==session.optimizeEvent}?:return
+            Confirmation(s("Pulihkan transaksi?","Restore records?"),event.removed.size.toString()+s(" transaksi akan kembali ke jurnal dan saldo kembali diperhitungkan."," records will return to the journal and balances will be recalculated."),
+                s("Batal","Cancel"),s("Pulihkan","Restore"),"reconcile-restore-confirm",!session.saving&&ledger.canRestoreReconcile(event),session.optimizeError,{model.update{back()}},ActionIntent.Primary){model.commitOptimization()}
+        }
+        Panel.TransferScan->FormWithPinnedAction({
+            Card{
+                Label(s("Cari transfer antar akun","Find transfers between accounts"),16,true)
+                Label(s("Pasangan dengan tanggal dan nominal IDR yang sama, arah berlawanan, akun berbeda. Tidak ada tautan otomatis.","Exact same date and IDR amount, opposite directions, different accounts. Never auto-linked."),12,color=s.muted)
+                Action(if(session.saving)s("Memeriksa…","Scanning…")else s("Pindai transaksi","Scan records"),Modifier.fillMaxWidth().testTag("transfer-scan"),true,!session.saving){model.scanTransfers()}
+            }
+            session.optimizeScan?.let{candidates->
+                Label(candidates.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)
+                if(candidates.isEmpty())Label(s("Tidak ditemukan pasangan yang memenuhi kriteria.","No qualifying pairs found."),13,color=s.muted)
+                CatalogGroup{LazyColumn(Modifier.fillMaxWidth().heightIn(max=480.dp)){
+                    itemsIndexed(candidates,key={_,c->c.outgoing.id+"|"+c.incoming.id}){i,c->
+                        if(i>0)SheetRule()
+                        CatalogRow(c.outgoing.account.name+" → "+c.incoming.account.name,s.day(c.outgoing.date)+" · "+c.outgoing.note,c.incoming.signed,
+                            modifier=Modifier.testTag("transfer-pair-"+i),open={model.update{copy(panel=Panel.TransferConfirm,optimizeSelection=setOf(c.outgoing.id,c.incoming.id),optimizeError=false)}})
+                    }
+                }}
+            }
+            if(session.optimizeError)Label(s("Pemindaian gagal.","Scan failed."),13,color=s.red)
+        },{})
+        Panel.TransferConfirm->{
+            val c=session.optimizeScan?.firstOrNull{setOf(it.outgoing.id,it.incoming.id)==session.optimizeSelection}?:return
+            CatalogGroup{
+                CatalogRow(c.outgoing.account.name,c.outgoing.note,c.outgoing.signed)
+                SheetRule()
+                CatalogRow(c.incoming.account.name,c.incoming.note,c.incoming.signed)
+            }
+            Confirmation(s("Tautkan sebagai transfer?","Link as transfer?"),
+                s("Kedua saldo tetap sama. Transaksi keluar dari pemasukan dan pengeluaran sehingga tidak dihitung dua kali.","Both balances stay the same. The records leave income and expense totals to avoid double counting."),
+                s("Batal","Cancel"),s("Tautkan","Link"),"transfer-confirm",!session.saving,session.optimizeError,{model.update{back()}},ActionIntent.Primary){model.commitOptimization()}
+        }
+        else->Unit
+    }
+}

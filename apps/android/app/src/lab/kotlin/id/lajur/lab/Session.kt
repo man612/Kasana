@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -70,10 +70,16 @@ internal data class Session(
     val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
     val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
-    val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null
+    val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
+    val optimizeSelection:Set<String> = emptySet(),val optimizeKeep:String?=null,val optimizeMerge:Boolean=false,val optimizeEvent:String?=null,
+    val optimizeTab:Int=0,val optimizeQuery:String="",val optimizeError:Boolean=false,val optimizeScan:List<TransferCandidate>?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel in setOf(Panel.ReconcileConfirm,Panel.ReconcileRestore) -> copy(panel=Panel.Reconciliation,optimizeError=false,optimizeEvent=null,optimizeKeep=null,optimizeMerge=false)
+        panel==Panel.TransferConfirm -> copy(panel=Panel.TransferScan,optimizeSelection=emptySet(),optimizeError=false)
+        panel in setOf(Panel.Reconciliation,Panel.TransferScan) -> copy(panel=Panel.Optimizations,optimizeSelection=emptySet(),optimizeKeep=null,optimizeEvent=null,optimizeQuery="",optimizeTab=0,optimizeScan=null,optimizeError=false)
+        panel==Panel.Automations&&feature==FeatureRoute.Optimizations -> copy(panel=Panel.Optimizations)
         panel==Panel.AutomationDiscard -> copy(panel=Panel.AutomationEditor)
         panel==Panel.AutomationEditor && autoDraft!=autoOriginal -> copy(panel=Panel.AutomationDiscard)
         panel in setOf(Panel.AutomationEditor,Panel.AutomationDelete,Panel.AutomationHistory) -> closeAutomationDetail()
@@ -170,6 +176,41 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     fun update(block: Session.() -> Session) {
         val current = mutable.value
         if (!current.saving) mutable.value = current.block()
+    }
+    fun scanTransfers(){
+        val current=mutable.value;val ledger=current.ledger?:return
+        if(current.saving||current.panel!=Panel.TransferScan)return
+        val ticket=generation;mutable.value=current.copy(saving=true,optimizeScan=null,optimizeError=false)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.transferCandidates()}}
+            if(ticket!=generation||mutable.value.panel!=Panel.TransferScan)return@launch
+            mutable.value=result.fold(onSuccess={current.copy(saving=false,optimizeScan=it)},onFailure={current.copy(saving=false,optimizeError=true)})
+        }
+    }
+    fun commitOptimization(){
+        val current=mutable.value;val ledger=current.ledger?:return
+        val panel=current.panel
+        if(current.saving||panel !in setOf(Panel.ReconcileConfirm,Panel.ReconcileRestore,Panel.TransferConfirm)||
+            (panel==Panel.ReconcileConfirm&&current.optimizeMerge&&current.optimizeKeep==null))return
+        val ticket=generation;mutable.value=current.copy(saving=true,optimizeError=false)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{
+                when(panel){
+                    Panel.ReconcileConfirm->ledger.reconcileRows(current.optimizeSelection,current.optimizeKeep,java.util.UUID.randomUUID().toString())
+                    Panel.ReconcileRestore->ledger.restoreReconcile(requireNotNull(current.optimizeEvent))
+                    Panel.TransferConfirm->{
+                        val candidate=requireNotNull(current.optimizeScan?.firstOrNull{setOf(it.outgoing.id,it.incoming.id)==current.optimizeSelection})
+                        ledger.linkTransfer(candidate.outgoing.id,candidate.incoming.id)
+                    }
+                    else->error("Unsupported action")
+                }
+            }}
+            if(ticket!=generation||mutable.value.panel!=panel)return@launch
+            mutable.value=result.fold(onSuccess={current.copy(ledger=it,undoLedger=ledger,saved=true,saving=false,
+                panel=if(panel==Panel.TransferConfirm)Panel.TransferScan else Panel.Reconciliation,
+                optimizeSelection=emptySet(),optimizeKeep=null,optimizeMerge=false,optimizeEvent=null,optimizeError=false,optimizeScan=null)},
+                onFailure={current.copy(saving=false,optimizeError=true)})
+        }
     }
     fun previewAutomation(history:Boolean){
         val current=mutable.value

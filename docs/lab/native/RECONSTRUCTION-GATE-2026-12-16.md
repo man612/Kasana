@@ -428,3 +428,14 @@ requirement. Local session assumptions and seed from complete active months
 (>=3); manual parameters do not modify ledger. Portfolio, venture, vehicle and
 dedicated loan buckets, historical pace and settings, entitlement/backend and
 physical acceptance remain open. 47 partial, 40 missing, 9 structural-open.
+
+### Local optimization and reconciliation
+Functional optimization directory, exact local duplicate grouping, explicit
+survivor selection, filtered manual removal with before/after account impact,
+trash-backed remove history and guarded restoration. Transfer detection uses
+same-day equal/opposite IDR amounts on distinct eligible accounts; both rows
+are reclassified atomically after confirmation and balances must remain equal.
+Protected transaction references, dedicated accounts, split/transfer/correction
+rows excluded. Provider pending/bank reconciliation, fuzzy match, FX,
+AI review, remote history and authorization are not connected. 50 partial,
+37 missing, 9 structural-open.
