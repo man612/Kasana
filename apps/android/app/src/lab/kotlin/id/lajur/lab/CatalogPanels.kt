@@ -19,10 +19,15 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, open: (() -> Unit)? = null) {
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, open: (() -> Unit)? = null) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 58.dp)
-        .then(if (open != null) Modifier.motionClick(onClick = open) else Modifier)
+        .then(when {
+            selected != null && multiple -> Modifier.motionCheckbox(selected, enabled = open != null, onClick = { open?.invoke() })
+            selected != null -> Modifier.motionSelect(selected, enabled = open != null, onClick = { open?.invoke() })
+            open != null -> Modifier.motionClick(onClick = open)
+            else -> Modifier
+        })
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (selected != null) SelectionGlyph(selected)
@@ -33,7 +38,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
             subtitle?.let { Label(it, 12, color = s.muted) }
         }
         amount?.let { Label(s.money(it), 14, true, align = TextAlign.End) }
-        if (open != null) ChoiceChevron()
+        if (open != null && selected == null) ChoiceChevron()
     }
 }
 

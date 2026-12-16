@@ -61,8 +61,8 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                     Error()
                 }
                 CsvStage.Map->{
-                    val t=wizard.table?:return
-                    val map=wizard.mapping?:return
+                    val t=wizard.table?:return@CompositionLocalProvider
+                    val map=wizard.mapping?:return@CompositionLocalProvider
                     var open by remember{mutableStateOf<String?>(null)}
                     fun update(next:CsvMap)=model.update{if(csv.stage==CsvStage.Map&&!saving)copy(csv=csv.copy(mapping=next,issue=null))else this}
                     FormWithPinnedAction(body={
@@ -124,7 +124,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                     })
                 }
                 CsvStage.Review->{
-                    val preview=wizard.preview?:return
+                    val preview=wizard.preview?:return@CompositionLocalProvider
                     val selected=wizard.selected
                     val rows=preview.rows
                     val picked=preview.valid.filter{it.index in selected}
@@ -151,7 +151,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                                         row.duplicate->s("Kemungkinan duplikat","Potential duplicate")
                                         else->row.date.toString()
                                     }
-                                    CatalogRow(label,subtitle,row.amount,selected=checked,modifier=Modifier.testTag("csv-row-"+row.index),
+                                    CatalogRow(label,subtitle,row.amount,selected=checked,multiple=true,modifier=Modifier.testTag("csv-row-"+row.index),
                                         open=if(row.issue==null&&!session.saving)({model.update{copy(csv=csv.copy(selected=if(checked)csv.selected-row.index else csv.selected+row.index))}})else null)
                                 }
                             }
@@ -163,7 +163,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                     })
                 }
                 CsvStage.Done->{
-                    val r=wizard.result?:return
+                    val r=wizard.result?:return@CompositionLocalProvider
                     RevealItem(0){Card{
                         Label(s("Impor selesai","Import complete"),17,true,s.green)
                         Label(r.imported.toString()+s(" transaksi disimpan"," transactions saved"),16,true)

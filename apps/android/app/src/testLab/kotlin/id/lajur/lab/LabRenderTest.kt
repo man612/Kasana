@@ -132,6 +132,8 @@ class LabRenderTest {
         ui.onNodeWithTag("csv-review").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Review}
         assertEquals(setOf(1,3),ui.activity.model.state.value.csv.selected)
+        ui.onNodeWithTag("csv-row-1").assertIsOn().performClick().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("csv-row-2").assertIsOff()
         capture("csv-review-id-390",dialog=true)
         ui.onNodeWithTag("csv-commit").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Done}
@@ -156,15 +158,15 @@ class LabRenderTest {
         ui.onNodeWithTag("manage-data-export").performClick()
         ui.onNodeWithTag("configure-export").performClick()
         capture("data-export-configure-id-390",dialog=true)
-        ui.onNodeWithTag("export-format-Xlsx").performScrollTo().performClick()
+        ui.onNodeWithTag("export-format-Xlsx").performScrollTo().assertIsNotSelected().performClick().assertIsSelected()
         ui.onNodeWithTag("export-from").performScrollTo().performTextInput("2026-12-01")
         ui.onNodeWithTag("export-to").performScrollTo().performTextInput("2026-12-15")
         ui.onNodeWithTag("export-accounts").performScrollTo().performClick()
         val a=initial.accounts.first()
-        ui.onNodeWithTag("export-account-"+a.id).performScrollTo().performClick()
+        ui.onNodeWithTag("export-account-"+a.id).performScrollTo().assertIsOff().performClick().assertIsOn()
         ui.onNodeWithTag("export-groups-all").performScrollTo().performClick()
         ui.onNodeWithTag("export-save").assertIsNotEnabled()
-        ui.onNodeWithTag("export-group-Transactions").performScrollTo().performClick()
+        ui.onNodeWithTag("export-group-Transactions").performScrollTo().assertIsOff().performClick().assertIsOn()
         ui.onNodeWithTag("export-save").assertIsEnabled()
         capture("data-export-configure-selected-id-390",dialog=true)
         ui.runOnIdle{

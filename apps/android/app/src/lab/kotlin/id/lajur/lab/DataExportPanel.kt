@@ -90,7 +90,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             ledger.accounts.forEach{a->
                                 SheetRule()
                                 val chosen=a.id in accounts
-                                CatalogRow(a.name,selected=chosen,modifier=Modifier.testTag("export-account-"+a.id),
+                                CatalogRow(a.name,selected=chosen,multiple=true,modifier=Modifier.testTag("export-account-"+a.id),
                                     open={if(!session.saving)accounts=if(chosen)accounts-a.id else accounts+a.id})
                             }
                         }}
@@ -108,7 +108,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     CatalogGroup{ExportGroup.entries.forEachIndexed{i,g->
                         if(i>0)SheetRule()
                         val chosen=g in groups
-                        CatalogRow(s.exportGroup(g),selected=chosen,modifier=Modifier.testTag("export-group-"+g.name),
+                        CatalogRow(s.exportGroup(g),selected=chosen,multiple=true,modifier=Modifier.testTag("export-group-"+g.name),
                             open={if(!session.saving)groups=if(chosen)groups-g else groups+g})
                     }}
                     Label(s("Portofolio investasi belum terhubung; tidak diekspor.","Investment portfolios are not connected; excluded."),12,color=s.muted)
