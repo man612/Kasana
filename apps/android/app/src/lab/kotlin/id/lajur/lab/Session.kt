@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, PortfolioImport, RegisterImport, PayeeSettings, PayeeBulkConfirm, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete, Security, SecurityMethods, SecuritySessions, SecurityPassword, SecurityDanger, AiSettings, AiConnectedApps, OAuthConsent, OAuthCallbackLab, SharedWithMe, Household, AiModels, AiFeatures
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, PortfolioImport, RegisterImport, PayeeSettings, PayeeBulkConfirm, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete, Security, SecurityMethods, SecuritySessions, SecurityPassword, SecurityDanger, AiSettings, AiConnectedApps, OAuthConsent, OAuthCallbackLab, SharedWithMe, Household, AiModels, AiFeatures, AiCategorization, StatementImport, MoneyImport
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -81,12 +81,18 @@ internal data class Session(
     val securityLab:id.lajur.mobile.SecurityContract=sampleSecurity(),
     val sampleApps:List<SampleAppGrant> = emptyList(),
     val sharingLab:SharingLab=sampleSharing(),
-    val aiConfiguration:id.lajur.mobile.AiConfiguration=id.lajur.mobile.AiConfiguration()
+    val aiConfiguration:id.lajur.mobile.AiConfiguration=id.lajur.mobile.AiConfiguration(),
+    val aiReturnToCategorization:Boolean=false,
+    val sourceFiles:List<id.lajur.mobile.PreflightFile> = emptyList(),
+    val sourceIssue:id.lajur.mobile.PreflightIssue?=null,val sourcePickPending:Boolean=false,val csvFromStatement:Boolean=false
 ) {
     fun back(): Session = when {
         saving -> this
         panel==Panel.OAuthConsent -> copy(panel=Panel.AiConnectedApps)
-        panel in setOf(Panel.AiConnectedApps,Panel.AiModels,Panel.AiFeatures) -> copy(panel=Panel.AiSettings)
+        panel==Panel.AiModels&&aiReturnToCategorization -> copy(panel=Panel.AiFeatures)
+        panel==Panel.AiFeatures&&aiReturnToCategorization -> copy(panel=Panel.AiCategorization,aiReturnToCategorization=false)
+        panel in setOf(Panel.AiConnectedApps,Panel.AiModels,Panel.AiFeatures) -> copy(panel=Panel.AiSettings,aiReturnToCategorization=false)
+        panel==Panel.AiCategorization -> copy(panel=Panel.Optimizations,aiReturnToCategorization=false)
         panel==Panel.OAuthCallbackLab -> copy(panel=Panel.Security)
         panel in setOf(Panel.SecurityMethods,Panel.SecuritySessions,Panel.SecurityPassword,Panel.SecurityDanger) -> copy(panel=Panel.Security)
         panel==Panel.VenturePlatforms -> copy(panel=Panel.Venture,venturePlatformId=null,ventureError=false)
@@ -123,11 +129,12 @@ internal data class Session(
         panel==Panel.CsvBatchDetail -> copy(panel=Panel.CsvHistory,selectedCsvBatchId=null,csvHistoryError=false)
         panel==Panel.CsvHistory -> copy(panel=Panel.DataImport,selectedCsvBatchId=null,csvHistoryError=false)
         panel==Panel.CsvImport -> when(csv.stage){
-            CsvStage.Upload,CsvStage.Done->copy(panel=Panel.DataImport,csv=CsvWizard(),csvPickPending=false)
+            CsvStage.Upload,CsvStage.Done->copy(panel=if(csvFromStatement)Panel.StatementImport else Panel.DataImport,csv=CsvWizard(),csvPickPending=false,csvFromStatement=false)
             CsvStage.Map->copy(csv=CsvWizard(format=csv.format),csvPickPending=false)
             CsvStage.Review->copy(csv=csv.copy(stage=CsvStage.Map,issue=null))
         }
-        panel==Panel.DataImport -> copy(panel=Panel.DataManagement,csv=CsvWizard(),csvPickPending=false)
+        panel in setOf(Panel.StatementImport,Panel.MoneyImport) -> copy(panel=Panel.DataImport,sourceFiles=emptyList(),sourceIssue=null,sourcePickPending=false,csvFromStatement=false)
+        panel==Panel.DataImport -> copy(panel=Panel.DataManagement,csv=CsvWizard(),csvPickPending=false,csvFromStatement=false)
         panel==Panel.DataExportConfigure -> copy(panel=Panel.DataExport,exportRequest=null,exportStatus=null)
         panel==Panel.DataExport -> copy(panel=Panel.DataManagement,exportRequest=null,exportStatus=null)
         panel in setOf(Panel.VehicleDetail,Panel.VehicleCreate) -> copy(panel=Panel.Inventory,selectedVehicleId=null,vehicleIssue=null)
@@ -552,6 +559,52 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun Session.sourceType():id.lajur.mobile.ImportSource?=when(panel){
+        Panel.StatementImport->id.lajur.mobile.ImportSource.Statement
+        Panel.MoneyImport->id.lajur.mobile.ImportSource.Money
+        else->null
+    }
+    fun prepareSourceSelection():Boolean{
+        val c=mutable.value;val source=c.sourceType()?:return false
+        val max=if(source==id.lajur.mobile.ImportSource.Money)1 else id.lajur.mobile.STATEMENT_LAB_MAX_FILES
+        if(c.saving||c.sourceFiles.size>=max)return false
+        mutable.value=c.copy(saving=true,sourcePickPending=true,sourceIssue=null)
+        return true
+    }
+    fun failSourceSelection(){
+        val c=mutable.value
+        if(c.sourceType()!=null&&c.sourcePickPending)mutable.value=c.copy(saving=false,sourcePickPending=false,sourceIssue=id.lajur.mobile.PreflightIssue.Unreadable)
+    }
+    fun completeSourceSelection(uri:android.net.Uri?){
+        val c=mutable.value;val source=c.sourceType()?:return
+        if(!c.saving||!c.sourcePickPending)return
+        mutable.value=c.copy(sourcePickPending=false)
+        if(uri==null){mutable.value=c.copy(saving=false,sourcePickPending=false);return}
+        val ticket=generation
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{
+                readSourcePreflight(getApplication<Application>(),uri,source)
+            }.getOrDefault(id.lajur.mobile.PreflightResult.Rejected(id.lajur.mobile.PreflightIssue.Unreadable))}
+            if(ticket!=generation||mutable.value.panel!=c.panel)return@launch
+            mutable.value=when(result){
+                is id.lajur.mobile.PreflightResult.Accepted->c.copy(saving=false,sourcePickPending=false,sourceFiles=c.sourceFiles+result.file,sourceIssue=null)
+                is id.lajur.mobile.PreflightResult.Rejected->c.copy(saving=false,sourcePickPending=false,sourceIssue=result.issue)
+            }
+        }
+    }
+    fun mapStatementText(text:String){
+        val c=mutable.value;val ledger=c.ledger?:return
+        if(c.panel!=Panel.StatementImport||c.saving||text.isBlank()||text.length>100000)return
+        val ticket=generation
+        mutable.value=c.copy(saving=true,sourceIssue=null)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{parseCsv(text)}}
+            if(ticket!=generation||mutable.value.panel!=Panel.StatementImport)return@launch
+            mutable.value=result.fold(onSuccess={table->c.copy(saving=false,panel=Panel.CsvImport,csvFromStatement=true,
+                sourceFiles=emptyList(),sourceIssue=null,csv=CsvWizard(CsvStage.Map,table,defaultCsvMap(table,ledger,c.general),format=table.format))},
+                onFailure={c.copy(saving=false,sourceIssue=id.lajur.mobile.PreflightIssue.Header)})
+        }
+    }
     fun prepareCsvSelection():Boolean{
         val current=mutable.value
         if(current.panel!=Panel.CsvImport||current.csv.stage!=CsvStage.Upload||current.saving)return false

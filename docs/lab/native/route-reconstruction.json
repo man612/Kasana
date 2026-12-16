@@ -421,8 +421,8 @@
       "name": "optimizationsAiCategorization",
       "component": "@/pages/optimizations/ai-categorization/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.AiCategorization: real local default-category candidate projection with conservative protected/linked/correction exclusions, explicit subset versus all review, cap 5,000 and privacy/model status, empty truthful history. Backend ownership and categorization metadata, job trigger/progress, AI and server history remain unconnected."
     },
     {
       "line": 294,
@@ -621,8 +621,8 @@
       "name": "importStatement",
       "component": "@/pages/import-export/statement-parser/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.StatementImport: local bounded synthetic SAF file preflight for PDF/CSV/TXT/JPEG/PNG/WebP, metadata-only list/removal, 10 MiB per file and 8-file lab cap, structured CSV paste and actual existing mapping/review handoff. Server AI cost/estimate, password, extraction, new-account and multi-file merge remain open."
     },
     {
       "line": 439,
@@ -651,8 +651,8 @@
       "name": "importMsMoney",
       "component": "@/pages/import-export/ms-money-import/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Panel.MoneyImport: local synthetic SAF preflight exact MNY extension, measured size 50 MiB max, metadata-only removal, common server upload lease contract. No binary decoder, encryption password, parse result, mapping/transfer merge, duplicate analysis or execute job; no fake records."
     },
     {
       "line": 463,

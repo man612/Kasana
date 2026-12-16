@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
                 CatalogRow(s("Terapkan aturan otomasi","Apply automation rules"),s("Aturan dan riwayat transaksi","Rules and transaction history"),
                     glyph=LajurGlyph.Gear,modifier=Modifier.testTag("opt-auto"),open={model.update{copy(panel=Panel.Automations,ledger=this.ledger?.pauseInvalidRules(),autoResult=null)}})
                 SheetRule()
-                CatalogRow(s("Kategorisasi AI","AI categorization"),s("Belum terhubung ke layanan AI","AI service not connected"),glyph=LajurGlyph.Spark)
+                CatalogRow(s("Kategorisasi AI","AI categorization"),s("Periksa kandidat sebelum pemrosesan","Review candidates before processing"),glyph=LajurGlyph.Spark,modifier=Modifier.testTag("opt-ai-cat"),open={resetTo(Panel.AiCategorization)})
             }}
         }
         Panel.Reconciliation->{

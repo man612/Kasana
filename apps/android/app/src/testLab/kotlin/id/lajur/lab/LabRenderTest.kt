@@ -45,6 +45,51 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun statementTextUsesExistingCsvMappingWithoutAutomaticCommit(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.DataImport)}}
+        ui.onNodeWithTag("import-statement").performScrollTo().performClick()
+        capture("statement-source-id-390")
+        ui.onNodeWithTag("statement-extract").performScrollTo().assertIsNotEnabled()
+        ui.runOnIdle{ui.activity.model.mapStatementText("date,amount,note\n"+original.asOf.minusDays(1)+",-25000,Mutasi uji")}
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Map}
+        assertEquals(Panel.CsvImport,ui.activity.model.state.value.panel)
+        assertTrue(ui.activity.model.state.value.csvFromStatement)
+        capture("statement-text-map-id-390")
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun moneyPreflightCannotPretendToDecodeOrImport(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        val preflight=id.lajur.mobile.checkImportFile(id.lajur.mobile.ImportSource.Money,"sample.mny",4,byteArrayOf(1,2,3,4))
+            as id.lajur.mobile.PreflightResult.Accepted
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.MoneyImport,sourceFiles=listOf(preflight.file))}}
+        ui.onNodeWithTag("money-parse").performScrollTo().assertIsNotEnabled()
+        capture("money-preflight-id-390")
+        ui.onNodeWithTag("source-remove-0").performScrollTo().performClick()
+        assertTrue(ui.activity.model.state.value.sourceFiles.isEmpty())
+        assertEquals(original,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun aiCategorizationReviewsRealLocalCandidatesWithoutDispatch(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val entry=ledger.entries.first{ledger.optimizationEligible(it)}
+        val sample=ledger.copy(entries=ledger.entries.map{if(it.id==entry.id)it.copy(category=ledger.defaultCategory)else it})
+        ui.runOnIdle{ui.activity.model.update{copy(ledger=sample,english=false,panel=Panel.Optimizations)}}
+        ui.onNodeWithTag("opt-ai-cat").performScrollTo().performClick()
+        capture("ai-categorization-candidates-id-390")
+        ui.onNodeWithTag("ai-cat-all").performScrollTo().performClick()
+        ui.onNodeWithTag("ai-cat-run").assertIsNotEnabled()
+        capture("ai-categorization-review-id-390")
+        ui.onNodeWithTag("ai-cat-cancel").performScrollTo().performClick()
+        ui.onNodeWithTag("ai-cat-history").performScrollTo().performClick()
+        capture("ai-categorization-history-id-390")
+        assertEquals(sample,ui.activity.model.state.value.ledger)
+    }
+
     @Test fun aiConfigurationResolvesPrivateProfilesAndClearsDeletedPins(){
         start()
         val original=ui.activity.model.state.value.ledger!!

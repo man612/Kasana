@@ -642,3 +642,42 @@ features. Native profiles contain only local sample provider/name/model
 metadata; no credentials, custom provider URLs, model listing, real
 connection validation, production settings, AI requests or ledger mutation.
 Two additional routes partial, actual AI categorization remains missing.
+
+### AI categorization candidate and run preparation
+
+Oracle: optimization page, use-categorization-run, run-bar, backend
+categorization-candidates, categorization-scope, trigger and history
+controllers/services. Manual candidate selection and trigger share the
+default-category predicate: account owner rather than transaction author,
+no existing categorization metadata, no transfers, payment children or
+planned rows. Native lab's owned disposable journal contains no real
+categorization metadata; additionally excludes locally protected,
+correction, split and linked rows conservatively. The common contract
+preserves the 5,000 run cap, newest-first order and explicit subset vs
+all distinction; a stale/empty subset is rejected instead of being
+broadened into all candidates. Compose presents the actual projected
+sample ledger, review count, model settings and truthful empty history.
+No AI execution, job enqueue, costs, usage, categories or ledger balances
+are changed. Server-side ownership, worker write recheck, 3/hour server
+credential budget, lock, SSE and history remain unconnected.
+
+### Statement source / Microsoft Money preflight
+
+Oracle: import-export/statement-parser upload, store and file-validation,
+MS Money index/file-upload, store/import-ms-money and shared
+import-export/ms-money-import contracts. The web estimates/extracts each
+document through the backend, then resolves accounts, currency conflicts,
+duplicates and an import job. MNY is an encrypted binary database parsed
+server-side; upload lease is 30 minutes idle, four hours absolute, with
+50 MiB and 100,000-row caps. Native stages only synthetic local metadata
+using bounded streams (10 MiB statement, 50 MiB MNY), no raw bytes,
+URI grant, password, logs, file upload or network. PDF magic can occur in
+first 1 KiB; possible signed PDF container is marked unparsed, while image
+signatures are format-specific. A successful MNY preflight means extension
+and measured size only, not decoding. The KMP lease contract fails closed
+after expiration; no local upload ID is manufactured. Eight statement
+files and 100,000 characters of tabular paste are conservative lab-only
+limits. Structured CSV paste invokes the existing actual parser, mapping
+and review instead of guessing free text. Existing CSV commit still
+requires its normal explicit review. PDF/image AI extraction, encrypted
+MNY decoding, mapping/transfer/void handling and server jobs remain open.
