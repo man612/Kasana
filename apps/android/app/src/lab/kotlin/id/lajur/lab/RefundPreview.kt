@@ -59,18 +59,18 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
                 editing=null
             }
             val old = editing
-            val purchase = if (entry.signed < 0) entry else index.counterpart(requireNotNull(old),entry.id)
-            val fixedCredit = old?.let { index.counterpart(it,purchase.id) }
-            var credit by remember { mutableStateOf(fixedCredit) }
-            val selected = credit
+            val fromCredit = entry.signed > 0
+            var other by remember { mutableStateOf(old?.let { index.counterpart(it,entry.id) }) }
+            val selected = other
             if (selected == null) {
-                RefundPicker(purchase,ledger) { credit=it }
+                RefundPicker(entry,ledger) { other=it }
             } else {
-                RefundAmount(purchase,selected,ledger,old,enabled,
-                    changeCredit={credit=null},save={model.saveRefund(ledger,entry.id,old,it)})
+                val purchase = if (fromCredit) selected else entry
+                val credit = if (fromCredit) entry else selected
+                RefundAmount(purchase,credit,ledger,old,enabled,fromCredit,
+                    changeCredit={other=null},save={model.saveRefund(ledger,entry.id,old,it)})
             }
-        } else if (entry.signed < 0 && removing == null &&
-            (listOf(null) + entry.splits.map { it.category.id }).any { index.available(entry,it)>0 }) {
+        } else if (removing == null && index.remainingRoom(entry)>0) {
             Action(if (links.isEmpty()) s("Tautkan pengembalian","Link refund") else s("Tambah pengembalian","Add refund"),
                 Modifier.fillMaxWidth().testTag("refund-preview"),enabled=enabled){ open=true }
         }
@@ -80,29 +80,27 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
 }
 
 @Composable
-private fun RefundPicker(purchase: Entry, ledger: Ledger, select: (Entry)->Unit) {
+private fun RefundPicker(anchor: Entry, ledger: Ledger, select: (Entry)->Unit) {
     val s=style
     var query by remember { mutableStateOf("") }
     var page by remember { mutableStateOf(0) }
-    val candidates=remember(ledger,purchase) {
-        val used=ledger.refunds.filter { it.original==purchase.id }.map { it.refund }.toSet()
-        ledger.entries.filter { it.refundable() && it.signed>0 && it.splits.isEmpty() && it.date>=purchase.date &&
-            it.id !in used && ledger.refundIndex.available(it)>0 }.sortedByDescending { it.date }
-    }
+    val candidates=remember(ledger,anchor) { ledger.refundCandidates(anchor) }
+    Label(if (anchor.signed>0) s("Pilih pengeluaran asal","Choose original expense")
+        else s("Pilih dana masuk","Choose a credit"),14,true)
     val rows=remember(candidates,query) {
         val q=query.trim()
         if (q.isEmpty()) candidates else candidates.filter {
-            it.note.contains(q,true) || it.account.name.contains(q,true) || it.signed.toString().contains(q)
+            it.note.contains(q,true) || it.account.name.contains(q,true) || abs(it.signed).toString().contains(q) || it.category.name.contains(q,true)
         }
     }
     Field(query,s("Cari catatan, rekening, nominal","Find note, account, amount"),"refund-search") {
         query=it.take(100)
         page=0
     }
-    if (rows.isEmpty()) Label(s("Tidak ada dana masuk yang cocok sejak tanggal transaksi.",
-        "No matching credit since the transaction date."),14)
+    if (rows.isEmpty()) Label(s("Tidak ada transaksi yang cocok.",
+        "No matching transactions."),14)
     rows.drop(page*4).take(4).forEach { row ->
-        Action(s.day(row.date)+" · "+s.money(ledger.refundIndex.available(row),true)+" · "+
+        Action(s.day(row.date)+" · "+s.money(ledger.refundIndex.remainingRoom(row))+" · "+
             row.note.ifBlank { row.account.name },Modifier.fillMaxWidth().testTag("refund-row-"+row.id)){ select(row) }
     }
     if (page>0) Action(s("Sebelumnya","Previous"),Modifier.fillMaxWidth()){page--}
@@ -110,7 +108,7 @@ private fun RefundPicker(purchase: Entry, ledger: Ledger, select: (Entry)->Unit)
 }
 
 @Composable
-private fun RefundAmount(purchase: Entry, credit: Entry, ledger: Ledger, old: RefundShare?, enabled: Boolean,
+private fun RefundAmount(purchase: Entry, credit: Entry, ledger: Ledger, old: RefundShare?, enabled: Boolean, fromCredit: Boolean,
     changeCredit: ()->Unit, save: (RefundShare)->Unit) {
     val s=style
     val index=ledger.refundIndex
@@ -121,9 +119,14 @@ private fun RefundAmount(purchase: Entry, credit: Entry, ledger: Ledger, old: Re
     var target by remember { mutableStateOf(if(old!=null) old.splitCategory else options.first()) }
     val cap=minOf(room(target),creditRoom)
     var digits by remember { mutableStateOf((old?.amount ?: cap).toString()) }
-    Label(credit.note.ifBlank { credit.account.name }+" · "+s.money(credit.signed,true),15,true)
-    Label(credit.account.name+" · "+s.day(credit.date),13,color=s.muted)
-    if (old==null) Action(s("Ganti dana masuk","Change credit"),Modifier.fillMaxWidth(),enabled=enabled,onClick=changeCredit)
+    if (fromCredit) {
+        Label(purchase.note.ifBlank { purchase.category.name }+" · "+s.money(purchase.signed,true),15,true)
+        Label(purchase.account.name+" · "+s.day(purchase.date),13,color=s.muted)
+    } else {
+        Label(credit.note.ifBlank { credit.account.name }+" · "+s.money(credit.signed,true),15,true)
+        Label(credit.account.name+" · "+s.day(credit.date),13,color=s.muted)
+    }
+    if (old==null) Action(if(fromCredit) s("Ganti pengeluaran","Change expense") else s("Ganti dana masuk","Change credit"),Modifier.fillMaxWidth(),enabled=enabled,onClick=changeCredit)
     if (purchase.splits.isNotEmpty()) {
         Label(s("Bagian pembelian","Purchase allocation"),14,true)
         for (id in options) {

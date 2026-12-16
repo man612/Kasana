@@ -37,13 +37,14 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     val filter = session.filter
     val filters = session.filters
     val paired = LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale <= 1.12f
-    val records = remember(ledger, filter, filters, month.month, tab) {
+    var refundsOnly by remember(tab, ledger.refunds.isEmpty()) { mutableStateOf(false) }
+    val records = remember(ledger, filter, filters, month.month, tab, refundsOnly) {
         if (tab != Tab.Journal) emptyMap()
-        else if (!filters.active) ledger.journal.groups(filter)
-        else ledger.journal.groups(filter).mapValues { (_, rows) -> rows.filter { filters.accepts(it, month.month) } }
+        else if (!filters.active && !refundsOnly) ledger.journal.groups(filter)
+        else ledger.journal.groups(filter).mapValues { (_, rows) -> rows.filter { filters.accepts(it, month.month) && (!refundsOnly || ledger.refundIndex.linked(it.id)) } }
             .filterValues { it.isNotEmpty() }
     }
-    LaunchedEffect(filter, filters) { if (tab == Tab.Journal) scroll.scrollToItem(0) }
+    LaunchedEffect(filter, filters, refundsOnly) { if (tab == Tab.Journal) scroll.scrollToItem(0) }
     LaunchedEffect(session.saved) { if (session.saved) scroll.scrollToItem(0) }
     val period = @Composable {
         PeriodRail(month, session.offset, ledger.months.lastIndex,
@@ -100,7 +101,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         month.entries.firstOrNull()?.let { Label(s.day(it.date) + " " + it.date.year, 11, color = s.muted) }
                         month.entries.take(3).forEachIndexed { index, row ->
                             if (index > 0) Hairline()
-                            EntryLine(row, model)
+                            EntryLine(row, model, refunds=ledger.refundIndex)
                         }
                     }
                 }
@@ -188,6 +189,11 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                             model.update { copy(panel = Panel.Planned) }
                         }
                     }
+                    if (ledger.refunds.isNotEmpty()) {
+                        BareAction(if (refundsOnly) s("Tampilkan semua transaksi","Show all transactions")
+                            else s("Hanya pengembalian","Refunds only"),
+                            Modifier.testTag("journal-refunds").semantics { selected=refundsOnly }) { refundsOnly=!refundsOnly }
+                    }
                     if (session.saved || session.canUndo) Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (session.saved) Label(s("Tersimpan sementara", "Simulation saved in memory"),
@@ -201,7 +207,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                     }
                 }
                 val upcoming=upcomingRows(ledger,session.showUpcoming,filter,filters)
-                if(upcoming.isNotEmpty())item("upcoming"){
+                if(!refundsOnly && upcoming.isNotEmpty())item("upcoming"){
                     val next=upcoming.first()
                     Column(Modifier.fillMaxWidth().padding(top=4.dp,bottom=6.dp).clip(RoundedCornerShape(18.dp)).background(s.card)){
                         CatalogRow(s("Mendatang","Upcoming"),upcoming.size.toString()+s(" terencana · "," planned · ")+s.day(next.date),
@@ -210,7 +216,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                 }
                 if (records.isEmpty()) item("empty") {
                     Label(s("Tidak ada transaksi yang cocok", "No matching transactions"), modifier = Modifier.padding(top = 24.dp))
-                    BareAction(s("Hapus pencarian", "Clear search")) { model.update { copy(filter = "", filters = JournalFilter()) } }
+                    BareAction(s("Hapus pencarian", "Clear search")) { refundsOnly=false; model.update { copy(filter = "", filters = JournalFilter()) } }
                 }
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->
                     item(date.toString(), "day") {
@@ -227,7 +233,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                             bottomEnd = if (index == rows.lastIndex) 16.dp else 0.dp)
                         Column(Modifier.revealAt(reveal, groupIndex + index + 2).clip(shape).background(s.card)
                             .padding(horizontal = 11.dp)) {
-                            EntryLine(e, model)
+                            EntryLine(e, model, refunds=ledger.refundIndex)
                             if (index != rows.lastIndex) Hairline()
                         }
                     }
@@ -564,7 +570,7 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 }
 
 @Composable
-internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null) {
+internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null) {
     val s = style
     Row(Modifier.fillMaxWidth().heightIn(min = 53.dp).clip(RoundedCornerShape(9.dp))
         .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = 3.dp),
@@ -573,6 +579,12 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null) {
         Column(Modifier.weight(1f)) {
             Label(e.note.ifEmpty { e.category.name }, 13, true)
             Label(e.account.name, 11, color = s.muted)
+            if (refunds != null && refunds.linked(e.id)) {
+                val net = refunds.net(e).signed
+                Label(if (net == e.signed) s("Pengembalian ditangguhkan","Refund paused")
+                    else s("Bersih ","Net ")+s.money(net,true), 12, color=s.muted,
+                    modifier=Modifier.testTag("journal-net-"+e.id))
+            }
         }
         AmountColumn(s.money(e.signed, true), if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text)
     }

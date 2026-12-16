@@ -140,3 +140,19 @@ internal fun Ledger.replaceRefund(previous: RefundShare?, next: RefundShare?): L
     return copy(refunds = refunds.map { if (it == previous) next else it })
         .also { check(it.balances == balances) }
 }
+
+internal fun RefundIndex.remainingRoom(row: Entry): Long =
+    available(row) + if (row.signed > 0) 0L else row.splits.sumOf { available(row, it.category.id) }
+
+internal fun Ledger.refundCandidates(anchor: Entry): List<Entry> {
+    if (!anchor.refundable() || (anchor.signed > 0 && anchor.splits.isNotEmpty()) ||
+        refundIndex.remainingRoom(anchor) <= 0) return emptyList()
+    val used = refunds.filter { it.original == anchor.id || it.refund == anchor.id }
+        .mapTo(hashSetOf()) { refundIndex.counterpart(it, anchor.id).id }
+    return entries.filter { row ->
+        row.refundable() && row.id !in used &&
+            (if (anchor.signed < 0) row.signed > 0 && row.splits.isEmpty() && row.date >= anchor.date
+             else row.signed < 0 && row.date <= anchor.date) &&
+            refundIndex.remainingRoom(row) > 0
+    }.sortedByDescending { it.date }
+}

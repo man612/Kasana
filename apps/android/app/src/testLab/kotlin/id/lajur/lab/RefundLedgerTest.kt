@@ -5,6 +5,34 @@ import org.junit.Test
 import java.time.LocalDate
 
 class RefundLedgerTest {
+    @Test fun candidateSearchIsSymmetricAndRespectsReservedCapacity(){
+        assertEquals(setOf("b","b2"),book.refundCandidates(credit).map { it.id }.toSet())
+        assertEquals(setOf("r","r2"),book.refundCandidates(buy).map { it.id }.toSet())
+        assertTrue(linked.refundCandidates(credit).isEmpty())
+        assertEquals(listOf(other),linked.refundCandidates(buy))
+        val full=linked.changeRefund(RefundShare("r2","b2",10L),false)
+        assertEquals(listOf(buy),full.refundCandidates(other))
+        assertTrue(full.refundCandidates(second).isEmpty())
+        assertEquals(70L,full.refundIndex.remainingRoom(buy))
+        assertEquals(10L,full.refundIndex.remainingRoom(other))
+        assertTrue(book.refundCandidates(credit.copy(date=buy.date.minusDays(1))).isEmpty())
+        assertTrue(book.refundCandidates(credit.copy(splits=buy.splits)).isEmpty())
+    }
+
+    @Test fun replacementReleasesOldAllocationWithoutPublishingAnIntermediateState(){
+        val revised=first.copy(amount=55L,splitCategory=null)
+        val changed=linked.replaceRefund(first,revised)
+        assertEquals(5L,changed.refundIndex.available(credit))
+        assertEquals(40L,changed.refundIndex.available(buy,"t"))
+        assertEquals(5L,changed.refundIndex.available(buy))
+        assertEquals(45L,changed.months[1].expense)
+        assertEquals(40L,changed.months[1].spending.toMap()[travel]!!)
+        assertTrue(runCatching { changed.replaceRefund(first,null) }.isFailure)
+        assertTrue(runCatching { changed.replaceRefund(revised,revised.copy(amount=61L)) }.isFailure)
+        assertTrue(runCatching { changed.replaceRefund(revised,revised.copy(refund="r2")) }.isFailure)
+        assertTrue(runCatching { changed.trash("r").replaceRefund(revised,first) }.isFailure)
+        assertEquals(linked,changed.replaceRefund(revised,first))
+    }
     private val today = LocalDate.of(2026, 12, 15)
     private val bank = Account("a", "Bank", "#000000", "B", 500L)
     private val food = Category("f", "Makan", "#000000", "food")

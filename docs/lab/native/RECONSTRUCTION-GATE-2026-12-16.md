@@ -207,7 +207,7 @@ empty-all. Pair halves are not separately actionable. Bulk restore publishes
 once; permanent delete only touches already-trashed fixture records and
 prunes group/tracker/record references without changing live entries or
 balances. No server retention countdown is fabricated in the disposable
-session. Refund restoration, expiry scheduling, backend batch/permissions
+session. Server refund restoration, expiry scheduling, backend batch/permissions
 and physical acceptance remain open.
 
 ### Optical material and motion refinement
@@ -830,3 +830,39 @@ remain unchanged until ordinary save. This lab uses future days only
 for planned rows, not the web's flexible historical/future-date behavior,
 and does not claim real live clocks, time zones, device keyboard or
 provider-specific planned account ownership.
+
+### IDR refunds in the disposable Android session (17 December)
+
+The transaction receipt links posted expenses with same-day or later
+unsplit credits, in either direction of navigation. An explicit positive
+share reserves one primary or split allocation per purchase/credit pair.
+Several purchases can share one credit. An expense can receive multiple
+credits. The picker excludes duplicate pairs and uses unreserved amounts.
+Change a share atomically, or confirm removal from either receipt. The
+journal offers a refund filter, gross amount, net label and one-step undo.
+Closing the receipt retains saved links for this ViewModel session only.
+
+Reference contracts checked in the web source and backend include
+derive-refund-role.ts, validate-refund-links.ts, refund-share.ts,
+category-allocation.ts, get-cash-flow.ts, get-plan-activity.ts,
+spending-stats.ts and partial-refund-netting.e2e.ts. For a 100 expense
+and a 120 credit with 30 assigned, the ledger retains -100 and +120.
+Reports count 70 expense and 90 income on each row's date. Tracker
+totals use only linked rows. Budget activity credits the original
+allocation on the credit date when the plan contains the purchase.
+Otherwise the credit remains in its own category. Account balances,
+balance history and original transaction rows stay unchanged.
+
+Trash suspends the pair until both records return. Reserved capacity
+remains locked to permit safe restoration. Purge removes affected links.
+Unlink before editing the underlying record, rolling back a linked CSV
+batch or converting a linked record to a loan payment or transfer.
+Category replacement follows the referenced split. Tests exercise
+monthly boundaries, split caps, tracker scope, budget scope, restoration,
+purge, invalid replacements, UI editing, undo and filtering.
+
+Limits: synthetic whole IDR, local session and single-period lab budget.
+No server persistence, cross-currency conversion, external purchases,
+split credits, reversed income refunds or editable dates on linked rows.
+Exports retain original entries and omit lab links. No production
+acceptance, physical motion measurement or installer is implied.

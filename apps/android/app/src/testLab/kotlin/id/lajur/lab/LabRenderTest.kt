@@ -20,6 +20,33 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun linkFromCreditAndIsolateBothOriginalRowsInJournal(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val credit=book.entries.filter{it.refundable()&&it.signed>0}.maxBy{it.date}
+        val purchase=book.refundCandidates(credit).first()
+        ui.runOnIdle { model.update{copy(english=false,tab=Tab.Journal,panel=Panel.Receipt,receipt=credit)} }
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
+        tap("refund-preview")
+        tap("refund-row-"+purchase.id)
+        tap("refund-save")
+        ui.waitUntil(15_000){model.state.value.ledger!!.refunds.size==1}
+        val current=model.state.value.ledger!!
+        assertEquals(purchase.id,current.refunds.single().original)
+        assertEquals(credit.id,current.refunds.single().refund)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithTag("journal-refunds").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithTag("journal-net-"+credit.id).assertExists()
+        ui.onNodeWithTag("journal-net-"+purchase.id).assertExists()
+        ui.onNodeWithTag("journal-refunds").assertIsSelected()
+        capture("refund-journal-id-390")
+        ui.onNodeWithTag("journal-refunds").performClick()
+        ui.onNodeWithTag("journal-refunds").assertIsNotSelected()
+        assertSame(current,model.state.value.ledger)
+    }
     @Test fun linkRefundReopenChangeFromCreditAndConfirmRemoval(){
         start()
         val model=ui.activity.model
