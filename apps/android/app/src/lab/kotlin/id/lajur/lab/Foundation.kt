@@ -3,6 +3,8 @@ package id.lajur.lab
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -134,6 +136,17 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
                 }
             }
         })
+}
+
+// The parent sheet supplies a finite safe-area height. Only the content is
+// scrollable; the action and error state occupy the bottom of the same material.
+@Composable
+internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).fillMaxWidth(),
+            verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
+        footer()
+    }
 }
 
 @Composable

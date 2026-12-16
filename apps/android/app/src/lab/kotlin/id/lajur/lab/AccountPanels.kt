@@ -5,8 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,15 +58,6 @@ private fun SignedAccountAmount(label:String, raw:String, negative:Boolean, tag:
 }
 
 @Composable
-private fun AccountForm(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).fillMaxWidth(),
-            verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
-        footer()
-    }
-}
-
-@Composable
 internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val s=style
     val editing=session.panel==Panel.AccountEdit
@@ -88,7 +77,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val openAmount=parseAccountAmount(opening)?.takeIf{it>=0}?.let{if(negative)-it else it}
     val credit=parseAccountAmount(limit)?.takeIf{it>=0}
     val enabled=!session.saving
-    AccountForm(body={
+    FormWithPinnedAction(body={
     RevealItem(0) { Card {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountMark(Account(id,name,color,initials.ifBlank{name.take(2).uppercase()}.ifBlank{"?"},0),52.dp)
@@ -227,7 +216,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     val delta=target?.let{runCatching{checkedSum(it,-current)}.getOrNull()}?.takeIf{it in -ACCOUNT_INPUT_LIMIT..ACCOUNT_INPUT_LIMIT}
     val time=runCatching { LocalTime.parse(clock) }.getOrNull()
     val valid=delta!=null&&delta!=0L&&time!=null&&(day!=ledger.asOf||time<=ledger.asOfTime)
-    AccountForm(body={
+    FormWithPinnedAction(body={
     RevealItem(0) { Card {
         Label(account.name,16,true)
         Label(s("Saldo saat ini","Current balance"),12,color=s.muted)

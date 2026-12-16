@@ -234,7 +234,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust) -> Modifier
+                        internalPicker || panel in setOf(Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd) -> Modifier
                         panel == Panel.Editor -> Modifier.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }

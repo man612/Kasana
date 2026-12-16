@@ -120,6 +120,7 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     listOf(row.note,row.account.name,row.category.name,s.day(row.date)).any{it.contains(query.trim(),true)}}
             }
             val members=(group?.transactionIds?.size ?: 0)+selected.size
+            FormWithPinnedAction(body={
             if(!adding) RevealItem(0){Card{
                 Label(s("Nama grup","Group name"),13,true,s.muted)
                 Field(name,s("Nama grup","Group name"),"group-name"){if(available)name=it.take(100)}
@@ -130,7 +131,6 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
             if(!editing) {
                 RevealItem(1){Card{
                     Label(s("Pilih transaksi","Select transactions"),15,true)
-                    Label("$members/50 "+s("anggota","members"),12,color=s.muted,modifier=Modifier.testTag("group-count"))
                     Field(query,s("Cari transaksi","Find transactions"),"group-member-search"){query=it.take(100)}
                     Label(s("Sisi transfer dipilih bersama.","Transfer legs are selected together."),12,color=s.muted)
                 }}
@@ -153,20 +153,26 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                 if(candidates.size>shown) Action(s("Tampilkan lainnya","Show more"),Modifier.fillMaxWidth().testTag("group-more")){shown+=12}
                 if(candidates.isEmpty()) Label(s("Tidak ada transaksi yang cocok","No matching transactions"),13,color=s.muted)
             }
+            },footer={
             session.groupIssue?.let{issue->Label(when(issue){
                 GroupIssue.Invalid->s("Periksa data yang diisi.","Check the entered data.")
                 GroupIssue.AlreadyGrouped->s("Transaksi sudah menjadi anggota grup lain.","A transaction already belongs to another group.")
                 GroupIssue.Size->s("Grup harus berisi 2–50 transaksi.","Groups require 2–50 transactions.")
                 GroupIssue.Dissolve->s("Grup harus dibubarkan dengan konfirmasi.","Dissolving requires confirmation.")
             },13,color=s.red)}
-            Action(s("Simpan","Save"),Modifier.fillMaxWidth().testTag("group-save"),true,
-                available&&(adding&&selected.isNotEmpty()||editing&&name.isNotBlank()||creating&&name.isNotBlank()&&selected.size>=2)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(!editing) Label("$members/50 "+s("anggota","members"),12,true,s.muted,
+                    modifier=Modifier.weight(1f).testTag("group-count"))
+                Action(s("Simpan","Save"),Modifier.weight(if(editing)1f else 1.5f).testTag("group-save"),true,
+                    available&&(adding&&selected.isNotEmpty()||editing&&name.isNotBlank()||creating&&name.isNotBlank()&&selected.size>=2)){
                 when {
                     creating->model.applyGroup(GroupChange.Create(id,name,note,color,selected))
                     adding->model.applyGroup(GroupChange.Add(id,selected))
                     else->model.applyGroup(GroupChange.Edit(id,name,note,color))
                 }
             }
+            }
+            })
         }
         else -> Unit
     }

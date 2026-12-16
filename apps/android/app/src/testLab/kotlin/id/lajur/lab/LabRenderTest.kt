@@ -109,14 +109,14 @@ class LabRenderTest {
         rows.forEach{ui.onNodeWithTag("group-pick-"+it.id).performScrollTo().performClick()}
         ui.onNodeWithTag("group-count").assertTextEquals("2/50 anggota")
         capture("group-create-id-390",dialog=true)
-        ui.onNodeWithTag("group-save").performScrollTo().performClick()
+        ui.onNodeWithTag("group-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.GroupDetail}
         val id=ui.activity.model.state.value.selectedGroupId!!
         assertEquals(rows.map{it.id}.toSet(),ui.activity.model.state.value.ledger!!.catalog.groups.single{it.id==id}.transactionIds)
         capture("group-detail-id-390",dialog=true)
         ui.onNodeWithTag("group-edit").performClick()
         ui.onNodeWithTag("group-name").performTextReplacement("Grup nama baru")
-        ui.onNodeWithTag("group-save").performScrollTo().performClick()
+        ui.onNodeWithTag("group-save").assertIsDisplayed().performClick()
         ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.GroupDetail}
         ui.onNodeWithText("Grup nama baru").assertIsDisplayed()
         ui.onNodeWithTag("group-remove-"+rows[0].id).performScrollTo().performClick()
