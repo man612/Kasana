@@ -178,13 +178,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     scaleX = 1f - .022f * remaining - .018f * compression
                     scaleY = 1f - .018f * remaining
                 }
-                .then(heightMotion)
+                // The optical surface, rim and semantics must use the *animated*
+                // outer bounds. Putting these after animateContentSize paints the
+                // target child height immediately while only its container moves.
+                .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
                 .clip(RoundedCornerShape(settings.radius.dp))
                 .lensedGlass(source, settings.radius.dp, settings.blur.dp)
                 .background(s.popup.copy(alpha = when { opaque -> 1f; source == null -> .96f; else -> (settings.opacity / 100f - .05f).coerceIn(.83f, .95f) }))
                 .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-                .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
+                .then(heightMotion)
                 .padding(horizontal = 16.dp).padding(bottom = 14.dp)
             ) {
                 if (!alert) {

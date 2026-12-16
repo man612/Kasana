@@ -94,14 +94,30 @@ class LabRenderTest {
             val before = bounds("sheet").height
             capture("sheet-editor-height-start")
             ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.Payment) } }
-            ui.mainClock.advanceTimeBy(80)
-            val middle = bounds("sheet").height
-            capture("sheet-height-travel-80ms")
+            val shrinking = mutableListOf<Float>()
+            repeat(5) {
+                ui.mainClock.advanceTimeBy(32)
+                shrinking += bounds("sheet").height
+                if (it == 2) capture("sheet-height-travel-96ms")
+            }
             ui.mainClock.advanceTimeBy(1000)
             val end = bounds("sheet").height
             capture("sheet-payment-height-end")
-            assertTrue("Different content must produce different measured heights", kotlin.math.abs(before - end) > 32f)
-            assertTrue("The height must be between the terminal sizes", middle > minOf(before, end) && middle < maxOf(before, end))
+            assertTrue("Different content must produce different measured heights: $before → $end",
+                kotlin.math.abs(before - end) > 32f)
+            assertTrue("Shrinking optical surface must occupy multiple intermediate heights: $before → $shrinking → $end",
+                shrinking.filter { it > minOf(before, end) + 1f && it < maxOf(before, end) - 1f }.distinct().size >= 2)
+            ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.Editor) } }
+            val growing = mutableListOf<Float>()
+            repeat(5) {
+                ui.mainClock.advanceTimeBy(32)
+                growing += bounds("sheet").height
+            }
+            ui.mainClock.advanceTimeBy(1000)
+            val restored = bounds("sheet").height
+            assertTrue("Growing optical surface must occupy multiple intermediate heights: $end → $growing → $restored",
+                growing.filter { it > minOf(end, restored) + 1f && it < maxOf(end, restored) - 1f }.distinct().size >= 2)
+            assertEquals("Returning to editor must restore its measured height", before, restored, 2f)
         } finally { ui.mainClock.autoAdvance = true }
     }
 
