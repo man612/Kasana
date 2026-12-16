@@ -4,51 +4,148 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.parseLabAmount
 import kotlin.math.abs
 
 @Composable
-internal fun RefundPreview(entry:Entry,ledger:Ledger){
-    val s=style
-    var open by remember(entry,ledger){mutableStateOf(false)}
-    var digits by remember(entry,ledger){mutableStateOf("")}
-    var selected by remember(entry,ledger){mutableStateOf<Entry?>(null)}
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Action(if(open)s("Tutup simulasi","Close preview")else s("Simulasi pengembalian","Refund preview"),
-            Modifier.fillMaxWidth().testTag("refund-preview")){
-            open=!open
-            selected=null
-            digits=""
-        }
-        if(open){
-            Label(s("Pilih dana masuk. Saldo dan laporan tetap sama.","Choose a credit. Balances and reports stay unchanged."),13,color=s.muted)
-            val candidates=remember(entry,ledger){ledger.entries.filter{it.refundable()&&it.signed>0&&it.date>=entry.date}
-                .sortedByDescending{it.date}}
-            val credit=selected
-            if(credit==null){
-                var page by remember{mutableStateOf(0)}
-                if(candidates.isEmpty())Label(s("Belum ada dana masuk sejak tanggal ini.","No credits since this date."),14)
-                candidates.drop(page*4).take(4).forEach{row->
-                    Action(s.day(row.date)+" · "+s.money(row.signed,true)+" · "+row.note.ifBlank{row.account.name},
-                        Modifier.fillMaxWidth().testTag("refund-row-"+row.id)){
-                        selected=row
-                        digits=minOf(abs(entry.signed),row.signed).toString()
+internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model: LabModel) {
+    val s = style
+    val index = ledger.refundIndex
+    val links = remember(ledger, entry) { ledger.refunds.filter { it.original == entry.id || it.refund == entry.id } }
+    var open by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<RefundShare?>(null) }
+    var removing by remember { mutableStateOf<RefundShare?>(null) }
+    val enabled = !session.saving
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (links.isNotEmpty()) {
+            Label(s("Pengembalian · sesi ini","Refunds · this session"), 15, true,
+                modifier = Modifier.testTag("refund-saved"))
+            Label(s("Nilai bersih","Net amount")+" · "+s.money(index.net(entry).signed, true), 16, true)
+            Label(s("Lepas semua tautan untuk mengubah transaksi. Saldo tetap sama.",
+                "Unlink all refunds to edit this transaction. Balances stay unchanged."), 13, color=s.muted)
+            for (link in links) {
+                val other = index.counterpart(link, entry.id)
+                val active = index.active(link)
+                val original = if (entry.signed < 0) entry else other
+                val category = original.splits.firstOrNull { it.category.id == link.splitCategory }?.category ?: original.category
+                Hairline()
+                Label(other.note.ifBlank { other.account.name }+" · "+s.money(requireNotNull(link.amount)), 14, true)
+                Label(s.day(other.date)+" · "+other.account.name+" · "+category.name, 13, color=s.muted)
+                if (!active) Label(s("Ditangguhkan selama transaksi pasangan di sampah.",
+                    "Paused while the other transaction is in trash."), 13, color=s.muted)
+                if (removing == link) {
+                    Label(s("Lepas tautan ini? Kedua transaksi tetap ada.",
+                        "Unlink this refund? Both records are retained."),14)
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Action(s("Batal","Cancel"),Modifier.weight(1f).testTag("refund-cancel"),enabled=enabled){ removing=null }
+                        IntentAction(s("Lepas tautan","Unlink"),Modifier.weight(1f).testTag("refund-confirm"),
+                            ActionIntent.Destructive,enabled){ model.saveRefund(ledger,entry.id,link,null) }
                     }
-                }
-                if(page>0)Action(s("Sebelumnya","Previous"),Modifier.fillMaxWidth()){page--}
-                if((page+1)*4<candidates.size)Action(s("Berikutnya","Next"),Modifier.fillMaxWidth()){page++}
-            }else{
-                Action(s("Ganti dana masuk","Change credit")+" · "+s.money(credit.signed,true),Modifier.fillMaxWidth()){selected=null}
-                Field(digits,s("Nominal pengembalian","Refund amount"),"refund-amount",numeric=true){digits=it}
-                val amount=parseLabAmount(digits)
-                val net=amount?.let{refundRemainders(listOf(entry,credit),listOf(RefundShare(credit.id,entry.id,it)))}
-                if(net==null)Label(s("Isi nominal positif hingga ","Enter a positive amount up to ")+s.money(minOf(abs(entry.signed),credit.signed),false),14)
-                else Column(Modifier.testTag("refund-result")){
-                    Label(s("Pengeluaran bersih","Net expense")+" · "+s.money(abs(net.getValue(entry.id)),false),15,true)
-                    Label(s("Sisa pemasukan","Remaining income")+" · "+s.money(net.getValue(credit.id),false),14)
+                } else if (!open && removing == null) {
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if (active) Action(s("Ubah bagian","Edit share"),Modifier.weight(1f).testTag("refund-edit-"+other.id),
+                            enabled=enabled){ editing=link; open=true }
+                        Action(s("Lepas","Unlink"),Modifier.weight(1f).testTag("refund-unlink-"+other.id),
+                            enabled=enabled){ removing=link }
+                    }
                 }
             }
         }
+        if (open) {
+            Action(s("Tutup simulasi","Close preview"),Modifier.fillMaxWidth().testTag("refund-close"),enabled=enabled){
+                open=false
+                editing=null
+            }
+            val old = editing
+            val purchase = if (entry.signed < 0) entry else index.counterpart(requireNotNull(old),entry.id)
+            val fixedCredit = old?.let { index.counterpart(it,purchase.id) }
+            var credit by remember { mutableStateOf(fixedCredit) }
+            val selected = credit
+            if (selected == null) {
+                RefundPicker(purchase,ledger) { credit=it }
+            } else {
+                RefundAmount(purchase,selected,ledger,old,enabled,
+                    changeCredit={credit=null},save={model.saveRefund(ledger,entry.id,old,it)})
+            }
+        } else if (entry.signed < 0 && removing == null &&
+            (listOf(null) + entry.splits.map { it.category.id }).any { index.available(entry,it)>0 }) {
+            Action(if (links.isEmpty()) s("Tautkan pengembalian","Link refund") else s("Tambah pengembalian","Add refund"),
+                Modifier.fillMaxWidth().testTag("refund-preview"),enabled=enabled){ open=true }
+        }
+        if (session.saveFailed) Label(s("Tautan gagal diperbarui. Periksa nominal dan coba lagi.",
+            "Could not update link. Check the amount and retry."),14,color=s.red)
     }
+}
+
+@Composable
+private fun RefundPicker(purchase: Entry, ledger: Ledger, select: (Entry)->Unit) {
+    val s=style
+    var query by remember { mutableStateOf("") }
+    var page by remember { mutableStateOf(0) }
+    val candidates=remember(ledger,purchase) {
+        val used=ledger.refunds.filter { it.original==purchase.id }.map { it.refund }.toSet()
+        ledger.entries.filter { it.refundable() && it.signed>0 && it.splits.isEmpty() && it.date>=purchase.date &&
+            it.id !in used && ledger.refundIndex.available(it)>0 }.sortedByDescending { it.date }
+    }
+    val rows=remember(candidates,query) {
+        val q=query.trim()
+        if (q.isEmpty()) candidates else candidates.filter {
+            it.note.contains(q,true) || it.account.name.contains(q,true) || it.signed.toString().contains(q)
+        }
+    }
+    Field(query,s("Cari catatan, rekening, nominal","Find note, account, amount"),"refund-search") {
+        query=it.take(100)
+        page=0
+    }
+    if (rows.isEmpty()) Label(s("Tidak ada dana masuk yang cocok sejak tanggal transaksi.",
+        "No matching credit since the transaction date."),14)
+    rows.drop(page*4).take(4).forEach { row ->
+        Action(s.day(row.date)+" · "+s.money(ledger.refundIndex.available(row),true)+" · "+
+            row.note.ifBlank { row.account.name },Modifier.fillMaxWidth().testTag("refund-row-"+row.id)){ select(row) }
+    }
+    if (page>0) Action(s("Sebelumnya","Previous"),Modifier.fillMaxWidth()){page--}
+    if ((page+1)*4<rows.size) Action(s("Berikutnya","Next"),Modifier.fillMaxWidth()){page++}
+}
+
+@Composable
+private fun RefundAmount(purchase: Entry, credit: Entry, ledger: Ledger, old: RefundShare?, enabled: Boolean,
+    changeCredit: ()->Unit, save: (RefundShare)->Unit) {
+    val s=style
+    val index=ledger.refundIndex
+    val oldAmount=old?.amount ?: 0L
+    fun room(split:String?) = index.available(purchase,split) + if (old?.splitCategory==split) oldAmount else 0L
+    val creditRoom=index.available(credit)+oldAmount
+    val options=(listOf(null)+purchase.splits.map { it.category.id }).filter { room(it)>0 }
+    var target by remember { mutableStateOf(if(old!=null) old.splitCategory else options.first()) }
+    val cap=minOf(room(target),creditRoom)
+    var digits by remember { mutableStateOf((old?.amount ?: cap).toString()) }
+    Label(credit.note.ifBlank { credit.account.name }+" · "+s.money(credit.signed,true),15,true)
+    Label(credit.account.name+" · "+s.day(credit.date),13,color=s.muted)
+    if (old==null) Action(s("Ganti dana masuk","Change credit"),Modifier.fillMaxWidth(),enabled=enabled,onClick=changeCredit)
+    if (purchase.splits.isNotEmpty()) {
+        Label(s("Bagian pembelian","Purchase allocation"),14,true)
+        for (id in options) {
+            val name=if(id==null) purchase.category.name+s(" (utama)"," (primary)")
+                else purchase.splits.single { it.category.id==id }.category.name
+            Action(name+" · "+s.money(room(id)),Modifier.fillMaxWidth().testTag("refund-part-"+id)
+                .semantics { selected = target==id },primary=target==id,enabled=enabled){ target=id }
+        }
+    }
+    Label(s("Maksimal ","Maximum ")+s.money(cap),13,color=s.muted)
+    Field(digits,s("Nominal pengembalian","Refund amount"),"refund-amount",numeric=true){ if(enabled) digits=it }
+    val amount=parseLabAmount(digits)
+    val valid=amount!=null && amount in 1L..cap
+    val proposal=RefundShare(credit.id,purchase.id,amount,target)
+    if (!valid) Label(s("Masukkan nilai positif hingga ","Enter a positive value up to ")+s.money(cap),14,color=s.red)
+    else Column(Modifier.testTag("refund-result").semantics { liveRegion=LiveRegionMode.Polite }) {
+        val value=requireNotNull(amount)
+        Label(s("Pengeluaran bersih","Net expense")+" · "+s.money(abs(index.net(purchase).signed)+oldAmount-value),15,true)
+        Label(s("Sisa pemasukan","Remaining income")+" · "+s.money(index.net(credit).signed+oldAmount-value),14)
+    }
+    Label(s("Hanya untuk sesi ini. Laporan berubah, saldo tetap.",
+        "This session only. Reports change, balances stay the same."),13,color=s.muted)
+    Action(if(enabled) s("Simpan tautan","Save link") else s("Menyimpan…","Saving…"),
+        Modifier.fillMaxWidth().testTag("refund-save"),primary=true,enabled=enabled && valid && proposal!=old){ save(proposal) }
 }

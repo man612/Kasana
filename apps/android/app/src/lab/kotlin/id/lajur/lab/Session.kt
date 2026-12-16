@@ -184,7 +184,7 @@ internal data class Session(
         panel == Panel.Editor -> cancelDraft()
         draft != null -> copy(panel = Panel.Editor)
         panel == Panel.Delete -> copy(panel = Panel.Receipt)
-        panel == Panel.Receipt -> copy(panel = receiptOrigin, receipt = null, receiptOrigin = null)
+        panel == Panel.Receipt -> copy(panel = receiptOrigin, receipt = null, receiptOrigin = null, saveFailed = false)
         panel == Panel.GoalDetail -> copy(panel = Panel.Goals, selectedEntityId = null)
         panel == Panel.TrackerDetail -> copy(panel = Panel.Trackers, selectedEntityId = null)
         panel == Panel.PayeeDetail -> copy(panel = Panel.PayeeDirectory, selectedEntityId = null)
@@ -969,8 +969,31 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         val new = general.draft(ledger)
         copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false, appliedTemplateId=null)
     }
+    fun saveRefund(expected: Ledger, receiptId: String, previous: RefundShare?, next: RefundShare?) {
+        val current = mutable.value
+        if (current.saving || current.panel != Panel.Receipt || current.ledger !== expected ||
+            current.receipt?.id != receiptId) return
+        val link = previous ?: next ?: return
+        if (receiptId != link.original && receiptId != link.refund) return
+        val ticket = generation
+        mutable.value = current.copy(saving = true, saveFailed = false)
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                runCatching { expected.replaceRefund(previous, next) }
+            }
+            val live = mutable.value
+            if (ticket != generation || live.panel != Panel.Receipt || live.receipt?.id != receiptId ||
+                live.ledger !== expected) return@launch
+            mutable.value = result.fold(
+                onSuccess = { current.copy(ledger = it, undoLedger = expected, correctionUndoAccountId = null,
+                    saving = false, saved = true, saveFailed = false) },
+                onFailure = { current.copy(saving = false, saveFailed = true) }
+            )
+        }
+    }
+
     fun editReceipt() = update {
-        if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
+        if (panel != Panel.Receipt || ledger == null || receipt == null || ledger.refundIndex.linked(receipt.id) || receipt.balanceAdjustment || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
         val new = ledger.edit(receipt)
         copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false, appliedTemplateId=null)
     }

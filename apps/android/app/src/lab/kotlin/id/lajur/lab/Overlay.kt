@@ -423,7 +423,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             }
                             Panel.Trend -> Explorer(ledger, session.offset)
                             Panel.Bills,Panel.BillDetail,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BillSkip,Panel.BillDelete -> BillPanel(session,ledger,model)
-                            Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model)
+                            Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model, session)
                             Panel.Lab -> Lab(settings, model)
                             Panel.DatePicker -> CalendarPanel(requireNotNull(session.draft), ledger, model)
                             Panel.Payee -> PayeePicker(requireNotNull(session.draft), ledger, model)
@@ -557,7 +557,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
 }
 
 @Composable
-private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
+private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Session) {
     val s = style
     RevealItem(0) { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -597,7 +597,9 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
         }
     } }
-    if(entry.refundable() && entry.signed<0) RefundPreview(entry,ledger)
+    if (entry.refundable() && (entry.signed < 0 || ledger.refundIndex.linked(entry.id))) {
+        key(entry.id, ledger.refunds) { RefundPreview(entry, ledger, session, model) }
+    }
     if(ledger.canDuplicateReceipt(entry)) RevealItem(3) {
         Action(s("Duplikat transaksi", "Duplicate transaction"), Modifier.fillMaxWidth().testTag("receipt-duplicate"), onClick = model::duplicateReceipt)
     }
@@ -613,7 +615,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             Action(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete")) {
                 model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }
             }
-            if(!entry.balanceAdjustment) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
+            if(!entry.balanceAdjustment && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
         }
     }
 }

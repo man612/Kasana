@@ -20,6 +20,89 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun linkRefundReopenChangeFromCreditAndConfirmRemoval(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value.ledger!!
+        val credit=before.entries.filter{it.refundable()&&it.signed>0}.maxBy{it.date}
+        val purchase=before.entries.first{it.refundable()&&it.signed<0&&it.date<=credit.date}
+        fun show(row:Entry) {
+            ui.runOnIdle { model.update { copy(english=false,panel=Panel.Receipt,receipt=row) } }
+            ui.waitForIdle()
+        }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().performClick() }
+        fun awaitAmount(value:Long?) {
+            ui.waitUntil(15_000) {
+                val state=model.state.value
+                !state.saving && state.ledger!!.refunds.singleOrNull()?.amount==value
+            }
+            ui.waitForIdle()
+        }
+        show(purchase)
+        tap("refund-preview")
+        ui.onNodeWithTag("refund-search").performScrollTo().performTextReplacement("no_match_123456")
+        ui.onNodeWithTag("refund-row-"+credit.id).assertDoesNotExist()
+        ui.onNodeWithTag("refund-search").performTextReplacement(credit.signed.toString())
+        tap("refund-row-"+credit.id)
+        ui.onNodeWithTag("refund-amount").performScrollTo().performTextReplacement("12000")
+        tap("refund-save")
+        awaitAmount(12000L)
+        ui.onNodeWithTag("refund-saved").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("receipt-edit").assertDoesNotExist()
+        capture("refund-saved-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        show(credit)
+        tap("refund-edit-"+purchase.id)
+        ui.onNodeWithTag("refund-amount").performScrollTo().performTextReplacement("7000")
+        tap("refund-save")
+        awaitAmount(7000L)
+        val changed=model.state.value.ledger!!
+        assertEquals(before.balances,changed.balances)
+        assertEquals(before.entries,changed.entries)
+        assertEquals(credit.signed-7000L,changed.refundIndex.net(credit).signed)
+        tap("refund-unlink-"+purchase.id)
+        tap("refund-cancel")
+        assertSame(changed,model.state.value.ledger)
+        tap("refund-unlink-"+purchase.id)
+        ui.onNodeWithTag("refund-confirm").performScrollTo().assertIsDisplayed()
+        capture("refund-unlink-id-390")
+        tap("refund-confirm")
+        awaitAmount(null)
+        assertEquals(before,model.state.value.ledger)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        ui.runOnIdle { model.undo() }
+        assertEquals(changed,model.state.value.ledger)
+    }
+
+    @Test fun splitPickerGivesOnlySelectedCategoryRefundCredit(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value.ledger!!
+        val credit=before.entries.filter{it.refundable()&&it.signed>0}.maxBy{it.date}
+        val source=before.entries.first{it.refundable()&&it.signed < -50000L&&it.date<=credit.date}
+        val target=before.categories.first{it.id!=source.category.id && !it.protected}
+        val row=source.copy(splits=listOf(SplitAllocation(target,25000L)))
+        val book=before.copy(entries=before.entries.map{if(it.id==row.id)row else it})
+        ui.runOnIdle { model.update { copy(english=false,ledger=book,panel=Panel.Receipt,receipt=row) } }
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
+        tap("refund-preview")
+        tap("refund-row-"+credit.id)
+        tap("refund-part-"+target.id)
+        ui.onNodeWithTag("refund-amount").performScrollTo().performTextReplacement("25001")
+        ui.onNodeWithTag("refund-result").assertDoesNotExist()
+        ui.onNodeWithTag("refund-amount").performTextReplacement("25000")
+        ui.onNodeWithTag("refund-save").performScrollTo().assertIsDisplayed()
+        capture("refund-split-id-390")
+        tap("refund-save")
+        ui.waitUntil(15_000){model.state.value.ledger!!.refunds.isNotEmpty()}
+        val after=model.state.value.ledger!!
+        assertEquals(target.id,after.refunds.single().splitCategory)
+        assertTrue(after.refundIndex.net(row).splits.isEmpty())
+        assertEquals(row.signed+25000L,after.refundIndex.net(row).signed)
+        assertEquals(before.balances,after.balances)
+    }
     @Test fun refundGraphRejectsOverAllocationAndMixedRoles(){
         val cat=Category("c","C","#ffffff","food")
         val account=Account("a","A","#ffffff","A",0L)

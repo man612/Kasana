@@ -129,3 +129,14 @@ internal fun Ledger.changeRefund(link: RefundShare, remove: Boolean): Ledger {
     }
     return copy(refunds = next).also { check(it.balances == balances) }
 }
+
+// A replacement is validated as a single ledger change. The previous share
+// must still match exactly, including the split and amount.
+internal fun Ledger.replaceRefund(previous: RefundShare?, next: RefundShare?): Ledger {
+    if (previous == null) return changeRefund(requireNotNull(next), false)
+    if (next == null) return changeRefund(previous, true)
+    require(previous in refunds && refundIndex.active(previous))
+    require(previous.original == next.original && previous.refund == next.refund)
+    return copy(refunds = refunds.map { if (it == previous) next else it })
+        .also { check(it.balances == balances) }
+}
