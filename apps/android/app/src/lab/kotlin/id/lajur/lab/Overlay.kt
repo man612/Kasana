@@ -597,6 +597,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
         }
     } }
+    if(entry.refundable() && entry.signed<0) RefundPreview(entry,ledger)
     if(ledger.canDuplicateReceipt(entry)) RevealItem(3) {
         Action(s("Duplikat transaksi", "Duplicate transaction"), Modifier.fillMaxWidth().testTag("receipt-duplicate"), onClick = model::duplicateReceipt)
     }

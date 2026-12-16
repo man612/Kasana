@@ -20,6 +20,48 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun refundGraphRejectsOverAllocationAndMixedRoles(){
+        val cat=Category("c","C","#ffffff","food")
+        val account=Account("a","A","#ffffff","A",0L)
+        val buy=Entry("b",java.time.LocalDate.of(2026,1,1),account,cat,"",-100L,"cash",null,
+            splits=listOf(SplitAllocation(cat.copy(id="x"),40L)))
+        val credit=buy.copy(id="r",signed=120L,splits=emptyList())
+        val other=credit.copy(id="s",signed=20L)
+        val rows=listOf(buy,credit,other,buy.copy(id="d"))
+        fun checkLinks(vararg links:RefundShare)=refundRemainders(rows,links.toList())
+        val part=RefundShare("r","b",30L,"x")
+        assertEquals(mapOf("b" to -70L,"r" to 90L),checkLinks(part))
+        assertEquals(0L,checkLinks(RefundShare("r",null))!!["r"]!!)
+        assertNull(checkLinks(part,RefundShare("s","b",11L,"x")))
+        assertNull(checkLinks(part,part.copy(splitCategory=null)))
+        assertNull(checkLinks(part,RefundShare("r","d",91L)))
+        assertNull(checkLinks(part,RefundShare("b","s",5L)))
+        assertNull(checkLinks(part,RefundShare("r",null)))
+        assertNull(checkLinks(RefundShare("r","b")))
+        assertNull(checkLinks(RefundShare("r","b",90L),RefundShare("s","b")))
+        assertNull(checkLinks(part.copy(amount=0L)))
+        assertNull(checkLinks(part.copy(splitCategory="gone")))
+        assertNull(checkLinks(part.copy(original="gone")))
+        assertNull(checkLinks(RefundShare("r","s",1L)))
+        assertNull(refundRemainders(listOf(buy,credit.copy(isPlanned=true)),listOf(part)))
+        assertNull(refundRemainders(listOf(buy,credit.copy(transfer="pair")),listOf(part)))
+        assertEquals(-60L,checkLinks(part,RefundShare("s","b",10L,"x"))!!["b"]!!)
+    }
+
+    @Test fun previewRefundWithoutPosting(){
+        start()
+        val ledger=ui.activity.model.state.value.ledger!!
+        val credit=ledger.entries.filter{it.refundable()&&it.signed>0}.maxBy{it.date}
+        val row=ledger.entries.first{it.refundable()&&it.signed<0&&it.date<=credit.date}
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Receipt,receipt=row)}}
+        ui.onNodeWithTag("refund-preview").performScrollTo().performClick()
+        ui.onNodeWithTag("refund-row-"+credit.id).performScrollTo().performClick()
+        ui.onNodeWithTag("refund-result").performScrollTo().assertIsDisplayed()
+        capture("refund-preview-id-390")
+        ui.onNodeWithTag("refund-amount").performScrollTo().performTextReplacement("0")
+        ui.onNodeWithTag("refund-result").assertDoesNotExist()
+        assertSame(ledger,ui.activity.model.state.value.ledger)
+    }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     private fun start() {
