@@ -489,3 +489,34 @@ negative cash or units; no auto-deposit, quote lookup, AI or real trades. Local 
 reports before/after cash. No provider security resolution, support for all side
 mapping values, fractional assets, FX, linked journal funding, API or physical evidence.
 58 partial, 29 missing, 9 structural-open.
+
+### Fresh-account register migration (YNAB / Wallet)
+
+Oracle shared import-export/{ynab-import,budget-bakers-wallet-import}.ts,
+wizard file-upload and store sources. Bounded UTF-8 fixed-header parser
+and file/paste preview. YNAB uses separate outflow/inflow and synthetic
+Starting Balance opening; reciprocal named transfers must match uniquely.
+Wallet uses semicolon, positive amount with Income/Expense direction,
+source currency and transfer marker. Pair only exact equal/opposite IDR
+and unique shared timestamp; ambiguity or unsupported rows blocks whole batch.
+Explicit user confirmation for IDR and fresh accounts, deterministic names,
+duplicate batch/name protection, balances of original accounts unchanged.
+Category/payee exact matches only, otherwise default category; source note,
+category, payee, label and payment text retained in notes. No provider,
+remote workers, existing-account linking, multi-file, automatic category/tag
+hierarchy, non-IDR/fractional values or handset evidence. Microsoft Money binary
+and statement AI extraction require actual backend/secure provider connection
+and remain missing. 60 partial, 27 missing, 9 structural-open.
+
+### Local payee detection settings
+
+Oracle settings/payees/components/{settings-tab,ignored-names-section}.vue and
+categorization-mode-options.ts. Actual local description detection setting
+controls exact normalized full-description existing payee/alias match in CSV/OFX.
+Bulk enforce/hint/off mode is explicitly confirmed. Enforce changes category
+only with user's import category replacement opt-in; hint is visible in review
+without rewriting mapping. Ignored name list prevents future matching and
+retains existing payee records rather than server force-deletion. Explicit source
+payee from register also respects ignored list. No new-payee threshold/promotion,
+AI extraction, backend settings or historical mutation. 61 partial, 26 missing,
+9 structural-open.

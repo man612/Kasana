@@ -28,7 +28,7 @@ internal data class CsvMap(val date:String,val amount:String,val note:String?,va
     }
 }
 internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening,DuplicateRef}
-internal data class CsvRow(val index:Int,val date:LocalDate?,val amount:Long?,val note:String,val issue:CsvRowIssue?,val duplicate:Boolean=false)
+internal data class CsvRow(val index:Int,val date:LocalDate?,val amount:Long?,val note:String,val issue:CsvRowIssue?,val duplicate:Boolean=false,val payeeId:String?=null,val categorySuggestion:String?=null,val enforceCategoryId:String?=null)
 internal data class CsvPreview(val rows:List<CsvRow>){
     val valid get()=rows.filter{it.issue==null}
     val recommended get()=valid.filterNot{it.duplicate}.map{it.index}.toSet()
@@ -142,7 +142,10 @@ internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
             else->null
         }
         val duplicate=if(issue==null)!existing.add(CsvKey(requireNotNull(day),requireNotNull(amount),note.lowercase()))else false
-        CsvRow(i+1,day,amount,note,issue,duplicate)
+        val detected=if(issue==null&&catalog.payeeDetection.description)detectExistingPayee(note)else null
+        val suggestion=detected?.let{p->p.categoryId?.takeIf{p.categoryMode!=PayeeCategoryMode.Off&&categories.any{c->c.id==it&&!c.protected}}}
+        val enforced=suggestion?.takeIf{map.allowAutoCategory&&detected?.categoryMode==PayeeCategoryMode.Enforce}
+        CsvRow(i+1,day,amount,note,issue,duplicate,detected?.id,suggestion,enforced)
     }
     return CsvPreview(rows)
 }
@@ -167,7 +170,8 @@ internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchI
         val day=requireNotNull(r.date)
         val id="csv-"+batchId+"-"+r.index
         require(id !in existingIds)
-        Entry(id,day,revised,category,r.note,requireNotNull(r.amount),payment,null,time=if(day==asOf)minOf(LocalTime.NOON,asOfTime)else LocalTime.NOON,importedForAutomation=true,automationCategoryProtected=!map.allowAutoCategory,csvOrigin=CsvOrigin(a.id,day,requireNotNull(r.amount),r.note,table.sourceRefs.getOrNull(r.index-1)))
+        val selectedCategory=r.enforceCategoryId?.let{cid->categories.single{it.id==cid}}?:category
+        Entry(id,day,revised,selectedCategory,r.note,requireNotNull(r.amount),payment,null,payeeId=r.payeeId,time=if(day==asOf)minOf(LocalTime.NOON,asOfTime)else LocalTime.NOON,importedForAutomation=true,automationCategoryProtected=!map.allowAutoCategory||r.enforceCategoryId!=null,csvOrigin=CsvOrigin(a.id,day,requireNotNull(r.amount),r.note,table.sourceRefs.getOrNull(r.index-1)))
     }
     val next=copy(accounts=accounts.map{if(it.id==a.id)revised else it},
         entries=(entries.map(::remap)+added).sortedByDescending{it.date},planned=planned.map(::remap),

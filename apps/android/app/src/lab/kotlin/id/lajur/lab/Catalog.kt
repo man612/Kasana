@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class Payee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?,
-    val aliases: Set<String> = emptySet(), val defaultTags: Set<String> = emptySet())
+    val aliases: Set<String> = emptySet(), val defaultTags: Set<String> = emptySet(),val categoryMode:PayeeCategoryMode=PayeeCategoryMode.Hint)
 internal data class TxTag(val id: String, val name: String, val color: String,
     val description: String = "", val icon: String? = null)
 internal data class RecordDetails(val payeeId: String?, val tagIds: Set<String>, val reference: String?, val url: String?)
@@ -46,7 +46,8 @@ internal data class Catalog(
     val vehicles:List<VehicleProfile> = emptyList(),
     val csvBatches:List<CsvBatch> = emptyList(),
     val automations:List<AutoRule> = emptyList(),val reconciliation:List<ReconcileEvent> = emptyList(),val portfolios:List<Portfolio> = emptyList(),
-    val venturePlatforms:List<VenturePlatform> = emptyList(),val ventureDeals:List<VentureDeal> = emptyList()
+    val venturePlatforms:List<VenturePlatform> = emptyList(),val ventureDeals:List<VentureDeal> = emptyList(),
+    val registerFingerprints:Set<String> = emptySet(),val payeeDetection:PayeeDetectionPrefs=PayeeDetectionPrefs()
 ) {
     fun payee(id: String?) = payees.firstOrNull { it.id == id }
     fun tags(ids: Set<String>) = tags.filter { it.id in ids }

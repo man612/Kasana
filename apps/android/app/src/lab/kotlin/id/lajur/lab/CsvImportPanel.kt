@@ -162,7 +162,8 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                                     val subtitle=when{
                                         row.issue!=null->s.csvProblem(row.issue)
                                         row.duplicate->s("Kemungkinan duplikat","Potential duplicate")
-                                        else->row.date.toString()
+                                        else->listOfNotNull(row.date.toString(),ledger.catalog.payee(row.payeeId)?.name,
+                                            row.categorySuggestion?.let{(if(row.enforceCategoryId!=null)s("Kategori: ","Category: ")else s("Saran: ","Hint: "))+ledger.categoryPath(it)}).joinToString(" · ")
                                     }
                                     CatalogRow(label,subtitle,row.amount,selected=checked,multiple=true,modifier=Modifier.testTag("csv-row-"+row.index),
                                         open=if(row.issue==null&&!session.saving)({model.update{copy(csv=csv.copy(selected=if(checked)csv.selected-row.index else csv.selected+row.index))}})else null)

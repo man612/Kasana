@@ -60,7 +60,7 @@ internal fun Ledger.changeMetadata(change: MetadataChange): Ledger {
             if (previous != null && normalizePayeeName(previous.name) != normalizePayeeName(name)) aliases += previous.name
             val current = Payee(change.id, name, change.color.lowercase(), change.initials.ifBlank { name.take(2).uppercase() },
                 change.categoryId, aliases.filter { normalizePayeeName(it) != normalizePayeeName(name) }.toSet(),
-                change.defaultTags ?: previous?.defaultTags.orEmpty())
+                change.defaultTags ?: previous?.defaultTags.orEmpty(),previous?.categoryMode?:PayeeCategoryMode.Hint)
             next = old.copy(payees = if (previous == null) old.payees + current else old.payees.map { if (it.id == current.id) current else it })
         }
         is MetadataChange.SaveTag -> {

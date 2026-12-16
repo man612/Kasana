@@ -531,8 +531,8 @@
       "name": "settingsPayeesSettings",
       "component": "@/pages/settings/subpages/payees/pages/settings.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local description opt-in, exact whole-string existing payee/alias matching during CSV/OFX import, ignored names, bulk enforce/hint/off with explicit category replacement opt-in and review annotation; retains manual payee history instead of force delete. No promotion threshold/new-payee promotion, AI extraction or remote settings."
     },
     {
       "line": 382,
@@ -631,8 +631,8 @@
       "name": "importYnab",
       "component": "@/pages/import-export/ynab-import/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local bounded UTF-8 register CSV with fresh IDR accounts, source-specific header/sign/date rules, exact unique paired transfers, explicit IDR confirmation and atomic all-or-nothing result. YNAB opening balance separated; Wallet semicolon and income/expense types. Existing category/payee exact matches, remaining metadata retained in notes. No multi-file/link-existing, full category/tag resolution, fractional/FX, server jobs or device."
     },
     {
       "line": 447,
@@ -641,8 +641,8 @@
       "name": "importBudgetBakersWallet",
       "component": "@/pages/import-export/budget-bakers-wallet-import/index.vue",
       "redirect": false,
-      "status": "missing",
-      "implementation": "No route-complete native implementation. A generic feature menu is not parity."
+      "status": "partial",
+      "implementation": "Local bounded UTF-8 register CSV with fresh IDR accounts, source-specific header/sign/date rules, exact unique paired transfers, explicit IDR confirmation and atomic all-or-nothing result. YNAB opening balance separated; Wallet semicolon and income/expense types. Existing category/payee exact matches, remaining metadata retained in notes. No multi-file/link-existing, full category/tag resolution, fractional/FX, server jobs or device."
     },
     {
       "line": 455,

@@ -36,10 +36,14 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 CatalogRow("OFX",s("Mutasi bank / kartu kredit (IDR)","Bank / credit card statement (IDR)"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("import-ofx"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(format=ImportFormat.Ofx))}})
                 SheetRule()
+                CatalogRow("YNAB",s("Register.csv, rekening baru","Register.csv, new accounts"),glyph=LajurGlyph.List,modifier=Modifier.testTag("import-ynab"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Ynab),registerConfirm=false)}})
+                SheetRule()
+                CatalogRow("Wallet",s("BudgetBakers CSV, rekening baru","BudgetBakers CSV, new accounts"),glyph=LajurGlyph.List,modifier=Modifier.testTag("import-wallet"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Wallet),registerConfirm=false)}})
+                SheetRule()
                 CatalogRow(s("Riwayat impor","Import history"),ledger.catalog.csvBatches.size.toString()+s(" batch"," batches"),glyph=LajurGlyph.Calendar,
                     modifier=Modifier.testTag("import-history"),open={model.update{copy(panel=Panel.CsvHistory,selectedCsvBatchId=null,csvHistoryError=false)}})
             }}
-            RevealItem(1){Label(s("Pengimpor YNAB, Wallet, MS Money dan pembaca mutasi belum terhubung.","YNAB, Wallet, MS Money and statement import are not connected."),12,color=s.muted)}
+            RevealItem(1){Label(s("MS Money dan ekstraksi mutasi PDF/gambar belum terhubung.","MS Money and PDF/image statement extraction are not connected."),12,color=s.muted)}
         }
         Panel.DataExport->{
             RevealItem(0){Card{

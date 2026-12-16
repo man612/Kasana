@@ -45,6 +45,39 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun payeeSettingsChangesFutureImportOnlyAndManagesIgnoredNames(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.PayeeDirectory)}}
+        ui.onNodeWithTag("payee-settings").performClick()
+        capture("payee-settings-id-390",dialog=true)
+        ui.onNodeWithTag("payee-description-toggle").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.ledger!!.catalog.payeeDetection.description}
+        ui.onNodeWithTag("payee-ignore-name").performScrollTo().performTextInput("Warung Uji")
+        ui.onNodeWithTag("payee-ignore-add").performScrollTo().performClick()
+        ui.waitUntil(20000){"warung uji" in ui.activity.model.state.value.ledger!!.catalog.payeeDetection.ignored}
+        assertEquals(original.entries,ui.activity.model.state.value.ledger!!.entries)
+        capture("payee-settings-ignored-id-390",dialog=true)
+    }
+
+    @Test fun ynabRegisterCreatesNewAccountAndKeepsExistingBalances(){
+        start()
+        val original=ui.activity.model.state.value.ledger!!
+        ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.DataImport)}}
+        ui.onNodeWithTag("import-ynab").performClick()
+        capture("ynab-register-upload-id-390",dialog=true)
+        ui.runOnIdle{ui.activity.model.pasteRegister("Account,Date,Payee,Outflow,Inflow\nUji (IDR),"+original.asOf.minusDays(1)+",Starting Balance,0,100000\nUji (IDR),"+original.asOf+",Warung,5000,0")}
+        ui.waitUntil(20000){ui.activity.model.state.value.register.preview!=null}
+        ui.onNodeWithTag("register-confirm").performScrollTo().performClick()
+        capture("ynab-register-review-id-390",dialog=true)
+        ui.onNodeWithTag("register-commit").assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.register.result!=null}
+        val l=ui.activity.model.state.value.ledger!!
+        val a=l.accounts.single{it.name=="YNAB · Uji (IDR)"}
+        assertEquals(95000L,l.balances.getValue(a));assertTrue(original.accounts.all{l.balances[it]==original.balances[it]})
+        capture("ynab-register-done-id-390",dialog=true)
+    }
+
     @Test fun portfolioImportMapsAndCommitsRealTrades(){
         start()
         val original=ui.activity.model.state.value.ledger!!

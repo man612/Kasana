@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, PortfolioImport, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, PortfolioImport, RegisterImport, PayeeSettings, PayeeBulkConfirm, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -68,6 +68,8 @@ internal data class Session(
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
     val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null,
     val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
+    val payeeModeDraft:PayeeCategoryMode=PayeeCategoryMode.Enforce,val payeeSettingsError:Boolean=false,
+    val register:RegisterWizard=RegisterWizard(),val registerPickPending:Boolean=false,val registerDateOrder:CsvDateOrder=CsvDateOrder.DayFirst,val registerConfirm:Boolean=false,
     val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
@@ -83,6 +85,9 @@ internal data class Session(
         panel==Panel.VentureDealDetail -> copy(panel=Panel.Venture,ventureDealId=null,ventureEventId=null,ventureError=false)
         panel==Panel.VentureDealEditor -> copy(panel=if(ventureDealId==null)Panel.Venture else Panel.VentureDealDetail,ventureError=false)
         panel in setOf(Panel.VentureDealDelete,Panel.VentureEventEditor,Panel.VentureEventDelete) -> copy(panel=Panel.VentureDealDetail,ventureEventId=null,ventureError=false)
+        panel==Panel.PayeeSettings -> copy(panel=Panel.PayeeDirectory,payeeSettingsError=false)
+        panel==Panel.PayeeBulkConfirm -> copy(panel=Panel.PayeeSettings,payeeSettingsError=false)
+        panel==Panel.RegisterImport -> if(register.preview!=null&&register.result==null)copy(register=RegisterWizard(register.format),registerConfirm=false)else copy(panel=Panel.DataImport,register=RegisterWizard(),registerPickPending=false,registerConfirm=false)
         panel==Panel.PortfolioImport -> when(portfolioImport.stage){
             CsvStage.Upload,CsvStage.Done->copy(panel=Panel.PortfolioDetail,portfolioImport=PortfolioImportWizard(),portfolioPickPending=false)
             CsvStage.Map->copy(portfolioImport=PortfolioImportWizard(),portfolioPickPending=false)
@@ -201,6 +206,63 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             if(ticket!=generation||mutable.value.panel!=current.panel)return@launch
             mutable.value=result.fold(onSuccess={current.copy(ledger=it,panel=target,ventureDealId=dealId,venturePlatformId=platformId,ventureEventId=null,
                 ventureError=false,saving=false,undoLedger=null,saved=false)},onFailure={current.copy(saving=false,ventureError=true)})
+        }
+    }
+    fun changePayeeSettings(change:Ledger.()->Ledger,target:Panel=Panel.PayeeSettings){
+        val c=mutable.value;val ledger=c.ledger?:return
+        if(c.panel !in setOf(Panel.PayeeSettings,Panel.PayeeBulkConfirm)||c.saving)return
+        val ticket=generation;mutable.value=c.copy(saving=true,payeeSettingsError=false)
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.change() to c.undoLedger?.change()}}
+            if(ticket!=generation||mutable.value.panel!=c.panel)return@launch
+            mutable.value=result.fold(onSuccess={(next,undo)->c.copy(ledger=next,undoLedger=undo,saving=false,panel=target,payeeSettingsError=false)},
+                onFailure={c.copy(saving=false,payeeSettingsError=true)})
+        }
+    }
+    fun prepareRegisterSelection():Boolean{
+        val c=mutable.value
+        if(c.panel!=Panel.RegisterImport||c.saving||c.register.preview!=null||c.register.result!=null)return false
+        mutable.value=c.copy(saving=true,registerPickPending=true,register=c.register.copy(issue=null));return true
+    }
+    fun failRegisterSelection(){
+        val c=mutable.value
+        if(c.panel==Panel.RegisterImport&&c.registerPickPending)mutable.value=c.copy(saving=false,registerPickPending=false,register=c.register.copy(issue=CsvIssue.File))
+    }
+    fun completeRegisterSelection(uri:android.net.Uri?){
+        val c=mutable.value;val ledger=c.ledger?:return
+        if(c.panel!=Panel.RegisterImport||!c.saving||!c.registerPickPending)return
+        mutable.value=c.copy(registerPickPending=false)
+        if(uri==null){mutable.value=c.copy(saving=false,registerPickPending=false);return}
+        val ticket=generation
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.IO){runCatching{
+                val input=getApplication<Application>().contentResolver.openInputStream(uri)?:error("Missing input")
+                input.use{ledger.previewRegister(readCsv(it),c.register.format,c.registerDateOrder)}
+            }}
+            if(ticket!=generation||mutable.value.panel!=Panel.RegisterImport)return@launch
+            mutable.value=result.fold(onSuccess={p->c.copy(saving=false,registerPickPending=false,register=c.register.copy(preview=p,issue=null))},
+                onFailure={c.copy(saving=false,registerPickPending=false,register=c.register.copy(issue=CsvIssue.Format))})
+        }
+    }
+    fun pasteRegister(text:String){
+        val c=mutable.value;val ledger=c.ledger?:return
+        if(c.panel!=Panel.RegisterImport||c.saving||c.register.preview!=null||c.register.result!=null)return
+        val ticket=generation;mutable.value=c.copy(saving=true,register=c.register.copy(issue=null))
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.previewRegister(text,c.register.format,c.registerDateOrder)}}
+            if(ticket!=generation||mutable.value.panel!=Panel.RegisterImport)return@launch
+            mutable.value=result.fold(onSuccess={p->c.copy(saving=false,register=c.register.copy(preview=p))},onFailure={c.copy(saving=false,register=c.register.copy(issue=CsvIssue.Format))})
+        }
+    }
+    fun commitRegister(){
+        val c=mutable.value;val ledger=c.ledger?:return;val p=c.register.preview?:return
+        if(c.panel!=Panel.RegisterImport||c.saving||c.register.result!=null||!c.registerConfirm||p.problems.isNotEmpty())return
+        val ticket=generation;mutable.value=c.copy(saving=true,register=c.register.copy(issue=null))
+        viewModelScope.launch{
+            val result=withContext(Dispatchers.Default){runCatching{ledger.importRegister(p,c.registerConfirm,java.util.UUID.randomUUID().toString())}}
+            if(ticket!=generation||mutable.value.panel!=Panel.RegisterImport)return@launch
+            mutable.value=result.fold(onSuccess={(next,r)->c.copy(ledger=next,saving=false,undoLedger=ledger,saved=true,correctionUndoAccountId=null,
+                register=RegisterWizard(format=c.register.format,result=r))},onFailure={c.copy(saving=false,register=c.register.copy(issue=CsvIssue.Commit))})
         }
     }
     fun preparePortfolioFile():Boolean{
