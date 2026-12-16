@@ -20,6 +20,22 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    // Synchronize with Robolectric's main looper as well as the worker dispatcher.
+    // A direct StateFlow read alone can leave a posted continuation queued.
+    private fun awaitRefundWrite(expected: Long? = null, removed: Boolean = false) {
+        ui.waitUntil(15_000) { !ui.activity.model.state.value.saving }
+        ui.runOnIdle {
+            val state = ui.activity.model.state.value
+            assertFalse("Refund mutation rejected", state.saveFailed)
+            val links = state.ledger!!.refunds
+            if (removed) assertTrue("Removal did not commit", links.isEmpty())
+            else {
+                assertEquals("Expected exactly one committed link", 1, links.size)
+                if (expected != null) assertEquals(expected, links.single().amount)
+            }
+        }
+    }
+
     @Test fun linkFromCreditAndIsolateBothOriginalRowsInJournal(){
         start()
         val model=ui.activity.model
@@ -30,8 +46,9 @@ class LabRenderTest {
         fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick()}
         tap("refund-preview")
         tap("refund-row-"+purchase.id)
+        ui.onNodeWithTag("refund-save").assertIsEnabled()
         tap("refund-save")
-        ui.waitUntil(15_000){model.state.value.ledger!!.refunds.size==1}
+        awaitRefundWrite()
         val current=model.state.value.ledger!!
         assertEquals(purchase.id,current.refunds.single().original)
         assertEquals(credit.id,current.refunds.single().refund)
@@ -58,13 +75,6 @@ class LabRenderTest {
             ui.waitForIdle()
         }
         fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().performClick() }
-        fun awaitAmount(value:Long?) {
-            ui.waitUntil(15_000) {
-                val state=model.state.value
-                !state.saving && state.ledger!!.refunds.singleOrNull()?.amount==value
-            }
-            ui.waitForIdle()
-        }
         show(purchase)
         tap("refund-preview")
         ui.onNodeWithTag("refund-search").performScrollTo().performTextReplacement("no_match_123456")
@@ -72,8 +82,9 @@ class LabRenderTest {
         ui.onNodeWithTag("refund-search").performTextReplacement(credit.signed.toString())
         tap("refund-row-"+credit.id)
         ui.onNodeWithTag("refund-amount").performScrollTo().performTextReplacement("12000")
+        ui.onNodeWithTag("refund-save").assertIsEnabled()
         tap("refund-save")
-        awaitAmount(12000L)
+        awaitRefundWrite(12000L)
         ui.onNodeWithTag("refund-saved").performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("receipt-edit").assertDoesNotExist()
         capture("refund-saved-id-390")
@@ -82,8 +93,9 @@ class LabRenderTest {
         show(credit)
         tap("refund-edit-"+purchase.id)
         ui.onNodeWithTag("refund-amount").performScrollTo().performTextReplacement("7000")
+        ui.onNodeWithTag("refund-save").assertIsEnabled()
         tap("refund-save")
-        awaitAmount(7000L)
+        awaitRefundWrite(7000L)
         val changed=model.state.value.ledger!!
         assertEquals(before.balances,changed.balances)
         assertEquals(before.entries,changed.entries)
@@ -95,7 +107,7 @@ class LabRenderTest {
         ui.onNodeWithTag("refund-confirm").performScrollTo().assertIsDisplayed()
         capture("refund-unlink-id-390")
         tap("refund-confirm")
-        awaitAmount(null)
+        awaitRefundWrite(removed=true)
         assertEquals(before,model.state.value.ledger)
         ui.onNodeWithTag("close").performClick()
         ui.waitForIdle()
@@ -122,8 +134,9 @@ class LabRenderTest {
         ui.onNodeWithTag("refund-amount").performTextReplacement("25000")
         ui.onNodeWithTag("refund-save").performScrollTo().assertIsDisplayed()
         capture("refund-split-id-390")
+        ui.onNodeWithTag("refund-save").assertIsEnabled()
         tap("refund-save")
-        ui.waitUntil(15_000){model.state.value.ledger!!.refunds.isNotEmpty()}
+        awaitRefundWrite(25000L)
         val after=model.state.value.ledger!!
         assertEquals(target.id,after.refunds.single().splitCategory)
         assertTrue(after.refundIndex.net(row).splits.isEmpty())
