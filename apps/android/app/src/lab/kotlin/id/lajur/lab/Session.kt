@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -58,10 +58,13 @@ internal data class Session(
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
-    val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null
+    val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null,
+    val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null
 ) {
     fun back(): Session = when {
         saving -> this
+        metadata != null && panel in setOf(Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias) ->
+            copy(panel = metadata.origin, metadata = null, metadataIssue = null)
         panel == Panel.Editor && draft != original -> copy(panel = Panel.Discard)
         panel == Panel.Editor -> cancelDraft()
         draft != null -> copy(panel = Panel.Editor)
@@ -70,6 +73,7 @@ internal data class Session(
         panel == Panel.GoalDetail -> copy(panel = Panel.Goals, selectedEntityId = null)
         panel == Panel.TrackerDetail -> copy(panel = Panel.Trackers, selectedEntityId = null)
         panel == Panel.PayeeDetail -> copy(panel = Panel.PayeeDirectory, selectedEntityId = null)
+        panel == Panel.TagDetail -> copy(panel = Panel.TagDirectory, selectedEntityId = null)
         panel == Panel.WidgetLayout -> copy(panel = null, widgetDraft = null)
         panel != null -> copy(panel = null, receipt = null, receiptOrigin = null)
         tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
@@ -101,6 +105,64 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     fun update(block: Session.() -> Session) {
         val current = mutable.value
         if (!current.saving) mutable.value = current.block()
+    }
+    fun openMetadata(kind: MetadataKind, target: Panel = Panel.MetadataEditor, id: String? = null, seed: String = "") = update {
+        val origin = panel ?: return@update this
+        // Creating an entity in a transaction picker is permitted; existing edits and destructive
+        // actions live in the directory/detail flow so no in-flight draft loses references.
+        if (draft != null && (target != Panel.MetadataEditor || id != null ||
+                origin !in setOf(Panel.Payee, Panel.Tags))) return@update this
+        if (kind == MetadataKind.Payee && origin !in setOf(Panel.Payee, Panel.PayeeDirectory, Panel.PayeeDetail) ||
+            kind == MetadataKind.Tag && origin !in setOf(Panel.Tags, Panel.TagDirectory, Panel.TagDetail)) return@update this
+        copy(panel = target, metadata = MetadataContext(kind, origin, id, seed), metadataIssue = null)
+    }
+
+    fun applyMetadata(change: MetadataChange) {
+        val current = mutable.value
+        val context = current.metadata ?: return
+        val ledger = current.ledger ?: return
+        if (current.saving) return
+        val allowed = when (change) {
+            is MetadataChange.SavePayee -> context.kind == MetadataKind.Payee && current.panel == Panel.MetadataEditor &&
+                (if (change.create) context.id == null else context.id == change.id)
+            is MetadataChange.SaveTag -> context.kind == MetadataKind.Tag && current.panel == Panel.MetadataEditor &&
+                (if (change.create) context.id == null else context.id == change.id)
+            is MetadataChange.DeletePayee -> context.kind == MetadataKind.Payee && current.panel == Panel.MetadataDelete && context.id == change.id
+            is MetadataChange.DeleteTag -> context.kind == MetadataKind.Tag && current.panel == Panel.MetadataDelete && context.id == change.id
+            is MetadataChange.MergePayee -> context.kind == MetadataKind.Payee && current.panel == Panel.MetadataMerge && context.id == change.source
+            is MetadataChange.AddAlias -> context.kind == MetadataKind.Payee && current.panel == Panel.MetadataAlias && context.id == change.id
+            is MetadataChange.DeleteAlias -> context.kind == MetadataKind.Payee && current.panel == Panel.MetadataAlias && context.id == change.id
+        }
+        if (!allowed) return
+        val ticket = generation
+        mutable.value = current.copy(saving = true, metadataIssue = null)
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                runCatching { ledger.changeMetadata(change) to current.undoLedger?.changeMetadata(change) }
+            }
+            if (generation != ticket || mutable.value.metadata != context) return@launch
+            mutable.value = result.fold(
+                onSuccess = { (next, undo) ->
+                    val base = current.copy(ledger = next, undoLedger = undo, metadata = null, metadataIssue = null, saving = false)
+                    when (change) {
+                        is MetadataChange.SavePayee -> if (context.origin == Panel.Payee)
+                            base.copy(panel = Panel.Editor, draft = base.draft?.copy(payeeId = change.id))
+                        else base.copy(panel = Panel.PayeeDetail, selectedEntityId = change.id)
+                        is MetadataChange.SaveTag -> if (context.origin == Panel.Tags)
+                            base.copy(panel = Panel.Tags, draft = base.draft?.let { it.copy(tagIds = it.tagIds + change.id) })
+                        else base.copy(panel = Panel.TagDetail, selectedEntityId = change.id)
+                        is MetadataChange.DeletePayee -> base.copy(panel = Panel.PayeeDirectory, selectedEntityId = null,
+                            filters = if (base.filters.payeeId == change.id) base.filters.copy(payeeId = null) else base.filters)
+                        is MetadataChange.DeleteTag -> base.copy(panel = Panel.TagDirectory, selectedEntityId = null,
+                            filters = if (base.filters.tagId == change.id) base.filters.copy(tagId = null) else base.filters)
+                        is MetadataChange.MergePayee -> base.copy(panel = Panel.PayeeDetail, selectedEntityId = change.target,
+                            filters = if (base.filters.payeeId == change.source) base.filters.copy(payeeId = change.target) else base.filters)
+                        is MetadataChange.AddAlias, is MetadataChange.DeleteAlias -> base.copy(panel = Panel.PayeeDetail, selectedEntityId = context.id)
+                    }
+                },
+                onFailure = { current.copy(saving = false, metadataIssue = (it as? MetadataFailure)?.issue ?: MetadataIssue.Invalid) }
+            )
+        }
     }
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this

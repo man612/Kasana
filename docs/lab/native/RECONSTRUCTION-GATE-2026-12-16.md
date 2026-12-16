@@ -46,3 +46,22 @@ Official references:
   Translate to Android scalable sp, not literal point conversion; compact table metadata still needs real legibility tests.
 - https://developer.android.com/develop/ui/compose/accessibility/api-defaults — 48dp target minimum.
 - https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics — FrameTimingMetric.
+
+## Follow-up checkpoint — modal and metadata
+
+- Exact host proof [12a84cf](https://github.com/man612/Kasana/actions/runs/49691207673):
+  41 app host tests, 0 failures; 27 source-rendered PNGs. Shrink and grow both sample multiple intermediate
+  outer material heights. No APK, GPU or physical-device proof. Previous failed CI caught the modifier-order defect.
+- On review, software fallback transmitted distracting legible backdrop text. Material fill now selects actual
+  hardware vs software canvas, with a readable face and narrow optical edge for sheets. Dock blur and face
+  treatment follow the existing project material, not transparent text over text. AGSL program is retained
+  per material instance; no claim of device-frame performance until measurement.
+- Payee and tag offline metadata slice follows the actual web forms and backend constraints at oracle
+  3f19afa12a51723886f3807238986538edc23b91. Read source: payee-form-dialog, payee-select-field,
+  tag-form-dialog/tag-details-form/tag-select-field, payees.service.ts/normalize-name.ts,
+  tags/create-tag.ts/update-tag.ts/delete-tag.ts/core-tags.ts, controller shared schemas.
+  Native create/rename/alias/merge/unlink and tag create/edit/delete keep actual/planned/trash and
+  the transaction undo snapshot consistent. The three core tags remain protected. Financial amounts
+  and transfer legs do not change. Inline creation preserves the transaction draft.
+  Full server CRUD, authorization, location, category mode, default-tag rules, reminders, bulk operations,
+  sharing and integration remain open. Do not mark the routes verified merely for the synthetic slice.

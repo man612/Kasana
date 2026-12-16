@@ -9,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -78,9 +81,8 @@ half4 main(float2 p) {
 """
 
 @RequiresApi(33)
-private fun lensEffect(width: Float, height: Float, depth: Float, radius: Float, blur: Float): androidx.compose.ui.graphics.RenderEffect? =
+private fun lensEffect(shader: RuntimeShader, width: Float, height: Float, depth: Float, radius: Float, blur: Float): androidx.compose.ui.graphics.RenderEffect? =
     runCatching {
-        val shader = RuntimeShader(LensShader)
         shader.setFloatUniform("bounds", width, height)
         shader.setFloatUniform("depth", depth)
         shader.setFloatUniform("radius", radius)
@@ -94,10 +96,12 @@ private fun lensEffect(width: Float, height: Float, depth: Float, radius: Float,
 internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur: Dp = 0.dp): Modifier {
     if (source == null || Build.VERSION.SDK_INT < 33) return this
     val lens = rememberGraphicsLayer()
+    // Construct the AGSL program once per material instance, not once per animated size.
+    val shader = remember { runCatching { RuntimeShader(LensShader) }.getOrNull() }
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
-        val effect = if (Build.VERSION.SDK_INT >= 33 && size.width > 0f && size.height > 0f)
-            lensEffect(size.width, size.height, 5f * density, radius?.toPx() ?: size.height / 2f, blur.toPx()) else null
+        val effect = if (Build.VERSION.SDK_INT >= 33 && shader != null && size.width > 0f && size.height > 0f)
+            lensEffect(shader, size.width, size.height, 5f * density, radius?.toPx() ?: size.height / 2f, blur.toPx()) else null
         onDrawWithContent {
             if (effect != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                 source.layer.size.width > 0 && source.layer.size.height > 0) {
@@ -108,5 +112,28 @@ internal fun Modifier.lensedGlass(source: GlassSource?, radius: Dp? = null, blur
             }
             drawContent()
         }
+    }
+}
+
+
+// Paint the readable face after backdrop sampling. Host/software and old Android
+// have no real blur; they must never render an unblurred transparent duplicate.
+// Only the optional narrow edge retains more optical transmission.
+internal fun Modifier.glassFace(
+    source: GlassSource?, base: Color, opaque: Boolean, hardwareTint: Float,
+    fallbackTint: Float = .98f, radius: Dp? = null, edge: Dp = 0.dp
+): Modifier = drawWithCache {
+    val inset = edge.toPx().coerceAtMost(minOf(size.width,size.height)/2f)
+    val corner = (radius?.toPx() ?: size.height/2f).coerceAtMost(minOf(size.width,size.height)/2f)
+    onDrawWithContent {
+        val optical = !opaque && source != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated
+        val tint = if (opaque) 1f else if (optical) hardwareTint else fallbackTint
+        drawRect(base.copy(alpha=tint))
+        if (optical && inset > 0f && size.width > inset*2 && size.height > inset*2) {
+            drawRoundRect(base.copy(alpha=.86f), topLeft=Offset(inset,inset),
+                size=Size(size.width-inset*2,size.height-inset*2),
+                cornerRadius=CornerRadius((corner-inset).coerceAtLeast(0f)))
+        }
+        drawContent()
     }
 }

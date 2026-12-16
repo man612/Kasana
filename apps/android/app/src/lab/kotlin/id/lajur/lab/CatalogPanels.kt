@@ -135,9 +135,16 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             }
         }
         Panel.PayeeDirectory -> {
+            var query by remember { mutableStateOf("") }
             RevealItem(0) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Field(query,s("Cari penerima", "Find payee"),"directory-payee-search"){query=it.take(200)} }
+                    Action(s("Tambah", "Add"),Modifier.testTag("add-payee-directory"),true) { model.openMetadata(MetadataKind.Payee,seed=query) }
+                }
+            }
+            RevealItem(1) {
                 CatalogGroup {
-                    ledger.catalog.payees.forEachIndexed { index, payee ->
+                    ledger.catalog.payees.filter { it.name.contains(query,true) || it.aliases.any { alias -> alias.contains(query,true) } }.forEachIndexed { index, payee ->
                         if (index > 0) SheetRule()
                         val rows = ledger.entries.filter { it.payeeId == payee.id }
                         CatalogRow(payee.name, rows.size.toString() + s(" transaksi", " entries"), rows.sumOf { it.signed },
@@ -148,14 +155,21 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             }
         }
         Panel.TagDirectory -> {
+            var query by remember { mutableStateOf("") }
             RevealItem(0) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Field(query,s("Cari tag", "Find tag"),"directory-tag-search"){query=it.take(100)} }
+                    Action(s("Tambah", "Add"),Modifier.testTag("add-tag-directory"),true) { model.openMetadata(MetadataKind.Tag,seed=query) }
+                }
+            }
+            RevealItem(1) {
                 CatalogGroup {
-                    ledger.catalog.tags.forEachIndexed { index, tag ->
+                    ledger.catalog.tags.filter{it.name.contains(query,true)}.forEachIndexed { index, tag ->
                         if (index > 0) SheetRule()
                         val rows = ledger.entries.filter { tag.id in it.tagIds }
                         CatalogRow(tag.name, rows.size.toString() + s(" transaksi", " entries"), rows.sumOf { it.signed },
-                            pigment(tag.color), open = { model.update { copy(panel = null, tab = Tab.Journal,
-                                filter = "", filters = JournalFilter(tagId = tag.id)) } })
+                            pigment(tag.color), modifier=Modifier.testTag("tag-directory-"+tag.id),
+                            open = { model.update { copy(panel = Panel.TagDetail, selectedEntityId = tag.id) } })
                     }
                 }
             }

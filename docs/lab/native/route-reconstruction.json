@@ -502,7 +502,7 @@
       "component": "@/pages/settings/subpages/tags/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.TagDirectory; list/filter; CRUD missing."
+      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions; reminders and backend sync remain."
     },
     {
       "line": 363,
@@ -512,7 +512,7 @@
       "component": "@/pages/settings/subpages/payees/index.vue",
       "redirect": true,
       "status": "partial",
-      "implementation": "Panel.PayeeDirectory; list."
+      "implementation": "PayeeDirectory with search, inline create, detail and CRUD. Web tabs/preferences and remote integration remain."
     },
     {
       "line": 370,
@@ -522,7 +522,7 @@
       "component": "@/pages/settings/subpages/payees/pages/manage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.PayeeDirectory; management operations missing."
+      "implementation": "PayeeDirectory/MetadataEditor/MetadataMerge/MetadataAlias; local create, rename, merge, unlink and alias management; bulk, modes and remote sync remain."
     },
     {
       "line": 375,
@@ -542,7 +542,7 @@
       "component": "@/pages/settings/subpages/payees/detail.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.PayeeDetail; actual linked transactions/default category; rename/merge/aliases missing."
+      "implementation": "PayeeDetail with local edit, default category, aliases, merge, delete, transaction filter. Mode/default-tag/location and server integration remain."
     },
     {
       "line": 388,

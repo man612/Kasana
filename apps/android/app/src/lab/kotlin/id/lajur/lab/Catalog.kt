@@ -7,8 +7,10 @@ import java.math.RoundingMode
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class Payee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?)
-internal data class TxTag(val id: String, val name: String, val color: String)
+internal data class Payee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?,
+    val aliases: Set<String> = emptySet(), val defaultTags: Set<String> = emptySet())
+internal data class TxTag(val id: String, val name: String, val color: String,
+    val description: String = "", val icon: String? = null)
 internal data class RecordDetails(val payeeId: String?, val tagIds: Set<String>, val reference: String?, val url: String?)
 internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>)
 internal data class BudgetLine(val id: String, val name: String, val categoryIds: Set<String>, val assigned: Long)

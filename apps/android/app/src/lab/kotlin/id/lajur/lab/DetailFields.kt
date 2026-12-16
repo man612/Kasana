@@ -127,10 +127,13 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
         else copy(panel = Panel.Editor, draft = active.copy(payeeId = id))
     }
     RevealItem(0) { Field(query, s("Cari penerima", "Find payee"), "payee-search") { query = it.take(100) } }
-    RevealItem(1) {
+    RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Action(s("Tambah penerima baru", "Add new payee"), Modifier.fillMaxWidth().testTag("picker-add-payee")) {
+            model.openMetadata(MetadataKind.Payee, seed=query)
+        }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)) {
             DetailChoice(s("Tanpa penerima", "No payee"), if (draft.payeeId == null) "✓" else "") { choose(null) }
-            ledger.catalog.payees.filter { it.name.contains(query, true) }.forEach { payee ->
+            ledger.catalog.payees.filter { it.name.contains(query, true) || it.aliases.any { alias -> alias.contains(query,true) } }.forEach { payee ->
                 SheetRule()
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("payee-${payee.id}")
                     .motionSelect(draft.payeeId == payee.id) { choose(payee.id) }.padding(10.dp),
@@ -142,15 +145,22 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
 internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
     val s = style
+    var query by remember { mutableStateOf("") }
     RevealItem(0) {
+        Field(query,s("Cari tag","Find tag"),"tag-search"){query=it.take(100)}
+    }
+    RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Action(s("Tambah tag baru","Add new tag"),Modifier.fillMaxWidth().testTag("picker-add-tag")) {
+            model.openMetadata(MetadataKind.Tag,seed=query)
+        }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)) {
-            ledger.catalog.tags.forEachIndexed { index, tag ->
+            ledger.catalog.tags.filter{it.name.contains(query,true)}.forEachIndexed { index, tag ->
                 if (index > 0) SheetRule()
                 val checked = tag.id in draft.tagIds
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("tag-${tag.id}")
@@ -168,7 +178,7 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
                 }
             }
         }
-    }
+    } }
     Action(s("Selesai", "Done"), Modifier.fillMaxWidth().testTag("tags-done"), primary = true) {
         model.update { if (panel == Panel.Tags) copy(panel = Panel.Editor) else this }
     }

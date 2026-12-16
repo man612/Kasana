@@ -121,6 +121,64 @@ class LabRenderTest {
         } finally { ui.mainClock.autoAdvance = true }
     }
 
+    @Test fun inlineMetadataCreationPreservesTransactionDraftAndBalances() {
+        start()
+        ui.runOnIdle { ui.activity.model.update { copy(english = false) } }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("42000")
+        ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.Payee) } }
+        val original = requireNotNull(ui.activity.model.state.value.draft)
+        val before = requireNotNull(ui.activity.model.state.value.ledger).balances
+        ui.onNodeWithTag("picker-add-payee").performScrollTo().performClick()
+        ui.onNodeWithTag("metadata-name").performTextInput("Kopi Uji Lokal")
+        capture("payee-create-id-390")
+        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.panel == Panel.Editor }
+        val session = ui.activity.model.state.value
+        val payee = requireNotNull(session.ledger).catalog.payee(session.draft?.payeeId)
+        assertEquals("Kopi Uji Lokal",payee?.name)
+        assertEquals(original.digits,session.draft?.digits)
+        assertEquals(original.key,session.draft?.key)
+        assertEquals(before,session.ledger!!.balances)
+        ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.Tags) } }
+        ui.onNodeWithTag("picker-add-tag").performScrollTo().performClick()
+        ui.onNodeWithTag("metadata-name").performTextInput("Tag Uji Lokal")
+        capture("tag-create-id-390")
+        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.panel == Panel.Tags }
+        val after=ui.activity.model.state.value
+        val tag=after.ledger!!.catalog.tags.single{it.name=="Tag Uji Lokal"}
+        assertTrue(tag.id in after.draft!!.tagIds)
+        assertEquals(original.digits,after.draft!!.digits)
+        assertEquals(before,after.ledger!!.balances)
+        ui.onNodeWithTag("tags-done").performScrollTo().performClick()
+        assertEquals(Panel.Editor,ui.activity.model.state.value.panel)
+    }
+
+    @Test fun payeeManagementUsesNativeFormAndConfirmation() {
+        start()
+        ui.runOnIdle { ui.activity.model.update { copy(english=false,panel=Panel.PayeeDirectory) } }
+        val ledger = requireNotNull(ui.activity.model.state.value.ledger)
+        ui.onNodeWithTag("add-payee-directory").performClick()
+        ui.onNodeWithTag("metadata-name").performTextInput("Penerima Uji")
+        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDetail }
+        ui.onNodeWithTag("edit-payee").performScrollTo().performClick()
+        ui.onNodeWithTag("metadata-name").performTextClearance().performTextInput("Penerima Uji Baru")
+        ui.onNodeWithTag("metadata-save").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDetail }
+        val after=ui.activity.model.state.value
+        val created=after.ledger!!.catalog.payee(after.selectedEntityId)!!
+        assertEquals("Penerima Uji Baru",created.name)
+        assertTrue("Penerima Uji" in created.aliases)
+        ui.onNodeWithTag("delete-payee").performScrollTo().performClick()
+        capture("metadata-delete-id-390")
+        ui.onNodeWithTag("metadata-confirm-delete").performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.panel==Panel.PayeeDirectory }
+        assertNull(ui.activity.model.state.value.ledger!!.catalog.payee(created.id))
+        assertEquals(ledger.balances,ui.activity.model.state.value.ledger!!.balances)
+    }
+
     @Test fun actualDestinationsAndTheme() {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(dark = true) } }

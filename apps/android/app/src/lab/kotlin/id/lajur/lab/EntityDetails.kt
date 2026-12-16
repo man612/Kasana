@@ -63,7 +63,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             val entries=ledger.entries.filter { e -> e.transfer==null && e.date>=tracker.start && e.date<=tracker.end &&
                 e.categoryAllocations().any { it.first.id in tracker.categoryIds } }
             RevealItem(1) { Label(s("Transaksi terkait", "Related transactions"),17,true) }
-            entries.forEachIndexed { i,e -> RevealItem(i+2) { EntryLine(e, model, Panel.TrackerDetail); Hairline() } }
+            entries.forEachIndexed { i,e -> RevealItem(i+2) { Column { EntryLine(e, model, Panel.TrackerDetail); Hairline() } } }
             if(entries.isEmpty()) Label(s("Belum ada transaksi dalam periode ini", "No transactions in this period"),color=s.muted)
         }
         Panel.PayeeDetail -> {
@@ -78,10 +78,51 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     Label(s("Kategori bawaan: ", "Default category: ")+c.name,13)
                 } }
             } }
-            RevealItem(1) { Action(s("Buka di jurnal", "Open in journal"),Modifier.fillMaxWidth(),true) {
-                model.update { copy(panel=null, tab=Tab.Journal, filter="", filters=JournalFilter(payeeId=payee.id)) }
+            RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                CatalogGroup {
+                    CatalogRow(s("Ubah penerima", "Edit payee"),glyph=LajurGlyph.Gear,modifier=Modifier.testTag("edit-payee"),
+                        open={model.openMetadata(MetadataKind.Payee,id=payee.id)})
+                    SheetRule()
+                    CatalogRow(s("Kelola alias", "Manage aliases"),payee.aliases.size.toString(),glyph=LajurGlyph.Link,modifier=Modifier.testTag("payee-aliases"),
+                        open={model.openMetadata(MetadataKind.Payee,Panel.MetadataAlias,payee.id)})
+                    SheetRule()
+                    CatalogRow(s("Gabungkan penerima", "Merge payee"),glyph=LajurGlyph.Group,modifier=Modifier.testTag("merge-payee"),
+                        open={model.openMetadata(MetadataKind.Payee,Panel.MetadataMerge,payee.id)})
+                    SheetRule()
+                    CatalogRow(s("Hapus penerima", "Delete payee"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("delete-payee"),
+                        open={model.openMetadata(MetadataKind.Payee,Panel.MetadataDelete,payee.id)})
+                }
+                Action(s("Buka di jurnal", "Open in journal"),Modifier.fillMaxWidth(),true) {
+                    model.update { copy(panel=null, tab=Tab.Journal, filter="", filters=JournalFilter(payeeId=payee.id)) }
+                }
             } }
-            entries.forEachIndexed { i,e -> RevealItem(i+2) { EntryLine(e,model,Panel.PayeeDetail); Hairline() } }
+            entries.forEachIndexed { i,e -> RevealItem(i+2) { Column { EntryLine(e,model,Panel.PayeeDetail); Hairline() } } }
+        }
+        Panel.TagDetail -> {
+            val tag=ledger.catalog.tags.firstOrNull{it.id==id} ?: return
+            val entries=ledger.entries.filter { tag.id in it.tagIds }
+            RevealItem(0) { Card {
+                Label(tag.name,20,true,pigment(tag.color))
+                if(tag.description.isNotBlank()) Label(tag.description,14,color=s.muted)
+                RollingMoney(entries.sumOf { it.signed },28,signed=true)
+                Label(entries.size.toString()+s(" transaksi"," transactions"),12,color=s.muted)
+            } }
+            RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                CatalogGroup {
+                    CatalogRow(s("Ubah tag", "Edit tag"),glyph=LajurGlyph.Gear,modifier=Modifier.testTag("edit-tag"),
+                        open={model.openMetadata(MetadataKind.Tag,id=tag.id)})
+                    if(!coreTag(tag.name)) {
+                        SheetRule()
+                        CatalogRow(s("Hapus tag","Delete tag"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("delete-tag"),
+                            open={model.openMetadata(MetadataKind.Tag,Panel.MetadataDelete,tag.id)})
+                    } else Label(s("Tag bawaan dilindungi.", "Built-in tag is protected."),12,color=s.muted,
+                        modifier=Modifier.padding(12.dp))
+                }
+                Action(s("Buka di jurnal","Open in journal"),Modifier.fillMaxWidth(),true) {
+                    model.update { copy(panel=null,tab=Tab.Journal,filter="",filters=JournalFilter(tagId=tag.id)) }
+                }
+            } }
+            entries.forEachIndexed { i,e -> RevealItem(i+2) { Column { EntryLine(e,model,Panel.TagDetail); Hairline() } } }
         }
         else -> Unit
     }

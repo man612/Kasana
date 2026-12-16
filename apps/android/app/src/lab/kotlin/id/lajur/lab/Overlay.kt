@@ -61,6 +61,11 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.GoalDetail -> invoke("Detail tujuan", "Goal details")
     Panel.TrackerDetail -> invoke("Detail pelacak", "Tracker details")
     Panel.PayeeDetail -> invoke("Detail penerima / pengirim", "Payee details")
+    Panel.TagDetail -> invoke("Detail tag", "Tag details")
+    Panel.MetadataEditor -> invoke("Kelola data", "Manage data")
+    Panel.MetadataDelete -> invoke("Hapus data?", "Delete data?")
+    Panel.MetadataMerge -> invoke("Gabungkan penerima", "Merge payees")
+    Panel.MetadataAlias -> invoke("Kelola alias", "Manage aliases")
     Panel.Trackers -> invoke("Pelacak", "Trackers")
     Panel.Groups -> invoke("Grup transaksi", "Transaction groups")
     Panel.PayeeDirectory -> invoke("Penerima / pengirim", "Payees")
@@ -87,9 +92,13 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
     val opaque = settings.solid
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel == Panel.Discard || panel == Panel.Delete
+    val alert = panel in setOf(Panel.Discard, Panel.Delete, Panel.MetadataDelete)
     val directory = panel == Panel.Directory
     val title = when {
+        panel == Panel.MetadataEditor && session.metadata != null -> {
+            val entity = if (session.metadata.kind == MetadataKind.Payee) s("penerima / pengirim", "payee") else s("tag", "tag")
+            (if (session.metadata.id == null) s("Tambah ", "Add ") else s("Ubah ", "Edit ")) + entity
+        }
         panel == Panel.Editor && session.draft?.editingId != null -> s("Ubah transaksi", "Edit transaction")
         panel == Panel.WidgetDetail && session.widgetDetail != null -> s.widgetName(session.widgetDetail)
         else -> s.title(panel)
@@ -183,8 +192,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 // target child height immediately while only its container moves.
                 .then(if (closing) Modifier.clearAndSetSemantics { } else Modifier.testTag("sheet").semantics { paneTitle = title })
                 .clip(RoundedCornerShape(settings.radius.dp))
-                .lensedGlass(source, settings.radius.dp, settings.blur.dp)
-                .background(s.popup.copy(alpha = when { opaque -> 1f; source == null -> .96f; else -> (settings.opacity / 100f - .05f).coerceIn(.83f, .95f) }))
+                .lensedGlass(source, settings.radius.dp, (settings.blur * 3).dp)
+                .glassFace(source, s.popup, opaque, (settings.opacity / 100f - .07f).coerceIn(.81f,.93f),
+                    fallbackTint = .99f, radius = settings.radius.dp, edge = 3.dp)
                 .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .then(heightMotion)
@@ -263,7 +273,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Filters -> FilterPanel(session, ledger, model)
                             Panel.Planned, Panel.Budget, Panel.Goals, Panel.Trackers, Panel.Groups,
                             Panel.PayeeDirectory, Panel.TagDirectory -> PlanningPanel(panel, ledger, model)
-                            Panel.GoalDetail, Panel.TrackerDetail, Panel.PayeeDetail -> EntityDetails(session, ledger, model)
+                            Panel.GoalDetail, Panel.TrackerDetail, Panel.PayeeDetail, Panel.TagDetail -> EntityDetails(session, ledger, model)
+                            Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias -> MetadataPanel(session, ledger, model)
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
                             Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
                             Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate,
