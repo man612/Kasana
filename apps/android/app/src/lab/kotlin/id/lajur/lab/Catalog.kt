@@ -20,7 +20,7 @@ internal data class Goal(val id: String, val name: String, val target: Long, val
     val initialValue: Long, val shares: List<GoalShare>)
 internal data class Tracker(val id: String, val name: String, val start: LocalDate, val end: LocalDate,
     val limit: Long, val categoryIds: Set<String>, val color: String)
-internal data class AccountInfo(val kind: String, val creditLimit: Long)
+internal data class AccountInfo(val kind: String, val creditLimit: Long, val defaultPayment: String? = null)
 
 internal data class Catalog(
     val accounts: Map<String, AccountInfo> = emptyMap(),
@@ -82,7 +82,7 @@ internal fun parseCatalog(root: JSONObject): Catalog {
 }
 
 internal fun Ledger.netForCategories(ids: Set<String>, start: LocalDate, endInclusive: LocalDate): Long =
-    entries.asSequence().filter { it.transfer == null && it.date >= start && it.date <= endInclusive }
+    entries.asSequence().filter { it.isCashFlow && it.date >= start && it.date <= endInclusive }
         .flatMap { it.categoryAllocations().asSequence() }
         .filter { it.first.id in ids }
         .fold(0L) { sum, part -> checkedSum(sum, part.second) }

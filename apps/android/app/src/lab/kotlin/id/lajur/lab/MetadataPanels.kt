@@ -32,7 +32,7 @@ private fun MetaError(session: Session) {
 }
 
 @Composable
-private fun Palette(color: String, enabled: Boolean, choose: (String) -> Unit) {
+internal fun Palette(color: String, enabled: Boolean, choose: (String) -> Unit) {
     val s = style
     Label(s("Warna", "Color"), 12, true, s.muted)
     val options = if (color in metadataColors) metadataColors else listOf(color) + metadataColors.take(4)

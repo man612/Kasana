@@ -8,6 +8,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -178,6 +181,29 @@ internal fun RollingMoney(
             }
         }
     }
+}
+
+// Fit a whole financial number to its measured card, without wrapping a digit
+// or claiming a rounded/abbreviated number is the exact balance.
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.text,
+    modifier: Modifier = Modifier, minSize: Int = 13) {
+    val s=style
+    val maximum=typeSize(size).coerceAtLeast(minSize)
+    val reduced=LocalReducedMotion.current
+    @Composable fun Run(number: Long) {
+        BasicText(s.money(number),Modifier.fillMaxWidth(), style=TextStyle(color=color,
+            fontSize=maximum.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum"),
+            maxLines=1,softWrap=false,autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
+    }
+    val semantics=modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(s.money(value)) }
+    if(reduced) Box(semantics) { Run(value) }
+    else AnimatedContent(value,modifier=semantics,transitionSpec={
+        val direction=if(targetState>=initialState)1 else -1
+        (slideInVertically(tween(235)){direction*it/2}+fadeIn(tween(180))) togetherWith
+            (slideOutVertically(tween(190)){-direction*it/2}+fadeOut(tween(145)))
+    },label="Fitted amount roll") { Run(it) }
 }
 
 internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =

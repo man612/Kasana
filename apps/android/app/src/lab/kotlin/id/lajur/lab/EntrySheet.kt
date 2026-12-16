@@ -248,7 +248,8 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
     val options = remember(panel, draft, ledger, s) {
         when (panel) {
             Panel.Source -> ledger.accounts.map {
-                Option(it.name, draft.copy(from = it, to = draft.to?.takeUnless { target -> target == it }), account = it)
+                Option(it.name, draft.copy(from = it, to = draft.to?.takeUnless { target -> target == it },
+                    payment = ledger.catalog.accounts[it.id]?.defaultPayment ?: draft.payment), account = it)
             }
             Panel.Destination -> ledger.accounts.filterNot { it == draft.from }.map {
                 Option(it.name, draft.copy(to = it), account = it)

@@ -12,7 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import java.util.UUID
 
 internal enum class FeatureFamily(val id: String, val en: String) {
     Assets("Akun & aset", "Accounts & assets"), Records("Transaksi", "Transactions"),
@@ -209,44 +208,10 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                     "This report's data or module is not available in the offline session."), color = s.muted)
             }
         }
-        Panel.AccountDetail -> {
-            val account = ledger.accounts.firstOrNull { it.id == session.selectedAccountId }
-            if (account != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AccountMark(account, 62.dp)
-                    Column(Modifier.weight(1f)) { Label(account.name, 17, true); RollingMoney(ledger.balances.getValue(account), 26) }
-                }
-                Action(s("Lihat transaksi akun", "View account transactions"), Modifier.fillMaxWidth(), true) {
-                    model.update { copy(tab = Tab.Journal, panel = null, filter = "", filters = JournalFilter(accountId = account.id)) }
-                }
-                Action(s("Tambah transaksi", "Add transaction"), Modifier.fillMaxWidth()) {
-                    model.update {
-                        val new = ledger.begin().copy(from = account)
-                        copy(panel = Panel.Editor, draft = new, original = new, receipt = null, saved = false)
-                    }
-                }
-                Label(s("Riwayat transaksi", "Transaction history"), 13, true, s.muted)
-                CatalogGroup { ledger.entries.filter { it.account == account }.take(12).forEachIndexed { i, e ->
-                    if (i > 0) SheetRule()
-                    CatalogRow(e.note.ifBlank { e.category.name }, s.day(e.date), e.signed,
-                        open = { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = Panel.AccountDetail) } })
-                } }
-            }
-        }
-        Panel.AccountCreate -> {
-            var name by remember { mutableStateOf("") }
-            Label(s("Akun baru · saldo awal Rp0", "New account · opening balance Rp0"), color = s.muted)
-            Field(name, s("Nama akun", "Account name"), "account-name") { name = it.take(60) }
-            Action(s("Simpan akun", "Save account"), Modifier.fillMaxWidth(), true, enabled = name.isNotBlank()) {
-                model.update {
-                    val current = this.ledger ?: return@update this
-                    val value = name.trim()
-                    if (value.isEmpty() || current.accounts.any { it.name.equals(value, true) }) return@update this
-                    val account = Account(UUID.randomUUID().toString(), value, "#6789B5", value.take(2).uppercase(), 0)
-                    copy(ledger = current.copy(accounts = current.accounts + account, catalog = current.catalog.copy(accounts = current.catalog.accounts + (account.id to AccountInfo("cash", 0)))), panel = Panel.AccountDetail, selectedAccountId = account.id)
-                }
-            }
-        }
+        Panel.AccountDetail -> AccountDetails(session,ledger,model)
+        Panel.AccountCreate, Panel.AccountEdit -> AccountEditor(session,ledger,model)
+        Panel.AccountAdjust -> AccountAdjustment(session,ledger,model)
+        Panel.AccountSort -> AccountSortPanel(session,model)
         Panel.Categories -> CatalogGroup { ledger.categories.forEachIndexed { i, c ->
             if (i > 0) SheetRule()
             CatalogRow(c.name, tint = pigment(c.color), open = { model.update {

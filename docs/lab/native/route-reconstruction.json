@@ -32,7 +32,7 @@
       "component": "@/pages/accounts/accounts.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace: Accounts; account CRUD/integration types incomplete."
+      "implementation": "Workspace Accounts: synthetic manual account create with signed opening balance effective on creation date, IDR categories excluding dedicated loan/vehicle, monogram color, default payment, separate credit limit, sort. Groups, archival, deletion, sharing, linked providers, currency and credit aggregation parity remain open."
     },
     {
       "line": 38,
@@ -42,7 +42,7 @@
       "component": "@/pages/account/account.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.AccountDetail; read, filtered journal, add record; edit and reconciliation missing."
+      "implementation": "Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Dedicated flow, category/credit/opening edit, visibility, archive/delete, group/sharing/provider and direct editing of correction rows remain open."
     },
     {
       "line": 45,

@@ -27,6 +27,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.InvestmentProjection
 import id.lajur.mobile.InvestmentProjectionParams
@@ -146,9 +151,18 @@ private fun ProjectionSummary(projection: InvestmentProjection) {
     val s=style
     val p=projection.final
     @Composable fun Value(title:String,amount:Long,subtitle:String,modifier:Modifier=Modifier,tone:Color=s.text) {
-        Card(modifier){Label(title,12,color=s.muted);RollingMoney(amount,18,tone);Label(subtitle,12,color=s.muted)}
+        Card(modifier){Label(title,12,color=s.muted);FittedRollingMoney(amount,18,tone,modifier=Modifier.testTag("projection-amount-"+title));Label(subtitle,12,color=s.muted)}
     }
-    val pair=LocalConfiguration.current.screenWidthDp>=360 && LocalDensity.current.fontScale<=1.12f
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val density=LocalDensity.current
+    val measurer=rememberTextMeasurer()
+    val pairWidth=(maxWidth-8.dp)/2-32.dp
+    val exactStyle=TextStyle(fontSize=13.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum")
+    val minimumFits=listOf(p.totalInvested,p.nominal).all {
+        val pixels=measurer.measure(AnnotatedString(s.money(it.roundToLong())),exactStyle,maxLines=1,softWrap=false).size.width
+        pixels<=with(density){pairWidth.toPx()}
+    }
+    val pair=LocalConfiguration.current.screenWidthDp>=360 && density.fontScale<=1.12f && minimumFits
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         if(pair) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Value(s("Modal disetor","Invested"),p.totalInvested.roundToLong(),s.money(projection.params.initialBalance.roundToLong())+" + "+s.money(projection.totalContributions.roundToLong()),Modifier.weight(1f).fillMaxHeight())
@@ -159,11 +173,12 @@ private fun ProjectionSummary(projection: InvestmentProjection) {
         }
         Card {
             Label(s("Nilai riil akhir","Final real value"),12,color=s.muted)
-            RollingMoney(p.real.roundToLong(),28,if(projection.realGrowth>0)s.green else s.text,modifier=Modifier.testTag("projection-real"))
+            FittedRollingMoney(p.real.roundToLong(),28,if(projection.realGrowth>0)s.green else s.text,modifier=Modifier.testTag("projection-real"))
             Label(s.money(projection.realGrowth.roundToLong(),true)+s(" pertumbuhan riil"," real growth"),13,color=s.muted)
             Label(String.format(if(s.english)java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID"),"%.1f×",projection.realMultiplier)+
                 s(" modal disetor"," invested capital"),13,true)
         }
+    }
     }
 }
 
@@ -178,7 +193,7 @@ private fun ProjectionChart(projection: InvestmentProjection) {
     Card {
         Label(s("Perjalanan nilai","Value over time"),16,true)
         Label(s("Bulan ","Month ")+point.month,12,color=s.muted)
-        RollingMoney(point.real.roundToLong(),22,s.blue)
+        FittedRollingMoney(point.real.roundToLong(),22,s.blue)
         Canvas(Modifier.fillMaxWidth().height(160.dp).testTag("projection-chart")
             .pointerInput(pts.size){detectTapGestures{p->selected=(p.x/size.width*pts.lastIndex).roundToInt().coerceIn(0,pts.lastIndex)}}
             .pointerInput(pts.size){detectDragGestures{change,_->

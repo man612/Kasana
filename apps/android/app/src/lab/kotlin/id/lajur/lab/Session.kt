@@ -15,7 +15,7 @@ internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
-    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias
+    Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort
 }
 
 internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
@@ -29,8 +29,8 @@ internal data class JournalFilter(val accountId: String? = null, val categoryId:
         (tagId == null || tagId in entry.tagIds) &&
         (kind == null || when (kind) {
             Kind.Transfer -> entry.transfer != null
-            Kind.Income -> entry.transfer == null && entry.signed > 0
-            Kind.Expense -> entry.transfer == null && entry.signed < 0
+            Kind.Income -> entry.isCashFlow && entry.signed > 0
+            Kind.Expense -> entry.isCashFlow && entry.signed < 0
         }) && (!monthOnly || java.time.YearMonth.from(entry.date) == month)
 }
 internal data class Tuning(val opacity: Int = 92, val radius: Int = 28, val blur: Int = 4, val solid: Boolean = false) {
@@ -59,10 +59,12 @@ internal data class Session(
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
     val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null,
-    val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null
+    val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
+    val accountSort: AccountSort = AccountSort.Auto
 ) {
     fun back(): Session = when {
         saving -> this
+        panel in setOf(Panel.AccountEdit, Panel.AccountAdjust) -> copy(panel = Panel.AccountDetail, saveFailed = false)
         metadata != null && panel in setOf(Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias) ->
             copy(panel = metadata.origin, metadata = null, metadataIssue = null)
         panel == Panel.Editor && draft != original -> copy(panel = Panel.Discard)
@@ -164,18 +166,45 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             )
         }
     }
+    fun applyAccount(change: AccountChange) {
+        val current=mutable.value
+        val ledger=current.ledger ?: return
+        if(current.saving || current.draft!=null) return
+        val allowed=when(change) {
+            is AccountChange.Create -> current.panel==Panel.AccountCreate
+            is AccountChange.Edit -> current.panel==Panel.AccountEdit && current.selectedAccountId==change.id
+            is AccountChange.Adjust -> current.panel==Panel.AccountAdjust && current.selectedAccountId==change.id
+        }
+        if(!allowed) return
+        val ticket=generation
+        mutable.value=current.copy(saving=true,saveFailed=false)
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default) {
+                runCatching {
+                    val next=ledger.changeAccount(change)
+                    val undo=if(change is AccountChange.Adjust) ledger else current.undoLedger?.changeAccount(change)
+                    next to undo
+                }
+            }
+            if(generation!=ticket || mutable.value.panel!=current.panel) return@launch
+            mutable.value=result.fold(onSuccess={ (next,undo) ->
+                current.copy(ledger=next,undoLedger=undo,selectedAccountId=change.id,panel=Panel.AccountDetail,
+                    saving=false,saveFailed=false,saved=change is AccountChange.Adjust && next!==ledger)
+            },onFailure={current.copy(saving=false,saveFailed=true)})
+        }
+    }
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this
         val new = ledger.begin()
         copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false)
     }
     fun editReceipt() = update {
-        if (panel != Panel.Receipt || ledger == null || receipt == null) return@update this
+        if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment) return@update this
         val new = ledger.edit(receipt)
         copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false)
     }
     fun duplicateReceipt() = update {
-        if (panel != Panel.Receipt || ledger == null || receipt == null) return@update this
+        if (panel != Panel.Receipt || ledger == null || receipt == null || receipt.balanceAdjustment) return@update this
         val new = ledger.edit(receipt).copy(editingId = null)
         copy(panel = Panel.Editor, draft = new, original = new, receipt = null, receiptOrigin = null,
             saved = false, saveFailed = false, createMore = false)

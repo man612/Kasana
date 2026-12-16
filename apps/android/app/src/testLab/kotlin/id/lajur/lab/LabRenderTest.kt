@@ -45,12 +45,59 @@ class LabRenderTest {
         bitmap.recycle()
     }
 
+    @Test fun accountCreateEditSortAndReconciliationPreserveHistory() {
+        start()
+        ui.runOnIdle { ui.activity.model.update {copy(english=false,tab=Tab.Accounts)} }
+        val before=ui.activity.model.state.value.ledger!!
+        ui.onNodeWithContentDescription("Tambah akun").performClick()
+        ui.onNodeWithTag("account-name").performTextInput("Dompet Uji")
+        ui.onNodeWithTag("account-opening").performScrollTo().performTextReplacement("250000")
+        ui.onNodeWithTag("account-kind").performScrollTo().performClick()
+        ui.onNodeWithTag("account-kind-cash").performScrollTo().performClick()
+        ui.onNodeWithTag("account-payment").performScrollTo().performClick()
+        ui.onNodeWithTag("account-payment-cash").performScrollTo().performClick()
+        capture("account-create-id-390",dialog=true)
+        ui.onNodeWithTag("account-save").performScrollTo().performClick()
+        ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.AccountDetail}
+        val created=ui.activity.model.state.value
+        val id=created.selectedAccountId!!
+        assertEquals(250000L,created.ledger!!.balances.entries.single{it.key.id==id}.value)
+        assertEquals(before.months.drop(1).map{it.closing},created.ledger!!.months.drop(1).map{it.closing})
+        capture("account-detail-id-390",dialog=true)
+        ui.onNodeWithTag("account-edit").performClick()
+        ui.onNodeWithTag("account-name").performTextReplacement("Dompet Uji Baru")
+        ui.onNodeWithTag("account-save").performScrollTo().performClick()
+        ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.AccountDetail}
+        assertEquals("Dompet Uji Baru",ui.activity.model.state.value.ledger!!.accounts.single{it.id==id}.name)
+        ui.onNodeWithTag("account-adjust").performClick()
+        ui.onNodeWithTag("adjust-target").performTextInput("300000")
+        ui.onNodeWithTag("adjust-mode-1").performClick()
+        ui.onNodeWithTag("adjust-amount").performTextInput("50000")
+        ui.onNodeWithTag("adjust-direction-1").performClick()
+        ui.onNodeWithTag("adjust-preview").assertTextEquals("Rp200.000")
+        ui.onNodeWithTag("adjust-mode-0").performClick()
+        ui.onNodeWithTag("adjust-target").assertTextContains("300000")
+        ui.onNodeWithTag("adjust-preview").assertTextEquals("Rp300.000")
+        capture("account-adjust-id-390",dialog=true)
+        ui.onNodeWithTag("adjust-save").performScrollTo().performClick()
+        ui.waitUntil(20_000){ui.activity.model.state.value.panel==Panel.AccountDetail}
+        val revised=ui.activity.model.state.value.ledger!!
+        assertEquals(300000L,revised.balances.entries.single{it.key.id==id}.value)
+        assertEquals(before.months.map{it.income to it.expense},revised.months.map{it.income to it.expense})
+        assertEquals(50000L,revised.entries.single{it.balanceAdjustment}.signed)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("account-sort").performScrollTo().performClick()
+        ui.onNodeWithTag("account-sort-Balance").performClick()
+        assertEquals(AccountSort.Balance,ui.activity.model.state.value.accountSort)
+    }
+
     @Test fun investmentProjectionShowsRealInputsAndInteractiveChart() {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(panel=Panel.Report,report=ReportKind.InvestmentCalculator,english=false) } }
         ui.onNodeWithText("Kalkulator investasi").assertIsDisplayed()
         ui.onNodeWithTag("projection-real").assertExists()
         capture("investment-calculator-id-390", dialog=true)
+        assertTrue("Nominal projection must fit one legible line", bounds("projection-amount-Nilai nominal").height <= 34f)
         ui.onNodeWithTag("projection-configure").performClick()
         ui.onNodeWithTag("projection-initial").performScrollTo().assertIsDisplayed()
         capture("investment-config-id-390", dialog=true)

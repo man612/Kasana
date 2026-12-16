@@ -109,18 +109,21 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.revealAt(reveal, 0)) {
                     WorkspaceHeading(s("Akun", "Accounts"), null, s("Tambah akun", "Add account"), LajurGlyph.Plus) {
-                        model.update { copy(panel = Panel.AccountCreate) }
+                        model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
                     }
                     PortfolioFolio(ledger)
                 } }
                 item("account-title") {
-                    Section(s("Rekening", "Account list"), Modifier.revealAt(reveal, 1).padding(top = 17.dp, bottom = 8.dp))
+                    Row(Modifier.fillMaxWidth().revealAt(reveal,1).padding(top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Label(s("Rekening", "Account list"),15,true,modifier=Modifier.weight(1f))
+                        Action(s("Urutkan", "Sort"),Modifier.testTag("account-sort")) {model.update{copy(panel=Panel.AccountSort)}}
+                    }
                 }
                 item("account-rows") {
                     Column(Modifier.clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp)) {
-                        ledger.accounts.forEachIndexed { index, account ->
+                        ledger.sortedAccounts(session.accountSort).forEachIndexed { index, account ->
                             if (index > 0) Hairline()
-                            AccountLine(account, ledger.balances.getValue(account)) {
+                            AccountLine(account, ledger.balances.getValue(account), ledger.catalog.accounts[account.id]) {
                                 model.update { copy(panel = Panel.AccountDetail, selectedAccountId = account.id) }
                             }
                         }
@@ -458,13 +461,13 @@ private fun PortfolioFolio(ledger: Ledger) {
 }
 
 @Composable
-private fun AccountLine(account: Account, balance: Long, open: () -> Unit) {
+private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, open: () -> Unit) {
     val s = style
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(13.dp))
-        .motionClick(onClick = open).padding(horizontal = 3.dp, vertical = 5.dp),
+        .testTag("account-"+account.id).motionClick(onClick = open).padding(horizontal = 3.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         AccountMark(account)
-        Label(account.name, 13, true, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) { Label(account.name,13,true);Label(s.accountKind(info?.kind),11,color=s.muted) }
         AmountColumn(s.money(balance))
     }
 }
@@ -476,7 +479,7 @@ private fun CashFlow(month: MonthView, ledger: Ledger) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp)) {
         Label(s("Arus kas bersih", "Net cash flow"), 12, true, s.muted)
         RollingMoney(net, 30, if (net < 0) s.red else s.text, signed = true)
-        Label(s("Tanpa transfer internal", "Excludes internal transfers"), 11, color = s.muted)
+        Label(s("Tanpa transfer dan koreksi saldo", "Excludes transfers and balance corrections"), 11, color = s.muted)
         Spacer(Modifier.height(12.dp))
         MonthlyBars(ledger, month)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -539,7 +542,7 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null) {
             Label(e.note.ifEmpty { e.category.name }, 13, true)
             Label(e.account.name, 11, color = s.muted)
         }
-        AmountColumn(s.money(e.signed, true), if (e.transfer != null) s.muted else if (e.signed > 0) s.green else s.text)
+        AmountColumn(s.money(e.signed, true), if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text)
     }
 }
 

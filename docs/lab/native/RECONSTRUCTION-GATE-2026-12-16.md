@@ -88,3 +88,35 @@ https://docs.cloud.google.com/docs/buildpacks/java; normal builds keep the origi
 Plugin versions, dependency versions, wrapper validation, cache read-only and preview-only
 task guards are unchanged. No third-party mirror, external secret or new installer. Treat the
 next exact run as unverified until completed.
+
+## Account / balance adjustment slice
+
+Exact d00ce3718f33a8ee4dcc1c39c5cc5d36692ed8e8 (run 49694444975) passed 52 app
+and 3 shared host tests, zero failures/errors/skips, 33 actual Compose PNGs (synthetic,
+physical NOT_RUN, installer NOT_BUILT). Reviewed output: software modal face readable;
+billion-IDR projection could wrap the last digit in a compact bento tile. Fit the amount to
+the measured width with single-line auto-size, use a full-width tile if legible minimum
+does not fit, and assert the actual Compose text height. This is not device optical proof.
+
+Oracle sources: pages/accounts/accounts.vue, components/accounts-overview-card.vue,
+accounts-sort.ts; pages/account/account.vue, components/header.vue, balance-adjustment-dialog.vue,
+account-details-tab.vue, account-archive-section.vue, account-deletion-section.vue,
+setting-toggle-visibility.vue; components/forms/create-account-form.vue; shared types/accounts.ts;
+backend controllers/accounts/account-body.schema.ts and services/accounts.service.ts,
+services/accounts/balance-adjustment.ts + e2e, archive-account.ts. In web, a system balance
+adjustment records target minus actual current balance as a marked external transfer, with
+default category and optional effective date/note; it must not affect spending/cash flow.
+Native uses an explicit lab-only adjustment marker (not an internal pair) and a synthetic
+adjustment category because the frozen fixture lacks the user default category. All financial
+reports using ordinary non-transfer flows now exclude corrections, while ledger balance,
+history, trash/restore and undo retain them. Changing account metadata rebinds live/planned/
+trash row references and any existing undo ledger by ID, without changing amounts. A new manual
+account's opening balance begins on the synthetic creation date, not historical months;
+backdated transactions before that date are rejected deliberately. Raw IDR balance and credit
+limit are separate; credit aggregation preference remains unintegrated. Native set-to and
+adjust-by preserve separate amounts, support negative target and dated correction, and use
+compact spring selection/expanding calendar. Account sort uses natural name, descending balance.
+The exact account routes are still partial: server authorization/persistence, full account
+types/credit semantics, opening/category edit side effects, archive/deletion, groups, sharing,
+linked providers, visibility and editing correction rows are open. Loan/vehicle are not
+generic manual accounts. The next host evidence is required before claiming this slice passed.

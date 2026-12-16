@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Lab only: positive, whole IDR API units. No conversion of DB cents or production writes.
-internal data class Account(val id: String, val name: String, val color: String, val initials: String, val opening: Long)
+internal data class Account(val id: String, val name: String, val color: String, val initials: String, val opening: Long, val openingDate: LocalDate? = null)
 internal data class Category(val id: String, val name: String, val color: String, val icon: String)
 internal data class Bill(val name: String, val due: LocalDate, val amount: Long)
 internal data class Entry(
@@ -19,8 +19,11 @@ internal data class Entry(
     val note: String, val signed: Long, val payment: String, val transfer: String?,
     val payeeId: String? = null, val tagIds: Set<String> = emptySet(),
     val reference: String? = null, val url: String? = null, val isPlanned: Boolean = false,
-    val splits: List<SplitAllocation> = emptyList(), val time: LocalTime = LocalTime.NOON
-)
+    val splits: List<SplitAllocation> = emptyList(), val time: LocalTime = LocalTime.NOON,
+    val balanceAdjustment: Boolean = false
+) {
+    val isCashFlow get() = transfer == null && !balanceAdjustment
+}
 internal enum class Kind { Expense, Income, Transfer }
 internal data class Draft(
     val key: String, val kind: Kind = Kind.Expense, val digits: String = "", val note: String = "",
@@ -38,7 +41,7 @@ internal data class DayPoint(val date: LocalDate, val value: Long)
 internal data class MonthView(
     val month: YearMonth, val opening: Long, val points: List<DayPoint>, val entries: List<Entry>
 ) {
-    private val flows = entries.filter { it.transfer == null }
+    private val flows = entries.filter { it.isCashFlow }
     val income = flows.filter { it.signed > 0 }.signedSum()
     val expense = -flows.filter { it.signed < 0 }.signedSum()
     val spending = flows.filter { it.signed < 0 }.flatMap { it.categoryAllocations() }.groupBy { it.first }
@@ -61,18 +64,20 @@ internal data class Ledger(
     val months = generateSequence(YearMonth.from(asOf)) { it.minusMonths(1) }.take(12).map { month ->
         val start = month.atDay(1)
         val rows = entries.filter { YearMonth.from(it.date) == month }
-        val initial = accounts.fold(0L) { value, account -> checkedSum(value, account.opening) }
+        val initial = accounts.filter { it.openingDate == null || it.openingDate < start }.fold(0L) { value, account -> checkedSum(value, account.opening) }
         val opening = entries.filter { it.date < start }.signedSum(initial)
         val daily = rows.groupBy { it.date }
         var value = opening
         val points = (1..minOf(asOf, month.atEndOfMonth()).dayOfMonth).map { d ->
             val day = month.atDay(d)
+            value = accounts.filter { it.openingDate == day }.fold(value) { sum, account -> checkedSum(sum, account.opening) }
             value = daily[day].orEmpty().signedSum(value)
             DayPoint(day, value)
         }
         MonthView(month, opening, points, rows)
     }.toList()
-    fun begin() = Draft(java.util.UUID.randomUUID().toString(), from = accounts.first(), category = categories[2], date = asOf, time = asOfTime)
+    fun begin(account: Account = accounts.first()) = Draft(java.util.UUID.randomUUID().toString(), from = account, category = categories[2],
+        payment = catalog.accounts[account.id]?.defaultPayment ?: "bankTransfer", date = asOf, time = asOfTime)
 
     fun createMore(previous: Draft) = begin().copy(kind = previous.kind, from = previous.from,
         to = previous.to.takeIf { previous.kind == Kind.Transfer }, payment = previous.payment,
@@ -84,7 +89,9 @@ internal data class Ledger(
         return draft.valid && !(draft.isPlanned && draft.kind == Kind.Transfer) &&
             (draft.kind == Kind.Transfer || !draft.category.icon.startsWith("arrow-swap")) && day >= earliest && day <= asOf.plusYears(1) &&
             (if (draft.isPlanned) day > asOf else day < asOf || (day == asOf && (draft.time ?: asOfTime) <= asOfTime)) &&
-            draft.from in accounts && draft.category in categories &&
+            draft.from in accounts && (draft.from.openingDate == null || day >= draft.from.openingDate) && draft.category in categories &&
+            (draft.to?.openingDate?.let { day >= it } != false) &&
+            (draft.editingId == null || (entries + planned).any { it.id == draft.editingId && !it.balanceAdjustment }) &&
             (draft.kind != Kind.Transfer || draft.to in accounts) &&
             draft.payment in payments && draft.note.length <= 1000 &&
             (draft.payeeId == null || catalog.payee(draft.payeeId) != null) &&
@@ -94,7 +101,7 @@ internal data class Ledger(
 
     fun edit(entry: Entry): Draft {
         val all = entries + planned
-        require(all.any { it.id == entry.id })
+        require(all.any { it.id == entry.id } && !entry.balanceAdjustment)
         val source = if (entry.transfer != null) all.single { it.transfer == entry.transfer && it.signed < 0 } else entry
         val destination = if (source.transfer != null) all.single { it.transfer == source.transfer && it.signed > 0 }.account else null
         return begin().copy(kind = if (destination != null) Kind.Transfer else if (source.signed > 0) Kind.Income else Kind.Expense,

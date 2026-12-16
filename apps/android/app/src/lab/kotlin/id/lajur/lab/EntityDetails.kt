@@ -60,7 +60,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                 Label(s("Batas ", "Limit ")+s.money(tracker.limit),13)
                 Label(s.day(tracker.start)+" – "+s.day(tracker.end)+" "+tracker.end.year,12,color=s.muted)
             } }
-            val entries=ledger.entries.filter { e -> e.transfer==null && e.date>=tracker.start && e.date<=tracker.end &&
+            val entries=ledger.entries.filter { e -> e.isCashFlow && e.date>=tracker.start && e.date<=tracker.end &&
                 e.categoryAllocations().any { it.first.id in tracker.categoryIds } }
             RevealItem(1) { Label(s("Transaksi terkait", "Related transactions"),17,true) }
             entries.forEachIndexed { i,e -> RevealItem(i+2) { Column { EntryLine(e, model, Panel.TrackerDetail); Hairline() } } }

@@ -57,7 +57,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
     fun Iterable<Long>.sumChecked() = fold(0L, ::checkedSum)
     val current = months.first()
     fun categories(rows: List<Pair<Category, Long>>) = rows.map { WidgetLine(it.first.name, it.second, it.first.color) }
-    fun net(rows: List<Entry>) = rows.filter { it.transfer == null }.map { it.signed }.sumChecked()
+    fun net(rows: List<Entry>) = rows.filter { it.isCashFlow }.map { it.signed }.sumChecked()
     return when (widget.id) {
         WidgetId.Balance -> WidgetValue(month.closing, t("Saldo gabungan", "Combined balance"))
         WidgetId.Pace -> {
@@ -72,7 +72,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
                 WidgetLine(tag.name, -net(month.entries.filter { tag.id in it.tagIds && it.signed < 0 }), tag.color)
             }.filter { it.amount != 0L }.sortedByDescending { it.amount }
             // Multiple tags can overlap; never present their additive sum as unique spending.
-            val tagged = month.entries.filter { it.tagIds.isNotEmpty() && it.transfer == null && it.signed < 0 }
+            val tagged = month.entries.filter { it.tagIds.isNotEmpty() && it.isCashFlow && it.signed < 0 }
             WidgetValue(-net(tagged), t("Pengeluaran bertag · tanpa hitung ganda", "Tagged spend · unique records"), rows)
         }
         WidgetId.Latest -> WidgetValue(null, t("Transaksi terbaru", "Recent activity"))
@@ -89,7 +89,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
             if (widget.categoryIds.isEmpty()) WidgetValue(null, t("Kategori pajak belum dikonfigurasi", "Tax categories not configured"))
             else {
                 val from = YearMonth.from(asOf).minusMonths((widget.months - 1).toLong()).atDay(1)
-                val paid = entries.filter { it.date >= from && it.signed < 0 && it.transfer == null }
+                val paid = entries.filter { it.date >= from && it.signed < 0 && it.isCashFlow }
                     .flatMap { it.categoryAllocations() }.filter { it.first.id in widget.categoryIds }
                     .map { -it.second }.sumChecked()
                 WidgetValue(paid, t("Pembayaran tercatat · bukan kewajiban pajak", "Recorded payments · not tax liability"))

@@ -76,6 +76,9 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.Report -> invoke("Laporan", "Report")
     Panel.AccountDetail -> invoke("Detail akun", "Account details")
     Panel.AccountCreate -> invoke("Tambah akun", "Add account")
+    Panel.AccountEdit -> invoke("Ubah akun", "Edit account")
+    Panel.AccountAdjust -> invoke("Penyesuaian saldo", "Balance adjustment")
+    Panel.AccountSort -> invoke("Urutkan akun", "Sort accounts")
     Panel.Categories -> invoke("Kategori", "Categories")
     Panel.Currencies -> invoke("Mata uang", "Currencies")
     Panel.Appearance -> invoke("Tampilan", "Appearance")
@@ -277,7 +280,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias -> MetadataPanel(session, ledger, model)
                             Panel.WidgetLayout -> WidgetLayoutEditor(session, ledger, model)
                             Panel.WidgetDetail -> WidgetDetail(session, ledger, model)
-                            Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate,
+                            Panel.Period, Panel.Report, Panel.AccountDetail, Panel.AccountCreate, Panel.AccountEdit, Panel.AccountAdjust, Panel.AccountSort,
                             Panel.Categories, Panel.Currencies, Panel.Appearance, Panel.Feature, Panel.Trash, Panel.Language ->
                                 ExtendedPanel(session, ledger, model)
                             Panel.Source, Panel.Destination, Panel.Category, Panel.Payment ->
@@ -366,9 +369,10 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
         }
         Detail(s("Rekening", "Account"), entry.account.name)
         Hairline()
-        Detail(s("Kategori", "Category"), entry.category.name)
+        Detail(s("Kategori", "Category"), if(entry.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else entry.category.name)
         Hairline()
-        if (entry.transfer == null) Detail(s("Pembayaran", "Payment"), s.payment(entry.payment))
+        if(entry.balanceAdjustment) Detail(s("Jenis", "Type"), s("Koreksi saldo · bukan arus kas","Balance correction · not cash flow"))
+        else if (entry.transfer == null) Detail(s("Pembayaran", "Payment"), s.payment(entry.payment))
         else {
             val other = (ledger.entries + ledger.planned).firstOrNull { it.transfer == entry.transfer && it.id != entry.id }
             if (other != null) Detail(s("Akun lawan", "Other account"), other.account.name)
@@ -385,7 +389,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
         }
     } }
-    RevealItem(3) {
+    if(!entry.balanceAdjustment) RevealItem(3) {
         Action(s("Duplikat transaksi", "Duplicate transaction"), Modifier.fillMaxWidth().testTag("receipt-duplicate"), onClick = model::duplicateReceipt)
     }
     RevealItem(4) {
@@ -393,7 +397,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel) {
             Action(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete")) {
                 model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }
             }
-            Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
+            if(!entry.balanceAdjustment) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
         }
     }
 }
