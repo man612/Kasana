@@ -2574,6 +2574,7 @@ class LabRenderTest {
 
     @Test fun splitEditorPublishesOneEntryAndShowsAllocation() {
         start()
+        ui.runOnIdle { ui.activity.model.update { copy(english=false,dark=true) } }
         val seed = requireNotNull(ui.activity.model.state.value.ledger)
         val category = seed.categories.first { it != seed.begin().category && !it.icon.startsWith("arrow-swap") }
         ui.onNodeWithTag("add").performClick()
@@ -2585,7 +2586,7 @@ class LabRenderTest {
         capture("split-choices-id-390")
         ui.onNodeWithText(category.name, substring = false).performScrollTo().performClick()
         ui.onNodeWithTag("split-amount-0").performScrollTo().performTextInput("35000")
-        ui.onNodeWithTag("split-done").performScrollTo().assertIsEnabled()
+        ui.onNodeWithTag("split-done").assertIsDisplayed().assertIsEnabled()
         capture("split-editor-390", dialog = true)
         ui.onNodeWithTag("split-done").performClick()
         ui.onNodeWithTag("save").assertIsEnabled().performClick()
@@ -3018,7 +3019,7 @@ class LabRenderTest {
         click("wallet-detail-"+first)
         click("account-edit")
         click("card-style")
-        ui.onNodeWithTag("finish-paspor-blue").performScrollTo()
+        ui.onNodeWithTag("finish-paspor-platinum").performScrollTo()
         capture("wallet-bank-design-id-390")
         ui.onNodeWithTag("finish-ink").performScrollTo()
         assertTrue(bounds("finish-ink").bottom <= bounds("account-save").top)
@@ -3091,8 +3092,10 @@ class LabRenderTest {
                 }
             }
             val first=model.state.value.ledger!!.sortedAccounts(AccountSort.Auto).first().id
-            ui.onNodeWithTag("wallet-"+first).performClick()
             assertTrue(bounds("wallet-toggle").right < bounds("account-sort").left)
+            ui.onNodeWithTag("wallet-"+first).performClick()
+            ui.onNodeWithTag("wallet-record-"+first).assertIsDisplayed()
+            assertTrue(bounds("wallet-record-"+first).bottom <= bounds("dock-tabs").top)
             assertTrue(bounds("wallet-detail-"+first).right < bounds("wallet-record-"+first).left)
             capture("wallet-large-id-320")
             ui.onNodeWithTag("wallet-detail-"+first).performClick()

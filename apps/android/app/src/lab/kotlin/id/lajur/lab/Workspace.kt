@@ -318,7 +318,8 @@ private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, p
             else -> if (s.english) 231 else 214
         }
         // Reserve two full arrow targets plus the month label before allocating a title.
-        val compactHome = tab==Tab.Dashboard && scale<=1.35f && maxWidth<(192+reserve*scale).dp
+        val compactHome = (tab==Tab.Dashboard && scale<=1.35f && maxWidth<(192+reserve*scale).dp) ||
+            (tab==Tab.Journal && monthly && scale<=1.25f && maxWidth>=330.dp && maxWidth<(192+reserve*scale).dp)
         val wrap = dated && !compactHome && maxWidth < ((if (hasTool) 192 else 144) + reserve * scale).dp
         Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

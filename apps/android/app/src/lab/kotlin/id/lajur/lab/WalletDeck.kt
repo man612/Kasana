@@ -140,11 +140,13 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel) {
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val s=style
-    val scale=LocalDensity.current.fontScale
+    val density=LocalDensity.current
+    val scale=density.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("wallet-deck")) {
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
         val peek=if (large) (56+30*scale).dp else (maxWidth*.173f).coerceIn(61.dp,82.dp)
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
+        val visible=with(density) { Rect(0f,0f,maxWidth.toPx(),(height+96.dp).toPx()) }
         Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex)) {
             stack.forEachIndexed { i,account ->
                 key(account.id) {
@@ -164,7 +166,9 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel) {
                         if (open) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
                         else {
                             focus=account.id
-                            scope.launch { requester.bringIntoView() }
+                            // The list scrolls under the floating dock. Reserve its full clearance
+                            // in the requested rectangle, without adding a gap between list items.
+                            scope.launch { requester.bringIntoView(visible) }
                         }
                     }) {
                         model.update {

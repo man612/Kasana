@@ -286,3 +286,9 @@ The capture step still checks every sample at 32 ms intervals. A PNG named
 motion-<scene>-<first>-hold-<last>.png represents an inclusive sequence of
 byte-identical captures, not an interpolation. Both endpoints are in ms.
 This frees space for new scenarios within the unchanged 32 MB preview budget.
+
+Run 50018560643 found a wrapped monthly Journal toolbar and two outdated
+scroll assumptions. Keep the period rail inline when space permits, reserve
+dock clearance in the wallet scroll request and verify the pinned split
+action without scrolling it. Check both wallet controls before the deck moves,
+then the foreground targets at 150% type after the scroll.
