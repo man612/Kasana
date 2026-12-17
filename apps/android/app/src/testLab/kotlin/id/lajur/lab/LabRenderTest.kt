@@ -20,6 +20,26 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun dualColumnReviewShowsDirectionAndBlocksAmbiguousRowsBeforeCommit() {
+        start()
+        val model=ui.activity.model
+        val l=model.state.value.ledger!!
+        val d=l.asOf
+        ui.runOnIdle {
+            model.update { copy(english=false,panel=Panel.StatementImport) }
+            model.mapStatementText("Tanggal,Debit,Kredit,Keterangan\n$d,35000,,Buku uji\n$d,,19000,Bonus uji\n$d,10,20,Ganda")
+        }
+        ui.waitUntil(20000) { ui.activity.model.state.value.csv.stage==CsvStage.Map }
+        ui.onNodeWithTag("csv-map-credit").performScrollTo().assertIsDisplayed()
+        capture("statement-debit-credit-id-390")
+        ui.onNodeWithTag("csv-review").performClick()
+        ui.waitUntil(20000) { ui.activity.model.state.value.csv.stage==CsvStage.Review }
+        assertEquals(setOf(1,2),model.state.value.csv.selected)
+        assertEquals(1,model.state.value.csv.preview!!.invalid)
+        capture("statement-dual-review-id-390")
+        assertSame(l,model.state.value.ledger)
+    }
+
     @Test fun optionalInvestmentsRespectPeriodChangesAndBudgetUsesReadOnlyScenarios() {
         start()
         val model=ui.activity.model

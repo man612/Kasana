@@ -70,7 +70,9 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                         RevealItem(0){Card{
                             Label(t.rows.size.toString()+s(" baris terdeteksi"," rows detected"),15,true)
                             Label(s("Pemisah","Delimiter")+" · "+when(t.delimiter){','->s("Koma","Comma");';'->s("Titik koma","Semicolon");else->"Tab"},12,color=s.muted)
-                            Label(s("Nominal harus berupa rupiah bulat tanpa pemisah ribuan; minus = pengeluaran.","Whole rupiah without grouping; negative = expense."),12,color=s.muted)
+                            Label(if(map.credit==null)s("Rupiah bulat tanpa pemisah ribuan. Minus berarti pengeluaran.","Whole rupiah without grouping. Negative means expense.")
+                                else s("Debit keluar, kredit masuk. Isi satu sisi dengan rupiah bulat positif. Sisi lainnya kosong atau nol.",
+                                    "Debit is outgoing, credit incoming. Use positive whole rupiah on one side and zero or blank on the other."),12,color=s.muted)
                         }}
                         RevealItem(1){Card{
                             Label(s("Kolom file","File columns"),15,true)
@@ -88,7 +90,24 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                             if(t.format==ImportFormat.Ofx)Label(s("Tanggal, nominal dan catatan telah dibaca langsung dari OFX. Periksa rekening tujuan.","Date, amount and note are read directly from OFX. Check the destination account."),13,color=s.muted)
                             else {
                             choice("date",s("Tanggal","Date"),map.date,false){if(it!=null)update(map.copy(date=it))}
-                            choice("amount",s("Nominal bertanda","Signed amount"),map.amount,false){if(it!=null)update(map.copy(amount=it))}
+                            if(t.headers.size>=3) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                    Action(s("Satu kolom","One amount"),Modifier.weight(1f).testTag("csv-single"),map.credit==null,!session.saving) {
+                                        open=null
+                                        if(map.credit!=null) update(map.copy(amount="",credit=null))
+                                    }
+                                    Action(s("Debit / kredit","Debit / credit"),Modifier.weight(1f).testTag("csv-dual"),map.credit!=null,!session.saving) {
+                                        open=null
+                                        if(map.credit==null) update(map.copy(amount="",credit=""))
+                                    }
+                                }
+                            }
+                            choice("amount",if(map.credit==null)s("Nominal bertanda","Signed amount")else s("Debit · keluar","Debit · out"),map.amount.takeIf{it.isNotEmpty()},false){if(it!=null)update(map.copy(amount=it))}
+                            if(map.credit!=null) {
+                                choice("credit",s("Kredit · masuk","Credit · in"),map.credit.takeIf{it.isNotEmpty()},false){if(it!=null)update(map.copy(credit=it))}
+                                if(map.credit.isBlank()||map.credit in listOf(map.date,map.amount,map.note)||map.amount==map.note)
+                                    Label(s("Pilih kolom yang berbeda untuk setiap nilai.","Choose a separate column for each value."),12,color=s.red)
+                            }
                             choice("note",s("Catatan","Note"),map.note,true){update(map.copy(note=it))}
                             if(map.requiresDateOrder(t)&&map.dateOrder==null)Label(s("Pilih urutan tanggal sebelum melanjutkan.","Choose the date order before continuing."),12,color=s.muted)
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){

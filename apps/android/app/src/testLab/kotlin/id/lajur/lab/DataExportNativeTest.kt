@@ -21,6 +21,27 @@ class DataExportNativeTest{
             }
         }
     }
+    @Test fun datedInvestmentsExportOnlySelectedEventsAndNoImportReferences() {
+        val source=ledger.withTestInvestments()
+        val fund=source.catalog.portfolios.first()
+        val marked=fund.copy(events=fund.events.map { it.copy(sourceRef="a".repeat(64)) })
+        val l=source.copy(catalog=source.catalog.copy(portfolios=listOf(marked)))
+        val spec=ExportSpec(groups=setOf(ExportGroup.Investments),from=l.asOf,to=l.asOf)
+        val b=l.exportBundle(spec)
+        assertEquals("quote",b.tables.single { it.name=="portfolio_events" }.rows.single()[1])
+        assertEquals("nav",b.tables.single { it.name=="venture_events" }.rows.single()[1])
+        assertFalse(b.tables.any { it.name=="accounts" || it.name=="transactions" })
+        val raw=bytes(b,ExportFormat.Json).toString(Charsets.UTF_8)
+        assertFalse(raw.contains("a".repeat(64)))
+        assertEquals(1200000L,JSONObject(raw).getJSONObject("tables").getJSONArray("venture_events").getJSONObject(0).getLong("nav_idr"))
+        assertTrue(zip(bytes(b,ExportFormat.Csv)).getValue("portfolio_events.csv").contains("34000"))
+        assertTrue(zip(bytes(b,ExportFormat.Xlsx)).getValue("xl/workbook.xml").contains("venture_events"))
+        val full=l.exportBundle(spec.copy(from=null,to=null))
+        assertEquals(1000000L,full.tables.single { it.name=="venture_events" }.rows.first()[4])
+        val future=l.exportBundle(spec.copy(from=l.asOf.plusDays(1),to=null))
+        assertTrue(future.tables.filterNot { it.name=="manifest" }.all { it.rows.isEmpty() })
+    }
+
     @Test fun dateAccountAndGroupFilteringKeepsAmountsAndReferences(){
         val a=ledger.accounts.first()
         val from=ledger.asOf.minusDays(30)

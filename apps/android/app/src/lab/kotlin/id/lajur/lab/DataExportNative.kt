@@ -11,7 +11,7 @@ internal enum class ExportFormat(val extension:String,val mime:String,val title:
     Json("json","application/json","JSON"),Csv("zip","application/zip","CSV (ZIP)"),
     Xlsx("xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Excel (XLSX)")
 }
-internal enum class ExportGroup(val key:String){Transactions("transactions"),Budgets("budgets"),Subscriptions("subscriptions")}
+internal enum class ExportGroup(val key:String){Transactions("transactions"),Budgets("budgets"),Subscriptions("subscriptions"),Investments("investments")}
 internal data class ExportSpec(val format:ExportFormat=ExportFormat.Json,val groups:Set<ExportGroup> = ExportGroup.entries.toSet(),
     val from:LocalDate?=null,val to:LocalDate?=null,val accounts:Set<String> = emptySet()){
     fun valid(ledger:Ledger)=groups.isNotEmpty()&&(from==null||to==null||from<=to)&&accounts.all{id->ledger.accounts.any{it.id==id}}
@@ -56,6 +56,29 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
             add(table("budgets","id name start end",listOfNotNull(b?.let{listOf(it.id,it.name,it.start.toString(),it.end.toString())})))
             add(table("budget_lines","budget_id id name group_id assigned_idr category_ids",b?.lines.orEmpty().map{l->listOf(b!!.id,l.id,l.name,l.groupId,l.assigned,l.categoryIds.sorted().joinToString("|"))}))
             add(table("budget_groups","budget_id id name sort_order",b?.groups.orEmpty().map{g->listOf(b!!.id,g.id,g.name,g.order)}))
+        }
+        if(ExportGroup.Investments in spec.groups) {
+            // Only include parent records referenced by an in-range event when filtered.
+            // Omit import fingerprints, input paths and external identifiers.
+            val allDates=spec.from==null && spec.to==null
+            val portfolios=catalog.portfolios.filter { p -> allDates || p.events.any { spec.includes(it.date) } }
+            val deals=catalog.ventureDeals.filter { d -> allDates || d.events.any { spec.includes(it.date) } }
+            add(table("portfolios","id name kind enabled",portfolios.map { p ->
+                listOf(p.id,p.name,p.kind.name,p.enabled)
+            }))
+            add(table("portfolio_events","portfolio_id id date type amount_idr symbol units price_idr fee_idr note",
+                portfolios.flatMap { p -> p.events.filter { spec.includes(it.date) }.map { e ->
+                    listOf(p.id,e.id,e.date.toString(),e.kind.name,e.amount,e.symbol,e.units,e.price,e.fee,e.note)
+                }}))
+            add(table("venture_deals","id name subtype platform",deals.map { d ->
+                listOf(d.id,d.name,d.subtype.name,venturePlatform(d.platformId)?.name)
+            }))
+            add(table("venture_events","deal_id id date type gross_idr carry_idr nav_idr entry_fee_idr note",
+                deals.flatMap { d -> d.events.filter { spec.includes(it.date) }.map { e ->
+                    val initial=e.kind==VentureEventKind.Initial
+                    listOf(d.id,e.id,e.date.toString(),e.kind.name,if(initial)d.principal else e.gross,
+                        e.carry,e.nav,if(initial)d.actualEntryFee else null,e.note)
+                }}))
         }
         if(ExportGroup.Subscriptions in spec.groups){
             add(table("subscriptions","id name type frequency direction active amount_idr start end due account_id category_id notes",

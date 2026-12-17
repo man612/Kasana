@@ -900,3 +900,19 @@ days, including shorter months. They do not create past plans or roll balances
 forward. Pivot details use the same net allocations as their displayed totals.
 
 Keep the 96 route statuses and all device gates open pending actual acceptance.
+
+### Bank statement and investment portability
+
+The CSV review wizard accepts a signed amount or separate debit and credit
+columns for IDR. Explicitly labeled pairs are recognized when no signed
+amount column is present. Switching modes clears amount mappings. Two-sided
+rows, zero-only rows, signs in split columns, grouping and fractions fail
+validation. Existing duplicate review, balance policy, automation opt-in,
+commit and rollback still apply. No statement ever commits on selection.
+
+A separate investment group exports manual portfolio and venture events in
+JSON, zipped CSV and XLSX. Date filters limit events and their parent records.
+Account filters apply only to the ledger. No investment source fingerprints
+are included. Export files are unencrypted and are not restorable snapshots.
+PDF/image extraction, encrypted Money databases, provider connections and
+real identity flows still need services outside this isolated lab.

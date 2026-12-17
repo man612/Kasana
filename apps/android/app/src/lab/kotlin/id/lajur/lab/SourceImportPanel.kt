@@ -91,7 +91,7 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
     }else{
         Card{
             Label(s("CSV atau teks terstruktur","CSV or structured text"),16,true)
-            Label(s("Untuk data contoh berbentuk tabel, gunakan parser CSV lokal yang sama: tanggal, nominal rupiah bertanda, catatan. Tidak menebak transaksi dari teks bebas.","For sample tabular data use the same local CSV parser: date, signed whole rupiah amount, note. Free text is not guessed."),12,color=s.muted)
+            Label(s("Gunakan tabel bertanggal dengan satu kolom nominal atau dua kolom debit dan kredit. Teks bebas tidak diproses.","Use dated rows with one signed amount or separate debit and credit columns. Free text is not parsed."),12,color=s.muted)
             Action(s("Pilih CSV melalui pemilih file","Choose CSV via file picker"),Modifier.fillMaxWidth().testTag("statement-csv-file"),enabled=!session.saving){
                 model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=true,sourceFiles=emptyList(),sourceIssue=null)}
             }

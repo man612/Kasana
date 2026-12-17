@@ -13,6 +13,7 @@ import java.time.LocalDate
 
 private fun Style.exportGroup(group:ExportGroup)=when(group){
     ExportGroup.Transactions->invoke("Transaksi & akun","Transactions & accounts")
+    ExportGroup.Investments->invoke("Portofolio & venture","Portfolios & venture")
     ExportGroup.Budgets->invoke("Anggaran","Budgets")
     ExportGroup.Subscriptions->invoke("Biaya berulang","Recurring bills")
 }
@@ -124,14 +125,15 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         CatalogRow(s.exportGroup(g),selected=chosen,multiple=true,modifier=Modifier.testTag("export-group-"+g.name),
                             open={if(!session.saving)groups=if(chosen)groups-g else groups+g})
                     }}
-                    Label(s("Portofolio investasi belum terhubung; tidak diekspor.","Investment portfolios are not connected; excluded."),12,color=s.muted)
+                    if(ExportGroup.Investments in groups) Label(s("Aktivitas investasi mengikuti tanggal. Filter rekening tidak berlaku untuk portofolio dan venture.",
+                        "Investment events use the date filter. Account filters exclude neither portfolios nor venture deals."),12,color=s.muted)
                 }}
                 session.exportStatus?.let{status->Label(when(status){
                     ExportStatus.Cancelled->s("Penyimpanan dibatalkan.","Save cancelled.")
                     ExportStatus.Failed->s("File gagal disimpan. Coba lagi.","Could not save the file. Try again.")
                     ExportStatus.Saved->s("File simulasi berhasil disimpan.","Simulation file saved.")
                 },13,color=if(status==ExportStatus.Failed)s.red else if(status==ExportStatus.Saved)s.green else s.muted)}
-                Label(s("Format lab sintetis; bukan arsip pemulihan server Lajur.","Synthetic lab format; not a Lajur server backup."),12,color=s.muted)
+                Label(s("File ekspor tidak terenkripsi. Simpan hanya data uji.","Exports are unencrypted. Save synthetic data only."),12,color=s.muted)
             },footer={
                 Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan file","Save file"),
                     Modifier.fillMaxWidth().testTag("export-save"),true,valid&&!session.saving){

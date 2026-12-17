@@ -20,8 +20,9 @@ internal data class CsvTable(val headers:List<String>,val rows:List<List<String>
 }
 internal enum class CsvDateOrder{DayFirst,MonthFirst}
 internal data class CsvMap(val date:String,val amount:String,val note:String?,val accountId:String,val categoryId:String,
-    val dateOrder:CsvDateOrder?=null,val recalculate:Boolean=false,val allowAutoCategory:Boolean=false){
+    val dateOrder:CsvDateOrder?=null,val recalculate:Boolean=false,val allowAutoCategory:Boolean=false,val credit:String?=null){
     fun valid(t:CsvTable,l:Ledger)=date in t.headers&&amount in t.headers&&date!=amount&&(note==null||note in t.headers)&&
+        (credit==null||(t.format==ImportFormat.Csv&&credit in t.headers&&credit!=date&&credit!=amount&&credit!=note&&amount!=note))&&
         l.manualAccounts().any{it.id==accountId}&&l.categories.any{it.id==categoryId&&!it.protected}&&
         (dateOrder!=null||!requiresDateOrder(t))&&(t.format!=ImportFormat.Ofx||(date=="date"&&amount=="amount"&&note=="note"))
     fun requiresDateOrder(t:CsvTable):Boolean{
@@ -50,7 +51,7 @@ internal fun readCsv(input:InputStream):String{
     while(true){
         val n=input.read(buffer)
         if(n<0)break
-        require(b.size()+n<=CSV_MAX_BYTES)
+        require(n>0&&b.size()+n<=CSV_MAX_BYTES)
         b.write(buffer,0,n)
     }
     return Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
@@ -104,9 +105,31 @@ internal fun parseCsv(text:String,delimiter:Char?=null):CsvTable{
 internal fun defaultCsvMap(t:CsvTable,ledger:Ledger,prefs:GeneralPrefs):CsvMap{
     fun find(vararg tokens:String)=t.headers.firstOrNull{h->tokens.any{it.equals(h,true)}}
     val date=find("date","tanggal","time","transaction_date")?:t.headers.first()
-    val amount=find("amount","nominal","amount_idr","jumlah")?.takeUnless{it==date}?:t.headers.first{it!=date}
-    return CsvMap(date,amount,find("note","description","catatan","keterangan"),prefs.source(ledger).id,ledger.defaultCategory.id)
+    val signed=find("amount","nominal","amount_idr","jumlah")
+    val debit=find("debit","debet","pengeluaran","outflow")
+    val credit=find("credit","kredit","pemasukan","inflow")
+    val split=t.format==ImportFormat.Csv&&signed==null&&debit!=null&&credit!=null&&date!=debit&&date!=credit
+    val amount=if(split)requireNotNull(debit)else signed?.takeUnless{it==date}?:t.headers.first{it!=date}
+    return CsvMap(date,amount,find("note","description","catatan","keterangan"),prefs.source(ledger).id,
+        ledger.defaultCategory.id,credit=credit.takeIf { split })
 }
+
+private val unsignedIdr=Regex("[0-9]{1,12}")
+private val signedIdr=Regex("[+-]?[0-9]{1,12}")
+internal fun statementAmount(raw:String,credit:String?):Long? {
+    if(credit==null) return raw.trim().takeIf { signedIdr.matches(it) }?.toLongOrNull()
+        ?.takeIf { it!=0L && it in -ACCOUNT_INPUT_LIMIT..ACCOUNT_INPUT_LIMIT }
+    fun side(text:String):Long? {
+        val v=text.trim()
+        if(v.isEmpty()) return 0L
+        return v.takeIf { unsignedIdr.matches(it) }?.toLongOrNull()?.takeIf { it<=ACCOUNT_INPUT_LIMIT }
+    }
+    val debit=side(raw)?:return null
+    val incoming=side(credit)?:return null
+    if((debit==0L)==(incoming==0L))return null
+    return incoming-debit
+}
+
 private fun parseCsvDate(value:String,order:CsvDateOrder):LocalDate?{
     val text=value.trim()
     if(text.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))return runCatching{LocalDate.parse(text)}.getOrNull()
@@ -129,13 +152,13 @@ internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
     // than allowing selection override; CSV fuzzy equivalents remain reviewable.
     val refs=(entries+planned+deleted.flatMap{it.entries}).mapNotNull{it.csvOrigin?.sourceRef}.toMutableSet()
     val dateIndex=table.headers.indexOf(map.date);val amountIndex=table.headers.indexOf(map.amount)
+    val creditIndex=map.credit?.let{table.headers.indexOf(it)}
     val noteIndex=map.note?.let{table.headers.indexOf(it)}
     val earliest=months.last().month.atDay(1)
     val rows=table.rows.mapIndexed{i,row->
         if(row.size!=table.headers.size)return@mapIndexed CsvRow(i+1,null,null,"",CsvRowIssue.Width)
         val day=parseCsvDate(row[dateIndex],map.dateOrder?:CsvDateOrder.DayFirst)
-        val raw=row[amountIndex].trim()
-        val amount=raw.takeIf{it.matches(Regex("[+-]?[0-9]{1,12}"))}?.toLongOrNull()?.takeIf{it!=0L&&it in -ACCOUNT_INPUT_LIMIT..ACCOUNT_INPUT_LIMIT}
+        val amount=statementAmount(row[amountIndex],creditIndex?.let { row[it] })
         val note=noteIndex?.let{row[it].trim()}.orEmpty()
         val issue=when{
             day==null||day<earliest||day>asOf->CsvRowIssue.Date
