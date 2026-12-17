@@ -13,6 +13,8 @@ The BCA Syariah and BPD DIY rows link directly to their mirror.
 [Jenius mirror](https://github.com/harunaka-manifesto/logo-library/blob/8d0d9d972865fadc0dbf3caf9ac7fdbdbf59d6aa/assets/ewallets/indo/jenius-pay.svg)
 lists the brand site as its origin.
 
+The BCA mark belongs to PT Bank Central Asia Tbk. Review the [media terms](https://www.bca.co.id/id/tentang-bca/media-riset/pressroom/brand-assets). See also [Bank Jago’s June 2026 identity change](https://www.jago.com/id/media-center/events/say-yellow-to-the-next-chapter-of-jago).
+
 All marks belong to their respective owners. Use here is for identification in
 the synthetic preview. No affiliation, endorsement or commercial clearance is
 claimed. Check current brand guidelines, permissions, clear space and minimum

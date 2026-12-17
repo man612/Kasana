@@ -5,6 +5,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +60,7 @@ private fun SignedAccountAmount(label:String, raw:String, negative:Boolean, tag:
     if(raw.isNotEmpty() && parseAccountAmount(raw)==null) Label(s("Masukkan maksimal 12 digit.","Enter up to 12 digits."),12,color=s.red)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val s=style
@@ -75,22 +79,31 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     var limit by remember{mutableStateOf("0")}
     var chooseKind by remember { mutableStateOf(false) }
     var choosePayment by remember { mutableStateOf(false) }
+    val summary = remember { BringIntoViewRequester() }
+    var previewRevision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(previewRevision) {
+        if (previewRevision > 0) {
+            withFrameNanos { }
+            summary.bringIntoView()
+        }
+    }
     val preview = Account(id, name, color, initials.ifBlank { name.take(2).uppercase() }.ifBlank { "?" }, 0, logoKey = logo)
     val openAmount=parseAccountAmount(opening)?.takeIf{it>=0}?.let{if(negative)-it else it}
     val credit=parseAccountAmount(limit)?.takeIf{it>=0}
     val enabled=!session.saving
     FormWithPinnedAction(body={
     RevealItem(0) { Card {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            AccountMark(preview, 48.dp)
+        Row(Modifier.bringIntoViewRequester(summary), verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            AccountMark(preview, 48.dp, captioned = true)
             Column(Modifier.weight(1f)) {
                 Label(name.ifBlank{s("Akun baru","New account")},18,true)
-                Label(s.accountKind(kind.key)+" · IDR",12,color=s.muted)
+                Label(preview.withProvider(s.accountKind(kind.key)+" · IDR"),12,color=s.muted)
             }
         }
         Label(s("Nama akun","Account name"),13,true,s.muted)
         Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
-        InstitutionPicker(preview, enabled) { logo = it }
+        InstitutionPicker(preview, enabled) { logo = it; previewRevision++ }
         Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
         Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
         Palette(color,enabled){color=it}
@@ -153,8 +166,8 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     val balance=ledger.balances.getValue(account)
     RevealItem(0) { Card {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            AccountMark(account,54.dp)
-            Column(Modifier.weight(1f)) { Label(account.name,17,true);Label(s.accountKind(info?.kind)+" · IDR",12,color=s.muted) }
+            AccountMark(account,54.dp, captioned = true)
+            Column(Modifier.weight(1f)) { Label(account.name,17,true);Label(account.withProvider(s.accountKind(info?.kind)+" · IDR"),12,color=s.muted) }
             Action(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
         }
         Spacer(Modifier.height(8.dp))

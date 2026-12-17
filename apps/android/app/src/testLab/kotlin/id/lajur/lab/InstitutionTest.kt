@@ -38,6 +38,9 @@ class InstitutionTest {
         val restored = BookCodec.open(BookCodec.seal(state, secret),secret).session().ledger!!
         val revised = restored.accounts.single { it.id == a.id }
         assertEquals(Institution.Gopay, revised.institution())
+        assertEquals("GoPay · Rp0", revised.withProvider("Rp0"))
+        assertEquals("Rp0", revised.copy(name="GoPay - Pribadi").withProvider("Rp0"))
+        assertEquals("DANA", revised.copy(logoKey="dana", name="Dana darurat").providerCaption())
         assertTrue(revised.matchesAccount("go pay"))
         assertTrue(revised.matchesAccount("dompet digital"))
         assertEquals(ledger.balances.mapKeys { it.key.id },restored.balances.mapKeys { it.key.id })

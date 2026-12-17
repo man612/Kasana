@@ -210,3 +210,9 @@ chooser test. Clear text focus on picker changes and check the preview,
 editable name, submission readiness, account amount and saved key separately.
 Align cash and logo slots. Give category icons distinct silhouettes, spoken
 labels and a visible selection boundary. Keep the stored icon codes.
+
+Run 49992180182 passed 267 app and 44 shared tests. All 432 renders matched
+the manifest. The picker capture showed a clipped preview after selection
+and thin marks lost detail at mdpi. Bring the selected preview into view,
+downsample artwork in steps and print the provider beside custom nicknames.
+Test opening a transaction from this account and finding it by regional alias.

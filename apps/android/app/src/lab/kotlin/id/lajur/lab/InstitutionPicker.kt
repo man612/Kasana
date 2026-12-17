@@ -18,21 +18,54 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import android.graphics.BitmapFactory
+import android.content.res.Resources
+import android.util.LruCache
+import androidx.core.graphics.BitmapCompat
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+// Large reductions in one draw lose thin strokes. Cache the final raster only,
+// with a hard cap and no activity or configuration references. These assets
+// are invariant nodpi resources and only the target pixel size changes.
+private data class RasterSize(val art: Int, val w: Int, val h: Int)
+private val badgeCache = object : LruCache<RasterSize, ImageBitmap>(2 * 1024 * 1024) {
+    override fun sizeOf(key: RasterSize, value: ImageBitmap) = value.width * value.height * 4
+}
+
+private fun badgeImage(resources: Resources, key: RasterSize): ImageBitmap {
+    badgeCache.get(key)?.let { return it }
+    val source = requireNotNull(BitmapFactory.decodeResource(resources, key.art))
+    val ratio = minOf(key.w.toFloat()/source.width, key.h.toFloat()/source.height, 1f)
+    val w = (source.width * ratio).roundToInt().coerceAtLeast(1)
+    val h = (source.height * ratio).roundToInt().coerceAtLeast(1)
+    val result = BitmapCompat.createScaledBitmap(source, w, h, null, false).asImageBitmap()
+    badgeCache.put(key, result)
+    return result
+}
 
 // Full, untinted local artwork, independent of font scale and account palette.
 // A custom nickname needs an audible identity. Don't repeat adjacent text.
 @Composable
 internal fun IssuerLogo(issuer: Institution, width: Dp, height: Dp, adjacent: String) {
     val shape = RoundedCornerShape(height * .27f)
-    val described = issuer.aliases.any { adjacent.contains(it, ignoreCase = true) }
+    val horizontal = width * .085f
+    val vertical = height * .12f
+    val resources = LocalContext.current.resources
+    val raster = with(LocalDensity.current) {
+        RasterSize(issuer.art, width.roundToPx()-2*horizontal.roundToPx(), height.roundToPx()-2*vertical.roundToPx())
+    }
+    val bitmap = remember(raster) { badgeImage(resources, raster) }
+    val described = detectAccountMark(adjacent) == issuer.key
     Box(Modifier.size(width, height).testTag("issuer-" + issuer.key)
         .background(Color.White, shape).border(1.dp, Color.Black.copy(.08f), shape)
-        .padding(horizontal = width * .085f, vertical = height * .12f)) {
-        Image(painterResource(issuer.art), if (described) null else issuer.title,
+        .padding(horizontal = horizontal, vertical = vertical)) {
+        Image(bitmap, if (described) null else issuer.title,
             Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }

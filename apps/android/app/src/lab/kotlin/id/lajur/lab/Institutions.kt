@@ -81,3 +81,14 @@ internal fun Account.matchesAccount(text: String): Boolean {
     val terms = name.normal() + " " + searchLabels().normal()
     return q.split(' ').all { it in terms }
 }
+
+// A long wordmark can occupy only a few pixels in a narrow cell.
+// Keep the provider readable for a nickname, without repeating "BCA" on "BCA - Gaji".
+internal fun Account.providerCaption(): String? {
+    val pinned = logoKey ?: return null
+    val issuer = byKey[pinned] ?: return null
+    return issuer.title.takeUnless { detectAccountMark(name) == pinned }
+}
+
+internal fun Account.withProvider(subtitle: String): String =
+    providerCaption()?.let { "$it · $subtitle" } ?: subtitle

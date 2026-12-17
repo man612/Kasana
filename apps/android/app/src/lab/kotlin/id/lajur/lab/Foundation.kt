@@ -269,11 +269,11 @@ internal fun Entity(category: Category) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AccountMark(account: Account, size: Dp = 35.dp, width: Dp = size * 1.62f) {
+internal fun AccountMark(account: Account, size: Dp = 35.dp, width: Dp = size * 1.62f, captioned: Boolean = false) {
     val mark = remember(account) { account.markKey() }
     val brand = remember(mark) { Institution.entries.firstOrNull { it.key == mark } }
     if (brand != null) {
-        IssuerLogo(brand, width, size, account.name)
+        IssuerLogo(brand, width, size, if (captioned) brand.title else account.name)
         return
     }
     val s = style

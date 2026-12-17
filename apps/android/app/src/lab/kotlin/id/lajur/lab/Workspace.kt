@@ -541,11 +541,11 @@ private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, ope
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(13.dp))
         .testTag("account-"+account.id).motionClick(onClick = open).padding(horizontal = 3.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        AccountMark(account)
+        AccountMark(account, captioned = true)
         ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
             Column {
                 Label(account.name,13,true,lines=2)
-                Label(s.accountKind(info?.kind),11,color=s.muted)
+                Label(account.withProvider(s.accountKind(info?.kind)),11,color=s.muted)
             }
         }
     }

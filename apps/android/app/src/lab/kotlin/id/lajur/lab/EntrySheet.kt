@@ -130,15 +130,16 @@ internal fun Editor(
     }
     @Composable fun Account(modifier: Modifier, narrow: Boolean = false) {
         ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
-            !saving, { open(Panel.Source) }) { AccountMark(draft.from, 32.dp, if (narrow) 43.dp else 52.dp) }
+            !saving, { open(Panel.Source) }, provider = draft.from.providerCaption()) { AccountMark(draft.from, 32.dp, if (narrow) 43.dp else 52.dp, captioned = true) }
     }
     @Composable fun Detail(modifier: Modifier, narrow: Boolean = false) {
         val panel = if (transfer) Panel.Destination else Panel.Category
         ChoiceTile(if (transfer) s("Ke", "To") else s("Kategori", "Category"),
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
-            modifier.testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null) {
+            modifier.testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null,
+            provider = if (transfer) draft.to?.providerCaption() else null) {
             if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
-            else if (draft.to != null) AccountMark(draft.to, 32.dp, if (narrow) 43.dp else 52.dp)
+            else if (draft.to != null) AccountMark(draft.to, 32.dp, if (narrow) 43.dp else 52.dp, captioned = true)
             else Entity(ledger.categories.single { it.icon == "arrow-swap-20-filled" })
         }
     }
@@ -343,7 +344,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
 @Composable
 private fun ChoiceTile(
     name: String, value: String, modifier: Modifier, enabled: Boolean,
-    open: () -> Unit, missing: Boolean = false, mark: @Composable () -> Unit
+    open: () -> Unit, missing: Boolean = false, provider: String? = null, mark: @Composable () -> Unit
 ) {
     val s = style
     val iconReveal=rememberReveal(value,260)
@@ -364,6 +365,7 @@ private fun ChoiceTile(
             ChoiceChevron()
         }
         Label(value, 13, true, if (missing) s.blue else s.text)
+        provider?.let { Label(it, 11, color = s.muted) }
     }
 }
 
@@ -461,7 +463,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                     }.background(if(chosen) s.blue.copy(.085f) else androidx.compose.ui.graphics.Color.Transparent)
                     .padding(horizontal=12.dp,vertical=8.dp),
                     horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                    option.account?.let { AccountMark(it) }
+                    option.account?.let { AccountMark(it, captioned = true) }
                     option.category?.let { Entity(it) }
                     if (panel==Panel.Payment) LajurIcon(when(option.draft.payment) {
                         "cash" -> LajurGlyph.Wallet
@@ -470,7 +472,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                     },if(chosen) s.blue else s.muted)
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                         Label(option.title,14,chosen)
-                        option.account?.let { Label(s.money(ledger.balances.getValue(it)),12,color=s.muted) }
+                        option.account?.let { Label(it.withProvider(s.money(ledger.balances.getValue(it))),12,color=s.muted) }
                     }
                     SelectionGlyph(chosen, Modifier.size(28.dp))
                 }
