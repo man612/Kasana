@@ -1,0 +1,92 @@
+name: Lajur owner APK trial (synthetic only)
+
+on:
+  push:
+    branches: [lab/lajur-apk-trial-20261217-94c759eb]
+    paths: ['.github/workflows/android-owner-apk-trial-20261217.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  owner-sample:
+    if: github.repository == 'man612/Kasana' && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      TZ: Asia/Jakarta
+      LAJUR_HOST_CENTRAL_MIRROR: '1'
+      LAJUR_ANDROID_EXPECTED_SHA: '94c759eb0a7a29cadc5701a622e2fd0e68e3a2f9'
+      LAB_VERSION_CODE: '20261217'
+    steps:
+      - name: Check out exact tested app source (not the workflow commit)
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: '94c759eb0a7a29cadc5701a622e2fd0e68e3a2f9'
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@f2beeb24e141e01a676f977032f5a29d81c9e27e
+        with:
+          distribution: temurin
+          java-version: '17'
+          check-latest: false
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          validate-wrappers: true
+          cache-read-only: true
+      - name: Check exact source, SDK and unchanged reconstruction inventory
+        run: |
+          bash scripts/lab/native/preflight.sh --require-sdk
+          test "$(git rev-parse HEAD^{tree})" = '78741378efe079afd266b5872693836449a20ba6'
+          git diff --check
+          python3 scripts/lab/native/check-route-reconstruction.py
+          python3 scripts/lab/native/test-check-apk-badging.py -v
+          python3 scripts/lab/native/test-check-profile-apk.py -v
+          echo "Owner authorized this one-off synthetic trial on 17 December 2026 WIB. Reconstruction and production acceptance gates remain OPEN."
+      - name: Re-run exact-source host tests and check image and test receipts
+        working-directory: apps/android
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace -I ../../scripts/lab/native-preview/preview-only.gradle :app:testLabDebugUnitTest :shared:testAndroidHostTest 2>&1 | tee "$RUNNER_TEMP/lajur-trial-host.log"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]] || ! grep -F 'Received status code 429 from server' "$RUNNER_TEMP/lajur-trial-host.log"; then exit 1; fi
+            sleep "$((attempt * 20))"
+          done
+      - name: Verify exact preview and passing test inventory before assembly
+        run: |
+          python3 scripts/lab/native-preview/collect-preview.py "$RUNNER_TEMP/lajur-trial-preview"
+          python3 - "$RUNNER_TEMP/lajur-trial-preview/manifest.json" <<'PY'
+          import json,sys
+          m=json.load(open(sys.argv[1]))
+          assert m['source_sha']=='94c759eb0a7a29cadc5701a622e2fd0e68e3a2f9'
+          assert len(m['screenshots'])==196
+          for key, count in [('app',210),('shared',44)]:
+              t=m['tests'][key]
+              assert t['tests']==count and all(t[k]==0 for k in ('failures','errors','skipped'))
+          print('Exact source: 254 passing tests, 196 synthetic Compose screenshots.')
+          PY
+      - name: Assemble and lint debug comparator and optimized Profile sample
+        working-directory: apps/android
+        run: |
+          ./gradlew --no-daemon --no-build-cache --max-workers=2 --stacktrace :app:assembleLabDebug :app:lintLabDebug -PlabVersionCode="$LAB_VERSION_CODE" -PlabProfileTrack=sample :app:assembleLabProfile :app:lintLabProfile
+      - name: Sign sample using disposable key and verify R8, package and permissions
+        run: |
+          bash scripts/lab/native/collect-profile-evidence.sh sample "$LAB_VERSION_CODE" "$RUNNER_TEMP/lajur-owner-apk"
+          cp "$RUNNER_TEMP/lajur-trial-preview/manifest.json" "$RUNNER_TEMP/lajur-owner-apk/host-preview-manifest.json"
+          cd "$RUNNER_TEMP/lajur-owner-apk"
+          sha256sum lajur-lab-profile-sample.apk signature.txt profile-manifest.xml profile.txt provenance.txt host-preview-manifest.json > sha256sums.txt
+          sha256sum -c sha256sums.txt
+      - name: Retain verified synthetic APK for 1 day (no release)
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: lajur-owner-trial-94c759eb
+          path: ${{ runner.temp }}/lajur-owner-apk/
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
