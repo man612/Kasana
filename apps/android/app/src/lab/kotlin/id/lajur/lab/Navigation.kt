@@ -97,15 +97,18 @@ internal fun CashSummary(month: MonthView) {
         Label(s("Arus kas bersih", "Net cash flow"), 12, color = s.muted)
         FittedRollingMoney(month.income - month.expense, 26, signed = true)
         Hairline()
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                Label(s("Pemasukan", "Income"), 11, color = s.muted)
-                RollingMoney(month.income, 15, s.green)
+        @Composable fun Item(title: String, amount: Long, ink: androidx.compose.ui.graphics.Color, mod: Modifier) {
+            Column(mod) {
+                Label(title,11,color=s.muted)
+                FittedRollingMoney(amount,15,ink)
             }
-            Column(Modifier.weight(1f)) {
-                Label(s("Pengeluaran", "Expenses"), 11, color = s.muted)
-                RollingMoney(month.expense, 15, s.red)
-            }
+        }
+        if (LocalDensity.current.fontScale>1.2f || maxOf(month.income,month.expense)>999999999L) {
+            Item(s("Pemasukan","Income"),month.income,s.green,Modifier.fillMaxWidth())
+            Item(s("Pengeluaran","Expenses"),month.expense,s.red,Modifier.fillMaxWidth())
+        } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Item(s("Pemasukan","Income"),month.income,s.green,Modifier.weight(1f))
+            Item(s("Pengeluaran","Expenses"),month.expense,s.red,Modifier.weight(1f))
         }
     }
 }
@@ -219,7 +222,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                         model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
                     }
                 }
-                ReportKind.Trends -> TrendsReport(ledger,month)
+                ReportKind.Trends -> TrendsReport(ledger,month,model)
                 ReportKind.NetWorth -> AccountHistory(ledger,month)
                 ReportKind.InvestmentCalculator -> InvestmentCalculator(ledger)
                 ReportKind.Fire -> FirePanel(session,ledger,model)

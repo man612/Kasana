@@ -68,3 +68,17 @@ internal fun Ledger.periodFlow(view: MonthView, days: Int): PeriodFlow {
     for (row in view.entries) if (row.isCashFlow && row.date.dayOfMonth<=days) bucket.add(refundIndex.net(row).signed)
     return PeriodFlow(bucket.income,bucket.expense)
 }
+
+// Projection is anchored to the book's observation date. Posted amounts
+// already participate in closing. Scheduled rows in later months do not.
+internal data class MonthProjection(val count: Int, val closing: Long?)
+internal fun Ledger.monthEndProjection(view: MonthView): MonthProjection? {
+    if (view.month != java.time.YearMonth.from(asOf)) return null
+    val end=view.month.atEndOfMonth()
+    val pending=planned.filter { it.date > asOf && it.date <= end }
+    if (pending.isEmpty()) return null
+    val exact=pending.fold(java.math.BigInteger.valueOf(view.closing)) { total,row ->
+        total.add(java.math.BigInteger.valueOf(row.signed))
+    }
+    return MonthProjection(pending.size,if(exact.bitLength()<=63) exact.toLong() else null)
+}

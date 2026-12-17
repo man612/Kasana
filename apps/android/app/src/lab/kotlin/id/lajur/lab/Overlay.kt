@@ -427,7 +427,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                         cancelDraft() else this
                                 }
                             }
-                            Panel.Trend -> Explorer(ledger, session.offset)
+                            Panel.Trend -> Explorer(ledger, session.offset, model)
                             Panel.Bills,Panel.BillDetail,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BillSkip,Panel.BillDelete -> BillPanel(session,ledger,model)
                             Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model, session)
                             Panel.Lab -> Lab(settings, model)
@@ -629,27 +629,35 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
 }
 
 @Composable
-private fun Explorer(ledger: Ledger, offset: Int) {
-    val s = style
-    val month = ledger.months[offset]
-    var selected by remember { mutableIntStateOf(month.points.lastIndex) }
-    val point = month.points[selected]
-    RevealItem(0) { Column {
-        Label(s("Saldo akun · ", "Account balance · ") + s.day(point.date), color = s.muted)
-        RollingMoney(point.value, 27)
-    } }
-    RevealItem(1) { Trend(month, Modifier.fillMaxWidth().height(180.dp), selected) }
-    if (month.points.size > 1) Slider(selected.toFloat(), { selected = it.roundToInt() },
-        valueRange = 0f..month.points.lastIndex.toFloat(), steps = month.points.size - 2,
-        modifier = Modifier.semantics { contentDescription = s.day(point.date) })
-    if (offset == 0 && ledger.planned.isNotEmpty()) {
-        Label(s("Proyeksi akhir bulan", "Projected month end"), color = s.muted)
-        Label(s.money(month.closing + ledger.planned.sumOf { it.signed }), 19, true)
+private fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
+    val s=style
+    val month=ledger.months[offset]
+    var selected by remember(month) { mutableIntStateOf(month.points.lastIndex) }
+    val projection=remember(ledger,month) { ledger.monthEndProjection(month) }
+    RevealItem(0) { BalanceInspector(month,selected,model) { selected=it } }
+    RevealItem(1) {
+        CatalogGroup {
+            CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening)
+            SheetRule()
+            CatalogRow(s("Perubahan","Change"), amount=Math.subtractExact(month.closing,month.opening))
+            if (projection!=null) {
+                SheetRule()
+                CatalogRow(s("Proyeksi akhir bulan","Projected month end"),
+                    if (projection.closing==null) s("Nilai di luar batas","Amount out of range")
+                    else projection.count.toString()+s(" transaksi terencana"," scheduled entries"),
+                    amount=projection.closing)
+            }
+        }
     }
-    Label(s("Awal bulan: ", "Opening balance: ") + s.money(month.opening))
-    Label(s("Perubahan: ", "Change: ") + s.money(month.closing - month.opening, true))
-    month.points.forEachIndexed { index, day ->
-        RevealItem(index + 3) { Action(s.day(day.date) + "    " + s.money(day.value), Modifier.fillMaxWidth(), selected == index) { selected = index } }
+    RevealItem(2) {
+        Label(s("Saldo harian","Daily balances"),14,true)
+        CatalogGroup {
+            month.points.forEachIndexed { index, point ->
+                if(index>0) SheetRule()
+                CatalogRow(s.day(point.date),amount=point.value,selected=selected==index,
+                    modifier=Modifier.testTag("balance-day-$index"),open={selected=index})
+            }
+        }
     }
 }
 

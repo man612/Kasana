@@ -7,6 +7,25 @@ import org.junit.Test
 class LedgerTest {
     private val ledger by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
 
+    @Test fun monthEndProjectionUsesOnlyUnobservedDaysOfThisMonth() {
+        val original=ledger.months.first()
+        val end=original.month.atEndOfMonth()
+        val seed=ledger.planned.first()
+        val copy=ledger.copy(planned=listOf(
+            seed.copy(id="before",date=ledger.asOf.minusDays(1),signed=11L),
+            seed.copy(id="posted-day",date=ledger.asOf,signed=22L),
+            seed.copy(id="remaining",date=ledger.asOf.plusDays(1),signed=-45000L),
+            seed.copy(id="last",date=end,signed=75000L),
+            seed.copy(id="next",date=end.plusDays(1),signed=990000L)
+        ))
+        assertEquals(MonthProjection(2,original.closing+30000L),copy.monthEndProjection(copy.months.first()))
+        assertNull(copy.monthEndProjection(copy.months[1]))
+        assertEquals(ledger.balances,copy.balances)
+        assertNull(ledger.copy(planned=emptyList()).monthEndProjection(original))
+        val overflow=ledger.copy(planned=listOf(seed.copy(date=end,signed=Long.MAX_VALUE)))
+        assertEquals(MonthProjection(1,null),overflow.monthEndProjection(original))
+    }
+
     @Test fun originalProjectionAndPerAccountBalances() {
         assertEquals(572, ledger.entries.size)
         assertEquals(6, ledger.accounts.size)

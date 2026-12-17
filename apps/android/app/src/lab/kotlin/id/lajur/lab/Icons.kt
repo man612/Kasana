@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
 // Original common 24-unit stroke grammar; motion comes from the enclosing control.
-internal enum class LajurGlyph { Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
+internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         scale(size.width / 24f, size.height / 24f, Offset.Zero) {
@@ -25,6 +25,34 @@ internal enum class LajurGlyph { Scan, Plus, Sliders, Calendar, Wallet, List, Ch
             fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2.5f) = drawRoundRect(ink, Offset(x,y), Size(w,h), CornerRadius(r), style = Stroke(1.65f))
             fun circle(x: Float, y: Float, r: Float) = drawCircle(ink,r,Offset(x,y),style=Stroke(1.65f))
             when(glyph) {
+                LajurGlyph.Loan -> {
+                    rect(3f,4f,18f,16f,4f); circle(8.5f,9f,1.35f); circle(15.5f,15f,1.35f)
+                    line(8.5f,16f,15.5f,8f)
+                }
+                LajurGlyph.Layers -> {
+                    line(3f,8f,12f,3f);line(12f,3f,21f,8f);line(21f,8f,12f,13f);line(12f,13f,3f,8f)
+                    line(3f,12f,12f,17f);line(12f,17f,21f,12f);line(3f,16f,12f,21f);line(12f,21f,21f,16f)
+                }
+                LajurGlyph.Dial -> {
+                    circle(12f,12f,9f);line(12f,3f,12f,12f);line(12f,12f,21f,12f);line(12f,12f,6f,19f)
+                }
+                LajurGlyph.Clock -> { circle(12f,12f,9f);line(12f,6f,12f,12f);line(12f,12f,16f,14f) }
+                LajurGlyph.Gauge -> {
+                    line(2f,13f,6f,13f);line(6f,13f,9f,5f);line(9f,5f,14f,19f)
+                    line(14f,19f,17f,10f);line(17f,10f,19f,13f);line(19f,13f,22f,13f)
+                }
+                LajurGlyph.Cards -> { rect(3f,5f,18f,14f);line(3f,10f,21f,10f);line(7f,15f,11f,15f) }
+                LajurGlyph.Tiles -> {
+                    for(x in listOf(3f,13.5f)) for(y in listOf(3f,13.5f)) rect(x,y,7.5f,7.5f,2f)
+                }
+                LajurGlyph.Repeat -> {
+                    line(4f,12f,4f,7f);line(4f,7f,20f,7f);line(16f,3f,20f,7f);line(16f,11f,20f,7f)
+                    line(20f,12f,20f,17f);line(4f,17f,20f,17f);line(8f,13f,4f,17f);line(8f,21f,4f,17f)
+                }
+                LajurGlyph.Home -> {
+                    line(3f,11f,12f,3f);line(12f,3f,21f,11f);line(5f,10f,5f,20f);line(19f,10f,19f,20f)
+                    line(5f,20f,19f,20f);rect(10f,13f,4f,7f,1f)
+                }
                 LajurGlyph.Scan -> {
                     rect(3f,3f,7f,7f,1f); rect(14f,3f,7f,7f,1f); rect(3f,14f,7f,7f,1f)
                     line(14f,14f,17f,14f); line(21f,14f,21f,17f); line(14f,17f,14f,21f)
@@ -86,21 +114,30 @@ internal enum class LajurGlyph { Scan, Plus, Sliders, Calendar, Wallet, List, Ch
 }
 
 internal fun FeatureRoute.glyph(): LajurGlyph = when(this) {
-    FeatureRoute.AccountList, FeatureRoute.Loans, FeatureRoute.Billing, FeatureRoute.Currencies -> LajurGlyph.Wallet
+    FeatureRoute.AccountList, FeatureRoute.Currencies -> LajurGlyph.Wallet
+    FeatureRoute.Loans -> LajurGlyph.Loan
+    FeatureRoute.Billing -> LajurGlyph.Cards
     FeatureRoute.Inventory -> LajurGlyph.Vehicle
     FeatureRoute.Venture -> LajurGlyph.Box
-    FeatureRoute.Investments, FeatureRoute.Budget -> LajurGlyph.Chart
-    FeatureRoute.Journal, FeatureRoute.Groups, FeatureRoute.Optimizations -> LajurGlyph.List
+    FeatureRoute.Investments -> LajurGlyph.Chart
+    FeatureRoute.Budget -> LajurGlyph.Dial
+    FeatureRoute.Journal -> LajurGlyph.List
+    FeatureRoute.Groups -> LajurGlyph.Layers
+    FeatureRoute.Optimizations -> LajurGlyph.Sliders
     FeatureRoute.Automations, FeatureRoute.Ai -> LajurGlyph.Spark
     FeatureRoute.Trash -> LajurGlyph.Trash
-    FeatureRoute.Goals, FeatureRoute.Trackers -> LajurGlyph.Target
-    FeatureRoute.Subscriptions, FeatureRoute.Planned -> LajurGlyph.Calendar
+    FeatureRoute.Goals -> LajurGlyph.Target
+    FeatureRoute.Trackers -> LajurGlyph.Gauge
+    FeatureRoute.Subscriptions -> LajurGlyph.Repeat
+    FeatureRoute.Planned -> LajurGlyph.Clock
     FeatureRoute.Appearance, FeatureRoute.General, FeatureRoute.Administration -> LajurGlyph.Gear
     FeatureRoute.Language -> LajurGlyph.Globe
     FeatureRoute.Security -> LajurGlyph.Shield
-    FeatureRoute.Categories, FeatureRoute.Tags -> LajurGlyph.Tag
+    FeatureRoute.Categories -> LajurGlyph.Tiles
+    FeatureRoute.Tags -> LajurGlyph.Tag
     FeatureRoute.Payees -> LajurGlyph.Person
-    FeatureRoute.AccountGroups, FeatureRoute.Sharing, FeatureRoute.Household -> LajurGlyph.Group
+    FeatureRoute.AccountGroups, FeatureRoute.Sharing -> LajurGlyph.Group
+    FeatureRoute.Household -> LajurGlyph.Home
     FeatureRoute.ImportExport -> LajurGlyph.Transfer
     FeatureRoute.Connected -> LajurGlyph.Link
 }

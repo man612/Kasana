@@ -104,3 +104,12 @@ receipt and refund details. Date Apply is pinned outside scrolling content.
 The balance trial is reached through the lazy directory. Host tests should
 exercise these actual controls and preserve draft and account invariants.
 Compare only the latest matching push manifest. Route status is unchanged.
+
+adc7764 (49972275211) passed 238 app + 44 shared host tests with 233
+synthetic PNGs. Review found an extra period row at 390 dp in Indonesian,
+repeated menu symbols and a projection that included later months. The
+next candidate adds direct daily chart selection and journal navigation,
+one shared comparison control, grouped pivot details and exact projection
+bounds. Test period limits, overflow, tap/drag, accessible progress,
+day filtering and unchanged controls against the matching push SHA.
+No physical performance or release acceptance is implied.

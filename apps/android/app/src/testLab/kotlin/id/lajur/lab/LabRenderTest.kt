@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
 import org.junit.Assert.*
@@ -20,6 +21,35 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun inspectByTapDragAndDayButtonsThenOpenOnlyThatJournalDay() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val month=book.months.first()
+        val s=Style(true,false)
+        ui.runOnIdle { model.update { copy(english=false,panel=Panel.Trend) } }
+        val chart=ui.onNodeWithTag("daily-chart")
+        chart.assertIsDisplayed().performTouchInput { click(Offset(6f,center.y)) }
+        ui.onNodeWithTag("day-label").assertTextEquals(s.day(month.points.first().date)+" "+month.month.year)
+        ui.onNodeWithTag("day-prev").assertIsNotEnabled()
+        ui.onNodeWithTag("day-next").performClick()
+        ui.onNodeWithTag("day-balance").assertTextEquals(s.money(month.points[1].value))
+        capture("balance-by-day-id-390")
+        chart.performTouchInput { swipe(Offset(12f,center.y),Offset(width-7f,center.y),320L) }
+        ui.onNodeWithTag("day-next").assertIsNotEnabled()
+        val point=month.points.last { p -> month.entries.any { it.date==p.date } }
+        chart.performSemanticsAction(SemanticsActions.SetProgress) { it(month.points.indexOf(point).toFloat()) }
+        ui.onNodeWithTag("day-balance").assertTextEquals(s.money(point.value))
+        ui.onNodeWithTag("day-journal").assertIsEnabled().performClick()
+        ui.waitForIdle()
+        val state=model.state.value
+        assertEquals(Tab.Journal,state.tab)
+        assertEquals(JournalFilter(from=point.date,until=point.date),state.filters)
+        assertEquals(setOf(point.date),book.journalResult(state.journalQuery(book)).groups.keys)
+        assertSame(book,state.ledger)
+        capture("journal-day-id-390")
+    }
+
     @Test fun directorySearchFindsToolsAndReportsAcrossLanguages() {
         start()
         val model=ui.activity.model
@@ -63,6 +93,7 @@ class LabRenderTest {
         ui.waitForIdle()
         assertEquals(expected.copy(minimum=null),model.state.value.filters)
         ui.onNodeWithTag("quick-Expense").assertIsSelected()
+        assertTrue(bounds("toolbar").height<=60f)
         capture("journal-single-rule-id-390")
         assertSame(book,model.state.value.ledger)
     }

@@ -1,11 +1,79 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+
+// One track for both reports; disabled periods cannot be selected.
+@Composable
+internal fun ComparisonGap(tag: String, selected: Int, available: Int, choose: (Int) -> Unit) {
+    val s=style
+    val values=listOf(1,3,6)
+    val target=values.indexOf(selected).coerceAtLeast(0).toFloat()
+    val phase=if (LocalReducedMotion.current) rememberUpdatedState(target)
+        else animateFloatAsState(target,spring(.86f,490f),label="Compare months")
+    Row(Modifier.fillMaxWidth().selectableGroup().background(s.field,RoundedCornerShape(24.dp))
+        .padding(3.dp).drawBehind {
+            val cell=size.width/values.size
+            val position=phase.value.coerceIn(0f,values.lastIndex.toFloat())
+            val index=if(layoutDirection==LayoutDirection.Rtl) values.lastIndex-position else position
+            drawRoundRect(s.card,Offset(index*cell,0f),Size(cell,size.height),CornerRadius(21.dp.toPx()))
+        }.height(IntrinsicSize.Min)) {
+        values.forEach { distance ->
+            val enabled=distance<=available
+            Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=48.dp).testTag("$tag-gap-$distance")
+                .motionSelect(selected==distance,enabled) { choose(distance) }
+                .padding(horizontal=3.dp,vertical=5.dp),contentAlignment=Alignment.Center) {
+                Label(distance.toString()+s(" bln"," mo"),13,selected==distance,
+                    if(!enabled)s.muted.copy(.5f) else if(selected==distance)s.text else s.muted,align=TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ComparisonLine(title:String,current:Long,prior:Long,modifier:Modifier=Modifier) {
+    val s=style
+    val delta=Math.subtractExact(current,prior)
+    Column(modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        ValuePair(s.money(delta,true),Modifier.fillMaxWidth(),size=14) { Label(title,13,true) }
+        if(LocalDensity.current.fontScale>1.2f || maxOf(s.money(current).length,s.money(prior).length)>15) {
+            Label(s.money(current),12,color=s.text)
+            Label(s.money(prior),12,color=s.muted)
+        } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            FittedRollingMoney(current,12,s.muted,modifier=Modifier.weight(1f),minSize=11)
+            FittedRollingMoney(prior,12,s.muted,modifier=Modifier.weight(1f),minSize=11,align=TextAlign.End)
+        }
+    }
+}
+
+@Composable
+internal fun ComparisonHeader(current:java.time.YearMonth, previous:java.time.YearMonth, days:Int) {
+    val s=style
+    Column(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Label(s("Selisih · tanggal 1–","Change · days 1–")+days,14,true)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Label(s.month(current),12,true,color=s.muted)
+            Label(s.month(previous),12,true,color=s.muted)
+        }
+    }
+}
 
 @Composable
 internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
@@ -73,18 +141,18 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                 .semantics { stateDescription=if(expanded==i) s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
                 .padding(12.dp),
                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Label(label,14,true,modifier=Modifier.weight(1f))
-                    Label(s.money(line.net,true),14,true)
+                ValuePair(s.money(line.net,true),Modifier.fillMaxWidth(),size=14) {
+                    Label(label,14,true)
                 }
-                Label(line.count.toString()+s(" transaksi · "," transactions · ")+
-                    if(expanded==i) s("Tutup rincian","Hide details") else s("Rincian","Details"),12,color=s.blue)
+                Label(line.count.toString()+s(" transaksi"," transactions")+
+                    if(expanded==i) "  −" else "  +",12,color=s.blue)
                 if (line.income>0 && line.expense>0) {
                     Label(s("Masuk  ","In  ")+s.money(line.income),13,color=s.green)
                     Label(s("Keluar  ","Out  ")+s.money(line.expense),13,color=s.red)
                 }
             }
-            if (expanded==i) {
+            Column(Modifier.fillMaxWidth().resizeForContent()) {
+              if (expanded==i) {
                 val items=details[line.key].orEmpty()
                 var count by remember(line) { mutableIntStateOf(5) }
                 Column(Modifier.fillMaxWidth().testTag("pivot-detail").padding(horizontal=12.dp,vertical=6.dp)) {
@@ -92,17 +160,18 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                         model.update { openJournal(pivotFilter(axis,line.key)) }
                     }
                     items.take(count).forEach { (row,amount) ->
-                        Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            Column(Modifier.weight(1f)) {
+                        ValuePair(s.money(amount,true),Modifier.fillMaxWidth().padding(vertical=7.dp),
+                            if(amount>0)s.green else s.text) {
+                            Column {
                                 Label(row.note.ifBlank { row.category.name },13,true)
                                 Label(s.day(row.date)+" · "+row.account.name,12,color=s.muted)
                                 if (amount!=row.signed) Label(s("Nominal asli ","Original amount ")+s.money(row.signed,true),12,color=s.muted)
                             }
-                            Label(s.money(amount,true),13,true,if(amount>0)s.green else s.text)
                         }
                     }
                     if (items.size>count) Action(s("Muat lagi","Load more"),Modifier.fillMaxWidth()) { count+=5 }
                 }
+              }
             }
         }
     }
@@ -110,37 +179,28 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
 }
 
 @Composable
-internal fun TrendsReport(ledger:Ledger,month:MonthView) {
+internal fun TrendsReport(ledger:Ledger,month:MonthView,model:LabModel) {
     val s=style
     val older=ledger.months.filter { it.month<month.month }
     var distance by remember(month.month) { mutableIntStateOf(1) }
-    RollingMoney(month.closing,27)
-    Trend(month,Modifier.fillMaxWidth().height(122.dp))
+    var selected by remember(month) { mutableIntStateOf(month.points.lastIndex) }
+    BalanceInspector(month,selected,model) { selected=it }
     if (older.isEmpty()) {
         Label(s("Riwayat pembanding belum tersedia.","No earlier history."),color=s.muted)
         return
     }
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        for (n in listOf(1,3,6)) Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f)
-            .testTag("trend-gap-"+n).semantics { selected=distance==n },primary=distance==n,
-            enabled=n<=older.size) { distance=n }
-    }
+    ComparisonGap("trend",distance,older.size) { distance=it }
     val other=older[distance-1]
     val days=minOf(month.points.size,other.points.size)
     val current=remember(ledger,month.month,days) { ledger.periodFlow(month,days) }
     val previous=remember(ledger,other.month,days) { ledger.periodFlow(other,days) }
-    Label(s("Tanggal 1–","Days 1–")+days+" · "+s.month(month.month)+" / "+s.month(other.month),13,color=s.muted)
+    ComparisonHeader(month.month,other.month,days)
     CatalogGroup {
-        fun subtitle(now:Long,then:Long)=s.money(now)+" / "+s.money(then)
-        CatalogRow(s("Selisih pemasukan","Income change"),subtitle(current.income,previous.income),
-            Math.subtractExact(current.income,previous.income))
+        ComparisonLine(s("Pemasukan","Income"),current.income,previous.income)
         SheetRule()
-        CatalogRow(s("Selisih pengeluaran","Expense change"),subtitle(current.expense,previous.expense),
-            Math.subtractExact(current.expense,previous.expense))
+        ComparisonLine(s("Pengeluaran","Expenses"),current.expense,previous.expense)
         SheetRule()
-        val now=month.points[days-1].value
-        val then=other.points[days-1].value
-        CatalogRow(s("Selisih saldo","Balance change"),subtitle(now,then),Math.subtractExact(now,then))
+        ComparisonLine(s("Saldo","Balance"),month.points[days-1].value,other.points[days-1].value)
     }
 }
 
@@ -149,7 +209,7 @@ internal fun AccountHistory(ledger:Ledger,month:MonthView) {
     val s=style
     val values=remember(ledger,month.month) { ledger.accountValuesAt(month.points.last().date) }
     Label(s("Saldo rekening per ","Account balances at ")+s.day(month.points.last().date),13,color=s.muted)
-    RollingMoney(month.closing,28)
+    FittedRollingMoney(month.closing,28)
     InvestmentHistory(ledger,month)
     CatalogGroup {
         CatalogRow(s("Aset rekening","Account assets"), amount=values.values.filter { it>0 }.sum())
@@ -169,7 +229,7 @@ internal fun DriverReport(ledger: Ledger, month: MonthView) {
     val s=style
     val changes=remember(ledger,month.month) { ledger.balanceChanges(month) }
     Label(s("Perubahan saldo","Balance change"),13,color=s.muted)
-    RollingMoney(Math.subtractExact(month.closing,month.opening),28,signed=true)
+    FittedRollingMoney(Math.subtractExact(month.closing,month.opening),28,signed=true)
     CatalogGroup {
         CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening)
         SheetRule()

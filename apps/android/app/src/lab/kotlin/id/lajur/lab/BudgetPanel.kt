@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.checkedSum
 import id.lajur.mobile.parseLabAmount
@@ -49,14 +50,38 @@ private fun budgetAmount(digits:String):Long? =
                 FittedRollingMoney(remaining,30,if(remaining<0)s.red else s.text)
                 Meter((-net).coerceAtLeast(0),assigned,if(remaining<0)s.red else s.green)
             }}
-            RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                BudgetMetric(s("Dialokasikan","Assigned"),assigned,s.text,Modifier.weight(1f))
-                BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.weight(1f))
-            }}
-            RevealItem(2){Action(s("Tambah alokasi","Add allocation"),Modifier.fillMaxWidth().testTag("budget-create"),true){
-                model.update{copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=null,budgetIssue=null)}
-            }}
-            CompareBudget(ledger,budget)
+            RevealItem(1) {
+                val large = LocalDensity.current.fontScale>1.15f || maxOf(s.money(assigned).length,s.money(net).length)>14
+                if (large) {
+                    BudgetMetric(s("Dialokasikan","Assigned"),assigned,s.text,Modifier.fillMaxWidth())
+                    BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.fillMaxWidth())
+                } else Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    BudgetMetric(s("Dialokasikan","Assigned"),assigned,s.text,Modifier.weight(1f))
+                    BudgetMetric(s("Aktivitas bersih","Net activity"),net,if(net<0)s.red else s.green,Modifier.weight(1f))
+                }
+            }
+            var compare by remember { mutableStateOf(false) }
+            RevealItem(2) {
+                @Composable fun Add(mod:Modifier) {
+                    Action(s("Tambah alokasi","Add allocation"),mod.testTag("budget-create"),true) {
+                        model.update { copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=null,budgetIssue=null) }
+                    }
+                }
+                @Composable fun Compare(mod:Modifier) {
+                    Action(if(compare) s("Tutup","Hide comparison") else s("Bandingkan","Compare"),
+                        mod.testTag("budget-compare")) { compare=!compare }
+                }
+                if (LocalDensity.current.fontScale>1.15f) {
+                    Add(Modifier.fillMaxWidth())
+                    Compare(Modifier.fillMaxWidth())
+                } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Add(Modifier.weight(1.1f).fillMaxHeight())
+                    Compare(Modifier.weight(1f).fillMaxHeight())
+                }
+                Column(Modifier.fillMaxWidth().resizeForContent(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(compare) CompareBudget(ledger,budget)
+                }
+            }
             val groups=budget.groups.map{it.id to it.name}+listOf(null to s("Tanpa grup","Ungrouped"))
             groups.forEachIndexed{index,(groupId,groupName)->
                 val rows=budget.lines.filter{it.groupId==groupId}
@@ -219,30 +244,20 @@ private fun budgetAmount(digits:String):Long? =
 @Composable
 private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
     val s=style
-    var expanded by remember { mutableStateOf(false) }
     var distance by remember { mutableIntStateOf(1) }
-    Action(if(expanded) s("Tutup perbandingan","Hide comparison") else s("Bandingkan bulan","Compare months"),
-        Modifier.fillMaxWidth().testTag("budget-compare")) { expanded=!expanded }
-    if (!expanded) return
     val (current,prior)=remember(ledger,plan,distance) { ledger.compareBudget(plan,distance) }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        for (n in listOf(1,3,6)) Action(n.toString()+s(" bln"," mo"),
-            Modifier.weight(1f).testTag("budget-gap-$n"),distance==n) { distance=n }
-    }
+    ComparisonGap("budget",distance,ledger.months.lastIndex) { distance=it }
     val days=current.plan.end.minusDays(1).dayOfMonth
-    Label(s("Tanggal 1–","Days 1–")+days+" · "+s.month(java.time.YearMonth.from(current.plan.start))+
-        " / "+s.month(java.time.YearMonth.from(prior.plan.start)),13,true)
-    Label(s("Simulasi memakai alokasi hari ini untuk kedua bulan. Anggaran lama tidak diubah.",
-        "Both months use today's allocations. Past budgets are unchanged."),12,color=s.muted)
+    Label(s("Simulasi dengan alokasi saat ini untuk kedua bulan.",
+        "Both months use current allocations."),12,color=s.muted)
+    ComparisonHeader(java.time.YearMonth.from(current.plan.start),java.time.YearMonth.from(prior.plan.start),days)
     CatalogGroup {
-        CatalogRow(s("Selisih sisa anggaran","Available balance difference"),
-            s.money(current.available)+" / "+s.money(prior.available),checkedSum(current.available,-prior.available),
-            modifier=Modifier.testTag("budget-variance"))
+        ComparisonLine(s("Sisa anggaran","Available"),current.available,prior.available,Modifier.testTag("budget-variance"))
         for (line in plan.lines) {
             val a=checkedSum(line.assigned,current.activity.getValue(line.id))
             val b=checkedSum(line.assigned,prior.activity.getValue(line.id))
             SheetRule()
-            CatalogRow(line.name,s.money(a)+" / "+s.money(b),checkedSum(a,-b))
+            ComparisonLine(line.name,a,b)
         }
     }
 }

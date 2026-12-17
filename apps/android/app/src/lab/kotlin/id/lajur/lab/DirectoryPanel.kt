@@ -49,7 +49,18 @@ private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Desti
         }
     }
     val reports = ReportKind.entries.map { report ->
-        Destination("menu-report-"+report.name,s.reportName(report),LajurGlyph.Chart,
+        val icon = when(report) {
+            ReportKind.Spending -> LajurGlyph.Dial
+            ReportKind.Trends -> LajurGlyph.Gauge
+            ReportKind.CashFlow -> LajurGlyph.Transfer
+            ReportKind.NetWorth -> LajurGlyph.Wallet
+            ReportKind.Pivot -> LajurGlyph.Tiles
+            ReportKind.Drivers -> LajurGlyph.Layers
+            ReportKind.Contributions -> LajurGlyph.Chart
+            ReportKind.InvestmentCalculator -> LajurGlyph.Loan
+            ReportKind.Fire -> LajurGlyph.Target
+        }
+        Destination("menu-report-"+report.name,s.reportName(report),icon,
             "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}") {
             model.update { copy(panel=Panel.Report,report=report) }
         }

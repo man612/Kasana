@@ -278,7 +278,7 @@ private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, p
         val reserve = when (tab) {
             Tab.Dashboard -> 122
             Tab.Analysis -> 152
-            else -> 193
+            else -> if (s.english) 193 else 159
         }
         // Reserve two full arrow targets plus the month label before allocating a title.
         val wrap = dated && maxWidth < ((if (hasTool) 192 else 144) + reserve * scale).dp
@@ -619,14 +619,15 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
 }
 
 @Composable
-internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.points.lastIndex) {
+internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.points.lastIndex,
+    showGuide: Boolean = false, tracking: Boolean = false) {
     val points = month.points
     val s = style
     val description = s.day(points[selected].date) + ": " + s.money(points[selected].value)
     val reduced = LocalReducedMotion.current
     val chartReveal = rememberReveal(month.month, 300)
     val visualSelection = animateFloatAsState(selected.toFloat(),
-        if (reduced) snap() else spring(.90f, 500f), label = "Trend marker")
+        if (reduced || tracking) snap() else spring(.90f, 500f), label = "Trend marker")
     Spacer(modifier.semantics { contentDescription = description }.padding(6.dp).drawWithCache {
         val low = points.minOf { it.value }
         val range = points.maxOf { it.value } - low
@@ -674,6 +675,10 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
             val dot = Offset(u*u*u*a.x + 3*u*u*t*middle + 3*u*t*t*middle + t*t*t*b.x,
                 u*u*u*a.y + 3*u*u*t*a.y + 3*u*t*t*b.y + t*t*t*b.y)
             val markerAlpha = Motion.smooth((visible - .70f) / .30f)
+            if (showGuide) {
+                drawLine(s.blue.copy(alpha=.38f*markerAlpha),Offset(dot.x,0f),Offset(dot.x,size.height),1.dp.toPx())
+                drawCircle(s.blue.copy(alpha=.15f*markerAlpha),outer*2.4f,dot)
+            }
             drawCircle(s.blue.copy(alpha = markerAlpha), outer, dot)
             drawCircle(s.card.copy(alpha = markerAlpha), inner, dot)
         }
