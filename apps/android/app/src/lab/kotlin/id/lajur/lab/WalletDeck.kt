@@ -144,7 +144,11 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
     val scale=density.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("wallet-deck")) {
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
-        val peek=if (large) (56+30*scale).dp else (maxWidth*.188f).coerceIn(61.dp,82.dp)
+        // Quantize once. Rounding (index * peek) independently of each
+        // header can make two adjacent click targets overlap by one pixel.
+        val desiredPeek=if (large) (56+30*scale).dp else (maxWidth*.188f).coerceIn(61.dp,82.dp)
+        val peekPx=with(density) { desiredPeek.roundToPx() }
+        val peek=with(density) { peekPx.toDp() }
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
         val visible=with(density) { Rect(0f,0f,maxWidth.toPx(),(height+96.dp).toPx()) }
         Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex)) {
@@ -155,7 +159,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
                     val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(.86f,380f),label="Card lift")
                     // All cards stay full size. Only the offset and draw order change.
                     val surface=Modifier.fillMaxWidth().height(height)
-                        .offset { androidx.compose.ui.unit.IntOffset(0,(peek*slot.value).roundToPx()) }
+                        .offset { androidx.compose.ui.unit.IntOffset(0,(peekPx*slot.value).roundToInt()) }
                         .testTag("face-"+account.id).revealAt(reveal,i,8f,.86f)
                         .graphicsLayer {
                             val amount = (lift.value*(1f-lift.value)).coerceIn(0f,.25f)
@@ -229,7 +233,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         val issued=art?.resource!=null
         if (issued) {
             Box(top,contentAlignment=if(brand==Institution.Bca) Alignment.BottomStart else Alignment.CenterStart) {
-                Box(Modifier.padding(bottom=4.dp)) { Balance() }
+                Box(Modifier.padding(bottom=2.dp)) { Balance() }
             }
         } else if (large) Column(top,verticalArrangement=Arrangement.SpaceEvenly) {
             HeaderLogo()

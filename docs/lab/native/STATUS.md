@@ -324,3 +324,7 @@ Align the eye with a 36dp face inside a 48dp button, sample the transition,
 separate permission scopes and exercise an unpriced position followed by
 a manual quote. Refine venture, goal, tracker and bill details in the same
 lab. Recheck the follow-up SHA separately.
+
+50038082603 detected overlapping wallet header hit boxes after tightening
+the stack. Round each slot's height once in physical pixels and share that
+value for the header and every offset. Keep the strict hit-box assertion.
