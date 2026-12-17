@@ -70,6 +70,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val id=remember { account?.id ?: UUID.randomUUID().toString() }
     var name by remember{mutableStateOf(account?.name.orEmpty())}
     var initials by remember{mutableStateOf(account?.initials.orEmpty())}
+    var cardStyle by remember { mutableStateOf(account?.cardStyle) }
     var logo by remember { mutableStateOf(account?.logoKey) }
     var color by remember{mutableStateOf(account?.color ?: "#4384ce")}
     var kind by remember { mutableStateOf(ManualAccountKind.entries.firstOrNull{it.key==info?.kind} ?: ManualAccountKind.General) }
@@ -87,7 +88,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
             summary.bringIntoView()
         }
     }
-    val preview = Account(id, name, color, initials.ifBlank { name.take(2).uppercase() }.ifBlank { "?" }, 0, logoKey = logo)
+    val preview = Account(id, name, color, initials.ifBlank { name.take(2).uppercase() }.ifBlank { "?" }, 0, logoKey = logo, cardStyle = cardStyle)
     val openAmount=parseAccountAmount(opening)?.takeIf{it>=0}?.let{if(negative)-it else it}
     val credit=parseAccountAmount(limit)?.takeIf{it>=0}
     val enabled=!session.saving
@@ -104,6 +105,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         Label(s("Nama akun","Account name"),13,true,s.muted)
         Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
         InstitutionPicker(preview, enabled) { logo = it; previewRevision++ }
+        CardStylePicker(preview, enabled) { cardStyle = it }
         Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
         Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
         Palette(color,enabled){color=it}
@@ -150,8 +152,8 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     RevealItem(4) {
         Action(s("Simpan akun","Save account"),Modifier.fillMaxWidth().testTag("account-save"),true,
             enabled=enabled&&name.isNotBlank()&&(editing || (openAmount!=null&&credit!=null))) {
-            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment,logo)
-            else AccountChange.Create(id,name,color,initials,kind,payment,requireNotNull(openAmount),requireNotNull(credit),logo)
+            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment,logo,cardStyle)
+            else AccountChange.Create(id,name,color,initials,kind,payment,requireNotNull(openAmount),requireNotNull(credit),logo,cardStyle)
             model.applyAccount(change)
         }
     }

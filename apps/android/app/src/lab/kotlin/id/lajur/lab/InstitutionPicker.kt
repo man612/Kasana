@@ -18,7 +18,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.Brush
 import android.content.res.Resources
 import android.util.LruCache
 import androidx.core.graphics.BitmapCompat
@@ -33,20 +35,90 @@ import androidx.compose.ui.unit.dp
 // Large reductions in one draw lose thin strokes. Cache the final raster only,
 // with a hard cap and no activity or configuration references. These assets
 // are invariant nodpi resources and only the target pixel size changes.
-private data class RasterSize(val art: Int, val w: Int, val h: Int)
+private data class RasterSize(val art: Int, val w: Int, val h: Int, val compact: Institution? = null)
 private val badgeCache = object : LruCache<RasterSize, ImageBitmap>(2 * 1024 * 1024) {
     override fun sizeOf(key: RasterSize, value: ImageBitmap) = value.width * value.height * 4
 }
 
 private fun badgeImage(resources: Resources, key: RasterSize): ImageBitmap {
     badgeCache.get(key)?.let { return it }
-    val source = requireNotNull(BitmapFactory.decodeResource(resources, key.art))
+    val original = requireNotNull(BitmapFactory.decodeResource(resources, key.art))
+    val source = original.symbol(key.compact)
     val ratio = minOf(key.w.toFloat()/source.width, key.h.toFloat()/source.height, 1f)
     val w = (source.width * ratio).roundToInt().coerceAtLeast(1)
     val h = (source.height * ratio).roundToInt().coerceAtLeast(1)
     val result = BitmapCompat.createScaledBitmap(source, w, h, null, false).asImageBitmap()
     badgeCache.put(key, result)
     return result
+}
+
+// Coordinates refer to the bundled nodpi files. Only isolate a complete emblem.
+// A wordmark without a separate symbol stays intact. Never stretch to fill the tile.
+private fun Bitmap.symbol(brand: Institution?): Bitmap {
+    fun region(w: Int, h: Int = height, x: Int = 0, y: Int = 0) =
+        Bitmap.createBitmap(this, x, y, w, h)
+    return when (brand) {
+        Institution.Bca -> region(113)
+        Institution.Mandiri -> region(221, 46, 139).copy(Bitmap.Config.ARGB_8888, true).apply {
+            // The dot of the i sits inside the bounding box of the gold ribbon.
+            for (y in 0 until height) for (x in 0 until width) {
+                val p = getPixel(x, y)
+                if (android.graphics.Color.blue(p) > android.graphics.Color.red(p)) setPixel(x, y, 0)
+            }
+        }
+        Institution.Bri -> region(135,135)
+        Institution.Bni -> region(99)
+        Institution.Gopay -> region(79,76,5,4)
+        Institution.Dana -> region(103)
+        Institution.Shopee -> region(67,71,0,59)
+        Institution.Syariah -> region(50)
+        Institution.Digital -> region(54)
+        Institution.Cimb -> region(55)
+        Institution.Sea -> region(106)
+        Institution.Jenius -> region(101)
+        Institution.Diy -> region(45, height,132)
+        Institution.Bjb -> region(171,90,101)
+        Institution.Permata -> region(69)
+        Institution.Mega -> region(275,126,37)
+        Institution.Neo -> region(230,98,38)
+        Institution.Super -> region(75)
+        Institution.Ocbc -> region(98)
+        Institution.Panin -> region(47)
+        Institution.Uob -> region(103)
+        Institution.Hsbc -> region(194)
+        Institution.Dbs -> region(103)
+        else -> this
+    }
+}
+
+@Composable
+internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
+    val shape = RoundedCornerShape(size * .31f)
+    val resources = LocalContext.current.resources
+    val inset = size * when (issuer) {
+        Institution.Mandiri, Institution.Jago, Institution.Ovo, Institution.Bsi, Institution.Allo,
+        Institution.Jateng, Institution.Jatim, Institution.Maybank, Institution.Danamon -> .085f
+        else -> .145f
+    }
+    val side = with(LocalDensity.current) { (size.roundToPx() - 2 * inset.roundToPx()).coerceAtLeast(1) }
+    val raster = RasterSize(issuer.art, side, side, issuer)
+    val bitmap = remember(raster) { badgeImage(resources, raster) }
+    val tint = when (issuer) {
+        Institution.Mandiri -> Color(0xff102540)
+        Institution.Gopay -> Color(0xff092d36)
+        Institution.Jago -> Color(0xff392210)
+        Institution.Dana -> Color(0xff102b45)
+        Institution.Bca, Institution.Bri -> Color(0xffc1dafa)
+        Institution.Link, Institution.Shopee -> Color(0xff391e1b)
+        else -> if (style.dark) Color(0xffdce1e9) else Color(0xfff5f6f9)
+    }
+    val sheen = Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(tint, Color.White, .105f), tint))
+    Box(Modifier.size(size).testTag("issuer-" + issuer.key).background(sheen, shape)
+        .border(1.dp, if (style.dark) Color.White.copy(.10f) else Color.Black.copy(.09f), shape)
+        .padding(inset)) {
+        Image(bitmap, if (detectAccountMark(adjacent) == issuer.key) null else issuer.title,
+            Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    }
 }
 
 // Full, untinted local artwork, independent of font scale and account palette.

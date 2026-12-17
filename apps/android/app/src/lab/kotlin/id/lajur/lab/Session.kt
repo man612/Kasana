@@ -48,7 +48,7 @@ internal data class Session(
     val selectedAccountId: String? = null, val report: ReportKind = ReportKind.Spending,
     val feature: FeatureRoute? = null, val english: Boolean? = false, val selectedEntityId: String? = null,
     val metadata: MetadataContext? = null, val metadataIssue: MetadataIssue? = null,
-    val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
+    val walletMode: Boolean = false, val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
     val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false, val selectedBillId:String?=null, val billIssue:BillIssue?=null,
     val selectedBudgetLineId:String?=null,val budgetIssue:BudgetIssue?=null,

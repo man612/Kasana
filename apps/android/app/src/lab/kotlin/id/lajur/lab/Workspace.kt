@@ -64,8 +64,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val s = style
     val filter = session.filter
     val filters = session.filters
-    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("workspace"),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp)) {
+    val stream = rememberReveal(filters to filter, 300)
+    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().padding(bottom = 78.dp).testTag("workspace"),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp)) {
         when (tab) {
             Tab.Dashboard -> {
                 val rows=dashboardRows(session.widgets,paired)
@@ -88,7 +89,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 row.forEach { placement ->
                                     val tile=Modifier.weight(1f).fillMaxHeight()
                                     when(placement.id) {
-                                        WidgetId.Spending -> SpendingTile(month,ledger,tile) {
+                                        WidgetId.Spending -> SpendingTile(month,tile) {
                                             model.update { copy(panel=Panel.Report,report=ReportKind.Spending) }
                                         }
                                         WidgetId.Subscriptions -> BillsTile(ledger,tile) {
@@ -104,17 +105,27 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.tabItem(reveal, 0)) {
-                    AccountPortfolio(ledger) { account ->
+                    if (session.walletMode) {
+                        val total = remember(ledger) { AccountMix(ledger.balances).net }
+                        Label(s("Saldo bersih","Net balance"), 12, color=s.muted)
+                        if (total.bitLength() <= 63) FittedRollingMoney(total.toLong(),29)
+                        else Label(s.grossMoney(total),20,true)
+                    } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
                 } }
                 item("account-title") {
                     Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Label(s("Rekening", "Account list"),15,true,modifier=Modifier.weight(1f))
+                        Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
+                            15,true,modifier=Modifier.weight(1f))
+                        DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
+                        Spacer(Modifier.width(6.dp))
                         Action(s("Urutkan", "Sort"),Modifier.testTag("account-sort")) {model.update{copy(panel=Panel.AccountSort)}}
                     }
                 }
-                item("account-rows") {
+                if (session.walletMode) item("wallet") {
+                    WalletDeck(ledger, session.accountSort, model)
+                } else item("account-rows") {
                     Column(Modifier.clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp)) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
                         val roots=ledger.childAccountGroups(null)
@@ -143,7 +154,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 item("account-groups") {
-                    Card{
+                    Column(Modifier.padding(top=12.dp).clip(RoundedCornerShape(20.dp)).background(s.card)
+                        .padding(horizontal=4.dp,vertical=3.dp)) {
                         CatalogRow(s("Grup akun","Account groups"),ledger.catalog.accountGroups.size.toString()+s(" grup"," groups"),glyph=LajurGlyph.Group,
                             modifier=Modifier.testTag("account-groups"),open={model.update{copy(panel=Panel.AccountGroups,selectedAccountGroupId=null,accountGroupIssue=null)}})
                     }
@@ -198,13 +210,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     item(date.toString(), "day") {
                         val net = remember(summary, date) { summary.netOn(date) }
                         val amount = s.money(net, true)
-                        ValuePair(amount, Modifier.tabItem(reveal, groupIndex + 1).fillMaxWidth()
-                            .padding(top = 14.dp, bottom = 2.dp).testTag("journal-day-" + date)
+                        ValuePair(if (rows.size == 1) "" else amount, Modifier.tabItem(stream, groupIndex + 1).fillMaxWidth()
+                            .padding(start=4.dp,end=4.dp,top = 10.dp, bottom = 7.dp).testTag("journal-day-" + date)
                             .clearAndSetSemantics {
                                 heading()
                                 contentDescription = s.day(date) + " " + date.year + s(", arus bersih ", ", net flow ") + amount
                             }, s.muted, 12) {
-                            Label(s.day(date) + " " + date.year, 12, true, s.muted)
+                            Label(s.day(date) + " " + date.year, 13, true, s.text)
                         }
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
@@ -212,13 +224,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             topEnd = if (index == 0) 16.dp else 0.dp,
                             bottomStart = if (index == rows.lastIndex) 16.dp else 0.dp,
                             bottomEnd = if (index == rows.lastIndex) 16.dp else 0.dp)
-                        Column(Modifier.tabItem(reveal, groupIndex + index + 2).clip(shape).background(s.card)
+                        Column(Modifier.tabItem(stream, groupIndex + index + 2).clip(shape).background(s.card)
                             .padding(horizontal = 11.dp)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
                                     e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Budget) && it!=e.signed
                                 })
-                            if (index != rows.lastIndex) Hairline()
+                            if (index != rows.lastIndex) Box(Modifier.padding(start=50.dp)) { Hairline() }
                         }
                     }
                 }
@@ -243,10 +255,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
 }
 
 internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean,
-    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean)
+    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false)
 
 internal fun Session.workspace(): WorkspaceState =
-    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming)
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode)
 
 @Composable
 private fun Section(value: String, modifier: Modifier = Modifier) {
@@ -435,75 +447,68 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
 }
 
 @Composable
-private fun SpendingTile(month:MonthView,ledger:Ledger,modifier:Modifier,open:()->Unit) {
-    val s=style
-    Insight(modifier.testTag("insight-spending"),s("Pengeluaran","Spending"),month.expense,open) {
-        val comparison=remember(month,ledger) { ledger.spendingComparison(month) }
-        val delta=comparison?.let { (now,previous) ->
-            if(previous>0L) (now-previous).toDouble()*100/previous else null
-        }
-        Label(delta?.let {
-            val locale=if(s.english) java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID")
-            val prior=month.month.minusMonths(1)
-            val days=minOf(month.points.size,prior.lengthOfMonth())
-            val dates=(if(days>1) "1–" else "")+s.day(prior.atDay(days))
-            String.format(locale,"%+.1f%%",it)+" vs "+dates
-        } ?: s("Bulan terpilih","Selected month"),11,color=s.muted)
-        Box(Modifier.fillMaxWidth().weight(1f).heightIn(min=80.dp),contentAlignment=Alignment.Center) {
-            SpendingDonut(month,Modifier.size(78.dp))
-        }
-        val top=month.spending.firstOrNull()
-        if (top!=null) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(pigment(top.first.color),CircleShape))
-            Label(top.first.name,11,color=s.muted,modifier=Modifier.weight(1f).padding(horizontal=5.dp),lines=2)
-            Label(((top.second.toDouble()/month.expense.coerceAtLeast(1))*100).toInt().toString()+"%",11,true)
-        }
-    }
+private fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
+    val s = style
+    val top = month.spending.firstOrNull()
+    val last = month.points.lastOrNull()?.date
+    val period = if (last != null && last.dayOfMonth < month.month.lengthOfMonth())
+        (if (last.dayOfMonth > 1) "1–" else "") + s.day(last) + " " + last.year
+        else s.month(month.month)
+    val share = if (top == null || month.expense <= 0L) 0
+        else Math.round(100.0 * top.second / month.expense).toInt()
+    Insight(modifier.testTag("insight-spending"),s("Pengeluaran","Spending"),month.expense,
+        period, s("Terbesar","Largest category"), top?.first?.name ?: s("Belum ada","None yet"),
+        if (top == null) "—" else s.money(top.second) + " · $share%",
+        top?.let { pigment(it.first.color) } ?: s.muted, LajurGlyph.Chart, open)
 }
 
 @Composable
 private fun BillsTile(ledger:Ledger,modifier:Modifier,open:()->Unit) {
-    val s=style
-    val bills=remember(ledger) { ledger.activeBills().filter { it.direction==Kind.Expense } }
-    val schedule=remember(bills) { bills.filter { it.due!=null }.sortedBy { it.due }.take(2) }
-    Insight(modifier.testTag("insight-bills"),s("Biaya berulang","Recurring bills"),ledger.bills.monthly(),open) {
-        Label(s("${bills.size} aktif · per bulan","${bills.size} active · monthly"),11,color=s.muted)
-        Spacer(Modifier.weight(1f))
-        if (schedule.isEmpty()) Label(s("Belum ada jadwal","No due dates"),12,color=s.muted)
-        schedule.forEachIndexed { index,bill ->
-            if(index>0) Hairline()
-            val date=requireNotNull(bill.due)
-            val overdue=date<ledger.asOf
-            Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                Column(Modifier.widthIn(min=35.dp).background(s.field,RoundedCornerShape(11.dp)).padding(4.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally) {
-                    Label(date.dayOfMonth.toString(),13,true,if(overdue)s.red else s.text)
-                    Label(s.month(java.time.YearMonth.from(date)).substringBefore(' '),11,color=s.muted)
-                }
-                Column(Modifier.weight(1f)) {
-                    Label(bill.name,11,true,lines=2)
-                    if(overdue) Label(s("Terlambat","Overdue"),11,color=s.red)
-                    Label(bill.expectedAmount?.let { s.money(it) } ?: s("Belum ditentukan","Not set"),11,color=s.muted)
-                }
-            }
-        }
-        Label(s.money(ledger.bills.yearly())+s("/tahun","/yr"),11,color=s.muted)
+    val s = style
+    val next = remember(ledger) {
+        ledger.activeBills().filter { it.direction == Kind.Expense && it.due != null }.minByOrNull { requireNotNull(it.due) }
     }
+    val due = next?.due
+    val overdue = due != null && due < ledger.asOf
+    val label = when {
+        due == null -> s("Jatuh tempo","Due date")
+        overdue -> s("Lewat ","Overdue ") + s.day(due)
+        else -> s("Jatuh tempo ","Due ") + s.day(due)
+    }
+    Insight(modifier.testTag("insight-bills"),s("Tagihan rutin","Recurring bills"),ledger.bills.monthly(),
+        s("Rata-rata per bulan","Monthly average"),label, next?.name ?: s("Belum dijadwalkan","Not scheduled"),
+        next?.expectedAmount?.let { s.money(it) } ?: if(next==null) "—" else s("Belum ditentukan","Not set"),
+        if (overdue) s.red else s.blue, LajurGlyph.Calendar, open)
 }
 
 @Composable
-private fun Insight(modifier: Modifier, title: String, amount: Long, open: () -> Unit,
-    body: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.heightIn(min = 208.dp).motionClick(onClick = open)
-        .clip(RoundedCornerShape(20.dp)).background(style.card).padding(13.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Label(title, 12, true, modifier = Modifier.weight(1f))
+private fun Insight(modifier:Modifier,title:String,amount:Long,period:String,caption:String,name:String,
+    detail:String,tint:Color,glyph:LajurGlyph,open:()->Unit) {
+    val s = style
+    val progress = rememberReveal(name to detail,360)
+    Column(modifier.heightIn(min=189.dp).clip(RoundedCornerShape(20.dp)).motionClick(onClick=open)
+        .background(s.card).padding(13.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Label(title,13,true,modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
+        Spacer(Modifier.height(6.dp))
         FittedRollingMoney(amount,19)
-        body()
+        Label(period,11,color=s.muted)
+        Spacer(Modifier.height(12.dp))
+        Hairline()
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            LajurIcon(glyph,tint,Modifier.size(16.dp).graphicsLayer {
+                rotationZ = (Motion.revealGeometry(progress.value,0)-1f)*28f
+            })
+            Label(caption,11,color=s.muted)
+        }
+        Spacer(Modifier.height(4.dp))
+        Column(Modifier.revealAt(progress,1,5f,.70f)) {
+            Label(name,12,true,lines=2)
+            Label(detail,11,color=s.muted)
+        }
     }
 }
 
@@ -638,15 +643,15 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 @Composable
 internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null) {
     val s = style
-    Row(Modifier.fillMaxWidth().heightIn(min = 53.dp).clip(RoundedCornerShape(9.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(13.dp))
         .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Entity(e.category)
         ValuePair(s.money(e.signed, true), Modifier.weight(1f),
             if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text) {
-          Column {
-            Label(e.note.ifBlank { e.category.name }, 13, true, lines=2)
-            Label(e.account.name, 11, color = s.muted, lines=1)
+          Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Label(e.note.ifBlank { e.category.name }, 14, true, lines=2)
+            Label(e.account.name, 12, color = s.muted, lines=2)
             if (contribution!=null) Label(s("Porsi ","Share ")+s.money(contribution,true),12,color=s.muted)
             else if (refunds != null && refunds.linked(e.id)) {
                 val net = refunds.net(e).signed

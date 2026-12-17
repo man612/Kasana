@@ -32,12 +32,14 @@ class InstitutionTest {
         val a = ledger.manualAccounts().first { account -> ledger.entries.any { it.account.id == account.id } }
         fun edit(key: String?) = AccountChange.Edit(a.id,"Cadangan",a.color,a.initials,null,key)
         assertThrows(IllegalArgumentException::class.java) { ledger.changeAccount(edit("unknown")) }
-        val after = ledger.changeAccount(edit("gopay"))
+        assertThrows(IllegalArgumentException::class.java) { ledger.changeAccount(edit("gopay").copy(cardStyle="unknown")) }
+        val after = ledger.changeAccount(edit("gopay").copy(cardStyle="silk"))
         val secret = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val state = Session(ledger = after).committedBook()!!
         val restored = BookCodec.open(BookCodec.seal(state, secret),secret).session().ledger!!
         val revised = restored.accounts.single { it.id == a.id }
         assertEquals(Institution.Gopay, revised.institution())
+        assertEquals("silk",revised.cardStyle)
         assertEquals("GoPay · Rp0", revised.withProvider("Rp0"))
         assertEquals("Rp0", revised.copy(name="GoPay - Pribadi").withProvider("Rp0"))
         assertEquals("DANA", revised.copy(logoKey="dana", name="Dana darurat").providerCaption())

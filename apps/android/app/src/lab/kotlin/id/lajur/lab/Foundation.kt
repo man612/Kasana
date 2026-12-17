@@ -5,6 +5,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.BasicText
@@ -189,6 +192,7 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
 internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     transformation: VisualTransformation = VisualTransformation.None,
+    leading: (@Composable () -> Unit)? = null,
     change: (String) -> Unit) {
     val s = style
     val size = 15
@@ -213,6 +217,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
         keyboardOptions = keyboard, visualTransformation = transformation,
         decorationBox = { editor ->
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (leading != null) { leading(); Spacer(Modifier.width(10.dp)) }
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) Label(hint, size, color = s.muted, lines=1)
                     editor()
@@ -236,12 +241,19 @@ internal fun MultilineField(value:String,hint:String,tag:String,change:(String)-
 
 // The parent sheet supplies a finite safe-area height. Only the content is
 // scrollable; the action and error state occupy the bottom of the same material.
+// Read only during drawing/placement, never recompose the form per animation frame.
+internal val LocalSheetDelta = staticCompositionLocalOf<() -> Int> { { 0 } }
+
 @Composable
 internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).fillMaxWidth(),
+    val delta = LocalSheetDelta.current
+    var bodyHeight by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f,fill=false).onSizeChanged { bodyHeight=it.height }.drawWithContent {
+            clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
+        }.verticalScroll(rememberScrollState()).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
-        footer()
+        Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) }) { footer() }
     }
 }
 
@@ -269,16 +281,16 @@ internal fun Entity(category: Category) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AccountMark(account: Account, size: Dp = 35.dp, width: Dp = size * 1.62f, captioned: Boolean = false) {
+internal fun AccountMark(account: Account, size: Dp = 35.dp, captioned: Boolean = false) {
     val mark = remember(account) { account.markKey() }
     val brand = remember(mark) { Institution.entries.firstOrNull { it.key == mark } }
     if (brand != null) {
-        IssuerLogo(brand, width, size, if (captioned) brand.title else account.name)
+        CompactMark(brand, size, if (captioned) brand.title else account.name)
         return
     }
     val s = style
     val tone = pigment(account.color)
-    Box(Modifier.size(width, size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
         // Scale only the monogram independently of the
         // adjacent account name, which follows the user's full font scale.
         val ink = if (s.dark) lerp(tone, Color.White, .42f) else lerp(tone, Color.Black, .28f)

@@ -4,6 +4,9 @@ import androidx.compose.foundation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -101,8 +104,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }
         @Composable fun Net(modifier: Modifier) {
             Column(modifier) {
-                Label(s("Arus bersih","Net flow") + (scope?.let { " · $it" } ?: ""), 11, color=s.muted)
-                FittedRollingMoney(result.net,22,modifier=Modifier.testTag("journal-net"))
+                Label(s("Selisih","Net flow") + (scope?.let { " · $it" } ?: if (!f.active && query.isBlank()) s(" · Semua bulan"," · All months") else ""), 12, color=s.muted)
+                FittedRollingMoney(result.net,25,modifier=Modifier.testTag("journal-net"))
             }
         }
         @Composable fun Plans() {
@@ -112,7 +115,10 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 .background(s.field).motionClick { model.update { copy(panel=Panel.Planned) } }
                 .padding(horizontal=12.dp,vertical=5.dp), horizontalAlignment=Alignment.CenterHorizontally,
                 verticalArrangement=Arrangement.Center) {
-                Label(s("Terencana","Planned"),12,true)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(15.dp))
+                    Label(s("Rencana","Planned"),12,true)
+                }
                 if (next != null) Label("${upcoming.size} · ${s.day(next.date)}",11,color=s.muted)
             }
         }
@@ -125,29 +131,56 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }
         @Composable fun Metric(title:String,amount:Long,income:Boolean,modifier:Modifier) {
             Column(modifier) {
-                Label(title,11,color=s.muted)
-                FittedRollingMoney(amount,15,if(income)s.green else s.red)
+                val ink = if(income) s.green else s.red
+                val appear = rememberReveal(amount,330)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Canvas(Modifier.size(13.dp).graphicsLayer {
+                        rotationZ = if (income) 180f else 0f
+                        translationY = (if (income) -1 else 1)*4.dp.toPx()*(1f-Motion.revealGeometry(appear.value,0))
+                    }) {
+                        val a = size.width*.2f
+                        val b = size.width*.8f
+                        fun segment(x:Float,y:Float) = drawLine(ink,Offset(x,y),Offset(b,a),1.6.dp.toPx(),StrokeCap.Round)
+                        segment(a,b)
+                        segment(a,a)
+                        segment(b,b)
+                    }
+                    Label(title,11,color=s.muted)
+                }
+                FittedRollingMoney(amount,15,ink)
             }
         }
         if(LocalDensity.current.fontScale>1.2f || maxOf(result.income,result.expense)>999999999L) {
             Metric(s("Masuk","In"),result.income,true,Modifier.fillMaxWidth())
             Metric(s("Keluar","Out"),result.expense,false,Modifier.fillMaxWidth())
-        } else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        } else Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
             Metric(s("Masuk","In"),result.income,true,Modifier.weight(1f))
+            Spacer(Modifier.width(1.dp).height(32.dp).background(s.text.copy(.1f)))
             Metric(s("Keluar","Out"),result.expense,false,Modifier.weight(1f))
         }
     }
     Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         Box(Modifier.weight(1f)) {
-            Field(query,s("Cari transaksi","Search transactions"),"search") {
+            TextEntry(query,s("Cari transaksi","Search transactions"),"search",leading={
+                Canvas(Modifier.size(17.dp)) {
+                    val r=size.width
+                    drawCircle(s.muted,r*.34f,Offset(r*.4f,r*.4f),style=Stroke(1.7.dp.toPx()))
+                    drawLine(s.muted,Offset(r*.66f,r*.66f),Offset(r*.94f,r*.94f),1.7.dp.toPx(),StrokeCap.Round)
+                }
+            }) {
                 model.update { copy(filter=it.take(100)) }
             }
         }
         if(query.isNotEmpty()) Action("×",Modifier.width(48.dp).semantics {
             contentDescription=s("Hapus pencarian","Clear search")
         }) { model.update { copy(filter="") } }
-        Action(s("Filter","Filters"),Modifier.testTag("journal-filters"),f.active) { edit() }
+        Box(Modifier.size(52.dp).testTag("journal-filters").clip(RoundedCornerShape(17.dp))
+            .background(if(f.active) s.text else s.field)
+            .semantics { contentDescription=s("Filter transaksi","Filter transactions") }
+            .motionClick { edit() },contentAlignment=Alignment.Center) {
+            LajurIcon(LajurGlyph.Sliders,if (f.active) s.actionText else s.text,Modifier.size(22.dp))
+        }
     }
     if (summary.isNotEmpty()) AppliedFilters(summary,model)
     Box(Modifier.fillMaxWidth().padding(top=6.dp)) {

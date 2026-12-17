@@ -137,7 +137,7 @@ internal fun Editor(
     @Composable fun Account(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
         ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
             !saving, { open(Panel.Source) }, provider = draft.from.providerCaption(),
-            swap = swapProgress, stacked = stacked, direction = 1f) { AccountMark(draft.from, 32.dp, if (narrow) 43.dp else 52.dp, captioned = true) }
+            swap = swapProgress, stacked = stacked, direction = 1f) { AccountMark(draft.from, 32.dp, captioned = true) }
     }
     @Composable fun Detail(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
         val panel = if (transfer) Panel.Destination else Panel.Category
@@ -147,7 +147,7 @@ internal fun Editor(
             provider = if (transfer) draft.to?.providerCaption() else null,
             swap = swapProgress, stacked = stacked, direction = -1f) {
             if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
-            else if (draft.to != null) AccountMark(draft.to, 32.dp, if (narrow) 43.dp else 52.dp, captioned = true)
+            else if (draft.to != null) AccountMark(draft.to, 32.dp, captioned = true)
             else Entity(ledger.categories.single { it.icon == "arrow-swap-20-filled" })
         }
     }
@@ -157,7 +157,7 @@ internal fun Editor(
         val narrow = cell < 150
         val accountLabel = if (transfer) s("Dari","From") else if (narrow) s("Akun","Account") else s("Rekening","Account")
         val detailLabel = if (transfer) s("Ke","To") else s("Kategori","Category")
-        val logoWidth = if (narrow) 43f else 52f
+        val logoWidth = 32f
         if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
             fitsEntryRow(listOf(accountLabel), 11, cell - 42f - logoWidth) &&
             fitsEntryRow(listOf(detailLabel), 11, cell - 42f - if (transfer) logoWidth else 32f) &&

@@ -46,16 +46,12 @@ internal fun Ledger.reverseTransfer(draft: Draft): Draft? {
 internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () -> Unit) {
     val s = style
     val name = s("Templat", "Templates")
-    val showText = LocalConfiguration.current.screenWidthDp >= 370 && LocalDensity.current.fontScale <= 1.05f
-    Row(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).testTag("template-open")
+    Box(Modifier.size(48.dp).testTag("template-open")
         .focusRequester(focus).motionClick(enabled, onClick = open)
-        .semantics { contentDescription = name },
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.background(s.field, RoundedCornerShape(18.dp)).padding(horizontal = 9.dp, vertical = 7.dp)
-            .clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(32.dp).background(s.field, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center) {
             LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(18.dp))
-            if (showText) Label(name, 12, true)
         }
     }
 }

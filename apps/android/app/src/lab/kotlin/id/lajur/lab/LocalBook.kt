@@ -43,7 +43,7 @@ internal data class LocalBook(
         require(version == 1 && accounts.isNotEmpty() && categories.any { it.id == defaultCategory })
         val owners = accounts.associateBy { it.id }
         val kinds = categories.associateBy { it.id }
-        require(accounts.all { validAccountMark(it.logoKey) })
+        require(accounts.all { validAccountMark(it.logoKey) && validCardStyle(it.cardStyle) })
         require(owners.size == accounts.size && kinds.size == categories.size)
         val ids = hashSetOf<String>()
         fun verify(row: Entry, future: Boolean) {

@@ -316,7 +316,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         val heightMotion = if (reduced || imeVisible || alert) Modifier else
             // The parent pins the bottom. Keep the handle and heading flush
             // with the moving top edge instead of leaving an empty upper panel.
-            Modifier.animateContentSize(spring(.9f, 480f), alignment = Alignment.TopCenter)
+            Modifier.animateContentSize(spring(.86f, 408f), alignment = Alignment.TopCenter)
         LaunchedEffect(panel, closing) {
             if (closing || panel != Panel.Editor) { focus.clearFocus(force = true); keyboard?.hide() }
         }
@@ -391,7 +391,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true) {
+                CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
+                    LocalSheetDelta provides { visibleHeight - contentHeight }) {
                 key(panel) {
                     val scroll = when {
                         directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
@@ -541,7 +542,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                 }
                 if (panel == Panel.Editor) {
-                    Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }) {
+                    Column(Modifier.fillMaxWidth().offset { IntOffset(0, (visibleHeight - contentHeight).coerceAtLeast(-contentHeight + 96.dp.roundToPx()).coerceAtMost(visibleHeight)) }) {
                         EntryFooter(session, ledger, model, closing, transferPending)
                     }
                 }

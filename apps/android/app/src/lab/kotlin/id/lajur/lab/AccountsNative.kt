@@ -48,9 +48,9 @@ internal fun Ledger.sortedAccounts(order: AccountSort): List<Account> {
 internal sealed interface AccountChange {
     val id: String
     data class Create(override val id: String, val name: String, val color: String, val initials: String,
-        val kind: ManualAccountKind, val payment: String?, val opening: Long, val creditLimit: Long, val logoKey: String? = null): AccountChange
+        val kind: ManualAccountKind, val payment: String?, val opening: Long, val creditLimit: Long, val logoKey: String? = null, val cardStyle: String? = null): AccountChange
     data class Edit(override val id: String, val name: String, val color: String, val initials: String,
-        val payment: String?, val logoKey: String? = null): AccountChange
+        val payment: String?, val logoKey: String? = null, val cardStyle: String? = null): AccountChange
     data class Adjust(override val id: String, val transactionId: String, val target: Long,
         val date: LocalDate, val time: LocalTime, val note: String): AccountChange
 }
@@ -68,19 +68,19 @@ internal fun Ledger.changeAccount(change: AccountChange): Ledger {
     return when(change) {
         is AccountChange.Create -> {
             validMeta(change.name,change.color,change.initials,change.payment)
-            require(validAccountMark(change.logoKey))
+            require(validAccountMark(change.logoKey) && validCardStyle(change.cardStyle))
             require(accounts.none { it.id==change.id } && change.id.isNotBlank())
             require(change.opening in -ACCOUNT_INPUT_LIMIT..ACCOUNT_INPUT_LIMIT && change.creditLimit in 0..ACCOUNT_INPUT_LIMIT)
-            val account=Account(change.id,change.name.trim(),change.color,change.initials.trim().ifEmpty { change.name.trim().take(2).uppercase() },change.opening,asOf,change.logoKey)
+            val account=Account(change.id,change.name.trim(),change.color,change.initials.trim().ifEmpty { change.name.trim().take(2).uppercase() },change.opening,asOf,change.logoKey,change.cardStyle)
             copy(accounts=accounts+account,catalog=catalog.copy(accounts=catalog.accounts+
                 (account.id to AccountInfo(change.kind.key,change.creditLimit,change.payment))))
         }
         is AccountChange.Edit -> {
             validMeta(change.name,change.color,change.initials,change.payment)
-            require(validAccountMark(change.logoKey))
+            require(validAccountMark(change.logoKey) && validCardStyle(change.cardStyle))
             val old=manualAccounts().single { it.id==change.id }
             val info=catalog.accounts.getValue(old.id)
-            val revised=old.copy(name=change.name.trim(), color=change.color, logoKey=change.logoKey,
+            val revised=old.copy(name=change.name.trim(), color=change.color, logoKey=change.logoKey, cardStyle=change.cardStyle,
                 initials=change.initials.trim().ifEmpty { change.name.trim().take(2).uppercase() })
             fun remap(row: Entry)=if(row.account.id==old.id) row.copy(account=revised) else row
             copy(accounts=accounts.map { if(it.id==old.id) revised else it },

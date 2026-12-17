@@ -15,7 +15,7 @@ import org.json.JSONObject
 // Lab only: positive, whole IDR API units. No conversion of DB cents or production writes.
 @kotlinx.serialization.Serializable
 internal data class Account(val id: String, val name: String, val color: String, val initials: String, val opening: Long, val openingDate: LocalDate? = null,
-    val logoKey: String? = null)
+    val logoKey: String? = null, val cardStyle: String? = null)
 @kotlinx.serialization.Serializable
 internal data class Category(val id: String, val name: String, val color: String, val icon: String,
     val parentId: String? = null, val type: String = "custom",

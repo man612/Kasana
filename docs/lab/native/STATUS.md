@@ -235,3 +235,18 @@ Run 49994921530 passed all 311 tests and 434 PNGs matched the manifest.
 At 32 ms the translated text layer cut off the first and last letters of
 the swapped names. Move the text using a direction-aware placement offset
 inside the existing tile padding and preserve full text opacity.
+
+### Wallet, journal and entry surfaces · 2026-12-17
+
+Verified 2df696d as parent. The wallet view uses the manual account set, current
+sort and posted balances. Its six original finishes are cosmetic. A nullable
+allowlisted key shares the account save and encrypted reopen path. No payment
+credentials, issuer connection, images from user devices or network requests.
+Compact marks use the same nodpi resources as the full picker. Preserve the
+existing asset review requirements in ACCOUNT-LOGOS.md.
+
+Separate the dock viewport, align Template and Close across type scales,
+animate the pinned forms with the measured sheet edge, distinguish actual
+spend from average recurring expenses, and sample wallet and journal motion.
+Local review remains synthetic. Host rendering does not verify device IME,
+GPU blur, frame pacing, or physical accessibility.

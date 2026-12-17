@@ -2770,6 +2770,10 @@ class LabRenderTest {
                 assertTrue("$tag on $width at $scale: $box", box.width >= 48f && box.height >= 48f)
                 assertTrue(box.bottom <= bounds("save").top)
             }
+            val shortcut = bounds("template-open")
+            assertEquals(48f, shortcut.width, .1f)
+            assertEquals(shortcut.width,shortcut.height,.1f)
+            assertTrue(shortcut.right <= bounds("close").left)
             for (tag in listOf("save","close","template-open","create-more")) {
                 val box = bounds(tag)
                 assertTrue("$tag on $width at $scale: $box", box.width >= 48f && box.height >= 48f)
@@ -2912,5 +2916,112 @@ class LabRenderTest {
         }
         Institution.entries.forEach { ui.onNodeWithTag("issuer-" + it.key).assertIsDisplayed() }
         capture("logo-catalog-id-390")
+    }
+
+    private fun recordTransition(prefix: String, tag: String) {
+        ui.waitForIdle()
+        ui.mainClock.autoAdvance=false
+        try {
+            capture("motion-"+prefix+"-000")
+            tap(tag)
+            repeat(16) { frame ->
+                ui.mainClock.advanceTimeBy(32L)
+                capture("motion-"+prefix+"-"+((frame+1)*32).toString().padStart(3,'0'))
+            }
+            ui.mainClock.advanceTimeBy(650L)
+        } finally { ui.mainClock.autoAdvance=true }
+    }
+
+    @Test fun switchWalletOpenFirstCardAndRecordWithThatAccount() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val accounts=book.sortedAccounts(AccountSort.Auto)
+        val first=accounts.first().id
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Accounts,dark=true) } }
+        assertTrue(bounds("workspace").bottom <= bounds("dock-tabs").top)
+        ui.onNodeWithTag("wallet-toggle").performClick()
+        capture("wallet-stack-id-390")
+        accounts.map { bounds("wallet-"+it.id) }.zipWithNext().forEach { (a,b) ->
+            assertTrue(a.height>=48 && a.bottom <= b.top)
+        }
+        recordTransition("wallet","wallet-"+first)
+        capture("wallet-open-id-390")
+        assertTrue(bounds("wallet-record-"+first).bottom<=bounds("wallet-"+accounts[1].id).top)
+        ui.onNodeWithTag("wallet-record-"+first).performClick()
+        ui.waitForIdle()
+        assertEquals(first,model.state.value.draft!!.from.id)
+        assertEquals(Panel.Editor,model.state.value.panel)
+        capture("wallet-entry-id-390")
+    }
+
+    @Test fun chooseCardFaceFromAccountAndReturnToList() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val first=book.sortedAccounts(AccountSort.Auto).first().id
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Accounts,walletMode=true,dark=true) } }
+        fun click(tag:String) = ui.onNodeWithTag(tag).performScrollTo().performClick()
+        click("wallet-"+first)
+        click("wallet-detail-"+first)
+        click("account-edit")
+        click("card-style")
+        ui.onNodeWithTag("finish-ink").performScrollTo()
+        assertTrue(bounds("finish-ink").bottom <= bounds("account-save").top)
+        capture("wallet-picker-id-390")
+        click("finish-sun")
+        ui.onNodeWithTag("account-save").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.runOnIdle { !ui.activity.model.state.value.saving } }
+        val updated=model.state.value.ledger!!
+        assertEquals("sun",updated.accounts.first { it.id==first }.cardStyle)
+        assertEquals(book.balances.mapKeys{it.key.id},updated.balances.mapKeys{it.key.id})
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("wallet-"+first).assertIsDisplayed()
+        capture("wallet-changed-id-390")
+        click("wallet-toggle")
+        ui.onNodeWithTag("account-"+first).assertIsDisplayed()
+    }
+
+    @Test fun filterJournalWithoutCoveringControls() {
+        animationScale(1f)
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,dark=true) } }
+        assertTrue(bounds("workspace").bottom <= bounds("dock-tabs").top)
+        recordTransition("journal","quick-Income")
+        ui.onNodeWithTag("quick-Income").assertIsSelected()
+        assertTrue(bounds("search").right < bounds("journal-filters").left)
+        capture("journal-income-id-390")
+        ui.onNodeWithTag("journal-filters").performClick()
+        capture("journal-filter-open-id-390")
+    }
+
+    @Test fun compactBankSymbolsAreSquareAndLabeled() {
+        start()
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides Style(true,false)) {
+                    Column(Modifier.fillMaxSize().background(style.canvas),verticalArrangement=Arrangement.SpaceEvenly) {
+                        Institution.entries.chunked(4).forEach { batch ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly) {
+                                batch.forEach { issuer ->
+                                    Column(Modifier.width(88.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        CompactMark(issuer,36.dp,"")
+                                        Label(issuer.title,11)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Institution.entries.forEach {
+            val box = bounds("issuer-"+it.key)
+            assertEquals(36f,box.width,.01f)
+            assertEquals(box.width,box.height,.01f)
+        }
+        capture("wallet-marks-id-390")
     }
 }
