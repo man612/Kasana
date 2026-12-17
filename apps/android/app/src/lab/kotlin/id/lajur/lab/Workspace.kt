@@ -196,7 +196,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                     }
                     if (session.saved || session.canUndo) Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
-                        if (session.saved) Label(s("Tersimpan sementara", "Simulation saved in memory"),
+                        if (session.saved) Label(s("Perubahan diterapkan", "Changes applied"),
                             12, true, s.green,
                             Modifier.weight(1f).testTag("saved").semantics { liveRegion = LiveRegionMode.Polite })
                         else Spacer(Modifier.weight(1f))

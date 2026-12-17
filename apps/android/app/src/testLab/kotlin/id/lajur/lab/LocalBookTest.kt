@@ -1,0 +1,78 @@
+package id.lajur.lab
+
+import java.io.File
+import javax.crypto.KeyGenerator
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class LocalBookTest {
+    private val ledger by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
+    private fun key()=KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    @Test fun restartRebuildsReportsAndOmitsTransientEditorAndIdentity() {
+        val credit=ledger.entries.filter { it.refundable() && it.signed>0 }.maxBy { it.date }
+        val row=ledger.refundCandidates(credit).first()
+        val linked=ledger.changeRefund(RefundShare(credit.id,row.id,1L),false)
+        val trashed=linked.trash(row.id)
+        val draft=trashed.begin().copy(note="NEVER_WRITE_DRAFT")
+        val before=Session(ledger=trashed,draft=draft,original=draft,panel=Panel.Editor,
+            widgets=defaultWidgets.reversed(),general=GeneralPrefs(defaultPayment="cash"),
+            undoLedger=ledger,filter="transient",dark=true)
+        val book=before.committedBook()!!
+        val secret=key()
+        val bytes=BookCodec.seal(book,secret)
+        assertFalse(bytes.contentEquals(BookCodec.seal(book,secret)))
+        val restarted=BookCodec.open(bytes,secret).session()
+        assertEquals(book,restarted.committedBook())
+        assertNull(restarted.draft)
+        assertNull(restarted.panel)
+        assertNull(restarted.undoLedger)
+        assertEquals("",restarted.filter)
+        val recovered=restarted.ledger!!.restore(trashed.deleted.single())
+        assertEquals(linked.balances,recovered.balances)
+        assertEquals(linked.months.map { it.expense },recovered.months.map { it.expense })
+        assertEquals(linked.refunds,recovered.refunds)
+    }
+    @Test fun rejectsInvalidCiphertextOrWrongKeyAndInvalidVersion() {
+        val book=Session(ledger=ledger).committedBook()!!
+        val secret=key()
+        val data=BookCodec.seal(book,secret)
+        assertTrue(runCatching { BookCodec.open(data,key()) }.isFailure)
+        assertTrue(runCatching { BookCodec.open(data.copyOf(25),secret) }.isFailure)
+        data[data.lastIndex]=(data.last().toInt() xor 1).toByte()
+        assertTrue(runCatching { BookCodec.open(data,secret) }.isFailure)
+        assertTrue(runCatching { book.copy(version=2).session() }.isFailure)
+        assertTrue(runCatching { book.copy(entries=book.entries+book.entries.first()).session() }.isFailure)
+    }
+    @Test fun optInAndDeleteAreOrderedAndFailuresAreVisible() = runBlocking {
+        val sessions=MutableStateFlow(Session(ledger=ledger))
+        var disk: LocalBook?=null
+        var refuse=true
+        val store=object:BookStore {
+            override fun save(book:LocalBook){ check(!refuse); disk=book }
+            override fun read()=disk
+            override fun remove(){ disk=null }
+        }
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        try {
+            val owner=BookPersistence(store)
+            owner.start(scope,sessions)
+            suspend fun await(status: DiskStatus) = withTimeout(8000L){owner.state.first { it==status }}
+            assertNull(owner.open())
+            assertEquals(DiskStatus.Off,owner.state.value)
+            owner.enable()
+            await(DiskStatus.WriteFailed)
+            assertNull(disk)
+            refuse=false
+            owner.enable()
+            await(DiskStatus.Saved)
+            assertEquals(sessions.value.committedBook(),disk)
+            assertEquals(ledger,BookPersistence(store).open()!!.ledger)
+            sessions.value=sessions.value.copy(dark=true)
+            owner.remove()
+            await(DiskStatus.Off)
+            assertNull(disk)
+        } finally { scope.cancel() }
+    }
+}

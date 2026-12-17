@@ -1,8 +1,11 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import java.time.LocalDate
 import java.util.Locale
 
+@kotlinx.serialization.Serializable
 internal data class ReconcileEvent(val id:String,val date:LocalDate,val removed:Set<String>,val kept:String?)
 internal data class DuplicateSet(val rows:List<Entry>)
 internal data class TransferCandidate(val outgoing:Entry,val incoming:Entry)

@@ -20,7 +20,7 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
     val enabled = !session.saving
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (links.isNotEmpty()) {
-            Label(s("Pengembalian · sesi ini","Refunds · this session"), 15, true,
+            Label(s("Pengembalian","Refunds"), 15, true,
                 modifier = Modifier.testTag("refund-saved"))
             Label(s("Nilai bersih","Net amount")+" · "+s.money(index.net(entry).signed, true), 16, true)
             Label(s("Lepas semua tautan untuk mengubah transaksi. Saldo tetap sama.",
@@ -147,8 +147,8 @@ private fun RefundAmount(purchase: Entry, credit: Entry, ledger: Ledger, old: Re
         Label(s("Pengeluaran bersih","Net expense")+" · "+s.money(abs(index.net(purchase).signed)+oldAmount-value),15,true)
         Label(s("Sisa pemasukan","Remaining income")+" · "+s.money(index.net(credit).signed+oldAmount-value),14)
     }
-    Label(s("Hanya untuk sesi ini. Laporan berubah, saldo tetap.",
-        "This session only. Reports change, balances stay the same."),13,color=s.muted)
+    Label(s("Laporan berubah, saldo tetap.",
+        "Reports change, balances stay the same."),13,color=s.muted)
     Action(if(enabled) s("Simpan tautan","Save link") else s("Menyimpan…","Saving…"),
         Modifier.fillMaxWidth().testTag("refund-save"),primary=true,enabled=enabled && valid && proposal!=old){ save(proposal) }
 }

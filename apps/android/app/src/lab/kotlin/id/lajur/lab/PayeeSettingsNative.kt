@@ -1,6 +1,7 @@
 package id.lajur.lab
 
 internal enum class PayeeCategoryMode{Enforce,Hint,Off}
+@kotlinx.serialization.Serializable
 internal data class PayeeDetectionPrefs(val description:Boolean=false,val ignored:Map<String,String> = emptyMap())
 internal fun Ledger.detectExistingPayee(raw:String):Payee?{
     val name=normalizePayeeName(raw)

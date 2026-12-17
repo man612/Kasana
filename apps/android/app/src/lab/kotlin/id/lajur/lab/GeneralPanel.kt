@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 
 // Settings remain scoped to the disposable lab; only preferences with an actual
 // consumer in native are selectable. Per-account default payment takes precedence.
+@kotlinx.serialization.Serializable
 internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true){
     init{require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
@@ -79,5 +80,51 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             }
         }
     }}
-    RevealItem(2){Label(s("Preferensi berlaku dalam sesi ini. Pengaturan server belum tersambung.","Preferences apply to this session. Server settings are not connected."),12,color=s.muted,modifier=Modifier.padding(horizontal=4.dp))}
+    RevealItem(2) { LocalStoragePanel(model.storage) }
+}
+
+@Composable
+private fun LocalStoragePanel(storage: BookPersistence) {
+    val s = style
+    val status by storage.state.collectAsState()
+    var confirming by remember(status) { mutableStateOf(false) }
+    val off = status == DiskStatus.Off
+    val busy = status == DiskStatus.Saving || status == DiskStatus.Removing
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(s("Penyimpanan perangkat", "Device storage"), 14, true)
+        Label(when(status) {
+            DiskStatus.Off -> s("Sesi sementara. Data uji hilang saat proses aplikasi berakhir.",
+                "Temporary session. Test data is lost when the app process ends.")
+            DiskStatus.Saving -> s("Menyimpan di perangkat…", "Saving on device…")
+            DiskStatus.Saved -> s("Tersimpan di perangkat ini. Tidak disinkronkan ke server.",
+                "Saved on this device. No server sync.")
+            DiskStatus.ReadFailed -> s("Data lokal tidak bisa dibuka. Sesi sementara tidak akan menimpanya.",
+                "Local data cannot be opened. This temporary session will not overwrite it.")
+            DiskStatus.WriteFailed -> s("Perubahan terbaru belum tersimpan. Coba lagi.", "Latest changes are unsaved. Retry.")
+            DiskStatus.Removing -> s("Menghapus salinan lokal…", "Removing device copy…")
+            DiskStatus.DeleteFailed -> s("Penghapusan belum terverifikasi. Coba lagi.", "Deletion unverified. Retry.")
+        }, 13, color=if(status.name.endsWith("Failed")) s.red else s.muted,
+            modifier=Modifier.testTag("storage-status"))
+        if (status == DiskStatus.WriteFailed) Action(s("Coba simpan lagi","Retry save"),
+            Modifier.fillMaxWidth(),onClick=storage::enable)
+        if (!busy && !confirming) {
+            Action(if (off) s("Aktifkan penyimpanan lokal","Enable local storage")
+                else s("Hapus salinan lokal","Remove device copy"),
+                Modifier.fillMaxWidth().testTag("storage-choice")) { confirming=true }
+        } else if (confirming) {
+            Label(if(off) s("Simpan otomatis data uji, termasuk transaksi impor, template, sampah, dan pengaturan. Gunakan data sintetis saja. Draf tidak disimpan.",
+                "Autosave test data including imported transactions, templates, trash and settings. Use synthetic data only. Drafts are excluded.")
+                else s("Hapus data tersimpan dan matikan simpan otomatis? Sesi saat ini tetap terbuka.",
+                    "Delete stored data and turn off autosave? The current session stays open."),14)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Action(s("Batal","Cancel"),Modifier.weight(1f).testTag("storage-cancel")) { confirming=false }
+                IntentAction(if (off) s("Aktifkan","Enable") else s("Hapus","Delete"),
+                    Modifier.weight(1f).testTag("storage-confirm"),
+                    if(off) ActionIntent.Primary else ActionIntent.Destructive,true) {
+                    confirming=false
+                    if(off) storage.enable() else storage.remove()
+                }
+            }
+        }
+    }
 }

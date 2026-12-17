@@ -34,6 +34,7 @@ internal data class JournalFilter(val accountId: String? = null, val categoryId:
             Kind.Expense -> entry.isCashFlow && entry.signed < 0
         }) && (!monthOnly || java.time.YearMonth.from(entry.date) == month)
 }
+@kotlinx.serialization.Serializable
 internal data class Tuning(val opacity: Int = 92, val radius: Int = 28, val blur: Int = 4, val solid: Boolean = false) {
     init { require(opacity in 86..100 && radius in 20..32 && blur in 0..6) }
     fun encode() = """{"version":1,"opacity":$opacity,"radius":$radius,"blur":$blur,"solid":$solid}"""
@@ -206,17 +207,29 @@ internal data class Session(
         templateEdit=null,templateField=null,pendingTemplateId=null,duplicateOrigin=null,pendingOptionalField=null)
 }
 
-// One disposable synthetic session. Draft survives activity recreation, never written to disk.
+// Only committed synthetic data may leave memory after explicit local opt-in.
 internal class LabModel(application: Application) : AndroidViewModel(application) {
     private val mutable = MutableStateFlow(Session())
     val state = mutable.asStateFlow()
     private var generation = 0
 
-    init { load() }
+    val storage = BookPersistence(DeviceBook(application))
+
+    init {
+        storage.start(viewModelScope, state)
+        load()
+    }
     fun load() {
         val ticket = ++generation
         mutable.value = Session()
         viewModelScope.launch {
+            val local = storage.open()
+            if (ticket != generation) return@launch
+            if (local != null) {
+                mutable.value = local
+                storage.enable()
+                return@launch
+            }
             val ledger = withContext(Dispatchers.IO) {
                 runCatching {
                     getApplication<Application>().assets.open("ledger.json").bufferedReader().use { parseLedger(it.readText()) }

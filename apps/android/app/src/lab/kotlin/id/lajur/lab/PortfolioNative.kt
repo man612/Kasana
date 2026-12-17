@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import java.math.BigDecimal
@@ -7,8 +9,10 @@ import java.time.YearMonth
 
 internal enum class PortfolioKind{Investment,Retirement,Savings,Other}
 internal enum class PortfolioEventKind{Deposit,Withdraw,Buy,Sell,Dividend,Fee,Price}
+@kotlinx.serialization.Serializable
 internal data class PortfolioEvent(val id:String,val kind:PortfolioEventKind,val date:LocalDate,val amount:Long=0,
     val symbol:String="",val units:Long=0,val price:Long=0,val fee:Long=0,val note:String="",val sourceRef:String?=null)
+@kotlinx.serialization.Serializable
 internal data class Portfolio(val id:String,val name:String,val kind:PortfolioKind=PortfolioKind.Investment,
     val description:String="",val enabled:Boolean=true,val events:List<PortfolioEvent> = emptyList())
 internal data class HoldingPosition(val symbol:String,val units:Long,val basis:Long,val price:Long?=null){

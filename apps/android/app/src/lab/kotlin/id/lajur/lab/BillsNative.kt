@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
@@ -17,6 +19,7 @@ internal enum class BillFrequency(val key:String,val weeks:Long,val months:Long,
     }
 }
 internal enum class BillPeriodStatus{Paid,Skipped}
+@kotlinx.serialization.Serializable
 internal data class BillPeriod(val due:LocalDate,val status:BillPeriodStatus,val transactionId:String?=null)
 internal enum class BillIssue{Invalid,Missing,Schedule,Record}
 internal class BillFailure(val issue:BillIssue):IllegalArgumentException(issue.name)

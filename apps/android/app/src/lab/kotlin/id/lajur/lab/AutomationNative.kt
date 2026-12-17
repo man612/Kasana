@@ -14,13 +14,16 @@ internal fun AutoField.operators():List<AutoOp> = when(this) {
     AutoField.Direction -> listOf(AutoOp.Equals)
     AutoField.Day -> listOf(AutoOp.Between)
 }
+@kotlinx.serialization.Serializable
 internal data class AutoCondition(val field:AutoField=AutoField.Note,val op:AutoOp=AutoOp.Contains,
     val text:String="",val ids:Set<String> = emptySet(),val lower:String="",val upper:String="",val direction:Kind=Kind.Expense) {
     val keywords get()=text.split(',').map{it.trim()}.filter{it.isNotEmpty()}
 }
 internal fun conditionFor(field:AutoField)=AutoCondition(field,field.operators().first(),lower=if(field==AutoField.Day)"1" else "",upper=if(field==AutoField.Day)"31" else "")
+@kotlinx.serialization.Serializable
 internal data class AutoAction(val kind:AutoActionKind=AutoActionKind.Category,val ids:Set<String> = emptySet(),
     val note:String="",val mode:AutoNoteMode=AutoNoteMode.Replace)
+@kotlinx.serialization.Serializable
 internal data class AutoRule(val id:String,val name:String="",val enabled:Boolean=true,val all:Boolean=true,
     val conditions:List<AutoCondition> = listOf(AutoCondition()),val actions:List<AutoAction> = listOf(AutoAction()),
     val matchCount:Int=0,val paused:Boolean=false)

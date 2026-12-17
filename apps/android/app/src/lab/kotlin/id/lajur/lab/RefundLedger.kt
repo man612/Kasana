@@ -3,6 +3,7 @@ package id.lajur.lab
 import kotlin.math.abs
 
 // A null share consumes the whole refund. A null original denotes an external purchase.
+@kotlinx.serialization.Serializable
 internal data class RefundShare(val refund:String,val original:String?,val amount:Long?=null,val splitCategory:String?=null)
 
 internal fun Entry.refundable() = isCashFlow && !isPlanned && signed != 0L && signed != Long.MIN_VALUE

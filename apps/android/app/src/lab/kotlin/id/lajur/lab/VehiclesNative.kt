@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
@@ -37,11 +39,14 @@ internal enum class VehiclePreset(val key:String,val title:String,val hasRate:Bo
     Default("class-default","Kurva standar"),Slow("slow","Lambat"),Average("average","Rata-rata"),Fast("fast","Cepat"),
     Custom("custom","Persentase tetap",true),Straight("straight-line","Garis lurus",true),Manual("manual","Nilai manual")
 }
+@kotlinx.serialization.Serializable
 internal data class VehicleMethod(val type:VehicleType,val preset:VehiclePreset,val rate:Double?=null,val floor:Double=10.0){
     val valid get()=preset in type.presets()&&floor.isFinite()&&floor in 0.0..100.0&&
         (!preset.hasRate||rate!=null)&&(rate==null||rate.isFinite()&&rate in 0.0..100.0)
 }
+@kotlinx.serialization.Serializable
 internal data class VehicleAnchor(val date:LocalDate,val value:Long,val method:VehicleMethod,val override:Boolean=false)
+@kotlinx.serialization.Serializable
 internal data class VehicleProfile(val id:String,val make:String,val model:String,val trim:String,val year:Int,val plate:String,
     val mileage:Int?,val purchasePrice:Long,val purchaseDate:LocalDate,val anchors:List<VehicleAnchor>){
     val anchor get()=anchors.last()

@@ -26,6 +26,7 @@ internal enum class WidgetId(val key: String, val defaultWidth: Int, val widths:
     Fire("fire-progress", 1, setOf(1,2))
 }
 
+@kotlinx.serialization.Serializable
 internal data class WidgetPlacement(val id: WidgetId, val width: Int = id.defaultWidth, val rows: Int = 1,
     val categoryIds: Set<String> = emptySet(), val months: Int = 12) {
     init { require(width in id.widths && rows in 1..(if (id.tall) 2 else 1) && months in setOf(3,6,12)) }

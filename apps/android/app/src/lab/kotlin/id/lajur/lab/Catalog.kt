@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
@@ -7,31 +9,43 @@ import java.math.RoundingMode
 import org.json.JSONArray
 import org.json.JSONObject
 
+@kotlinx.serialization.Serializable
 internal data class Payee(val id: String, val name: String, val color: String, val initials: String, val categoryId: String?,
     val aliases: Set<String> = emptySet(), val defaultTags: Set<String> = emptySet(),val categoryMode:PayeeCategoryMode=PayeeCategoryMode.Hint)
+@kotlinx.serialization.Serializable
 internal data class TxTag(val id: String, val name: String, val color: String,
     val description: String = "", val icon: String? = null)
+@kotlinx.serialization.Serializable
 internal data class RecordDetails(val payeeId: String?, val tagIds: Set<String>, val reference: String?, val url: String?)
+@kotlinx.serialization.Serializable
 internal data class TxGroup(val id: String, val name: String, val note: String, val transactionIds: Set<String>, val color: String? = null)
+@kotlinx.serialization.Serializable
 internal data class BudgetLine(val id: String, val name: String, val categoryIds: Set<String>, val assigned: Long, val groupId:String?=null)
+@kotlinx.serialization.Serializable
 internal data class BudgetGroup(val id:String,val name:String,val order:Int)
+@kotlinx.serialization.Serializable
 internal data class BudgetPlan(val name: String, val start: LocalDate, val end: LocalDate, val lines: List<BudgetLine>,
     val id:String="session-budget",val groups:List<BudgetGroup> = emptyList())
+@kotlinx.serialization.Serializable
 internal data class GoalShare(val accountId: String, val percent: Int, val fraction: Int = 0,
     val fixedAmount: Long? = null, val fixedPosition: Int? = null) {
     val basisPoints get() = percent * 100 + fraction
     val percentText get() = java.math.BigDecimal.valueOf(basisPoints.toLong(), 2).stripTrailingZeros().toPlainString()
 }
+@kotlinx.serialization.Serializable
 internal data class Goal(val id: String, val name: String, val target: Long, val due: LocalDate?, val color: String,
     val initialValue: Long, val shares: List<GoalShare>, val plannedMonthly: Long? = null,
     val status: GoalStatus = GoalStatus.Active, val holdDays: Int = 30)
+@kotlinx.serialization.Serializable
 internal data class Tracker(val id: String, val name: String, val start: LocalDate?, val end: LocalDate?,
     val limit: Long?, val categoryIds: Set<String>, val color: String,
     val kind:TrackerKind=TrackerKind.Spending,val status:TrackerStatus=TrackerStatus.Active,
     val tagIds:Set<String> = emptySet(),val rulesEnabled:Boolean=true,val rulesCleanup:Boolean=true,
     val ruleLinks:Set<String> = emptySet(),val manualLinks:Set<String> = emptySet(),val rejected:Set<String> = emptySet())
+@kotlinx.serialization.Serializable
 internal data class AccountInfo(val kind: String, val creditLimit: Long, val defaultPayment: String? = null)
 
+@kotlinx.serialization.Serializable
 internal data class Catalog(
     val accounts: Map<String, AccountInfo> = emptyMap(),
     val payees: List<Payee> = emptyList(),

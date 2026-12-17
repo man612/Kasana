@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.app)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 val labVersion = providers.gradleProperty("labVersionCode").orElse("1").get().toInt()
@@ -82,6 +83,7 @@ tasks.named("preBuild") { dependsOn(freezeLedger) }
 
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.serialization.json)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.material)

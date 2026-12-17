@@ -10,6 +10,7 @@ internal data class SplitDraft(val key: String = java.util.UUID.randomUUID().toS
     val category: Category? = null, val digits: String = "", val note: String = "") {
     val amount get() = parseLabAmount(digits)
 }
+@kotlinx.serialization.Serializable
 internal data class SplitAllocation(val category: Category, val amount: Long, val note: String = "")
 
 internal fun Draft.validSplits(categories: List<Category>): Boolean {

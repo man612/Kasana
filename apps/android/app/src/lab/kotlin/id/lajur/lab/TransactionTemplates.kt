@@ -4,6 +4,7 @@ import java.util.UUID
 
 // A template has no journal ID, date, refund, split or attachment. It is metadata
 // for new ordinary transactions, never a transaction, payment request or recurring rule.
+@kotlinx.serialization.Serializable
 internal data class TransactionTemplate(
     val id:String, val name:String, val kind:Kind, val accountId:String?,
     val amountDigits:String?, val categoryId:String?, val payeeId:String?,

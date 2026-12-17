@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import java.math.BigDecimal
@@ -7,6 +9,7 @@ import java.net.URI
 
 // A bounded, standalone IDR book. No implicit journal links, provider access or
 // automatic waterfall claims. Carry is an explicit manual allocation.
+@kotlinx.serialization.Serializable
 internal data class VentureTerms(val entryBps:Int=0,val managementBps:Int=0,val carryBps:Int=2000,val hurdleBps:Int=0){
     fun validate(){require(listOf(entryBps,managementBps,carryBps,hurdleBps).all{it in 0..10000})}
     fun entry(principal:Long):Long{
@@ -15,12 +18,15 @@ internal data class VentureTerms(val entryBps:Int=0,val managementBps:Int=0,val 
             .divide(BigDecimal.valueOf(10000),0,RoundingMode.HALF_UP).longValueExact()
     }
 }
+@kotlinx.serialization.Serializable
 internal data class VenturePlatform(val id:String,val name:String,val website:String="",val description:String="",val terms:VentureTerms=VentureTerms())
 internal enum class VentureSubtype{SingleCompany,MultiCompany}
 internal enum class VentureEventKind{Initial,CapitalCall,Distribution,NavUpdate,Exit,Writedown,FeePayment,CapitalRefund}
 internal enum class VentureStatus{Unfunded,Outstanding,PartialExit,FullyExited,WrittenOff}
+@kotlinx.serialization.Serializable
 internal data class VentureEvent(val id:String,val kind:VentureEventKind,val date:LocalDate,
     val gross:Long=0,val carry:Long=0,val nav:Long?=null,val note:String="")
+@kotlinx.serialization.Serializable
 internal data class VentureDeal(val id:String,val name:String,val investmentDate:LocalDate,
     val platformId:String?=null,val subtype:VentureSubtype=VentureSubtype.MultiCompany,val company:String="",
     val principal:Long=0,val entryFee:Long?=null,val terms:VentureTerms=VentureTerms(),

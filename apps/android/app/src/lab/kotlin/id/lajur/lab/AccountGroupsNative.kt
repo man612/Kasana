@@ -2,6 +2,7 @@ package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
 
+@kotlinx.serialization.Serializable
 internal data class AccountGroup(
     val id:String,val name:String,val parentId:String?,val accountIds:Set<String> = emptySet(),
     val initials:String="",val color:String="#557FC5"

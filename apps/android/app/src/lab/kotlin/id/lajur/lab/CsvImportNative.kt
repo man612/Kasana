@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
@@ -34,6 +36,7 @@ internal data class CsvPreview(val rows:List<CsvRow>){
     val recommended get()=valid.filterNot{it.duplicate}.map{it.index}.toSet()
     val invalid get()=rows.count{it.issue!=null}
 }
+@kotlinx.serialization.Serializable
 internal data class CsvBatch(val id:String,val accountId:String,val imported:Int,val skipped:Int,val invalid:Int,
     val before:Long,val after:Long,val rowIds:Set<String>,val date:LocalDate,val openingOffset:Long,val format:ImportFormat=ImportFormat.Csv)
 internal enum class CsvStage{Upload,Map,Review,Done}
@@ -114,6 +117,7 @@ private fun parseCsvDate(value:String,order:CsvDateOrder):LocalDate?{
     val year=parts[2].toIntOrNull()?:return null
     return runCatching{if(order==CsvDateOrder.DayFirst)LocalDate.of(year,b,a)else LocalDate.of(year,a,b)}.getOrNull()
 }
+@kotlinx.serialization.Serializable
 internal data class CsvOrigin(val accountId:String,val day:LocalDate,val amount:Long,val originalNote:String,val sourceRef:String?=null)
 private data class CsvKey(val day:LocalDate,val amount:Long,val note:String)
 internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{

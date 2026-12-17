@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class, TimeText::class)
+
 package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
@@ -8,7 +10,9 @@ internal enum class LoanKind(val key:String){
     Mortgage("mortgage"),Auto("auto"),Student("student"),Personal("personal"),Business("business"),Medical("medical"),Other("other")
 }
 internal enum class LoanEventKind{Rate,Term,PlannedPayment,Correction,Note}
+@kotlinx.serialization.Serializable
 internal data class LoanEvent(val kind:LoanEventKind,val date:LocalDate,val before:String?,val after:String?)
+@kotlinx.serialization.Serializable
 internal data class LoanProfile(
     val id:String,val type:LoanKind,val original:Long,val annualRate:Double,val term:Int?,
     val start:LocalDate,val anchor:LocalDate,val minPayment:Long?,val plannedPayment:Long?,val paymentDay:Int?,
