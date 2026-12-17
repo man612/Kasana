@@ -198,7 +198,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     val action=if(front) s("Lihat detail","View details") else s("Bawa ke depan","Bring forward")
     val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
     val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
-    val recognized=brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
+    val recognized=art!=null || brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
     Column(modifier.shadow(6.dp,shape,clip=false).clip(shape).then(paint)
         .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.40f),Color.White.copy(.09f),Color.Black.copy(.25f))),shape)) {
         @Composable fun HeaderLogo() {
@@ -214,7 +214,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             }
         }
         @Composable fun Balance() {
-            Box(Modifier.clip(CircleShape).background(Color.Black.copy(.49f))
+            Box(Modifier.clip(CircleShape).background(Color.Black.copy(.60f))
                 .padding(horizontal=10.dp,vertical=5.dp)) {
                 Label(amount,14,true,Color.White,lines=1)
             }
@@ -239,12 +239,12 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                         else -> LajurIcon(LajurGlyph.Wallet,ink,Modifier.size(29.dp))
                     }
                     val product=when(art) {
-                        WalletArt.Blue,WalletArt.Gold,WalletArt.Platinum,WalletArt.Archipelago -> art.title
+                        WalletArt.Blue,WalletArt.Gold,WalletArt.Platinum,WalletArt.Archipelago,WalletArt.Cross -> art.title
                         else -> s.accountKind(kind)
                     }
                     Label(product,12,true,ink,lines=1)
                 }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.Black.copy(.55f))) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.Black.copy(.65f))) {
                     Row(Modifier.fillMaxWidth().heightIn(min=50.dp),verticalAlignment=Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).heightIn(min=50.dp).testTag("wallet-detail-"+account.id)
                             .motionClick(onClick=select).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -266,8 +266,25 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
 }
 
 @Composable
-private fun CardChip() {
-    Canvas(Modifier.size(39.dp,30.dp).clip(RoundedCornerShape(6.dp))) {
+internal fun ArtSample(art:WalletArt,modifier:Modifier=Modifier) {
+    val brand=Institution.entries.find { it.key==art.owner }
+    val shape=RoundedCornerShape(12.dp)
+    BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).faceArt(art)
+        .border(1.dp,Color.White.copy(.20f),shape)) {
+        val w=maxWidth
+        Box(Modifier.padding(w*.05f)) {
+            if (brand==null) CashGlyph(Color.White,w*.16f)
+            else CardBrand(brand,Modifier.size(w*.34f,w*.102f),true)
+        }
+        if(art.owner in listOf("bca","bri","bni","bpd-diy","bsi","mandiri","jago")) {
+            Box(Modifier.padding(start=w*.07f,top=w*.25f)) { CardChip(w*.115f) }
+        }
+    }
+}
+
+@Composable
+private fun CardChip(width:Dp=39.dp) {
+    Canvas(Modifier.size(width,width*(30f/39f)).clip(RoundedCornerShape(width*.16f))) {
         val ink = Color(0xff765527)
         val w=size.width
         val h=size.height
@@ -315,11 +332,7 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
                             expand(false)
                         }.padding(vertical=4.dp)) {
                             val shape=RoundedCornerShape(12.dp)
-                            Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).faceArt(option)
-                                .border(if(active) 2.dp else 1.dp,if(active) s.blue else Color.White.copy(.25f),shape).padding(9.dp)) {
-                                preview.institution()?.let { CardBrand(it,Modifier.size(50.dp,17.dp),true) }
-                                    ?: CashGlyph(Color.White,30.dp)
-                            }
+                            ArtSample(option,if(active) Modifier.border(2.dp,s.blue,shape) else Modifier)
                             Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Label(option.title,12,true,modifier=Modifier.weight(1f))
                                 SelectionGlyph(active,Modifier.size(19.dp))

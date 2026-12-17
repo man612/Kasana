@@ -78,7 +78,23 @@ private fun Bitmap.symbol(brand: Institution?): Bitmap {
         Institution.Jenius -> region(101)
         Institution.Diy -> region(46, height,131)
         Institution.Bjb -> region(137,90,100)
-        Institution.Bsi -> region(163)
+        Institution.Bsi -> region(164)
+        Institution.Jateng, Institution.Jatim, Institution.Danamon -> {
+            // Warm emblems overlap the text bounds. Remove only the cool or neutral
+            // lettering from the local copy before downsampling.
+            val mark=when(brand) {
+                Institution.Jateng -> region(125,143,26,19)
+                Institution.Jatim -> region(180,88,180,47)
+                else -> region(360,79)
+            }
+            mark.copy(Bitmap.Config.ARGB_8888,true).apply {
+                for (y in 0 until height) for (x in 0 until width) {
+                    val p=getPixel(x,y)
+                    if(android.graphics.Color.red(p)-android.graphics.Color.blue(p)<48) setPixel(x,y,0)
+                }
+            }
+        }
+        Institution.Allo -> region(153)
         Institution.Permata -> region(69)
         Institution.Mega -> region(275,126,37)
         Institution.Neo -> region(230,98,38)
@@ -100,7 +116,14 @@ internal fun CardBrand(brand: Institution, modifier: Modifier, reverse: Boolean)
     val bitmap = remember(brand,reverse) {
         if (!reverse) badgeImage(resources,RasterSize(brand.art,360,148))
         else {
-            val copy=BitmapFactory.decodeResource(resources,brand.art).copy(Bitmap.Config.ARGB_8888,true)
+            val original=BitmapFactory.decodeResource(resources,brand.art)
+            val mark=when(brand) {
+                Institution.Bri -> Bitmap.createBitmap(original,0,0,360,137)
+                Institution.Bsi -> original.symbol(brand)
+                Institution.Shopee -> Bitmap.createBitmap(original,0,58,360,73)
+                else -> original
+            }
+            val copy=mark.copy(Bitmap.Config.ARGB_8888,true)
             val pixels=IntArray(copy.width*copy.height)
             copy.getPixels(pixels,0,copy.width,0,0,copy.width,copy.height)
             pixels.forEachIndexed { i,p ->
@@ -109,6 +132,8 @@ internal fun CardBrand(brand: Institution, modifier: Modifier, reverse: Boolean)
                 val b=android.graphics.Color.blue(p)
                 val rgb=when {
                     brand==Institution.Mandiri && r>b -> p
+                    brand==Institution.Bni && r>b -> p
+                    brand==Institution.Bsi && r>b -> p
                     brand==Institution.Gopay && i%copy.width<90 -> p
                     brand==Institution.Dana && r>155 && g>155 -> 0x0472cb
                     brand==Institution.Jago -> 0x39172a
@@ -126,7 +151,9 @@ internal fun CardBrand(brand: Institution, modifier: Modifier, reverse: Boolean)
 private fun plate(brand: Institution): Color = when (brand) {
     Institution.Mandiri -> Color(0xff112748)
     Institution.Gopay -> Color(0xff06343d)
-    Institution.Jago -> Color(0xff3c2013)
+    Institution.Jago, Institution.Allo, Institution.Danamon -> Color(0xff3c2013)
+    Institution.Jateng -> Color(0xff182a53)
+    Institution.Jatim -> Color(0xffffd2c5)
     Institution.Dana -> Color(0xff082c4a)
     Institution.Link, Institution.Shopee -> Color(0xff411f1b)
     Institution.Diy -> Color(0xff2a2860)
@@ -134,7 +161,7 @@ private fun plate(brand: Institution): Color = when (brand) {
     Institution.Bca, Institution.Bri, Institution.Bjb, Institution.Btn, Institution.Digital,
     Institution.Syariah, Institution.Panin -> Color(0xffa9cefa)
     Institution.Cimb, Institution.Uob, Institution.Ocbc, Institution.Hsbc, Institution.Dbs -> Color(0xffffcdce)
-    Institution.Bni, Institution.Allo, Institution.Mega, Institution.Maybank, Institution.Neo -> Color(0xffecd3a6)
+    Institution.Bni, Institution.Mega, Institution.Maybank, Institution.Neo -> Color(0xffecd3a6)
     Institution.Ovo, Institution.Permata -> Color(0xffc7bcf2)
     else -> Color(0xffc5ddd9)
 }

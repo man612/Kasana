@@ -91,7 +91,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         when {
                             single?.id==WidgetId.Balance -> Box(surface) { BalanceFolio(month,model) }
                             single?.id==WidgetId.Latest -> Box(surface) {
-                                RecentActivity(month,ledger,model,if(single.rows>1) 6 else 3)
+                                RecentActivity(month,ledger,model,if(single.rows>1) 8 else 5)
                             }
                             else -> Row(surface.height(IntrinsicSize.Min),
                                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -332,14 +332,14 @@ private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, p
                 }
                 if (tab==Tab.Journal) ToolbarAction(
                     if(activity) s("Daftar transaksi","Transaction list") else s("Peta aktivitas","Activity map"),
-                    if(activity) LajurGlyph.List else LajurGlyph.Tiles,Modifier.testTag("journal-map"),toggleActivity)
+                    if(activity) LajurGlyph.List else LajurGlyph.Activity,Modifier.testTag("journal-map"),toggleActivity)
                 if (hasTool) when (tab) {
                     Tab.Dashboard -> WidgetAction(model)
                     Tab.Accounts -> ToolbarAction(s("Tambah akun", "Add account"), LajurGlyph.Plus) {
                         model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
                     }
                     Tab.Journal -> ToolbarAction(if (monthly) s("Semua tanggal", "All dates") else s("Pilih bulan", "Pick month"),
-                        if (monthly) LajurGlyph.List else LajurGlyph.Calendar) {
+                        if (monthly && !activity) LajurGlyph.List else LajurGlyph.Calendar) {
                         model.update { if (filters.monthOnly) copy(filters = filters.copy(monthOnly = false))
                             else copy(panel = Panel.Period) }
                     }

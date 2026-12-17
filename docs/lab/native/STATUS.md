@@ -292,3 +292,10 @@ scroll assumptions. Keep the period rail inline when space permits, reserve
 dock clearance in the wallet scroll request and verify the pinned split
 action without scrolling it. Check both wallet controls before the deck moves,
 then the foreground targets at 150% type after the scroll.
+
+Run 50019777780 on 662bd16 passed 319 host tests and produced 437 PNGs.
+Review found the activity glyph resembled the menu, three recent rows
+left a gap above the dock, and regional wordmarks lost detail. Give the
+activity map a filled cell icon, show five recent rows (eight when tall)
+and isolate additional emblems. Add six provider illustrations, reuse
+real picker art in the aspect-ratio test and open each demo account.

@@ -72,3 +72,12 @@ and a stylized dragon. The map is a schematic interpretation of the
 Jago, DANA, GoPay and cash have individual Lajur illustrations. No screenshots,
 cardholder data or payment credentials are included. Choosing an illustration
 is a local display preference and does not indicate the actual product tier.
+
+Additional studies use a black and gold palette suggested by
+[Bank BPD DIY Simpeda](https://www.bpddiy.co.id/produk/detail/tabungan-simpeda-2)
+with an original Tugu drawing, and the orange X of
+[BritAma X](https://www.sitnas.id/read/12327/britama-x-desain-elegan-cocok-untuk-anak-muda-ini-syarat-buka-rekeningnya).
+The kawung, mosaic, orbital and ribbon designs for BNI, BSI, OVO and
+ShopeePay are Lajur illustrations. No payment network or sensitive data
+is supplied by a design. The pinned compact assets for Jateng, Jatim,
+Danamon and Allo isolate their marks from surrounding text.

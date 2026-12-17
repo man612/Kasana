@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 
 // Tab and panel clocks are shared. A settled menu schedules no icon frames.
 internal val LocalIconProgress = staticCompositionLocalOf<State<Float>?> { null }
-internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
+internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activity, Tiles, Repeat, Home, Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     val clock = if (LocalReducedMotion.current) null else LocalReveal.current ?: LocalIconProgress.current
     Canvas(modifier.size(22.dp)) {
@@ -52,6 +52,16 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Tiles,
                     line(14f,19f,17f,10f);line(17f,10f,19f,13f);line(19f,13f,22f,13f)
                 }
                 LajurGlyph.Cards -> { rect(3f,5f,18f,14f);line(3f,10f,21f,10f);line(7f,15f,11f-3f*rest(1),15f) }
+                LajurGlyph.Activity -> {
+                    // The menu uses four outlines. Match the calendar's filled cells instead.
+                    for (x in 0..3) for (y in 0..2) {
+                        val level = (0x3d9 shr (y*4+x)) and 1
+                        val strength=if (level==1) 1f else .40f
+                        val rise=rest(x)*1.8f
+                        drawRoundRect(ink.copy(alpha=ink.alpha*strength), Offset(1.5f+x*5.5f,4.3f+y*5.5f+rise),
+                            Size(4.2f,4.2f), CornerRadius(1.05f))
+                    }
+                }
                 LajurGlyph.Tiles -> {
                     for (i in 0..3) {
                         val d = 1.65f * rest(i)

@@ -15,6 +15,12 @@ internal enum class WalletArt(val key:String, val owner:String, val title:String
     Gold("paspor-gold","bca","Paspor Gold"),
     Platinum("paspor-platinum","bca","Paspor Platinum"),
     Archipelago("archipelago","mandiri","Debit Platinum"),
+    Tugu("tugu","bpd-diy","Tugu"),
+    Cross("britama-x","bri","BritAma X"),
+    Kawung("kawung","bni","Kawung"),
+    Mosaic("mosaic","bsi","Mozaik"),
+    Halo("purple-ring","ovo","Orbit OVO"),
+    Basket("basket","shopeepay","Pita"),
     Pocket("pocket","jago","Jago"),
     Lagoon("lagoon","dana","DANA"),
     Pulse("pulse","gopay","GoPay"),
@@ -31,6 +37,22 @@ private fun curve(data:String) = PathParser().parsePathString(data).toPath()
 // Coordinates use a 360 x 227 view box. Build the intricate paths once.
 private object Illustration {
     val body = curve("M-10 150 C28 152 25 112 64 115 S91 155 132 131 C164 112 172 68 221 79 C262 89 231 150 283 135 C303 129 306 108 293 85")
+    val tower=curve("M212 197 V185 H219 V175 H226 V168 H230 L234 151 V138 L236 134 L240 90 H237 V84 H241 V74 H246 L253 40 L260 74 H265 V84 H269 V90 H266 L270 134 L272 138 V151 L276 168 H280 V175 H287 V185 H294 V197 Z")
+    val facade=curve("M219 185 H287 M226 175 H280 M230 168 H276 M234 151 H272 M234 143 H272 M236 134 H270 M240 90 H266 M237 84 H269 M241 74 H265 M247 99 L245 125 H261 L259 99 Z M239 155 H267 L269 165 H237 Z")
+    val cross=curve("M70 -18 L133 -18 L233 84 L314 -20 H392 L278 113 L386 242 H313 L230 151 L146 246 H64 L188 112 Z")
+    val shard=curve("M60 -18 H97 L211 111 L68 251 H21 L165 111 Z")
+    val petal=curve("M0 0 C-32 -5 -31 -31 -23 -32 Q-3 -34 0 0 Z")
+    val star=Path().apply {
+        for (i in 0..15) {
+            val t=PI*i/8
+            val r=if (i%2==0) 24.0 else 13.2
+            val x=(cos(t)*r).toFloat()
+            val y=(sin(t)*r).toFloat()
+            if (i==0) moveTo(x,y) else lineTo(x,y)
+        }
+        close()
+    }
+    val ribbon=curve("M108 260 Q88 132 166 95 Q209 74 241 111 Q266 140 242 162 Q216 185 197 159 Q167 112 235 74 Q301 38 384 78")
     val crest = curve("M235 117 Q219 60 253 41 L245 57 Q269 26 303 27 Q278 37 273 50 Q303 35 322 46 Q295 44 281 68 L296 65 L276 79 L294 80 L269 97 L281 108 L255 113 L249 139 Z")
     val snout = curve("M275 63 Q294 49 312 56 L299 61 Q303 71 297 76 L312 94 Q322 97 313 106 L302 106 L298 100 L279 96 L270 105 L283 91 L273 85 L258 91 L263 73 Z")
     val whorl = curve("M0 0 Q-4 -12 -23 -23 Q-4 -18 1 -9 L-2 -21 Q7 -12 6 -3")
@@ -127,6 +149,53 @@ internal fun Modifier.faceArt(art:WalletArt) = drawWithCache {
                         for (i in 0..112) drawLine(Color.White.copy(.038f),Offset(0f,2f*i),Offset(360f,2f*i),.7f)
                         drawPath(Illustration.atlas, Brush.horizontalGradient(listOf(Color(0xffc22a3a),Color(0xffff4042),Color(0xff9b1e35))))
                     }
+                    WalletArt.Tugu -> {
+                        val gold=Color(0xffffd686)
+                        drawRect(Brush.linearGradient(listOf(Color(0xff111219),Color(0xff342f29),Color(0xff100f10))))
+                        for(i in 0..7) drawCircle(gold.copy(.14f),49f+i*10f,Offset(253f,122f),style=Stroke(.8f))
+                        for(i in 0..71) rotate(5f*i,Offset(253f,122f)) {
+                            drawLine(gold.copy(.38f),Offset(253f,17f),Offset(253f,if(i%3==0) 29f else 22f),1f)
+                        }
+                        drawPath(Illustration.tower,Brush.horizontalGradient(listOf(Color(0xffaa6d26),Color(0xffffe8ae),Color(0xffb57c34)),210f,294f))
+                        drawPath(Illustration.facade,Color(0xff664421),style=Stroke(1.6f))
+                        drawCircle(gold,4f,Offset(253f,36f))
+                    }
+                    WalletArt.Cross -> {
+                        drawRect(Color(0xff101012))
+                        drawPath(Illustration.cross,Brush.linearGradient(listOf(Color(0xffffc01a),Color(0xfffe6d07),Color(0xffb6250b)),Offset(175f,69f),Offset(248f,180f)))
+                        drawPath(Illustration.shard,Color(0xff202127))
+                        translate(47f,0f) { drawPath(Illustration.shard,Color(0xffffcf32),style=Stroke(1.8f)) }
+                        for (n in 0..16) drawLine(Color.Black.copy(.29f),Offset(116f+4*n,-22f),Offset(341f+4*n,231f),1.25f)
+                    }
+                    WalletArt.Kawung -> {
+                        drawRect(Brush.linearGradient(listOf(Color(0xff003c4c),Color(0xff016579),Color(0xff082638))))
+                        for(y in -1..3) for (x in 0..5) translate(48f+x*69f,27f+y*69f) {
+                            val gold=Color(0xffffdc95).copy(if(x<2) .16f else .74f)
+                            for(i in 0..3) rotate(90f*i,Offset.Zero) {
+                                drawPath(Illustration.petal,gold,style=Stroke(1.2f))
+                                drawCircle(gold,3f,Offset(-14f,-18f))
+                                drawLine(gold,Offset(-4f,-6f),Offset(-11f,-14f),1f)
+                            }
+                        }
+                    }
+                    WalletArt.Mosaic -> {
+                        drawRect(Brush.linearGradient(listOf(Color(0xff014643),Color(0xff008783),Color(0xff034c52))))
+                        for (y in -1..5) for (x in 0..7) translate(5f+48*x,17f+48*y) {
+                            val gold=Color(0xffffc060).copy(if(x<3).14f else .75f)
+                            drawPath(Illustration.star,gold,style=Stroke(1.2f))
+                            rotate(22.5f,Offset.Zero) { drawPath(Illustration.star,Color.White.copy(.25f),style=Stroke(.75f)) }
+                        }
+                    }
+                    WalletArt.Halo -> {
+                        drawRect(Brush.radialGradient(listOf(Color(0xff996bec),Color(0xff3b1684),Color(0xff180c3d)),Offset(258f,138f),230f))
+                        for (i in 0..14) drawCircle(Brush.linearGradient(listOf(Color(0xffd8b4ff),Color(0xff68daff),Color(0xff511090))),
+                            43f+i*5.5f,Offset(264f-i*2,123f+i*2),style=Stroke(if(i==0) 8f else 1.35f))
+                    }
+                    WalletArt.Basket -> {
+                        drawRect(Brush.verticalGradient(listOf(Color(0xff971d16),Color(0xffed4724),Color(0xffff8622))))
+                        drawPath(Illustration.ribbon,Color(0xffbc2e1b),style=Stroke(51f))
+                        drawPath(Illustration.ribbon,Brush.horizontalGradient(listOf(Color(0xffff7e49),Color(0xffffc55a),Color(0xffffebe6))),style=Stroke(30f))
+                    }
                     WalletArt.Pocket -> {
                         drawRect(Color(0xffffbd15))
                         drawPath(Illustration.triangle,Color(0xffea5b21))
@@ -159,6 +228,9 @@ internal fun Modifier.faceArt(art:WalletArt) = drawWithCache {
                         drawRoundRect(Color(0xffddedbd).copy(.46f),Offset(7f,7f),Size(346f,213f),CornerRadius(17f),style=Stroke(1f))
                     }
                 }
+                // Keep lettering legible across the bright illustration and foil.
+                if(art!=WalletArt.Pocket) drawRect(Brush.horizontalGradient(
+                    listOf(Color.Black.copy(.32f),Color.Transparent),endX=214f))
             }
         }
     }

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -2576,7 +2577,7 @@ class LabRenderTest {
         start()
         ui.runOnIdle { ui.activity.model.update { copy(english=false,dark=true) } }
         val seed = requireNotNull(ui.activity.model.state.value.ledger)
-        val category = seed.categories.first { it != seed.begin().category && !it.icon.startsWith("arrow-swap") }
+        val category = seed.categories.first { it.name=="Belanja rumah" }
         ui.onNodeWithTag("add").performClick()
         ui.onNodeWithTag("amount").performTextInput("100000")
         ui.onNodeWithTag("more-options").performScrollTo().performClick()
@@ -3006,6 +3007,58 @@ class LabRenderTest {
         assertEquals(first,model.state.value.draft!!.from.id)
         assertEquals(Panel.Editor,model.state.value.panel)
         capture("wallet-entry-id-390")
+    }
+
+    @Test fun cardArtIsBoundToTheRightInstitutionAndKeepsItsAspect() {
+        start()
+        val base=ui.activity.model.state.value.ledger!!.accounts.first()
+        val variants=WalletArt.entries
+        assertEquals(variants.size,variants.map { it.key }.distinct().size)
+        for (art in variants) {
+            assertTrue(validAccountMark(art.owner))
+            assertTrue(validCardStyle(art.key))
+            assertEquals(art,base.copy(logoKey=art.owner,cardStyle=art.key).artwork())
+            assertNull(base.copy(logoKey=INITIALS,cardStyle=art.key).artwork())
+        }
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides Style(true,false)) {
+                    Column(Modifier.fillMaxSize().background(style.canvas),verticalArrangement=Arrangement.SpaceEvenly) {
+                        variants.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                                pair.forEach { art ->
+                                    Column(Modifier.width(154.dp)) {
+                                        ArtSample(art,Modifier.testTag("art-"+art.key))
+                                        Label(art.title,11,true)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for(art in variants) {
+            val face=bounds("art-"+art.key)
+            assertEquals(1.586f,face.width/face.height,.015f)
+        }
+        capture("wallet-art-id-390")
+    }
+
+    @Test fun openEachCardWithoutChangingBalancesOrOrder() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val accounts=book.sortedAccounts(AccountSort.Auto)
+        ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Accounts,walletMode=true) } }
+        for (account in accounts.drop(1).dropLast(1)) {
+            ui.onNodeWithTag("wallet-"+account.id).performClick()
+            ui.onNodeWithTag("wallet-record-"+account.id).assertIsDisplayed()
+            assertTrue(bounds("wallet-record-"+account.id).bottom <= bounds("dock-tabs").top)
+            capture("wallet-front-"+account.markKey()+"-id-390")
+            assertSame(book,model.state.value.ledger)
+            assertEquals(accounts,book.sortedAccounts(AccountSort.Auto))
+        }
     }
 
     @Test fun chooseCardFaceFromAccountAndReturnToList() {
