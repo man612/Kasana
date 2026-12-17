@@ -31,6 +31,32 @@ class PreviewNarrowTest {
 
     private fun bounds(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
+    @Test fun narrowPortfolioSeparatesEqualPositiveAndNegativeSubtotals() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger!=null }
+        val book=ui.activity.model.state.value.ledger!!
+        val sample=book.copy(entries=emptyList(),planned=emptyList(),bills=emptyList(),accounts=listOf(
+            book.accounts[0].copy(name="BCA · Cadangan operasional",opening=123456789012L),
+            book.accounts[1].copy(name="Kartu kredit",opening=-123456789012L)
+        ))
+        val theme=Style(dark=false,english=false)
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides theme,LocalDensity provides Density(1f,1.3f)) {
+                    Column(Modifier.fillMaxSize().background(theme.canvas).padding(14.dp)) {
+                        AccountPortfolio(sample) {}
+                    }
+                }
+            }
+        }
+        ui.onNodeWithTag("portfolio-summary").performClick()
+        val first=bounds("share-"+sample.accounts.first().id)
+        val last=bounds("share-"+sample.accounts.last().id)
+        assertTrue(first.height>=48f && last.height>=48f && first.bottom<last.top)
+        assertTrue(last.bottom<740f && last.right<=306f)
+        ui.onNodeWithText("Rp0",useUnmergedTree=true).assertIsDisplayed()
+        capture("accounts-mixed-id-320")
+    }
+
     @Test fun compactMenuAndClockKeepDistinctTouchTargets() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger!=null }
         val model=ui.activity.model

@@ -21,6 +21,35 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun expandAccountCompositionAndTraceItsOwnJournal() {
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        val account=AccountMix(ledger.balances).positive.first().key
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Accounts,dark=true) } }
+        val summary=ui.onNodeWithTag("portfolio-summary")
+        val line=ui.onNodeWithTag("share-"+account.id)
+        line.assertDoesNotExist()
+        summary.assertIsDisplayed().performClick()
+        line.assertIsDisplayed()
+        assertTrue(bounds("portfolio-summary").bottom<=bounds("share-"+account.id).top)
+        capture("accounts-shares-id-390")
+        summary.performClick()
+        line.assertDoesNotExist()
+        summary.performClick()
+        line.performClick()
+        ui.waitForIdle()
+        val state=model.state.value
+        assertEquals(Tab.Journal,state.tab)
+        assertEquals(JournalFilter(accountId=account.id),state.filters)
+        val entries=ledger.journalResult(state.journalQuery(ledger)).groups.values.flatten()
+        assertTrue(entries.isNotEmpty())
+        assertTrue(entries.all { it.account.id==account.id })
+        assertEquals(ledger.balances.getValue(account),account.opening+entries.sumOf { it.signed })
+        assertSame(ledger,state.ledger)
+        capture("accounts-journal-id-390")
+    }
+
     @Test fun chooseBarPairAndInspectOnlyItsExpenseOrIncomeEntries() {
         start()
         val model=ui.activity.model
@@ -2276,6 +2305,36 @@ class LabRenderTest {
         ui.onNodeWithTag("add").performClick()
         ui.onNodeWithTag("amount").assertExists()
         ui.onNodeWithTag("save").assertIsNotEnabled()
+    }
+
+    // Sample Compose's test clock, not device frame times. Keep motion observable
+    // without interpolation and let reviewers scrub through the actual layers.
+    @Test fun sampleNavigationAndEntryAtKnownClockOffsets() {
+        animationScale(1f)
+        start()
+        ui.runOnIdle { ui.activity.model.update { copy(dark=true,english=false) } }
+        ui.waitForIdle()
+        ui.mainClock.autoAdvance=false
+        try {
+            fun sample(prefix:String,tag:String) {
+                capture("motion-"+prefix+"-000")
+                tap(tag)
+                repeat(16) { index ->
+                    ui.mainClock.advanceTimeBy(32L)
+                    val at=((index+1)*32).toString().padStart(3,'0')
+                    capture("motion-"+prefix+"-"+at)
+                }
+            }
+            sample("analysis","Analysis")
+            ui.onNodeWithTag("Analysis").assertIsSelected()
+            assertDisjointDockTouchTargets()
+            ui.mainClock.advanceTimeBy(800)
+            sample("editor","add")
+            ui.onNodeWithTag("amount").assertIsDisplayed()
+            ui.onNodeWithTag("save").assertIsDisplayed().assertIsNotEnabled()
+        } finally {
+            ui.mainClock.autoAdvance=true
+        }
     }
 
     @Test fun actualDockRetargetsBeforeFirstTravelSettles() {

@@ -127,3 +127,12 @@ and bottom padding were combined in one unsupported overload. Use explicit
 start/end edges. Follow-up also makes each bar pair selectable, keeps the
 six-month window stable, and tests monthly income and expense drill-down
 against the selected month's ledger totals. Re-run all host checks.
+
+3c30adb (49974256287) passed 243 app and 44 shared tests. All 240
+synthetic PNGs verified. At 390 dp the paired cards now align, the
+customization preview retains the native charts, and the selected bar
+pair reflects the chosen month. Follow-up labels the comparison dates,
+separates positive and negative account shares and traces an account to
+its journal. Sample both tab travel and editor entry at 32 ms intervals
+on the Compose test clock. These frames demonstrate intermediate UI
+states only. Device animation timing and user acceptance remain open.

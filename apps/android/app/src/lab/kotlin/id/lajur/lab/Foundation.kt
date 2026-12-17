@@ -71,8 +71,11 @@ internal class Style(val dark: Boolean, val english: Boolean) {
     private val period = DateTimeFormatter.ofPattern("MMM yyyy", locale)
     fun day(value: LocalDate) = value.format(date)
     fun month(value: YearMonth) = value.format(period)
+    fun grossMoney(value: java.math.BigInteger) =
+        (if (value.signum()<0) "−" else "") + "Rp" + number.format(value.abs())
     fun money(value: Long, sign: Boolean = false) =
-        (if (value < 0) "−" else if (sign && value > 0) "+" else "") + "Rp" + number.format(kotlin.math.abs(value))
+        (if (value < 0) "−" else if (sign && value > 0) "+" else "") + "Rp" +
+            if (value==Long.MIN_VALUE) number.format(value.toBigInteger().abs()) else number.format(kotlin.math.abs(value))
     operator fun invoke(id: String, en: String) = if (english) en else id
     fun tab(t: Tab) = when (t) {
         Tab.Dashboard -> invoke("Dasbor", "Home")

@@ -7,6 +7,22 @@ import org.junit.Test
 class LedgerTest {
     private val ledger by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
 
+    @Test fun netCanBeZeroWithNonzeroSharesAndLargeOpposingBalances() {
+        val a=ledger.accounts
+        val mix=AccountMix(mapOf(a[0] to 1L,a[1] to 3L,a[2] to -4L,a[3] to 0L))
+        assertEquals(java.math.BigInteger.ZERO,mix.net)
+        assertEquals(listOf(a[1],a[0]),mix.positive.map { it.key })
+        assertEquals(0.75,mix.share(3),0.0)
+        assertEquals(1.0,mix.share(-4),0.0)
+        assertEquals(0.0,mix.share(0),0.0)
+        assertEquals(0.0,AccountMix(emptyMap()).share(0),0.0)
+        val big=AccountMix(mapOf(a[0] to Long.MAX_VALUE,a[1] to 1L,a[2] to Long.MIN_VALUE))
+        assertEquals("9223372036854775808",big.assets.toString())
+        assertEquals(java.math.BigInteger.ZERO,big.net)
+        assertEquals(1.0,big.share(Long.MIN_VALUE),0.0)
+        assertEquals("−Rp9.223.372.036.854.775.808",Style(true,false).money(Long.MIN_VALUE))
+    }
+
     @Test fun spendingUsesEqualDayCountsForTheSelectedPairOfMonths() {
         for (index in listOf(0,1,4,9)) {
             val view=ledger.months[index]

@@ -99,7 +99,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.revealAt(reveal, 0)) {
-                    PortfolioFolio(ledger)
+                    AccountPortfolio(ledger) { account ->
+                        model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
+                    }
                 } }
                 item("account-title") {
                     Row(Modifier.fillMaxWidth().revealAt(reveal,1).padding(top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -109,7 +111,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
                 item("account-rows") {
                     Column(Modifier.clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp)) {
-                        val sorted=ledger.sortedAccounts(session.accountSort)
+                        val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
                         val roots=ledger.childAccountGroups(null)
                         @Composable fun GroupRows(group:AccountGroup,depth:Int){
                             if(depth>0||group!=roots.firstOrNull())Hairline()
@@ -427,7 +429,10 @@ private fun SpendingTile(month:MonthView,ledger:Ledger,modifier:Modifier,open:()
         }
         Label(delta?.let {
             val locale=if(s.english) java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID")
-            String.format(locale,"%+.1f%%",it)+s(" vs bulan lalu"," vs last month")
+            val prior=month.month.minusMonths(1)
+            val days=minOf(month.points.size,prior.lengthOfMonth())
+            val dates=(if(days>1) "1–" else "")+s.day(prior.atDay(days))
+            String.format(locale,"%+.1f%%",it)+" vs "+dates
         } ?: s("Bulan terpilih","Selected month"),11,color=s.muted)
         Box(Modifier.fillMaxWidth().weight(1f).heightIn(min=80.dp),contentAlignment=Alignment.Center) {
             SpendingDonut(month,Modifier.size(78.dp))
@@ -516,40 +521,13 @@ internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
 }
 
 @Composable
-private fun PortfolioFolio(ledger: Ledger) {
-    val s = style
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-        .background(s.card).padding(14.dp)) {
-        Label(s("Portofolio akun", "Account portfolio"), 13, true)
-        FittedRollingMoney(ledger.balances.values.sum(), 31)
-        Spacer(Modifier.height(11.dp))
-        // Positive balances alone form this bar; liabilities remain in the net headline and account rows.
-        val positive = remember(ledger) { ledger.accounts.filter { ledger.balances.getValue(it) > 0 } }
-        if (positive.isNotEmpty()) {
-            val total = remember(ledger, positive) { positive.sumOf { ledger.balances.getValue(it) } }
-            Canvas(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
-                .semantics { contentDescription = s("Komposisi saldo positif", "Positive balance composition") }) {
-                var start = 0f
-                positive.forEach { account ->
-                    val width = (ledger.balances.getValue(account).toDouble() / total * size.width).toFloat()
-                    drawRect(pigment(account.color), Offset(start, 0f), Size(width, size.height))
-                    start += width
-                }
-            }
-        }
-        Label(s("${ledger.accounts.size} akun", "${ledger.accounts.size} accounts"), 11, color = s.muted,
-            modifier = Modifier.padding(top = 6.dp))
-    }
-}
-
-@Composable
 private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, open: () -> Unit) {
     val s = style
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(13.dp))
         .testTag("account-"+account.id).motionClick(onClick = open).padding(horizontal = 3.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         AccountMark(account)
-        ValuePair(s.money(balance), Modifier.weight(1f)) {
+        ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
             Column {
                 Label(account.name,13,true,lines=2)
                 Label(s.accountKind(info?.kind),11,color=s.muted)
