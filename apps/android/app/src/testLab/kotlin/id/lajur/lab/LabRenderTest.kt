@@ -1371,6 +1371,16 @@ class LabRenderTest {
         capture("investment-contributions-id-390",dialog=true)
     }
 
+    private fun assertImportResultLayout() {
+        ui.waitForIdle()
+        val summary = bounds("csv-summary")
+        val balances = bounds("csv-balances")
+        val button = bounds("csv-journal")
+        assertTrue(summary.height > 0 && balances.height > 0 && button.height >= 48f)
+        assertTrue("Summary overlaps balances", summary.bottom <= balances.top)
+        assertTrue("Action covers balances", balances.bottom <= button.top)
+    }
+
     @Test fun ofxImportUsesFixedMappingReviewAndHistory(){
         start()
         val original=ui.activity.model.state.value.ledger!!
@@ -1387,6 +1397,8 @@ class LabRenderTest {
         ui.onNodeWithTag("csv-commit").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Done}
         assertEquals(ImportFormat.Ofx,ui.activity.model.state.value.csv.result!!.format)
+        assertImportResultLayout()
+        capture("ofx-result-id-390")
     }
 
     @Test fun optimizationReconciliationRequiresSurvivorAndRestoresBalance(){
@@ -1576,6 +1588,7 @@ class LabRenderTest {
         assertEquals(1,state.csv.result!!.invalid)
         assertEquals(state.csv.result!!.before,state.csv.result!!.after)
         assertEquals(initial.entries.size+2,state.ledger!!.entries.size)
+        assertImportResultLayout()
         capture("csv-result-id-390",dialog=true)
         ui.onNodeWithTag("csv-journal").performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==null}

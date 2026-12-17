@@ -216,3 +216,9 @@ the manifest. The picker capture showed a clipped preview after selection
 and thin marks lost detail at mdpi. Bring the selected preview into view,
 downsample artwork in steps and print the provider beside custom nicknames.
 Test opening a transaction from this account and finding it by regional alias.
+
+Run 49993077771 passed the account-to-transaction and logo checks. The import
+result previously placed summary, balances and action on top of one another.
+Give CSV and OFX results a single layout with the target account and fixed
+action. Verify non-overlap, keep the CSV undo path, and move transfer
+identities in opposite directions on reversal with reduced-motion support.

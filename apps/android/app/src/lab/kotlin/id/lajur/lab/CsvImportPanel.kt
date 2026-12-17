@@ -5,6 +5,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
@@ -55,7 +57,10 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
         val reveal=rememberReveal(current)
         CompositionLocalProvider(LocalReveal provides reveal){
             when(current){
-                CsvStage.Upload->{
+                // AnimatedContent lays sibling nodes on top of each other. Keep
+                // each stage in one scrolling layout, including upload errors.
+                CsvStage.Upload->Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RevealItem(0){Card{
                         LajurIcon(LajurGlyph.List,s.blue,Modifier.size(30.dp))
                         Label(s("Impor ","Import ")+wizard.format.title,17,true)
@@ -123,7 +128,8 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                         RevealItem(2){Card{
                             Label(s("Rekening & kategori","Account & category"),15,true)
                             CatalogGroup{
-                                CatalogRow(s("Rekening tujuan","Target account"),ledger.accounts.firstOrNull{it.id==map.accountId}?.name?:s("Pilih","Choose"),
+                                val target = ledger.accounts.firstOrNull { it.id == map.accountId }
+                                CatalogRow(s("Rekening tujuan","Target account"),target?.name ?: s("Pilih","Choose"),account=target,
                                     modifier=Modifier.testTag("csv-account"),open={open=if(open=="account")null else "account"})
                                 AnimatedVisibility(open=="account"){Column{ledger.manualAccounts().forEach{a->
                                     SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
@@ -217,18 +223,40 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                 }
                 CsvStage.Done->{
                     val r=wizard.result?:return@CompositionLocalProvider
-                    RevealItem(0){Card{
-                        Label(s("Impor selesai","Import complete"),17,true,s.green)
-                        Label(r.imported.toString()+s(" transaksi disimpan"," transactions saved"),16,true)
-                        Label(r.skipped.toString()+s(" dilewati · "," skipped · ")+r.invalid+s(" tidak valid"," invalid"),12,color=s.muted)
-                    }}
-                    RevealItem(1){Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Card(Modifier.weight(1f).fillMaxHeight()){Label(s("Sebelum","Before"),12,color=s.muted);FittedRollingMoney(r.before,20)}
-                        Card(Modifier.weight(1f).fillMaxHeight()){Label(s("Sesudah","After"),12,color=s.muted);FittedRollingMoney(r.after,20)}
-                    }}
-                    RevealItem(2){Action(s("Buka jurnal","Open journal"),Modifier.fillMaxWidth().testTag("csv-journal"),true){
-                        model.update{copy(panel=null,tab=Tab.Journal,csv=CsvWizard(),filter="",filters=JournalFilter(),offset=0)}
-                    }}
+                    val target = ledger.accounts.firstOrNull { it.id == r.accountId }
+                    FormWithPinnedAction(body = {
+                        RevealItem(0) {
+                            Card(Modifier.testTag("csv-summary")) {
+                                Label(s("Impor selesai","Import complete"),17,true,s.green)
+                                Label(r.imported.toString()+s(" transaksi disimpan"," transactions saved"),16,true)
+                                Label(r.skipped.toString()+s(" dilewati · "," skipped · ")+r.invalid+s(" tidak valid"," invalid"),12,color=s.muted)
+                            }
+                        }
+                        RevealItem(1) {
+                            Card(Modifier.testTag("csv-balances")) {
+                                if (target != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        AccountMark(target,32.dp)
+                                        Label(target.name,14,true,modifier=Modifier.weight(1f))
+                                    }
+                                    SheetRule()
+                                }
+                                ValuePair(s.money(r.before), size=15) { Label(s("Sebelum","Before"),13,color=s.muted) }
+                                ValuePair(s.money(r.after), size=15) { Label(s("Sesudah","After"),13,color=s.muted) }
+                                if (r.openingOffset != 0L) {
+                                    Label(s("Penyesuaian saldo awal ","Opening balance adjustment ")+s.money(r.openingOffset,true),
+                                        12,color=s.muted)
+                                }
+                            }
+                        }
+                    }, footer = {
+                        RevealItem(2) {
+                            Action(s("Buka jurnal","Open journal"),Modifier.fillMaxWidth().testTag("csv-journal"),true){
+                                model.update{copy(panel=null,tab=Tab.Journal,csv=CsvWizard(),filter="",filters=JournalFilter(),offset=0)}
+                            }
+                        }
+                    })
                 }
             }
         }

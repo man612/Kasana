@@ -128,16 +128,23 @@ internal fun Editor(
         Label(s("Nonaktifkan jadwal dan pembagian untuk transfer.", "Transfers require no schedule or splits."),
             12, color = s.muted, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
     }
-    @Composable fun Account(modifier: Modifier, narrow: Boolean = false) {
+    // Only an explicit reversal moves the two identities. Keep the role
+    // labels, hit regions, focus and button still throughout the change.
+    var swapTarget by remember(draft.key) { mutableStateOf<Pair<String,String>?>(null) }
+    val swapProgress = if (!reduced && transfer && draft.to != null &&
+        swapTarget == (draft.from.id to draft.to.id)) rememberReveal(swapTarget, 300) else null
+    @Composable fun Account(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
         ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
-            !saving, { open(Panel.Source) }, provider = draft.from.providerCaption()) { AccountMark(draft.from, 32.dp, if (narrow) 43.dp else 52.dp, captioned = true) }
+            !saving, { open(Panel.Source) }, provider = draft.from.providerCaption(),
+            swap = swapProgress, stacked = stacked, direction = 1f) { AccountMark(draft.from, 32.dp, if (narrow) 43.dp else 52.dp, captioned = true) }
     }
-    @Composable fun Detail(modifier: Modifier, narrow: Boolean = false) {
+    @Composable fun Detail(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
         val panel = if (transfer) Panel.Destination else Panel.Category
         ChoiceTile(if (transfer) s("Ke", "To") else s("Kategori", "Category"),
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
             modifier.testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null,
-            provider = if (transfer) draft.to?.providerCaption() else null) {
+            provider = if (transfer) draft.to?.providerCaption() else null,
+            swap = swapProgress, stacked = stacked, direction = -1f) {
             if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
             else if (draft.to != null) AccountMark(draft.to, 32.dp, if (narrow) 43.dp else 52.dp, captioned = true)
             else Entity(ledger.categories.single { it.icon == "arrow-swap-20-filled" })
@@ -159,18 +166,23 @@ internal fun Editor(
                 Detail(Modifier.weight(1f).fillMaxHeight(), narrow)
             }
         } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Account(Modifier.fillMaxWidth())
-            Detail(Modifier.fillMaxWidth())
+            Account(Modifier.fillMaxWidth(), stacked = true)
+            Detail(Modifier.fillMaxWidth(), stacked = true)
         }
     } }
     if (transfer && draft.to != null) {
         val reversed = ledger.reverseTransfer(draft)
         if (reversed != null) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("swap-accounts")
-                .motionClick(!saving) { edit { ledger.reverseTransfer(this) ?: this } },
+                .motionClick(!saving) {
+                    swapTarget = reversed.from.id to draft.from.id
+                    edit { ledger.reverseTransfer(this) ?: this }
+                },
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
-                LajurIcon(LajurGlyph.Transfer, s.blue)
+                LajurIcon(LajurGlyph.Transfer, s.blue, Modifier.graphicsLayer {
+                    rotationZ = if (swapProgress == null) 0f else 180f * Motion.reveal(swapProgress.value, 0)
+                })
                 Label(s("Tukar rekening", "Swap accounts"), 13, true, s.blue)
             }
         }
@@ -344,10 +356,17 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
 @Composable
 private fun ChoiceTile(
     name: String, value: String, modifier: Modifier, enabled: Boolean,
-    open: () -> Unit, missing: Boolean = false, provider: String? = null, mark: @Composable () -> Unit
+    open: () -> Unit, missing: Boolean = false, provider: String?, swap: State<Float>?,
+    stacked: Boolean, direction: Float, mark: @Composable () -> Unit
 ) {
     val s = style
     val iconReveal=rememberReveal(value,260)
+    fun travel(distance: Float) = if (swap == null) Modifier else Modifier.graphicsLayer {
+        val offset = direction * distance.dp.toPx() * (1f - Motion.revealGeometry(swap.value, 0))
+        if (stacked) translationY = offset
+        else translationX = if (layoutDirection == LayoutDirection.Ltr) offset else -offset
+        alpha = .7f + .3f * Motion.reveal(swap.value, 0)
+    }
     Column(modifier.heightIn(min = 76.dp).motionClick(enabled = enabled, onClick = open)
         .clip(RoundedCornerShape(18.dp)).background(s.field)
         .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
@@ -355,7 +374,7 @@ private fun ChoiceTile(
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.height(32.dp).graphicsLayer {
+            Box(Modifier.height(32.dp).then(travel(3f)).graphicsLayer {
                 val p=Motion.revealGeometry(iconReveal.value,0)
                 scaleX=.88f+.12f*p
                 scaleY=scaleX
@@ -364,8 +383,8 @@ private fun ChoiceTile(
             Label(name, 11, color = s.muted, modifier = Modifier.weight(1f))
             ChoiceChevron()
         }
-        Label(value, 13, true, if (missing) s.blue else s.text)
-        provider?.let { Label(it, 11, color = s.muted) }
+        Label(value, 13, true, if (missing) s.blue else s.text, modifier = travel(7f))
+        provider?.let { Label(it, 11, color = s.muted, modifier = travel(7f)) }
     }
 }
 
