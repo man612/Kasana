@@ -97,11 +97,11 @@ internal fun rememberReveal(identity: Any?, duration: Int = Motion.RevealDuratio
     return progress.asState()
 }
 
-internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float = 14f): Modifier =
+internal fun Modifier.revealAt(progress: State<Float>, index: Int, travel: Float = 14f, initialAlpha:Float = 0f): Modifier =
     graphicsLayer {
         val p = Motion.reveal(progress.value, index)
         val geometry=Motion.revealGeometry(progress.value,index)
-        alpha = p
+        alpha = initialAlpha + (1f-initialAlpha)*p
         translationY = (travel.dp.toPx()) * (1f - geometry)
         scaleX = .987f + .013f * geometry
         scaleY = scaleX

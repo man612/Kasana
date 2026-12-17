@@ -2322,6 +2322,11 @@ class LabRenderTest {
                 repeat(16) { index ->
                     ui.mainClock.advanceTimeBy(32L)
                     val at=((index+1)*32).toString().padStart(3,'0')
+                    if (tag=="Analysis" && index==2) {
+                        // Unmerged nodes include inaccessible outgoing layouts.
+                        ui.onNodeWithTag("balance",useUnmergedTree=true).assertDoesNotExist()
+                        ui.onNodeWithTag("analysis-net").assertExists()
+                    }
                     capture("motion-"+prefix+"-"+at)
                 }
             }

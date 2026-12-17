@@ -142,3 +142,10 @@ passed the geometry checks but matched two Rp0 nodes in the unmerged
 tree (the fitted text and its accessibility wrapper). Check the single
 merged value and the two signed row values separately. No screenshot
 or performance acceptance from the failed run.
+
+92e3466 (49975645407) passed 247 app and 44 shared tests with 277
+verified PNGs. Sampling revealed cross-faded headings and graph bars
+bleeding through the entering editor at 96 ms. Keep a single active
+workspace during retargeting. Translate the whole sheet without fading
+its content over the chart. Compare matching test-clock frames and check
+the unmerged outgoing balance node. Actual refresh rate remains unmeasured.

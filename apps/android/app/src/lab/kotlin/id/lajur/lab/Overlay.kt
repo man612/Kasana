@@ -260,7 +260,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         val target = if (closing) 0f else 1f
         if (reduced) reveal.snapTo(target)
         else reveal.animateTo(target, spring(dampingRatio = if (closing) .95f else .81f,
-            stiffness = if (closing) 680f else 430f, visibilityThreshold = .01f))
+            stiffness = if (closing) 820f else 510f, visibilityThreshold = .001f))
         if (closing) closed()
     }
     // Restrict dismissal to the header. A list scroll, slider scrub or text selection
@@ -316,10 +316,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .then(if (directory) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
                     val remaining = (1f - reveal.value).coerceIn(0f, 1f)
-                    val travel = if (closing) 28.dp.toPx() else 24.dp.toPx()
-                    alpha = reveal.value.coerceIn(0f, 1f)
-                    translationX = if (directory) 42.dp.toPx() * remaining else 0f
-                    translationY = if (directory) 0f else drag + recoil.value + remaining * (if (alert) 8.dp.toPx() else travel)
+                    // Translate the entire material surface. Fading its layer would
+                    // blend the form text with whichever chart sits behind it.
+                    // The same path must also work when a close reverses mid-flight.
+                    val travel = remaining * remaining
+                    translationX = if (directory) (size.width + 20.dp.toPx()) * travel else 0f
+                    translationY = when {
+                        directory -> 0f
+                        alert -> 10.dp.toPx() * remaining
+                        else -> drag + recoil.value + (size.height + 20.dp.toPx()) * travel
+                    }
                     val compression = (drag / 124.dp.toPx()).coerceIn(0f, 1f)
                     scaleX = 1f - .022f * remaining - .018f * compression
                     scaleY = 1f - .018f * remaining

@@ -10,7 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -97,10 +96,12 @@ internal fun LabApp(model: LabModel) {
                         }, transitionSpec = {
                             val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                             if (reduced) (EnterTransition.None togetherWith ExitTransition.None)
-                            else (fadeIn(tween(230)) + slideInHorizontally(spring(.88f, 420f)) { direction * it / 18 }) togetherWith
-                                (fadeOut(tween(145)) + slideOutHorizontally(tween(180)) { -direction * it / 28 })
+                            // Never cross-fade two complete toolbars or two sets of amounts.
+                            // The new tab owns input immediately, even on rapid reversals.
+                            else slideInHorizontally(spring(.91f, 540f)) { direction * it / 30 } togetherWith
+                                ExitTransition.None
                         }, label = "Workspace transition") { shownTab ->
-                            Box(Modifier.fillMaxSize().then(if (shownTab != shell.tab) Modifier.clearAndSetSemantics {} else Modifier)) {
+                            if (shownTab == shell.tab) {
                                 Workspace(session, ledger, scrolls[shownTab.ordinal], model, shownTab)
                             }
                         }

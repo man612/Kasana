@@ -27,12 +27,17 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+// Keep the destination readable on the first frame. Stagger only the
+// last part of the fade and a small displacement, using one page clock.
+private fun Modifier.tabItem(progress:State<Float>,index:Int)=
+    revealAt(progress,index,travel=7f,initialAlpha=.76f)
+
 @Composable
 internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel, renderTab: Tab) {
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     val tab = renderTab
-    val reveal = rememberReveal(tab)
+    val reveal = rememberReveal(tab,260)
     val filter = session.filter
     val filters = session.filters
     val paired = LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale <= 1.12f
@@ -72,7 +77,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 rows.forEachIndexed { index,row ->
                     item("widgets-"+row.joinToString("-") { it.id.key }) {
                         val single=row.singleOrNull()
-                        val surface=Modifier.fillMaxWidth().revealAt(reveal,index).padding(bottom=12.dp)
+                        val surface=Modifier.fillMaxWidth().tabItem(reveal,index).padding(bottom=12.dp)
                         when {
                             single?.id==WidgetId.Balance -> Box(surface) { BalanceFolio(month,model) }
                             single?.id==WidgetId.Latest -> Box(surface) {
@@ -98,13 +103,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
             }
             Tab.Accounts -> {
-                item("account-folio") { Column(Modifier.revealAt(reveal, 0)) {
+                item("account-folio") { Column(Modifier.tabItem(reveal, 0)) {
                     AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
                     }
                 } }
                 item("account-title") {
-                    Row(Modifier.fillMaxWidth().revealAt(reveal,1).padding(top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
                         Label(s("Rekening", "Account list"),15,true,modifier=Modifier.weight(1f))
                         Action(s("Urutkan", "Sort"),Modifier.testTag("account-sort")) {model.update{copy(panel=Panel.AccountSort)}}
                     }
@@ -144,7 +149,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 item("account-navigation") {
-                    Column(Modifier.revealAt(reveal, 2)) {
+                    Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = 16.dp, bottom = 8.dp))
                         MenuGroup(FeatureRoute.entries.filter { it.family == FeatureFamily.Assets && it != FeatureRoute.AccountList }, model)
                     }
@@ -154,7 +159,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 val summary = requireNotNull(result)
                 val records = summary.groups
                 item("journal-filters") {
-                    Column(Modifier.revealAt(reveal, 0)) {
+                    Column(Modifier.tabItem(reveal, 0)) {
                     JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
                     if (session.saved || session.canUndo) Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -186,7 +191,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->
                     item(date.toString(), "day") {
-                        Row(Modifier.revealAt(reveal, groupIndex + 1).fillMaxWidth().padding(top = 14.dp, bottom = 2.dp),
+                        Row(Modifier.tabItem(reveal, groupIndex + 1).fillMaxWidth().padding(top = 14.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Label(s.day(date) + " " + date.year, 12, true, s.muted, Modifier.semantics { heading() })
                             Box(Modifier.weight(1f)) { Hairline() }
@@ -197,7 +202,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             topEnd = if (index == 0) 16.dp else 0.dp,
                             bottomStart = if (index == rows.lastIndex) 16.dp else 0.dp,
                             bottomEnd = if (index == rows.lastIndex) 16.dp else 0.dp)
-                        Column(Modifier.revealAt(reveal, groupIndex + index + 2).clip(shape).background(s.card)
+                        Column(Modifier.tabItem(reveal, groupIndex + index + 2).clip(shape).background(s.card)
                             .padding(horizontal = 11.dp)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
@@ -209,9 +214,9 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
             }
             Tab.Analysis -> {
-                item("cashflow") { Box(Modifier.revealAt(reveal, 1)) { CashFlow(month,ledger,model) } }
+                item("cashflow") { Box(Modifier.tabItem(reveal, 1)) { CashFlow(month,ledger,model) } }
                 item("analysis-reports") {
-                    Column(Modifier.revealAt(reveal, 2)) {
+                    Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = 18.dp, bottom = 8.dp))
                         CatalogGroup { ReportKind.entries.forEachIndexed { index, report ->
                             if (index > 0) SheetRule()
