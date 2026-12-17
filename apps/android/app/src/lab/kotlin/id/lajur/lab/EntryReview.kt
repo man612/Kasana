@@ -26,12 +26,13 @@ internal fun Ledger.similarEntry(draft: Draft): Entry? {
     val amount = draft.amount ?: return null
     val signed = if (draft.kind == Kind.Income) amount else -amount
     val transfer = draft.kind == Kind.Transfer
-    val rows = if (draft.isPlanned) planned else entries
+    val day = draft.date ?: asOf
+    val rows = (if (draft.isPlanned) plannedByDay else postedByDay)[day] ?: return null
     val reference = draft.reference?.trim().orEmpty()
     val note = draft.note.noteKey()
     val time = draft.time ?: asOfTime
     val candidates = rows.filter { row ->
-        row.date == (draft.date ?: asOf) && row.account.id == draft.from.id &&
+        row.account.id == draft.from.id &&
             row.id != draft.key && row.signed == signed && !row.balanceAdjustment &&
             (row.transfer != null) == transfer
     }

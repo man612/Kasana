@@ -1072,22 +1072,25 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         // action to this exact review instance and unchanged draft.
         if (current.similar !== review || (review != null && review.draft !== draft)) return
         if (!ledger.accepts(draft)) return
+        // Decide on a review before publishing a saving state or starting
+        // any write. Only the immutable candidate from this ledger can pass.
+        val candidate = ledger.similarEntry(draft)
+        if (candidate != null && (review == null || candidate !== review.existing)) {
+            mutable.value = current.copy(similar = SimilarEntry(draft, candidate), saveFailed = false)
+            return
+        }
+        if (review != null && candidate == null) {
+            mutable.value = current.copy(similar = null)
+            return
+        }
         val ticket = generation
         mutable.value = current.copy(saving = true, saveFailed = false)
         viewModelScope.launch {
-            val (match, next) = withContext(Dispatchers.Default) {
-                runCatching {
-                    val candidate = ledger.similarEntry(draft)
-                    if (candidate != null && candidate !== review?.existing)
-                        SimilarEntry(draft, candidate) to null
-                    else null to ledger.simulate(draft)
-                }.getOrNull() ?: (null to null)
-            }
+            val next = withContext(Dispatchers.Default) { runCatching { ledger.simulate(draft) }.getOrNull() }
             val live = mutable.value
             if (generation != ticket || live.panel != Panel.Editor || !live.saving ||
                 live.ledger !== ledger || live.draft !== draft) return@launch
-            mutable.value = if (match != null) current.copy(similar = match, saveFailed = false)
-            else if (next == null) current.copy(saveFailed = true, similar = null) else {
+            mutable.value = if (next == null) current.copy(saveFailed = true, similar = null) else {
                 val base = current.copy(ledger = next, similar = null, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
                     entryOrigin = null, directoryReturn = null, accountGoalId = null,
                     draft = null, original = null, receipt = null, receiptOrigin = null, saved = true, appliedTemplateId=null,

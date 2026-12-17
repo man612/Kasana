@@ -85,6 +85,10 @@ internal data class Ledger(
 ) {
     val refundIndex = RefundIndex(entries, deleted, refunds)
     val journal = JournalIndex(entries)
+    // Share the same day buckets between the chart and manual-entry checks.
+    // No per-keystroke scan of a full journal on the UI thread.
+    internal val postedByDay = entries.groupBy { it.date }
+    internal val plannedByDay = planned.groupBy { it.date }
     val allJournalRows by lazy { collectJournal(JournalQuery("",JournalFilter(),YearMonth.from(asOf))) }
     // Derived only on demand. A ledger copy always owns a new index.
     val protections by lazy { EntryProtections(this) }
@@ -107,11 +111,10 @@ internal data class Ledger(
             val month = first.plusMonths(index.toLong())
             val opening = total
             val rows = byMonth[month].orEmpty()
-            val daily = rows.groupBy { it.date }
             val points = (1..minOf(asOf, month.atEndOfMonth()).dayOfMonth).map { d ->
                 val day = month.atDay(d)
                 for (account in openingDates[day].orEmpty()) total = checkedSum(total, account.opening)
-                total = daily[day].orEmpty().signedSum(total)
+                total = postedByDay[day].orEmpty().signedSum(total)
                 DayPoint(day, total)
             }
             MonthView(month, opening, points, rows, if (refunds.isEmpty()) rows else rows.map(refundIndex::net))

@@ -3452,8 +3452,12 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(english = false, dark = true, ledger = ledger, panel = Panel.Editor,
             draft = draft, original = ledger.begin()) } }
         fun checkSave() {
-            ui.onNodeWithTag("save").performClick()
-            ui.waitUntil(20_000) { model.state.value.similar != null }
+            assertSame(ledger, model.state.value.ledger)
+            assertEquals(draft, model.state.value.draft)
+            assertNotNull(ledger.similarEntry(draft))
+            ui.onNodeWithTag("save").assertIsEnabled().performClick()
+            ui.waitForIdle()
+            assertNotNull("Matching a draft must precede a write", model.state.value.similar)
             ui.onNodeWithTag("review-continue").assertIsDisplayed()
             ui.onNodeWithTag("save").assertDoesNotExist()
             assertSame(ledger, model.state.value.ledger)
@@ -3519,9 +3523,14 @@ class LabRenderTest {
             ui.activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { LabApp(model) }
             }
-            model.save()
         }
-        ui.waitUntil(20_000) { model.state.value.similar != null }
+        ui.waitForIdle()
+        assertSame(ledger, model.state.value.ledger)
+        assertTrue(ledger.accepts(draft))
+        assertNotNull(ledger.similarEntry(draft))
+        ui.onNodeWithTag("save").assertIsEnabled().performClick()
+        ui.waitForIdle()
+        assertNotNull("Review missing on small device", model.state.value.similar)
         ui.onNodeWithTag("review-continue").assertIsDisplayed()
         ui.onNodeWithTag("review-back").assertIsDisplayed()
         assertTrue(bounds("review-continue").bottom <= bounds("review-back").top)
