@@ -137,7 +137,7 @@ internal fun Editor(
     @Composable fun Account(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
         ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
             !saving, { open(Panel.Source) }, provider = draft.from.providerCaption(),
-            swap = swapProgress, stacked = stacked, direction = 1f) { AccountMark(draft.from, 32.dp, captioned = true) }
+            swap = swapProgress, stacked = stacked, narrow = narrow, direction = 1f) { AccountMark(draft.from, 32.dp, captioned = true) }
     }
     @Composable fun Detail(modifier: Modifier, narrow: Boolean = false, stacked: Boolean = false) {
         val panel = if (transfer) Panel.Destination else Panel.Category
@@ -145,7 +145,7 @@ internal fun Editor(
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
             modifier.testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null,
             provider = if (transfer) draft.to?.providerCaption() else null,
-            swap = swapProgress, stacked = stacked, direction = -1f) {
+            swap = swapProgress, stacked = stacked, narrow = narrow, direction = -1f) {
             if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
             else if (draft.to != null) AccountMark(draft.to, 32.dp, captioned = true)
             else Entity(ledger.categories.single { it.icon == "arrow-swap-20-filled" })
@@ -153,16 +153,20 @@ internal fun Editor(
     }
     RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
-        val cell = (maxWidth.value - LajurSpacing.item.value) / 2f
+        // Preserve two balanced touch targets on 320 dp devices. Measure
+        // the actual padding and gaps used by ChoiceTile before pairing.
+        val gap = if (maxWidth < 280.dp) LajurSpacing.related else LajurSpacing.item
+        val cell = (maxWidth.value - gap.value) / 2f
         val narrow = cell < 150
         val accountLabel = if (transfer) s("Dari","From") else if (narrow) s("Akun","Account") else s("Rekening","Account")
         val detailLabel = if (transfer) s("Ke","To") else s("Kategori","Category")
-        val logoWidth = 32f
+        val contentWidth = cell - 2f * choiceInset(narrow).value
+        val titleWidth = contentWidth - 32f - 16f - 2f * choiceGap(narrow).value
         if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
-            fitsEntryRow(listOf(accountLabel), 11, cell - 52f - logoWidth) &&
-            fitsEntryRow(listOf(detailLabel), 11, cell - 52f - if (transfer) logoWidth else 32f) &&
-            fitsEntryRow(labels, 13, cell - 24f)) {
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+            fitsEntryRow(listOf(accountLabel), 11, titleWidth) &&
+            fitsEntryRow(listOf(detailLabel), 11, titleWidth) &&
+            fitsEntryRow(labels, 13, contentWidth)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 Account(Modifier.weight(1f).fillMaxHeight(), narrow)
                 Detail(Modifier.weight(1f).fillMaxHeight(), narrow)
             }
@@ -390,11 +394,14 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
     }
 }
 
+private fun choiceInset(narrow: Boolean) = if (narrow) LajurSpacing.related else LajurSpacing.item
+private fun choiceGap(narrow: Boolean) = if (narrow) LajurSpacing.caption else 6.dp
+
 @Composable
 private fun ChoiceTile(
     name: String, value: String, modifier: Modifier, enabled: Boolean,
     open: () -> Unit, missing: Boolean = false, provider: String?, swap: State<Float>?,
-    stacked: Boolean, direction: Float, mark: @Composable () -> Unit
+    stacked: Boolean, narrow: Boolean, direction: Float, mark: @Composable () -> Unit
 ) {
     val s = style
     val iconReveal=rememberReveal(value,260)
@@ -408,10 +415,10 @@ private fun ChoiceTile(
     Column(modifier.heightIn(min = 80.dp).motionClick(enabled = enabled, onClick = open)
         .clip(RoundedCornerShape(18.dp)).background(s.field)
         .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
-        .padding(horizontal=LajurSpacing.item,vertical=10.dp),
+        .padding(horizontal=choiceInset(narrow),vertical=10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(choiceGap(narrow))) {
             Box(Modifier.height(32.dp).then(travel(3f)).graphicsLayer {
                 val p=Motion.revealGeometry(iconReveal.value,0)
                 scaleX=.88f+.12f*p
