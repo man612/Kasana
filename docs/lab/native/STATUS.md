@@ -121,3 +121,9 @@ customized, and adds a selectable layout preview with search and pinned
 Save. Pace compares the same number of days for the selected months.
 Inspect 320/390 dp, chart and saved-layout evidence in the next matching
 push run. The native lab remains unaccepted for device performance.
+
+47bf3e1 (49973643955) stopped at Kotlin compilation because horizontal
+and bottom padding were combined in one unsupported overload. Use explicit
+start/end edges. Follow-up also makes each bar pair selectable, keeps the
+six-month window stable, and tests monthly income and expense drill-down
+against the selected month's ledger totals. Re-run all host checks.

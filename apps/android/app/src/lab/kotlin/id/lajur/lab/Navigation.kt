@@ -12,6 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
@@ -114,33 +118,67 @@ internal fun CashSummary(month: MonthView) {
 }
 
 @Composable
-internal fun MonthlyBars(ledger: Ledger, month: MonthView) {
-    val s = style
-    val periods = ledger.months.filter { it.month <= month.month }.take(6).reversed()
-    val ceiling = periods.maxOfOrNull { maxOf(it.income, it.expense) }?.coerceAtLeast(1L) ?: 1L
-    val reveal = rememberReveal(month.month, 550)
-    Column {
-        Canvas(Modifier.fillMaxWidth().height(125.dp)) {
-            val cell = size.width / periods.size.coerceAtLeast(1)
-            val width = minOf(13.dp.toPx(), cell * .23f)
-            repeat(4) { i ->
-                val y = size.height * i / 3
-                drawLine(s.muted.copy(alpha = .13f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
-            }
-            periods.forEachIndexed { i, p ->
-                val center = cell * (i + .5f)
-                val scale = Motion.smooth(reveal.value)
-                listOf(p.income to s.green, p.expense to s.red).forEachIndexed { j, (amount, ink) ->
-                    val h = (amount.toDouble() / ceiling * size.height * scale).toFloat()
-                    if (h > 0) drawRoundRect(ink, Offset(center + (j - 1) * (width + 2.dp.toPx()), size.height - h),
-                        Size(width, h), CornerRadius(3.dp.toPx()))
-                }
+internal fun MonthlyBars(ledger: Ledger, month: MonthView, model: LabModel) {
+    val s=style
+    val months=ledger.months
+    val active=months.indexOfFirst { it.month==month.month }.coerceAtLeast(0)
+    val reduced=LocalReducedMotion.current
+    // Keep the six-month frame stable as the selected period changes within it.
+    // Earlier periods are reached using the same previous/next month toolbar.
+    val start=(active/6)*6
+    val periods=remember(ledger,start) { months.drop(start).take(6).reversed() }
+    val ceiling=periods.maxOf { maxOf(it.income,it.expense) }.coerceAtLeast(1L)
+    val reveal=rememberReveal(periods,380)
+    val target=(periods.lastIndex-(active-start)).toFloat()
+    val highlight=animateFloatAsState(target,if(reduced)snap() else spring(.9f,560f),label="Selected bar pair")
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scroll=rememberScrollState()
+        val scale=LocalDensity.current.fontScale
+        val width=maxOf(maxWidth,(maxOf(48f,36f*scale)*periods.size).dp)
+        LaunchedEffect(active,width,maxWidth,scroll.maxValue) {
+            val edge=scroll.maxValue
+            if(edge>0 && edge!=Int.MAX_VALUE) {
+                val x=(edge*target/periods.lastIndex.coerceAtLeast(1)).toInt()
+                if(reduced) scroll.scrollTo(x) else scroll.animateScrollTo(x)
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            periods.forEach { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Label(s.month(it.month).substringBefore(' '), 10, color = s.muted)
-            } }
+        Row(Modifier.horizontalScroll(scroll).width(width).selectableGroup().drawBehind {
+            val cell=size.width/periods.size
+            val position=highlight.value.coerceIn(0f,periods.lastIndex.toFloat())
+            val x=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) periods.lastIndex-position else position
+            drawRoundRect(s.blue.copy(.09f),Offset(x*cell,0f),Size(cell,size.height),CornerRadius(14.dp.toPx()))
+        }) {
+            periods.forEach { view ->
+                val selected=view.month==month.month
+                val title=s.month(view.month)
+                val income=s.money(view.income)
+                val expense=s.money(view.expense)
+                val description=title+s(", masuk ",", income ")+income+s(", keluar ",", expenses ")+expense
+                Column(Modifier.weight(1f).testTag("bar-"+view.month).semantics { contentDescription=description }
+                    .motionSelect(selected) {
+                        model.update {
+                            val index=this.ledger?.months?.indexOfFirst { it.month==view.month } ?: -1
+                            if(index>=0) copy(offset=index) else this
+                        }
+                    }.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Canvas(Modifier.fillMaxWidth().height(100.dp)) {
+                        repeat(4) { i ->
+                            val y=size.height*i/3
+                            drawLine(s.muted.copy(alpha=.13f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())
+                        }
+                        val bar=minOf(12.dp.toPx(),size.width*.23f)
+                        val phase=Motion.smooth(reveal.value)
+                        fun plot(value:Long, x:Float, ink:androidx.compose.ui.graphics.Color) {
+                            val h=(value.toDouble()/ceiling*size.height*phase).toFloat()
+                            if (h>0f) drawRoundRect(ink,Offset(x,size.height-h),Size(bar,h),CornerRadius(3.dp.toPx()))
+                        }
+                        plot(view.income,center.x-bar-1.5.dp.toPx(),s.green)
+                        plot(view.expense,center.x+1.5.dp.toPx(),s.red)
+                    }
+                    Label(title.substringBefore(' '),11,selected,if(selected)s.text else s.muted)
+                }
+            }
         }
     }
 }
@@ -217,7 +255,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 }
                 ReportKind.CashFlow -> {
                     CashSummary(month)
-                    MonthlyBars(ledger, month)
+                    MonthlyBars(ledger,month,model)
                     Action(s("Lihat transaksi arus kas","View cash flow entries"),Modifier.fillMaxWidth().testTag("flow-journal")) {
                         model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
                     }

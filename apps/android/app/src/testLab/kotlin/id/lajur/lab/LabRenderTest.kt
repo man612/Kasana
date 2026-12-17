@@ -21,6 +21,35 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun chooseBarPairAndInspectOnlyItsExpenseOrIncomeEntries() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val view=book.months[2]
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Analysis) } }
+        val bar=ui.onNodeWithTag("bar-"+view.month)
+        bar.assertIsDisplayed().performTouchInput { click() }.assertIsSelected()
+        ui.waitForIdle()
+        assertEquals(2,model.state.value.offset)
+        assertTrue(bounds("flow-Income").right<=bounds("flow-Expense").left)
+        capture("analysis-choice-id-390")
+        for (kind in listOf(Kind.Expense,Kind.Income)) {
+            ui.onNodeWithTag("flow-"+kind.name).performClick()
+            ui.waitForIdle()
+            val state=model.state.value
+            val result=book.journalResult(state.journalQuery(book))
+            assertEquals(Tab.Journal,state.tab)
+            assertEquals(JournalFilter(kind=kind,monthOnly=true,cashOnly=true),state.filters)
+            assertEquals(if(kind==Kind.Income)view.income else 0L,result.income)
+            assertEquals(if(kind==Kind.Expense)view.expense else 0L,result.expense)
+            assertTrue(result.groups.keys.all { java.time.YearMonth.from(it)==view.month })
+            if (kind==Kind.Expense) capture("analysis-expenses-id-390")
+            ui.onNodeWithTag("Analysis").performClick()
+            bar.assertIsSelected()
+        }
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder() {
         start()
         val model=ui.activity.model

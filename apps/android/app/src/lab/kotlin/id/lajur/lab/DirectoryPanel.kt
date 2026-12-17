@@ -33,6 +33,18 @@ private fun FeatureRoute.keywords(): String = when (this) {
     else -> ""
 }
 
+internal fun ReportKind.glyph(): LajurGlyph = when(this) {
+    ReportKind.Spending -> LajurGlyph.Dial
+    ReportKind.Trends -> LajurGlyph.Gauge
+    ReportKind.CashFlow -> LajurGlyph.Transfer
+    ReportKind.NetWorth -> LajurGlyph.Wallet
+    ReportKind.Pivot -> LajurGlyph.Tiles
+    ReportKind.Drivers -> LajurGlyph.Layers
+    ReportKind.Contributions -> LajurGlyph.Chart
+    ReportKind.InvestmentCalculator -> LajurGlyph.Loan
+    ReportKind.Fire -> LajurGlyph.Target
+}
+
 private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Destination>>> {
     val shortcuts = listOf(
         Destination("customize-dashboard",s("Atur dasbor","Customize home"),LajurGlyph.Sliders,"widget dashboard dasbor") {
@@ -49,18 +61,7 @@ private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Desti
         }
     }
     val reports = ReportKind.entries.map { report ->
-        val icon = when(report) {
-            ReportKind.Spending -> LajurGlyph.Dial
-            ReportKind.Trends -> LajurGlyph.Gauge
-            ReportKind.CashFlow -> LajurGlyph.Transfer
-            ReportKind.NetWorth -> LajurGlyph.Wallet
-            ReportKind.Pivot -> LajurGlyph.Tiles
-            ReportKind.Drivers -> LajurGlyph.Layers
-            ReportKind.Contributions -> LajurGlyph.Chart
-            ReportKind.InvestmentCalculator -> LajurGlyph.Loan
-            ReportKind.Fire -> LajurGlyph.Target
-        }
-        Destination("menu-report-"+report.name,s.reportName(report),icon,
+        Destination("menu-report-"+report.name,s.reportName(report),report.glyph(),
             "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}") {
             model.update { copy(panel=Panel.Report,report=report) }
         }

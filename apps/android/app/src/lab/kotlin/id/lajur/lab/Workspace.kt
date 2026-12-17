@@ -207,13 +207,14 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
             }
             Tab.Analysis -> {
-                item("cashflow") { Box(Modifier.revealAt(reveal, 1)) { CashFlow(month, ledger) } }
+                item("cashflow") { Box(Modifier.revealAt(reveal, 1)) { CashFlow(month,ledger,model) } }
                 item("analysis-reports") {
                     Column(Modifier.revealAt(reveal, 2)) {
                         Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = 18.dp, bottom = 8.dp))
                         CatalogGroup { ReportKind.entries.forEachIndexed { index, report ->
                             if (index > 0) SheetRule()
-                            CatalogRow(s.reportName(report), s.reportDescription(report), open = {
+                            CatalogRow(s.reportName(report),s.reportDescription(report),glyph=report.glyph(),
+                                modifier=Modifier.testTag("report-"+report.name),open = {
                                 model.update { copy(panel = Panel.Report, report = report) }
                             })
                         } }
@@ -394,7 +395,7 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
         Trend(month,Modifier.fillMaxWidth().height(77.dp).motionClick {
             model.update { copy(panel=Panel.Trend) }
         })
-        Row(Modifier.fillMaxWidth().padding(horizontal=3.dp,bottom=4.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(start=3.dp,end=3.dp,bottom=4.dp),horizontalArrangement=Arrangement.SpaceBetween) {
             Label(s.day(month.points.first().date),11,color=s.muted)
             if(month.points.size>1) Label(s.day(month.points.last().date),11,color=s.muted)
         }
@@ -558,18 +559,42 @@ private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, ope
 }
 
 @Composable
-private fun CashFlow(month: MonthView, ledger: Ledger) {
-    val s = style
-    val net = month.income - month.expense
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp)) {
-        Label(s("Arus kas bersih", "Net cash flow"), 12, true, s.muted)
-        FittedRollingMoney(net, 30, if (net < 0) s.red else s.text, signed = true)
-        Label(s("Tanpa transfer dan koreksi saldo", "Excludes transfers and balance corrections"), 11, color = s.muted)
-        Spacer(Modifier.height(12.dp))
-        MonthlyBars(ledger, month)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Label(s("● Pemasukan", "● Income"), 11, color = s.green)
-            Label(s("● Pengeluaran", "● Expenses"), 11, color = s.red)
+private fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
+    val s=style
+    val net=Math.subtractExact(month.income,month.expense)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp),
+        verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.fillMaxWidth().testTag("analysis-net")
+            .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } }) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Label(s("Arus kas bersih","Net cash flow"),13,true,s.muted,Modifier.weight(1f))
+                ChoiceChevron()
+            }
+            FittedRollingMoney(net,30,if(net<0)s.red else s.text,signed=true)
+            Label(s("Tanpa transfer dan koreksi saldo","Excludes transfers and balance corrections"),11,color=s.muted)
+        }
+        MonthlyBars(ledger,month,model)
+        @Composable fun Metric(income:Boolean,mod:Modifier) {
+            val kind=if(income)Kind.Income else Kind.Expense
+            val tone=if(income)s.green else s.red
+            Column(mod.heightIn(min=54.dp).testTag("flow-"+kind.name).motionClick {
+                model.update { openJournal(JournalFilter(monthOnly=true,kind=kind,cashOnly=true)) }
+            }.background(s.field,RoundedCornerShape(15.dp)).padding(horizontal=11.dp,vertical=8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(7.dp).background(tone,CircleShape))
+                    Label(if(income)s("Pemasukan","Income") else s("Pengeluaran","Expenses"),11,
+                        color=s.muted,modifier=Modifier.weight(1f))
+                    ChoiceChevron()
+                }
+                FittedRollingMoney(if(income)month.income else month.expense,15,tone,minSize=12)
+            }
+        }
+        if(LocalDensity.current.fontScale>1.15f || maxOf(month.income,month.expense)>999999999L) {
+            Metric(true,Modifier.fillMaxWidth())
+            Metric(false,Modifier.fillMaxWidth())
+        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Metric(true,Modifier.weight(1f).fillMaxHeight())
+            Metric(false,Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
