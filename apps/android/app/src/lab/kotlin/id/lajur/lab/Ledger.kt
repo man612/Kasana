@@ -84,25 +84,35 @@ internal data class Ledger(
 ) {
     val refundIndex = RefundIndex(entries, deleted, refunds)
     val journal = JournalIndex(entries)
-    val balances = accounts.associateWith { account ->
-        entries.filter { it.account == account }.signedSum(account.opening)
+    val balances: Map<Account, Long> = run {
+        val totals = accounts.associate { it.id to it.opening }.toMutableMap()
+        for (row in entries) totals[row.account.id] = checkedSum(totals.getValue(row.account.id), row.signed)
+        accounts.associateWith { totals.getValue(it.id) }
     }
-    // Preserve all twelve periods even if a session deletion empties a month.
-    val months = generateSequence(YearMonth.from(asOf)) { it.minusMonths(1) }.take(12).map { month ->
-        val start = month.atDay(1)
-        val rows = entries.filter { YearMonth.from(it.date) == month }
-        val initial = accounts.filter { it.openingDate == null || it.openingDate < start }.fold(0L) { value, account -> checkedSum(value, account.opening) }
-        val opening = entries.filter { it.date < start }.signedSum(initial)
-        val daily = rows.groupBy { it.date }
-        var value = opening
-        val points = (1..minOf(asOf, month.atEndOfMonth()).dayOfMonth).map { d ->
-            val day = month.atDay(d)
-            value = accounts.filter { it.openingDate == day }.fold(value) { sum, account -> checkedSum(sum, account.opening) }
-            value = daily[day].orEmpty().signedSum(value)
-            DayPoint(day, value)
-        }
-        MonthView(month, opening, points, rows, if (refunds.isEmpty()) rows else rows.map(refundIndex::net))
-    }.toList()
+    // Partition the journal once, then carry each closing balance into the next
+    // month. Zero-activity months and records older than the window still count.
+    val months: List<MonthView> = run {
+        val first = YearMonth.from(asOf).minusMonths(11)
+        val floor = first.atDay(1)
+        val openingDates = accounts.groupBy { it.openingDate }
+        val byMonth = entries.groupBy { YearMonth.from(it.date) }
+        val initial = accounts.filter { it.openingDate == null || it.openingDate < floor }
+            .fold(0L) { total, account -> checkedSum(total, account.opening) }
+        var total = entries.filter { it.date < floor }.signedSum(initial)
+        List(12) { index ->
+            val month = first.plusMonths(index.toLong())
+            val opening = total
+            val rows = byMonth[month].orEmpty()
+            val daily = rows.groupBy { it.date }
+            val points = (1..minOf(asOf, month.atEndOfMonth()).dayOfMonth).map { d ->
+                val day = month.atDay(d)
+                for (account in openingDates[day].orEmpty()) total = checkedSum(total, account.opening)
+                total = daily[day].orEmpty().signedSum(total)
+                DayPoint(day, total)
+            }
+            MonthView(month, opening, points, rows, if (refunds.isEmpty()) rows else rows.map(refundIndex::net))
+        }.reversed()
+    }
     val defaultCategory get() = categories.single { it.id == defaultCategoryId }
     fun begin(account: Account = manualAccounts().first()) = Draft(java.util.UUID.randomUUID().toString(), from = account, category = defaultCategory,
         payment = catalog.accounts[account.id]?.defaultPayment ?: "bankTransfer", date = asOf, time = asOfTime)

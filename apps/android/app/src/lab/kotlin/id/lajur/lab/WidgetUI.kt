@@ -62,7 +62,7 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
             }
         }
         if (placement.id == WidgetId.Latest) {
-            ledger.entries.take(3).forEach { row ->
+            month.entries.take(3).forEach { row ->
                 Row {
                     Label(row.note.ifEmpty { row.category.name }, 12, modifier = Modifier.weight(1f))
                     Label(s.money(row.signed, true), 12, true)
@@ -89,9 +89,9 @@ internal fun WidgetDetail(session: Session, ledger: Ledger, model: LabModel) {
     }
     data.rows.forEachIndexed { index, row ->
         val filter = when (id) {
-            WidgetId.Tags -> ledger.catalog.tags.firstOrNull { it.name == row.title }?.let { JournalFilter(tagId = it.id, monthOnly = true) }
-            WidgetId.CategoryTracker, WidgetId.Spending -> ledger.categories.firstOrNull { it.name == row.title }?.let { JournalFilter(categoryId = it.id, monthOnly = true) }
-            WidgetId.CashAccounts -> ledger.accounts.firstOrNull { it.name == row.title }?.let { JournalFilter(accountId = it.id) }
+            WidgetId.Tags -> ledger.catalog.tags.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(tagId = it.id, monthOnly = true) }
+            WidgetId.CategoryTracker, WidgetId.Spending -> ledger.categories.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(categoryId = it.id, monthOnly = true) }
+            WidgetId.CashAccounts -> ledger.accounts.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(accountId = it.id) }
             else -> null
         }
         RevealItem(index + 1) {

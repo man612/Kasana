@@ -55,7 +55,7 @@ internal enum class ReportKind(val id: String, val en: String, val idDetail: Str
     Trends("Tren", "Trends", "Perubahan saldo", "Balance over time"),
     CashFlow("Arus kas", "Cash flow", "Pemasukan dan pengeluaran", "Income and expense"),
     NetWorth("Kekayaan bersih", "Net worth", "Aset dan kewajiban akun", "Account assets and liabilities"),
-    Pivot("Pivot", "Pivot", "Alokasi per kategori", "Category allocation"),
+    Pivot("Pivot", "Pivot", "Kategori, rekening, mitra, pembayaran", "Category, account, payee, payment"),
     Drivers("Penggerak", "Drivers", "Perubahan bersih periode", "Period net change"),
     Contributions("Kontribusi investasi", "Investment contributions", "Setoran bersih portofolio", "Net portfolio contributions"),
     InvestmentCalculator("Kalkulator investasi", "Investment calculator", "Proyeksi, setoran dan inflasi", "Projection, contributions and inflation"),
@@ -178,9 +178,11 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
         }
         Panel.Report -> {
             val report = session.report
-            RevealItem(0) { Label(s.reportName(report), 19, true) }
+            if(report in setOf(ReportKind.Pivot,ReportKind.NetWorth,ReportKind.Drivers,ReportKind.Trends,
+                ReportKind.CashFlow,ReportKind.Spending)) ReportPeriod(ledger,month,model)
             when (report) {
-                ReportKind.Spending, ReportKind.Pivot -> {
+                ReportKind.Pivot -> PivotPanel(ledger,month)
+                ReportKind.Spending -> {
                     RollingMoney(month.expense, 29)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
                     CatalogGroup { month.spending.forEachIndexed { i, (category, amount) ->
@@ -191,27 +193,12 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                     } }
                 }
                 ReportKind.CashFlow -> { CashSummary(month); MonthlyBars(ledger, month) }
-                ReportKind.Trends -> { RollingMoney(month.closing, 29); Trend(month, Modifier.fillMaxWidth().height(150.dp)) }
-                ReportKind.NetWorth -> {
-                    RollingMoney(ledger.balances.values.sum(), 29)
-                    CatalogGroup { ledger.accounts.forEachIndexed { i, a ->
-                        if (i > 0) SheetRule()
-                        CatalogRow(a.name, amount = ledger.balances.getValue(a), tint = pigment(a.color))
-                    } }
-                }
+                ReportKind.Trends -> TrendsReport(ledger,month)
+                ReportKind.NetWorth -> AccountHistory(ledger,month)
                 ReportKind.InvestmentCalculator -> InvestmentCalculator(ledger)
                 ReportKind.Fire -> FirePanel(session,ledger,model)
                 ReportKind.Contributions -> ContributionsPanel(ledger,model)
-                ReportKind.Drivers -> {
-                    CashSummary(month)
-                    CatalogGroup {
-                        CatalogRow(s("Saldo awal", "Opening balance"), amount = month.opening)
-                        SheetRule()
-                        CatalogRow(s("Saldo akhir", "Closing balance"), amount = month.closing)
-                    }
-                }
-                else -> Label(s("Data atau modul laporan ini belum tersedia dalam sesi offline.",
-                    "This report's data or module is not available in the offline session."), color = s.muted)
+                ReportKind.Drivers -> DriverReport(ledger,month)
             }
         }
         Panel.AccountDetail -> AccountDetails(session,ledger,model)

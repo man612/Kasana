@@ -20,6 +20,46 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun periodReportsSwitchAxesAndNavigateHistoryWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        fun openReport(kind:ReportKind) {
+            ui.runOnIdle { model.update { copy(english=false,panel=Panel.Report,report=kind,offset=0) } }
+            ui.waitForIdle()
+        }
+        openReport(ReportKind.Pivot)
+        for (axis in listOf("Account","Payment","Payee","Category")) {
+            ui.onNodeWithTag("pivot-"+axis).performScrollTo().performClick()
+            ui.onNodeWithTag("pivot-"+axis).assertIsSelected()
+            ui.onNodeWithTag("pivot-row-0").assertExists()
+        }
+        capture("pivot-categories-id-390")
+        openReport(ReportKind.NetWorth)
+        ui.onNodeWithTag("report-prev").performScrollTo().performClick()
+        ui.waitForIdle()
+        assertEquals(1,model.state.value.offset)
+        capture("net-worth-history-id-390")
+        openReport(ReportKind.Trends)
+        ui.onNodeWithTag("trend-gap-3").performScrollTo().performClick()
+        ui.onNodeWithTag("trend-gap-3").assertIsSelected()
+        capture("trends-comparison-id-390")
+        openReport(ReportKind.Drivers)
+        capture("balance-drivers-id-390")
+        assertSame(ledger,model.state.value.ledger)
+    }
+
+    @Test fun localStorageRequiresExplicitOptInAndAllowsCancellation(){
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,panel=Panel.General) } }
+        ui.onNodeWithTag("storage-choice").performScrollTo().performClick()
+        ui.onNodeWithTag("storage-confirm").performScrollTo().assertIsDisplayed()
+        capture("storage-opt-in-id-390")
+        ui.onNodeWithTag("storage-cancel").performClick()
+        ui.onNodeWithTag("storage-confirm").assertDoesNotExist()
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
     // Synchronize with Robolectric's main looper as well as the worker dispatcher.
     // A direct StateFlow read alone can leave a posted continuation queued.
     private fun awaitRefundWrite(expected: Long? = null, removed: Boolean = false) {

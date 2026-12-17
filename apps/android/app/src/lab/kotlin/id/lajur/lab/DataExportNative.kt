@@ -39,6 +39,10 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
             add(table("transactions","id date time account_id category_id amount_idr payment note transfer_id payee_id tags reference url planned balance_adjustment",
                 rows.map{e->listOf(e.id,e.date.toString(),e.time.toString(),e.account.id,e.category.id,e.signed,e.payment,e.note,e.transfer,e.payeeId,e.tagIds.sorted().joinToString("|"),e.reference,e.url,e.isPlanned,e.balanceAdjustment)}))
             add(table("splits","transaction_id category_id amount_idr note",rows.flatMap{e->e.splits.map{sp->listOf(e.id,sp.category.id,sp.amount,sp.note)}}))
+            val exported = rows.mapTo(hashSetOf()) { it.id }
+            val links = refunds.filter { refundIndex.active(it) && it.original in exported && it.refund in exported }
+            if (links.isNotEmpty()) add(table("refund_links","credit_id purchase_id split_category_id amount_idr",
+                links.map { listOf(it.refund, it.original, it.splitCategory, it.amount) }))
             add(table("accounts","id name category opening_idr opening_date balance_idr credit_limit_idr default_payment",
                 chosen.map{a->listOf(a.id,a.name,catalog.accounts[a.id]?.kind,a.opening,a.openingDate?.toString(),balances.getValue(a),catalog.accounts[a.id]?.creditLimit,catalog.accounts[a.id]?.defaultPayment)}))
             add(table("categories","id name parent_id type color icon",categories.map{c->listOf(c.id,c.name,c.parentId,c.type,c.color,c.icon)}))

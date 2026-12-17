@@ -1,7 +1,8 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import id.lajur.mobile.checkedSum
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -54,11 +55,11 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
         }
         Panel.PayeeDetail -> {
             val payee=ledger.catalog.payees.firstOrNull { it.id==id } ?: return
-            val entries=ledger.entries.filter { it.payeeId==payee.id }
+            val entries=remember(ledger,id) { ledger.entries.filter { it.payeeId==payee.id } }
             RevealItem(0) { Card {
                 Label(payee.name,20,true)
-                Label(s("Total transaksi", "Total transactions"),12,color=s.muted)
-                RollingMoney(entries.sumOf { it.signed },28,signed=true)
+                Label(s("Arus kas bersih", "Net cash flow"),12,color=s.muted)
+                RollingMoney(remember(ledger,id) { entries.filter { it.isCashFlow }.fold(0L) { sum,row -> checkedSum(sum,ledger.refundIndex.net(row).signed) } },28,signed=true)
                 Label(entries.size.toString()+s(" transaksi", " transactions"),12,color=s.muted)
                 payee.categoryId?.let { cid -> ledger.categories.firstOrNull { it.id==cid }?.let { c ->
                     Label(s("Kategori bawaan: ", "Default category: ")+c.name,13)
@@ -82,15 +83,15 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     model.update { copy(panel=null, tab=Tab.Journal, filter="", filters=JournalFilter(payeeId=payee.id)) }
                 }
             } }
-            entries.forEachIndexed { i,e -> RevealItem(i+2) { Column { EntryLine(e,model,Panel.PayeeDetail); Hairline() } } }
+            EntityHistory(entries,ledger,model,Panel.PayeeDetail)
         }
         Panel.TagDetail -> {
             val tag=ledger.catalog.tags.firstOrNull{it.id==id} ?: return
-            val entries=ledger.entries.filter { tag.id in it.tagIds }
+            val entries=remember(ledger,id) { ledger.entries.filter { tag.id in it.tagIds } }
             RevealItem(0) { Card {
                 Label(tag.name,20,true,pigment(tag.color))
                 if(tag.description.isNotBlank()) Label(tag.description,14,color=s.muted)
-                RollingMoney(entries.sumOf { it.signed },28,signed=true)
+                RollingMoney(remember(ledger,id) { entries.filter { it.isCashFlow }.fold(0L) { sum,row -> checkedSum(sum,ledger.refundIndex.net(row).signed) } },28,signed=true)
                 Label(entries.size.toString()+s(" transaksi"," transactions"),12,color=s.muted)
             } }
             RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -108,8 +109,35 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     model.update { copy(panel=null,tab=Tab.Journal,filter="",filters=JournalFilter(tagId=tag.id)) }
                 }
             } }
-            entries.forEachIndexed { i,e -> RevealItem(i+2) { Column { EntryLine(e,model,Panel.TagDetail); Hairline() } } }
+            EntityHistory(entries,ledger,model,Panel.TagDetail)
         }
         else -> Unit
+    }
+}
+
+@Composable
+private fun EntityHistory(rows: List<Entry>, ledger: Ledger, model: LabModel, panel: Panel) {
+    val s = style
+    var page by remember(rows) { mutableIntStateOf(0) }
+    val size = 12
+    val start = page * size
+    rows.drop(start).take(size).forEachIndexed { index, row ->
+        key(row.id) {
+            RevealItem(index + 2) {
+                Column {
+                    EntryLine(row, model, panel, ledger.refundIndex)
+                    Hairline()
+                }
+            }
+        }
+    }
+    if (rows.size > size) {
+        Label((start+1).toString()+"–"+minOf(start+size,rows.size)+" / "+rows.size,12,color=s.muted)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Action(s("Sebelumnya","Previous"),Modifier.weight(1f).testTag("history-prev"),
+                enabled=page>0) { page=(page-1).coerceAtLeast(0) }
+            Action(s("Berikutnya","Next"),Modifier.weight(1f).testTag("history-next"),
+                enabled=start+size<rows.size) { page=(page+1).coerceAtMost(rows.lastIndex/size) }
+        }
     }
 }

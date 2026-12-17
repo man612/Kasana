@@ -1,0 +1,67 @@
+package id.lajur.lab
+
+import id.lajur.mobile.checkedSum
+import java.time.LocalDate
+
+internal enum class PivotAxis { Category, Account, Payee, Payment }
+internal data class PivotLine(val key: String?, val income: Long, val expense: Long, val count: Int) {
+    val net get() = checkedSum(income, -expense)
+}
+private class Bucket {
+    var income = 0L
+    var expense = 0L
+    var count = 0
+    fun add(value: Long) {
+        if (value == 0L) return
+        if (value < 0) expense = checkedSum(expense, Math.negateExact(value))
+        else income = checkedSum(income, value)
+        count++
+    }
+}
+
+internal fun Ledger.pivot(month: MonthView, axis: PivotAxis): List<PivotLine> {
+    val buckets = mutableMapOf<String?, Bucket>()
+    fun add(key: String?, amount: Long) {
+        if (amount != 0L) buckets.getOrPut(key) { Bucket() }.add(amount)
+    }
+    for (raw in month.entries) {
+        if (!raw.isCashFlow) continue
+        val e = refundIndex.net(raw)
+        when (axis) {
+            PivotAxis.Category -> e.categoryAllocations().groupBy { it.first.id }.forEach { (id, parts) ->
+                add(id, parts.fold(0L) { sum, part -> checkedSum(sum,part.second) })
+            }
+            PivotAxis.Account -> add(e.account.id,e.signed)
+            PivotAxis.Payee -> add(e.payeeId,e.signed)
+            PivotAxis.Payment -> add(e.payment,e.signed)
+        }
+    }
+    return buckets.map { (id,b) -> PivotLine(id,b.income,b.expense,b.count) }
+        .sortedWith(compareByDescending<PivotLine> { it.expense }.thenByDescending { it.income }.thenBy { it.key })
+}
+
+internal fun Ledger.accountValuesAt(day: LocalDate): Map<Account,Long> {
+    require(day <= asOf)
+    val values = accounts.filter { it.openingDate == null || it.openingDate <= day }
+        .associate { it.id to it.opening }.toMutableMap()
+    for (e in entries) if (e.date <= day && e.account.id in values)
+        values[e.account.id] = checkedSum(values.getValue(e.account.id),e.signed)
+    return accounts.filter { it.id in values }.associateWith { values.getValue(it.id) }
+}
+
+internal data class BalanceChanges(val openings: Long, val adjustments: Long, val transfers: Long, val timing: Long)
+internal fun Ledger.balanceChanges(view: MonthView): BalanceChanges {
+    val openings = accounts.filter { it.openingDate?.let { date -> date >= view.month.atDay(1) && date <= view.points.last().date } == true }
+        .fold(0L) { sum,a -> checkedSum(sum,a.opening) }
+    fun sum(predicate: (Entry)->Boolean) = view.entries.filter(predicate).fold(0L) { n,e -> checkedSum(n,e.signed) }
+    val gross = sum { it.isCashFlow }
+    return BalanceChanges(openings, sum { it.balanceAdjustment }, sum { !it.balanceAdjustment && it.transfer != null },
+        Math.subtractExact(gross,view.income-view.expense))
+}
+
+internal data class PeriodFlow(val income:Long, val expense:Long)
+internal fun Ledger.periodFlow(view: MonthView, days: Int): PeriodFlow {
+    val bucket=Bucket()
+    for (row in view.entries) if (row.isCashFlow && row.date.dayOfMonth<=days) bucket.add(refundIndex.net(row).signed)
+    return PeriodFlow(bucket.income,bucket.expense)
+}

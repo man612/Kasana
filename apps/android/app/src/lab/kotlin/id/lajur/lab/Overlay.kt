@@ -232,6 +232,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             (if (session.metadata.id == null) s("Tambah ", "Add ") else s("Ubah ", "Edit ")) + entity
         }
         panel==Panel.CsvImport&&session.csv.format==ImportFormat.Ofx -> s("Impor OFX","Import OFX")
+        panel == Panel.Report -> s.reportName(session.report)
         panel == Panel.Editor && session.draft?.editingId != null -> s("Ubah transaksi", "Edit transaction")
         panel == Panel.WidgetDetail && session.widgetDetail != null -> s.widgetName(session.widgetDetail)
         else -> s.title(panel)

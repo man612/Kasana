@@ -1,0 +1,164 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
+    val s=style
+    val index=ledger.months.indexOfFirst { it.month==month.month }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Action("‹",Modifier.width(48.dp).testTag("report-prev").semantics {
+            contentDescription=s("Bulan sebelumnya","Previous month")
+        },enabled=index<ledger.months.lastIndex) {
+            model.update { copy(offset=(offset+1).coerceAtMost(ledger.months.lastIndex)) }
+        }
+        Label(s.month(month.month),15,true,modifier=Modifier.weight(1f),
+            align=androidx.compose.ui.text.style.TextAlign.Center)
+        Action("›",Modifier.width(48.dp).testTag("report-next").semantics {
+            contentDescription=s("Bulan berikutnya","Next month")
+        },enabled=index>0) { model.update { copy(offset=(offset-1).coerceAtLeast(0)) } }
+    }
+}
+
+@Composable
+internal fun PivotPanel(ledger:Ledger,month:MonthView) {
+    val s=style
+    var axis by remember { mutableStateOf(PivotAxis.Category) }
+    var shown by remember(axis,month.month) { mutableIntStateOf(10) }
+    for (pair in PivotAxis.entries.chunked(2)) {
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            for (item in pair) {
+                val label=when(item) {
+                    PivotAxis.Category -> s("Kategori","Category")
+                    PivotAxis.Account -> s("Rekening","Account")
+                    PivotAxis.Payee -> s("Mitra transaksi","Payee")
+                    PivotAxis.Payment -> s("Pembayaran","Payment")
+                }
+                Action(label,Modifier.weight(1f).testTag("pivot-"+item.name).semantics { selected=item==axis },
+                    primary=item==axis) { axis=item }
+            }
+        }
+    }
+    val rows=remember(ledger,month.month,axis) { ledger.pivot(month,axis) }
+    val names=remember(ledger,axis) {
+        when(axis) {
+            PivotAxis.Category -> ledger.categories.associate { it.id to it.name }
+            PivotAxis.Account -> ledger.accounts.associate { it.id to it.name }
+            PivotAxis.Payee -> ledger.catalog.payees.associate { it.id to it.name }
+            PivotAxis.Payment -> emptyMap()
+        }
+    }
+    CashSummary(month)
+    if(rows.isEmpty()) Label(s("Belum ada arus kas.","No cash flow yet."),color=s.muted)
+    CatalogGroup {
+        rows.take(shown).forEachIndexed { i,line ->
+            if(i>0) SheetRule()
+            val label=if(axis==PivotAxis.Payment && line.key in payments) s.payment(requireNotNull(line.key))
+                else names[line.key] ?: s("Tanpa rincian","Unspecified")
+            Column(Modifier.fillMaxWidth().padding(12.dp).testTag("pivot-row-"+i),
+                verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Label(label,14,true,modifier=Modifier.weight(1f))
+                    Label(s.money(line.net,true),14,true)
+                }
+                Label(line.count.toString()+s(" transaksi"," transactions"),12,color=s.muted)
+                if (line.income>0) Label(s("Masuk  ","In  ")+s.money(line.income),13,color=s.green)
+                if (line.expense>0) Label(s("Keluar  ","Out  ")+s.money(line.expense),13,color=s.red)
+            }
+        }
+    }
+    if(rows.size>shown) Action(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()) { shown+=10 }
+}
+
+@Composable
+internal fun TrendsReport(ledger:Ledger,month:MonthView) {
+    val s=style
+    val older=ledger.months.filter { it.month<month.month }
+    var distance by remember(month.month) { mutableIntStateOf(1) }
+    RollingMoney(month.closing,27)
+    Trend(month,Modifier.fillMaxWidth().height(122.dp))
+    if (older.isEmpty()) {
+        Label(s("Riwayat pembanding belum tersedia.","No earlier history."),color=s.muted)
+        return
+    }
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        for (n in listOf(1,3,6)) Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f)
+            .testTag("trend-gap-"+n).semantics { selected=distance==n },primary=distance==n,
+            enabled=n<=older.size) { distance=n }
+    }
+    val other=older[distance-1]
+    val days=minOf(month.points.size,other.points.size)
+    val current=remember(ledger,month.month,days) { ledger.periodFlow(month,days) }
+    val previous=remember(ledger,other.month,days) { ledger.periodFlow(other,days) }
+    Label(s("Tanggal 1–","Days 1–")+days+" · "+s.month(month.month)+" / "+s.month(other.month),13,color=s.muted)
+    CatalogGroup {
+        fun subtitle(now:Long,then:Long)=s.money(now)+" / "+s.money(then)
+        CatalogRow(s("Selisih pemasukan","Income change"),subtitle(current.income,previous.income),
+            Math.subtractExact(current.income,previous.income))
+        SheetRule()
+        CatalogRow(s("Selisih pengeluaran","Expense change"),subtitle(current.expense,previous.expense),
+            Math.subtractExact(current.expense,previous.expense))
+        SheetRule()
+        val now=month.points[days-1].value
+        val then=other.points[days-1].value
+        CatalogRow(s("Selisih saldo","Balance change"),subtitle(now,then),Math.subtractExact(now,then))
+    }
+}
+
+@Composable
+internal fun AccountHistory(ledger:Ledger,month:MonthView) {
+    val s=style
+    val values=remember(ledger,month.month) { ledger.accountValuesAt(month.points.last().date) }
+    Label(s("Saldo rekening per ","Account balances at ")+s.day(month.points.last().date),13,color=s.muted)
+    RollingMoney(month.closing,28)
+    CatalogGroup {
+        CatalogRow(s("Aset rekening","Account assets"), amount=values.values.filter { it>0 }.sum())
+        SheetRule()
+        CatalogRow(s("Kewajiban","Liabilities"),amount=values.values.filter { it<0 }.sum())
+    }
+    CatalogGroup {
+        values.entries.sortedByDescending { it.value }.forEachIndexed { i,(account,balance) ->
+            if(i>0) SheetRule()
+            CatalogRow(account.name,amount=balance,tint=pigment(account.color))
+        }
+    }
+}
+
+@Composable
+internal fun DriverReport(ledger: Ledger, month: MonthView) {
+    val s=style
+    val changes=remember(ledger,month.month) { ledger.balanceChanges(month) }
+    Label(s("Perubahan saldo","Balance change"),13,color=s.muted)
+    RollingMoney(Math.subtractExact(month.closing,month.opening),28,signed=true)
+    CatalogGroup {
+        CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening)
+        SheetRule()
+        CatalogRow(s("Pemasukan bersih","Net income"),amount=month.income)
+        SheetRule()
+        CatalogRow(s("Pengeluaran bersih","Net expenses"),amount= -month.expense)
+        if (changes.timing!=0L) {
+            SheetRule()
+            CatalogRow(s("Pengembalian lintas bulan","Cross-period refunds"),amount=changes.timing)
+        }
+        if (changes.openings!=0L) {
+            SheetRule()
+            CatalogRow(s("Rekening baru","New accounts"),amount=changes.openings)
+        }
+        if (changes.transfers!=0L) {
+            SheetRule()
+            CatalogRow(s("Transfer bersih","Net transfers"),amount=changes.transfers)
+        }
+        if (changes.adjustments!=0L) {
+            SheetRule()
+            CatalogRow(s("Koreksi dan penilaian","Adjustments and valuations"),amount=changes.adjustments)
+        }
+        SheetRule()
+        CatalogRow(s("Saldo akhir","Closing balance"),amount=month.closing)
+    }
+}

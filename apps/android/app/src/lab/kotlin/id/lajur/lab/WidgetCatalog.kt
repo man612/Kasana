@@ -50,15 +50,15 @@ internal fun dashboardRows(widgets: List<WidgetPlacement>, paired: Boolean): Lis
     return result
 }
 
-internal data class WidgetLine(val title: String, val amount: Long, val color: String? = null)
+internal data class WidgetLine(val title: String, val amount: Long, val color: String? = null, val sourceId: String? = null)
 internal data class WidgetValue(val amount: Long?, val description: String, val rows: List<WidgetLine> = emptyList())
 
 internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: Boolean): WidgetValue {
     fun t(id: String, en: String) = if (english) en else id
     fun Iterable<Long>.sumChecked() = fold(0L, ::checkedSum)
     val current = months.first()
-    fun categories(rows: List<Pair<Category, Long>>) = rows.map { WidgetLine(it.first.name, it.second, it.first.color) }
-    fun net(rows: List<Entry>) = rows.filter { it.isCashFlow }.map { it.signed }.sumChecked()
+    fun categories(rows: List<Pair<Category, Long>>) = rows.map { WidgetLine(it.first.name, it.second, it.first.color, it.first.id) }
+    fun net(rows: List<Entry>) = rows.filter { it.isCashFlow }.map { refundIndex.net(it).signed }.sumChecked()
     return when (widget.id) {
         WidgetId.Balance -> WidgetValue(month.closing, t("Saldo gabungan", "Combined balance"))
         WidgetId.Pace -> {
@@ -70,7 +70,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
         WidgetId.Spending -> WidgetValue(month.expense, t("Pengeluaran per kategori", "Spending by category"), categories(month.spending))
         WidgetId.Tags -> {
             val rows = catalog.tags.map { tag ->
-                WidgetLine(tag.name, -net(month.entries.filter { tag.id in it.tagIds && it.signed < 0 }), tag.color)
+                WidgetLine(tag.name, -net(month.entries.filter { tag.id in it.tagIds && it.signed < 0 }), tag.color, tag.id)
             }.filter { it.amount != 0L }.sortedByDescending { it.amount }
             // Multiple tags can overlap; never present their additive sum as unique spending.
             val tagged = month.entries.filter { it.tagIds.isNotEmpty() && it.isCashFlow && it.signed < 0 }
@@ -91,7 +91,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
             else {
                 val from = YearMonth.from(asOf).minusMonths((widget.months - 1).toLong()).atDay(1)
                 val paid = entries.filter { it.date >= from && it.signed < 0 && it.isCashFlow }
-                    .flatMap { it.categoryAllocations() }.filter { it.first.id in widget.categoryIds }
+                    .flatMap { refundIndex.net(it).categoryAllocations() }.filter { it.first.id in widget.categoryIds }
                     .map { -it.second }.sumChecked()
                 WidgetValue(paid, t("Pembayaran tercatat · bukan kewajiban pajak", "Recorded payments · not tax liability"))
             }
@@ -101,7 +101,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
             // Cash widget uses account categories, not name guessing.
             val cash = accounts.filter { catalog.accounts[it.id]?.kind in setOf("cash", "current-account", "saving", "digital-wallet") }
             WidgetValue(cash.map { balances.getValue(it) }.sumChecked(), t("Akun likuid pada fixture", "Fixture liquid accounts"),
-                cash.map { WidgetLine(it.name, balances.getValue(it), it.color) })
+                cash.map { WidgetLine(it.name, balances.getValue(it), it.color, it.id) })
         }
         WidgetId.Assets -> WidgetValue(balances.values.sumChecked(), t("Aset dan liabilitas akun", "Account assets and liabilities"),
             listOf(WidgetLine(t("Aset", "Assets"), balances.values.filter { it > 0 }.sumChecked()),
