@@ -193,7 +193,7 @@ internal fun Editor(
     }
     if (!transfer) RevealItem(3) {
         DetailChoice(s("Pembayaran", "Payment"), s.payment(draft.payment),
-            Modifier.testTag("payment").focusRequester(payment), !saving) { open(Panel.Payment) }
+            Modifier.testTag("payment").focusRequester(payment), !saving,LajurGlyph.Cards) { open(Panel.Payment) }
     }
     RevealItem(4) {
         DraftNote(draft.note) { if (it.length <= 1000) edit { copy(note = it) } }
@@ -217,6 +217,7 @@ internal fun Editor(
                 .motionClick(enabled = !saving && !locked) { showOptions(!more) }
                 .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")},
                 verticalAlignment = Alignment.CenterVertically) {
+                LajurIcon(LajurGlyph.Sliders, if (expanded) s.blue else s.muted, Modifier.padding(horizontal=8.dp).size(19.dp))
                 Column(Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 4.dp)) {
                     Label(s("Opsi lainnya", "More options"), 14, true)
                     val hint = when {
@@ -240,7 +241,9 @@ internal fun Editor(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (ledger.canToggleDraftPlan(draft)) {
                         val label = s("Terencana", "Planned")
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start=12.dp),
+                            horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
+                            LajurIcon(LajurGlyph.Clock,symbolColor(LajurGlyph.Clock),Modifier.size(20.dp))
                             Column(Modifier.weight(1f)) {
                                 Label(label, 13, true, modifier = Modifier.clearAndSetSemantics { })
                                 Label(if (draft.isPlanned) s("Belum masuk saldo", "Excluded from balance")
@@ -253,33 +256,45 @@ internal fun Editor(
                     }
                     if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),
                         if (draft.splits.isEmpty()) s("Tambah", "Add") else draft.splits.size.toString() + s(" pembagian", " splits"),
-                        Modifier.testTag("split-editor").focusRequester(splitFocus), !saving) { open(Panel.Split) }
+                        Modifier.testTag("split-editor").focusRequester(splitFocus), !saving, LajurGlyph.Layers) { open(Panel.Split) }
                     if (!transfer) DetailChoice(s("Penerima / pengirim", "Payee / payer"),
                         ledger.catalog.payee(draft.payeeId)?.name ?: s("Pilih", "Choose"),
-                        Modifier.testTag("payee").focusRequester(payeeFocus), !saving) { open(Panel.Payee) }
-                    DetailChoice(s("Tag", "Tags"),
-                        ledger.catalog.tags(draft.tagIds).joinToString(", ") { it.name }.ifEmpty { s("Pilih", "Choose") },
-                        Modifier.testTag("tags").focusRequester(tagsFocus), !saving) { open(Panel.Tags) }
-                    if(draft.hasOptionalValue(OptionalDraftField.Tags))Action(s("Lepas tag","Clear tags"),
-                        Modifier.fillMaxWidth().testTag("optional-clear-tags"),enabled=!saving){
-                        model.update{requestOptionalRemoval(OptionalDraftField.Tags)}
+                        Modifier.testTag("payee").focusRequester(payeeFocus), !saving, LajurGlyph.Person) { open(Panel.Payee) }
+                    @Composable fun OptionalRow(field:OptionalDraftField,tag:String,description:String,
+                        content:@Composable ()->Unit) {
+                        val filled=draft.hasOptionalValue(field)
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { content() }
+                            if(filled) Box(Modifier.size(48.dp).testTag(tag).semantics{contentDescription=description}
+                                .motionClick(enabled=!saving) { model.update { requestOptionalRemoval(field) } },
+                                contentAlignment=Alignment.Center) {
+                                LajurIcon(LajurGlyph.Trash,s.muted,Modifier.size(19.dp))
+                            }
+                        }
                     }
-                    Field(draft.reference.orEmpty(), s("Referensi eksternal", "External reference"), "reference") {
-                        if (it.length <= 255) edit { copy(reference = it.takeIf(String::isNotBlank)) }
+                    OptionalRow(OptionalDraftField.Tags,"optional-clear-tags",s("Lepas tag","Clear tags")) {
+                        DetailChoice(s("Tag", "Tags"),
+                            ledger.catalog.tags(draft.tagIds).joinToString(", ") { it.name }.ifEmpty { s("Pilih", "Choose") },
+                            Modifier.testTag("tags").focusRequester(tagsFocus), !saving,LajurGlyph.Tag) { open(Panel.Tags) }
                     }
-                    if(draft.hasOptionalValue(OptionalDraftField.Reference))Action(s("Hapus referensi","Clear reference"),
-                        Modifier.fillMaxWidth().testTag("optional-clear-reference"),enabled=!saving){
-                        model.update{requestOptionalRemoval(OptionalDraftField.Reference)}
-                    }
-                    Field(draft.url.orEmpty(), s("Tautan (https://…)", "Link (https://…)"), "url") {
-                        if (it.length <= 2048) edit { copy(url = it.takeIf(String::isNotBlank)) }
-                    }
-                    if(invalidUrl)Label(s("Gunakan tautan HTTP atau HTTPS dengan alamat yang valid.",
-                        "Use an HTTP or HTTPS link with a valid address."),13,color=s.red,
-                        modifier=Modifier.testTag("url-error").semantics{liveRegion=LiveRegionMode.Polite})
-                    if(draft.hasOptionalValue(OptionalDraftField.Url))Action(s("Hapus tautan","Clear link"),
-                        Modifier.fillMaxWidth().testTag("optional-clear-url"),enabled=!saving){
-                        model.update{requestOptionalRemoval(OptionalDraftField.Url)}
+                    Card {
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            LajurIcon(LajurGlyph.Link,s.blue,Modifier.size(18.dp))
+                            Label(s("Referensi dan tautan","Reference and link"),13,true)
+                        }
+                        OptionalRow(OptionalDraftField.Reference,"optional-clear-reference",s("Hapus referensi","Clear reference")) {
+                            Field(draft.reference.orEmpty(), s("Nomor referensi", "Reference number"), "reference") {
+                                if (it.length <= 255) edit { copy(reference = it.takeIf(String::isNotBlank)) }
+                            }
+                        }
+                        OptionalRow(OptionalDraftField.Url,"optional-clear-url",s("Hapus tautan","Clear link")) {
+                            Field(draft.url.orEmpty(), s("Tautan (https://…)", "Link (https://…)"), "url") {
+                                if (it.length <= 2048) edit { copy(url = it.takeIf(String::isNotBlank)) }
+                            }
+                        }
+                        if(invalidUrl)Label(s("Gunakan alamat lengkap dengan http:// atau https://.",
+                            "Use a full address starting with http:// or https://."),13,color=s.red,
+                            modifier=Modifier.testTag("url-error").semantics{liveRegion=LiveRegionMode.Polite})
                     }
                 }
             }

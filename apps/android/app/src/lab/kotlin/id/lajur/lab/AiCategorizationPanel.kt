@@ -43,18 +43,19 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
         }
         if(history){
             Card{
-                Label(s("Tidak ada riwayat AI","No AI history"),17,true)
-                Label(s("Belum ada pemrosesan AI sungguhan. Riwayat akan bersumber dari respons server.","No live AI run has occurred. History will come from the server."),13,color=s.muted)
+                PanelHeading(LajurGlyph.Clock,s("Belum ada riwayat AI","No AI history"),
+                    s("Simulasi lokal tidak menjalankan model AI.","The local simulation does not run AI models."))
             }
         }else{
             Card{
-                Label(s("Kategorisasi AI · persiapan uji","AI categorization · test preparation"),17,true)
-                Label(s("Hanya transaksi simulasi berkategori bawaan yang memenuhi pemeriksaan lokal. Tidak ada data yang dikirim ke AI.","Only synthetic default-category records meeting local checks. No data is sent to AI."),12,color=s.muted)
-                Label(when(resolution){
-                    is AiResolution.AllConnectionsDown->s("Semua profil koneksi uji gagal.","All test profiles are down.")
-                    AiResolution.Unserved->s("Belum ada profil koneksi uji.","No test profile configured.")
-                    else->s("Profil uji tersedia; jaringan tetap tidak aktif.","Test profile configured; network remains disabled.")
-                },13,color=s.red)
+                PanelHeading(LajurGlyph.Spark,s("Simulasi lokal","Local simulation"),
+                    s("Hanya transaksi dengan kategori bawaan. Data tetap di perangkat.",
+                        "Default-category transactions only. Data stays on this device."))
+                Label(when(resolution) {
+                    is AiResolution.AllConnectionsDown -> s("Semua profil uji gagal.","All test profiles are down.")
+                    AiResolution.Unserved -> s("Belum ada profil uji.","No test profile configured.")
+                    else -> s("Profil uji tersedia. Koneksi tetap nonaktif.","Test profile ready. Network disabled.")
+                },13,color=if(resolution is AiResolution.AllConnectionsDown)s.red else s.muted)
                 Action(s("Atur model AI","Configure AI model"),Modifier.fillMaxWidth().testTag("ai-cat-configure")){
                     model.update{copy(panel=Panel.AiFeatures,aiReturnToCategorization=true)}
                 }
@@ -64,9 +65,12 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                     Label(s("Tinjau cakupan","Review scope"),16,true)
                     if(plan==null)Label(s("Pilihan sudah tidak valid. Tidak ada permintaan yang dapat dikirim.","Selection is no longer valid. No request can be submitted."),13,color=s.red)
                     else{
-                        Label(s("${plan.count} transaksi terpilih dari ${plan.available} kandidat","${plan.count} records selected from ${plan.available} candidates"),18,true)
+                        ValuePair("${plan.count} / ${plan.available}",size=17) {
+                            Label(s("Transaksi dipilih","Transactions selected"),13,color=s.muted)
+                        }
+                        RatioRail(listOf(plan.count.toDouble() to s.blue,(plan.available-plan.count).toDouble() to s.field))
                         if(plan.truncated)Label(s("Dibatasi pada 5.000 transaksi terbaru.","Capped at 5,000 newest records."),12,color=s.muted)
-                        Label(s("Tidak ada inferensi atau perubahan kategori dalam mode offline ini.","No inference or category changes in this offline mode."),13,color=s.muted)
+                        Label(s("Kategori tidak berubah selama simulasi.","No inference or category changes in this offline mode."),13,color=s.muted)
                     }
                     Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("ai-cat-cancel")){review=null}
                 }
@@ -83,7 +87,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                             itemsIndexed(candidates,key={_,row->row.id}){i,row->
                                 if(i>0)SheetRule()
                                 CatalogRow(row.note.ifBlank{row.category.name},s.day(row.date)+" · "+row.account.name,row.signed,
-                                    selected=row.id in selected,multiple=true,modifier=Modifier.testTag("ai-cat-row-"+row.id),
+                                    account=row.account,selected=row.id in selected,multiple=true,modifier=Modifier.testTag("ai-cat-row-"+row.id),
                                     open={selected=if(row.id in selected)selected-row.id else if(selected.size<CATEGORIZATION_RUN_LIMIT)selected+row.id else selected})
                             }
                         }

@@ -7,6 +7,33 @@ import org.junit.Test
 class EntryJourneyTest {
     private val book by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
 
+    @Test fun evenAllocationProtectsEnteredRowsAndLeavesOddRupiahInMainCategory() {
+        val empty=SplitDraft()
+        val fixed=SplitDraft(digits="25001",note="Fixed")
+        val rows=listOf(empty,fixed,SplitDraft())
+        val share=requireNotNull(splitShare(100001L,rows))
+        assertEquals(25000L,share)
+        assertEquals(25001L,fixed.amount)
+        assertEquals(33333L,splitShare(100001L,listOf(empty,SplitDraft())))
+        assertEquals(33335L,100001L-2*requireNotNull(splitShare(100001L,listOf(empty,SplitDraft()))))
+        assertNull(splitShare(null,rows))
+        assertNull(splitShare(1L,listOf(empty)))
+        assertNull(splitShare(20000L,rows))
+        assertNull(splitShare(40000L,listOf(fixed)))
+        assertNull(splitShare(50000L,listOf(empty,fixed.copy(digits="1234567890123"))))
+        assertEquals(499999999999L,splitShare(999999999999L,listOf(empty)))
+    }
+
+    @Test fun projectionPicksByElapsedTimeAndClampsOutsideTheChart() {
+        val samples=listOf(ProjectionSample(0f,100,"a"),ProjectionSample(.05f,90,"b"),ProjectionSample(1f,0,"c"))
+        assertEquals(0,nearestProjection(samples,-.05f))
+        assertEquals(1,nearestProjection(samples,.04f))
+        assertEquals(1,nearestProjection(samples,.52f))
+        assertEquals(2,nearestProjection(samples,.6f))
+        assertEquals(2,nearestProjection(samples,1.1f))
+        assertEquals(0,nearestProjection(samples.take(1),.9f))
+    }
+
     @Test fun directoryResolvesOnlyCurrentObjectsAndReturnsToSearch() {
         val hits = book.directoryIndex()
         val initial = Session(ledger = book, panel = Panel.Directory)

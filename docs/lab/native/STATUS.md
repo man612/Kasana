@@ -328,3 +328,21 @@ lab. Recheck the follow-up SHA separately.
 50038082603 detected overlapping wallet header hit boxes after tightening
 the stack. Round each slot's height once in physical pixels and share that
 value for the header and every offset. Keep the strict hit-box assertion.
+
+## 18 December 2026 WIB · Entry, plans, assets and rules
+
+Baseline e5921aa passed 324 host tests in run 50039107690. Review the
+new SHA separately. Stay on the isolated Android lab with synthetic data.
+
+- In Add, check optional details, clearing a single field, templates,
+  scheduled flows, split notes and the over-allocation warning. Even fill
+  divides only the unassigned amount among blank lines and the primary
+  category. Whole-rupiah residue stays in the primary category. The
+  existing validation, cancel boundary and single-entry write still apply.
+- Loan and vehicle charts share a date-aware selector with horizontal
+  touch, step buttons and accessibility range actions. Review the principal
+  preview and asset change alongside actual journal effects. Review import
+  rule ordering and local AI scope without making service calls.
+- Check the exact Actions run for the tests, screenshots and any follow-up
+  fixes. Device gestures, TalkBack, IME, performance, web parity and owner
+  visual approval remain open. No installer, merge or deploy.

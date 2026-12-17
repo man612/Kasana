@@ -52,11 +52,11 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
     val applied=session.templates.firstOrNull{it.id==session.appliedTemplateId}
     FormWithPinnedAction(body={
         if(session.templates.isEmpty())Card{
-            Label(s("Belum ada template","No templates yet"),16,true)
+            PanelHeading(LajurGlyph.Layers,s("Belum ada template","No templates yet"))
             Label(s("Isi transaksi seperti biasa, lalu simpan rincian yang sering dipakai.",
                 "Fill in a transaction, then save details you use often."),13,color=s.muted)
         } else {
-            Field(search,s("Cari template","Find template"),"template-search"){search=it.take(100)}
+            SearchEntry(search,s("Cari template","Find template"),"template-search"){search=it.take(100)}
             if(rows.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
             rows.forEach{template->
                 key(template.id){
@@ -69,7 +69,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                             .motionClick { expanded=if(opened)null else template.id },
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             if (category!=null) Entity(category)
-                            else LajurIcon(LajurGlyph.Layers,s.blue,Modifier.size(26.dp))
+                            else Badge(LajurGlyph.Layers,symbolColor(LajurGlyph.Layers))
                             ValuePair(template.amount?.let { s.money(it) } ?: s("Bebas","Variable"),
                                 Modifier.weight(1f),if(template.kind==Kind.Income)s.green else s.text,14) {
                                 Column {
@@ -137,10 +137,10 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
     val existing=session.templates.any{it.id==value.id}
     fun change(block:TransactionTemplate.()->TransactionTemplate)=model.update{if(panel==Panel.TemplateEditor)modifyTemplate(block)else this}
     fun field(target:TemplateField)=model.update{if(panel==Panel.TemplateEditor)copy(panel=Panel.TemplateField,templateField=target)else this}
-    val unset=s("Tidak dipatok","Not pinned")
+    val unset=s("Pilih nanti","Not pinned")
     val missing=s("Tidak tersedia","Unavailable")
     FormWithPinnedAction(body={
-        Label(s("Nama template","Template name"),13,true)
+        PanelHeading(LajurGlyph.Layers,s("Nama template","Template name"))
         Field(value.name,s("Nama template","Template name"),"template-name"){next->if(next.length<=100)change{copy(name=next)}}
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             listOf(Kind.Expense,Kind.Income).forEach{kind->
@@ -150,7 +150,7 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
             }
         }
         DetailChoice(s("Rekening","Account"),value.accountId?.let{id->ledger.manualAccounts().firstOrNull{it.id==id}?.name?:missing}?:s("Rekening saat ini","Current account"),
-            Modifier.testTag("template-field-account")){field(TemplateField.Account)}
+            Modifier.testTag("template-field-account"),icon=LajurGlyph.Wallet){field(TemplateField.Account)}
         if(value.accountId!=null){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Label(s("Simpan nominal","Pin amount"),14,true,modifier=Modifier.weight(1f))
@@ -163,13 +163,13 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
             }
         }else Label(s("Nominal bebas karena rekening tidak dipatok.","The amount stays variable when no account is pinned."),12,color=s.muted)
         DetailChoice(s("Kategori","Category"),value.categoryId?.let{id->ledger.categories.firstOrNull{it.id==id}?.name?:missing}?:unset,
-            Modifier.testTag("template-field-category")){field(TemplateField.Category)}
+            Modifier.testTag("template-field-category"),icon=LajurGlyph.Tiles){field(TemplateField.Category)}
         DetailChoice(s("Penerima / pengirim","Payee / payer"),value.payeeId?.let{id->ledger.catalog.payee(id)?.name?:missing}?:unset,
-            Modifier.testTag("template-field-payee")){field(TemplateField.Payee)}
+            Modifier.testTag("template-field-payee"),icon=LajurGlyph.Person){field(TemplateField.Payee)}
         DetailChoice(s("Tag","Tags"),if(value.tagIds.isEmpty())unset else value.tagIds.size.toString(),
-            Modifier.testTag("template-field-tags")){field(TemplateField.Tags)}
+            Modifier.testTag("template-field-tags"),icon=LajurGlyph.Tag){field(TemplateField.Tags)}
         DetailChoice(s("Pembayaran","Payment"),value.payment?.let{s.payment(it)}?:s("Pilihan saat ini","Current selection"),
-            Modifier.testTag("template-field-payment")){field(TemplateField.Payment)}
+            Modifier.testTag("template-field-payment"),icon=LajurGlyph.Cards){field(TemplateField.Payment)}
         Label(s("Catatan (opsional)","Note (optional)"),13,true)
         MultilineField(value.note,s("Catatan","Note"),"template-note"){next->if(next.length<=1000)change{copy(note=next)}}
         Label(s("Template tidak menyimpan tanggal, pembagian kategori, referensi, atau tautan.",
@@ -220,7 +220,7 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
         TemplateField.Payment -> setOf(current.payment)
     }
     FormWithPinnedAction(body={
-        Field(query,s("Cari pilihan","Search options"),"template-field-search"){query=it.take(100)}
+        SearchEntry(query,s("Cari pilihan","Search options"),"template-field-search"){query=it.take(100)}
         if(matches.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
         matches.take(limit).forEach{opt->
             val selected=opt.id in selection
@@ -244,7 +244,7 @@ private fun TemplateFieldPicker(session:Session,ledger:Ledger,model:LabModel){
                     }
                 }.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
                 Label(opt.label,14,selected,modifier=Modifier.weight(1f))
-                if(selected)Label("✓",16,true,color=s.text)
+                if(selected)SelectionGlyph(true,Modifier.size(24.dp))
             }
             SheetRule()
         }

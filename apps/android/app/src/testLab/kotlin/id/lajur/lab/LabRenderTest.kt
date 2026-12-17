@@ -1768,6 +1768,9 @@ class LabRenderTest {
         assertEquals(20000000L,created.vehicleBalance(id))
         assertEquals(initial.entries,created.entries)
         capture("vehicle-detail-id-390",dialog=true)
+        ui.onNodeWithTag("vehicle-chart-next").performScrollTo().performClick()
+        ui.onNodeWithTag("vehicle-chart-prev").assertIsEnabled().performClick()
+        ui.onNodeWithTag("vehicle-edit").performScrollTo()
         ui.onNodeWithTag("vehicle-edit").performClick()
         ui.onNodeWithTag("vehicle-mileage").performScrollTo().performTextReplacement("8500")
         ui.onNodeWithTag("vehicle-preset").performScrollTo().performClick()
@@ -1828,8 +1831,16 @@ class LabRenderTest {
         assertEquals(12000000L,created.outstanding(id))
         assertEquals(initial.entries,created.entries)
         capture("loan-detail-id-390",dialog=true)
+        ui.onNodeWithTag("loan-chart-prev").assertIsNotEnabled()
+        ui.onNodeWithTag("loan-chart-next").performScrollTo().performClick()
+        ui.onNodeWithTag("loan-chart-label").assertTextEquals("Bulan 1")
+        ui.onNodeWithTag("loan-chart-prev").performClick()
+        ui.onNodeWithTag("loan-chart-label").assertTextEquals("Sekarang")
+        assertEquals(created,ui.activity.model.state.value.ledger)
+        ui.onNodeWithTag("loan-pay").performScrollTo()
         ui.onNodeWithTag("loan-pay").performClick()
         ui.onNodeWithTag("loan-amount").performTextReplacement("1000000")
+        ui.onNodeWithTag("loan-after").assertExists()
         capture("loan-pay-id-390",dialog=true)
         ui.onNodeWithTag("loan-pay-save").performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.LoanDetail}
@@ -2620,6 +2631,33 @@ class LabRenderTest {
         verify()
         assertEquals("123456789012",ui.activity.model.state.value.draft!!.digits)
         capture("editor-amount-long", dialog = true)
+    }
+
+    @Test fun splitRemainderCanBeDistributedOrCancelledWithoutPublishing() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("100001")
+        ui.onNodeWithTag("more-options").performScrollTo().performClick()
+        capture("editor-tools-id-390")
+        val initial=model.state.value
+        ui.onNodeWithTag("split-editor").performScrollTo().performClick()
+        ui.onNodeWithTag("add-split").performScrollTo().performClick()
+        ui.onNodeWithTag("split-amount-0").performScrollTo().performTextInput("25000")
+        ui.onNodeWithTag("add-split").performScrollTo().performClick()
+        ui.onNodeWithTag("split-even").performScrollTo().performClick()
+        ui.waitForIdle()
+        assertEquals(listOf("25000","37500"),requireNotNull(model.state.value.draft).splits.map{it.digits})
+        ui.onNodeWithTag("split-done").assertIsNotEnabled()
+        ui.onNodeWithTag("split-amount-1").performScrollTo().performTextReplacement("90000")
+        ui.onNodeWithTag("split-done").assertIsNotEnabled()
+        ui.onNodeWithTag("split-remainder").performScrollTo()
+        capture("split-over-id-390",dialog=true)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(initial.draft,model.state.value.draft)
+        assertEquals(initial.ledger,model.state.value.ledger)
     }
 
     @Test fun splitEditorPublishesOneEntryAndShowsAllocation() {

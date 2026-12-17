@@ -1,18 +1,10 @@
 package id.lajur.lab
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
@@ -21,7 +13,6 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.math.roundToLong
-import kotlin.math.roundToInt
 
 private fun Style.loanType(type:LoanKind)=when(type){
     LoanKind.Mortgage->invoke("KPR","Mortgage")
@@ -75,7 +66,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             }}
             if(all.isEmpty())RevealItem(1){Card{
                 LajurIcon(LajurGlyph.Wallet,s.blue,Modifier.size(30.dp))
-                Label(s("Belum ada pinjaman","No loans yet"),16,true)
+                PanelHeading(LajurGlyph.Loan,s("Belum ada pinjaman","No loans yet"))
                 Label(s("Catat pinjaman yang sudah ada, lalu kelola cicilan dan sisa pokoknya.","Track an existing loan, its payments and outstanding principal."),13,color=s.muted)
             }}
             @Composable fun Rows(rows:List<LoanProfile>,label:String,index:Int){
@@ -151,7 +142,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                                     FittedRollingMoney(requireNotNull(projection.estimatedInterest).roundToLong(),19)}
                             }
                             LoanChart(projection)
-                            Label(s("Simulasi bunga tetap; bukan tagihan atau penawaran pelunasan dari pemberi pinjaman.","Fixed-rate illustration, not a lender bill or payoff quote."),12,color=s.muted)
+                            Label(s("Estimasi memakai bunga tetap. Jumlah tagihan sebenarnya bisa berbeda.","Fixed-rate illustration, not a lender bill or payoff quote."),12,color=s.muted)
                         }
                     }
                 }
@@ -223,26 +214,31 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val parsed=parseLabAmount(amount)
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Label(account.name,18,true)
-                    Label(s("Pokok tercatat yang dapat dibayar","Maximum recorded principal"),12,color=s.muted)
+                    PanelHeading(LajurGlyph.Loan,account.name,s("Sisa pokok sebelum pembayaran","Principal before payment"))
                     FittedRollingMoney(maximum,28)
                     Field(amount,s("Nominal pembayaran","Payment amount"),"loan-amount",true,28){amount=it}
                     Action(s("Isi sisa pokok","Fill outstanding"),Modifier.fillMaxWidth().testTag("loan-fill"),enabled=maximum>0){amount=maximum.toString()}
-                    if(parsed!=null&&parsed>maximum)Label(s.loanError(LoanIssue.Overpay),13,color=s.red)
+                    if(parsed!=null && parsed<=maximum) {
+                        val after=maximum-parsed
+                        RatioRail(listOf(parsed.toDouble() to s.green,after.toDouble() to s.text.copy(.11f)))
+                        ValuePair(s.money(after),Modifier.testTag("loan-after"),s.green,15) {
+                            Label(s("Sisa setelah bayar","After payment"),13,true)
+                        }
+                    } else if(parsed!=null) Label(s.loanError(LoanIssue.Overpay),13,color=s.red)
                 }}
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Rekening sumber","Source account"),source?.name?:s("Pilih rekening","Choose account"),
-                        modifier=Modifier.testTag("loan-source"),open={options=!options})
+                        account=source,modifier=Modifier.testTag("loan-source"),open={options=!options})
                     AnimatedVisibility(options){Column{sources.forEach{a->
                         SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),account=a,modifier=Modifier.testTag("loan-source-"+a.id),
                             open={selected=a.id;options=false})
                     }}}
-                    SheetRule();CatalogRow(s("Ke pinjaman","To loan"),account.name)
-                    SheetRule();CatalogRow(s("Tanggal","Date"),s.loanDate(previous?.date?:ledger.asOf))
+                    SheetRule();CatalogRow(s("Ke pinjaman","To loan"),account.name,glyph=LajurGlyph.Loan)
+                    SheetRule();CatalogRow(s("Tanggal","Date"),s.loanDate(previous?.date?:ledger.asOf),glyph=LajurGlyph.Calendar)
                 }}
                 if(source!=null&&parsed!=null&&ledger.balances.getValue(source)>=0&&parsed>ledger.balances.getValue(source)+(previous?.takeIf{it.account.id==source.id}?.let{-it.signed}?:0L))
                     RevealItem(2){Label(s("Pembayaran akan membuat saldo sumber negatif.","Payment would make the source balance negative."),13,color=s.red)}
-                RevealItem(3){Label(s("Pembayaran dicatat sebagai transfer pokok, bukan pengeluaran baru. Bunga aktual tidak otomatis ditagihkan.","Recorded as a principal transfer, not a new expense. Actual interest is not auto-billed."),13,color=s.muted)}
+                RevealItem(3){Label(s("Transfer ini mengurangi pokok pinjaman. Bunga perlu dicatat terpisah.","Recorded as a principal transfer, not a new expense. Actual interest is not auto-billed."),13,color=s.muted)}
                 Error()
             },footer={
                 Action(s("Simpan pembayaran","Save payment"),Modifier.fillMaxWidth().testTag("loan-pay-save"),true,
@@ -445,26 +441,12 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
 
 @Composable private fun LoanChart(projection:LoanProjection){
     val s=style
-    val points=projection.points
-    var i by remember(points){mutableIntStateOf(0)}
-    val selected=i.coerceIn(0,points.lastIndex)
-    val point=points[selected]
-    val upper=points.first().outstanding.coerceAtLeast(1.0)
-    Label(s("Bulan ","Month ")+point.month,12,color=s.muted)
-    FittedRollingMoney(point.outstanding.roundToLong(),22,s.blue)
-    Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("loan-chart")
-        .pointerInput(points.size){detectTapGestures{p->i=(p.x/size.width*points.lastIndex).roundToInt().coerceIn(0,points.lastIndex)}}
-        .pointerInput(points.size){detectDragGestures{change,_->i=(change.position.x/size.width*points.lastIndex).roundToInt().coerceIn(0,points.lastIndex);change.consume()}}){
-        val h=size.height-8.dp.toPx()
-        fun x(k:Int)=k.toFloat()/points.lastIndex.coerceAtLeast(1)*size.width
-        fun y(k:Int)=h-(points[k].outstanding/upper*h).toFloat()
-        repeat(3){k->val yy=k*h/2;drawLine(s.muted.copy(.13f),Offset(0f,yy),Offset(size.width,yy),1.dp.toPx())}
-        val path=Path().apply{moveTo(x(0),y(0));for(k in 1..points.lastIndex)lineTo(x(k),y(k))}
-        drawPath(path,s.blue,style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
-        drawLine(s.muted.copy(.45f),Offset(x(selected),0f),Offset(x(selected),h),1.dp.toPx())
-        drawCircle(s.blue,3.dp.toPx(),Offset(x(selected),y(selected)))
+    val samples=remember(projection,s.english) {
+        val end=projection.points.last().month.coerceAtLeast(1)
+        projection.points.map { p ->
+            ProjectionSample(p.month.toFloat()/end,p.outstanding.roundToLong(),
+                if(p.month==0) s("Sekarang","Now") else s("Bulan ","Month ")+p.month)
+        }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-        Label("0",12,color=s.muted);Label(points.last().month.toString()+s(" bln"," mo"),12,color=s.muted)
-    }
+    ProjectionChart(samples,0,"loan-chart")
 }

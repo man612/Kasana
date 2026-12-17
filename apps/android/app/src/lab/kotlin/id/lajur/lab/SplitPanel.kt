@@ -10,6 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
+// Existing lines are never overwritten. The primary category receives odd rupiah.
+internal fun splitShare(total:Long?,rows:List<SplitDraft>):Long? {
+    if(total==null || rows.none { it.digits.isEmpty() }) return null
+    var left:Long=total
+    var slots=1
+    for(row in rows) {
+        if(row.digits.isEmpty()) slots++ else left-=row.amount ?: return null
+    }
+    return (left/slots).takeIf { it>0 }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
@@ -66,6 +77,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         })
         return
     }
+    val even=splitShare(total,draft.splits)
     val valid=draft.validSplits(ledger.categories)
     val over=remaining!=null && remaining<0
     val progress=androidx.compose.animation.core.animateFloatAsState(
@@ -74,8 +86,10 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         label="Allocated fraction")
     FormWithPinnedAction(body={
         RevealItem(0) { Card {
-            Label(s("Total transaksi","Transaction total"),12,color=s.muted)
-            if(total!=null) FittedRollingMoney(total,26)
+            if(total!=null) {
+                Label(s("Total transaksi","Transaction total"),12,color=s.muted)
+                FittedRollingMoney(total,26)
+            }
             else Label(s("Isi nominal transaksi dulu","Enter a transaction amount first"),14,true)
             Spacer(Modifier.height(3.dp))
             val primary=pigment(draft.category.color)
@@ -95,10 +109,26 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
             }
             if(remaining!=null) Row(Modifier.fillMaxWidth().padding(top=7.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(9.dp).background(if(over)s.red else primary,androidx.compose.foundation.shape.CircleShape))
+                if(over) Badge(LajurGlyph.Dial,s.red) else Entity(draft.category)
                 ValuePair(s.money(kotlin.math.abs(remaining)),Modifier.weight(1f).testTag("split-remainder"),
                     if(over)s.red else s.text) {
-                    Label(if(over)s("Kelebihan","Over total") else draft.category.name,13,true)
+                    Column {
+                        Label(if(over)s("Kelebihan","Over total") else draft.category.name,14,true)
+                        Label(if(over)s("Kurangi pembagian","Reduce the split")
+                            else s("Sisa otomatis","Automatic remainder"),12,color=s.muted)
+                    }
+                }
+            }
+            if(even!=null) {
+                val count=1+draft.splits.count { it.digits.isEmpty() }
+                Action(if(assigned==0L)s("Bagi rata ke $count kategori","Split equally across $count categories")
+                    else s("Bagi rata sisa ke $count kategori","Share remainder across $count categories"),
+                    Modifier.fillMaxWidth().testTag("split-even")) {
+                    focus.clearFocus()
+                    edit { rows ->
+                        val share=splitShare(total,rows)
+                        if(share==null) rows else rows.map { if(it.digits.isEmpty()) it.copy(digits=share.toString()) else it }
+                    }
                 }
             }
         } }
@@ -112,7 +142,14 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             row.category?.let { Entity(it) } ?: Box(Modifier.size(40.dp).background(s.field,RoundedCornerShape(13.dp)),
                                 contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Tiles,s.muted) }
-                            Label(row.category?.name ?: s("Pilih kategori","Choose category"),14,true,modifier=Modifier.weight(1f))
+                            Column(Modifier.weight(1f)) {
+                                Label(row.category?.name ?: s("Pilih kategori","Choose category"),14,true)
+                                val value=row.amount
+                                if(value!=null && total!=null && value<=total) {
+                                    val percent=value*100/total
+                                    Label((if(percent==0L)"<1" else percent.toString())+s("% dari total","% of total"),12,color=s.muted)
+                                }
+                            }
                             ChoiceChevron()
                         }
                         Box(Modifier.size(48.dp).testTag("remove-split-$index").semantics {
@@ -129,20 +166,26 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                             editRow(row.key) { it.copy(digits=remaining.toString()) }
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
-                    Field(row.note,s("Catatan opsional","Optional note"),"split-note-$index") {
+                    var showNote by remember { mutableStateOf(row.note.isNotEmpty()) }
+                    if(showNote) Field(row.note,s("Catatan opsional","Optional note"),"split-note-$index") {
                         editRow(row.key) { old -> old.copy(note=it.take(100)) }
+                    } else Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("split-add-note-$index")
+                        .motionClick { showNote=true },verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        LajurIcon(LajurGlyph.List,s.muted,Modifier.size(18.dp))
+                        Label(s("Tambah catatan","Add note"),13,color=s.muted)
                     }
                 } }
             }
         }
         Action(s("+  Tambah kategori","+  Add category"),Modifier.fillMaxWidth().testTag("add-split"),
             enabled=draft.splits.size<10) { edit { it+SplitDraft() } }
-        if(over) Label(s("Kurangi nominal agar sesuai total.","Reduce the allocations to fit the total."),13,color=s.red)
-        else if(draft.splits.any { it.digits.isNotBlank() && it.amount==null }) {
+        if(draft.splits.any { it.digits.isNotBlank() && it.amount==null }) {
             Label(s("Nominal harus lebih dari nol dan maksimal 12 digit.","Enter a positive amount up to 12 digits."),13,color=s.red)
-        } else if (!valid) Label(s("Pilih kategori dan isi nominalnya.","Choose a category and amount."),13,color=s.muted)
+        } else if (!valid && !over && total!=null) Label(s("Pilih kategori dan isi nominalnya.","Choose a category and amount."),13,color=s.muted)
     },footer={
+        if(over) Label(s("Kurangi pembagian sebesar ","Reduce allocations by ")+s.money(-requireNotNull(remaining)),
+            13,true,s.red,Modifier.padding(bottom=6.dp).semantics{liveRegion=LiveRegionMode.Polite})
         Action(s("Selesai","Done"),Modifier.fillMaxWidth().testTag("split-done"),primary=true,enabled=valid) {
             model.update {
                 if(panel==Panel.Split && this.draft==draft && this.ledger===ledger && draft.validSplits(ledger.categories))

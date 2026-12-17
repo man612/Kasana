@@ -15,9 +15,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -25,17 +22,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.checkedSum
 import id.lajur.mobile.parseLabAmount
 import java.time.LocalDate
 import java.util.UUID
-import kotlin.math.roundToInt
 
 private fun Style.vehicleType(t:VehicleType)=if(english)t.key.replace(Regex("([a-z])([A-Z])"),"$1 $2").replaceFirstChar{it.uppercase()}else t.title
 private fun Style.vehiclePreset(p:VehiclePreset)=if(english)when(p){VehiclePreset.Default->"Standard curve";VehiclePreset.Slow->"Slow";VehiclePreset.Average->"Average";VehiclePreset.Fast->"Fast";VehiclePreset.Custom->"Fixed rate";VehiclePreset.Straight->"Straight line";VehiclePreset.Manual->"Manual value"}else p.title
@@ -97,7 +89,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             var tab by remember{mutableIntStateOf(0)}
             RevealItem(0){Card{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                    LajurIcon(vehicleGlyph(p.method.type),pigment(a.color),Modifier.size(30.dp))
+                    Badge(vehicleGlyph(p.method.type),pigment(a.color))
                     Column(Modifier.weight(1f)){
                         Label(a.name,20,true);Label(p.make+" "+p.model+" · "+p.year,13,color=s.muted)
                     }
@@ -130,7 +122,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                             Card(Modifier.revealAt(reveal,1)){
                                 Label(s("Estimasi nilai","Estimated value"),16,true)
                                 VehicleChart(p,ledger.asOf)
-                                Label(s("Proyeksi berdasarkan metode penilaian; bukan harga jual pasar.","Projection based on valuation method; not a market sale price."),12,color=s.muted)
+                                Label(s("Perkiraan mengikuti metode penilaian. Harga jual bisa berbeda.","Projection based on valuation method; not a market sale price."),12,color=s.muted)
                             }
                         }
                         1->{
@@ -181,9 +173,14 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
             val amount=value.toLongOrNull()?.takeIf{it in 0..ACCOUNT_INPUT_LIMIT}
             val key=remember{UUID.randomUUID().toString()}
             RevealItem(0){Card{
+                PanelHeading(vehicleGlyph(p.method.type),a?.name ?: p.model,s("Nilai saat ini","Current value")+" · "+s.money(old))
                 Label(s("Nilai baru","New value"),13,color=s.muted)
                 Field(value,s("Nominal","Amount"),"vehicle-override-amount",true,28){value=it}
-                Label(s("Selisih dicatat sebagai perubahan nilai aset, bukan pemasukan atau pengeluaran.","The difference is an asset valuation adjustment, not income or spending."),12,color=s.muted)
+                if(amount!=null) ValuePair(s.money(amount-old,true),Modifier.testTag("vehicle-delta"),
+                    when { amount>old -> s.green; amount<old -> s.red; else -> s.muted },16) {
+                    Label(s("Perubahan aset","Asset change"),13,true)
+                }
+                Label(s("Koreksi nilai ini tidak masuk arus kas.","This adjustment does not affect cash flow."),12,color=s.muted)
             }}
             Error()
             RevealItem(1){Action(s("Simpan nilai","Save value"),Modifier.fillMaxWidth().testTag("vehicle-override-save"),true,!session.saving&&amount!=null&&amount!=old){
@@ -312,26 +309,15 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
     val points=remember(p,today){
         (listOf(p.purchaseDate)+p.anchors.map{it.date}+listOf(today)+ (1..24).map{today.plusMonths(it.toLong())}).distinct().sorted().map{it to p.estimate(it)}
     }
-    var index by remember(points){mutableIntStateOf(points.indexOfFirst{it.first==today}.coerceAtLeast(0))}
-    val selected=index.coerceIn(0,points.lastIndex)
-    val max=points.maxOf{it.second}.coerceAtLeast(1)
-    val days=java.time.temporal.ChronoUnit.DAYS.between(points.first().first,points.last().first).coerceAtLeast(1)
-    Label(s.vehicleDate(points[selected].first),12,color=s.muted)
-    FittedRollingMoney(points[selected].second,22,s.blue)
-    fun nearest(f:Float)=points.indices.minBy{ kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(points.first().first,points[it].first).toFloat()/days-f) }
-    Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("vehicle-chart")
-        .pointerInput(points){detectTapGestures{index=nearest(it.x/size.width)}}
-        .pointerInput(points){detectDragGestures{event,_->index=nearest(event.position.x/size.width);event.consume()}}){
-        val h=size.height-8.dp.toPx()
-        fun x(i:Int)=java.time.temporal.ChronoUnit.DAYS.between(points.first().first,points[i].first).toFloat()/days*size.width
-        fun y(i:Int)=h-points[i].second.toFloat()/max*h
-        repeat(3){i->val yy=i*h/2;drawLine(s.muted.copy(.13f),Offset(0f,yy),Offset(size.width,yy),1.dp.toPx())}
-        val curve=Path().apply{moveTo(x(0),y(0));for(i in 1..points.lastIndex)lineTo(x(i),y(i))}
-        drawPath(curve,s.blue,style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
-        drawLine(s.muted.copy(.45f),Offset(x(selected),0f),Offset(x(selected),h),1.dp.toPx())
-        drawCircle(s.blue,3.dp.toPx(),Offset(x(selected),y(selected)))
+    val samples=remember(points,s.english) {
+        val start=points.first().first
+        val duration=java.time.temporal.ChronoUnit.DAYS.between(start,points.last().first).coerceAtLeast(1)
+        points.map { (date,amount) ->
+            val days=java.time.temporal.ChronoUnit.DAYS.between(start,date)
+            ProjectionSample(days.toFloat()/duration,amount,s.vehicleDate(date))
+        }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Label(p.purchaseDate.year.toString(),11,color=s.muted);Label(today.plusYears(2).year.toString(),11,color=s.muted)}
+    ProjectionChart(samples,points.indexOfFirst{it.first==today},"vehicle-chart")
 }
 
 @Composable private fun VehicleTabs(tab:Int,select:(Int)->Unit){

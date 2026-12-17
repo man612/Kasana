@@ -56,26 +56,48 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
     val s = style
     when (panel) {
         Panel.Planned -> {
-            RevealItem(0) {
-                Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Label(s("Arus kas terencana", "Planned net flow"), 13, color = s.muted)
-                    RollingMoney(ledger.planned.sumOf { it.signed }, 28, signed = true)
-                    Label(s("Tidak memengaruhi saldo aktual", "Excluded from actual balances"), 12, color = s.muted)
-                }
+            val schedule=remember(ledger) {
+                ledger.planned.sortedWith(compareBy<Entry> { it.date }.thenBy { it.time }).groupBy { it.date }
             }
+            RevealItem(0) { Card {
+                val incoming=ledger.planned.filter { it.signed>0 }.sumOf { it.signed }
+                val outgoing=ledger.planned.filter { it.signed<0 }.sumOf { -it.signed }
+                ValuePair(ledger.planned.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
+                    Label(s("Selisih terencana","Planned net flow"),13,color=s.muted)
+                }
+                RollingMoney(incoming-outgoing,26,signed=true)
+                if(schedule.isNotEmpty()) {
+                    RatioRail(listOf(incoming.toDouble() to s.green,outgoing.toDouble() to s.red))
+                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Label(s("Masuk","In"),12,color=s.muted)
+                            FittedRollingMoney(incoming,16,s.green)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Label(s("Keluar","Out"),12,color=s.muted)
+                            FittedRollingMoney(outgoing,16,s.red)
+                        }
+                    }
+                }
+                Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
+            } }
             Action(s("Jadwalkan transaksi", "Schedule transaction"), Modifier.fillMaxWidth().testTag("plan-record"), true) {
                 model.update { contextEntry(ledger, Panel.Planned) }
             }
-            ledger.planned.sortedWith(compareBy<Entry> { it.date }.thenBy { it.time }).forEachIndexed { index, entry ->
-                RevealItem(index + 1) {
-                    Column {
-                        Label(s.day(entry.date) + " " + entry.date.year, 12, color = s.muted)
-                        EntryLine(entry, model, Panel.Planned)
-                        Hairline()
+            schedule.entries.forEachIndexed { index,(date,rows) ->
+                RevealItem(index+1) { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Label(s.day(date)+" "+date.year,13,true,s.muted,Modifier.padding(start=5.dp))
+                    CatalogGroup {
+                        rows.forEachIndexed { i,entry ->
+                            if(i>0) Box(Modifier.padding(start=60.dp)){Hairline()}
+                            EntryLine(entry,model,Panel.Planned)
+                        }
                     }
-                }
+                } }
             }
-            if (ledger.planned.isEmpty()) Label(s("Belum ada transaksi terencana", "No planned records"), color = s.muted)
+            if(schedule.isEmpty()) Card {
+                PanelHeading(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"))
+            }
         }
         Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> TrackerDirectory(ledger,model)

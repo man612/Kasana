@@ -9,6 +9,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.graphics.graphicsLayer
 import java.util.UUID
 
 private fun Style.fieldName(f:AutoField)=when(f){
@@ -119,8 +121,9 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
     when(session.panel){
         Panel.Automations->{
             RevealItem(0){Card{
-                Label(s("Aturan mengikuti urutan prioritas","Rules run in priority order"),15,true)
-                Label(s("Hanya impor CSV/OFX yang memenuhi syarat. Transaksi manual dan transfer dilindungi.","Eligible CSV/OFX imports only. Manual transactions and transfers are protected."),12,color=s.muted)
+                PanelHeading(LajurGlyph.Repeat,s("Aturan impor","Import rules"),
+                    s("CSV dan OFX · urut dari atas","CSV and OFX · top to bottom"))
+                Label(s("Transaksi manual dan transfer tidak diubah.","Manual transactions and transfers stay unchanged."),12,color=s.muted)
                 Action(s("Buat aturan","Create rule"),Modifier.fillMaxWidth().testTag("auto-create"),true,ledger.catalog.automations.size<100){
                     model.update{editAutomation(AutoRule(UUID.randomUUID().toString()))}
                 }
@@ -130,15 +133,32 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 Label(s("Diterapkan: ","Applied: ")+applied+" · "+s("Dilewati: ","Skipped: ")+skipped,13,color=s.muted)
                 if(session.undoLedger!=null)Action(s("Urungkan","Undo"),Modifier.fillMaxWidth().testTag("auto-undo")){model.undoAutomationHistory()}
             }}
-            if(ledger.catalog.automations.isEmpty())Label(s("Belum ada aturan","No rules yet"),14,color=s.muted)
+            if(ledger.catalog.automations.isEmpty()) Card {
+                PanelHeading(LajurGlyph.Spark,s("Belum ada aturan","No rules yet"),
+                    s("Contoh aturan untuk catatan berisi “kopi” bisa memilih kategori Makan & minum.",
+                        "A rule for notes containing “coffee” could assign Food & drinks."))
+            }
             ledger.catalog.automations.forEachIndexed{i,r->RevealItem(i+1){Card{
                 CatalogRow(r.name,(if(r.paused)s("Perlu diperbaiki","Needs repair") else if(r.enabled)s("Aktif","Active")else s("Nonaktif","Disabled"))+" · "+r.matchCount+s(" penerapan"," applied"),
+                    glyph=LajurGlyph.Repeat,tint=when { r.paused -> s.red; r.enabled -> s.green; else -> s.muted },
                     modifier=Modifier.testTag("auto-rule-"+r.id),open={model.update{editAutomation(r)}})
-                Label(r.conditions.joinToString(if(r.all)" + " else " / "){s.fieldName(it.field)}+" → "+r.actions.joinToString(", "){s.actionName(it.kind)},12,color=s.muted)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    Action("↑",Modifier.weight(1f).testTag("auto-up-"+r.id),enabled=i>0){mutate({moveRule(r.id,-1)})}
-                    Action("↓",Modifier.weight(1f).testTag("auto-down-"+r.id),enabled=i<ledger.catalog.automations.lastIndex){mutate({moveRule(r.id,1)})}
-                    Action(if(r.enabled)s("Nonaktifkan","Disable")else s("Aktifkan","Enable"),Modifier.weight(2f),enabled=ledger.validRule(r)){mutate({saveRule(r.copy(enabled=!r.enabled))})}
+                Hairline()
+                ValuePair(r.conditions.joinToString(if(r.all)" + " else " / "){s.fieldName(it.field)},size=13) {
+                    Label(s("Jika","If"),13,color=s.muted)
+                }
+                ValuePair(r.actions.joinToString(", "){s.actionName(it.kind)},size=13) {
+                    Label(s("Lakukan","Then"),13,color=s.muted)
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                    if(ledger.catalog.automations.size>1) {
+                        RuleStep(false,i>0,"auto-up-"+r.id){mutate({moveRule(r.id,-1)})}
+                        RuleStep(true,i<ledger.catalog.automations.lastIndex,"auto-down-"+r.id){mutate({moveRule(r.id,1)})}
+                    }
+                    if(ledger.catalog.automations.size>1) Spacer(Modifier.weight(1f))
+                    Label(if(r.paused)s("Periksa aturan","Check rule") else s("Aktif","Enabled"),13,true,
+                        modifier=if(ledger.catalog.automations.size>1)Modifier else Modifier.weight(1f))
+                    SmallToggle(r.enabled,ledger.validRule(r)&&!session.saving,"auto-toggle-"+r.id,
+                        s("Aktifkan ","Enable ")+r.name) { mutate({saveRule(r.copy(enabled=!r.enabled))}) }
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Action(s("Riwayat","History"),Modifier.weight(1f).testTag("auto-history-"+r.id),enabled=ledger.validRule(r)){
@@ -161,7 +181,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                         SmallToggle(r.enabled,!session.saving,"auto-enabled"){edit{copy(enabled=!enabled)}}
                     }
                 }
-                Label(s("Jika","If"),16,true)
+                PanelHeading(LajurGlyph.Sliders,s("Jika","If"))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Semua kondisi","All conditions"),Modifier.weight(1f).testTag("auto-all"),r.all){edit{copy(all=true)}}
                     Action(s("Salah satu","Any condition"),Modifier.weight(1f).testTag("auto-any"),!r.all){edit{copy(all=false)}}
@@ -171,7 +191,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                     if(r.conditions.size>1)Action(s("Hapus kondisi","Remove condition"),Modifier.fillMaxWidth()){edit{copy(conditions=conditions.filterIndexed{j,_->j!=i})}}
                 }}}
                 Action(s("Tambah kondisi","Add condition"),Modifier.fillMaxWidth().testTag("auto-add-condition"),enabled=r.conditions.size<10){edit{copy(conditions=conditions+AutoCondition())}}
-                Label(s("Lakukan","Then"),16,true)
+                PanelHeading(LajurGlyph.Repeat,s("Lakukan","Then"))
                 r.actions.forEachIndexed{i,a->key(i,a.kind){Card{
                     ActionForm(a,i,ledger,AutoActionKind.entries.filter{it==a.kind||r.actions.none{other->other.kind==it}}){next->edit{copy(actions=actions.mapIndexed{j,old->if(i==j)next else old})}}
                     if(r.actions.size>1)Action(s("Hapus aksi","Remove action"),Modifier.fillMaxWidth()){edit{copy(actions=actions.filterIndexed{j,_->j!=i})}}
@@ -182,7 +202,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 Action(s("Pratinjau kecocokan","Preview matches"),Modifier.fillMaxWidth().testTag("auto-preview"),
                     enabled=!session.saving&&r.conditions.all{ledger.validCondition(it)}&&r.conditions.count{it.field==AutoField.Direction}<=1){model.previewAutomation(false)}
                 session.autoPreview?.let{preview->Card{
-                    Label(s("Hasil pratinjau","Preview results"),14,true)
+                    PanelHeading(LajurGlyph.Scan,s("Hasil pratinjau","Preview results"))
                     Label(preview.matches.size.toString()+s(" ditampilkan dari "," shown from ")+preview.scanned+s(" transaksi yang diperiksa"," scanned transactions"),12,color=s.muted)
                     preview.matches.forEach{e->CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date),e.signed)}
                 }}
@@ -227,5 +247,14 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
             s("Perubahan aturan belum disimpan.","Rule changes are not saved."),
             s("Lanjut edit","Keep editing"),s("Buang","Discard"),"auto-discard",true,false,{model.update{back()}}){model.update{closeAutomationDetail()}}
         else->Unit
+    }
+}
+
+@Composable private fun RuleStep(down:Boolean,enabled:Boolean,tag:String,click:()->Unit) {
+    val s=style
+    val label=if(down)s("Turunkan prioritas","Lower priority") else s("Naikkan prioritas","Raise priority")
+    Box(Modifier.size(48.dp).testTag(tag).semantics { contentDescription=label;role=Role.Button }
+        .motionClick(enabled=enabled,onClick=click),contentAlignment=Alignment.Center) {
+        Box(Modifier.graphicsLayer { rotationZ=if(down)90f else -90f;alpha=if(enabled)1f else .32f }) { ChoiceChevron() }
     }
 }
