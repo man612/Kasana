@@ -69,3 +69,14 @@ Run 49965501819 identified two UI failures in 5a019e4. Restore the
 all-month count label on unfiltered navigation from the dashboard and
 exercise the pinned filter actions directly, outside the scrolling body.
 Retain the existing dashboard assertion and re-run the full host suite.
+
+## Compact native workspaces · 17 December 2026 WIB
+
+The previous 99f3e07 push (run 49966157014) passed 230 app and 44 shared
+host tests with 211 synthetic captures. This iteration consolidates the
+workspace toolbar, groups upcoming plans with the journal totals, keeps
+amounts intact in narrow rows, and prioritizes transaction entry. New host
+checks cover 320/390 dp, simulated 1.5× text, touch separation, scrolled
+navigation, and a 12-digit input. Check the matching push manifest for results.
+IME/OEM insets, 120 Hz frame times, optics and owner review remain open.
+No route promotions, package delivery, production writes or cutover.

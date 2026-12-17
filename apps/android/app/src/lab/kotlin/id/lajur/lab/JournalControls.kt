@@ -45,36 +45,43 @@ private fun Style.criteria(f:JournalFilter,book:Ledger):String = listOfNotNull(
 
 @Composable
 internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:JournalResult,model:LabModel,
-    period:@Composable ()->Unit) {
+    showUpcoming:Boolean) {
     val s=style
     fun edit()=model.update { copy(panel=Panel.Filters) }
     val summary=remember(f,book,s.english) { s.criteria(f,book) }
-    WorkspaceHeading(s("Transaksi","Transactions"), if(f.monthOnly) period else null,
-        if(f.monthOnly) s("Semua tanggal","All dates") else s("Pilih bulan","Pick month"),
-        if(f.monthOnly) LajurGlyph.List else LajurGlyph.Calendar) {
-        model.update {
-            if(filters.monthOnly) copy(filters=filters.copy(monthOnly=false))
-            else copy(panel=Panel.Period)
-        }
-    }
+    val upcoming = remember(book,showUpcoming,query,f) { upcomingRows(book,showUpcoming,query,f) }
+    val scale = LocalDensity.current.fontScale
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
         .padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            val scope=when {
-                f.monthOnly -> s("Bulan terpilih","Selected month")
-                f.window!=null || f.from!=null || f.until!=null -> s("Rentang tanggal","Date range")
-                f.source!=null -> s("Hasil pilihan","Selection")
-                else -> s("Semua bulan","All months")
-            }
-            Column(Modifier.weight(1f)) {
-                Label(s("Arus bersih","Net flow")+" · "+scope,11,color=s.muted)
+        val scope = when {
+            f.monthOnly -> s("Bulan terpilih","Selected month")
+            f.window!=null || f.from!=null || f.until!=null -> s("Rentang tanggal","Date range")
+            else -> null
+        }
+        @Composable fun Net(modifier: Modifier) {
+            Column(modifier) {
+                Label(s("Arus bersih","Net flow") + (scope?.let { " · $it" } ?: ""), 11, color=s.muted)
                 FittedRollingMoney(result.net,22,modifier=Modifier.testTag("journal-net"))
             }
-            Action(s("Terencana","Planned"),Modifier.testTag("journal-planned")) {
-                model.update { copy(panel=Panel.Planned) }
+        }
+        @Composable fun Plans() {
+            val next = upcoming.firstOrNull()
+            val tag = if (next == null) "journal-planned" else "journal-upcoming"
+            Column(Modifier.testTag(tag).heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
+                .background(s.field).motionClick { model.update { copy(panel=Panel.Planned) } }
+                .padding(horizontal=12.dp,vertical=5.dp), horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.Center) {
+                Label(s("Terencana","Planned"),12,true)
+                if (next != null) Label("${upcoming.size} · ${s.day(next.date)}",11,color=s.muted)
             }
         }
-        Hairline()
+        if (scale > 1.2f || s.money(result.net).length > 15) {
+            Net(Modifier.fillMaxWidth())
+            Plans()
+        } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Net(Modifier.weight(1f))
+            Plans()
+        }
         @Composable fun Metric(title:String,amount:Long,income:Boolean,modifier:Modifier) {
             Column(modifier) {
                 Label(title,11,color=s.muted)
@@ -105,19 +112,10 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         Label(summary,12,true,s.blue,Modifier.weight(1f))
         Action(s("Hapus","Clear"),Modifier.testTag("journal-reset")) { model.update { copy(filters=JournalFilter()) } }
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
-        @Composable fun Chip(text:String,active:Boolean,tag:String,action:()->Unit) {
-            Box(Modifier.heightIn(min=48.dp).testTag(tag).motionSelect(active,onClick=action),
-                contentAlignment=Alignment.Center) {
-                Label(text,12,true,if(active)s.actionText else s.muted,
-                    Modifier.background(if(active)s.text else androidx.compose.ui.graphics.Color.Transparent,
-                        RoundedCornerShape(22.dp)).padding(horizontal=12.dp,vertical=7.dp))
-            }
+    Box(Modifier.fillMaxWidth().padding(top=6.dp)) {
+        KindTrack(f.kind, includeAll=true) { type ->
+            model.update { copy(filters=filters.copy(kind=type, cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
         }
-        fun select(type:Kind?)=model.update { copy(filters=filters.copy(kind=type,
-            cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
-        Chip(s("Semua","All"),f.kind==null,"quick-all") { select(null) }
-        Kind.entries.forEach { type -> Chip(s.kind(type),f.kind==type,"quick-"+type.name) { select(type) } }
     }
     if(book.refunds.isNotEmpty() || f.refundsOnly) Action(
         if(f.refundsOnly)s("Lepas filter pengembalian","Clear refund filter") else s("Hanya pengembalian","Refunds only"),
@@ -139,8 +137,10 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         CatalogRow(title,subtitle,modifier=Modifier.testTag("filter-"+key).semantics {
             stateDescription=if(panel==key) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
         },open={ panel=if(panel==key) "" else key })
-        if(panel==key) Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),
-            verticalArrangement=Arrangement.spacedBy(6.dp)) { body() }
+        Column(Modifier.fillMaxWidth().resizeForContent()) {
+            if(panel==key) Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),
+                verticalArrangement=Arrangement.spacedBy(6.dp)) { body() }
+        }
     }
     val all=s("Semua","All")
     @Composable fun Choices(key:String,title:String,items:List<Pair<String,String>>,selected:String?,

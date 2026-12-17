@@ -20,6 +20,29 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun localizedWorkspacesKeepToolsAndEditorInReach() {
+        start()
+        val model = ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        for (tab in Tab.entries) {
+            ui.onNodeWithTag(tab.name).performClick().assertIsSelected()
+            ui.onNodeWithTag("directory").assertIsDisplayed().assertHasClickAction()
+            assertTrue(bounds("toolbar").height <= 60f)
+            assertTrue(bounds("toolbar").bottom <= bounds("workspace").top)
+            capture("workspace-"+tab.name.lowercase()+"-id-390")
+        }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("185000")
+        ui.onNodeWithTag("note").performTextInput("Belanja mingguan")
+        ui.onNodeWithTag("save").assertIsEnabled()
+        capture("editor-filled-id-390")
+        ui.onNodeWithTag("Transfer").performClick().assertIsSelected()
+        ui.onNodeWithTag("payment").assertDoesNotExist()
+        assertEquals("185000",model.state.value.draft!!.digits)
+        assertEquals("Belanja mingguan",model.state.value.draft!!.note)
+        capture("editor-transfer-id-390")
+    }
+
     @Test fun namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation() {
         start()
         val model=ui.activity.model

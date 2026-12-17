@@ -1,5 +1,11 @@
 package id.lajur.lab
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,12 +91,42 @@ internal val LocalStyle = staticCompositionLocalOf<Style> { error("Missing Lajur
 internal val style: Style @Composable get() = LocalStyle.current
 
 @Composable
-internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified) {
-    Text(value, modifier, color = color, textAlign = align, style = TextStyle(
+internal fun Label(value: String, size: Int = 14, bold: Boolean = false, color: Color = style.text, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified,
+    lines: Int = Int.MAX_VALUE) {
+    Text(value, modifier, color = color, textAlign = align, maxLines = lines,
+        overflow = if (lines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip, style = TextStyle(
         fontSize = typeSize(size).sp, lineHeight = (typeSize(size) * 1.30f).sp, fontFeatureSettings = "tnum",
         fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal
     ))
 }
+
+// Measure the actual formatted value first. Stacking leaves the entire width
+// for both runs without an intrinsic pass or per-row subcomposition.
+@Composable
+internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color = style.text,
+    size: Int = 13, details: @Composable () -> Unit) {
+    Layout(modifier=modifier, content={
+        Box { details() }
+        Label(amount, size, true, ink, align=TextAlign.End)
+    }) { children, constraints ->
+        val loose = constraints.copy(minWidth=0, minHeight=0)
+        val value = children[1].measure(loose)
+        val gap = 8.dp.roundToPx()
+        val width = constraints.maxWidth
+        val inline = width - value.width - gap >= (102.dp.toPx() * fontScale)
+        val label = children[0].measure(loose.copy(maxWidth=if (inline) width - value.width - gap else width))
+        val height = (if (inline) maxOf(value.height,label.height)
+            else label.height + 3.dp.roundToPx() + value.height).coerceIn(constraints.minHeight,constraints.maxHeight)
+        layout(width,height) {
+            label.placeRelative(0, if (inline) (height-label.height)/2 else 0)
+            value.placeRelative(width-value.width, if (inline) (height-value.height)/2 else height-value.height)
+        }
+    }
+}
+
+@Composable
+internal fun Modifier.resizeForContent(): Modifier =
+    if (LocalReducedMotion.current) this else animateContentSize(spring(.9f, 510f))
 
 @Composable
 internal fun Action(
@@ -116,7 +152,15 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
     val s = style
     val background = when { !enabled -> s.field; intent == ActionIntent.Primary -> s.text; intent == ActionIntent.Destructive -> s.red.copy(.13f); else -> s.field }
     val foreground = when { !enabled -> s.muted; intent == ActionIntent.Primary -> s.actionText; intent == ActionIntent.Destructive -> s.red; else -> s.text }
+    val reduced = LocalReducedMotion.current
+    val ready = if (intent == ActionIntent.Primary && !reduced)
+        animateFloatAsState(if (enabled) 1f else 0f, spring(.83f,510f), label="Action readiness") else null
     Box(modifier.heightIn(min = 48.dp).motionClick(enabled = enabled, onClick = onClick)
+        .then(if (ready == null) Modifier else Modifier.graphicsLayer {
+            val pulse = ready.value.coerceIn(0f,1f)
+            scaleX = 1f - .05f * pulse * (1f - pulse)
+            scaleY = scaleX
+        })
         .clip(RoundedCornerShape(22.dp)).background(background).padding(horizontal = 12.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center) {
         Label(title, 14, true, foreground, align = TextAlign.Center)
@@ -132,16 +176,27 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
     }
     val size = 15
     var focused by remember { mutableStateOf(false) }
+    val target = if (focused) 1f else 0f
+    val focus = if (LocalReducedMotion.current) rememberUpdatedState(target)
+        else animateFloatAsState(target, spring(.9f, 600f), label="Field focus")
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = hint }
         .onFocusChanged { focused = it.isFocused }
         .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(17.dp))
-        .border(1.dp, if (focused) s.text.copy(.40f) else Color.Transparent, RoundedCornerShape(17.dp)).padding(14.dp),
+        .drawWithContent {
+            drawContent()
+            val progress = focus.value.coerceIn(0f,1f)
+            if (progress > 0f) {
+                val stroke = (1.dp.toPx() * progress)
+                drawRoundRect(s.text.copy(.52f * progress), Offset(stroke,stroke),
+                    Size(this.size.width - stroke * 2, this.size.height - stroke * 2), CornerRadius(16.dp.toPx()), style=Stroke(stroke))
+            }
+        }.padding(14.dp),
         textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
         cursorBrush = SolidColor(s.text), singleLine = true,
         decorationBox = { editor ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Label(hint, size, color = s.muted)
+                    if (value.isEmpty()) Label(hint, size, color = s.muted, lines=1)
                     editor()
                 }
             }

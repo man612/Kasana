@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LabApp(model: LabModel) {
+internal fun LabApp(model: LabModel) {
     val session = model.state.collectAsStateWithLifecycle()
     val shell by remember(session) {
         derivedStateOf(structuralEqualityPolicy()) { session.value.shell() }
@@ -72,23 +72,6 @@ private fun LabApp(model: LabModel) {
                     .then(if (shell.hasPanel) Modifier.clearAndSetSemantics {} else Modifier).testTag("main"), contentAlignment = Alignment.TopCenter) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
                         .background(theme.canvas).padding(horizontal = 12.dp)) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Label("Lajur.", 22, true)
-                            Spacer(Modifier.weight(1f))
-                            Box(Modifier.size(48.dp).clip(CircleShape)
-                                .background(theme.card).testTag("directory")
-                                .motionClick { model.update { copy(panel = Panel.Directory) } }
-                                .semantics { contentDescription = theme("Menu", "Menu") }, contentAlignment = Alignment.Center) {
-                                Canvas(Modifier.size(18.dp)) {
-                                    val side = size.width * .37f
-                                    val gap = size.width * .18f
-                                    for (i in 0..3) drawRoundRect(theme.text,
-                                        topLeft = Offset(size.width * .04f + (i % 2) * (side + gap), size.height * .04f + (i / 2) * (side + gap)),
-                                        size = Size(side, side), cornerRadius = CornerRadius(1.8.dp.toPx()),
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.15.dp.toPx()))
-                                }
-                            }
-                        }
                         StorageNotice(model)
                         AnimatedContent(shell.tab, modifier = Modifier.weight(1f).pointerInput(shell.tab, shell.hasPanel) {
                             if (!shell.hasPanel) {

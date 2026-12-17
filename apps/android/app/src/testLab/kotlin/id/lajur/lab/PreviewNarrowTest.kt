@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.*
@@ -21,6 +25,30 @@ import org.robolectric.annotation.GraphicsMode
 class PreviewNarrowTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    private fun bounds(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    @Test fun enlargedTextKeepsEditorChoicesAndFooterSeparate() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        ui.runOnIdle {
+            val model = ui.activity.model
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("125000")
+        ui.onNodeWithTag("save").assertIsDisplayed().assertIsEnabled()
+        capture("editor-large-text-id-320")
+        ui.onNodeWithTag("other").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("source").bottom <= bounds("other").top)
+        assertTrue(bounds("other").bottom <= bounds("save").top)
+        ui.onNodeWithTag("note").performScrollTo().performTextInput("Pembayaran rekening rumah")
+        ui.onNodeWithTag("save").assertIsDisplayed()
+        assertEquals("125000", ui.activity.model.state.value.draft!!.digits)
+        assertEquals("Pembayaran rekening rumah", ui.activity.model.state.value.draft!!.note)
+        capture("editor-note-large-id-320")
+    }
+
     @Test fun narrowLocalizedShellKeepsEachDestinationAndDirectAdd() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         ui.onNodeWithTag("balance").assertIsDisplayed()
@@ -37,13 +65,31 @@ class PreviewNarrowTest {
         }
         tabs.zipWithNext().forEach { (first, second) -> assertTrue(first.right <= second.left + 1f) }
         assertTrue("Add must remain separate from navigation", tabs.last().right < add.left)
+        assertTrue(bounds("toolbar").height <= 60f)
+        assertTrue(bounds("period-picker").right <= bounds("directory").left)
+        assertTrue(bounds("toolbar").bottom <= bounds("balance").top)
         capture("dashboard-dark-id-320")
         ui.onNodeWithTag("Journal").performTouchInput { click() }.assertIsSelected()
         ui.onNodeWithTag("search").assertIsDisplayed()
+        val chips = listOf("quick-all","quick-Expense","quick-Income","quick-Transfer").map { bounds(it) }
+        chips.forEach { assertTrue(it.width >= 48f && it.height >= 48f) }
+        chips.zipWithNext().forEach { (a,b) -> assertTrue(a.right <= b.left) }
+        assertTrue(bounds("search").right <= bounds("journal-filters").left)
+        assertTrue(bounds("journal-count").bottom < 360f)
         capture("journal-dark-id-320")
+        ui.onNodeWithTag("workspace").performScrollToIndex(8)
+        ui.onNodeWithTag("directory").assertIsDisplayed().assertHasClickAction()
+        capture("journal-scroll-id-320")
         ui.onNodeWithTag("add").performTouchInput { click() }
         ui.onNodeWithTag("amount").assertIsDisplayed()
         ui.onNodeWithTag("save").assertIsNotEnabled()
+        ui.onNodeWithTag("amount").performTextInput("123456789012")
+        val run = ui.onNodeWithTag("amount-run",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        assertEquals(bounds("amount").center.x, run.center.x, 2f)
+        assertTrue(bounds("source").right <= bounds("other").left)
+        assertEquals(bounds("source").height,bounds("other").height,1f)
+        assertTrue(bounds("note").bottom <= bounds("save").top)
+        capture("editor-long-id-320")
     }
 
     private fun capture(name: String) {

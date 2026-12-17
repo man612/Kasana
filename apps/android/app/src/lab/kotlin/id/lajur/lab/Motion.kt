@@ -217,16 +217,16 @@ internal fun RollingMoney(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.text,
-    modifier: Modifier = Modifier, minSize: Int = 13) {
+    modifier: Modifier = Modifier, minSize: Int = 13, signed: Boolean = false) {
     val s=style
     val maximum=typeSize(size).coerceAtLeast(minSize)
     val reduced=LocalReducedMotion.current
     @Composable fun Run(number: Long) {
-        BasicText(s.money(number),Modifier.fillMaxWidth(), style=TextStyle(color=color,
+        BasicText(s.money(number,signed),Modifier.fillMaxWidth(), style=TextStyle(color=color,
             fontSize=maximum.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum"),
             maxLines=1,softWrap=false,autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
     }
-    val semantics=modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(s.money(value)) }
+    val semantics=modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(s.money(value,signed)) }
     if(reduced) Box(semantics) { Run(value) }
     else AnimatedContent(value,modifier=semantics,transitionSpec={
         val direction=if(targetState>=initialState)1 else -1

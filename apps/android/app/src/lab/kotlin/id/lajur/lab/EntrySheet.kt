@@ -70,17 +70,17 @@ internal fun Editor(
             else -> Unit
         }
     }
-    if(draft.templateVisible()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        DetailChoice(s("Template","Template"),appliedTemplate?.name?:s("Pilih","Choose"),
-            Modifier.weight(1f).testTag("template-open").focusRequester(templateFocus),!saving) { open(Panel.Templates) }
-        if(appliedTemplate!=null) Action(s("Lepas","Detach"),Modifier.testTag("template-detach"),enabled=!saving) {
-            model.update{if(panel==Panel.Editor&&this.draft?.key==draft.key)copy(appliedTemplateId=null)else this}
-        }
-    }
     RevealItem(0) { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
-            s.text, s.field, s.muted, centered = true, enabled = !saving, groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = it) } }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Budget a whole grouped run including the currency and caret. Keep the same
+            // editable node and selection, including at the 9 -> 10 digit boundary.
+            val length = draft.digits.length.coerceIn(1,12)
+            val em = 1.7f + length * .59f + ((length - 1) / 3) * .3f
+            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(20,32)
+            AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
+                s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
+                groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = it) } }
+        }
         if (draft.digits.isNotEmpty() && draft.amount == null) {
             Label(s("Masukkan 1–12 digit, lebih dari nol.", "Enter 1–12 digits, above zero."), 13, color = s.red,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center)
@@ -96,8 +96,8 @@ internal fun Editor(
         if(dateIssue!=null)Label(s.draftDateMessage(dateIssue),12,color=s.red,align=TextAlign.Center,
             modifier=Modifier.testTag("entry-date-error").semantics{liveRegion=LiveRegionMode.Polite})
     } }
-    RevealItem(1) { KindSelector(draft.kind, saving, reduced, draft.isPlanned || draft.splits.isNotEmpty()) { next ->
-        edit { changeKind(next,ledger) }
+    RevealItem(1) { KindTrack(draft.kind, saving=saving, planned=draft.isPlanned || draft.splits.isNotEmpty()) { next ->
+        if (next != null) edit { changeKind(next,ledger) }
     } }
     val transfer = draft.kind == Kind.Transfer
     val large = LocalDensity.current.fontScale > 1.15f
@@ -116,8 +116,8 @@ internal fun Editor(
         }
     }
     RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // 360dp viewport minus two 8dp gutters and two 16dp insets.
-        if (maxWidth >= 312.dp && !large) {
+        // Leave each tile at least 128dp. Large text gets a full row.
+        if (maxWidth >= 264.dp && !large) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Account(Modifier.weight(1f).fillMaxHeight())
                 Detail(Modifier.weight(1f).fillMaxHeight())
@@ -140,6 +140,14 @@ internal fun Editor(
     RevealItem(4) {
         Field(draft.note, s("Catatan opsional", "Optional note"), "note") {
             if (it.length <= 1000) edit { copy(note = it) }
+        }
+    }
+    if(draft.templateVisible()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        DetailChoice(s("Template","Template"),appliedTemplate?.name?:s("Pilih","Choose"),
+            Modifier.weight(1f).testTag("template-open").focusRequester(templateFocus),!saving) { open(Panel.Templates) }
+        if(appliedTemplate!=null) Action(s("Lepas","Detach"),Modifier.testTag("template-detach"),enabled=!saving) {
+            model.update{if(panel==Panel.Editor&&this.draft?.key==draft.key)copy(appliedTemplateId=null)else this}
         }
     }
     if(duplicateEligible&&draft.editingId!=null&&ledger.canDuplicateDraft(draft)) {
@@ -165,7 +173,9 @@ internal fun Editor(
                 .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")},
                 verticalAlignment = Alignment.CenterVertically) {
                 Label(s("Detail tambahan", "More options"), 14, true, modifier = Modifier.weight(1f))
-                Label(if (expanded) "−" else "+", 22, color = s.muted)
+                val turn = if (reduced) rememberUpdatedState(if (expanded) 90f else 0f)
+                    else animateFloatAsState(if (expanded) 90f else 0f, spring(.84f,520f),label="Details arrow")
+                Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
             AnimatedVisibility(expanded,
                 enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically() + fadeIn(),
@@ -205,16 +215,19 @@ internal fun Editor(
 }
 
 @Composable
-private fun KindSelector(kind: Kind, saving: Boolean, reduced: Boolean, planned: Boolean, select: (Kind) -> Unit) {
+internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean = false,
+    planned: Boolean = false, select: (Kind?) -> Unit) {
     val s = style
-    val target = kind.ordinal.toFloat()
+    val reduced = LocalReducedMotion.current
+    val slots = Kind.entries.size + if (includeAll) 1 else 0
+    val target = (kind?.ordinal?.plus(if (includeAll) 1 else 0) ?: 0).toFloat()
     val phase = if (reduced) rememberUpdatedState(target) else animateFloatAsState(
         target, spring(Motion.TravelDamping, 490f), label = "Transaction kind")
-    // Draw a single traveling island, never a second selected semantic node.
-    val vertical = LocalDensity.current.fontScale > 1.25f
-    val track = Modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(if (vertical) 18.dp else 28.dp))
+    val scale = LocalDensity.current.fontScale
+    val vertical = !includeAll && scale > 1.25f
+    val radius = if (vertical) 18.dp else 28.dp
+    val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
         .background(s.field).padding(3.dp).drawBehind {
-            val slots = Kind.entries.size
             val raw = phase.value.coerceIn(0f, (slots - 1).toFloat())
             val width = if (vertical) size.width else size.width / slots
             val height = if (vertical) size.height / slots else size.height
@@ -222,16 +235,28 @@ private fun KindSelector(kind: Kind, saving: Boolean, reduced: Boolean, planned:
             drawRoundRect(s.card, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
                 Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f))
         }
-    @Composable fun Option(item: Kind, modifier: Modifier) {
+    @Composable fun Option(item: Kind?, modifier: Modifier) {
         val selected = kind == item
-        Box(modifier.heightIn(min = 48.dp).testTag(item.name)
-            .motionSelect(selected, enabled = !saving && !(planned && item == Kind.Transfer)) { select(item) }
+        val available = !saving && !(planned && item == Kind.Transfer)
+        val tag = if (includeAll) "quick-" + (item?.name ?: "all") else requireNotNull(item).name
+        Box(modifier.heightIn(min = 48.dp).testTag(tag)
+            .motionSelect(selected, enabled = available) { select(item) }
             .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-            Label(s.kind(item), 13, selected, if (selected) s.text else if (planned && item == Kind.Transfer) s.muted.copy(.45f) else s.muted, align = TextAlign.Center)
+            Label(if (item == null) s("Semua","All") else s.kind(item), if (includeAll) 12 else 13,
+                selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
         }
     }
-    if (vertical) Column(track) { Kind.entries.forEach { Option(it, Modifier.fillMaxWidth()) } }
-    else Row(track) { Kind.entries.forEach { Option(it, Modifier.weight(1f)) } }
+    if (vertical) Column(Modifier.fillMaxWidth().then(track)) {
+        Kind.entries.forEach { Option(it, Modifier.fillMaxWidth()) }
+    } else BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cell = if (includeAll) 68 else 74
+        val width = maxOf(maxWidth, (cell * slots * scale + 6).dp)
+        Row(Modifier.horizontalScroll(rememberScrollState()).width(width).then(track)
+            .height(IntrinsicSize.Min)) {
+            if (includeAll) Option(null, Modifier.weight(1f).fillMaxHeight())
+            Kind.entries.forEach { Option(it, Modifier.weight(1f).fillMaxHeight()) }
+        }
+    }
 }
 
 @Composable
@@ -241,11 +266,11 @@ private fun ChoiceTile(
 ) {
     val s = style
     val iconReveal=rememberReveal(value,260)
-    Column(modifier.heightIn(min = 96.dp).motionClick(enabled = enabled, onClick = open)
-        .clip(RoundedCornerShape(18.dp)).background(s.field).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
+    Column(modifier.heightIn(min = 76.dp).motionClick(enabled = enabled, onClick = open)
+        .clip(RoundedCornerShape(18.dp)).background(s.field).padding(horizontal=10.dp,vertical=8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.graphicsLayer {
                 val p=Motion.revealGeometry(iconReveal.value,0)
                 scaleX=.88f+.12f*p
@@ -253,10 +278,12 @@ private fun ChoiceTile(
                 rotationZ=-3f+3f*p
                 alpha=.72f+.28f*Motion.reveal(iconReveal.value,0)
             }){mark()}
+            Label(name, 11, color = s.muted, modifier = Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Label(value, 13, true, modifier=Modifier.weight(1f), lines=2)
             ChoiceChevron()
         }
-        Label(name, 12, color = s.muted)
-        Label(value, 14, true)
     }
 }
 

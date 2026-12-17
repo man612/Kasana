@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListState, model: LabModel, renderTab: Tab) {
     val session by remember(source) { derivedStateOf(structuralEqualityPolicy()) { source.value.workspace() } }
-    val s = style
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     val tab = renderTab
     val reveal = rememberReveal(tab)
@@ -48,15 +47,22 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
         PeriodRail(month, session.offset, ledger.months.lastIndex,
             open = { model.update { copy(panel = Panel.Period) } }) { n -> model.update { copy(offset = n) } }
     }
+    Column(Modifier.fillMaxSize()) {
+        WorkspaceToolbar(tab, session, model, period)
+        WorkspaceList(scroll, tab, ledger, session, month, paired, result, reveal, model)
+    }
+}
+
+@Composable
+private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, session: WorkspaceState,
+    month: MonthView, paired: Boolean, result: JournalResult?, reveal: State<Float>, model: LabModel) {
+    val s = style
+    val filter = session.filter
+    val filters = session.filters
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("workspace"),
-        contentPadding = PaddingValues(top = 5.dp, bottom = 112.dp)) {
+        contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp)) {
         when (tab) {
             Tab.Dashboard -> {
-                item("dashboard-heading") {
-                    WorkspaceHeading(s("Dasbor", "Dashboard"), period, s("Atur widget", "Customize widgets")) {
-                        model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) }
-                    }
-                }
                 if (session.widgets != defaultWidgets) {
                     val rows = dashboardRows(session.widgets, paired)
                     if (rows.isEmpty()) item("no-widgets") {
@@ -107,9 +113,6 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
             }
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.revealAt(reveal, 0)) {
-                    WorkspaceHeading(s("Akun", "Accounts"), null, s("Tambah akun", "Add account"), LajurGlyph.Plus) {
-                        model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
-                    }
                     PortfolioFolio(ledger)
                 } }
                 item("account-title") {
@@ -164,7 +167,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                 val records = summary.groups
                 item("journal-filters") {
                     Column(Modifier.revealAt(reveal, 0)) {
-                    JournalHeader(filter,filters,ledger,summary,model,period)
+                    JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
                     if (session.saved || session.canUndo) Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (session.saved) Label(s("Perubahan diterapkan", "Changes applied"),
@@ -187,14 +190,6 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                             }
                         }
                     }
-                    }
-                }
-                val upcoming=upcomingRows(ledger,session.showUpcoming,filter,filters)
-                if(upcoming.isNotEmpty())item("upcoming"){
-                    val next=upcoming.first()
-                    Column(Modifier.fillMaxWidth().padding(top=4.dp,bottom=6.dp).clip(RoundedCornerShape(18.dp)).background(s.card)){
-                        CatalogRow(s("Mendatang","Upcoming"),upcoming.size.toString()+s(" terencana · "," planned · ")+s.day(next.date),
-                            glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("journal-upcoming"),open={model.update{copy(panel=Panel.Planned)}})
                     }
                 }
                 if (records.isEmpty()) item("empty") {
@@ -226,11 +221,6 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                 }
             }
             Tab.Analysis -> {
-                item("analysis-period") {
-                    WorkspaceHeading(s("Analitik", "Analytics"), period, s("Pilih periode", "Select period"), LajurGlyph.Calendar) {
-                        model.update { copy(panel = Panel.Period) }
-                    }
-                }
                 item("cashflow") { Box(Modifier.revealAt(reveal, 1)) { CashFlow(month, ledger) } }
                 item("analysis-reports") {
                     Column(Modifier.revealAt(reveal, 2)) {
@@ -255,11 +245,6 @@ internal fun Session.workspace(): WorkspaceState =
     WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming)
 
 @Composable
-private fun PageTitle(value: String) {
-    Label(value, 24, true, modifier = Modifier.semantics { heading() })
-}
-
-@Composable
 private fun Section(value: String, modifier: Modifier = Modifier) {
     Label(value, 17, true, modifier = modifier.semantics { heading() })
 }
@@ -274,30 +259,76 @@ private fun BareAction(text: String, modifier: Modifier = Modifier, enabled: Boo
 }
 
 @Composable
-internal fun WorkspaceHeading(title: String, period: (@Composable () -> Unit)? = null,
-    actionLabel: String, glyph: LajurGlyph = LajurGlyph.Sliders, action: () -> Unit) {
+private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, period: @Composable () -> Unit) {
     val s = style
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        val wide = maxWidth >= 330.dp && LocalDensity.current.fontScale <= 1.12f
-        @Composable fun Tool() {
-            Box(Modifier.size(48.dp).motionClick(onClick = action)
-                .semantics { contentDescription = actionLabel }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp).background(s.card, CircleShape), contentAlignment = Alignment.Center) {
-                    LajurIcon(glyph, s.text)
-                }
-            }
+    val monthly = state.filters.monthOnly
+    val dated = tab == Tab.Dashboard || tab == Tab.Analysis || (tab == Tab.Journal && monthly)
+    val hasTool = when (tab) {
+        Tab.Dashboard -> state.widgets != defaultWidgets
+        Tab.Analysis -> false
+        else -> true
+    }
+    val title = when (tab) {
+        Tab.Dashboard -> "Lajur."
+        Tab.Journal -> s("Transaksi", "Transactions")
+        else -> s.tab(tab)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("toolbar").padding(vertical = 4.dp)) {
+        val scale = LocalDensity.current.fontScale
+        val reserve = when (tab) {
+            Tab.Dashboard -> 122
+            Tab.Analysis -> 152
+            else -> 193
         }
-        if (wide || period == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Label(title, 20, true, modifier = Modifier.weight(1f).semantics { heading() })
-            period?.invoke()
-            Tool()
-        } else Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        // Reserve two full arrow targets plus the month label before allocating a title.
+        val wrap = dated && maxWidth < ((if (hasTool) 192 else 144) + reserve * scale).dp
+        Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Label(title, 20, true, modifier = Modifier.weight(1f).semantics { heading() })
-                Tool()
+                if (dated && !wrap) period()
+                if (hasTool) when (tab) {
+                    Tab.Dashboard -> WidgetAction(model)
+                    Tab.Accounts -> ToolbarAction(s("Tambah akun", "Add account"), LajurGlyph.Plus) {
+                        model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
+                    }
+                    Tab.Journal -> ToolbarAction(if (monthly) s("Semua tanggal", "All dates") else s("Pilih bulan", "Pick month"),
+                        if (monthly) LajurGlyph.List else LajurGlyph.Calendar) {
+                        model.update { if (filters.monthOnly) copy(filters = filters.copy(monthOnly = false))
+                            else copy(panel = Panel.Period) }
+                    }
+                    else -> Unit
+                }
+                ToolbarAction(s("Menu", "Menu"), null, Modifier.testTag("directory")) {
+                    model.update { copy(panel = Panel.Directory) }
+                }
             }
-            period?.invoke()
+            if (wrap) period()
+        }
+    }
+}
+
+@Composable
+private fun WidgetAction(model: LabModel) {
+    ToolbarAction(style("Atur widget", "Customize widgets"), LajurGlyph.Sliders, Modifier.testTag("balance-config")) {
+        model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) }
+    }
+}
+
+@Composable
+private fun ToolbarAction(label: String, glyph: LajurGlyph?, modifier: Modifier = Modifier, action: () -> Unit) {
+    val s = style
+    Box(modifier.size(48.dp).motionClick(onClick = action)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).background(s.card, CircleShape), contentAlignment = Alignment.Center) {
+            if (glyph != null) LajurIcon(glyph, s.text)
+            else Canvas(Modifier.size(18.dp)) {
+                val side = size.width * .37f
+                val step = size.width * .55f
+                for (i in 0..3) drawRoundRect(s.text,
+                    topLeft = Offset(size.width * .04f + (i % 2) * step, size.height * .04f + (i / 2) * step),
+                    size = Size(side, side), cornerRadius = CornerRadius(1.8.dp.toPx()),
+                    style = Stroke(1.15.dp.toPx()))
+            }
         }
     }
 }
@@ -308,7 +339,7 @@ private fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Uni
     Row(Modifier.clip(CircleShape).background(s.card), verticalAlignment = Alignment.CenterVertically) {
         BareAction("‹", Modifier.semantics { contentDescription = s("Bulan sebelumnya", "Previous month") },
             offset < last) { change(offset + 1) }
-        Box(Modifier.heightIn(min = 48.dp).motionClick(onClick = open).testTag("period-picker"),
+        Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).motionClick(onClick = open).testTag("period-picker"),
             contentAlignment = Alignment.Center) {
             Label(s.month(month.month), 11, true)
         }
@@ -323,17 +354,15 @@ private fun BalanceFolio(month: MonthView, ledger: Ledger, model: LabModel) {
     val s = style
     val delta = month.closing - month.opening
     val deltaInk = if (delta < 0) s.red else if (delta > 0) s.green else s.muted
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(15.dp)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 15.dp, vertical = 6.dp)
         .heightIn(min = 180.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Label(s("Tren saldo", "Balance trend"), 14, true, modifier = Modifier.weight(1f).semantics { heading() })
-            BareAction("⚙", Modifier.testTag("balance-config")) {
-                model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) }
-            }
+            WidgetAction(model)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).testTag("balance")
             .motionClick { model.update { copy(panel = Panel.Trend) } }) {
-            RollingMoney(month.closing, 30)
+            FittedRollingMoney(month.closing, 30)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 RollingMoney(delta, 12, deltaInk, signed = true)
                 Label(s("sejak awal bulan", "since month start"), 11, color = s.muted)
@@ -341,21 +370,21 @@ private fun BalanceFolio(month: MonthView, ledger: Ledger, model: LabModel) {
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf(s("Total", "Total"), s("Akun", "Accounts"), s("Portofolio", "Portfolio")).forEachIndexed { index, name ->
-                Box(Modifier.weight(1f).heightIn(min = 32.dp).clip(CircleShape)
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(20.dp))
                     .background(if (index == 0) s.field else s.canvas.copy(.48f)).motionClick {
                         model.update { when(index) {
                             0 -> copy(panel = Panel.Trend)
                             1 -> copy(tab = Tab.Accounts)
                             else -> openFeature(FeatureRoute.Investments)
                         } }
-                    }, contentAlignment = Alignment.Center) { Label(name, 11, index == 0) }
+                    }, contentAlignment = Alignment.Center) { Label(name, 11, index == 0, align = TextAlign.Center) }
             }
         }
         Trend(month, Modifier.fillMaxWidth().height(68.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Label(s.day(month.points.first().date), 11, color = s.muted)
             Label(s("Detail tren  ›", "Explore trend  ›"), 11, true,
-                modifier = Modifier.motionClick { model.update { copy(panel = Panel.Trend) } }.padding(4.dp))
+                modifier = Modifier.motionClick { model.update { copy(panel = Panel.Trend) } }.padding(vertical = 16.dp, horizontal = 4.dp))
         }
     }
 }
@@ -463,7 +492,7 @@ private fun PortfolioFolio(ledger: Ledger) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
         .background(s.card).padding(14.dp)) {
         Label(s("Portofolio akun", "Account portfolio"), 13, true)
-        RollingMoney(ledger.balances.values.sum(), 31)
+        FittedRollingMoney(ledger.balances.values.sum(), 31)
         Spacer(Modifier.height(11.dp))
         // Positive balances alone form this bar; liabilities remain in the net headline and account rows.
         val positive = remember(ledger) { ledger.accounts.filter { ledger.balances.getValue(it) > 0 } }
@@ -491,8 +520,12 @@ private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, ope
         .testTag("account-"+account.id).motionClick(onClick = open).padding(horizontal = 3.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         AccountMark(account)
-        Column(Modifier.weight(1f)) { Label(account.name,13,true);Label(s.accountKind(info?.kind),11,color=s.muted) }
-        AmountColumn(s.money(balance))
+        ValuePair(s.money(balance), Modifier.weight(1f)) {
+            Column {
+                Label(account.name,13,true,lines=2)
+                Label(s.accountKind(info?.kind),11,color=s.muted)
+            }
+        }
     }
 }
 
@@ -502,7 +535,7 @@ private fun CashFlow(month: MonthView, ledger: Ledger) {
     val net = month.income - month.expense
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp)) {
         Label(s("Arus kas bersih", "Net cash flow"), 12, true, s.muted)
-        RollingMoney(net, 30, if (net < 0) s.red else s.text, signed = true)
+        FittedRollingMoney(net, 30, if (net < 0) s.red else s.text, signed = true)
         Label(s("Tanpa transfer dan koreksi saldo", "Excludes transfers and balance corrections"), 11, color = s.muted)
         Spacer(Modifier.height(12.dp))
         MonthlyBars(ledger, month)
@@ -534,13 +567,14 @@ private fun CategoryLine(category: Category, amount: Long, total: Long) {
     Row(Modifier.fillMaxWidth().heightIn(min = 51.dp).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Entity(category)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ValuePair(style.money(amount), Modifier.weight(1f)) {
+          Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Label(category.name, 12, true)
             if (total > 0) Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(style.field)) {
                 Box(Modifier.fillMaxWidth((amount.toDouble() / total).toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(tone))
             }
+          }
         }
-        AmountColumn(style.money(amount))
     }
     Hairline()
 }
@@ -562,9 +596,11 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
         .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Entity(e.category)
-        Column(Modifier.weight(1f)) {
-            Label(e.note.ifEmpty { e.category.name }, 13, true)
-            Label(e.account.name, 11, color = s.muted)
+        ValuePair(s.money(e.signed, true), Modifier.weight(1f),
+            if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text) {
+          Column {
+            Label(e.note.ifBlank { e.category.name }, 13, true, lines=2)
+            Label(e.account.name, 11, color = s.muted, lines=1)
             if (contribution!=null) Label(s("Porsi ","Share ")+s.money(contribution,true),12,color=s.muted)
             else if (refunds != null && refunds.linked(e.id)) {
                 val net = refunds.net(e).signed
@@ -572,8 +608,8 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
                     else s("Bersih ","Net ")+s.money(net,true), 12, color=s.muted,
                     modifier=Modifier.testTag("journal-net-"+e.id))
             }
+          }
         }
-        AmountColumn(s.money(e.signed, true), if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text)
     }
 }
 

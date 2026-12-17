@@ -60,10 +60,10 @@ internal class RupiahGrouping(private val separator: Char) : VisualTransformatio
 @Composable
 fun AmountInput(
     value: String, label: String, tag: String, ink: Color, field: Color, muted: Color,
-    centered: Boolean = false, enabled: Boolean = true, groupSeparator: Char? = null, fieldFontSize: Int = 30, change: (String) -> Unit
+    centered: Boolean = false, enabled: Boolean = true, groupSeparator: Char? = null, fieldFontSize: Int = if (centered) 32 else 30, change: (String) -> Unit
 ) {
     val grouping=remember(groupSeparator){groupSeparator?.let(::RupiahGrouping) ?: VisualTransformation.None}
-    val type = TextStyle(color = ink, fontSize = if (centered) 32.sp else fieldFontSize.sp, fontFeatureSettings = "tnum",
+    val type = TextStyle(color = ink, fontSize = fieldFontSize.sp, fontFeatureSettings = "tnum",
         fontWeight = if (centered) FontWeight.SemiBold else null)
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
     // target, native selection and horizontal scrolling for long numbers / large type.

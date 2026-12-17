@@ -33,11 +33,14 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         if (selected != null) SelectionGlyph(selected)
         else if (glyph != null) Box(Modifier.size(34.dp).background(s.field, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { LajurIcon(glyph, s.text) }
         else if (tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Label(title, 14, true)
-            subtitle?.let { Label(it, 12, color = s.muted) }
+        @Composable fun Details(mod: Modifier) {
+            Column(mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Label(title, 14, true)
+                subtitle?.let { Label(it, 12, color = s.muted) }
+            }
         }
-        amount?.let { Label(s.money(it), 14, true, align = TextAlign.End) }
+        if (amount == null) Details(Modifier.weight(1f))
+        else ValuePair(s.money(amount), Modifier.weight(1f), size=14) { Details(Modifier) }
         if (open != null && selected == null) ChoiceChevron()
     }
 }
