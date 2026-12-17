@@ -984,7 +984,9 @@ class LabRenderTest {
         ui.onNodeWithTag("bank-save-name").performScrollTo().performClick()
         assertEquals("Rekening contoh",ui.activity.model.state.value.bankConnection!!.name)
         ui.onNodeWithTag("bank-consent-scenario").performScrollTo().performClick()
-        ui.onNodeWithText("Skenario consent kedaluwarsa").assertExists()
+        ui.onNodeWithText("Izin akses contoh berakhir").assertExists()
+        assertEquals(id.lajur.mobile.BankConnectionState.ConsentExpired,
+            ui.activity.model.state.value.bankConnection!!.stateAt(original.sampleServiceTime()))
         ui.onNodeWithTag("bank-sync").performScrollTo().assertIsNotEnabled()
         ui.onNodeWithTag("bank-disconnect").performScrollTo().performClick()
         capture("bank-disconnect-confirm-id-390")
@@ -2903,6 +2905,7 @@ class LabRenderTest {
         capture("institutions-dark-id-390")
         ui.runOnIdle { model.update { copy(dark = false) } }
         capture("institutions-light-id-390")
+        ui.runOnIdle { model.update { copy(dark = true) } }
         ui.onNodeWithContentDescription("Tambah akun").performClick()
         fun saveAccount() {
             ui.onNodeWithTag("account-save").assertIsEnabled().assertIsDisplayed().performClick()

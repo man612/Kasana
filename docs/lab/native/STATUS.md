@@ -306,3 +306,8 @@ scroll edge fades, paired square insights, an observation-preserving chart,
 and journal date sections. Reuse the shared trial reducer in a sheet slot.
 The budget card appears only after customization. No route is newly signed
 off. Verify host evidence at the exact candidate and keep device tests open.
+
+50029914097 on fe6c405 failed one outdated assertion for the expired
+permission text. Verify both the new localized text and the actual state.
+Keep the light account sample, then use dark for the provider journey.
+Separate the collapsed balance from printed Paspor lettering.

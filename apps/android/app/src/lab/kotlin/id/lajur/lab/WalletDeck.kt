@@ -224,8 +224,8 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             .motionClick(onClick=select).padding(horizontal=15.dp)
         val issued=art?.resource!=null
         if (issued) {
-            Box(top,contentAlignment=Alignment.CenterStart) {
-                if(!front) Balance()
+            Box(top,contentAlignment=if(brand==Institution.Bca) Alignment.BottomStart else Alignment.CenterStart) {
+                if(!front) Box(Modifier.padding(bottom=4.dp)) { Balance() }
             }
         } else if (large) Column(top,verticalArrangement=Arrangement.SpaceEvenly) {
             HeaderLogo()
@@ -251,7 +251,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     Label(product,12,true,ink,lines=1)
                 }
                 Column(Modifier.fillMaxWidth(if(issued && !large) .824f else 1f).clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(if(issued) .93f else .65f))) {
+                    .background(Color.Black.copy(if(issued) .96f else .65f))) {
                     if (issued) Box(Modifier.padding(start=12.dp,top=10.dp,end=8.dp)) {
                         FittedRollingMoney(book.balances.getValue(account),18,Color.White)
                     }
