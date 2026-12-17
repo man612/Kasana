@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -28,7 +29,37 @@ private enum class Finish(val key: String, val id: String, val en: String,
     Silk("silk","Sutra","Silk",Color(0xff101935),Color(0xff26447d),Color(0xffffc34c)),
     Sun("sun","Senja","Sunset",Color(0xff341321),Color(0xff973411),Color(0xffffc356)),
     Frost("frost","Embun","Frost",Color(0xff172033),Color(0xff514878),Color(0xffd5ccff)),
-    Ink("ink","Grafit","Graphite",Color(0xff101015),Color(0xff40414a),Color(0xffe0e3ed))
+    Ink("ink","Grafit","Graphite",Color(0xff101015),Color(0xff40414a),Color(0xffe0e3ed));
+
+    // Draw-only geometry, shared by stacked cards and their previews.
+    val paths by lazy { makeEngraving(this) }
+}
+
+private const val PlateWidth = 366f
+
+private fun makeEngraving(f: Finish): List<Path> {
+    val w = PlateWidth
+    val h = w / 1.586f
+    val radial = f == Finish.Sun || f == Finish.Halo || f == Finish.Ink
+    return List(if (radial) 27 else 22) { i ->
+        val t = i / 26f
+        Path().apply {
+            if (radial) {
+                val n = when (f) { Finish.Ink -> 16; Finish.Sun -> 9; else -> 5 }
+                for (p in 0..180) {
+                    val a = p * 2 * PI / 180
+                    val r = (.06f + t*.36f) * (1 + .09f * cos(a*n + 6*t).toFloat())
+                    val x = w * (.78f + r*cos(a).toFloat())
+                    val y = h * .71f + w * r*sin(a).toFloat()
+                    if (p == 0) moveTo(x,y) else lineTo(x,y)
+                }
+                close()
+            } else {
+                moveTo(0f, h*(.62f + .65f*t))
+                cubicTo(w*.39f, h*(1.1f - .42f*t), w*.66f, h*(.20f + t), w*1.05f, h*(.27f+.52f*t))
+            }
+        }
+    }
 }
 
 internal fun validCardStyle(value: String?) = value == null || Finish.entries.any { it.key == value }
@@ -51,36 +82,19 @@ private fun Modifier.engrave(f: Finish, lift: State<Float>) = drawWithCache {
         Offset(w * -.2f,0f), Offset(w*1.25f,h*1.24f))
     val shade = Brush.verticalGradient(listOf(Color.Black.copy(.24f), Color.Transparent), endY=h*.6f)
     val silk = f == Finish.Silk
-    val radial = f == Finish.Sun || f == Finish.Halo || f == Finish.Ink
-    val lines = List(if (radial) 27 else 22) { i ->
-        val t = i / 26f
-        Path().apply {
-            if (radial) {
-                val n = when (f) { Finish.Ink -> 16; Finish.Sun -> 9; else -> 5 }
-                for (p in 0..180) {
-                    val a = p * 2 * PI / 180
-                    val r = (.06f + t*.36f) * (1 + .09f * cos(a*n + 6*t).toFloat())
-                    val x = w * (.78f + r*cos(a).toFloat())
-                    val y = h * .71f + w * r*sin(a).toFloat()
-                    if (p == 0) moveTo(x,y) else lineTo(x,y)
-                }
-                close()
-            } else {
-                moveTo(0f, h*(.62f + .65f*t))
-                cubicTo(w*.39f, h*(1.1f - .42f*t), w*.66f, h*(.20f + t), w*1.05f, h*(.27f+.52f*t))
-            }
-        }
-    }
-    val line = Stroke((w*.0019f).coerceAtLeast(.65f))
+    val lines = f.paths
+    val line = Stroke(maxOf(PlateWidth*.0019f, .65f * PlateWidth / w.coerceAtLeast(1f)))
     val foil = Brush.linearGradient(listOf(Color.Transparent,Color.White.copy(.09f),Color.Transparent),
         Offset(w*.28f,0f),Offset(w*.66f,h*.18f))
     onDrawBehind {
         drawRect(ground)
         drawRect(shade)
         val k = lift.value.coerceIn(0f,1f)
-        lines.forEachIndexed { index, path ->
-            val strength = if (silk && index in 8..11) .94f else .23f + index*.009f
-            drawPath(path, f.thread.copy(strength*(.37f+.63f*k)), style=line)
+        scale(w / PlateWidth, pivot=Offset.Zero) {
+            lines.forEachIndexed { index, path ->
+                val strength = if (silk && index in 8..11) .94f else .23f + index*.009f
+                drawPath(path, f.thread.copy(strength*(.37f+.63f*k)), style=line)
+            }
         }
         drawRect(foil, alpha=.24f+.76f*k)
     }

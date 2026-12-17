@@ -708,7 +708,7 @@ class LabRenderTest {
         assertTrue("Empty render: $name", colors.size >= 16)
         val target = File(requireNotNull(System.getProperty("lajur.previews")), "$name.png")
         target.parentFile?.mkdirs()
-        target.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        bitmap.writeCapture(target)
         bitmap.recycle()
     }
 

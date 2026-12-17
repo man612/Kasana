@@ -256,3 +256,9 @@ spending an explicit date interval for full months as well as partial months.
 Keep the original navigation assertion. Add sibling touch-rectangle checks
 for settled sheet captures, narrow 150% wallet coverage and shared icon motion.
 Only one artwork chooser can be expanded in an account editor at a time.
+
+Host tests passed on fb7d62a. Collection then rejected the combined PNG size
+above 32,000,000 bytes. Keep the same workflow, budget, resolution, scenarios
+and sampling cadence. Recompress locally generated PNG rows in the host test,
+dropping only fully opaque alpha and checking decoded pixels against the source.
+Reuse six immutable card paths instead of rebuilding them as card height moves.
