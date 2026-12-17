@@ -78,7 +78,7 @@ private fun InvestmentChoices(marks: List<InvestmentMark>, closing: Long) {
         return
     }
     val total = marks.includedValue(selected,closing)
-    Label(s("Investasi terpisah","Separate investments"),15,true)
+    PanelHeading(LajurGlyph.Layers,s("Investasi terpisah","Separate investments"),selected.size.toString()+s(" dipilih"," selected"))
     Label(s("Pilih hanya aset yang belum masuk saldo rekening. Nilai memakai catatan terakhir hingga tanggal laporan.",
         "Select only assets outside account balances. Values use the last records up to the report date."),12,color=s.muted)
     CatalogGroup {
@@ -86,7 +86,7 @@ private fun InvestmentChoices(marks: List<InvestmentMark>, closing: Long) {
             if (i>0) SheetRule()
             val checked = mark.key in selected
             val date = mark.markDate
-            val source = if(mark.source==FireSource.Venture) "Venture" else s("Portofolio","Portfolio")
+            val source = if(mark.source==FireSource.Venture) s("Usaha","Venture") else s("Portofolio","Portfolio")
             val info = when {
                 mark.missing.isNotEmpty() -> s("Harga belum ada · ","Missing prices · ")+mark.missing.take(4).joinToString()
                 mark.value==null -> s("Perlu valuasi terbaru","New valuation needed")

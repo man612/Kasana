@@ -27,7 +27,7 @@ private fun Style.csvProblem(issue:CsvRowIssue)=when(issue){
     CsvRowIssue.DuplicateRef->invoke("Identitas OFX sudah tercatat","OFX identity already recorded")
     CsvRowIssue.BeforeOpening->invoke("Sebelum rekening dibuka","Before account opening")
 }
-private fun Style.csvStage(stage:CsvStage)=when(stage){
+internal fun Style.csvStage(stage:CsvStage)=when(stage){
     CsvStage.Upload->invoke("Pilih file","Select file")
     CsvStage.Map->invoke("Petakan kolom","Map columns")
     CsvStage.Review->invoke("Periksa","Review")
@@ -62,8 +62,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                 CsvStage.Upload->Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RevealItem(0){Card{
-                        LajurIcon(LajurGlyph.List,s.blue,Modifier.size(30.dp))
-                        Label(s("Impor ","Import ")+wizard.format.title,17,true)
+                        PanelHeading(LajurGlyph.List,s("Pilih berkas ","Select file · ")+wizard.format.title)
                         Label(if(wizard.format==ImportFormat.Ofx)s("OFX sintetis UTF-8, satu rekening IDR, nominal bulat. Maksimum 2 MB dan 2.000 baris.","Synthetic UTF-8 OFX, one IDR account, whole amounts. Up to 2 MB and 2,000 rows.")else s("Gunakan CSV sintetis UTF-8; maksimum 2 MB dan 2.000 baris.","Use synthetic UTF-8 CSV; up to 2 MB and 2,000 rows."),13,color=s.muted)
                         Action(if(session.saving)s("Membaca file…","Reading file…")else s("Pilih file","Choose file"),
                             Modifier.fillMaxWidth().testTag("csv-pick"),true,!session.saving){startFile()}
@@ -77,7 +76,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                     fun update(next:CsvMap)=model.update{if(csv.stage==CsvStage.Map&&!saving)copy(csv=csv.copy(mapping=next,issue=null))else this}
                     FormWithPinnedAction(body={
                         RevealItem(0){Card{
-                            Label(t.rows.size.toString()+s(" baris terdeteksi"," rows detected"),15,true)
+                            PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"))
                             Label(s("Pemisah","Delimiter")+" · "+when(t.delimiter){','->s("Koma","Comma");';'->s("Titik koma","Semicolon");else->"Tab"},12,color=s.muted)
                             Label(if(map.credit==null)s("Rupiah bulat tanpa pemisah ribuan. Minus berarti pengeluaran.","Whole rupiah without grouping. Negative means expense.")
                                 else s("Debit keluar, kredit masuk. Isi satu sisi dengan rupiah bulat positif. Sisi lainnya kosong atau nol.",
@@ -179,18 +178,26 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                     }.getOrNull() }
                     FormWithPinnedAction(body={
                         RevealItem(0){Card{
-                            Label(s("Total bersih pilihan","Selected net flow"),13,color=s.muted)
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                ledger.accounts.find{it.id==mapping.accountId}?.let{AccountMark(it,34.dp)}
+                                Column(Modifier.weight(1f)) {
+                                    Label(ledger.accounts.find{it.id==mapping.accountId}?.name.orEmpty(),14,true)
+                                    Label(s("Total bersih pilihan","Selected net flow"),12,color=s.muted)
+                                }
+                                if(impact!=null) FittedRollingMoney(impact.total,19,modifier=Modifier.weight(1f),signed=true)
+                            }
                             if (impact==null) Label(s("Saldo melampaui batas. Kurangi pilihan.","Balance out of range. Reduce selection."),13,color=s.red)
                             else {
-                                FittedRollingMoney(impact.total,26)
+                                Hairline()
                                 Label(if (impact.before==impact.after) s("Saldo tetap ","Balance unchanged ")+s.money(impact.after)
                                     else s("Saldo ","Balance ")+s.money(impact.before)+" → "+s.money(impact.after),13,true,modifier=Modifier.testTag("csv-impact"))
                                 if(impact.openingOffset!=0L) Label(s("Penyesuaian saldo awal ","Opening balance adjustment ")+s.money(impact.openingOffset,true),12,color=s.muted)
                             }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                Column(Modifier.weight(1f)){Label(picked.size.toString(),20,true);Label(s("Dipilih","Selected"),12,color=s.muted)}
-                                Column(Modifier.weight(1f)){Label(preview.rows.count{it.duplicate||it.issue==CsvRowIssue.DuplicateRef}.toString(),20,true);Label(s("Duplikat","Duplicates"),12,color=s.muted)}
-                                Column(Modifier.weight(1f)){Label(preview.invalid.toString(),20,true,if(preview.invalid>0)s.red else s.text);Label(s("Tidak valid","Invalid"),12,color=s.muted)}
+                                val duplicates=preview.rows.count{it.duplicate||it.issue==CsvRowIssue.DuplicateRef}
+                                StatTile(s("Dipilih","Selected"),picked.size.toString(),s.green,Modifier.weight(1f))
+                                StatTile(s("Duplikat","Duplicates"),duplicates.toString(),symbolColor(LajurGlyph.Clock),Modifier.weight(1f))
+                                StatTile(s("Tak valid","Invalid"),preview.invalid.toString(),if(preview.invalid>0)s.red else s.muted,Modifier.weight(1f))
                             }
                             Label(if(wizard.format==ImportFormat.Ofx)s("Identitas OFX yang sudah tercatat diblokir. Kecocokan isi perlu diperiksa.","Known OFX identities are blocked. Similar content requires review.")else s("Duplikat tidak dipilih otomatis; periksa sebelum menyertakannya.","Duplicates are not selected automatically; review before including them."),12,color=s.muted)
                         }}
@@ -207,10 +214,10 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                                     val subtitle=when{
                                         row.issue!=null->s("Baris ","Row ")+row.index+" · "+s.csvProblem(row.issue)
                                         row.duplicate->s("Kemungkinan duplikat","Potential duplicate")
-                                        else->listOfNotNull(row.date.toString(),ledger.catalog.payee(row.payeeId)?.name,
+                                        else->listOfNotNull(row.date?.let{s.day(it)+" "+it.year},ledger.catalog.payee(row.payeeId)?.name,
                                             row.categorySuggestion?.let{(if(row.enforceCategoryId!=null)s("Kategori: ","Category: ")else s("Saran: ","Hint: "))+ledger.categoryPath(it)}).joinToString(" · ")
                                     }
-                                    CatalogRow(label,subtitle,row.amount,selected=checked,multiple=true,modifier=Modifier.testTag("csv-row-"+row.index),
+                                    CatalogRow(label,subtitle,row.amount,captionColor=when{row.issue!=null->s.red;row.duplicate->symbolColor(LajurGlyph.Clock);else->s.muted},selected=checked,multiple=true,modifier=Modifier.testTag("csv-row-"+row.index),
                                         open=if(row.issue==null&&!session.saving)({model.update{copy(csv=csv.copy(selected=if(checked)csv.selected-row.index else csv.selected+row.index))}})else null)
                                 }
                             }
@@ -227,7 +234,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                     FormWithPinnedAction(body = {
                         RevealItem(0) {
                             Card(Modifier.testTag("csv-summary")) {
-                                Label(s("Impor selesai","Import complete"),17,true,s.green)
+                                PanelHeading(LajurGlyph.Shield,s("Impor selesai","Import complete"))
                                 Label(r.imported.toString()+s(" transaksi disimpan"," transactions saved"),16,true)
                                 Label(r.skipped.toString()+s(" dilewati · "," skipped · ")+r.invalid+s(" tidak valid"," invalid"),12,color=s.muted)
                             }
@@ -261,7 +268,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
             }
         }
     }
-    Label(s.csvStage(stage)+" · "+(stage.ordinal+1)+"/4",12,true,s.muted,modifier=Modifier.padding(horizontal=4.dp))
+    StageIndicator(stage.ordinal,4,s.csvStage(stage))
     if(reduced)key(stage){StepContent(stage)}
     else AnimatedContent(stage,label="CSV import step"){StepContent(it)}
 }

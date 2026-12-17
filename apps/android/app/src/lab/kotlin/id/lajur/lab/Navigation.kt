@@ -96,11 +96,11 @@ internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
 @Composable
 internal fun CashSummary(month: MonthView) {
     val s = style
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(LocalSheetContent.current)s.sheetCard else s.card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(s("Arus kas bersih", "Net cash flow"), 12, color = s.muted)
         FittedRollingMoney(month.income - month.expense, 26, signed = true)
-        Hairline()
+        RatioRail(listOf(month.income.toDouble() to s.green,month.expense.toDouble() to s.red))
         @Composable fun Item(title: String, amount: Long, ink: androidx.compose.ui.graphics.Color, mod: Modifier) {
             Column(mod) {
                 Label(title,11,color=s.muted)

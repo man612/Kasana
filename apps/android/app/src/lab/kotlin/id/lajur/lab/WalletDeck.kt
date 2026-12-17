@@ -124,7 +124,7 @@ internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel) {
+internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden:Boolean) {
     val accounts = remember(book,order) { book.sortedAccounts(order) }
     if (accounts.isEmpty()) {
         Label(style("Belum ada rekening","No accounts yet"))
@@ -162,7 +162,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel) {
                             rotationZ=if(open) -5f*amount else 0f
                             scaleX=1f-.10f*amount
                         }
-                    WalletCard(account,book,open,peek,large,surface,lift,{
+                    WalletCard(account,book,open,peek,large,hidden,surface,lift,{
                         if (open) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
                         else {
                             focus=account.id
@@ -186,7 +186,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel) {
 }
 
 @Composable
-private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:Boolean,
+private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:Boolean,hidden:Boolean,
     modifier:Modifier,lift:State<Float>,select:()->Unit,record:()->Unit) {
     val s=style
     val kind=book.catalog.accounts[account.id]?.kind
@@ -199,7 +199,10 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
     val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
     val recognized=art!=null || brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
-    Column(modifier.shadow(6.dp,shape,clip=false).clip(shape).then(paint)
+    val source=rememberGlassSource(front && !hidden && !LocalReducedMotion.current)
+    Box(modifier.shadow(6.dp,shape,clip=false).clip(shape)) {
+    Box(Modifier.matchParentSize().captureGlass(source).then(paint))
+    Column(Modifier.fillMaxSize()
         .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.40f),Color.White.copy(.09f),Color.Black.copy(.25f))),shape)) {
         @Composable fun HeaderLogo() {
             when {
@@ -214,18 +217,19 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             }
         }
         @Composable fun Balance() {
-            Box(Modifier.clip(CircleShape).background(Color.Black.copy(.60f))
+            if (hidden) return
+            Box(Modifier.walletGlass(null)
                 .padding(horizontal=10.dp,vertical=5.dp)) {
                 Label(amount,14,true,Color.White,lines=1)
             }
         }
         val top=Modifier.fillMaxWidth().height(peek).testTag("wallet-"+account.id)
-            .semantics { stateDescription=state; onClick(action,null); contentDescription=account.name }
+            .semantics { stateDescription=state; onClick(action,null); contentDescription=if(hidden) s("Kartu","Card") else account.name }
             .motionClick(onClick=select).padding(horizontal=15.dp)
         val issued=art?.resource!=null
         if (issued) {
             Box(top,contentAlignment=if(brand==Institution.Bca) Alignment.BottomStart else Alignment.CenterStart) {
-                if(!front) Box(Modifier.padding(bottom=4.dp)) { Balance() }
+                Box(Modifier.padding(bottom=4.dp)) { Balance() }
             }
         } else if (large) Column(top,verticalArrangement=Arrangement.SpaceEvenly) {
             HeaderLogo()
@@ -234,7 +238,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
             HeaderLogo()
             Balance()
         }
-        if (front) {
+        if (front && !hidden) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=15.dp,vertical=11.dp)
                 .graphicsLayer { alpha=lift.value.coerceIn(0f,1f) },verticalArrangement=Arrangement.SpaceBetween) {
                 if(issued) Spacer(Modifier.weight(1f))
@@ -250,19 +254,15 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     }
                     Label(product,12,true,ink,lines=1)
                 }
-                Column(Modifier.fillMaxWidth(if(issued && !large) .824f else 1f).clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(if(issued) .96f else .65f))) {
-                    if (issued) Box(Modifier.padding(start=12.dp,top=10.dp,end=8.dp)) {
-                        FittedRollingMoney(book.balances.getValue(account),18,Color.White)
-                    }
-                    Row(Modifier.fillMaxWidth().heightIn(min=50.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).heightIn(min=50.dp).testTag("wallet-detail-"+account.id)
+                Column(Modifier.fillMaxWidth(if(issued && !large) .82f else 1f).walletGlass(source)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("wallet-detail-"+account.id)
                             .motionClick(onClick=select).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Label(account.name,13,true,Color.White,Modifier.weight(1f),lines=2)
-                            Label("›",18,true,Color.White)
+                            Label(account.name,13,true,Color.White,Modifier.weight(1f),lines=if(large)2 else 1)
+                            Label("›",16,true,Color.White)
                         }
                         Spacer(Modifier.width(1.dp).height(23.dp).background(Color.White.copy(.35f)))
-                        Row(Modifier.heightIn(min=50.dp).testTag("wallet-record-"+account.id)
+                        Row(Modifier.heightIn(min=48.dp).testTag("wallet-record-"+account.id)
                             .motionClick(onClick=record).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
                             LajurIcon(LajurGlyph.Plus,Color.White,Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
@@ -271,6 +271,41 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     }
                 }
             }
+        }
+    }
+    }
+}
+
+@Composable
+private fun Modifier.walletGlass(source: GlassSource?): Modifier = clip(CircleShape)
+    .lensedGlass(source,blur=9.dp)
+    .background(Brush.linearGradient(listOf(Color(0xff243447).copy(.71f),Color(0xff0c1621).copy(.62f))))
+    .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.44f),Color.White.copy(.11f))),CircleShape)
+
+@Composable
+internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
+    val s=style
+    val label=if(hidden) s("Tampilkan saldo dan tindakan","Show balances and actions")
+        else s("Sembunyikan saldo dan tindakan","Hide balances and actions")
+    val blink=animateFloatAsState(if(hidden)1f else 0f,
+        if(LocalReducedMotion.current) snap() else spring(.86f,520f),label="Wallet eye")
+    Box(Modifier.size(48.dp).testTag("wallet-visibility").clip(CircleShape)
+        .background(if(hidden)s.blue.copy(.17f) else s.card)
+        .semantics { contentDescription=label }.motionClick(onClick=toggle),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.size(23.dp)) {
+            val t=blink.value.coerceIn(0f,1f)
+            val ink=if(hidden)s.blue else s.text
+            val w=size.width
+            val stroke=w*.077f
+            val eye=Path().apply {
+                moveTo(w*.055f,w*.50f)
+                quadraticBezierTo(w*.50f,w*(-.11f+.42f*t),w*.945f,w*.50f)
+                quadraticBezierTo(w*.50f,w*(1.11f-.42f*t),w*.055f,w*.50f)
+                close()
+            }
+            drawPath(eye,ink,style=Stroke(stroke,join=StrokeJoin.Round))
+            drawCircle(ink,w*.15f*(1f-t))
+            if(t>0f) drawLine(ink,Offset(w*.14f,w*.14f),Offset(w*(.14f+.72f*t),w*(.14f+.72f*t)),stroke,StrokeCap.Round)
         }
     }
 }

@@ -77,7 +77,7 @@ internal fun InvestmentCalculator(ledger: Ledger) {
     val projection=remember(params){projectInvestment(params)}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         RevealItem(0) { Card {
-            Label(s("Proyeksi investasi","Investment projection"),18,true)
+            PanelHeading(LajurGlyph.Chart,s("Proyeksi investasi","Investment projection"))
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Label(s.money(initial.toLongOrNull() ?: 0),15,true)
@@ -141,7 +141,7 @@ internal fun InvestmentCalculator(ledger: Ledger) {
             RevealItem(1) { ProjectionSummary(projection) }
             RevealItem(2) { ProjectionChart(projection) }
         }
-        RevealItem(3) { Label(s("Simulasi berdasarkan asumsi tetap, bukan prediksi pasar. Setoran dihitung pada akhir bulan; nilai riil disesuaikan dengan inflasi.",
+        RevealItem(3) { Label(s("Simulasi memakai asumsi tetap dan setoran akhir bulan. Nilai riil memperhitungkan inflasi. Hasil pasar bisa berbeda.",
             "Fixed-assumption scenario, not a market prediction. Contributions are applied at month end; real value is inflation-adjusted."),12,color=s.muted) }
     }
 }
@@ -172,7 +172,7 @@ private fun ProjectionSummary(projection: InvestmentProjection) {
             Value(s("Nilai nominal","Nominal value"),p.nominal.roundToLong(),s.money(projection.nominalGrowth.roundToLong(),true))
         }
         Card {
-            Label(s("Nilai riil akhir","Final real value"),12,color=s.muted)
+            PanelHeading(LajurGlyph.Target,s("Nilai riil akhir","Final real value"),s("Setelah inflasi","After inflation"))
             FittedRollingMoney(p.real.roundToLong(),28,if(projection.realGrowth>0)s.green else s.text,modifier=Modifier.testTag("projection-real"))
             Label(s.money(projection.realGrowth.roundToLong(),true)+s(" pertumbuhan riil"," real growth"),13,color=s.muted)
             Label(String.format(if(s.english)java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID"),"%.1f×",projection.realMultiplier)+
@@ -191,7 +191,7 @@ private fun ProjectionChart(projection: InvestmentProjection) {
     val point=pts[index]
     val ceiling=remember(pts){pts.maxOf{maxOf(it.nominal,it.real,it.totalInvested)}.coerceAtLeast(1.0)}
     Card {
-        Label(s("Perjalanan nilai","Value over time"),16,true)
+        PanelHeading(LajurGlyph.Gauge,s("Perjalanan nilai","Value over time"))
         Label(s("Bulan ","Month ")+point.month,12,color=s.muted)
         FittedRollingMoney(point.real.roundToLong(),22,s.blue)
         Canvas(Modifier.fillMaxWidth().height(160.dp).testTag("projection-chart")
@@ -205,7 +205,11 @@ private fun ProjectionChart(projection: InvestmentProjection) {
             repeat(4){i->val line=h*i/3;drawLine(s.muted.copy(.13f),Offset(0f,line),Offset(size.width,line),1.dp.toPx())}
             fun line(color:Color,value:(Int)->Double){
                 val path=Path().apply{moveTo(x(0),y(value(0)));for(i in 1..pts.lastIndex)lineTo(x(i),y(value(i)))}
-                drawPath(path,color,style=Stroke(1.8.dp.toPx(),cap=StrokeCap.Round))
+                if(color==s.blue && pts.size>1) {
+                    val fill=Path().apply { addPath(path); lineTo(size.width,h); lineTo(0f,h); close() }
+                    drawPath(fill,androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(.20f),color.copy(0f))))
+                }
+                drawPath(path,color,style=Stroke(if(color==s.blue)2.4.dp.toPx() else 1.6.dp.toPx(),cap=StrokeCap.Round))
                 drawCircle(color,3.dp.toPx(),Offset(x(index),y(value(index))))
             }
             drawLine(s.muted.copy(.5f),Offset(x(index),0f),Offset(x(index),h),1.dp.toPx())

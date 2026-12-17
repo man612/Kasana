@@ -35,7 +35,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
         Label(s("Pilihan transaksi","Transaction defaults"),13,true,s.muted)
         CatalogGroup{
-            CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),glyph=LajurGlyph.Wallet,
+            CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
                 modifier=Modifier.testTag("general-account"),open={accountsOpen=!accountsOpen;paymentsOpen=false})
             AnimatedVisibility(accountsOpen,enter=if(reduced)androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically()+androidx.compose.animation.fadeIn(),
                 exit=if(reduced)androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()+androidx.compose.animation.fadeOut()){
@@ -51,7 +51,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
                 }
             }
             SheetRule()
-            CatalogRow(s("Metode pembayaran bawaan","Default payment"),prefs.defaultPayment?.let{s.payment(it)}?:s("Otomatis","Automatic"),
+            CatalogRow(s("Metode pembayaran","Default payment"),prefs.defaultPayment?.let{s.payment(it)}?:s("Otomatis","Automatic"),
                 glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("general-payment"),open={paymentsOpen=!paymentsOpen;accountsOpen=false})
             AnimatedVisibility(paymentsOpen,enter=if(reduced)androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically()+androidx.compose.animation.fadeIn(),
                 exit=if(reduced)androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()+androidx.compose.animation.fadeOut()){
@@ -66,12 +66,13 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
                 }
             }
         }
-        Label(s("Pengaturan pembayaran rekening tertentu tetap diutamakan.","An account-specific payment setting takes precedence."),12,color=s.muted,modifier=Modifier.padding(horizontal=4.dp))
+        Label(s("Metode yang diatur di rekening tetap diutamakan.","An account-specific payment setting takes precedence."),12,color=s.muted,modifier=Modifier.padding(horizontal=4.dp))
     }}
     RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
         Label(s("Tampilan jurnal","Journal view"),13,true,s.muted)
         CatalogGroup{
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Badge(LajurGlyph.Calendar,symbolColor(LajurGlyph.Calendar))
                 Column(Modifier.weight(1f)){
                     Label(s("Transaksi mendatang","Upcoming transactions"),14,true)
                     Label(s("Tampilkan ringkasan terencana di jurnal.","Show the planned summary in the journal."),12,color=s.muted)
@@ -83,6 +84,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     RevealItem(2) { CatalogGroup {
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Badge(LajurGlyph.Spark,symbolColor(LajurGlyph.Spark))
             Column(Modifier.weight(1f)) {
                 Label(s("Mode ringan","Lightweight mode"),14,true)
                 Label(s("Kurangi gerakan dan gunakan panel solid tanpa efek kaca.",
@@ -93,7 +95,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             }
         }
     } }
-    RevealItem(3) { LocalStoragePanel(model.storage) }
+    RevealItem(3) { Card { LocalStoragePanel(model.storage) } }
 }
 
 @Composable
@@ -104,7 +106,7 @@ internal fun LocalStoragePanel(storage: BookPersistence) {
     val off = status == DiskStatus.Off
     val busy = status == DiskStatus.Saving || status == DiskStatus.Removing
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(s("Penyimpanan perangkat", "Device storage"), 14, true)
+        PanelHeading(LajurGlyph.Box,s("Penyimpanan perangkat", "Device storage"))
         Label(when(status) {
             DiskStatus.Off -> s("Sesi sementara. Data uji hilang saat proses aplikasi berakhir.",
                 "Temporary session. Test data is lost when the app process ends.")

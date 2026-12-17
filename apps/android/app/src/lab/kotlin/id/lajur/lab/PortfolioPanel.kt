@@ -29,18 +29,26 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
 @Composable private fun PortfolioSummary(p:Portfolio,b:PortfolioBalance){
     val s=style
     Card{
-        Label(p.name,17,true)
-        Label(s("Nilai portofolio","Portfolio value"),12,color=s.muted)
-        if(b.total!=null)FittedRollingMoney(b.total!!,28)else Label("—",28,true)
-        if(b.missingPrices>0)Label(b.missingPrices.toString()+s(" posisi belum memiliki harga penilaian"," positions have no valuation price"),13,color=s.muted)
+        PanelHeading(LajurGlyph.Chart,p.name,s.portfolioKind(p.kind))
+        val total=b.total
+        if(total!=null) {
+            FittedRollingMoney(total,28)
+            if(total>0L) RatioRail(listOf(b.cash.toDouble() to s.blue,b.knownMarket.toDouble() to s.green))
+        } else Label(b.missingPrices.toString()+s(" posisi belum memiliki harga"," positions need prices"),13,color=s.red)
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            Column(Modifier.weight(1f)){Label(s("Kas","Cash"),12,color=s.muted);FittedRollingMoney(b.cash,19)}
-            Column(Modifier.weight(1f)){Label(s("Modal posisi","Position cost"),12,color=s.muted);FittedRollingMoney(b.basis,19)}
+            Column(Modifier.weight(1f)){Label(s("Kas","Cash"),12,color=s.blue);FittedRollingMoney(b.cash,17)}
+            Column(Modifier.weight(1f)){
+                Label(s("Nilai posisi","Holdings value"),12,color=s.green)
+                if(total==null)Label("—",17,true) else FittedRollingMoney(b.knownMarket,17)
+            }
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            Column(Modifier.weight(1f)){Label(s("Laba/rugi terealisasi","Realized P/L"),12,color=s.muted);FittedRollingMoney(b.realized,18)}
-            Column(Modifier.weight(1f)){Label(s("Laba/rugi belum terealisasi","Unrealized P/L"),12,color=s.muted);if(b.unrealized!=null)FittedRollingMoney(b.unrealized!!,18)else Label("—",18,true)}
+        Hairline()
+        @Composable fun Result(title:String,value:Long?) {
+            val ink=when { value==null || value==0L -> s.muted; value<0L -> s.red; else -> s.green }
+            ValuePair(value?.let{s.money(it,true)}?:"—",ink=ink){Label(title,12,color=s.muted)}
         }
+        Result(s("Laba rugi terealisasi","Realized gain"),b.realized)
+        Result(s("Belum terealisasi","Unrealized gain"),b.unrealized)
     }
 }
 @Composable internal fun PortfolioPanel(session:Session,ledger:Ledger,model:LabModel){
@@ -51,23 +59,35 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             val portfolios=ledger.catalog.portfolios
             val active=remember(ledger){portfolios.filter{it.enabled}.map{it.balance(ledger.asOf)}}
             RevealItem(0){Card{
-                Label(s("Nilai portofolio aktif","Active portfolio value"),13,color=s.muted)
+                if(portfolios.isEmpty()) {
+                    PanelHeading(LajurGlyph.Chart,s("Portofolio pertamamu","Your first portfolio"),
+                        s("Catat setoran, lalu tambahkan aset yang kamu miliki.","Record a deposit, then add your holdings."))
+                } else {
+                PanelHeading(LajurGlyph.Chart,s("Nilai portofolio aktif","Active portfolio value"),active.size.toString()+s(" portofolio"," portfolios"))
                 if(active.all{it.total!=null})FittedRollingMoney(active.sumOf{it.total?:0L},28)else Label("—",28,true)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Column(Modifier.weight(1f)){Label(s("Kas portofolio","Portfolio cash"),12,color=s.muted);FittedRollingMoney(active.sumOf{it.cash},19)}
                     Column(Modifier.weight(1f)){Label(s("Setoran bersih","Net contributions"),12,color=s.muted);FittedRollingMoney(active.sumOf{it.contributions},19)}
                 }
+                }
                 Action(s("Buat portofolio","Create portfolio"),Modifier.fillMaxWidth().testTag("portfolio-create"),true,portfolios.size<100){model.update{copy(panel=Panel.PortfolioEditor,portfolioId=null,portfolioError=false)}}
-                Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
+                if(portfolios.isNotEmpty()) Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
             }}
-            if(portfolios.isEmpty())Label(s("Belum ada portofolio","No portfolios yet"),14,color=s.muted)
+            if(portfolios.isEmpty()) CatalogGroup {
+                listOf(ReportKind.InvestmentCalculator,ReportKind.Fire).forEachIndexed { i,kind ->
+                    if(i>0) Hairline()
+                    CatalogRow(s.reportName(kind),s.reportDescription(kind),glyph=kind.glyph(),
+                        modifier=Modifier.testTag("invest-plan-"+kind.name),
+                        open={model.update{copy(panel=Panel.Report,report=kind)}})
+                }
+            }
             PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(portfolios,key={it.id}){p->Card{
                 val b=remember(p,ledger.asOf){p.balance(ledger.asOf)}
                 CatalogRow(p.name,s.portfolioKind(p.kind)+" · "+(if(p.enabled)s("Aktif","Active")else s("Nonaktif","Disabled")),
                     amount=b.total,modifier=Modifier.testTag("portfolio-"+p.id),glyph=LajurGlyph.Chart,open={model.update{copy(panel=Panel.PortfolioDetail,portfolioId=p.id,portfolioError=false)}})
                 if(b.missingPrices>0)Label(s("Nilai belum lengkap","Valuation incomplete"),12,color=s.muted)
             }}}
-            Label(s("Portofolio simulasi terpisah dari rekening jurnal. Tidak ada harga pasar langsung atau perdagangan nyata.","Simulation portfolios are separate from ledger accounts. No live quotes or real trades."),12,color=s.muted)
+            Label(s("Simulasi terpisah dari jurnal. Harga diisi manual dan transaksi tidak dikirim ke pasar.","Simulation portfolios are separate from ledger accounts. No live quotes or real trades."),12,color=s.muted)
         }
         Panel.PortfolioDetail->{
             val p=portfolio?:return
@@ -90,9 +110,10 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             }
             when(tab){
                 0->CatalogGroup{
-                    CatalogRow(s("Setoran bersih","Net contributions"),amount=balance.contributions);SheetRule()
-                    CatalogRow(s("Dividen","Dividends"),amount=balance.dividends);SheetRule()
-                    CatalogRow(s("Biaya","Fees"),amount=balance.fees)
+                    CatalogRow(s("Modal posisi","Position cost"),amount=balance.basis,glyph=LajurGlyph.Layers);SheetRule()
+                    CatalogRow(s("Setoran bersih","Net contributions"),amount=balance.contributions,glyph=LajurGlyph.Transfer);SheetRule()
+                    CatalogRow(s("Dividen","Dividends"),amount=balance.dividends,glyph=LajurGlyph.Chart);SheetRule()
+                    CatalogRow(s("Biaya","Fees"),amount=balance.fees,glyph=LajurGlyph.Tag)
                     if(p.description.isNotBlank()){SheetRule();CatalogRow(p.description)}
                 }
                 1->{
@@ -128,6 +149,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             val id=remember(portfolio?.id){portfolio?.id?:UUID.randomUUID().toString()}
             var draft by remember(id){mutableStateOf(portfolio?:Portfolio(id,""))}
             FormWithPinnedAction({
+                PanelHeading(LajurGlyph.Layers,s("Identitas portofolio","Portfolio details"),s.portfolioKind(draft.kind))
                 Field(draft.name,s("Nama portofolio","Portfolio name"),"portfolio-name"){draft=draft.copy(name=it.take(100))}
                 Label(s("Jenis","Type"),14,true)
                 CatalogGroup{PortfolioKind.entries.forEachIndexed{i,k->
@@ -175,6 +197,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 else -> amount.wholeInput() && amount.toLong() > 0L
             }
             FormWithPinnedAction({
+                PanelHeading(LajurGlyph.Wallet,p.name,s("Kas saat ini · ","Current cash · ")+s.money(remember(p,ledger.asOf){p.balance(ledger.asOf).cash}))
                 DetailChoice(s("Jenis transaksi","Record type"),s.eventKind(kind),Modifier.testTag("portfolio-event-kind")){expanded=!expanded}
                 if(expanded)CatalogGroup{PortfolioEventKind.entries.forEachIndexed{i,k->
                     if(i>0)SheetRule()
@@ -229,7 +252,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
     }
     val series=remember(ledger,ids,months){ledger.portfolioContributions(ids,months)}
     RevealItem(1){Card{
-        Label(s("Setoran bersih","Net contributions"),13,color=s.muted)
+        PanelHeading(LajurGlyph.Transfer,s("Setoran bersih","Net contributions"),s.month(series.first().first)+" – "+s.month(series.last().first))
         FittedRollingMoney(series.sumOf{it.second},28)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(3,6,12).forEach{n->Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f),months==n){months=n}}}
         Label(s("Portofolio","Portfolios"),13,true)
@@ -241,18 +264,29 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 if(change.isNotEmpty())ids=change
             })
         }}
-        Label(s("Setoran dikurangi penarikan; pembelian, dividen dan biaya bukan kontribusi eksternal.","Deposits less withdrawals; trades, dividends and fees are not external contributions."),12,color=s.muted)
+        Label(s("Setoran dikurangi penarikan. Transaksi aset, dividen dan biaya tidak dihitung.","Deposits less withdrawals; trades, dividends and fees are not external contributions."),12,color=s.muted)
     }}
     RevealItem(2){Card{
         val max=series.maxOfOrNull{abs(it.second)}?.coerceAtLeast(1L)?:1L
-        Canvas(Modifier.fillMaxWidth().height(140.dp).testTag("contrib-chart")){
+        val reveal=rememberReveal(series,370)
+        Canvas(Modifier.fillMaxWidth().height(112.dp).testTag("contrib-chart")){
             val step=size.width/series.size
-            val mid=size.height/2
+            val mid=when {
+                series.all{it.second>=0} -> size.height*.95f
+                series.all{it.second<=0} -> size.height*.05f
+                else -> size.height/2
+            }
             drawLine(s.muted,Offset(0f,mid),Offset(size.width,mid),1.dp.toPx())
             series.forEachIndexed{i,(_,v)->
-                val h=(abs(v).toDouble()/max*mid).toFloat()
-                drawRect(if(v>=0)s.blue else s.red,Offset(i*step+step*.18f,if(v>=0)mid-h else mid),Size(step*.64f,h))
+                val h=(abs(v).toDouble()/max*(if(v>=0)mid else size.height-mid)).toFloat()*Motion.smooth(reveal.value)
+                val w=minOf(26.dp.toPx(),step*.64f)
+                if(h>0f) drawRoundRect(if(v>=0)s.blue else s.red,Offset((i+.5f)*step-w/2,if(v>=0)mid-h else mid),
+                    Size(w,h),androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
             }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Label(s.month(series.first().first),12,color=s.muted)
+            Label(s.month(series.last().first),12,color=s.muted)
         }
         Label(s("Rata-rata per bulan","Average per month"),12,color=s.muted)
         FittedRollingMoney(series.sumOf{it.second}/series.size,21)

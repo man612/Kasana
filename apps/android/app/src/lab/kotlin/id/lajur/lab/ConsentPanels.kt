@@ -54,17 +54,18 @@ private fun Style.scopeDetail(scope:String):String=when(scope){
     val s=style
     var target by remember{mutableStateOf<String?>(null)}
     Card{
-        Label(s("Koneksi MCP · mode uji","MCP connections · test mode"),16,true)
-        Label(s("Tidak ada endpoint MCP atau token aktif. Izin di bawah hanya berasal dari simulasi consent.","No active MCP endpoint or token. The scopes below only come from synthetic consent."),12,color=s.muted)
+        PanelHeading(LajurGlyph.Link,s("Akses aplikasi","App access"),
+            session.sampleApps.size.toString()+s(" aplikasi uji"," test apps"))
+        Label(s("Izin hanya berlaku dalam simulasi. Tidak ada koneksi MCP atau token aktif.","Local simulation only. No active MCP connection or token."),12,color=s.muted)
         Action(s("Uji pemberian izin","Test consent"),Modifier.fillMaxWidth().testTag("consent-open"),primary=true){model.update{copy(panel=Panel.OAuthConsent)}}
     }
     if(session.sampleApps.isEmpty())Card{
-        Label(s("Belum ada aplikasi uji","No test apps"),16,true)
+        PanelHeading(LajurGlyph.Tiles,s("Belum ada aplikasi uji","No test apps"))
         Label(s("Selesaikan alur persetujuan untuk melihat izinnya di sini.","Complete the consent flow to see the scopes here."),13,color=s.muted)
     }
     session.sampleApps.forEach{app->key(app.clientId){Card{
-        Label(app.name,16,true)
-        Label(app.host,12,color=s.muted)
+        PanelHeading(LajurGlyph.Tiles,app.name,app.host)
+        Hairline()
         Label(s("Akses yang disetujui","Approved access"),13,true)
         app.scopes.filter{it!="claudeai"}.forEach{scope->Label(s.scopeName(scope),13,color=if(scope=="finance:delete")s.red else s.text)}
         if(target==app.clientId){
@@ -84,19 +85,17 @@ private enum class ConsentStep { Permissions, Tools, Review }
     var step by remember{mutableStateOf(ConsentStep.Permissions)}
     val offer=state.offer
     Card{
-        Label(s("Permintaan izin sintetis","Synthetic consent request"),12,color=s.blue)
-        Label(offer.clientName,21,true)
-        Label(s("Tujuan callback uji: ","Test callback destination: ")+offer.destinationHost,13,color=s.muted)
-        Label(s("Tidak ada otorisasi jaringan, redirect atau token.","No network authorization, redirect or token."),12,color=s.muted)
+        PanelHeading(LajurGlyph.Shield,offer.clientName,offer.destinationHost)
+        Label(s("Simulasi lokal. Akses asli dan token tidak diberikan.","Local simulation. No real access or tokens are granted."),12,color=s.muted)
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        ConsentStep.entries.forEach{part->
-            Box(Modifier.weight(1f).height(4.dp).background(if(part.ordinal<=step.ordinal)s.blue else s.field,RoundedCornerShape(3.dp)))
-        }
-    }
+    StageIndicator(step.ordinal,ConsentStep.entries.size,when(step){
+        ConsentStep.Permissions -> s("Izin aplikasi","App permissions")
+        ConsentStep.Tools -> s("Fitur yang diizinkan","Allowed tools")
+        ConsentStep.Review -> s("Periksa pilihan","Review selection")
+    })
     when(step){
         ConsentStep.Permissions->{
-            Label(s("Izin yang diminta","Requested permissions"),18,true)
+            Label(s("Kamu bisa menolak akses tambahan.","You can decline additional permissions."),12,color=s.muted)
             CatalogGroup{
                 offer.requested.filter{!it.startsWith("toolset:")&&it!="claudeai"}.forEachIndexed{i,scope->
                     if(i>0)SheetRule()
@@ -107,12 +106,12 @@ private enum class ConsentStep { Permissions, Tools, Review }
                     if(!optional)Label(s("Wajib untuk permintaan ini","Required for this request"),11,color=s.muted,modifier=Modifier.padding(horizontal=12.dp))
                 }
             }
-            Action(s("Lanjut ke toolset","Continue to toolsets"),Modifier.fillMaxWidth().testTag("consent-next"),primary=true,enabled=offer.valid){step=ConsentStep.Tools}
+            Action(s("Pilih fitur","Continue to toolsets"),Modifier.fillMaxWidth().testTag("consent-next"),primary=true,enabled=offer.valid){step=ConsentStep.Tools}
         }
         ConsentStep.Tools->{
-            Label(s("Pilih toolset","Choose toolsets"),18,true)
+            Label(s("Kelompok fitur","Choose toolsets"),18,true)
             Card{
-                Label(s("${state.selectedCount} dari ${state.totalCount} tool uji","${state.selectedCount} of ${state.totalCount} test tools"),20,true)
+                Label(s("${state.selectedCount} dari ${state.totalCount} fitur uji","${state.selectedCount} of ${state.totalCount} test tools"),20,true)
                 Box(Modifier.fillMaxWidth().height(8.dp).background(s.field,RoundedCornerShape(8.dp))){
                     Box(Modifier.fillMaxWidth(if(state.totalCount>0)state.selectedCount.toFloat()/state.totalCount else 0f)
                         .height(8.dp).background(if(state.overCap)s.red else s.blue,RoundedCornerShape(8.dp)))
@@ -121,7 +120,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
                 if(state.overCap)Label(s("Pilihan melampaui batas kompatibilitas klien.","Selection exceeds client compatibility cap."),13,color=s.red)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Action(s("Hanya core","Core only"),Modifier.weight(1f).testTag("consent-core")){state=state.coreOnly()}
+                Action(s("Fitur inti","Core only"),Modifier.weight(1f).testTag("consent-core")){state=state.coreOnly()}
                 Action(s("Pilih semua","Select all"),Modifier.weight(1f).testTag("consent-all")){state=state.allTools()}
             }
             CatalogGroup{
@@ -144,7 +143,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
             Label(s("Tinjau akses","Review access"),18,true)
             Card{
                 scopes?.filter{it!="claudeai"}?.forEach{Label(s.scopeName(it),14,color=if(it=="finance:delete")s.red else s.text)}
-                Label(s("${state.selectedCount} tool uji","${state.selectedCount} test tools"),13,color=s.muted)
+                Label(s("${state.selectedCount} fitur uji","${state.selectedCount} test tools"),13,color=s.muted)
                 if(state.overCap)Label(s("Melebihi batas 128 tool klien.","Exceeds the 128-tool client cap."),13,color=s.red)
             }
             Action(s("Setujui simulasi","Approve simulation"),Modifier.fillMaxWidth().testTag("consent-approve"),primary=true,enabled=scopes!=null){

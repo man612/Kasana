@@ -32,13 +32,13 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             CsvIssue.Commit->s("Impor ditolak: kas/unit tidak cukup atau urutan transaksi tidak konsisten. Tidak ada catatan berubah.","Import rejected: insufficient cash/units or inconsistent history. No records changed.")
         },13,color=s.red)
     }
+    StageIndicator(w.stage.ordinal,4,s.csvStage(w.stage))
     when(w.stage){
         CsvStage.Upload->{
             var pasted by remember{mutableStateOf("")}
             FormWithPinnedAction({
                 Card{
-                    Label(p.name,16,true)
-                    Label(s("CSV transaksi investasi","Investment trade CSV"),14,true)
+                    PanelHeading(LajurGlyph.List,p.name,s("CSV transaksi investasi","Investment trade CSV"))
                     Label(s("Beli/jual dalam IDR dengan unit bulat. Pilih file UTF-8 atau tempel CSV. Kas yang diperlukan harus sudah dicatat di portofolio.","IDR buys/sells with whole units. Select UTF-8 CSV or paste CSV. Required cash must already be recorded."),13,color=s.muted)
                     Action(s("Pilih CSV","Choose CSV"),Modifier.fillMaxWidth().testTag("portfolio-file"),false,!session.saving){
                         if(model.preparePortfolioFile())try{launcher.launch(arrayOf("text/*","application/csv","application/vnd.ms-excel"))}catch(_:Exception){model.failPortfolioFile()}
@@ -57,7 +57,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             var open by remember{mutableStateOf<String?>(null)}
             fun update(next:PortfolioImportMap){model.update{copy(portfolioImport=portfolioImport.copy(mapping=next,issue=null))}}
             FormWithPinnedAction({
-                Label(t.rows.size.toString()+s(" baris terdeteksi"," rows detected"),15,true)
+                PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"))
                 Label(s("Kolom sumber dapat diubah. Harga dan biaya bulat, sisi buy/beli atau sell/jual. Tanpa kolom mata uang, seluruh baris dianggap IDR.","Source columns can be changed. Whole prices/fees, buy or sell. Without a currency column all rows are treated as IDR."),12,color=s.muted)
                 @Composable fun choice(key:String,label:String,value:String?,change:(String?)->Unit){
                     CatalogGroup{
@@ -91,7 +91,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             val preview=w.preview?:return
             FormWithPinnedAction({
                 Card{
-                    Label(s("Periksa transaksi","Review trades"),16,true)
+                    PanelHeading(LajurGlyph.Chart,p.name,s("Tinjau transaksi","Review trades"))
                     Label(w.selected.size.toString()+s(" dipilih · "," selected · ")+preview.rows.count{it.issue!=null}+s(" ditolak"," rejected"),14)
                     Label(s("Kas tersedia","Available cash"),12,color=s.muted)
                     FittedRollingMoney(p.balance(ledger.asOf).cash,27)
@@ -122,7 +122,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
         CsvStage.Done->{
             val r=w.result?:return
             Card{
-                Label(s("Impor selesai","Import complete"),17,true)
+                PanelHeading(LajurGlyph.Shield,s("Impor selesai","Import complete"),p.name)
                 Label(r.count.toString()+s(" transaksi diimpor · "," trades imported · ")+r.skipped+s(" dilewati"," skipped"),14)
                 Label(s("Kas sebelum","Cash before"),12,color=s.muted);FittedRollingMoney(r.beforeCash,20)
                 Label(s("Kas sesudah","Cash after"),12,color=s.muted);FittedRollingMoney(r.afterCash,26)

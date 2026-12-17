@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -99,17 +100,28 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
     val s=style
     var axis by remember { mutableStateOf(PivotAxis.Category) }
     var shown by remember(axis,month.month) { mutableIntStateOf(10) }
-    for (pair in PivotAxis.entries.chunked(2)) {
-        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            for (item in pair) {
-                val label=when(item) {
-                    PivotAxis.Category -> s("Kategori","Category")
-                    PivotAxis.Account -> s("Rekening","Account")
-                    PivotAxis.Payee -> s("Mitra transaksi","Payee")
-                    PivotAxis.Payment -> s("Pembayaran","Payment")
+    val compact=LocalDensity.current.fontScale<=1.15f
+    val columns=if(compact)4 else 2
+    Column(Modifier.fillMaxWidth().background(s.sheetCard,RoundedCornerShape(17.dp)).padding(4.dp)) {
+        for (pair in PivotAxis.entries.chunked(columns)) {
+            Row {
+                for (item in pair) {
+                    val (label,icon)=when(item) {
+                        PivotAxis.Category -> s("Kategori","Category") to LajurGlyph.Tag
+                        PivotAxis.Account -> s("Rekening","Account") to LajurGlyph.Wallet
+                        PivotAxis.Payee -> s("Mitra","Payee") to LajurGlyph.Person
+                        PivotAxis.Payment -> s("Metode","Method") to LajurGlyph.Cards
+                    }
+                    val active=axis==item
+                    val ink=if(active)s.blue else s.muted
+                    Column(Modifier.weight(1f).heightIn(min=54.dp).testTag("pivot-"+item.name)
+                        .background(if(active)s.blue.copy(.14f) else s.sheetCard,RoundedCornerShape(13.dp))
+                        .motionSelect(active,true){axis=item}.padding(vertical=6.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        LajurIcon(icon,ink,Modifier.size(19.dp))
+                        Label(label,12,active,ink)
+                    }
                 }
-                Action(label,Modifier.weight(1f).testTag("pivot-"+item.name).semantics { selected=item==axis },
-                    primary=item==axis) { axis=item }
             }
         }
     }
@@ -141,11 +153,24 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                 .semantics { stateDescription=if(expanded==i) s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
                 .padding(12.dp),
                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                ValuePair(s.money(line.net,true),Modifier.fillMaxWidth(),size=14) {
-                    Label(label,14,true)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    val category=if(axis==PivotAxis.Category)ledger.categories.find{it.id==line.key} else null
+                    val account=if(axis==PivotAxis.Account)ledger.accounts.find{it.id==line.key} else null
+                    when {
+                        category!=null -> Entity(category)
+                        account!=null -> AccountMark(account,36.dp)
+                        else -> Badge(if(axis==PivotAxis.Payee)LajurGlyph.Person else LajurGlyph.Cards)
+                    }
+                    ValuePair(s.money(line.net,true),Modifier.weight(1f),if(line.net>0)s.green else s.text,14) {
+                        Column {
+                            Label(label,14,true)
+                            Label(line.count.toString()+s(" transaksi"," transactions"),12,color=s.muted)
+                        }
+                    }
+                    val turn=animateFloatAsState(if(expanded==i)90f else 0f,
+                        if(LocalReducedMotion.current) androidx.compose.animation.core.snap() else spring(.85f,440f),label="Expand group")
+                    Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
                 }
-                Label(line.count.toString()+s(" transaksi"," transactions")+
-                    if(expanded==i) "  −" else "  +",12,color=s.blue)
                 if (line.income>0 && line.expense>0) {
                     Label(s("Masuk  ","In  ")+s.money(line.income),13,color=s.green)
                     Label(s("Keluar  ","Out  ")+s.money(line.expense),13,color=s.red)
@@ -155,11 +180,9 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
               if (expanded==i) {
                 val items=details[line.key].orEmpty()
                 var count by remember(line) { mutableIntStateOf(5) }
-                Column(Modifier.fillMaxWidth().testTag("pivot-detail").padding(horizontal=12.dp,vertical=6.dp)) {
-                    Action(s("Buka di jurnal","Open in journal"),Modifier.fillMaxWidth().testTag("pivot-journal")) {
-                        model.update { openJournal(pivotFilter(axis,line.key)) }
-                    }
-                    items.take(count).forEach { (row,amount) ->
+                Column(Modifier.fillMaxWidth().testTag("pivot-detail").background(s.field,RoundedCornerShape(14.dp)).padding(12.dp)) {
+                    items.take(count).forEachIndexed { index,(row,amount) ->
+                        if(index>0) Hairline()
                         ValuePair(s.money(amount,true),Modifier.fillMaxWidth().padding(vertical=7.dp),
                             if(amount>0)s.green else s.text) {
                             Column {
@@ -168,6 +191,9 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                                 if (amount!=row.signed) Label(s("Nominal asli ","Original amount ")+s.money(row.signed,true),12,color=s.muted)
                             }
                         }
+                    }
+                    Action(s("Buka di jurnal","Open in journal"),Modifier.fillMaxWidth().testTag("pivot-journal"),true) {
+                        model.update { openJournal(pivotFilter(axis,line.key)) }
                     }
                     if (items.size>count) Action(s("Muat lagi","Load more"),Modifier.fillMaxWidth()) { count+=5 }
                 }

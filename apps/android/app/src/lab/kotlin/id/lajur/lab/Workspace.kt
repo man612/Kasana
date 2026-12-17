@@ -118,7 +118,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     if (session.walletMode) {
                         val total = remember(ledger) { AccountMix(ledger.balances).net }
                         Label(s("Saldo bersih","Net balance"), 12, color=s.muted)
-                        if (total.bitLength() <= 63) FittedRollingMoney(total.toLong(),29)
+                        if (session.walletHidden) Label("••••••",29,true)
+                        else if (total.bitLength() <= 63) FittedRollingMoney(total.toLong(),29)
                         else Label(s.grossMoney(total),20,true)
                     } else AccountPortfolio(ledger) { account ->
                         model.update { openJournal(JournalFilter(accountId=account.id)).copy(groupReturnId=null) }
@@ -134,7 +135,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 if (session.walletMode) item("wallet") {
-                    WalletDeck(ledger, session.accountSort, model)
+                    WalletDeck(ledger, session.accountSort, model,session.walletHidden)
                 } else item("account-rows") {
                     Column(Modifier.clip(RoundedCornerShape(20.dp)).background(s.card).padding(horizontal = 12.dp)) {
                         val sorted=remember(ledger,session.accountSort) { ledger.sortedAccounts(session.accountSort) }
@@ -231,29 +232,28 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             if(s.english) java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID"))
                         val dateLabel = if(date==ledger.asOf) s("Hari ini","Today")
                             else if(date==ledger.asOf.minusDays(1)) s("Kemarin","Yesterday") else dayName
-                        ValuePair(if (rows.size == 1) "" else amount, Modifier.tabItem(stream, groupIndex + 1).fillMaxWidth()
-                            .padding(start=4.dp,end=4.dp,top = 13.dp, bottom = 8.dp).testTag("journal-day-" + date)
+                        ValuePair(if(rows.size>1)amount else "",Modifier.tabItem(stream,groupIndex+1)
+                            .padding(start=5.dp,end=5.dp,top=12.dp,bottom=8.dp).testTag("journal-day-"+date)
                             .clearAndSetSemantics {
                                 heading()
-                                contentDescription = s.day(date) + " " + date.year + s(", arus bersih ", ", net flow ") + amount
-                            }, s.muted, 12) {
-                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                                Label(date.dayOfMonth.toString().padStart(2,'0'),21,true,if(date==ledger.asOf)s.blue else s.text)
-                                Column {
-                                    Label(dateLabel,12,true)
-                                    Label(s.month(java.time.YearMonth.from(date)),11,color=s.muted)
-                                }
-                            }
+                                contentDescription=s.day(date)+" "+date.year+s(", arus bersih ",", net flow ")+amount
+                            },if(net>0)s.green else s.muted,12) {
+                            Label(dateLabel+"  ·  "+s.day(date)+" "+date.year,13,true,
+                                if(date==ledger.asOf)s.blue else s.muted)
                         }
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
-                        Column(Modifier.tabItem(stream, groupIndex + index + 2)
-                            .padding(horizontal=4.dp)) {
+                        // Adjacent lazy items share a surface. Keep each receipt independently addressable.
+                        val top=if(index==0)18.dp else 0.dp
+                        val bottom=if(index==rows.lastIndex)18.dp else 0.dp
+                        Column(Modifier.tabItem(stream,groupIndex+1).fillMaxWidth()
+                            .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.card)
+                            .padding(horizontal=12.dp)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
                                     e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Budget) && it!=e.signed
                                 })
-                            Box(Modifier.padding(start=50.dp)) { Hairline() }
+                            if(index<rows.lastIndex) Box(Modifier.padding(start=49.dp)) { Hairline() }
                         }
                     }
                 }
@@ -263,13 +263,18 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 item("analysis-reports") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = 18.dp, bottom = 8.dp))
-                        CatalogGroup { ReportKind.entries.forEachIndexed { index, report ->
-                            if (index > 0) SheetRule()
+                        val investment=ReportKind.Contributions.ordinal
+                        for(group in listOf(ReportKind.entries.take(investment),ReportKind.entries.drop(investment))) {
+                        if(group.first()==ReportKind.Contributions)
+                            Section(s("Investasi dan target","Investing and goals"),Modifier.padding(top=18.dp,bottom=8.dp))
+                        CatalogGroup { group.forEachIndexed { index, report ->
+                            if (index > 0) Box(Modifier.padding(start=58.dp)){Hairline()}
                             CatalogRow(s.reportName(report),s.reportDescription(report),glyph=report.glyph(),
                                 modifier=Modifier.testTag("report-"+report.name),open = {
                                 model.update { copy(panel = Panel.Report, report = report) }
                             })
                         } }
+                        }
                     }
                 }
             }
@@ -278,10 +283,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
 }
 
 internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean,
-    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false)
+    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false,val walletHidden:Boolean=false)
 
 internal fun Session.workspace(): WorkspaceState =
-    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode)
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden)
 
 @Composable
 private fun Section(value: String, modifier: Modifier = Modifier) {
@@ -332,6 +337,9 @@ private fun WorkspaceToolbar(tab: Tab, state: WorkspaceState, model: LabModel, p
                 } else {
                     Label(title,20,true,modifier=Modifier.weight(1f).semantics { heading() })
                     if (dated && !wrap) period()
+                }
+                if (tab==Tab.Accounts && state.walletMode) WalletVisibility(state.walletHidden) {
+                    model.update { copy(walletHidden=!walletHidden) }
                 }
                 if (tab==Tab.Journal) ToolbarAction(
                     if(activity) s("Daftar transaksi","Transaction list") else s("Peta aktivitas","Activity map"),
@@ -644,7 +652,7 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 @Composable
 internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null, showDate:Boolean=false) {
     val s = style
-    Row(Modifier.fillMaxWidth().heightIn(min = if(showDate) 64.dp else 70.dp).clip(RoundedCornerShape(13.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = if(showDate) 64.dp else 66.dp).clip(RoundedCornerShape(13.dp))
         .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Entity(e.category)
@@ -653,7 +661,7 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
           Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Label(e.note.ifBlank { e.category.name }, 14, true, lines=2)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                if(!showDate) AccountMark(e.account,18.dp)
+                AccountMark(e.account,17.dp)
                 val caption = if(showDate) s.day(e.date) + "  ·  " + e.account.name else e.account.name
                 Label(caption, 12, color = s.muted, lines=2)
             }

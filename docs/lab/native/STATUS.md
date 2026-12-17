@@ -311,3 +311,9 @@ off. Verify host evidence at the exact candidate and keep device tests open.
 permission text. Verify both the new localized text and the actual state.
 Keep the light account sample, then use dark for the provider journey.
 Separate the collapsed balance from printed Paspor lettering.
+
+### 17 December 2026 · Android lab review after e7f2903
+
+- Restore grouped dates in the lazy journal while keeping transaction-level hit targets. Put amounts in the top band across the deck. The eye in the wallet toolbar removes amounts, account labels and record controls from the cards. It is local presentation state, not an app lock. The bank artwork can still contain printed sample information.
+- Review the report selector, expandable pivot rows, adjustment preview, CSV stages, billing scenarios, connected apps and permissions, household, account entry, valuation and FIRE views in dark Indonesian. Simulated workflows remain isolated. Calculations and ledger write boundaries are unchanged.
+- Host evidence includes a hidden wallet and funded portfolio paths. Opaque PNGs may use an unfiltered RGB stream if smaller. The host compares every decoded pixel before saving. Check the workflow on the exact commit for test results. Physical shader, font, keyboard, touch and frame time qualification remain open.

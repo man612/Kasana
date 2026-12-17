@@ -67,3 +67,53 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
         }
     }
 }
+
+@Composable internal fun symbolColor(glyph:LajurGlyph):Color {
+    val s=style
+    return when(glyph) {
+        LajurGlyph.Dial,LajurGlyph.Tag,LajurGlyph.Trash -> s.red
+        LajurGlyph.Chart,LajurGlyph.Transfer,LajurGlyph.Shield,LajurGlyph.Gauge -> s.green
+        LajurGlyph.Tiles,LajurGlyph.Group,LajurGlyph.Spark,LajurGlyph.Layers ->
+            if(s.dark) Color(0xffb199ed) else Color(0xff6946ad)
+        LajurGlyph.Target,LajurGlyph.Clock,LajurGlyph.Loan,LajurGlyph.Calendar ->
+            if(s.dark) Color(0xffedb466) else Color(0xff885308)
+        else -> s.blue
+    }
+}
+
+@Composable internal fun PanelHeading(icon:LajurGlyph,title:String,detail:String?=null,
+    tone:Color=symbolColor(icon),modifier:Modifier=Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+        Badge(icon,tone)
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Label(title,15,true)
+            if(detail!=null) Label(detail,12,color=style.muted)
+        }
+    }
+}
+
+@Composable internal fun StageIndicator(step:Int,count:Int,title:String) {
+    val s=style
+    Column(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        ValuePair("${step+1} / $count",ink=s.muted,size=12){Label(title,13,true)}
+        Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            repeat(count) { i ->
+                val fill=androidx.compose.animation.core.animateFloatAsState(if(i<=step)1f else 0f,
+                    if(LocalReducedMotion.current) androidx.compose.animation.core.snap()
+                    else androidx.compose.animation.core.spring(.96f,390f),label="Stage progress")
+                Canvas(Modifier.weight(1f).height(4.dp)) {
+                    drawRoundRect(s.field,cornerRadius=CornerRadius(size.height/2))
+                    drawRoundRect(s.blue,size=Size(size.width*fill.value.coerceIn(0f,1f),size.height),cornerRadius=CornerRadius(size.height/2))
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun StatTile(title:String,value:String,tone:Color,modifier:Modifier) {
+    Column(modifier.background(tone.copy(.09f),RoundedCornerShape(12.dp)).padding(10.dp)) {
+        Label(value,18,true,tone)
+        Label(title,12,color=style.text)
+    }
+}

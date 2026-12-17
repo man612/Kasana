@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, open: (() -> Unit)? = null) {
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 58.dp)
         .then(when {
@@ -32,12 +32,12 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (selected != null) SelectionGlyph(selected)
         if (account != null) AccountMark(account, 30.dp)
-        else if (selected == null && glyph != null) Box(Modifier.size(34.dp).background(s.field, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { LajurIcon(glyph, s.text) }
+        else if (selected == null && glyph != null) Badge(glyph,tint ?: symbolColor(glyph))
         else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         @Composable fun Details(mod: Modifier) {
             Column(mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Label(title, 14, true)
-                subtitle?.let { Label(it, 12, color = s.muted) }
+                subtitle?.let { Label(it, 12, color = captionColor) }
             }
         }
         if (amount == null) Details(Modifier.weight(1f))
@@ -48,7 +48,7 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
 
 @Composable
 internal fun CatalogGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(style.field), content = content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if(LocalSheetContent.current)style.sheetCard else style.card), content = content)
 }
 
 @Composable

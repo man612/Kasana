@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -50,11 +51,11 @@ internal fun Ledger.fireDraft(local: FireSourceSnapshot = fireSources()):FireDra
 }
 private fun Style.fireSource(s:FireSource)=when(s){
     FireSource.Portfolio->invoke("Portofolio manual","Manual portfolios")
-    FireSource.Venture->invoke("Venture","Venture")
+    FireSource.Venture->invoke("Usaha","Venture")
     FireSource.Vehicle->invoke("Kendaraan","Vehicles")
     FireSource.Loan->invoke("Pinjaman","Dedicated loans")
 }
-private fun Style.fireTarget(t:FireTarget)=when(t){FireTarget.Lean->"Lean";FireTarget.Regular->invoke("Reguler","Regular");FireTarget.Fat->"Fat"}
+private fun Style.fireTarget(t:FireTarget)=when(t){FireTarget.Lean->invoke("Hemat","Lean");FireTarget.Regular->invoke("Reguler","Regular");FireTarget.Fat->invoke("Leluasa","Fat")}
 private fun Style.eta(month:Int?):String=when(month){
     null->invoke("Lebih dari 50 tahun","Beyond 50 years")
     0->invoke("Tercapai","Reached")
@@ -68,18 +69,30 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
     val points=plan.series.take(horizon+1)
     val low=minOf(0.0,points.minOrNull()?:0.0)
     val high=maxOf(plan.target,points.maxOrNull()?:plan.target,low+1)
-    Canvas(Modifier.fillMaxWidth().height(144.dp).testTag("fire-chart")){
+    val reveal=rememberReveal(plan,420)
+    Canvas(Modifier.fillMaxWidth().height(110.dp).testTag("fire-chart")){
         fun y(v:Double)=(size.height-((v-low)/(high-low)*size.height).toFloat()).coerceIn(0f,size.height)
         fun x(i:Int)=i.toFloat()/horizon*size.width
-        val targetY=y(plan.target)
+        val targetY=y(plan.target).coerceAtLeast(1.dp.toPx())
         drawLine(s.muted,Offset(0f,targetY),Offset(size.width,targetY),1.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(8f,6f)))
         val path=Path()
         points.forEachIndexed{i,v->if(i==0)path.moveTo(x(i),y(v))else path.lineTo(x(i),y(v))}
-        drawPath(path,s.blue,style=Stroke(2.5.dp.toPx()))
-        if(points.size==1)drawCircle(s.blue,4.dp.toPx(),Offset(x(0),y(points[0])))
+        val fill=Path().apply {
+            addPath(path)
+            lineTo(x(points.lastIndex),size.height)
+            lineTo(0f,size.height)
+            close()
+        }
+        val brush=androidx.compose.ui.graphics.Brush.verticalGradient(listOf(s.blue.copy(.25f),s.blue.copy(0f)))
+        clipRect(right=size.width*Motion.smooth(reveal.value)) {
+            drawPath(fill,brush)
+            drawPath(path,s.blue,style=Stroke(2.3.dp.toPx()))
+            if(points.isNotEmpty())drawCircle(s.blue,3.dp.toPx(),Offset(x(points.lastIndex),y(points.last())))
+        }
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
         Label(s("Sekarang","Now"),12,color=s.muted)
+        Label(s("┄ Target","┄ Target"),12,color=s.muted)
         Label(s.eta(horizon),12,color=s.muted)
     }
 }
@@ -96,19 +109,22 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
     var assumptions by remember{mutableStateOf(plan==null)}
     var sourceOpen by remember{mutableStateOf(false)}
     RevealItem(1){Card{
-        Label(s("Kebebasan finansial","Financial independence"),14,color=s.muted)
+        PanelHeading(LajurGlyph.Target,s("Target dana","Target fund"),s.fireTarget(draft.target))
         if(plan==null){
             Label(s("Atur pengeluaran tahunan","Set annual spending"),19,true)
             Label(s("Lengkapi asumsi yang valid untuk menghitung target.","Complete valid assumptions to calculate the target."),12,color=s.muted)
         }else{
             FittedRollingMoney(safeMoney(plan.target),28)
-            Label(s("Target dana · ","Target fund · ")+s.fireTarget(draft.target),12,color=s.muted)
-            Box(Modifier.fillMaxWidth().height(7.dp).background(s.field,RoundedCornerShape(8.dp))){
-                Box(Modifier.fillMaxWidth(plan.progress.coerceIn(0.0,1.0).toFloat()).fillMaxHeight().background(s.blue,RoundedCornerShape(8.dp)))
+            val fraction=plan.progress.coerceIn(0.0,1.0)
+            RatioRail(listOf(fraction to s.blue,(1.0-fraction) to s.field))
+            ValuePair(((fraction*100).toInt()).toString()+"%",ink=s.blue){
+                Label(s("Target tercapai","Goal funded"),12,color=s.muted)
             }
+            if(!assumptions) FireLine(plan)
+            Hairline()
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Column(Modifier.weight(1f)){
-                    Label(s("Saldo asumsi","Assumed balance"),12,color=s.muted)
+                    Label(s("Dana awal","Starting funds"),12,color=s.muted)
                     FittedRollingMoney(safeMoney(plan.balance),19)
                 }
                 Column(Modifier.weight(1f)){
@@ -116,14 +132,16 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                     Label(s.eta(plan.eta),20,true)
                 }
             }
-            if(plan.rangeEarly!=null)Label(s("Rentang ±2 poin imbal hasil riil: ","Range ±2 points real return: ")+s.eta(plan.rangeEarly)+" – "+s.eta(plan.rangeLate),12,color=s.muted)
+            if(!assumptions) {
+            if(plan.rangeEarly!=null)Label(s("Jika imbal hasil riil berubah ±2 poin, estimasinya ","Range ±2 points real return: ")+s.eta(plan.rangeEarly)+" – "+s.eta(plan.rangeLate),12,color=s.muted)
             if(plan.realAnnual<=0)Label(s("Imbal hasil riil tidak positif.","Real return is not positive."),13,color=s.red)
             plan.requiredMonthly20Years?.let{required->
-                Label(s("Setoran bulanan agar mencapai target dalam 20 tahun","Monthly contribution to reach target in 20 years"),12,color=s.muted)
+                Label(s("Setoran per bulan untuk target 20 tahun","Monthly contribution to reach target in 20 years"),12,color=s.muted)
                 FittedRollingMoney(safeMoney(required),21)
             }
-            Label(s("Pendapatan bulanan dari saldo saat ini (asumsi)","Monthly income from current balance (assumption)"),12,color=s.muted)
-            FittedRollingMoney(safeMoney(plan.monthlyIncome),22)
+            Label(s("Perkiraan pendapatan bulanan saat ini","Monthly income from current balance (assumption)"),12,color=s.muted)
+            FittedRollingMoney(safeMoney(plan.monthlyIncome),20)
+            }
         }
         Action(if(assumptions)s("Tutup asumsi","Close assumptions")else s("Atur asumsi","Edit assumptions"),Modifier.fillMaxWidth().testTag("fire-configure")){assumptions=!assumptions}
         AnimatedVisibility(assumptions){
@@ -178,7 +196,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Field(draft.inflation,"0 – 15","fire-inflation"){edit{copy(inflation=it.take(6))}}
                 Label(s("Tingkat penarikan tahunan (%)","Annual withdrawal rate (%)"),13,true)
                 Field(draft.withdrawal,"1 – 10","fire-withdrawal"){edit{copy(withdrawal=it.take(6))}}
-                Label(s("Pengali Lean / Fat","Lean / Fat multiplier"),13,true)
+                Label(s("Pengali hemat / leluasa","Lean / Fat multiplier"),13,true)
                 Field(draft.lean,"0.25 – 1","fire-lean"){edit{copy(lean=it.take(6))}}
                 Field(draft.fat,"1 – 3","fire-fat"){edit{copy(fat=it.take(6))}}
                 Label(s("Penghasilan Barista per bulan (opsional)","Barista monthly income (optional)"),13,true)
@@ -190,7 +208,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
         }
     }}
     RevealItem(2){Card{
-        Label(s("Skenario target","Target scenarios"),16,true)
+        PanelHeading(LajurGlyph.Layers,s("Skenario target","Target scenarios"))
         FireTarget.entries.forEach{t->
             val amount=plan?.targets?.get(t)
             CatalogRow(s.fireTarget(t),plan?.let{s.eta(it.targetMonths[t])},amount=amount?.let(::safeMoney),
@@ -200,13 +218,8 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
         plan?.coastTarget?.let{CatalogRow("Coast",s.eta(plan.coastEta),safeMoney(it))}
     }}
     if(plan!=null){
-        RevealItem(3){Card{
-            Label(s("Proyeksi daya beli","Purchasing power projection"),16,true)
-            Label(s("Garis putus-putus: target dana","Dashed line: target fund"),12,color=s.muted)
-            FireLine(plan)
-        }}
         RevealItem(4){Card{
-            Label(s("Tahapan","Milestones"),16,true)
+            PanelHeading(LajurGlyph.Target,s("Tahapan","Milestones"))
             plan.milestones.forEachIndexed{i,m->
                 if(i>0)SheetRule()
                 CatalogRow(m.percent.toString()+"%",s.eta(m.hitMonth),safeMoney(m.amount))

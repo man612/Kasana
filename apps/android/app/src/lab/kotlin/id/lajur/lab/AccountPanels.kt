@@ -248,9 +248,15 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     val valid=delta!=null&&delta!=0L&&time!=null&&(day!=ledger.asOf||time<=ledger.asOfTime)
     FormWithPinnedAction(body={
     RevealItem(0) { Card {
-        Label(account.name,16,true)
-        Label(s("Saldo saat ini","Current balance"),12,color=s.muted)
-        RollingMoney(current,26)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            AccountMark(account,38.dp)
+            Column(Modifier.weight(1f)) {
+                Label(account.name,15,true)
+                Label(s("Saldo saat ini","Current balance"),12,color=s.muted)
+            }
+            FittedRollingMoney(current,17,modifier=Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(4.dp))
         AccountTwoChoice(s("Atur ke","Set to"),s("Ubah sebesar","Adjust by"),byMode,"adjust-mode",enabled){byMode=it}
         if(byMode) {
             AccountTwoChoice(s("Tambah","Increase"),s("Kurangi","Decrease"),subtract,"adjust-direction",enabled){subtract=it}
@@ -259,13 +265,15 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
             update={setAmount=it},sign={setNegative=it})
     } }
     RevealItem(1) { Card {
-        Label(s("Pratinjau saldo baru","New balance preview"),12,color=s.muted)
-        if(target!=null) RollingMoney(target,28,modifier=Modifier.testTag("adjust-preview")) else Label("—",28,true)
+        val tone=when { delta==null || delta==0L -> s.muted; delta<0 -> s.red; else -> s.green }
+        ValuePair(if(delta!=null)s.money(delta,true) else "",ink=tone,size=15) {
+            Label(s("Saldo setelah koreksi","Corrected balance"),13,true)
+        }
+        if(target!=null) FittedRollingMoney(target,26,modifier=Modifier.testTag("adjust-preview")) else Label("—",26,true)
         if(delta!=null) {
-            Label(s("Koreksi ","Correction ")+s.money(delta,true),14,true,if(delta<0)s.red else s.green)
             if(delta==0L) Label(s("Saldo sudah sesuai.","Balance already matches."),12,color=s.muted)
         }
-        Label(s("Koreksi dicatat di riwayat tanpa dihitung sebagai pemasukan atau pengeluaran.",
+        Label(s("Koreksi muncul di riwayat dan tidak memengaruhi arus kas.",
             "Corrections appear in history without counting as income or expense."),12,color=s.muted)
     } }
     RevealItem(2) { CatalogGroup {

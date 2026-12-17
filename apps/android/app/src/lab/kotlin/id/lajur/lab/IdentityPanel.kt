@@ -126,99 +126,117 @@ private fun Style.identityTitle(page:IdentityPage)=when(page){
         }
         now=SystemClock.elapsedRealtime()
     }
+    @Composable fun LinkAction(text:String,modifier:Modifier=Modifier,action:()->Unit) {
+        Box(modifier.heightIn(min=48.dp).motionClick(onClick=action).padding(horizontal=6.dp),contentAlignment=Alignment.Center) {
+            Label(text,14,true,s.blue)
+        }
+    }
     BackHandler{back()}
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().testTag("identity-screen"),contentAlignment=Alignment.TopCenter){
         Column(Modifier.widthIn(max=480.dp).fillMaxSize().padding(horizontal=20.dp,vertical=12.dp)
             .fadedScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Label("Lajur.",24,true)
+                Label("Lajur.",21,true)
                 Spacer(Modifier.weight(1f))
                 Action(s("Keluar uji","Exit test"),Modifier.testTag("identity-exit")){close()}
             }
-            Card{
-                Label(s("Lingkungan pengujian","Test environment"),13,true,color=s.blue)
-                Label(s("Tidak terhubung ke layanan akun. Jangan masukkan email atau kata sandi asli.","Not connected to account services. Never enter real email addresses or passwords."),12,color=s.muted)
+            val icon=when(flow.page) {
+                IdentityPage.SignIn,IdentityPage.SignUp -> LajurGlyph.Person
+                IdentityPage.Verify,IdentityPage.Forgot -> LajurGlyph.Link
+                IdentityPage.Welcome -> LajurGlyph.Globe
+                else -> LajurGlyph.Shield
             }
-            Label(s.identityTitle(flow.page),26,true,modifier=Modifier.testTag("identity-title"))
-            when(flow.page){
-                IdentityPage.SignIn,IdentityPage.SignUp->{
-                    val creating=flow.page==IdentityPage.SignUp
-                    Field(address,s("Email uji","Test email"),"identity-email"){address=it.take(254);clear()}
-                    IdentityPasswordField(password,s("Kata sandi uji","Test password"),"identity-password"){password=it;clear()}
-                    if(creating)IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"identity-confirm"){confirmation=it;clear()}
-                    flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                    Action(s("Isi data uji","Fill test data"),Modifier.fillMaxWidth().testTag("identity-fill")){
-                        address=if(creating)"new@example.invalid" else "demo@example.invalid";password="sample-only";confirmation=password;clear()
+            val reveal=rememberReveal(flow.page,290)
+            Row(Modifier.revealAt(reveal,0).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Badge(icon,symbolColor(icon))
+                Label(s.identityTitle(flow.page),24,true,modifier=Modifier.testTag("identity-title"))
+            }
+            Column(Modifier.fillMaxWidth().background(s.blue.copy(.09f),RoundedCornerShape(16.dp)).padding(13.dp)) {
+                Label(s("Simulasi lokal","Local simulation"),13,true,color=s.blue)
+                Label(s("Gunakan data uji. Jangan masukkan email atau kata sandi asli.","Use sample data. Never enter real email addresses or passwords."),12,color=s.muted)
+            }
+            Column(Modifier.fillMaxWidth().revealAt(reveal,1),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                when(flow.page){
+                    IdentityPage.SignIn,IdentityPage.SignUp->{
+                        val creating=flow.page==IdentityPage.SignUp
+                        Field(address,s("Email uji","Test email"),"identity-email"){address=it.take(254);clear()}
+                        IdentityPasswordField(password,s("Kata sandi uji","Test password"),"identity-password"){password=it;clear()}
+                        if(creating)IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"identity-confirm"){confirmation=it;clear()}
+                        flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
+                        LinkAction(s("Isi data uji","Fill test data"),Modifier.align(Alignment.End).testTag("identity-fill")){
+                            address=if(creating)"new@example.invalid" else "demo@example.invalid";password="sample-only";confirmation=password;clear()
+                        }
+                        Action(if(creating)s("Daftar uji","Test sign up")else s("Masuk uji","Test sign in"),
+                            Modifier.fillMaxWidth().testTag("identity-submit"),primary=true,enabled=!waiting){
+                            submit(if(creating)IdentityOperation.SignUp else IdentityOperation.SignIn)
+                        }
+                        if(creating)Action(s("Sudah punya akun uji","Already have a test account"),Modifier.fillMaxWidth().testTag("identity-sign-in")){go(IdentityPage.SignIn)}
+                        else{
+                            Action(s("Buat akun uji","Create test account"),Modifier.fillMaxWidth().testTag("identity-sign-up")){go(IdentityPage.SignUp)}
+                            LinkAction(s("Lupa kata sandi","Forgot password"),Modifier.fillMaxWidth().testTag("identity-forgot")){go(IdentityPage.Forgot)}
+                        }
+                        Label(s("Google, Apple, OIDC dan kunci sandi belum tersedia dalam simulasi.","Google, Apple, OIDC and passkeys require server configuration. Not connected."),12,color=s.muted)
                     }
-                    Action(if(creating)s("Daftar uji","Test sign up")else s("Masuk uji","Test sign in"),
-                        Modifier.fillMaxWidth().testTag("identity-submit"),primary=true,enabled=!waiting){
-                        submit(if(creating)IdentityOperation.SignUp else IdentityOperation.SignIn)
+                    IdentityPage.Verify->{
+                        Card{
+                            PanelHeading(LajurGlyph.Shield,s("Periksa alamat uji","Review test address"))
+                            Label(flow.email.orEmpty(),14,color=s.muted)
+                            Label(s("Tidak ada email yang dikirim. Gunakan tombol verifikasi di bawah.","No email is sent. Use the synthetic verification to test the next step."),12,color=s.muted)
+                        }
+                        flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
+                        Action(s("Simulasikan verifikasi","Simulate verification"),Modifier.fillMaxWidth().testTag("identity-check"),primary=true,enabled=!waiting){submit(IdentityOperation.CheckVerification)}
+                        Action(if(cooldown>0)s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")else s("Kirim ulang uji","Test resend"),
+                            Modifier.fillMaxWidth().testTag("identity-resend"),enabled=!waiting&&cooldown==0L){submit(IdentityOperation.ResendVerification)}
+                        LinkAction(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
                     }
-                    if(creating)Action(s("Sudah punya akun uji","Already have a test account"),Modifier.fillMaxWidth().testTag("identity-sign-in")){go(IdentityPage.SignIn)}
-                    else{
-                        Action(s("Buat akun uji","Create test account"),Modifier.fillMaxWidth().testTag("identity-sign-up")){go(IdentityPage.SignUp)}
-                        Action(s("Lupa kata sandi","Forgot password"),Modifier.fillMaxWidth().testTag("identity-forgot")){go(IdentityPage.Forgot)}
+                    IdentityPage.Forgot->{
+                        Field(address,s("Email uji","Test email"),"identity-reset-email"){address=it.take(254);clear()}
+                        LinkAction(s("Isi data uji","Fill test data"),Modifier.align(Alignment.End).testTag("identity-fill")){address="demo@example.invalid";clear()}
+                        flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
+                        Action(if(cooldown>0)s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")else s("Minta tautan uji","Request test link"),
+                            Modifier.fillMaxWidth().testTag("identity-request-reset"),primary=true,enabled=!waiting&&cooldown==0L){submit(IdentityOperation.RequestReset)}
+                        if(flow.resetDispatched){
+                            Card{Label(s("Jika akun tersedia, tautan akan dikirim. Pada lingkungan ini tidak ada email nyata.","If the account exists a link will be sent. No real email is sent in this environment."),13)}
+                            Action(s("Buka tautan uji","Open synthetic link"),Modifier.fillMaxWidth().testTag("identity-open-reset")){
+                                edit{if(resetDispatched)trustedResetEntry()else this}
+                            }
+                        }
+                        LinkAction(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
                     }
-                    Label(s("Google, Apple, OIDC dan passkey memerlukan konfigurasi server. Belum terhubung.","Google, Apple, OIDC and passkeys require server configuration. Not connected."),12,color=s.muted)
-                }
-                IdentityPage.Verify->{
-                    Card{
-                        Label(s("Email verifikasi uji","Test verification email"),16,true)
-                        Label(flow.email.orEmpty(),14,color=s.muted)
-                        Label(s("Tidak ada email yang dikirim. Gunakan verifikasi sintetis untuk menguji kelanjutan alur.","No email is sent. Use the synthetic verification to test the next step."),12,color=s.muted)
-                    }
-                    flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                    Action(s("Simulasikan verifikasi","Simulate verification"),Modifier.fillMaxWidth().testTag("identity-check"),primary=true,enabled=!waiting){submit(IdentityOperation.CheckVerification)}
-                    Action(if(cooldown>0)s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")else s("Kirim ulang uji","Test resend"),
-                        Modifier.fillMaxWidth().testTag("identity-resend"),enabled=!waiting&&cooldown==0L){submit(IdentityOperation.ResendVerification)}
-                    Action(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
-                }
-                IdentityPage.Forgot->{
-                    Field(address,s("Email uji","Test email"),"identity-reset-email"){address=it.take(254);clear()}
-                    Action(s("Isi data uji","Fill test data"),Modifier.fillMaxWidth().testTag("identity-fill")){address="demo@example.invalid";clear()}
-                    flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                    Action(if(cooldown>0)s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")else s("Minta tautan uji","Request test link"),
-                        Modifier.fillMaxWidth().testTag("identity-request-reset"),primary=true,enabled=!waiting&&cooldown==0L){submit(IdentityOperation.RequestReset)}
-                    if(flow.resetDispatched){
-                        Card{Label(s("Jika akun tersedia, tautan akan dikirim. Pada lingkungan ini tidak ada email nyata.","If the account exists a link will be sent. No real email is sent in this environment."),13)}
-                        Action(s("Buka tautan sintetis","Open synthetic link"),Modifier.fillMaxWidth().testTag("identity-open-reset")){
-                            edit{if(resetDispatched)trustedResetEntry()else this}
+                    IdentityPage.Reset->{
+                        if(flow.resetAuthorized){
+                            IdentityPasswordField(password,s("Kata sandi baru uji","New test password"),"identity-new-password"){password=it;clear()}
+                            IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"identity-confirm"){confirmation=it;clear()}
+                            flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
+                            LinkAction(s("Isi data uji","Fill test data"),Modifier.align(Alignment.End).testTag("identity-fill")){password="sample-new";confirmation=password;clear()}
+                            Action(s("Atur ulang uji","Test reset"),Modifier.fillMaxWidth().testTag("identity-reset-submit"),primary=true,enabled=!waiting){submit(IdentityOperation.ResetPassword)}
+                        }else{
+                            Label(s.identityIssue(IdentityIssue.InvalidLink),14,color=s.red)
+                            Action(s("Minta tautan baru","Request a new link"),Modifier.fillMaxWidth()){go(IdentityPage.Forgot)}
                         }
                     }
-                    Action(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
-                }
-                IdentityPage.Reset->{
-                    if(flow.resetAuthorized){
-                        IdentityPasswordField(password,s("Kata sandi baru uji","New test password"),"identity-new-password"){password=it;clear()}
-                        IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"identity-confirm"){confirmation=it;clear()}
+                    IdentityPage.Welcome->{
+                        Card{
+                            Label(s("Mata uang dasar","Base currency"),14,color=s.muted)
+                            CatalogRow("IDR",s("Rupiah Indonesia","Indonesian Rupiah"))
+                            Label(s("Pilihan ini tidak mengubah saldo contoh.","Follows the Indonesia-first configuration. Fixture balances are unchanged."),12,color=s.muted)
+                        }
                         flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                        Action(s("Isi data uji","Fill test data"),Modifier.fillMaxWidth().testTag("identity-fill")){password="sample-new";confirmation=password;clear()}
-                        Action(s("Atur ulang uji","Test reset"),Modifier.fillMaxWidth().testTag("identity-reset-submit"),primary=true,enabled=!waiting){submit(IdentityOperation.ResetPassword)}
-                    }else{
-                        Label(s.identityIssue(IdentityIssue.InvalidLink),14,color=s.red)
-                        Action(s("Minta tautan baru","Request a new link"),Modifier.fillMaxWidth()){go(IdentityPage.Forgot)}
+                        Action(s("Simpan mata uang uji","Save test currency"),Modifier.fillMaxWidth().testTag("identity-currency"),primary=true,enabled=!waiting){submit(IdentityOperation.SetCurrency)}
                     }
-                }
-                IdentityPage.Welcome->{
-                    Card{
-                        Label(s("Mata uang dasar","Base currency"),14,color=s.muted)
-                        CatalogRow("IDR",s("Rupiah Indonesia","Indonesian Rupiah"))
-                        Label(s("Sesuai konfigurasi Indonesia-first. Saldo fixture tidak diubah.","Follows the Indonesia-first configuration. Fixture balances are unchanged."),12,color=s.muted)
+                    IdentityPage.Complete->{
+                        Card{
+                            Label(s("Identitas sintetis siap","Synthetic identity ready"),20,true,color=s.green)
+                            Label(flow.email.orEmpty(),13,color=s.muted)
+                            Label(s("Ini hanya bukti alur lokal; bukan sesi autentikasi nyata dan tidak memberikan akses ke rekening.","This proves the local flow only; it is not an authenticated session or account access."),13,color=s.muted)
+                        }
+                        Action(s("Selesai uji","Finish test"),Modifier.fillMaxWidth().testTag("identity-complete"),primary=true,enabled=flow.canComplete){close()}
                     }
-                    flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                    Action(s("Simpan mata uang uji","Save test currency"),Modifier.fillMaxWidth().testTag("identity-currency"),primary=true,enabled=!waiting){submit(IdentityOperation.SetCurrency)}
-                }
-                IdentityPage.Complete->{
-                    Card{
-                        Label(s("Identitas sintetis siap","Synthetic identity ready"),20,true,color=s.green)
-                        Label(flow.email.orEmpty(),13,color=s.muted)
-                        Label(s("Ini hanya bukti alur lokal; bukan sesi autentikasi nyata dan tidak memberikan akses ke rekening.","This proves the local flow only; it is not an authenticated session or account access."),13,color=s.muted)
+                    IdentityPage.NotFound->{
+                        Label(s("Rute uji tidak dikenali.","Unknown test route."),14,color=s.muted)
+                        LinkAction(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
                     }
-                    Action(s("Selesai uji","Finish test"),Modifier.fillMaxWidth().testTag("identity-complete"),primary=true,enabled=flow.canComplete){close()}
-                }
-                IdentityPage.NotFound->{
-                    Label(s("Rute uji tidak dikenali.","Unknown test route."),14,color=s.muted)
-                    Action(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
                 }
             }
         }

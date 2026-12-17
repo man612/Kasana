@@ -1282,6 +1282,7 @@ class LabRenderTest {
         ui.onNodeWithTag("identity-check").assertExists()
         capture("identity-verification-id-390")
         ui.onNodeWithTag("identity-check").performScrollTo().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.identityLab?.page==id.lajur.mobile.IdentityPage.Welcome}
         capture("identity-welcome-id-390")
         ui.onNodeWithTag("identity-currency").performScrollTo().performClick()
         assertTrue(ui.activity.model.state.value.identityLab!!.canComplete)
@@ -1414,6 +1415,13 @@ class LabRenderTest {
         capture("portfolio-detail-id-390",dialog=true)
         ui.runOnIdle{ui.activity.model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
         capture("investment-contributions-id-390",dialog=true)
+        ui.runOnIdle { ui.activity.model.update { copy(panel=Panel.Investments) } }
+        capture("investment-funded-id-390")
+        ui.onNodeWithTag("portfolio-"+l.catalog.portfolios.single().id).performScrollTo().performClick()
+        ui.onNodeWithTag("portfolio-tab-1").performScrollTo().performClick()
+        capture("portfolio-positions-id-390")
+        ui.onNodeWithTag("portfolio-tab-2").performScrollTo().performClick()
+        capture("portfolio-history-id-390")
     }
 
     private fun assertImportResultLayout() {
@@ -2992,6 +3000,27 @@ class LabRenderTest {
             }
             ui.mainClock.advanceTimeBy(650L)
         } finally { ui.mainClock.autoAdvance=true }
+    }
+
+    @Test fun walletPrivacyRemovesAmountsAndActionsAndPreservesCardOrder() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val accounts=book.sortedAccounts(AccountSort.Auto)
+        val first=accounts.first()
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Accounts,dark=true,walletMode=true) } }
+        ui.onNodeWithTag("wallet-"+first.id).performClick()
+        ui.onNodeWithTag("wallet-visibility").performClick()
+        ui.onNodeWithTag("wallet-record-"+first.id).assertDoesNotExist()
+        ui.onNodeWithTag("wallet-detail-"+first.id).assertDoesNotExist()
+        ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)
+        capture("wallet-hidden-id-390")
+        ui.onNodeWithTag("wallet-visibility").performClick()
+        ui.onNodeWithTag("wallet-record-"+first.id).assertIsDisplayed()
+        val a=bounds("wallet-detail-"+first.id)
+        val b=bounds("wallet-record-"+first.id)
+        assertTrue(a.height>=48f && b.height>=48f && a.right<=b.left && a.height<=52f)
+        assertEquals(book,model.state.value.ledger)
     }
 
     @Test fun switchWalletOpenFirstCardAndRecordWithThatAccount() {

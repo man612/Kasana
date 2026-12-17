@@ -30,22 +30,22 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
     val snapshot=session.securityLab
     fun open(panel:Panel){model.update{copy(panel=panel)}}
     Card{
-        Label(s("Akun dan keamanan","Account and security"),17,true)
-        Label(s("Identitas produksi belum terhubung. Semua sesi dan metode di bawah ini sintetis.","Production identity is not connected. Sessions and methods below are synthetic."),13,color=s.muted)
+        PanelHeading(LajurGlyph.Shield,s("Keamanan akun uji","Test account security"))
+        Label(s("Metode masuk dan sesi ini hanya untuk simulasi.","Production identity is not connected. Sessions and methods below are synthetic."),13,color=s.muted)
         Action(s("Uji alur autentikasi","Test authentication flow"),Modifier.fillMaxWidth().testTag("identity-open"),primary=true){
             model.update{copy(identityLab=IdentityFlow())}
         }
         Action(s("Uji callback OAuth","Test OAuth callback"),Modifier.fillMaxWidth().testTag("callback-open")){model.update{copy(panel=Panel.OAuthCallbackLab)}}
     }
     CatalogGroup{
-        CatalogRow(s("Metode masuk","Login methods"),s("${snapshot.methods.size} metode uji","${snapshot.methods.size} test methods"),modifier=Modifier.testTag("security-methods"),open={open(Panel.SecurityMethods)})
+        CatalogRow(s("Metode masuk","Login methods"),s("${snapshot.methods.size} metode uji","${snapshot.methods.size} test methods"),glyph=LajurGlyph.Person,modifier=Modifier.testTag("security-methods"),open={open(Panel.SecurityMethods)})
         SheetRule()
-        CatalogRow(s("Sesi aktif","Active sessions"),s("${snapshot.sessions.size} sesi sintetis","${snapshot.sessions.size} synthetic sessions"),modifier=Modifier.testTag("security-sessions"),open={open(Panel.SecuritySessions)})
+        CatalogRow(s("Sesi aktif","Active sessions"),s("${snapshot.sessions.size} sesi sintetis","${snapshot.sessions.size} synthetic sessions"),glyph=LajurGlyph.Clock,modifier=Modifier.testTag("security-sessions"),open={open(Panel.SecuritySessions)})
         SheetRule()
         CatalogRow(s("Kata sandi","Password"),if(snapshot.hasPassword)s("Kredensial uji tersedia","Test credential present")else s("Akun uji OAuth saja","OAuth-only test account"),
-            modifier=Modifier.testTag("security-password"),open={open(Panel.SecurityPassword)})
+            glyph=LajurGlyph.Shield,modifier=Modifier.testTag("security-password"),open={open(Panel.SecurityPassword)})
         SheetRule()
-        CatalogRow(s("Zona berbahaya","Danger zone"),s("Validasi konfirmasi saja","Confirmation validation only"),modifier=Modifier.testTag("security-danger"),open={open(Panel.SecurityDanger)})
+        CatalogRow(s("Zona berbahaya","Danger zone"),s("Validasi konfirmasi saja","Confirmation validation only"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("security-danger"),open={open(Panel.SecurityDanger)})
     }
     Card {
         LocalStoragePanel(model.storage)

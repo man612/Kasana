@@ -75,7 +75,30 @@ internal fun Bitmap.writeCapture(target: File) {
             }
         }
     } finally { encoder.end() }
-    chunk("IDAT",compressed.toByteArray())
+    // On text-heavy surfaces a filter-free row often compresses better than
+    // Skia's predictor. Only opaque captures qualify. The same full pixel
+    // comparison below is mandatory for either encoding.
+    val raw=ByteArrayOutputStream()
+    if (opaque) {
+        val deflater=Deflater(Deflater.BEST_COMPRESSION)
+        try {
+            DeflaterOutputStream(raw,deflater).use { out ->
+                val rgb=ByteArray(1+3*width)
+                for(y in 0 until height) {
+                    getPixels(row,0,width,0,y,width,1)
+                    for(x in row.indices) {
+                        val pixel=row[x]
+                        rgb[1+3*x]=(pixel ushr 16).toByte()
+                        rgb[2+3*x]=(pixel ushr 8).toByte()
+                        rgb[3+3*x]=pixel.toByte()
+                    }
+                    out.write(rgb)
+                }
+            }
+        } finally { deflater.end() }
+    }
+    val data=if (opaque && raw.size()<compressed.size()) raw else compressed
+    chunk("IDAT",data.toByteArray())
     chunk("IEND",byteArrayOf())
     val bytes=result.toByteArray()
     val decoded=checkNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size))

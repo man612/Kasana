@@ -44,12 +44,15 @@ internal enum class LajurGlyph { Loan, Layers, Dial, Clock, Gauge, Cards, Activi
                     }
                 }
                 LajurGlyph.Dial -> {
-                    circle(12f,12f,9f);line(12f,3f,12f,12f);line(12f,12f,21f,12f);line(12f,12f,6f,19f)
+                    drawArc(ink,0f,270f,false,Offset(2.5f,4.5f),Size(17f,17f),style=Stroke(1.7f))
+                    line(11f,4.5f,11f,13f);line(11f,13f,19.5f,13f)
+                    drawArc(ink,-90f,90f-55f*rest(),true,Offset(5.5f,2f),Size(16f,16f))
                 }
                 LajurGlyph.Clock -> { circle(12f,12f,9f);rotate(-55f*rest(), Offset(12f,12f)) { line(12f,6f,12f,12f) };line(12f,12f,16f,14f) }
                 LajurGlyph.Gauge -> {
-                    line(2f,13f,6f,13f);line(6f,13f,9f,5f);line(9f,5f,14f,19f)
-                    line(14f,19f,17f,10f);line(17f,10f,19f,13f);line(19f,13f,22f,13f)
+                    line(3f,19f,9f,12f);line(9f,12f,13f,15f)
+                    val y=5f+7f*rest()
+                    line(13f,15f,21f,y);line(15f,y,21f,y);line(21f,y,21f,y+6f)
                 }
                 LajurGlyph.Cards -> { rect(3f,5f,18f,14f);line(3f,10f,21f,10f);line(7f,15f,11f-3f*rest(1),15f) }
                 LajurGlyph.Activity -> {

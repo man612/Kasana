@@ -122,9 +122,9 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
     val projection=sample?.snapshot(now)?:BillingProjection()
     val status=projection.statusAt(now)
     Card{
-        Label(s("Paket & tagihan","Plan & billing"),18,true)
-        Label(s("Status akun sebenarnya belum terverifikasi. Tidak ada pembayaran, pemesanan, pembatalan atau perubahan paket.","Actual account status is unverified. No payment, checkout, cancellation or plan change."),13,color=s.muted)
-        Label(if(sample==null)s("Status asli: tidak tersedia","Actual status: unavailable")else s("Skenario uji · bukan langganan asli","Test scenario · not a real subscription"),12,color=s.muted)
+        val late=status in setOf(BillingPresentation.PastDue,BillingPresentation.Ended)
+        PanelHeading(LajurGlyph.Cards,if(sample==null)s("Status belum terverifikasi","Status unverified")
+            else s("Contoh langganan","Sample subscription"),tone=if(late)s.red else s.blue)
         Label(s.billingStatus(status),21,true,color=if(status in setOf(BillingPresentation.PastDue,BillingPresentation.Ended))s.red else s.text,modifier=Modifier.testTag("billing-status"))
         projection.trialDaysLeft?.let{Label(s("$it hari tersisa dari 40 hari uji","$it days left of 40-day trial"),13,color=s.muted)}
         projection.subscription?.let{sub->Label(sub.tier.name+" · "+if(sub.cycle==BillingCycle.Year)s("Tahunan","Yearly")else s("Bulanan","Monthly"),14,true)}
@@ -133,10 +133,13 @@ private fun Style.billingStatus(status:BillingPresentation)=when(status){
             BillingManagement.StripePortal->s("Pengelolaan melalui portal pembayaran.","Managed through billing portal.")
             BillingManagement.None->s("Tidak ada pengelolaan pembayaran tersedia.","No billing management available.")
         },12,color=s.muted)
+        Hairline()
+        Label(s("Simulasi lokal. Tidak ada pembayaran atau perubahan paket asli.","Local simulation. No payments or real plan changes."),12,color=s.muted)
         Action(s("Kelola langganan tidak tersedia","Subscription management unavailable"),Modifier.fillMaxWidth().testTag("billing-manage"),enabled=false){}
     }
-    Card{
-        CatalogRow(s("Skenario tampilan","Display scenario"),sample?.name?:s("Tidak dipilih","Not selected"),modifier=Modifier.testTag("billing-scenario"),open={expanded=!expanded})
+    CatalogGroup{
+        CatalogRow(s("Uji status paket","Preview plan status"),sample?.let{ if(it==BillingScenario.Apple)"App Store" else s.billingStatus(status) }
+            ?:s("Pilih contoh","Select example"),glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("billing-scenario"),open={expanded=!expanded})
         if(expanded){
             CatalogGroup{
                 CatalogRow(s("Kembali ke status tidak diketahui","Return to unknown status"),selected=sample==null,open={sample=null;expanded=false})
