@@ -2843,8 +2843,12 @@ class LabRenderTest {
         ui.onNodeWithContentDescription("Tambah akun").performClick()
         fun saveAccount() {
             ui.onNodeWithTag("account-save").assertIsEnabled().assertIsDisplayed().performClick()
-            ui.waitForIdle()
-            ui.waitUntil(20_000) { !model.state.value.saving }
+            // The worker posts its result to Main after the initial Compose
+            // idle. Synchronize with the activity on each poll so a paused
+            // Robolectric looper can deliver that continuation.
+            ui.waitUntil(20_000) {
+                ui.runOnIdle { !ui.activity.model.state.value.saving }
+            }
             assertFalse("Account validation failed", model.state.value.saveFailed)
             assertEquals(Panel.AccountDetail, model.state.value.panel)
         }
@@ -2882,7 +2886,7 @@ class LabRenderTest {
         assertEquals(id, model.state.value.draft!!.from.id)
         capture("logo-entry-id-390")
         ui.onNodeWithTag("close").performClick()
-        ui.waitUntil(20_000) { model.state.value.panel == Panel.AccountDetail }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.panel == Panel.AccountDetail }
         ui.onNodeWithTag("account-edit").performClick()
         choose("logo-picker")
         choose("logo-mode-initials")
