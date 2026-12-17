@@ -249,7 +249,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val reveal = remember { Animatable(if (reduced) 1f else 0f) }
     val recoil = remember(panel) { Animatable(0f) }
     var drag by remember(panel) { mutableFloatStateOf(0f) }
-    val contentReveal = rememberReveal(panel, if (internalPicker) 185 else 290)
+    // Editor fields, template actions and Save share the sheet travel. Do
+    // not run a second stagger over an already moving input surface.
+    val contentReveal = if (panel == Panel.Editor) null else rememberReveal(panel, if (internalPicker) 185 else 290)
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f

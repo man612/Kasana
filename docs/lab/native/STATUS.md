@@ -149,3 +149,11 @@ bleeding through the entering editor at 96 ms. Keep a single active
 workspace during retargeting. Translate the whole sheet without fading
 its content over the chart. Compare matching test-clock frames and check
 the unmerged outgoing balance node. Actual refresh rate remains unmeasured.
+
+7b96954 (49976378465) passed 291 host tests and produced 277 PNGs.
+The 96 ms images show one heading and a solid editor surface. Reviewing
+the dock strip across all 17 samples revealed transient intermediate
+captions while crossing unselected tabs. Only measure the destination
+caption and show the whole label after the icon clears its space. Move
+all editor fields with the sheet instead of revealing the template row
+ahead of the rest of the form. Recheck tap, scrub and reduced motion.

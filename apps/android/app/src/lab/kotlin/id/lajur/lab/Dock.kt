@@ -179,9 +179,9 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                                 .semantics { contentDescription = name },
                             content = {
                                 Glyph(tab, position, trackWidth, scale, foreground = s.text, inverse = s.actionText)
-                                if (!large) {
-                                    // Keep both old/new captions measured so the label continuously
-                                    // follows the island rather than popping at a selected threshold.
+                                // A passing capsule is not a selection. Keep every
+                                // tab accessible, but only measure the destination label.
+                                if (selected && !large) {
                                     Label(name, if (compact) 11 else 12, true, s.actionText,
                                         Modifier.clearAndSetSemantics { })
                                 }
@@ -197,23 +197,27 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
                             val gap = 5.dp.roundToPx()
                             val needed = if (caption == null) Int.MAX_VALUE else
                                 caption.width + if (compact) 12.dp.roundToPx() else icon.width + gap + 12.dp.roundToPx()
-                            val room = if (caption == null) 0f else Motion.smooth((width - needed + 8.dp.toPx()) / 8.dp.toPx())
-                            val phase = Motion.smooth((geometry.phase(index) - .35f) / .65f) * room
+                            // Move the icon first. Only fade in complete words once
+                            // the entire run fits inside the slot and the moving pill.
+                            val progress = geometry.phase(index)
+                            val fits = (geometry.highlightWidth*density).roundToInt() >= needed
+                            val phase = if (fits) Motion.smooth((progress - .38f) / .42f) else 0f
+                            val labelAlpha = if (width >= needed) Motion.smooth((progress - .88f) / .12f) else 0f
                             layout(width, height) {
                                 val centeredX = (width - icon.width) / 2f
                                 val centeredY = (height - icon.height) / 2f
-                                if (caption == null) {
+                                if (caption == null || !fits) {
                                     icon.placeRelative(centeredX.roundToInt(), centeredY.roundToInt())
                                 } else if (compact) {
                                     val top = centeredY - caption.height * phase / 2f
                                     icon.placeRelative(centeredX.roundToInt(), top.roundToInt())
                                     caption.placeRelativeWithLayer((width - caption.width) / 2,
-                                        (top + icon.height).roundToInt()) { alpha = phase }
+                                        (top + icon.height).roundToInt()) { alpha = labelAlpha }
                                 } else {
                                     val left = centeredX - (gap + caption.width) * phase / 2f
                                     icon.placeRelative(left.roundToInt(), centeredY.roundToInt())
                                     caption.placeRelativeWithLayer((left + icon.width + gap).roundToInt(),
-                                        (height - caption.height) / 2) { alpha = phase }
+                                        (height - caption.height) / 2) { alpha = labelAlpha }
                                 }
                             }
                         }

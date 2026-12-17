@@ -2326,6 +2326,8 @@ class LabRenderTest {
                         // Unmerged nodes include inaccessible outgoing layouts.
                         ui.onNodeWithTag("balance",useUnmergedTree=true).assertDoesNotExist()
                         ui.onNodeWithTag("analysis-net").assertExists()
+                        ui.onNodeWithTag("Analysis").assertIsSelected()
+                        assertDisjointDockTouchTargets()
                     }
                     capture("motion-"+prefix+"-"+at)
                 }
