@@ -50,6 +50,31 @@ private fun Style.scopeDetail(scope:String):String=when(scope){
             modifier=Modifier.testTag("ai-connected-apps"),open={model.update{copy(panel=Panel.AiConnectedApps)}})
     }
 }
+private fun scopeIcon(value:String)=when(value) {
+    "finance:delete" -> LajurGlyph.Trash
+    "finance:read" -> LajurGlyph.Wallet
+    "finance:write" -> LajurGlyph.Plus
+    "profile:read" -> LajurGlyph.Person
+    "offline_access" -> LajurGlyph.Clock
+    "toolset:investments" -> LajurGlyph.Chart
+    else -> LajurGlyph.Layers
+}
+
+@Composable private fun ScopeSummary(scopes:Collection<String>) {
+    val s=style
+    Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        scopes.filterNot{it=="claudeai"}.forEach{scope->
+            val glyph=scopeIcon(scope)
+            val tone=symbolColor(glyph)
+            Row(Modifier.fillMaxWidth().padding(vertical=4.dp),
+                verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                LajurIcon(glyph,tone,Modifier.size(19.dp))
+                Label(s.scopeName(scope),14,scope=="finance:delete",if(scope=="finance:delete")s.red else s.text)
+            }
+        }
+    }
+}
+
 @Composable internal fun ConnectedAppsPanel(session:Session,model:LabModel){
     val s=style
     var target by remember{mutableStateOf<String?>(null)}
@@ -67,7 +92,7 @@ private fun Style.scopeDetail(scope:String):String=when(scope){
         PanelHeading(LajurGlyph.Tiles,app.name,app.host)
         Hairline()
         Label(s("Akses yang disetujui","Approved access"),13,true)
-        app.scopes.filter{it!="claudeai"}.forEach{scope->Label(s.scopeName(scope),13,color=if(scope=="finance:delete")s.red else s.text)}
+        ScopeSummary(app.scopes)
         if(target==app.clientId){
             Label(s("Cabut seluruh izin uji aplikasi ini?","Revoke all test scopes for this app?"),13,true)
             IntentAction(s("Cabut izin","Revoke access"),Modifier.fillMaxWidth().testTag("consent-revoke-confirm"),ActionIntent.Destructive,true){
@@ -100,10 +125,11 @@ private enum class ConsentStep { Permissions, Tools, Review }
                 offer.requested.filter{!it.startsWith("toolset:")&&it!="claudeai"}.forEachIndexed{i,scope->
                     if(i>0)SheetRule()
                     val optional=scope in setOf("finance:write","finance:delete")
-                    CatalogRow(s.scopeName(scope),s.scopeDetail(scope),tint=if(scope=="finance:delete")s.red else s.muted,
+                    val title=if(optional)s.scopeName(scope) else s.scopeName(scope)+s(" · Wajib"," · Required")
+                    CatalogRow(title,s.scopeDetail(scope),glyph=scopeIcon(scope),
+                        captionColor=if(scope=="finance:delete")s.red else s.muted,
                         selected=if(optional)scope in state.allowedMutations else null,multiple=true,modifier=Modifier.testTag("consent-scope-"+scope),
                         open=if(optional)({state=state.mutation(scope,scope !in state.allowedMutations)})else null)
-                    if(!optional)Label(s("Wajib untuk permintaan ini","Required for this request"),11,color=s.muted,modifier=Modifier.padding(horizontal=12.dp))
                 }
             }
             Action(s("Pilih fitur","Continue to toolsets"),Modifier.fillMaxWidth().testTag("consent-next"),primary=true,enabled=offer.valid){step=ConsentStep.Tools}
@@ -116,7 +142,7 @@ private enum class ConsentStep { Permissions, Tools, Review }
                     Box(Modifier.fillMaxWidth(if(state.totalCount>0)state.selectedCount.toFloat()/state.totalCount else 0f)
                         .height(8.dp).background(if(state.overCap)s.red else s.blue,RoundedCornerShape(8.dp)))
                 }
-                Label(s("Batas kompatibilitas klien: 128 tool. Jumlah di sini adalah contoh sintetis.","Client compatibility cap: 128 tools. These counts are synthetic examples."),12,color=s.muted)
+                Label(s("Aplikasi ini mendukung hingga 128 fitur. Jumlah ini hanya contoh.","Client compatibility cap: 128 tools. These counts are synthetic examples."),12,color=s.muted)
                 if(state.overCap)Label(s("Pilihan melampaui batas kompatibilitas klien.","Selection exceeds client compatibility cap."),13,color=s.red)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -127,8 +153,8 @@ private enum class ConsentStep { Permissions, Tools, Review }
                 offer.offered.forEachIndexed{i,tool->
                     if(i>0)SheetRule()
                     val scope=tool.scope
-                    CatalogRow(if(scope==null)"Core"else s.scopeName(scope),
-                        if(scope==null)s("${tool.count} tool · wajib","${tool.count} tools · required")else "${tool.count} tool",
+                    CatalogRow(if(scope==null)s("Fitur inti","Core")else s.scopeName(scope),
+                        if(scope==null)s("${tool.count} fitur · wajib","${tool.count} tools · required")else tool.count.toString()+s(" fitur"," tools"),
                         selected=scope?.let{it in state.selectedTools},multiple=true,modifier=Modifier.testTag("consent-tool-"+tool.id),
                         open=scope?.let{v->{state=state.tool(v,v !in state.selectedTools)}})
                 }
@@ -142,9 +168,9 @@ private enum class ConsentStep { Permissions, Tools, Review }
             val scopes=state.approvedScopes()
             Label(s("Tinjau akses","Review access"),18,true)
             Card{
-                scopes?.filter{it!="claudeai"}?.forEach{Label(s.scopeName(it),14,color=if(it=="finance:delete")s.red else s.text)}
+                if(scopes!=null) ScopeSummary(scopes)
                 Label(s("${state.selectedCount} fitur uji","${state.selectedCount} test tools"),13,color=s.muted)
-                if(state.overCap)Label(s("Melebihi batas 128 tool klien.","Exceeds the 128-tool client cap."),13,color=s.red)
+                if(state.overCap)Label(s("Melebihi batas 128 fitur.","Exceeds the 128-tool client cap."),13,color=s.red)
             }
             Action(s("Setujui simulasi","Approve simulation"),Modifier.fillMaxWidth().testTag("consent-approve"),primary=true,enabled=scopes!=null){
                 scopes?.let{approved->model.update{copy(panel=Panel.AiConnectedApps,sampleApps=sampleApps.filterNot{it.clientId==offer.clientId}+

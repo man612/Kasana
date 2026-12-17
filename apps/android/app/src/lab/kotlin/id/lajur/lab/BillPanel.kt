@@ -74,8 +74,7 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
         Panel.BillDetail->{
             if(b==null)return
             RevealItem(0){Card{
-                Label(b.name,23,true)
-                Label(s.billType(b.type)+" · "+s.frequency(b.frequency),13,color=s.muted)
+                PanelHeading(LajurGlyph.Repeat,b.name,s.billType(b.type)+" · "+s.frequency(b.frequency))
                 if(b.expectedAmount==null)Label(s("Nominal belum ditentukan","Amount not set"),18,true)
                 else FittedRollingMoney(b.amount,30,if(b.direction==Kind.Income)s.green else s.text)
                 Label(if(b.completed)s("Selesai","Completed")else if(b.active)s("Aktif","Active")else s("Dijeda","Paused"),13,color=s.muted)
@@ -87,18 +86,18 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                 }
             }}
             RevealItem(1){Card{
-                Label(s("Periode pembayaran","Payment period"),15,true)
-                Label(s.fullDate(b.due),20,true)
+                PanelHeading(LajurGlyph.Calendar,s.fullDate(b.due),s("Periode pembayaran","Payment period"))
                 if(b.active&&b.due!=null&&!b.completed)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Tandai lunas","Mark paid"),Modifier.weight(1f).testTag("bill-pay"),true){navigate(Panel.BillPay)}
                     Action(s("Lewati","Skip"),Modifier.weight(1f).testTag("bill-skip")){navigate(Panel.BillSkip)}
                 }
             }}
             RevealItem(2){CatalogGroup{
-                CatalogRow(s("Rekening","Account"),ledger.accounts.firstOrNull{it.id==b.accountId}?.name?:s("Tidak ditentukan","Not set"))
-                SheetRule();CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==b.categoryId}?.name?:s("Tidak ditentukan","Not set"))
-                SheetRule();CatalogRow(s("Mulai","Start"),s.fullDate(b.start))
-                SheetRule();CatalogRow(s("Berakhir","End"),s.fullDate(b.end))
+                val payer=ledger.accounts.firstOrNull{it.id==b.accountId}
+                CatalogRow(s("Rekening","Account"),payer?.name?:s("Tidak ditentukan","Not set"),account=payer,glyph=LajurGlyph.Wallet)
+                SheetRule();CatalogRow(s("Kategori","Category"),ledger.categories.firstOrNull{it.id==b.categoryId}?.name?:s("Tidak ditentukan","Not set"),glyph=LajurGlyph.Tag)
+                SheetRule();CatalogRow(s("Mulai","Start"),s.fullDate(b.start),glyph=LajurGlyph.Calendar)
+                SheetRule();CatalogRow(s("Berakhir","End"),s.fullDate(b.end),glyph=LajurGlyph.Clock)
                 if(b.notes.isNotBlank()){SheetRule();CatalogRow(s("Catatan","Notes"),b.notes)}
                 b.maxOccurrences?.let{SheetRule();CatalogRow(s("Jumlah periode","Periods"),it.toString())}
             }}

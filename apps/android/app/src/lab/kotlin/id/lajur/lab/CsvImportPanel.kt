@@ -184,7 +184,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                     Label(ledger.accounts.find{it.id==mapping.accountId}?.name.orEmpty(),14,true)
                                     Label(s("Total bersih pilihan","Selected net flow"),12,color=s.muted)
                                 }
-                                if(impact!=null) FittedRollingMoney(impact.total,19,modifier=Modifier.weight(1f),signed=true)
+                                if(impact!=null) FittedRollingMoney(impact.total,19,modifier=Modifier.weight(1f),signed=true,align=androidx.compose.ui.text.style.TextAlign.End)
                             }
                             if (impact==null) Label(s("Saldo melampaui batas. Kurangi pilihan.","Balance out of range. Reduce selection."),13,color=s.red)
                             else {

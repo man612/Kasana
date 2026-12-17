@@ -146,8 +146,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             val rows=remember(ledger,t){ledger.trackerRows(t)}
             val value=remember(ledger,t){ledger.trackerValue(t)}
             RevealItem(0){Card{
-                Label(t.name,20,true)
-                Label(s.kind(t.kind),12,color=s.muted)
+                PanelHeading(LajurGlyph.Gauge,t.name,s.kind(t.kind),pigment(t.color))
                 FittedRollingMoney(value,30)
                 t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color));Label(s("Batas ","Limit ")+s.money(it),13)}
                 Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted)

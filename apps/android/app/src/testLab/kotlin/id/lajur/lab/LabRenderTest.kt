@@ -1344,6 +1344,31 @@ class LabRenderTest {
         capture("ynab-register-done-id-390",dialog=true)
     }
 
+    @Test fun manualPriceCompletesPositionWithoutTouchingAccountBalances() {
+        start()
+        val model=ui.activity.model
+        val original=model.state.value.ledger!!
+        val day=original.asOf
+        val id="holding-demo"
+        val lot=original.savePortfolio(Portfolio(id,"Investasi jangka panjang"))
+            .savePortfolioEvent(id,PortfolioEvent("seed",PortfolioEventKind.Deposit,day.minusDays(2),2500000L))
+            .savePortfolioEvent(id,PortfolioEvent("buy",PortfolioEventKind.Buy,day.minusDays(1),symbol="TEST",units=100,price=15000,fee=2500))
+        assertNull(lot.portfolio(id)!!.balance(day).total)
+        ui.runOnIdle { model.update { copy(english=false,dark=true,ledger=lot,panel=Panel.PortfolioDetail,portfolioId=id) } }
+        ui.onNodeWithTag("portfolio-tab-1").performScrollTo().performClick()
+        ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
+        capture("portfolio-unpriced-id-390")
+        val valued=lot.savePortfolioEvent(id,PortfolioEvent("price",PortfolioEventKind.Price,day,symbol="TEST",price=16000))
+        assertEquals(2597500L,valued.portfolio(id)!!.balance(day).total!!)
+        ui.runOnIdle { model.update{copy(ledger=valued)} }
+        ui.onNodeWithTag("portfolio-tab-1").performScrollTo().performClick()
+        ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
+        capture("portfolio-valued-id-390")
+        ui.onNodeWithTag("portfolio-mark-TEST").performClick()
+        ui.onNodeWithTag("portfolio-event-save").assertExists()
+        assertEquals(original.balances,model.state.value.ledger!!.balances)
+    }
+
     @Test fun portfolioImportMapsAndCommitsRealTrades(){
         start()
         val original=ui.activity.model.state.value.ledger!!
@@ -3003,6 +3028,7 @@ class LabRenderTest {
     }
 
     @Test fun walletPrivacyRemovesAmountsAndActionsAndPreservesCardOrder() {
+        animationScale(1f)
         start()
         val model=ui.activity.model
         val book=model.state.value.ledger!!
@@ -3010,7 +3036,16 @@ class LabRenderTest {
         val first=accounts.first()
         ui.runOnIdle { model.update { copy(english=false,tab=Tab.Accounts,dark=true,walletMode=true) } }
         ui.onNodeWithTag("wallet-"+first.id).performClick()
-        ui.onNodeWithTag("wallet-visibility").performClick()
+        ui.waitForIdle()
+        ui.mainClock.autoAdvance=false
+        try {
+            ui.onNodeWithTag("wallet-visibility").performClick()
+            for (ms in 32..224 step 32) {
+                ui.mainClock.advanceTimeBy(32L)
+                capture("privacy-eye-"+ms.toString().padStart(3,'0'))
+            }
+            ui.mainClock.advanceTimeBy(600L)
+        } finally { ui.mainClock.autoAdvance=true }
         ui.onNodeWithTag("wallet-record-"+first.id).assertDoesNotExist()
         ui.onNodeWithTag("wallet-detail-"+first.id).assertDoesNotExist()
         ui.onAllNodes(hasText("Rp",substring=true),useUnmergedTree=true).assertCountEquals(0)

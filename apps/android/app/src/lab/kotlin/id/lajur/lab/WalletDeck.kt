@@ -144,7 +144,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel,hidden
     val scale=density.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("wallet-deck")) {
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
-        val peek=if (large) (56+30*scale).dp else (maxWidth*.198f).coerceIn(61.dp,82.dp)
+        val peek=if (large) (56+30*scale).dp else (maxWidth*.188f).coerceIn(61.dp,82.dp)
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
         val visible=with(density) { Rect(0f,0f,maxWidth.toPx(),(height+96.dp).toPx()) }
         Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex)) {
@@ -199,7 +199,7 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
     val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
     val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
     val recognized=art!=null || brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
-    val source=rememberGlassSource(front && !hidden && !LocalReducedMotion.current)
+    val source=rememberGlassSource(front && !hidden && !LocalReducedMotion.current && LocalGlassSource.current!=null)
     Box(modifier.shadow(6.dp,shape,clip=false).clip(shape)) {
     Box(Modifier.matchParentSize().captureGlass(source).then(paint))
     Column(Modifier.fillMaxSize()
@@ -289,23 +289,27 @@ internal fun WalletVisibility(hidden:Boolean,toggle:()->Unit) {
         else s("Sembunyikan saldo dan tindakan","Hide balances and actions")
     val blink=animateFloatAsState(if(hidden)1f else 0f,
         if(LocalReducedMotion.current) snap() else spring(.86f,520f),label="Wallet eye")
-    Box(Modifier.size(48.dp).testTag("wallet-visibility").clip(CircleShape)
-        .background(if(hidden)s.blue.copy(.17f) else s.card)
-        .semantics { contentDescription=label }.motionClick(onClick=toggle),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(23.dp)) {
+    Box(Modifier.size(48.dp).testTag("wallet-visibility").semantics { contentDescription=label }
+        .motionClick(onClick=toggle),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.size(36.dp).background(if(hidden)s.blue.copy(.17f) else s.card,CircleShape).padding(7.dp)) {
             val t=blink.value.coerceIn(0f,1f)
-            val ink=if(hidden)s.blue else s.text
+            val ink=androidx.compose.ui.graphics.lerp(s.text,s.blue,t)
             val w=size.width
             val stroke=w*.077f
             val eye=Path().apply {
                 moveTo(w*.055f,w*.50f)
-                quadraticBezierTo(w*.50f,w*(-.11f+.42f*t),w*.945f,w*.50f)
-                quadraticBezierTo(w*.50f,w*(1.11f-.42f*t),w*.055f,w*.50f)
+                quadraticBezierTo(w*.50f,w*(-.11f+.10f*t),w*.945f,w*.50f)
+                quadraticBezierTo(w*.50f,w*(1.11f-.10f*t),w*.055f,w*.50f)
                 close()
             }
             drawPath(eye,ink,style=Stroke(stroke,join=StrokeJoin.Round))
             drawCircle(ink,w*.15f*(1f-t))
-            if(t>0f) drawLine(ink,Offset(w*.14f,w*.14f),Offset(w*(.14f+.72f*t),w*(.14f+.72f*t)),stroke,StrokeCap.Round)
+            if(t>0f) {
+                val start=Offset(w*.11f,w*.11f)
+                val end=Offset(w*(.11f+.78f*t),w*(.11f+.78f*t))
+                drawLine(s.card,start,end,stroke*2.5f,StrokeCap.Round)
+                drawLine(ink,start,end,stroke,StrokeCap.Round)
+            }
         }
     }
 }

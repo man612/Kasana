@@ -317,3 +317,10 @@ Separate the collapsed balance from printed Paspor lettering.
 - Restore grouped dates in the lazy journal while keeping transaction-level hit targets. Put amounts in the top band across the deck. The eye in the wallet toolbar removes amounts, account labels and record controls from the cards. It is local presentation state, not an app lock. The bank artwork can still contain printed sample information.
 - Review the report selector, expandable pivot rows, adjustment preview, CSV stages, billing scenarios, connected apps and permissions, household, account entry, valuation and FIRE views in dark Indonesian. Simulated workflows remain isolated. Calculations and ledger write boundaries are unchanged.
 - Host evidence includes a hidden wallet and funded portfolio paths. Opaque PNGs may use an unfiltered RGB stream if smaller. The host compares every decoded pixel before saving. Check the workflow on the exact commit for test results. Physical shader, font, keyboard, touch and frame time qualification remain open.
+
+Host run 50036428365 on f98be52 passed 323 tests. Review found mismatched
+toolbar circles, dense permission labels and a cash-only holding example.
+Align the eye with a 36dp face inside a 48dp button, sample the transition,
+separate permission scopes and exercise an unpriced position followed by
+a manual quote. Refine venture, goal, tracker and bill details in the same
+lab. Recheck the follow-up SHA separately.

@@ -254,7 +254,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                 Label(account.name,15,true)
                 Label(s("Saldo saat ini","Current balance"),12,color=s.muted)
             }
-            FittedRollingMoney(current,17,modifier=Modifier.weight(1f))
+            FittedRollingMoney(current,17,modifier=Modifier.weight(1f),align=TextAlign.End)
         }
         Spacer(Modifier.height(4.dp))
         AccountTwoChoice(s("Atur ke","Set to"),s("Ubah sebesar","Adjust by"),byMode,"adjust-mode",enabled){byMode=it}

@@ -18,14 +18,13 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             val goal = ledger.catalog.goals.firstOrNull { it.id == id } ?: return
             val saved = ledger.goalValue(goal)
             RevealItem(0) { Card {
-                Label(goal.name, 20, true)
+                PanelHeading(LajurGlyph.Target,goal.name,s.goalStatus(goal.status),pigment(goal.color))
                 Label(s("Terkumpul", "Saved"), 12, color = s.muted)
                 RollingMoney(saved, 30)
                 Meter(saved, goal.target, pigment(goal.color))
-                Label(s("Target ", "Target ") + s.money(goal.target), 13)
-                goal.plannedMonthly?.let{Label(s("Rencana per bulan: ","Monthly plan: ")+s.money(it),13)}
-                Label(s.goalStatus(goal.status),12,color=s.muted)
-                Label(s("Tanggal target: ", "Target date: ") + ledger.goalDateLabel(goal,s), 12, color = s.muted)
+                ValuePair(s.money(goal.target)){Label(s("Target","Target"),13,color=s.muted)}
+                goal.plannedMonthly?.let{ValuePair(s.money(it)){Label(s("Per bulan","Monthly"),13,color=s.muted)}}
+                ValuePair(ledger.goalDateLabel(goal,s)){Label(s("Tanggal target","Target date"),13,color=s.muted)}
             } }
             RevealItem(1) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -118,7 +118,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
             val fraction=plan.progress.coerceIn(0.0,1.0)
             RatioRail(listOf(fraction to s.blue,(1.0-fraction) to s.field))
             ValuePair(((fraction*100).toInt()).toString()+"%",ink=s.blue){
-                Label(s("Target tercapai","Goal funded"),12,color=s.muted)
+                Label(s("Progres dana","Goal funded"),12,color=s.muted)
             }
             if(!assumptions) FireLine(plan)
             Hairline()
@@ -133,8 +133,10 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 }
             }
             if(!assumptions) {
-            if(plan.rangeEarly!=null)Label(s("Jika imbal hasil riil berubah ±2 poin, estimasinya ","Range ±2 points real return: ")+s.eta(plan.rangeEarly)+" – "+s.eta(plan.rangeLate),12,color=s.muted)
-            if(plan.realAnnual<=0)Label(s("Imbal hasil riil tidak positif.","Real return is not positive."),13,color=s.red)
+            if(plan.rangeEarly!=null)ValuePair(s.eta(plan.rangeEarly)+" – "+s.eta(plan.rangeLate),size=12) {
+                Label(s("Rentang hasil ±2 poin","Real return ±2 pts"),12,color=s.muted)
+            }
+            if(plan.realAnnual<=0)Label(s("Imbal hasil belum melampaui inflasi.","Real return is not positive."),13,color=s.red)
             plan.requiredMonthly20Years?.let{required->
                 Label(s("Setoran per bulan untuk target 20 tahun","Monthly contribution to reach target in 20 years"),12,color=s.muted)
                 FittedRollingMoney(safeMoney(required),21)

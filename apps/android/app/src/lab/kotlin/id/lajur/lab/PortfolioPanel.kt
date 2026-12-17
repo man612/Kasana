@@ -119,10 +119,19 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 1->{
                     Field(search,s("Cari simbol","Search symbol"),"portfolio-search"){search=it.take(30)}
                     val positions=balance.holdings.filter{it.symbol.contains(search,true)}
-                    if(positions.isEmpty())Label(s("Belum ada posisi","No holdings"),13,color=s.muted)
+                    if(positions.isEmpty())Card {
+                        if(search.isBlank())PanelHeading(LajurGlyph.Layers,s("Belum ada posisi","No holdings"),
+                            s("Pilih Catat lalu Beli untuk menambahkan aset.","Select Record and Buy to add a holding."))
+                        else PanelHeading(LajurGlyph.List,s("Simbol tidak ditemukan","No matching symbol"))
+                    }
                     PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(positions,key={it.symbol}){h->Card{
-                        CatalogRow(h.symbol,h.units.toString()+s(" unit · modal "," units · cost ")+s.money(h.basis),h.market)
-                        Label(if(h.price==null)s("Harga manual belum diisi","No manual price")else s("Harga manual: ","Manual price: ")+s.money(h.price),12,color=s.muted)
+                        ValuePair(h.market?.let{s.money(it)}?:"—",size=16) {
+                            PanelHeading(LajurGlyph.Chart,h.symbol,h.units.toString()+s(" unit"," units"))
+                        }
+                        Hairline()
+                        ValuePair(s.money(h.basis)){Label(s("Modal posisi","Cost basis"),13,color=s.muted)}
+                        if(h.price==null)Label(s("Isi harga per unit untuk menghitung nilai posisi.","Add a unit price to value this holding."),12,color=s.muted)
+                        else ValuePair(s.money(h.price)){Label(s("Harga per unit","Unit price"),13,color=s.muted)}
                         if(p.enabled)Action(s("Perbarui harga","Update price"),Modifier.fillMaxWidth().testTag("portfolio-mark-"+h.symbol)){
                             // Start an explicit price entry, no market quote inferred.
                             model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId="mark:"+h.symbol,portfolioError=false)}
@@ -134,7 +143,12 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     val recent=remember(p){p.events.sortedByDescending{it.date}}
                     PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(recent,key={it.id}){event->Card{
                         CatalogRow(s.eventKind(event.kind)+(if(event.symbol.isNotBlank())" · "+event.symbol else ""),
-                            s.day(event.date)+" · "+event.note,event.amount.takeIf{it>0}?:event.price.takeIf{it>0})
+                            listOf(s.day(event.date),event.note).filter{it.isNotBlank()}.joinToString(" · "),
+                            event.amount.takeIf{it>0}?:event.price.takeIf{it>0},glyph=when(event.kind){
+                                PortfolioEventKind.Buy,PortfolioEventKind.Sell -> LajurGlyph.Transfer
+                                PortfolioEventKind.Price -> LajurGlyph.Tag
+                                else -> LajurGlyph.Wallet
+                            })
                         if(event.units>0)Label(event.units.toString()+s(" unit · harga "," units · price ")+s.money(event.price)+" · "+s("biaya ","fees ")+s.money(event.fee),12,color=s.muted)
                         if(p.enabled)Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("portfolio-event-edit-"+event.id)){model.update{copy(panel=Panel.PortfolioEventEditor,portfolioEventId=event.id,portfolioError=false)}}
@@ -143,7 +157,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     }}}
                 }
             }
-            Label(s("Harga penilaian ditentukan pengguna; bukan kuotasi pasar.","Valuation prices are user-entered, not market quotes."),12,color=s.muted)
+            Label(s("Harga mengikuti catatan manualmu.","Valuation prices are user-entered, not market quotes."),12,color=s.muted)
         }
         Panel.PortfolioEditor->{
             val id=remember(portfolio?.id){portfolio?.id?:UUID.randomUUID().toString()}

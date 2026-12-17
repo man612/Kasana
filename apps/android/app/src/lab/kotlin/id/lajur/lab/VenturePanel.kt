@@ -43,14 +43,14 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
 }
 @Composable private fun VentureTermFields(t:VentureTermsText,change:(VentureTermsText)->Unit){
     val s=style
-    Label(s("Ketentuan investasi (%)","Investment terms (%)"),14,true)
+    PanelHeading(LajurGlyph.Loan,s("Ketentuan investasi (%)","Investment terms (%)"))
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         Column(Modifier.weight(1f)){Label(s("Biaya masuk","Entry fee"),12,color=s.muted);Field(t.entry,"0","venture-entry-percent"){change(t.copy(entry=it.take(6)))}}
         Column(Modifier.weight(1f)){Label(s("Pengelolaan","Management"),12,color=s.muted);Field(t.manage,"0","venture-management-percent"){change(t.copy(manage=it.take(6)))}}
     }
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Column(Modifier.weight(1f)){Label("Carry",12,color=s.muted);Field(t.carry,"20","venture-carry-percent"){change(t.copy(carry=it.take(6)))}}
-        Column(Modifier.weight(1f)){Label("Hurdle",12,color=s.muted);Field(t.hurdle,"0","venture-hurdle-percent"){change(t.copy(hurdle=it.take(6)))}}
+        Column(Modifier.weight(1f)){Label(s("Bagi hasil","Carry"),12,color=s.muted);Field(t.carry,"20","venture-carry-percent"){change(t.copy(carry=it.take(6)))}}
+        Column(Modifier.weight(1f)){Label(s("Ambang hasil","Hurdle"),12,color=s.muted);Field(t.hurdle,"0","venture-hurdle-percent"){change(t.copy(hurdle=it.take(6)))}}
     }
 }
 @Composable private fun VentureMoney(label:String,value:Long?,size:Int=19){
@@ -67,22 +67,27 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val deals=ledger.catalog.ventureDeals
             val metrics=remember(deals,ledger.asOf){deals.map{it.metrics(ledger.asOf)}}
             RevealItem(0){Card{
-                VentureMoney(s("NAB tercatat","Recorded NAV"),if(metrics.all{it.nav!=null||it.status==VentureStatus.Unfunded})metrics.sumOf{it.nav?:0L}else null,27)
+                if(deals.isEmpty()) {
+                    PanelHeading(LajurGlyph.Layers,s("Investasi usaha","Venture investments"),
+                        s("Tambahkan usaha, lalu catat modal awal dan pembagian hasil.","Add a company, then record capital and distributions."))
+                } else {
+                PanelHeading(LajurGlyph.Chart,s("Nilai aset bersih","Net asset value"),deals.size.toString()+s(" usaha"," deals"))
+                VentureMoney(s("Nilai tercatat","Recorded NAV"),if(metrics.all{it.nav!=null||it.status==VentureStatus.Unfunded})metrics.sumOf{it.nav?:0L}else null,27)
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     Column(Modifier.weight(1f)){VentureMoney(s("Modal & biaya bersih","Net capital & fees"),metrics.sumOf{it.paidNet})}
                     Column(Modifier.weight(1f)){VentureMoney(s("Distribusi bersih","Net distributions"),metrics.sumOf{it.distributions})}
                 }
-                Action(s("Tambah venture","Add venture deal"),Modifier.fillMaxWidth().testTag("venture-create"),true,deals.size<100){model.update{copy(panel=Panel.VentureDealEditor,ventureDealId=null,ventureError=false)}}
+                }
+                Action(s("Tambah investasi usaha","Add venture deal"),Modifier.fillMaxWidth().testTag("venture-create"),true,deals.size<100){model.update{copy(panel=Panel.VentureDealEditor,ventureDealId=null,ventureError=false)}}
                 Action(s("Kelola platform","Manage platforms"),Modifier.fillMaxWidth().testTag("venture-platforms")){model.update{copy(panel=Panel.VenturePlatforms,venturePlatformId=null,ventureError=false)}}
             }}
-            if(deals.isEmpty())Label(s("Belum ada investasi venture","No venture investments yet"),14,color=s.muted)
             var query by remember{mutableStateOf("")}
             if(deals.isNotEmpty())Field(query,s("Cari venture","Search deals"),"venture-search"){query=it.take(100)}
             PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(deals.filter{it.name.contains(query,true)},key={it.id}){d->
                     val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
                     Card{
-                        CatalogRow(d.name,s.ventureStatus(m.status)+" · "+(ledger.venturePlatform(d.platformId)?.name?:s("Mandiri","Independent")),m.nav,modifier=Modifier.testTag("venture-"+d.id),glyph=LajurGlyph.Chart,
+                        CatalogRow(d.name,s.ventureStatus(m.status)+" · "+(ledger.venturePlatform(d.platformId)?.name?:s("Tanpa platform","Independent")),m.nav,modifier=Modifier.testTag("venture-"+d.id),glyph=LajurGlyph.Chart,
                             open={model.update{copy(panel=Panel.VentureDealDetail,ventureDealId=d.id,ventureError=false)}})
                         if(m.nav==null&&m.status!=VentureStatus.Unfunded)Label(s("Perbarui NAB setelah arus dana","Update NAV after cash flow"),12,color=s.muted)
                     }
@@ -95,10 +100,9 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             if(ledger.catalog.venturePlatforms.isEmpty())Label(s("Belum ada platform","No platforms yet"),14,color=s.muted)
             PanelList(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(ledger.catalog.venturePlatforms,key={it.id}){p->Card{
-                    Label(p.name,16,true)
-                    if(p.website.isNotBlank())Label(p.website,12,color=s.muted)
+                    PanelHeading(LajurGlyph.Globe,p.name,p.website.takeIf{it.isNotBlank()})
                     if(p.description.isNotBlank())Label(p.description,13,color=s.muted)
-                    Label(s("Biaya masuk ","Entry ")+bpsText(p.terms.entryBps)+"% · Carry "+bpsText(p.terms.carryBps)+"%",12,color=s.muted)
+                    Label(s("Biaya masuk ","Entry ")+bpsText(p.terms.entryBps)+s("% · Bagi hasil ","% · Carry ")+bpsText(p.terms.carryBps)+"%",12,color=s.muted)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("venture-platform-edit-"+p.id)){model.update{copy(panel=Panel.VenturePlatformEditor,venturePlatformId=p.id,ventureError=false)}}
                         IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("venture-platform-delete-"+p.id),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VenturePlatformDelete,venturePlatformId=p.id,ventureError=false)}}
@@ -113,6 +117,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             var description by remember(id){mutableStateOf(platform?.description.orEmpty())}
             var terms by remember(id){mutableStateOf(VentureTermsText(platform?.terms?:VentureTerms()))}
             FormWithPinnedAction({
+                PanelHeading(LajurGlyph.Globe,s("Informasi platform","Platform details"))
                 Field(name,s("Nama platform","Platform name"),"venture-platform-name"){name=it.take(100)}
                 Field(website,s("Situs (opsional, https://)","Website (optional, https://)"),"venture-platform-website"){website=it.take(200)}
                 Field(description,s("Deskripsi","Description"),"venture-platform-description"){description=it.take(500)}
@@ -148,8 +153,9 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val exit=expected.takeIf{it.isNotBlank()}?.let{runCatching{LocalDate.parse(it)}.getOrNull()}
             val valid=name.isNotBlank()&&principal.wholeInput() && principal.toLong()>0&&day!=null&&(expected.isBlank()||exit!=null)&&terms.parsed()!=null&&(fee.isEmpty()||fee.wholeInput())
             FormWithPinnedAction({
-                Field(name,s("Nama venture","Deal name"),"venture-name"){name=it.take(100)}
-                DetailChoice(s("Platform","Platform"),ledger.venturePlatform(platformId)?.name?:s("Mandiri","Independent"),Modifier.testTag("venture-platform-choice")){choosePlatform=!choosePlatform}
+                PanelHeading(LajurGlyph.Layers,s("Informasi usaha","Deal details"))
+                Field(name,s("Nama usaha","Deal name"),"venture-name"){name=it.take(100)}
+                DetailChoice(s("Platform","Platform"),ledger.venturePlatform(platformId)?.name?:s("Tanpa platform","Independent"),Modifier.testTag("venture-platform-choice")){choosePlatform=!choosePlatform}
                 if(choosePlatform)CatalogGroup{
                     CatalogRow(s("Tanpa platform","No platform"),selected=platformId==null,open={platformId=null;choosePlatform=false})
                     ledger.catalog.venturePlatforms.forEach{p->SheetRule();CatalogRow(p.name,selected=platformId==p.id,open={
@@ -190,9 +196,8 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
             val closed=m.status in setOf(VentureStatus.FullyExited,VentureStatus.WrittenOff)
             RevealItem(0){Card{
-                Label(d.name,17,true)
-                Label(s.ventureStatus(m.status),13,color=s.muted)
-                VentureMoney(s("NAB tercatat","Recorded NAV"),m.nav,28)
+                PanelHeading(LajurGlyph.Chart,d.name,s.ventureStatus(m.status))
+                VentureMoney(s("Nilai aset bersih","Recorded NAV"),m.nav,27)
                 Label(if(m.navDate!=null)s("Tanggal penilaian: ","Valuation date: ")+s.day(m.navDate)else s("Belum ada nilai yang valid setelah arus dana.","No valid valuation after cash flow."),12,color=s.muted)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Column(Modifier.weight(1f)){VentureMoney(s("Modal & biaya bersih","Net capital & fees"),m.paidNet)}
@@ -202,11 +207,12 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                     Column(Modifier.weight(1f)){VentureMoney(s("Laba/rugi tercatat","Recorded P/L"),m.pnl)}
                     Column(Modifier.weight(1f)){VentureMoney(s("Modal dikembalikan","Capital refunded"),m.refunds)}
                 }
+                Hairline()
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Column(Modifier.weight(1f)){Label("TVPI",12,color=s.muted);Label(m.tvpi?.let{String.format(Locale.US,"%.2fx",it)}?:"—",19,true)}
-                    Column(Modifier.weight(1f)){Label("DPI",12,color=s.muted);Label(m.dpi?.let{String.format(Locale.US,"%.2fx",it)}?:"—",19,true)}
+                    Column(Modifier.weight(1f)){Label(s("Nilai total / modal","TVPI"),12,color=s.muted);Label(m.tvpi?.let{String.format(if(s.english)Locale.US else Locale.forLanguageTag("id-ID"),"%.2f×",it)}?:"—",19,true)}
+                    Column(Modifier.weight(1f)){Label(s("Distribusi / modal","DPI"),12,color=s.muted);Label(m.dpi?.let{String.format(if(s.english)Locale.US else Locale.forLanguageTag("id-ID"),"%.2f×",it)}?:"—",19,true)}
                 }
-                Label(s("Rasio lokal memakai modal dan biaya bersih; carry diisi manual. Bukan hasil waterfall otomatis.","Local multiples use net capital and fees; carry is entered manually. Not an automatic waterfall."),12,color=s.muted)
+                Label(s("Modal mencakup biaya bersih. Bagi hasil diisi manual.","Local multiples use net capital and fees; carry is entered manually. Not an automatic waterfall."),12,color=s.muted)
             }}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Action(s("Aktivitas","Activity"),Modifier.weight(1f).testTag("venture-add-event"),true,!closed){model.update{copy(panel=Panel.VentureEventEditor,ventureEventId=null,ventureError=false)}}
@@ -214,11 +220,11 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("venture-delete"),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VentureDealDelete,ventureError=false)}}
             }
             CatalogGroup{
-                CatalogRow(s("Platform","Platform"),ledger.venturePlatform(d.platformId)?.name?:s("Mandiri","Independent"));SheetRule()
-                CatalogRow(s("Pokok investasi","Principal"),amount=d.principal);SheetRule()
-                CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee);SheetRule()
-                CatalogRow(s("Biaya dibayar","Fees paid"),amount=m.fees);SheetRule()
-                CatalogRow("Carry",amount=m.carry)
+                CatalogRow(s("Platform","Platform"),ledger.venturePlatform(d.platformId)?.name?:s("Tanpa platform","Independent"));SheetRule()
+                CatalogRow(s("Pokok investasi","Principal"),amount=d.principal,glyph=LajurGlyph.Wallet);SheetRule()
+                CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee,glyph=LajurGlyph.Tag);SheetRule()
+                CatalogRow(s("Biaya dibayar","Fees paid"),amount=m.fees,glyph=LajurGlyph.Cards);SheetRule()
+                CatalogRow(s("Bagi hasil","Carry"),amount=m.carry,glyph=LajurGlyph.Transfer)
                 if(d.company.isNotBlank()){SheetRule();CatalogRow(d.company)}
                 if(d.notes.isNotBlank()){SheetRule();CatalogRow(d.notes)}
             }
@@ -258,12 +264,13 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val valid=event!=null && (!grossRequired || gross.wholeInput()) &&
                 (!carryBearing || carry.wholeInput()) && (!navRequired || nav.wholeInput()) && (runCatching{d.copy(events=d.events+event).metrics(ledger.asOf)}.isSuccess)
             FormWithPinnedAction({
+                PanelHeading(LajurGlyph.Layers,d.name,s.day(parsedDate?:d.investmentDate))
                 DetailChoice(s("Jenis aktivitas","Activity type"),s.ventureKind(kind),Modifier.testTag("venture-event-kind")){if(!initial)expanded=!expanded}
                 if(expanded)CatalogGroup{
                     VentureEventKind.entries.filter{it!=VentureEventKind.Initial}.forEachIndexed{i,k->if(i>0)SheetRule();CatalogRow(s.ventureKind(k),selected=kind==k,modifier=Modifier.testTag("venture-kind-"+k.name),open={kind=k;expanded=false;gross="";carry="";nav=""})}
                 }
                 if(initial){
-                    CatalogGroup{CatalogRow(s("Pokok","Principal"),amount=d.principal);SheetRule();CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee)}
+                    CatalogGroup{CatalogRow(s("Pokok","Principal"),amount=d.principal,glyph=LajurGlyph.Wallet);SheetRule();CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee)}
                 }else Field(date,"YYYY-MM-DD","venture-event-date"){date=it.take(10)}
                 if(grossRequired){Label(s("Jumlah bruto (IDR)","Gross amount (IDR)"),13,true);Field(gross,"IDR","venture-event-gross",true,18){gross=it}}
                 if(carryBearing){
