@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.File
 import org.junit.Assert.*
@@ -674,9 +676,29 @@ class LabRenderTest {
         ui.onNodeWithText("Rp101,288,000").assertExists()
     }
 
+    // Examine sibling click targets in every settled sheet capture. Use clipped
+    // bounds so a scrolled-off field is not counted. Exclude parent/child
+    // actions, the backdrop, and in-flight samples deliberately held mid-frame.
+    private fun checkSheetActions(name: String) {
+        val actions = ui.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("sheet")))
+            .fetchSemanticsNodes().filterNot { it.boundsInRoot.isEmpty }
+        for ((index, first) in actions.withIndex()) for (j in 0 until index) {
+            val second = actions[j]
+            if (first.parent?.id != second.parent?.id) continue
+            val a = first.boundsInRoot
+            val b = second.boundsInRoot
+            val overlap = a.intersect(b)
+            if (overlap.width > 1f && overlap.height > 1f) {
+                val tag = SemanticsProperties.TestTag
+                fail("$name overlapping actions: ${first.config.getOrNull(tag)} $a and ${second.config.getOrNull(tag)} $b")
+            }
+        }
+    }
+
     // Software capture of the actual activity content. Not physical pixels or an optical shader test.
     private fun capture(name: String, dialog: Boolean = false) {
         ui.waitForIdle()
+        if (ui.mainClock.autoAdvance && ui.activity.model.state.value.panel != null) checkSheetActions(name)
         val bitmap = ui.runOnIdle {
             val root = ui.activity.window.decorView
             Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
@@ -3023,5 +3045,34 @@ class LabRenderTest {
             assertEquals(box.width,box.height,.01f)
         }
         capture("wallet-marks-id-390")
+    }
+
+    @Test @Config(qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun walletAndJournalAtNarrowWidthWithLargeType() {
+        start()
+        val model=ui.activity.model
+        animationScale(0f)
+        try {
+            ui.runOnIdle {
+                model.update { copy(english=false,dark=true,walletMode=true,tab=Tab.Accounts) }
+                ui.activity.setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+                }
+            }
+            val first=model.state.value.ledger!!.sortedAccounts(AccountSort.Auto).first().id
+            ui.onNodeWithTag("wallet-"+first).performClick()
+            assertTrue(bounds("wallet-toggle").right < bounds("account-sort").left)
+            assertTrue(bounds("wallet-detail-"+first).right < bounds("wallet-record-"+first).left)
+            capture("wallet-large-id-320")
+            ui.onNodeWithTag("wallet-detail-"+first).performClick()
+            ui.onNodeWithTag("account-edit").performScrollTo().performClick()
+            ui.onNodeWithTag("card-style").performScrollTo().performClick()
+            ui.onNodeWithTag("finish-halo").performScrollTo()
+            assertTrue(bounds("finish-halo").bottom <= bounds("account-save").top)
+            capture("wallet-design-large-id-320")
+            ui.runOnIdle { model.update { copy(tab=Tab.Journal,panel=null) } }
+            assertTrue(bounds("search").right < bounds("journal-filters").left)
+            capture("journal-large-id-320")
+        } finally { animationScale(1f) }
     }
 }

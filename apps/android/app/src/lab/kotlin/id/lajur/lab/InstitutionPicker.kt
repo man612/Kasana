@@ -156,18 +156,18 @@ internal fun CashGlyph(ink: Color, size: Dp) {
 }
 
 @Composable
-internal fun InstitutionPicker(preview: Account, enabled: Boolean, choose: (String?) -> Unit) {
+internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boolean,
+    expand: (Boolean) -> Unit, choose: (String?) -> Unit) {
     val s = style
     val focus = LocalFocusManager.current
     val auto = s("Otomatis","Automatic")
     val fallback = s("Inisial","Initials")
     val cash = s("Tunai","Cash")
     val display = preview.institution()?.title ?: if (preview.markKey() == CASH_MARK) cash else fallback
-    var expanded by remember { mutableStateOf(false) }
     val state = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
     CatalogRow(s("Logo rekening", "Account logo"), if (preview.logoKey == null) "$auto · $display" else display,
         modifier = Modifier.testTag("logo-picker").semantics { stateDescription = state },
-        open = if (enabled) ({ focus.clearFocus(); expanded = !expanded }) else null)
+        open = if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
     if (!expanded) return
     var query by remember { mutableStateOf("") }
     var group by remember { mutableIntStateOf(0) }
@@ -180,7 +180,7 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, choose: (Stri
         }
     }
     fun select(value: String?) {
-        if (enabled) { focus.clearFocus(); choose(value); expanded = false }
+        if (enabled) { focus.clearFocus(); choose(value); expand(false) }
     }
     SearchEntry(query, s("Cari bank atau dompet", "Find bank or wallet"), "logo-search") { query = it }
     if (query.isBlank()) {

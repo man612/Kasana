@@ -78,6 +78,8 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     var opening by remember{mutableStateOf("0")}
     var negative by remember{mutableStateOf(false)}
     var limit by remember{mutableStateOf("0")}
+    var designOpen by remember { mutableStateOf(false) }
+    var logoOpen by remember { mutableStateOf(false) }
     var chooseKind by remember { mutableStateOf(false) }
     var choosePayment by remember { mutableStateOf(false) }
     val summary = remember { BringIntoViewRequester() }
@@ -104,8 +106,14 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         }
         Label(s("Nama akun","Account name"),13,true,s.muted)
         Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
-        InstitutionPicker(preview, enabled) { logo = it; previewRevision++ }
-        CardStylePicker(preview, enabled) { cardStyle = it }
+        InstitutionPicker(preview, enabled, logoOpen, { logoOpen=it; designOpen=false }) {
+            logo = it
+            previewRevision++
+        }
+        CardStylePicker(preview, enabled, designOpen, { designOpen=it; logoOpen=false }) {
+            cardStyle=it
+            previewRevision++
+        }
         Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
         Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
         Palette(color,enabled){color=it}

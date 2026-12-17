@@ -542,7 +542,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                 }
                 if (panel == Panel.Editor) {
-                    Column(Modifier.fillMaxWidth().offset { IntOffset(0, (visibleHeight - contentHeight).coerceAtLeast(-contentHeight + 96.dp.roundToPx()).coerceAtMost(visibleHeight)) }) {
+                    Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }) {
                         EntryFooter(session, ledger, model, closing, transferPending)
                     }
                 }

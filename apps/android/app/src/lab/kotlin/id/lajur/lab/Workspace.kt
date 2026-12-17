@@ -52,9 +52,11 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
         PeriodRail(month, session.offset, ledger.months.lastIndex,
             open = { model.update { copy(panel = Panel.Period) } }) { n -> model.update { copy(offset = n) } }
     }
-    Column(Modifier.fillMaxSize()) {
-        WorkspaceToolbar(tab, session, model, period)
-        WorkspaceList(scroll, tab, ledger, session, month, paired, result, reveal, model)
+    CompositionLocalProvider(LocalIconProgress provides reveal) {
+        Column(Modifier.fillMaxSize()) {
+            WorkspaceToolbar(tab, session, model, period)
+            WorkspaceList(scroll, tab, ledger, session, month, paired, result, reveal, model)
+        }
     }
 }
 
@@ -451,7 +453,7 @@ private fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
     val s = style
     val top = month.spending.firstOrNull()
     val last = month.points.lastOrNull()?.date
-    val period = if (last != null && last.dayOfMonth < month.month.lengthOfMonth())
+    val period = if (last != null)
         (if (last.dayOfMonth > 1) "1–" else "") + s.day(last) + " " + last.year
         else s.month(month.month)
     val share = if (top == null || month.expense <= 0L) 0

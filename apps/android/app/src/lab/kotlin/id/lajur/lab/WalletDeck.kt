@@ -204,19 +204,21 @@ private fun CardChip() {
 }
 
 @Composable
-internal fun CardStylePicker(preview: Account, enabled: Boolean, choose: (String?) -> Unit) {
+internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boolean,
+    expand: (Boolean) -> Unit, choose: (String?) -> Unit) {
     val s = style
-    var expanded by remember { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val finish = preview.finish()
     val auto = s("Otomatis","Automatic")
+    val state = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
     CatalogRow(s("Desain kartu","Card design"), (if (preview.cardStyle == null) "$auto · " else "") + s(finish.id,finish.en),
-        modifier=Modifier.testTag("card-style"),glyph=LajurGlyph.Cards,
-        open=if (enabled) ({ expanded = !expanded }) else null)
+        modifier=Modifier.testTag("card-style").semantics { stateDescription=state },glyph=LajurGlyph.Cards,
+        open=if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
     if (expanded) {
         val light = rememberUpdatedState(1f)
         val reveal = rememberReveal(Unit,370)
         CatalogRow(auto,selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),
-            open=if(enabled) ({ choose(null); expanded=false }) else null)
+            open=if(enabled) ({ choose(null); expand(false) }) else null)
         val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
         Finish.entries.chunked(columns).forEachIndexed { index, pair ->
             Row(Modifier.fillMaxWidth().revealAt(reveal,index), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -224,13 +226,13 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, choose: (String
                     val active = option.key == preview.cardStyle
                     Column(Modifier.weight(1f).testTag("finish-"+option.key).motionSelect(active, enabled) {
                         choose(option.key)
-                        expanded=false
+                        expand(false)
                     }.padding(vertical=4.dp)) {
                         val shape = RoundedCornerShape(12.dp)
                         Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).engrave(option,light)
                             .border(if (active) 2.dp else 1.dp, if (active) s.blue else Color.White.copy(.16f),shape)
                             .padding(9.dp)) {
-                            LajurIcon(LajurGlyph.Cards,Color.White,Modifier.size(21.dp))
+                            AccountMark(preview,24.dp,captioned=true)
                         }
                         Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
                             Label(s(option.id,option.en),12,true,modifier=Modifier.weight(1f))

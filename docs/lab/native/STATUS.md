@@ -250,3 +250,9 @@ animate the pinned forms with the measured sheet edge, distinguish actual
 spend from average recurring expenses, and sample wallet and journal motion.
 Local review remains synthetic. Host rendering does not verify device IME,
 GPU blur, frame pacing, or physical accessibility.
+
+Run 50008001217 caught a duplicate November label in the dashboard. Give
+spending an explicit date interval for full months as well as partial months.
+Keep the original navigation assertion. Add sibling touch-rectangle checks
+for settled sheet captures, narrow 150% wallet coverage and shared icon motion.
+Only one artwork chooser can be expanded in an account editor at a time.

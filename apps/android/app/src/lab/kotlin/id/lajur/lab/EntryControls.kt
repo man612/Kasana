@@ -51,7 +51,10 @@ internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () 
         .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(32.dp).background(s.field, androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center) {
-            LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(18.dp))
+            val appear = rememberReveal(Unit, 360)
+            CompositionLocalProvider(LocalIconProgress provides appear) {
+                LajurIcon(LajurGlyph.Layers, s.text, Modifier.size(18.dp))
+            }
         }
     }
 }
