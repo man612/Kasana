@@ -73,10 +73,20 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
     val selected = remember(ids,eligible) { eligible.filter { it.id in ids } }
     val action = kind
     val locked = matching.size - eligible.size
-    Label(ids.size.toString()+s(" dipilih"," selected")+" · "+eligible.size+s(" tersedia"," available"),
-        15,true,modifier=Modifier.testTag("batch-count"))
+    Card {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Badge(LajurGlyph.Layers)
+            Column(Modifier.weight(1f)) {
+                Label(ids.size.toString()+s(" dipilih"," selected")+" · "+eligible.size+s(" tersedia"," available"),
+                    15,true,modifier=Modifier.testTag("batch-count"))
+                Label(s("Maksimal 100 transaksi","100 entries maximum"),12,color=s.muted)
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        RatioRail(listOf(ids.size.toDouble() to s.blue,(100-ids.size).toDouble() to s.muted.copy(.12f)))
+    }
     if (!editing) {
-        Label(s("Maksimal 100. $locked transaksi terlindungi atau tertaut tidak ditampilkan.",
+        Label(s("$locked transaksi terkunci atau tertaut disembunyikan.",
             "Up to 100. $locked protected or linked transactions are hidden."),12,color=s.muted)
         val visible = eligible.drop(page*8).take(8)
         if (visible.isEmpty()) return
@@ -93,8 +103,8 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
             visible.forEachIndexed { index, row ->
                 if (index>0) SheetRule()
                 val checked = row.id in ids
-                CatalogRow(row.note.ifBlank { row.category.name }, s.day(row.date)+" "+row.date.year+" · "+row.account.name,
-                    amount=row.signed, selected=checked,multiple=true,modifier=Modifier.testTag("batch-row-$index"),
+                CatalogRow(row.note.ifBlank { row.category.name }, s.day(row.date)+" · "+row.account.name,
+                    amount=row.signed, account=row.account, selected=checked,multiple=true,modifier=Modifier.testTag("batch-row-$index"),
                     open=if (checked || ids.size<100) ({ ids=if(checked) ids-row.id else ids+row.id }) else null)
             }
         }

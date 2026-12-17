@@ -62,16 +62,40 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
         .testTag("widget-${placement.id.key}").motionClick { model.update { openWidget(placement.id) } }
         .clip(RoundedCornerShape(20.dp)).background(s.card).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Label(s.widgetName(placement.id), 12, true, s.muted)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            LajurIcon(placement.id.icon(),s.blue,Modifier.size(18.dp))
+            Label(s.widgetName(placement.id),13,true,modifier=Modifier.weight(1f))
+            ChoiceChevron()
+        }
         data.amount?.let { FittedRollingMoney(it, if (placement.width > 1) 26 else 18,
             signed=placement.id==WidgetId.Planned || placement.id==WidgetId.CashFlow) }
         Label(data.description, 12, color = s.muted)
-        data.rows.take(if (placement.rows > 1) 5 else 2).forEach { row ->
+        val count=if(placement.rows>1) 5 else 2
+        if(data.rows.isNotEmpty()) {
+            val tones=listOf(s.blue,s.green,androidx.compose.ui.graphics.Color(0xffefa54e),s.muted)
+            if(data.rows.all { it.amount>=0 }) RatioRail(data.rows.mapIndexed { i,r ->
+                r.amount.toDouble() to (r.color?.let { pigment(it) } ?: tones[i%tones.size])
+            })
+        }
+        data.rows.take(count).forEach { row ->
             ValuePair(s.money(row.amount),Modifier.fillMaxWidth(),size=12) {
-                Label(row.title,12,lines=2)
+                Label(row.title,12,true,lines=2)
             }
         }
+        if(data.rows.size>count) Label("+"+(data.rows.size-count)+s(" lainnya"," more"),11,color=s.muted)
     }
+}
+
+private fun WidgetId.icon()=when(this) {
+    WidgetId.Budget,WidgetId.Goals,WidgetId.CategoryTracker -> LajurGlyph.Target
+    WidgetId.Subscriptions -> LajurGlyph.Repeat
+    WidgetId.Latest -> LajurGlyph.List
+    WidgetId.Planned -> LajurGlyph.Calendar
+    WidgetId.Credit,WidgetId.CashAccounts,WidgetId.NetWorth -> LajurGlyph.Wallet
+    WidgetId.Tags -> LajurGlyph.Tag
+    WidgetId.Pace,WidgetId.Trackers -> LajurGlyph.Gauge
+    WidgetId.CashFlow -> LajurGlyph.Transfer
+    else -> LajurGlyph.Chart
 }
 
 @Composable
@@ -148,7 +172,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
             .semantics { selected=browse },primary=browse) { switch(true) }
     }
     if (browse) SearchEntry(search,s("Cari widget","Find widget"),"layout-search") { search=it }
-    LazyColumn(Modifier.weight(1f,fill=false).fillMaxWidth().testTag("layout-list"),state=state,
+    LazyColumn(Modifier.softEdges(state,s.popup).weight(1f,fill=false).fillMaxWidth().testTag("layout-list"),state=state,
         verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)) {
         if (browse) {
             if (matches.isEmpty()) item("empty") {
@@ -175,6 +199,8 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                 if (rows.isEmpty()) Label(s("Tambahkan widget untuk mengisi dasbor.","Add widgets to fill your dashboard."),13,color=s.muted)
                 else Column(Modifier.fillMaxWidth().testTag("layout-preview").resizeForContent(),
                     verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    val month=ledger.months[session.offset]
+                    Label(s("Pratinjau","Preview")+"  ·  "+s.month(month.month),12,true,s.muted,Modifier.padding(vertical=5.dp))
                     rows.forEach { row ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             row.forEach { p ->
@@ -187,7 +213,18 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                                         scope.launch { if(reduced) state.scrollToItem(position) else state.animateScrollToItem(position) }
                                     }.background(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(14.dp))
                                     .padding(8.dp),contentAlignment=Alignment.Center) {
-                                    Label(s.widgetName(p.id),11,true,if(active)s.blue else s.text,align=androidx.compose.ui.text.style.TextAlign.Center)
+                                    val data=remember(p,ledger,month,s.english) { ledger.widget(p,month,s.english) }
+                                    Column(Modifier.fillMaxWidth().padding(3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                            LajurIcon(p.id.icon(),s.blue,Modifier.size(16.dp))
+                                            Label(s.widgetName(p.id),11,true,if(active)s.blue else s.muted)
+                                        }
+                                        if(p.id==WidgetId.Balance) Trend(month,Modifier.fillMaxWidth().height(34.dp))
+                                        else if(p.id==WidgetId.Latest) month.entries.firstOrNull()?.let {
+                                            Label(it.note.ifBlank { it.category.name },13,true,lines=1)
+                                        }
+                                        else data.amount?.let { Label(s.money(it),14,true) }
+                                    }
                                 }
                             }
                         }
@@ -201,13 +238,14 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                 Column(Modifier.fillMaxWidth().then(if(reduced) Modifier else Modifier.animateItem())
                     .clip(RoundedCornerShape(18.dp)).background(s.field).resizeForContent()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).heightIn(min=58.dp).testTag("configure-"+id.key)
+                        Box(Modifier.padding(start=6.dp,end=4.dp)) { Badge(id.icon()) }
+                        Column(Modifier.weight(1f).heightIn(min=62.dp).testTag("configure-"+id.key)
                             .semantics { stateDescription=if(isOpen)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
                             .motionClick { expanded=if(isOpen)null else id }.padding(horizontal=6.dp,vertical=7.dp),
                             verticalArrangement=Arrangement.Center) {
                             Label(label,13,true)
                             Label(if(isOpen)s("Tutup rincian","Hide details") else
-                                "${placement.width} × ${placement.rows}  ·  "+s("Atur","Edit"),11,color=s.muted)
+                                "${placement.width} × ${placement.rows}  ·  "+s("Sesuaikan","Customize"),11,color=s.muted)
                         }
                         for(step in listOf(-1,1)) {
                             val up=step<0

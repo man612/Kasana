@@ -74,7 +74,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val filter = session.filter
     val filters = session.filters
     val stream = rememberReveal(filters to filter, 300)
-    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().testTag("workspace"),
+    LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().softEdges(scroll,s.canvas,false).testTag("workspace"),
         contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)) {
         when (tab) {
             Tab.Dashboard -> {
@@ -96,7 +96,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             else -> Row(surface.height(IntrinsicSize.Min),
                                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 row.forEach { placement ->
-                                    val tile=Modifier.weight(1f).fillMaxHeight()
+                                    val pair=row.size==2 && row.all { it.id==WidgetId.Spending || it.id==WidgetId.Subscriptions }
+                                    val tile=Modifier.weight(1f).then(if(pair) Modifier.aspectRatio(1f) else Modifier.fillMaxHeight())
                                     when(placement.id) {
                                         WidgetId.Spending -> SpendingTile(month,tile) {
                                             model.update { copy(panel=Panel.Report,report=ReportKind.Spending) }
@@ -236,21 +237,23 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                                 heading()
                                 contentDescription = s.day(date) + " " + date.year + s(", arus bersih ", ", net flow ") + amount
                             }, s.muted, 12) {
-                            Label(dateLabel+", "+s.day(date) + if (date.year!=ledger.asOf.year) " "+date.year else "", 13, true, s.text)
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                                Label(date.dayOfMonth.toString().padStart(2,'0'),21,true,if(date==ledger.asOf)s.blue else s.text)
+                                Column {
+                                    Label(dateLabel,12,true)
+                                    Label(s.month(java.time.YearMonth.from(date)),11,color=s.muted)
+                                }
+                            }
                         }
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->
-                        val shape = RoundedCornerShape(topStart = if (index == 0) 16.dp else 0.dp,
-                            topEnd = if (index == 0) 16.dp else 0.dp,
-                            bottomStart = if (index == rows.lastIndex) 16.dp else 0.dp,
-                            bottomEnd = if (index == rows.lastIndex) 16.dp else 0.dp)
-                        Column(Modifier.tabItem(stream, groupIndex + index + 2).clip(shape).background(s.card)
-                            .padding(horizontal = 14.dp)) {
+                        Column(Modifier.tabItem(stream, groupIndex + index + 2)
+                            .padding(horizontal=4.dp)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
                                     e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Budget) && it!=e.signed
                                 })
-                            if (index != rows.lastIndex) Box(Modifier.padding(start=50.dp)) { Hairline() }
+                            Box(Modifier.padding(start=50.dp)) { Hairline() }
                         }
                     }
                 }
@@ -427,7 +430,7 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
     val delta=Math.subtractExact(month.closing,month.opening)
     val ink=if(delta<0)s.red else if(delta>0)s.green else s.muted
     Column(Modifier.fillMaxWidth().testTag("widget-balance-trend").clip(RoundedCornerShape(22.dp))
-        .background(s.card).padding(horizontal=15.dp,vertical=13.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        .background(s.card).padding(horizontal=15.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
         Column(Modifier.fillMaxWidth().testTag("balance").motionClick { model.update { copy(panel=Panel.Trend) } }) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(s("Saldo rekening","Account balance"),13,true,s.muted,
@@ -443,13 +446,9 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
                 Label(s("sejak awal bulan","since month start"),11,color=s.muted)
             }
         }
-        Trend(month,Modifier.fillMaxWidth().height(77.dp).motionClick {
+        Trend(month,Modifier.fillMaxWidth().height(62.dp).motionClick {
             model.update { copy(panel=Panel.Trend) }
         })
-        Row(Modifier.fillMaxWidth().padding(start=3.dp,end=3.dp,bottom=4.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-            Label(s.day(month.points.first().date),11,color=s.muted)
-            if(month.points.size>1) Label(s.day(month.points.last().date),11,color=s.muted)
-        }
         @Composable fun Shortcut(label:String,mod:Modifier,go:()->Unit) {
             Box(mod.heightIn(min=48.dp).motionClick(onClick=go).background(s.field,RoundedCornerShape(18.dp))
                 .padding(horizontal=4.dp,vertical=5.dp),contentAlignment=Alignment.Center) {
@@ -475,20 +474,27 @@ private fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
     val period = if (last != null) (if(last.dayOfMonth>1)"1–" else "") + s.day(last) + " " + last.year
         else s.month(month.month)
     Insight(modifier.testTag("insight-spending"),s("Pengeluaran","Spending"),month.expense,
-        period,LajurGlyph.Chart,s.red,open)
+        period,LajurGlyph.Chart,s.red,open,month.spending.map { it.second.toDouble() to pigment(it.first.color) },
+        month.spending.maxByOrNull { it.second }?.first?.name ?: s("Belum ada belanja","No spending"))
 }
 
 @Composable
 private fun BillsTile(ledger:Ledger,modifier:Modifier,open:()->Unit) {
     val s = style
+    val bills=ledger.activeBills().filter { it.direction==Kind.Expense }
+    val next=bills.mapNotNull { it.due }.minOrNull()
     Insight(modifier.testTag("insight-bills"),s("Tagihan rutin","Recurring bills"),ledger.bills.monthly(),
-        s("Rata-rata per bulan","Monthly average"),LajurGlyph.Repeat,s.blue,open)
+        s("Rata-rata per bulan","Monthly average"),LajurGlyph.Repeat,s.blue,open,
+        bills.map { it.amount.toDouble()*it.frequency.annualCount to pigment(it.color) },
+        if(next==null)s("Tanpa jadwal","No schedule") else s("Tempo ","Due ")+s.day(next))
 }
 
 @Composable
-private fun Insight(modifier:Modifier,title:String,amount:Long,period:String,glyph:LajurGlyph,tint:Color,open:()->Unit) {
+private fun Insight(modifier:Modifier,title:String,amount:Long,period:String,glyph:LajurGlyph,tint:Color,open:()->Unit,shares:List<Pair<Double,Color>>,hint:String) {
     val s = style
-    Column(modifier.clip(RoundedCornerShape(20.dp)).motionClick(onClick=open)
+    val square=LocalConfiguration.current.screenWidthDp>=360 && LocalDensity.current.fontScale<=1.12f && LocalConfiguration.current.screenWidthDp<600
+    val block=modifier
+    Column(block.clip(RoundedCornerShape(20.dp)).motionClick(onClick=open)
         .background(s.card).padding(horizontal=14.dp,vertical=15.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -499,6 +505,11 @@ private fun Insight(modifier:Modifier,title:String,amount:Long,period:String,gly
         FittedRollingMoney(amount,21)
         Spacer(Modifier.height(3.dp))
         Label(period,11,color=s.muted)
+        Spacer(Modifier.height(9.dp))
+        if (square) Spacer(Modifier.weight(1f))
+        RatioRail(shares)
+        Spacer(Modifier.height(8.dp))
+        Label(hint,12,true,lines=1)
     }
 }
 
@@ -641,8 +652,11 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
             if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text) {
           Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Label(e.note.ifBlank { e.category.name }, 14, true, lines=2)
-            val caption = if(showDate) s.day(e.date) + "  ·  " + e.account.name else e.account.name
-            Label(caption, 12, color = s.muted, lines=2)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                if(!showDate) AccountMark(e.account,18.dp)
+                val caption = if(showDate) s.day(e.date) + "  ·  " + e.account.name else e.account.name
+                Label(caption, 12, color = s.muted, lines=2)
+            }
             if (contribution!=null) Label(s("Porsi ","Share ")+s.money(contribution,true),12,color=s.muted)
             else if (refunds != null && refunds.linked(e.id)) {
                 val net = refunds.net(e).signed
@@ -674,13 +688,19 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
             Offset(x, y)
         }
         // Ordinates equal the observations; no invented extrema between dates.
+        val slopes=FloatArray(coords.size) { i ->
+            val left=coords[i].y-coords[(i-1).coerceAtLeast(0)].y
+            val right=coords[(i+1).coerceAtMost(coords.lastIndex)].y-coords[i].y
+            if(left*right<=0f) 0f else 2f*left*right/(left+right)
+        }
         val path = Path().apply {
             moveTo(coords[0].x, coords[0].y)
+            // Monotone Hermite tangents preserve each observation and flatten at extrema.
             for (index in 1..coords.lastIndex) {
                 val a = coords[index - 1]
                 val b = coords[index]
-                val mid = (a.x + b.x) / 2
-                cubicTo(mid, a.y, mid, b.y, b.x, b.y)
+                val dx=(b.x-a.x)/3f
+                cubicTo(a.x+dx, a.y+slopes[index-1]/3f, b.x-dx, b.y-slopes[index]/3f, b.x, b.y)
             }
         }
         val line = Stroke(2.35.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -692,25 +712,24 @@ internal fun Trend(month: MonthView, modifier: Modifier, selected: Int = month.p
             lineTo(coords.first().x, size.height)
             close()
         }
-        val wash = Brush.verticalGradient(listOf(s.blue.copy(.16f), s.blue.copy(.02f)))
+        val wash = Brush.verticalGradient(listOf(s.blue.copy(.28f), s.blue.copy(.00f)))
+        val edge=Brush.horizontalGradient(0f to s.blue.copy(.24f),.09f to s.blue,.91f to s.blue,1f to s.blue.copy(.55f))
         onDrawBehind {
             // Reveal the observed path rather than synthesizing intermediate financial data.
             val visible = Motion.smooth(chartReveal.value)
             clipRect(right = size.width * visible + outer) {
                 if (coords.size > 1) drawPath(area, wash)
-                drawPath(path, s.blue, style = line)
+                drawPath(path, edge, style = line)
             }
             val v = visualSelection.value.coerceIn(0f, coords.lastIndex.toFloat())
             val index = v.toInt()
             val ratio = v - index
             val a = coords[index]
             val b = coords[(index + 1).coerceAtMost(coords.lastIndex)]
-            // Match the cubic used for the drawn series: the x controls are both midpoint.
-            val t = ratio
-            val u = 1f - t
-            val middle = (a.x + b.x) / 2f
-            val dot = Offset(u*u*u*a.x + 3*u*u*t*middle + 3*u*t*t*middle + t*t*t*b.x,
-                u*u*u*a.y + 3*u*u*t*a.y + 3*u*t*t*b.y + t*t*t*b.y)
+            val t=ratio
+            val u=1f-t
+            val dot=Offset(a.x+(b.x-a.x)*t,
+                u*u*u*a.y+3*u*u*t*(a.y+slopes[index]/3f)+3*u*t*t*(b.y-slopes[(index+1).coerceAtMost(coords.lastIndex)]/3f)+t*t*t*b.y)
             val markerAlpha = Motion.smooth((visible - .70f) / .30f)
             if (showGuide) {
                 drawLine(s.blue.copy(alpha=.38f*markerAlpha),Offset(dot.x,0f),Offset(dot.x,size.height),1.dp.toPx())

@@ -2383,6 +2383,7 @@ class LabRenderTest {
         try {
             val spend = bounds("insight-spending")
             val bills = bounds("insight-bills")
+            assertEquals(spend.width, spend.height, 1f)
             assertEquals(spend.width, bills.width, 1f)
             assertEquals(spend.height, bills.height, 1f)
             assertEquals(spend.top, bills.top, 1f)
@@ -2536,6 +2537,19 @@ class LabRenderTest {
             ui.mainClock.autoAdvance = true
             animationScale(1f)
         }
+    }
+
+    @Test fun localizedPracticeSheetRetainsTheRealBalance() {
+        start()
+        val model=ui.activity.model
+        val original=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,dark=true,panel=Panel.Trial) } }
+        ui.onNodeWithTag("trial-amount").performTextInput("12500")
+        capture("practice-id-390")
+        ui.onNodeWithTag("trial-apply").performClick()
+        ui.onNodeWithTag("trial-balance").assertTextEquals("Rp1.237.500")
+        capture("practice-saved-id-390")
+        assertSame(original,model.state.value.ledger)
     }
 
     @Test fun sharedBalanceExerciseIsIsolated() {
@@ -3020,11 +3034,14 @@ class LabRenderTest {
             assertEquals(art,base.copy(logoKey=art.owner,cardStyle=art.key).artwork())
             assertNull(base.copy(logoKey=INITIALS,cardStyle=art.key).artwork())
         }
+        val pages=variants.partition { it.resource!=null }
+        assertEquals(9,pages.first.size)
+        for (page in listOf(pages.first,pages.second)) {
         ui.runOnIdle {
             ui.activity.setContent {
                 CompositionLocalProvider(LocalStyle provides Style(true,false)) {
                     Column(Modifier.fillMaxSize().background(style.canvas),verticalArrangement=Arrangement.SpaceEvenly) {
-                        variants.chunked(2).forEach { pair ->
+                        page.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                                 pair.forEach { art ->
                                     Column(Modifier.width(154.dp)) {
@@ -3038,11 +3055,12 @@ class LabRenderTest {
                 }
             }
         }
-        for(art in variants) {
+        for(art in page) {
             val face=bounds("art-"+art.key)
             assertEquals(1.586f,face.width/face.height,.015f)
         }
-        capture("wallet-art-id-390")
+        capture(if(page===pages.first) "wallet-art-id-390" else "wallet-local-id-390")
+        }
     }
 
     @Test fun openEachCardWithoutChangingBalancesOrOrder() {

@@ -101,7 +101,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                     Action(s("Pilih semua valid","Select all valid"),Modifier.weight(1f)){model.update{copy(portfolioImport=portfolioImport.copy(selected=preview.recommended))}}
                     Action(s("Hapus pilihan","Clear"),Modifier.weight(1f)){model.update{copy(portfolioImport=portfolioImport.copy(selected=emptySet()))}}
                 }
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max=380.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                PanelList(Modifier.fillMaxWidth().heightIn(max=380.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                     items(preview.rows,key={it.index}){r->
                         Card{
                             val e=r.event

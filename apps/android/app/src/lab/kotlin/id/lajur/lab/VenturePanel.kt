@@ -78,7 +78,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             if(deals.isEmpty())Label(s("Belum ada investasi venture","No venture investments yet"),14,color=s.muted)
             var query by remember{mutableStateOf("")}
             if(deals.isNotEmpty())Field(query,s("Cari venture","Search deals"),"venture-search"){query=it.take(100)}
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(deals.filter{it.name.contains(query,true)},key={it.id}){d->
                     val m=remember(d,ledger.asOf){d.metrics(ledger.asOf)}
                     Card{
@@ -93,7 +93,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
         Panel.VenturePlatforms->{
             Action(s("Tambah platform","Add platform"),Modifier.fillMaxWidth().testTag("venture-platform-create"),true,ledger.catalog.venturePlatforms.size<100){model.update{copy(panel=Panel.VenturePlatformEditor,venturePlatformId=null,ventureError=false)}}
             if(ledger.catalog.venturePlatforms.isEmpty())Label(s("Belum ada platform","No platforms yet"),14,color=s.muted)
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            PanelList(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(ledger.catalog.venturePlatforms,key={it.id}){p->Card{
                     Label(p.name,16,true)
                     if(p.website.isNotBlank())Label(p.website,12,color=s.muted)
@@ -224,7 +224,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             }
             Label(s("Aktivitas","Activity"),15,true)
             if(d.events.isEmpty())Label(s("Catat investasi awal untuk memulai.","Record the initial investment to begin."),13,color=s.muted)
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(d.events.sortedByDescending{it.date},key={it.id}){e->Card{
                     CatalogRow(s.ventureKind(e.kind),s.day(e.date),e.nav?:e.gross.takeIf{it>0}?:d.principal.takeIf{e.kind==VentureEventKind.Initial})
                     if(e.note.isNotBlank())Label(e.note,12,color=s.muted)

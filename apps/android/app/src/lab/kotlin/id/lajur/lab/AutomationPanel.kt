@@ -53,7 +53,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             Field(search,s("Cari","Search"),"$tag-search"){search=it.take(100)}
             CatalogGroup{
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max=240.dp)){
+                PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp)){
                     itemsIndexed(options.filter{it.second.contains(search,true)},key={_,item->item.first}){i,item->
                         if(i>0)SheetRule()
                         CatalogRow(item.second,selected=item.first in ids,multiple=multiple,modifier=Modifier.testTag("$tag-"+item.first),
@@ -204,7 +204,7 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                         Action(s("Pilih semua","Select all"),Modifier.weight(1f)){model.update{copy(autoSelected=preview.matches.map{it.id}.toSet())}}
                         Action(s("Kosongkan","Clear"),Modifier.weight(1f)){model.update{copy(autoSelected=emptySet())}}
                     }
-                    CatalogGroup{LazyColumn(Modifier.fillMaxWidth().heightIn(max=360.dp)){
+                    CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=360.dp)){
                         itemsIndexed(preview.matches,key={_,e->e.id}){i,e->
                             if(i>0)SheetRule()
                             CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed,

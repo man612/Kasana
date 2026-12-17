@@ -144,7 +144,7 @@ internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel) {
     val scale=density.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("wallet-deck")) {
         val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
-        val peek=if (large) (56+30*scale).dp else (maxWidth*.173f).coerceIn(61.dp,82.dp)
+        val peek=if (large) (56+30*scale).dp else (maxWidth*.198f).coerceIn(61.dp,82.dp)
         val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
         val visible=with(density) { Rect(0f,0f,maxWidth.toPx(),(height+96.dp).toPx()) }
         Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex)) {
@@ -222,7 +222,12 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         val top=Modifier.fillMaxWidth().height(peek).testTag("wallet-"+account.id)
             .semantics { stateDescription=state; onClick(action,null); contentDescription=account.name }
             .motionClick(onClick=select).padding(horizontal=15.dp)
-        if (large) Column(top,verticalArrangement=Arrangement.SpaceEvenly) {
+        val issued=art?.resource!=null
+        if (issued) {
+            Box(top,contentAlignment=Alignment.CenterStart) {
+                if(!front) Balance()
+            }
+        } else if (large) Column(top,verticalArrangement=Arrangement.SpaceEvenly) {
             HeaderLogo()
             Box(Modifier.align(Alignment.End)) { Balance() }
         } else Row(top,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -232,7 +237,8 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
         if (front) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=15.dp,vertical=11.dp)
                 .graphicsLayer { alpha=lift.value.coerceIn(0f,1f) },verticalArrangement=Arrangement.SpaceBetween) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                if(issued) Spacer(Modifier.weight(1f))
+                else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     when (kind) {
                         "credit-card","current-account","saving","overdraft" -> CardChip()
                         "cash" -> Label("Rp",25,true,ink)
@@ -244,7 +250,11 @@ private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:B
                     }
                     Label(product,12,true,ink,lines=1)
                 }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.Black.copy(.65f))) {
+                Column(Modifier.fillMaxWidth(if(issued && !large) .824f else 1f).clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black.copy(if(issued) .93f else .65f))) {
+                    if (issued) Box(Modifier.padding(start=12.dp,top=10.dp,end=8.dp)) {
+                        FittedRollingMoney(book.balances.getValue(account),18,Color.White)
+                    }
                     Row(Modifier.fillMaxWidth().heightIn(min=50.dp),verticalAlignment=Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).heightIn(min=50.dp).testTag("wallet-detail-"+account.id)
                             .motionClick(onClick=select).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -271,6 +281,7 @@ internal fun ArtSample(art:WalletArt,modifier:Modifier=Modifier) {
     val shape=RoundedCornerShape(12.dp)
     BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).faceArt(art)
         .border(1.dp,Color.White.copy(.20f),shape)) {
+        if(art.resource!=null) return@BoxWithConstraints
         val w=maxWidth
         Box(Modifier.padding(w*.05f)) {
             if (brand==null) CashGlyph(Color.White,w*.16f)

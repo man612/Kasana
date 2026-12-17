@@ -41,15 +41,20 @@ internal fun sampleBank(ledger:Ledger)=SampleBankConnection("sample-bank","Bank 
     var disconnect by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf(false)}
     Card{
-        Label(s("Koneksi sintetis","Synthetic connection"),12,color=s.muted)
-        Label(connection.name,22,true)
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Badge(LajurGlyph.Link)
+            Column(Modifier.weight(1f)) {
+                Label(s("Simulasi lokal","Local simulation"),12,color=s.muted)
+                Label(connection.name,20,true)
+            }
+        }
+        Spacer(Modifier.height(5.dp))
         Label(when(state){
-            BankConnectionState.Ready->s("Skenario consent berlaku","Scenario: consent valid")
-            BankConnectionState.ConsentExpired->s("Skenario consent kedaluwarsa","Scenario: consent expired")
+            BankConnectionState.Ready->s("Izin akses contoh aktif","Scenario: consent valid")
+            BankConnectionState.ConsentExpired->s("Izin akses contoh berakhir","Scenario: consent expired")
             BankConnectionState.Disconnected->s("Terputus","Disconnected")
         },13,color=if(state==BankConnectionState.Ready)s.blue else s.red)
-        Label(s("Sinkronisasi terakhir: tidak tersedia","Last sync: unavailable"),12,color=s.muted)
-        Label(s("Tidak ada koneksi bank yang nyata.","No live bank connection."),12,color=s.muted)
+        Label(s("Saldo berasal dari Jurnal. Tidak ada akses ke bank.","Balances come from the journal. No live bank access."),12,color=s.muted)
         if(rename){
             Field(name,s("Nama koneksi contoh","Sample connection name"),"bank-name"){name=it.take(255);error=false}
             Action(s("Simpan nama uji","Save test name"),Modifier.fillMaxWidth().testTag("bank-save-name"),primary=true,enabled=name.isNotBlank()){
@@ -61,12 +66,12 @@ internal fun sampleBank(ledger:Ledger)=SampleBankConnection("sample-bank","Bank 
         if(error)Label(s("Perubahan tidak valid.","Invalid change."),13,color=s.red)
     }
     Card{
-        Label(s("Rekening terkait (contoh)","Linked accounts (sample)"),16,true)
+        Label(s("Rekening terkait","Linked accounts (sample)"),16,true)
         connection.accountIds.forEach{accountId->ledger.accounts.firstOrNull{it.id==accountId}?.let{a->
-            CatalogRow(a.name,"IDR · "+s("saldo jurnal sintetis","synthetic ledger balance"),ledger.balances[a]?:0L)
+            CatalogRow(a.name,amount=ledger.balances[a]?:0L,account=a)
         }}
         Action(s("Sinkronisasi belum terhubung","Sync not connected"),Modifier.fillMaxWidth().testTag("bank-sync"),enabled=false){}
-        Action(if(state==BankConnectionState.Ready)s("Uji kondisi consent kedaluwarsa","Test expired consent scenario")else s("Uji kondisi consent berlaku","Test valid consent scenario"),Modifier.fillMaxWidth().testTag("bank-consent-scenario")){
+        Action(if(state==BankConnectionState.Ready)s("Simulasikan izin berakhir","Test expired consent scenario")else s("Aktifkan kembali izin contoh","Test valid consent scenario"),Modifier.fillMaxWidth().testTag("bank-consent-scenario")){
             model.update{copy(bankConnection=bankConnection?.copy(consentUntil=if(state==BankConnectionState.Ready)now else now+7*86_400_000L))}
         }
     }

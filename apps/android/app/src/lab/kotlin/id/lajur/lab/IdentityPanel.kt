@@ -129,7 +129,7 @@ private fun Style.identityTitle(page:IdentityPage)=when(page){
     BackHandler{back()}
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().testTag("identity-screen"),contentAlignment=Alignment.TopCenter){
         Column(Modifier.widthIn(max=480.dp).fillMaxSize().padding(horizontal=20.dp,vertical=12.dp)
-            .verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            .fadedScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Label("Lajur.",24,true)
                 Spacer(Modifier.weight(1f))

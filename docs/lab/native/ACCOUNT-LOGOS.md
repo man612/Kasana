@@ -57,27 +57,34 @@ sizes with each owner before any release. Source links record provenance only.
 | issuer_superbank | <https://commons.wikimedia.org/wiki/File:Superbank.svg> |
 | issuer_uob | <https://commons.wikimedia.org/wiki/File:UOB_Logo_(2022).svg> |
 
-### Compact marks and card studies
+### Product photos and compact badges
 
-The compact presentation isolates the emblem when available, using aspect-fit
-and brand-aware surfaces. BPD DIY uses a reverse rendering of its original
-tall monogram. Card wordmarks may also use a reverse treatment. Review those
-treatments and provider permissions before any distribution.
+The BPD DIY compact badge uses the squared icon distributed with
+[BPDDIY Mobile](https://play.google.com/store/apps/details?id=mbank.diy).
+The 512px source is bundled unchanged. The full horizontal logo is separate.
+Jateng, Jatim, Allo and Danamon use emblem crops for small sizes.
 
-Kotlin illustrations in CardArtwork.kt are hand-drawn studies for synthetic
-accounts, not scans of issued cards. The three Paspor studies use the
-[Paspor BCA GPN variants](https://www.bca.co.id/id/individu/produk/simpanan/tahapan/pasporbcagpn)
-and a stylized dragon. The map is a schematic interpretation of the
-[Mandiri Debit](https://www.bankmandiri.co.id/mandiri-debit) Platinum artwork.
-Jago, DANA, GoPay and cash have individual Lajur illustrations. No screenshots,
-cardholder data or payment credentials are included. Choosing an illustration
-is a local display preference and does not indicate the actual product tier.
+Issuer samples, checked 2026-12-17, for visual identification in the Android lab.
+The BCA samples contain printed example details supplied by BCA. They do not
+identify an account holder in the ledger. No credential entry, production
+connection, remote image call or inference of a customer's product tier.
+All marks and product artwork remain their owners' property. Confirm rights
+before any distribution beyond the lab.
 
-Additional studies use a black and gold palette suggested by
-[Bank BPD DIY Simpeda](https://www.bpddiy.co.id/produk/detail/tabungan-simpeda-2)
-with an original Tugu drawing, and the orange X of
-[BritAma X](https://www.sitnas.id/read/12327/britama-x-desain-elegan-cocok-untuk-anak-muda-ini-syarat-buka-rekeningnya).
-The kawung, mosaic, orbital and ribbon designs for BNI, BSI, OVO and
-ShopeePay are Lajur illustrations. No payment network or sensitive data
-is supplied by a design. The pinned compact assets for Jateng, Jatim,
-Danamon and Allo isolate their marks from surrounding text.
+| File | Issuer source |
+|---|---|
+| bpd_diy_mobile.png | <https://play-lh.googleusercontent.com/JfsTX-dur0ZpKfxi2zeZM41bvgdPYmVSt4aNACao6JgOlCzVBccCJg7yp8xWUzZces4eixhNuOmEPU-Ihthdww=s0-br30> |
+| paspor_gold.webp | <https://pustaka.bca.co.id/-/media/Images/individu/produk/Paspor-Nasional-GPN/20180412-GPN-Gold.webp> |
+| paspor_blue.webp | <https://pustaka.bca.co.id/-/media/Images/individu/produk/Paspor-Nasional-GPN/20180412-GPN-Blue.webp> |
+| paspor_platinum.webp | <https://pustaka.bca.co.id/-/media/Images/individu/produk/Paspor-Nasional-GPN/20180412-GPN-Platinum.webp> |
+| mandiri_1.webp | <https://bankmandiri.co.id/documents/20143/614220401/GPN+GOLD+85%2C60mm+x+53%2C98mm.png/20bdf9d5-cf89-dd8d-3d27-b3b04a131b07?t=1790927993971> |
+| mandiri_2.webp | <https://bankmandiri.co.id/documents/20143/614220401/GPN+PLATINUM_TARI+SAMAN_85%2C60mm+x+53%2C98mm_FINAL.png/349424ef-21a7-c3c3-73d9-afbdffd7788a?t=1790927994246> |
+| mandiri_3.webp | <https://bankmandiri.co.id/documents/20143/614220401/GPN+SILVER_TARI+JAIPONG_85%2C60mm+x+53%2C98mm_FINAL.png/e02cf57c-745e-3326-cfd2-c9ed8f3e05bf?t=1790927994110> |
+| mandiri_4.webp | <https://bankmandiri.co.id/documents/20143/614220401/VISA+Gold.png/625f21df-ed36-d193-105a-d22e33339e5a?t=1790927993219> |
+| mandiri_5.webp | <https://bankmandiri.co.id/documents/20143/614220401/VISA+PLATINUM.png/755b0ef1-d257-aff1-acbc-76bdac479b9c?t=1790927993709> |
+| mandiri_6.webp | <https://bankmandiri.co.id/documents/20143/614220401/VISA+platinum+Bisnis.png/9d4122ea-df41-8d2b-fc49-8c905ff8e94b?t=1790927993842> |
+
+[Paspor GPN](https://www.bca.co.id/id/individu/produk/simpanan/tahapan/pasporbcagpn)
+images retain the issuer WebP files. [Mandiri Debit](https://www.bankmandiri.co.id/mandiri-debit)
+PNGs are encoded in WebP at source dimensions. Other motifs are original local
+illustrations, not issuer photographs. The current app does not download images.

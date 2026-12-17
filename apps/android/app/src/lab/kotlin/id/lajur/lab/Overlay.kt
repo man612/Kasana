@@ -401,8 +401,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         panel == Panel.Editor -> Modifier.padding(bottom=12.dp).drawWithContent {
                             val edge = (size.height + visibleHeight - contentHeight).coerceIn(0f, size.height)
                             clipRect(bottom = edge) { this@drawWithContent.drawContent() }
-                        }.verticalScroll(editorScroll)
-                        else -> Modifier.verticalScroll(rememberScrollState())
+                        }.fadedScroll(editorScroll)
+                        else -> Modifier.fadedScroll(rememberScrollState())
                     }
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -450,7 +450,28 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.OAuthCallbackLab -> OAuthCallbackPanel()
                             Panel.SharedWithMe -> SharedWithMePanel(session,model)
                             Panel.Household -> HouseholdPanel(session,model)
-                            Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
+                            Panel.Trial -> BalanceTrial(s.dark,s.english) { balance,input,valid,applied,edit,submit ->
+                                FormWithPinnedAction(body={
+                                    Card {
+                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                            Badge(LajurGlyph.Wallet,s.green)
+                                            Column(Modifier.weight(1f)) {
+                                                Label(s("Saldo latihan","Practice balance"),12,color=s.muted)
+                                                Label(balance,26,true,modifier=Modifier.testTag("trial-balance"))
+                                            }
+                                        }
+                                        Spacer(Modifier.height(5.dp))
+                                        Label(s("Simulasi ini tidak mengubah saldo rekeningmu.","This exercise leaves your accounts unchanged."),13,color=s.muted)
+                                    }
+                                    Label(s("Nominal pengeluaran","Expense amount"),14,true)
+                                    Field(input,s("Jumlah","Amount"),"trial-amount",numeric=true,change=edit)
+                                    if (input.isNotBlank() && !valid) Label(s("Masukkan 1–12 digit di atas nol.","Use 1–12 digits above zero."),13,color=s.red)
+                                    if (applied) Label(s("Pengeluaran tercatat di simulasi","Recorded in simulation"),
+                                        13,true,s.green,Modifier.testTag("trial-applied"))
+                                },footer={
+                                    Action(s("Catat pengeluaran","Record expense"),Modifier.fillMaxWidth().testTag("trial-apply"),true,valid,submit)
+                                })
+                            }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
                                 session.receipt?.let(ledger::canDuplicateReceipt)==true, optionsOpen, { optionsOpen = it },
@@ -683,15 +704,15 @@ private fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
     RevealItem(0) { BalanceInspector(month,selected,model) { selected=it } }
     RevealItem(1) {
         CatalogGroup {
-            CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening)
+            CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening,glyph=LajurGlyph.Wallet)
             SheetRule()
-            CatalogRow(s("Perubahan","Change"), amount=Math.subtractExact(month.closing,month.opening))
+            CatalogRow(s("Perubahan","Change"),glyph=LajurGlyph.Chart,amount=Math.subtractExact(month.closing,month.opening))
             if (projection!=null) {
                 SheetRule()
                 CatalogRow(s("Proyeksi akhir bulan","Projected month end"),
                     if (projection.closing==null) s("Nilai di luar batas","Amount out of range")
                     else projection.count.toString()+s(" transaksi terencana"," scheduled entries"),
-                    amount=projection.closing)
+                    amount=projection.closing,glyph=LajurGlyph.Calendar)
             }
         }
     }
@@ -700,7 +721,9 @@ private fun Explorer(ledger: Ledger, offset: Int, model: LabModel) {
         CatalogGroup {
             month.points.forEachIndexed { index, point ->
                 if(index>0) SheetRule()
-                CatalogRow(s.day(point.date),amount=point.value,selected=selected==index,
+                val previous=month.points.getOrNull(index-1)?.value ?: month.opening
+                val change=Math.subtractExact(point.value,previous)
+                CatalogRow(s.day(point.date),if(change==0L) s("Tetap","Unchanged") else s.money(change,true),amount=point.value,selected=selected==index,
                     modifier=Modifier.testTag("balance-day-$index"),open={selected=index})
             }
         }

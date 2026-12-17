@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
                     1->{
                         Field(session.optimizeQuery,s("Cari transaksi","Search transactions"),"reconcile-search"){v->model.update{copy(optimizeQuery=v.take(100),optimizeSelection=emptySet())}}
                         Label(s("Transaksi tertaut, transfer, split dan koreksi saldo tidak dapat direkonsiliasi di lab.","Linked, transfer, split and balance adjustment records are excluded in the lab."),12,color=s.muted)
-                        CatalogGroup{LazyColumn(Modifier.fillMaxWidth().heightIn(max=440.dp)){
+                        CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=440.dp)){
                             itemsIndexed(shown,key={_,e->e.id}){i,e->
                                 if(i>0)SheetRule()
                                 CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed,
@@ -91,7 +91,7 @@ import androidx.compose.ui.unit.dp
             val removals=if(session.optimizeMerge&&session.optimizeKeep==null)emptyList()else rows.filterNot{it.id==session.optimizeKeep}
             FormWithPinnedAction({
                 Label(if(!session.optimizeMerge)s("Pindahkan ke sampah","Move to trash")else s("Pilih transaksi yang dipertahankan","Choose the transaction to keep"),16,true)
-                CatalogGroup{LazyColumn(Modifier.fillMaxWidth().heightIn(max=360.dp)){
+                CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=360.dp)){
                     itemsIndexed(rows,key={_,e->e.id}){i,e->
                         if(i>0)SheetRule()
                         CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name+" · "+e.category.name,e.signed,
@@ -128,7 +128,7 @@ import androidx.compose.ui.unit.dp
             session.optimizeScan?.let{candidates->
                 Label(candidates.size.toString()+s(" kemungkinan pasangan"," possible pairs"),14,true)
                 if(candidates.isEmpty())Label(s("Tidak ditemukan pasangan yang memenuhi kriteria.","No qualifying pairs found."),13,color=s.muted)
-                CatalogGroup{LazyColumn(Modifier.fillMaxWidth().heightIn(max=480.dp)){
+                CatalogGroup{PanelList(Modifier.fillMaxWidth().heightIn(max=480.dp)){
                     itemsIndexed(candidates,key={_,c->c.outgoing.id+"|"+c.incoming.id}){i,c->
                         if(i>0)SheetRule()
                         CatalogRow(c.outgoing.account.name+" → "+c.incoming.account.name,s.day(c.outgoing.date)+" · "+c.outgoing.note,c.incoming.signed,

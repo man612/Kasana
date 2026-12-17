@@ -109,13 +109,19 @@ fun AmountInput(
 }
 
 @Composable
-fun BalanceTrial(dark: Boolean, english: Boolean = false) {
+fun BalanceTrial(dark: Boolean, english: Boolean = false,
+    content: (@Composable (String, String, Boolean, Boolean, (String)->Unit, ()->Unit)->Unit)? = null) {
     val ink = if (dark) Color(0xfff5f5f7) else Color(0xff1c1c1e)
     val canvas = if (dark) Color(0xff080809) else Color(0xfff2f2f7)
     val card = if (dark) Color(0xff1c1c1e) else Color.White
     val muted = if (dark) Color(0xffa1a1aa) else Color(0xff68686f)
     var state by remember { mutableStateOf(Trial()) }
     val valid = state.amount != null
+    if (content != null) {
+        content(rupiah(state.balance),state.input,valid,state.applied,
+            { state=state.edit(it) },{ if(state.amount!=null) state=state.applyExpense() })
+        return
+    }
     fun copy(id: String, en: String) = if (english) en else id
     Column(Modifier.fillMaxWidth().background(canvas).windowInsetsPadding(WindowInsets.safeDrawing)
         .imePadding().verticalScroll(rememberScrollState()).padding(16.dp),

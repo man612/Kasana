@@ -59,7 +59,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
             when(current){
                 // AnimatedContent lays sibling nodes on top of each other. Keep
                 // each stage in one scrolling layout, including upload errors.
-                CsvStage.Upload->Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                CsvStage.Upload->Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RevealItem(0){Card{
                         LajurIcon(LajurGlyph.List,s.blue,Modifier.size(30.dp))
@@ -199,7 +199,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                             Modifier.fillMaxWidth().testTag("csv-flagged"),flaggedOnly,!session.saving){flaggedOnly=!flaggedOnly}
                         if(flaggedOnly) Label(s("Filter tampilan saja. Pilihan lain tetap akan diimpor.","Display filter only. Other selected rows will still be imported."),12,color=s.muted)
                         RevealItem(1){CatalogGroup{
-                            LazyColumn(Modifier.fillMaxWidth().heightIn(max=290.dp).testTag("csv-preview-list")){
+                            PanelList(Modifier.fillMaxWidth().heightIn(max=290.dp).testTag("csv-preview-list")){
                                 itemsIndexed(rows,key={_,row->row.index}){i,row->
                                     if(i>0)SheetRule()
                                     val checked=row.index in selected

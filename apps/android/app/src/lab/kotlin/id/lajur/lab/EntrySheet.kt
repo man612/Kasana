@@ -480,7 +480,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
     val reserve = if (ime && panel!=Panel.Payment) (options.size*58).coerceIn(58,340).dp else 0.dp
     val reveal = LocalReveal.current
     Column(Modifier.fillMaxWidth().heightIn(min=reserve,max=356.dp)
-        .selectableGroup().verticalScroll(key(term) { rememberScrollState() })) {
+        .selectableGroup().fadedScroll(key(term) { rememberScrollState() })) {
         CatalogGroup {
             if (matches.isEmpty()) Label(s("Tidak ada hasil. Coba kata lain.","No results. Try a different word."),13,
                 color=s.muted, modifier=Modifier.padding(16.dp).testTag("picker-empty").semantics { liveRegion = LiveRegionMode.Polite })

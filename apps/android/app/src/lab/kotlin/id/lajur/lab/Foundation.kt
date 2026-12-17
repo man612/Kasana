@@ -251,7 +251,7 @@ internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f,fill=false).onSizeChanged { bodyHeight=it.height }.drawWithContent {
             clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
-        }.verticalScroll(rememberScrollState()).fillMaxWidth(),
+        }.fadedScroll(rememberScrollState()).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
         Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) }) { footer() }
     }

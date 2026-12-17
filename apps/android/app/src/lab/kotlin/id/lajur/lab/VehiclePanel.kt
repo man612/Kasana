@@ -246,7 +246,7 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                     val matches=VehicleType.entries.filter{query.isBlank()||s.vehicleType(it).contains(query,true)||it.key.contains(query,true)}
                     if(matches.isEmpty())Label(s("Jenis tidak ditemukan","No matching vehicle type"),13,color=s.muted)
                     else CatalogGroup{
-                        LazyColumn(Modifier.fillMaxWidth().heightIn(max=260.dp).testTag("vehicle-type-list")){
+                        PanelList(Modifier.fillMaxWidth().heightIn(max=260.dp).testTag("vehicle-type-list")){
                             itemsIndexed(matches,key={_,t->t.key}){i,t->
                                 if(i>0)SheetRule()
                                 CatalogRow(s.vehicleType(t),modifier=Modifier.testTag("vehicle-type-"+t.key),selected=t==type,open={

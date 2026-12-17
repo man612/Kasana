@@ -153,7 +153,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (maxWidth >= 306.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
         val reveal = LocalReveal.current
-        LazyColumn(Modifier.fillMaxSize().testTag("menu-list"),state=list,
+        LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
             verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
             item("status") {
                 val count=groups.sumOf { it.second.size } + results.size

@@ -79,7 +79,7 @@ internal fun Ledger.categorizationFacts():List<CategorizationFacts> =
                         Action(s("Tinjau semua","Review all"),Modifier.weight(1f).testTag("ai-cat-all"),enabled=candidates.isNotEmpty()){review=CategorizationPick.All}
                     }
                     CatalogGroup{
-                        LazyColumn(Modifier.fillMaxWidth().heightIn(max=380.dp)){
+                        PanelList(Modifier.fillMaxWidth().heightIn(max=380.dp)){
                             itemsIndexed(candidates,key={_,row->row.id}){i,row->
                                 if(i>0)SheetRule()
                                 CatalogRow(row.note.ifBlank{row.category.name},s.day(row.date)+" · "+row.account.name,row.signed,

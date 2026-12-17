@@ -2,19 +2,24 @@ package id.lajur.lab
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
 import kotlin.math.*
 
-// The lab draws these illustrations locally. There is no card number, identity,
-// network affiliation or claim that a particular product is tied to the account.
-internal enum class WalletArt(val key:String, val owner:String, val title:String) {
-    Blue("paspor-blue","bca","Paspor Blue"),
-    Gold("paspor-gold","bca","Paspor Gold"),
-    Platinum("paspor-platinum","bca","Paspor Platinum"),
-    Archipelago("archipelago","mandiri","Debit Platinum"),
+// Product samples are bundled for offline lab display. Art does not determine an account tier.
+internal enum class WalletArt(val key:String, val owner:String, val title:String,val resource:Int?=null) {
+    Blue("paspor-blue","bca","Paspor Blue",R.drawable.paspor_blue),
+    Gold("paspor-gold","bca","Paspor Gold",R.drawable.paspor_gold),
+    Platinum("paspor-platinum","bca","Paspor Platinum",R.drawable.paspor_platinum),
+    Archipelago("archipelago","mandiri","GPN Platinum",R.drawable.mandiri_2),
+    Silver("gpn-silver","mandiri","GPN Silver",R.drawable.mandiri_3),
+    GoldGpn("gpn-gold","mandiri","GPN Gold",R.drawable.mandiri_1),
+    VisaGold("visa-gold","mandiri","Visa Gold",R.drawable.mandiri_4),
+    VisaPlatinum("visa-platinum","mandiri","Visa Platinum",R.drawable.mandiri_5),
+    Business("visa-business","mandiri","Visa Bisnis",R.drawable.mandiri_6),
     Tugu("tugu","bpd-diy","Tugu"),
     Cross("britama-x","bri","BritAma X"),
     Kawung("kawung","bni","Kawung"),
@@ -36,7 +41,6 @@ private fun curve(data:String) = PathParser().parsePathString(data).toPath()
 
 // Coordinates use a 360 x 227 view box. Build the intricate paths once.
 private object Illustration {
-    val body = curve("M-10 150 C28 152 25 112 64 115 S91 155 132 131 C164 112 172 68 221 79 C262 89 231 150 283 135 C303 129 306 108 293 85")
     val tower=curve("M212 197 V185 H219 V175 H226 V168 H230 L234 151 V138 L236 134 L240 90 H237 V84 H241 V74 H246 L253 40 L260 74 H265 V84 H269 V90 H266 L270 134 L272 138 V151 L276 168 H280 V175 H287 V185 H294 V197 Z")
     val facade=curve("M219 185 H287 M226 175 H280 M230 168 H276 M234 151 H272 M234 143 H272 M236 134 H270 M240 90 H266 M237 84 H269 M241 74 H265 M247 99 L245 125 H261 L259 99 Z M239 155 H267 L269 165 H237 Z")
     val cross=curve("M70 -18 L133 -18 L233 84 L314 -20 H392 L278 113 L386 242 H313 L230 151 L146 246 H64 L188 112 Z")
@@ -53,41 +57,10 @@ private object Illustration {
         close()
     }
     val ribbon=curve("M108 260 Q88 132 166 95 Q209 74 241 111 Q266 140 242 162 Q216 185 197 159 Q167 112 235 74 Q301 38 384 78")
-    val crest = curve("M235 117 Q219 60 253 41 L245 57 Q269 26 303 27 Q278 37 273 50 Q303 35 322 46 Q295 44 281 68 L296 65 L276 79 L294 80 L269 97 L281 108 L255 113 L249 139 Z")
-    val snout = curve("M275 63 Q294 49 312 56 L299 61 Q303 71 297 76 L312 94 Q322 97 313 106 L302 106 L298 100 L279 96 L270 105 L283 91 L273 85 L258 91 L263 73 Z")
-    val whorl = curve("M0 0 Q-4 -12 -23 -23 Q-4 -18 1 -9 L-2 -21 Q7 -12 6 -3")
     val dana = curve("M-30 140 C116 9 187 193 376 54 L386 258 H-30 Z")
     val smile = curve("M-10 180 C117 45 225 240 380 105 L380 248 H-10 Z")
     val strip = curve("M-15 70 L110 -12 H199 L-12 159 Z")
     val triangle = curve("M162 227 L310 0 H363 V229 Z")
-    val islands = arrayOf(
-        floatArrayOf(15f,74f,36f,76f,47f,89f,63f,95f,94f,121f,99f,147f,86f,145f,63f,126f,45f,105f,29f,93f),
-        floatArrayOf(93f,151f,128f,155f,149f,161f,176f,161f,187f,169f,156f,170f,126f,163f,98f,160f),
-        floatArrayOf(112f,102f,130f,103f,147f,91f,155f,73f,181f,68f,178f,87f,185f,98f,175f,110f,169f,126f,154f,141f,141f,135f,122f,135f),
-        floatArrayOf(191f,110f,205f,93f,229f,96f,242f,87f,233f,101f,211f,100f,205f,111f,229f,108f,217f,119f,232f,139f,219f,145f,207f,121f,201f,146f,190f,148f),
-        floatArrayOf(268f,110f,286f,101f,302f,118f,316f,106f,361f,132f,361f,174f,338f,160f,333f,145f,307f,127f,285f,129f),
-        floatArrayOf(245f,124f,253f,121f,277f,127f,272f,134f,251f,130f),
-        floatArrayOf(257f,84f,264f,96f,270f,92f,268f,112f,260f,103f),
-        floatArrayOf(184f,167f,226f,162f,251f,156f,243f,166f,214f,170f,194f,174f),
-        floatArrayOf(238f,177f,258f,167f,248f,177f,228f,185f)
-    )
-    val atlas = Path().apply {
-        for (poly in islands) {
-            for (v in 20..64) for (u in 3..124) {
-                val x=u*2.9f
-                val y=v*2.9f
-                var inside=false
-                var j=poly.size-2
-                for (i in poly.indices step 2) {
-                    val yi=poly[i+1]
-                    val yj=poly[j+1]
-                    if ((yi>y)!=(yj>y) && x < (poly[j]-poly[i])*(y-yi)/(yj-yi)+poly[i]) inside=!inside
-                    j=i
-                }
-                if (inside) addOval(Rect(Offset(x,y),1.04f))
-            }
-        }
-    }
     val seal=Path().apply {
         repeat(7) { i ->
             for (n in 0..600) {
@@ -101,40 +74,16 @@ private object Illustration {
     }
 }
 
-private fun DrawScope.paspor(art:WalletArt) {
-    val colors=when(art) {
-        WalletArt.Gold -> listOf(Color(0xff715022),Color(0xffc2953a),Color(0xff8a5b21))
-        WalletArt.Platinum -> listOf(Color(0xff151923),Color(0xff535f70),Color(0xff11141d))
-        else -> listOf(Color(0xff024481),Color(0xff138fcd),Color(0xff015797))
-    }
-    drawRect(Brush.radialGradient(colors.reversed(),Offset(173f,119f),234f))
-    val line=Color.White.copy(.64f)
-    val pale=Color.White.copy(.26f)
-    val fine=Stroke(1.25f,cap=StrokeCap.Round,join=StrokeJoin.Round)
-    for (y in 0..9) for(x in 0..12) {
-        val center=Offset(x*32f+(y%2)*16f,y*26f)
-        drawArc(Color.White.copy(.095f),195f,155f,false,center-Offset(17f,14f),Size(34f,29f),style=Stroke(.7f))
-    }
-    drawPath(Illustration.body,Color.White.copy(.16f),style=Stroke(29f))
-    for (i in -3..3) translate(0f,i*4.4f) { drawPath(Illustration.body,if (abs(i)==3) line else pale,style=fine) }
-    listOf(54f to 105f,115f to 124f,150f to 101f,166f to 82f,190f to 70f,214f to 69f).forEach { (x,y) ->
-        translate(x,y) { drawPath(Illustration.whorl,line,style=fine) }
-    }
-    drawPath(Illustration.crest,pale)
-    drawPath(Illustration.crest,line,style=fine)
-    for (i in 0..3) {
-        val p=Path().apply { moveTo(246f+i*3,116f-i*4); quadraticTo(227f+9*i,75f,269f+i*5,44f) }
-        drawPath(p,line,style=fine)
-    }
-    drawPath(Illustration.snout,colors[1])
-    drawPath(Illustration.snout,line,style=Stroke(2f))
-    drawCircle(line,3.2f,Offset(288f,72f))
-    drawCircle(colors[0],1.4f,Offset(289f,72f))
-    drawPath(curve("M301 97 C347 44 332 131 367 84 M302 100 Q347 131 327 156 M276 92 L279 116 L288 107 L301 110"),line,style=fine)
-    drawPath(curve("M245 133 Q206 137 199 165 L183 159 M199 165 L196 179 M199 165 L211 176 M93 146 Q75 168 56 167 L44 160 M56 167 L50 179"),line,style=Stroke(3f))
+@androidx.compose.runtime.Composable
+internal fun Modifier.faceArt(art:WalletArt):Modifier {
+    val resource=art.resource
+    if(resource!=null) return paint(androidx.compose.ui.res.painterResource(resource),
+        sizeToIntrinsics=false,alignment=androidx.compose.ui.Alignment.TopCenter,
+        contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+    return localArt(art)
 }
 
-internal fun Modifier.faceArt(art:WalletArt) = drawWithCache {
+private fun Modifier.localArt(art:WalletArt) = drawWithCache {
     val w=size.width/360f
     val h=size.height/227f
     onDrawBehind {
@@ -143,12 +92,6 @@ internal fun Modifier.faceArt(art:WalletArt) = drawWithCache {
             // identical in a thumbnail and a full-size card.
             inset(0f,0f,size.width-360f,size.height-227f) {
                 when (art) {
-                    WalletArt.Blue, WalletArt.Gold, WalletArt.Platinum -> paspor(art)
-                    WalletArt.Archipelago -> {
-                        drawRect(Brush.linearGradient(listOf(Color(0xff060608),Color(0xff373739),Color(0xff161618),Color(0xff08080a)),Offset.Zero,Offset(360f,135f)))
-                        for (i in 0..112) drawLine(Color.White.copy(.038f),Offset(0f,2f*i),Offset(360f,2f*i),.7f)
-                        drawPath(Illustration.atlas, Brush.horizontalGradient(listOf(Color(0xffc22a3a),Color(0xffff4042),Color(0xff9b1e35))))
-                    }
                     WalletArt.Tugu -> {
                         val gold=Color(0xffffd686)
                         drawRect(Brush.linearGradient(listOf(Color(0xff111219),Color(0xff342f29),Color(0xff100f10))))
@@ -227,6 +170,7 @@ internal fun Modifier.faceArt(art:WalletArt) = drawWithCache {
                         drawCircle(Color(0xffb9e4bd).copy(.48f),63f,Offset(254f,132f),style=Stroke(3f))
                         drawRoundRect(Color(0xffddedbd).copy(.46f),Offset(7f,7f),Size(346f,213f),CornerRadius(17f),style=Stroke(1f))
                     }
+                    else -> error("Missing card image")
                 }
                 // Keep lettering legible across the bright illustration and foil.
                 if(art!=WalletArt.Pocket) drawRect(Brush.horizontalGradient(

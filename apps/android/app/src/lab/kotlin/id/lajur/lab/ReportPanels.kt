@@ -228,14 +228,23 @@ internal fun AccountHistory(ledger:Ledger,month:MonthView) {
 internal fun DriverReport(ledger: Ledger, month: MonthView) {
     val s=style
     val changes=remember(ledger,month.month) { ledger.balanceChanges(month) }
-    Label(s("Perubahan saldo","Balance change"),13,color=s.muted)
-    FittedRollingMoney(Math.subtractExact(month.closing,month.opening),28,signed=true)
+    Card {
+        val delta=Math.subtractExact(month.closing,month.opening)
+        Label(s("Perubahan saldo","Balance change"),13,color=s.muted)
+        FittedRollingMoney(delta,28,if(delta>0)s.green else if(delta<0)s.red else s.text,signed=true)
+        Spacer(Modifier.height(8.dp))
+        RatioRail(listOf(month.income.toDouble() to s.green,month.expense.toDouble() to s.red))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Label(s("Masuk","Income"),12,true,s.green)
+            Label(s("Keluar","Spending"),12,true,s.red)
+        }
+    }
     CatalogGroup {
-        CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening)
+        CatalogRow(s("Saldo awal","Opening balance"),amount=month.opening,glyph=LajurGlyph.Wallet)
         SheetRule()
-        CatalogRow(s("Pemasukan bersih","Net income"),amount=month.income)
+        CatalogRow(s("Pemasukan bersih","Net income"),amount=month.income,tint=s.green)
         SheetRule()
-        CatalogRow(s("Pengeluaran bersih","Net expenses"),amount= -month.expense)
+        CatalogRow(s("Pengeluaran bersih","Net expenses"),amount= -month.expense,tint=s.red)
         if (changes.timing!=0L) {
             SheetRule()
             CatalogRow(s("Pengembalian lintas bulan","Cross-period refunds"),amount=changes.timing)
@@ -253,6 +262,6 @@ internal fun DriverReport(ledger: Ledger, month: MonthView) {
             CatalogRow(s("Koreksi dan penilaian","Adjustments and valuations"),amount=changes.adjustments)
         }
         SheetRule()
-        CatalogRow(s("Saldo akhir","Closing balance"),amount=month.closing)
+        CatalogRow(s("Saldo akhir","Closing balance"),amount=month.closing,glyph=LajurGlyph.Wallet)
     }
 }

@@ -299,3 +299,10 @@ left a gap above the dock, and regional wordmarks lost detail. Give the
 activity map a filled cell icon, show five recent rows (eight when tall)
 and isolate additional emblems. Add six provider illustrations, reuse
 real picker art in the aspect-ratio test and open each demo account.
+
+17 Dec · following db02eb8 (321 host tests on 50021595090). Bundle offline
+product images for BCA and Mandiri and the BPD DIY mobile icon. Use shared
+scroll edge fades, paired square insights, an observation-preserving chart,
+and journal date sections. Reuse the shared trial reducer in a sheet slot.
+The budget card appears only after customization. No route is newly signed
+off. Verify host evidence at the exact candidate and keep device tests open.

@@ -94,7 +94,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     if(preview.unknownCurrency)Label(s("Mata uang sebagian rekening YNAB tidak terdeteksi. Konfirmasi hanya jika semuanya IDR.","Some YNAB currencies are unknown. Confirm only if all are IDR."),13,color=s.red)
                 }
                 Label(s("Rekening yang akan dibuat","Accounts to create"),14,true)
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     items(preview.names,key={it}){name->
                         val rows=preview.rows.filter{it.account==name}
                         val net=rows.fold(0L){sum,r->checkedSum(sum,r.signed)}
@@ -109,7 +109,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                 }
                 if(preview.problems.isNotEmpty()){
                     Label(preview.problems.size.toString()+s(" masalah"," issues"),14,true,color=s.red)
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max=200.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    PanelList(Modifier.fillMaxWidth().heightIn(max=200.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         items(preview.problems){p->Label(s("Baris ","Row ")+p.index+" · "+s.registerIssue(p.issue),13,color=s.red)}
                     }
                 }

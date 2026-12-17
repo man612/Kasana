@@ -61,7 +61,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
             }}
             if(portfolios.isEmpty())Label(s("Belum ada portofolio","No portfolios yet"),14,color=s.muted)
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(portfolios,key={it.id}){p->Card{
+            PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(portfolios,key={it.id}){p->Card{
                 val b=remember(p,ledger.asOf){p.balance(ledger.asOf)}
                 CatalogRow(p.name,s.portfolioKind(p.kind)+" · "+(if(p.enabled)s("Aktif","Active")else s("Nonaktif","Disabled")),
                     amount=b.total,modifier=Modifier.testTag("portfolio-"+p.id),glyph=LajurGlyph.Chart,open={model.update{copy(panel=Panel.PortfolioDetail,portfolioId=p.id,portfolioError=false)}})
@@ -99,7 +99,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     Field(search,s("Cari simbol","Search symbol"),"portfolio-search"){search=it.take(30)}
                     val positions=balance.holdings.filter{it.symbol.contains(search,true)}
                     if(positions.isEmpty())Label(s("Belum ada posisi","No holdings"),13,color=s.muted)
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(positions,key={it.symbol}){h->Card{
+                    PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(positions,key={it.symbol}){h->Card{
                         CatalogRow(h.symbol,h.units.toString()+s(" unit · modal "," units · cost ")+s.money(h.basis),h.market)
                         Label(if(h.price==null)s("Harga manual belum diisi","No manual price")else s("Harga manual: ","Manual price: ")+s.money(h.price),12,color=s.muted)
                         if(p.enabled)Action(s("Perbarui harga","Update price"),Modifier.fillMaxWidth().testTag("portfolio-mark-"+h.symbol)){
@@ -111,7 +111,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 else->{
                     if(p.events.isEmpty())Label(s("Belum ada aktivitas","No activity"),13,color=s.muted)
                     val recent=remember(p){p.events.sortedByDescending{it.date}}
-                    LazyColumn(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(recent,key={it.id}){event->Card{
+                    PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(recent,key={it.id}){event->Card{
                         CatalogRow(s.eventKind(event.kind)+(if(event.symbol.isNotBlank())" · "+event.symbol else ""),
                             s.day(event.date)+" · "+event.note,event.amount.takeIf{it>0}?:event.price.takeIf{it>0})
                         if(event.units>0)Label(event.units.toString()+s(" unit · harga "," units · price ")+s.money(event.price)+" · "+s("biaya ","fees ")+s.money(event.fee),12,color=s.muted)

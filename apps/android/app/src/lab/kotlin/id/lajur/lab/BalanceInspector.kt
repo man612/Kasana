@@ -27,7 +27,8 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
     }
     val counts=remember(month) { month.entries.groupingBy { it.date }.eachCount() }
     val count=counts[point.date] ?: 0
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    Card {
+        val movement=Math.subtractExact(point.value,days.getOrNull(selected-1)?.value ?: month.opening)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Action("‹",Modifier.width(48.dp).testTag("day-prev").semantics {
                 contentDescription=s("Hari sebelumnya","Previous day")
@@ -43,6 +44,10 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
             Action("›",Modifier.width(48.dp).testTag("day-next").semantics {
                 contentDescription=s("Hari berikutnya","Next day")
             },enabled=selected<last) { change((selected+1).coerceAtMost(last)) }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
+            Label(if (movement==0L) s("Saldo tetap","Unchanged") else s.money(movement,true)+s(" dari saldo sebelumnya"," from previous balance"),
+                12,true,if(movement>0)s.green else if(movement<0)s.red else s.muted)
         }
         Trend(month,Modifier.fillMaxWidth().height(132.dp).testTag("daily-chart")
             .semantics {
@@ -67,7 +72,7 @@ internal fun BalanceInspector(month: MonthView, selected: Int, model: LabModel, 
             Label(s.day(days.last().date),11,color=s.muted)
         }
         Action(if (count==0) s("Tidak ada transaksi","No transactions") else
-            s("Lihat $count transaksi","View $count transactions"),Modifier.fillMaxWidth().testTag("day-journal"),enabled=count>0) {
+            s("Lihat $count transaksi","View $count transactions"),Modifier.fillMaxWidth().testTag("day-journal"),primary=true,enabled=count>0) {
             model.update { openJournal(JournalFilter(from=point.date,until=point.date)) }
         }
     }

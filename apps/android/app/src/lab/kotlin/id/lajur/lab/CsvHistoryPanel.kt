@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
                 model.update { openJournal(JournalFilter(source=JournalSource.Import(b.id))) }
             }
             RevealItem(1){CatalogGroup{
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max=288.dp)){
+                PanelList(Modifier.fillMaxWidth().heightIn(max=288.dp)){
                     itemsIndexed(rows,key={_,e->e.id}){i,e->
                         if(i>0)SheetRule()
                         CatalogRow(e.note.ifBlank{e.category.name},s.day(e.date)+" · "+e.account.name,e.signed)

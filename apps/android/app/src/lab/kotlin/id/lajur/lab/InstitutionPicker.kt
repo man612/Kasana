@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -76,7 +77,6 @@ private fun Bitmap.symbol(brand: Institution?): Bitmap {
         Institution.Cimb -> region(55)
         Institution.Sea -> region(106)
         Institution.Jenius -> region(101)
-        Institution.Diy -> region(46, height,131)
         Institution.Bjb -> region(137,90,100)
         Institution.Bsi -> region(164)
         Institution.Jateng, Institution.Jatim, Institution.Danamon -> {
@@ -178,11 +178,18 @@ private fun Modifier.frost(brand: Institution, radius: Dp): Modifier {
 
 @Composable
 internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
+    if (issuer==Institution.Diy) {
+        val res=LocalContext.current.resources
+        Image(remember(res) { badgeImage(res,RasterSize(R.drawable.bpd_diy_mobile,128,128)) },
+            if(detectAccountMark(adjacent)==issuer.key) null else issuer.title,
+            Modifier.size(size).testTag("issuer-"+issuer.key).clip(RoundedCornerShape(size*.24f)),
+            contentScale=ContentScale.Fit,filterQuality=androidx.compose.ui.graphics.FilterQuality.High)
+        return
+    }
     val resources = LocalContext.current.resources
     val inset = size * when (issuer) {
         Institution.Mandiri, Institution.Jago, Institution.Ovo, Institution.Allo,
         Institution.Jateng, Institution.Jatim, Institution.Maybank, Institution.Danamon -> .09f
-        Institution.Diy -> .095f
         else -> .14f
     }
     val side = with(LocalDensity.current) { (size.roundToPx()-2*inset.roundToPx()).coerceAtLeast(1) }
@@ -190,8 +197,7 @@ internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
     val bitmap = remember(raster) { badgeImage(resources,raster) }
     Box(Modifier.size(size).testTag("issuer-" + issuer.key).frost(issuer,size*.31f).padding(inset)) {
         Image(bitmap,if(detectAccountMark(adjacent)==issuer.key) null else issuer.title,
-            Modifier.fillMaxSize(),contentScale=ContentScale.Fit,
-            colorFilter=if (issuer==Institution.Diy) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null)
+            Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
     }
 }
 
