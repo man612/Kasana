@@ -94,76 +94,57 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
     val summary=remember(f,book,s.english) { s.criteria(f,book) }
     val upcoming = remember(book,showUpcoming,query,f) { upcomingRows(book,showUpcoming,query,f) }
     val scale = LocalDensity.current.fontScale
+    var showTotals by remember { mutableStateOf(false) }
+    val selectedKind=f.kind
+    val (title,value) = when (selectedKind) {
+        Kind.Income -> s("Total masuk","Total income") to result.income
+        Kind.Expense -> s("Total keluar","Total spending") to result.expense
+        Kind.Transfer -> s("Arus bersih","Net cash flow") to result.net
+        else -> s("Selisih masuk dan keluar","Net cash flow") to result.net
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
-        .padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        val scope = when {
-            f.monthOnly -> s("Bulan terpilih","Selected month")
-            f.from!=null && f.from==f.until -> s("Harian","Daily")
-            f.window!=null || f.from!=null || f.until!=null -> s("Rentang tanggal","Date range")
-            else -> null
-        }
-        @Composable fun Net(modifier: Modifier) {
-            Column(modifier) {
-                Label(scope?.let { s("Selisih","Net flow") + " · $it" }
-                    ?: s("Selisih masuk dan keluar","Net cash flow"), 12, color=s.muted)
-                FittedRollingMoney(result.net,25,modifier=Modifier.testTag("journal-net"))
+        .resizeForContent().padding(horizontal=14.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        @Composable fun Net(modifier:Modifier) {
+            val more=if (showTotals) s("Ringkas","Collapse") else s("Rincian masuk dan keluar","Show income and spending")
+            Column(modifier.heightIn(min=52.dp).testTag("journal-summary")
+                .semantics { onClick(more,null) }.motionClick { showTotals=!showTotals },
+                verticalArrangement=Arrangement.Center) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Label(title,12,color=s.muted,modifier=Modifier.weight(1f,fill=false))
+                    Box(Modifier.graphicsLayer { rotationZ=if(showTotals) -90f else 90f }) { ChoiceChevron() }
+                }
+                FittedRollingMoney(value,23,modifier=Modifier.testTag("journal-net"))
             }
         }
         @Composable fun Plans() {
-            val next = upcoming.firstOrNull()
-            val tag = if (next == null) "journal-planned" else "journal-upcoming"
-            val control = Modifier.testTag(tag).heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
+            val next=upcoming.firstOrNull()
+            val tag=if(next==null) "journal-planned" else "journal-upcoming"
+            Row(Modifier.testTag(tag).heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
                 .background(s.field).motionClick { model.update { copy(panel=Panel.Planned) } }
-                .padding(horizontal=12.dp,vertical=5.dp)
-            if (scale > 1.2f && scale <= 1.65f) Row(control.fillMaxWidth(),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(18.dp))
-                Label(s("Rencana","Planned"),12,true,modifier=Modifier.weight(1f))
-                if (next != null) Label("${upcoming.size} · ${s.day(next.date)}",11,color=s.muted)
-            } else Column(control, horizontalAlignment=Alignment.CenterHorizontally,
-                verticalArrangement=Arrangement.Center) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                    LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(15.dp))
+                .padding(horizontal=11.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(17.dp))
+                Column {
                     Label(s("Rencana","Planned"),12,true)
+                    if(next!=null) Label("${upcoming.size} · ${s.day(next.date)}",11,color=s.muted)
                 }
-                if (next != null) Label("${upcoming.size} · ${s.day(next.date)}",11,color=s.muted)
             }
         }
-        if (scale > 1.2f || s.money(result.net).length > 15) {
+        if(scale>1.2f || s.money(value).length>15) {
             Net(Modifier.fillMaxWidth())
             Plans()
-        } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Net(Modifier.weight(1f))
             Plans()
         }
-        @Composable fun Metric(title:String,amount:Long,income:Boolean,modifier:Modifier) {
-            Column(modifier) {
-                val ink = if(income) s.green else s.red
-                val appear = rememberReveal(amount,330)
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Canvas(Modifier.size(13.dp).graphicsLayer {
-                        rotationZ = if (income) 180f else 0f
-                        translationY = (if (income) -1 else 1)*4.dp.toPx()*(1f-Motion.revealGeometry(appear.value,0))
-                    }) {
-                        val a = size.width*.2f
-                        val b = size.width*.8f
-                        fun segment(x:Float,y:Float) = drawLine(ink,Offset(x,y),Offset(b,a),1.6.dp.toPx(),StrokeCap.Round)
-                        segment(a,b)
-                        segment(a,a)
-                        segment(b,b)
-                    }
-                    Label(title,11,color=s.muted)
-                }
-                FittedRollingMoney(amount,15,ink)
+        if(showTotals) {
+            Hairline()
+            @Composable fun Stat(label:String,amount:Long,ink:androidx.compose.ui.graphics.Color) {
+                ValuePair(s.money(amount),Modifier.fillMaxWidth(),ink) { Label(label,12,color=s.muted) }
             }
-        }
-        if(LocalDensity.current.fontScale>1.2f || maxOf(result.income,result.expense)>999999999L) {
-            Metric(s("Masuk","In"),result.income,true,Modifier.fillMaxWidth())
-            Metric(s("Keluar","Out"),result.expense,false,Modifier.fillMaxWidth())
-        } else Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-            Metric(s("Masuk","In"),result.income,true,Modifier.weight(1f))
-            Spacer(Modifier.width(1.dp).height(32.dp).background(s.text.copy(.1f)))
-            Metric(s("Keluar","Out"),result.expense,false,Modifier.weight(1f))
+            Stat(s("Masuk","Income"),result.income,s.green)
+            Stat(s("Keluar","Spending"),result.expense,s.red)
+            if(selectedKind!=null) Stat(s("Selisih","Difference"),result.net,s.text)
         }
     }
     Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically,

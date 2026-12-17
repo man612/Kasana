@@ -76,8 +76,9 @@ private fun Bitmap.symbol(brand: Institution?): Bitmap {
         Institution.Cimb -> region(55)
         Institution.Sea -> region(106)
         Institution.Jenius -> region(101)
-        Institution.Diy -> region(45, height,132)
-        Institution.Bjb -> region(171,90,101)
+        Institution.Diy -> region(46, height,131)
+        Institution.Bjb -> region(137,90,100)
+        Institution.Bsi -> region(163)
         Institution.Permata -> region(69)
         Institution.Mega -> region(275,126,37)
         Institution.Neo -> region(230,98,38)
@@ -91,33 +92,79 @@ private fun Bitmap.symbol(brand: Institution?): Bitmap {
     }
 }
 
+// Full-size wordmarks use their original aspect ratios and clear space.
+// A reverse treatment is reserved for the illustrated dark card surface.
+@Composable
+internal fun CardBrand(brand: Institution, modifier: Modifier, reverse: Boolean) {
+    val resources = LocalContext.current.resources
+    val bitmap = remember(brand,reverse) {
+        if (!reverse) badgeImage(resources,RasterSize(brand.art,360,148))
+        else {
+            val copy=BitmapFactory.decodeResource(resources,brand.art).copy(Bitmap.Config.ARGB_8888,true)
+            val pixels=IntArray(copy.width*copy.height)
+            copy.getPixels(pixels,0,copy.width,0,0,copy.width,copy.height)
+            pixels.forEachIndexed { i,p ->
+                val r=android.graphics.Color.red(p)
+                val g=android.graphics.Color.green(p)
+                val b=android.graphics.Color.blue(p)
+                val rgb=when {
+                    brand==Institution.Mandiri && r>b -> p
+                    brand==Institution.Gopay && i%copy.width<90 -> p
+                    brand==Institution.Dana && r>155 && g>155 -> 0x0472cb
+                    brand==Institution.Jago -> 0x39172a
+                    else -> 0xffffff
+                }
+                pixels[i]=(p and -0x1000000) or (rgb and 0xffffff)
+            }
+            copy.setPixels(pixels,0,copy.width,0,0,copy.width,copy.height)
+            copy.asImageBitmap()
+        }
+    }
+    Image(bitmap,brand.title,modifier,contentScale=ContentScale.Fit,alignment=Alignment.CenterStart)
+}
+
+private fun plate(brand: Institution): Color = when (brand) {
+    Institution.Mandiri -> Color(0xff112748)
+    Institution.Gopay -> Color(0xff06343d)
+    Institution.Jago -> Color(0xff3c2013)
+    Institution.Dana -> Color(0xff082c4a)
+    Institution.Link, Institution.Shopee -> Color(0xff411f1b)
+    Institution.Diy -> Color(0xff2a2860)
+    Institution.Jenius, Institution.Super, Institution.Sea -> Color(0xff112b39)
+    Institution.Bca, Institution.Bri, Institution.Bjb, Institution.Btn, Institution.Digital,
+    Institution.Syariah, Institution.Panin -> Color(0xffa9cefa)
+    Institution.Cimb, Institution.Uob, Institution.Ocbc, Institution.Hsbc, Institution.Dbs -> Color(0xffffcdce)
+    Institution.Bni, Institution.Allo, Institution.Mega, Institution.Maybank, Institution.Neo -> Color(0xffecd3a6)
+    Institution.Ovo, Institution.Permata -> Color(0xffc7bcf2)
+    else -> Color(0xffc5ddd9)
+}
+
+private fun Modifier.frost(brand: Institution, radius: Dp): Modifier {
+    val hue=plate(brand)
+    val shape=RoundedCornerShape(radius)
+    val light=androidx.compose.ui.graphics.lerp(hue,Color.White,.22f)
+    val low=androidx.compose.ui.graphics.lerp(hue,Color.Black,.17f)
+    return background(Brush.linearGradient(listOf(light,hue,low)),shape)
+        .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.42f),
+            Color.White.copy(.08f),Color.Black.copy(.18f),Color.White.copy(.26f))),shape)
+}
+
 @Composable
 internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
-    val shape = RoundedCornerShape(size * .31f)
     val resources = LocalContext.current.resources
     val inset = size * when (issuer) {
-        Institution.Mandiri, Institution.Jago, Institution.Ovo, Institution.Bsi, Institution.Allo,
-        Institution.Jateng, Institution.Jatim, Institution.Maybank, Institution.Danamon -> .085f
-        else -> .145f
+        Institution.Mandiri, Institution.Jago, Institution.Ovo, Institution.Allo,
+        Institution.Jateng, Institution.Jatim, Institution.Maybank, Institution.Danamon -> .09f
+        Institution.Diy -> .095f
+        else -> .14f
     }
-    val side = with(LocalDensity.current) { (size.roundToPx() - 2 * inset.roundToPx()).coerceAtLeast(1) }
-    val raster = RasterSize(issuer.art, side, side, issuer)
-    val bitmap = remember(raster) { badgeImage(resources, raster) }
-    val tint = when (issuer) {
-        Institution.Mandiri -> Color(0xff102540)
-        Institution.Gopay -> Color(0xff092d36)
-        Institution.Jago -> Color(0xff392210)
-        Institution.Dana -> Color(0xff102b45)
-        Institution.Bca, Institution.Bri -> Color(0xffc1dafa)
-        Institution.Link, Institution.Shopee -> Color(0xff391e1b)
-        else -> if (style.dark) Color(0xffdce1e9) else Color(0xfff5f6f9)
-    }
-    val sheen = Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(tint, Color.White, .105f), tint))
-    Box(Modifier.size(size).testTag("issuer-" + issuer.key).background(sheen, shape)
-        .border(1.dp, if (style.dark) Color.White.copy(.10f) else Color.Black.copy(.09f), shape)
-        .padding(inset)) {
-        Image(bitmap, if (detectAccountMark(adjacent) == issuer.key) null else issuer.title,
-            Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    val side = with(LocalDensity.current) { (size.roundToPx()-2*inset.roundToPx()).coerceAtLeast(1) }
+    val raster = RasterSize(issuer.art,side,side,issuer)
+    val bitmap = remember(raster) { badgeImage(resources,raster) }
+    Box(Modifier.size(size).testTag("issuer-" + issuer.key).frost(issuer,size*.31f).padding(inset)) {
+        Image(bitmap,if(detectAccountMark(adjacent)==issuer.key) null else issuer.title,
+            Modifier.fillMaxSize(),contentScale=ContentScale.Fit,
+            colorFilter=if (issuer==Institution.Diy) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null)
     }
 }
 
@@ -125,7 +172,6 @@ internal fun CompactMark(issuer: Institution, size: Dp, adjacent: String) {
 // A custom nickname needs an audible identity. Don't repeat adjacent text.
 @Composable
 internal fun IssuerLogo(issuer: Institution, width: Dp, height: Dp, adjacent: String) {
-    val shape = RoundedCornerShape(height * .27f)
     val horizontal = width * .085f
     val vertical = height * .12f
     val resources = LocalContext.current.resources
@@ -135,7 +181,7 @@ internal fun IssuerLogo(issuer: Institution, width: Dp, height: Dp, adjacent: St
     val bitmap = remember(raster) { badgeImage(resources, raster) }
     val described = detectAccountMark(adjacent) == issuer.key
     Box(Modifier.size(width, height).testTag("issuer-" + issuer.key)
-        .background(Color.White, shape).border(1.dp, Color.Black.copy(.08f), shape)
+        .frost(issuer,height*.27f).background(Brush.verticalGradient(listOf(Color.White.copy(.91f),Color.White.copy(.62f))),RoundedCornerShape(height*.27f))
         .padding(horizontal = horizontal, vertical = vertical)) {
         Image(bitmap, if (described) null else issuer.title,
             Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
@@ -205,7 +251,7 @@ internal fun InstitutionPicker(preview: Account, enabled: Boolean, expanded: Boo
                 .motionSelect(preview.logoKey == brand.key, enabled) { select(brand.key) }
                 .padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IssuerLogo(brand, 66.dp, 40.dp, brand.title)
+                CompactMark(brand, 36.dp, brand.title)
                 Label(brand.title, 14, true, modifier = Modifier.weight(1f))
                 SelectionGlyph(preview.logoKey == brand.key, Modifier.size(24.dp))
             }

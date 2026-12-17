@@ -3,6 +3,7 @@ package id.lajur.lab
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,25 +62,50 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                 key(template.id){
                     val opened=expanded==template.id
                     val valid=template.issue(ledger,session.templates)==null
-                    Card {
-                        DetailChoice(template.name,
-                            template.amount?.let{s.money(it)}?:s("Nominal bebas","Variable amount"),
-                            Modifier.testTag("template-detail-${template.id}")){expanded=if(opened)null else template.id}
-                        if(opened){
-                            val account=ledger.accounts.firstOrNull{it.id==template.accountId}
-                            Label(s.kind(template.kind)+" · "+(account?.name?:s("Rekening saat ini","Current account")),
-                                13,true)
-                            Label(ledger.categories.firstOrNull{it.id==template.categoryId}?.name?:s("Kategori tidak dipatok","Category not pinned"),13,color=s.muted)
-                            ledger.catalog.payee(template.payeeId)?.let{Label(it.name,13,color=s.muted)}
-                            if(template.tagIds.isNotEmpty())Label(ledger.catalog.tags(template.tagIds).joinToString(", "){it.name},12,color=s.muted)
-                            template.payment?.let{Label(s.payment(it),12,color=s.muted)}
-                            if(template.note.isNotBlank())Label(template.note,13)
-                            if(!valid)Label(s("Rujukan sudah tidak tersedia atau tidak valid. Perbaiki template dahulu.",
-                                "A reference is unavailable or invalid. Repair the template first."),13,color=s.red)
-                            Action(s("Gunakan","Apply"),Modifier.fillMaxWidth().testTag("template-use-${template.id}"),
-                                primary=true,enabled=valid){model.update{chooseTemplate(template.id)}}
-                            Action(s("Ubah template","Edit template"),Modifier.fillMaxWidth().testTag("template-edit-${template.id}")){
-                                model.update{startTemplateEdit(template.id,fromCurrent=false)}
+                    val account=ledger.accounts.firstOrNull{it.id==template.accountId}
+                    val category=ledger.categories.firstOrNull{it.id==template.categoryId}
+                    Card(Modifier.resizeForContent()) {
+                        Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("template-detail-${template.id}")
+                            .motionClick { expanded=if(opened)null else template.id },
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            if (category!=null) Entity(category)
+                            else LajurIcon(LajurGlyph.Layers,s.blue,Modifier.size(26.dp))
+                            ValuePair(template.amount?.let { s.money(it) } ?: s("Bebas","Variable"),
+                                Modifier.weight(1f),if(template.kind==Kind.Income)s.green else s.text,14) {
+                                Column {
+                                    Label(template.name,15,true)
+                                    Label(s.kind(template.kind),12,color=s.muted)
+                                }
+                            }
+                            Box(Modifier.graphicsLayer { rotationZ=if(opened)90f else 0f }) { ChoiceChevron() }
+                        }
+                        if(opened) {
+                            Hairline()
+                            Row(Modifier.fillMaxWidth().padding(vertical=8.dp),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                if(account!=null) AccountMark(account,34.dp)
+                                else LajurIcon(LajurGlyph.Wallet,s.muted)
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Label(account?.name ?: s("Rekening saat ini","Current account"),13,true)
+                                    val detail=listOfNotNull(category?.name,template.payment?.let { s.payment(it) })
+                                    if(detail.isNotEmpty()) Label(detail.joinToString(" · "),12,color=s.muted)
+                                }
+                            }
+                            val info=listOfNotNull(ledger.catalog.payee(template.payeeId)?.name,
+                                ledger.catalog.tags(template.tagIds).joinToString(", "){it.name}.takeIf { it.isNotBlank() })
+                            if (info.isNotEmpty()) Label(info.joinToString(" · "),13,color=s.muted)
+                            if(template.note.isNotBlank()) Row(Modifier.padding(bottom=8.dp),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                LajurIcon(LajurGlyph.List,s.muted,Modifier.size(16.dp))
+                                Label(template.note,13)
+                            }
+                            if(!valid)Label(s("Periksa kembali rincian template ini.","Check these template details."),13,color=s.red)
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Action(s("Ubah","Edit"),Modifier.weight(1f).fillMaxHeight().testTag("template-edit-${template.id}")) {
+                                    model.update{startTemplateEdit(template.id,fromCurrent=false)}
+                                }
+                                Action(s("Gunakan","Apply"),Modifier.weight(1.28f).fillMaxHeight().testTag("template-use-${template.id}"),
+                                    primary=true,enabled=valid) { model.update{chooseTemplate(template.id)} }
                             }
                         }
                     }
@@ -95,7 +121,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                 model.update{startTemplateEdit(applied.id,fromCurrent=true)}
             }
             Action(if(applied==null)s("Simpan dari draf","Save from draft")else s("Simpan sebagai template baru","Save as new template"),
-                Modifier.fillMaxWidth().testTag("template-save-current"),primary=true,enabled=canSave){
+                Modifier.fillMaxWidth().testTag("template-save-current"),primary=rows.isEmpty(),enabled=canSave){
                 model.update{startTemplateEdit(null,fromCurrent=true)}
             }
         }

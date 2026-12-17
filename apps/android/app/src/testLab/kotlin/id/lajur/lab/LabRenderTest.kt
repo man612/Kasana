@@ -695,6 +695,25 @@ class LabRenderTest {
         }
     }
 
+    // Run-length encode only byte-identical samples from the same sequence.
+    // The filename retains the inclusive interval. No sample or assertion is skipped.
+    private var previousFrame:File?=null
+    private var previousTime=-1
+    private fun retainFrame(file:File) {
+        val prefix=file.nameWithoutExtension.substringBeforeLast("-")
+        val ms=file.nameWithoutExtension.substringAfterLast("-").toIntOrNull() ?: return
+        val previous=previousFrame
+        if(previous!=null && previous.name.startsWith("$prefix-") && ms==previousTime+32 &&
+            previous.length()==file.length() && previous.readBytes().contentEquals(file.readBytes())) {
+            val name=previous.nameWithoutExtension.substringBefore("-hold-")+"-hold-"+ms.toString().padStart(3,'0')+".png"
+            val range=File(file.parentFile,name)
+            check(previous.renameTo(range))
+            check(file.delete())
+            previousFrame=range
+        } else previousFrame=file
+        previousTime=ms
+    }
+
     // Software capture of the actual activity content. Not physical pixels or an optical shader test.
     private fun capture(name: String, dialog: Boolean = false) {
         ui.waitForIdle()
@@ -709,6 +728,7 @@ class LabRenderTest {
         val target = File(requireNotNull(System.getProperty("lajur.previews")), "$name.png")
         target.parentFile?.mkdirs()
         bitmap.writeCapture(target)
+        if(name.startsWith("motion-")) retainFrame(target)
         bitmap.recycle()
     }
 
@@ -2562,6 +2582,7 @@ class LabRenderTest {
         ui.onNodeWithTag("split-editor").performScrollTo().performClick()
         ui.onNodeWithTag("add-split").performScrollTo().performClick()
         ui.onNodeWithTag("split-category-0").performScrollTo().performClick()
+        capture("split-choices-id-390")
         ui.onNodeWithText(category.name, substring = false).performScrollTo().performClick()
         ui.onNodeWithTag("split-amount-0").performScrollTo().performTextInput("35000")
         ui.onNodeWithTag("split-done").performScrollTo().assertIsEnabled()
@@ -2962,15 +2983,23 @@ class LabRenderTest {
         val accounts=book.sortedAccounts(AccountSort.Auto)
         val first=accounts.first().id
         ui.runOnIdle { model.update { copy(english=false,tab=Tab.Accounts,dark=true) } }
-        assertTrue(bounds("workspace").bottom <= bounds("dock-tabs").top)
+        assertTrue(bounds("workspace").bottom >= bounds("dock-tabs").bottom)
         ui.onNodeWithTag("wallet-toggle").performClick()
         capture("wallet-stack-id-390")
         accounts.map { bounds("wallet-"+it.id) }.zipWithNext().forEach { (a,b) ->
             assertTrue(a.height>=48 && a.bottom <= b.top)
         }
+        val sizes=accounts.map { bounds("face-"+it.id) }
+        sizes.forEach { frame ->
+            assertEquals(sizes.first().height,frame.height,1f)
+            assertEquals(1.586f,frame.width/frame.height,.02f)
+        }
+        sizes.zipWithNext().forEach { (a,b) -> assertTrue(a.bottom>b.top+120f) }
         recordTransition("wallet","wallet-"+first)
         capture("wallet-open-id-390")
-        assertTrue(bounds("wallet-record-"+first).bottom<=bounds("wallet-"+accounts[1].id).top)
+        assertTrue(bounds("wallet-"+accounts.last().id).bottom<=bounds("wallet-"+first).top)
+        assertTrue(bounds("wallet-record-"+first).bottom<=bounds("dock-tabs").top)
+        assertEquals(sizes.first().height,bounds("face-"+first).height,1f)
         ui.onNodeWithTag("wallet-record-"+first).performClick()
         ui.waitForIdle()
         assertEquals(first,model.state.value.draft!!.from.id)
@@ -2989,6 +3018,8 @@ class LabRenderTest {
         click("wallet-detail-"+first)
         click("account-edit")
         click("card-style")
+        ui.onNodeWithTag("finish-paspor-blue").performScrollTo()
+        capture("wallet-bank-design-id-390")
         ui.onNodeWithTag("finish-ink").performScrollTo()
         assertTrue(bounds("finish-ink").bottom <= bounds("account-save").top)
         capture("wallet-picker-id-390")
@@ -3010,7 +3041,7 @@ class LabRenderTest {
         start()
         val model=ui.activity.model
         ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,dark=true) } }
-        assertTrue(bounds("workspace").bottom <= bounds("dock-tabs").top)
+        assertTrue(bounds("workspace").bottom >= bounds("dock-tabs").bottom)
         recordTransition("journal","quick-Income")
         ui.onNodeWithTag("quick-Income").assertIsSelected()
         assertTrue(bounds("search").right < bounds("journal-filters").left)
@@ -3081,7 +3112,71 @@ class LabRenderTest {
             assertTrue(quick[0].right<=quick[1].left && quick[1].bottom<=quick[3].top)
             assertTrue(quick[0].bottom<=quick[2].top && quick[2].right<=quick[3].left)
             capture("journal-large-id-320")
+            ui.onNodeWithTag("journal-map").performClick()
+            capture("activity-large-id-320")
+            ui.onNodeWithTag("journal-map").performClick()
             ui.onNodeWithTag("quick-Transfer").performClick().assertIsSelected()
         } finally { animationScale(1f) }
+    }
+
+    @Test fun inspectContributionsAndFollowARealDate() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val latest=book.allJournalRows.groups.keys.maxOrNull()!!
+        val month=java.time.YearMonth.from(latest)
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,dark=true) } }
+        ui.onNodeWithTag("journal-map").performClick()
+        capture("activity-map-id-390")
+        ui.onNodeWithTag("activity-day-prev").performClick()
+        ui.onNodeWithTag("activity-day-next").performClick()
+        ui.onNodeWithTag("activity-month-prev").performClick()
+        capture("activity-previous-id-390")
+        ui.onNodeWithTag("activity-month-next").performClick()
+        val block=ActivityMonth(month)
+        val day=book.allJournalRows.groups.keys.filter { it!=latest && java.time.YearMonth.from(it)==month }.minOrNull()!!
+        ui.onNodeWithTag("activity-"+month).performTouchInput {
+            val offset=block.lead+day.dayOfMonth-1
+            click(Offset(width*(offset/7+.5f)/block.weeks,height*(offset%7+.5f)/7f))
+        }
+        ui.onNodeWithTag("activity-open").performScrollTo().performClick()
+        ui.waitForIdle()
+        assertEquals(day,model.state.value.filters.from)
+        assertEquals(day,model.state.value.filters.until)
+        ui.onNodeWithTag("journal-count").assertTextEquals(book.allJournalRows.groups.getValue(day).size.toString()+" catatan")
+        capture("activity-day-id-390")
+    }
+
+    @Test fun journalCanScrollBehindDockAndEndClearOfIt() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,dark=true) } }
+        val list=ui.onNodeWithTag("workspace")
+        assertTrue(bounds("workspace").bottom >= bounds("dock-tabs").bottom)
+        val last=model.state.value.ledger!!.allJournalRows.groups.keys.minOrNull()!!
+        list.performScrollToNode(hasTestTag("journal-day-"+last))
+        list.performTouchInput { swipeUp() }
+        ui.waitForIdle()
+        assertTrue(bounds("journal-day-"+last).bottom < bounds("dock-tabs").top)
+        capture("journal-end-id-390")
+    }
+
+    @Test fun activityMonthIsBijectiveAndNeverCountsASplitTwice() {
+        for (year in 2023..2028) for(m in 1..12) {
+            val month=java.time.YearMonth.of(year,m)
+            val grid=ActivityMonth(month)
+            val days=(0 until grid.weeks).flatMap { week -> (0..6).mapNotNull { grid.dateAt(week,it) } }
+            assertEquals((1..month.lengthOfMonth()).map { month.atDay(it) },days)
+            days.forEachIndexed { i,date -> assertEquals((grid.lead+i)%7+1,date.dayOfWeek.value) }
+            assertNull(grid.dateAt(0,7))
+            assertNull(grid.dateAt(grid.weeks,0))
+        }
+        start()
+        val book=ui.activity.model.state.value.ledger!!
+        book.months.forEach { view ->
+            val result=book.journalResult(JournalQuery("",JournalFilter(monthOnly=true),view.month))
+            val actual=book.allJournalRows.activityTotals(view.month)
+            assertEquals(ActivityTotals(result.count,result.income,result.expense),actual)
+        }
     }
 }

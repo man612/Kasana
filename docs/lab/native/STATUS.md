@@ -269,3 +269,20 @@ a two-axis selector and require four visible, distinct targets. Adjust the
 dashboard card footprint and remove duplicated scope text. Add Sky and Pine
 finishes, distinguish the default DANA and BCA cards, keep emblems upright at
 rest and give the pattern grid priority over the name and fallback fields.
+
+### Account deck and activity calendar · 17 December 2026 WIB
+
+Parent 4753fa9, run 50011852126. Render full-size overlapping cards, bring
+the selected instrument to the front and let content scroll behind the dock
+with 96 dp of end padding. Replace the prior hard viewport cutoff assertions
+with coverage of the extended viewport and reachable end of the journal.
+Provide two- and three-month activity views over the same filtered local dates
+and attributed amounts as Journal. The scale counts visible records including
+transfer legs, while cash flow excludes transfers and adjustments.
+Simplify dashboard tiles, expose journal totals on demand, align template
+details and pin split completion separately from category selection.
+
+The capture step still checks every sample at 32 ms intervals. A PNG named
+motion-<scene>-<first>-hold-<last>.png represents an inclusive sequence of
+byte-identical captures, not an interpolation. Both endpoints are in ms.
+This frees space for new scenarios within the unchanged 32 MB preview budget.

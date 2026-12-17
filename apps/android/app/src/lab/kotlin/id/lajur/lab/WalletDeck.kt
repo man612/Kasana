@@ -20,6 +20,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.draw.shadow
+import kotlinx.coroutines.launch
 import kotlin.math.*
 
 private enum class Finish(val key: String, val id: String, val en: String,
@@ -64,7 +68,7 @@ private fun makeEngraving(f: Finish): List<Path> {
     }
 }
 
-internal fun validCardStyle(value: String?) = value == null || Finish.entries.any { it.key == value }
+internal fun validCardStyle(value: String?) = value == null || Finish.entries.any { it.key == value } || WalletArt.entries.any { it.key==value }
 
 private fun Account.finish() = Finish.entries.find { it.key == cardStyle } ?: when (markKey()) {
     "mandiri", "btn", "bjb" -> Finish.Silk
@@ -118,89 +122,141 @@ internal fun DeckToggle(cards: Boolean, change: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun WalletDeck(book: Ledger, order: AccountSort, model: LabModel) {
     val accounts = remember(book,order) { book.sortedAccounts(order) }
-    var focus by rememberSaveable { mutableStateOf(accounts.lastOrNull()?.id) }
-    val current = accounts.find { it.id == focus } ?: accounts.lastOrNull()
-    val reveal = rememberReveal(order, 440)
-    if (accounts.isEmpty()) Label(style("Belum ada rekening","No accounts yet"))
-    Column(Modifier.fillMaxWidth().testTag("wallet-deck"), verticalArrangement=Arrangement.spacedBy((-18).dp)) {
-        accounts.forEachIndexed { i, account ->
-            key(account.id) {
-                val open = account == current
-                val final = i == accounts.lastIndex
-                WalletCard(account, book, open, final, Modifier.revealAt(reveal, i, 11f, .78f), {
-                    if (open) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
-                    else focus = account.id
-                }) {
-                    model.update {
-                        if (panel != null || ledger !== book || draft != null || saving || identityLab != null) this
-                        else copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null)
-                            .contextEntry(book,Panel.AccountDetail)
+    if (accounts.isEmpty()) {
+        Label(style("Belum ada rekening","No accounts yet"))
+        return
+    }
+    // An untouched deck has the requested order. Tapping brings precisely one
+    // card to the front, without reordering siblings or the account ledger.
+    var focus by rememberSaveable(order) { mutableStateOf<String?>(null) }
+    val front = accounts.find { it.id==focus } ?: accounts.last()
+    val stack = remember(accounts,front) { accounts.filterNot { it==front } + front }
+    val reduced = LocalReducedMotion.current
+    val reveal = rememberReveal(order, 420)
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val s=style
+    val scale=LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("wallet-deck")) {
+        val large=scale>1.23f || maxWidth<317.dp || accounts.any { s.money(book.balances.getValue(it)).length > 16 }
+        val peek=if (large) (56+30*scale).dp else (maxWidth*.173f).coerceIn(61.dp,82.dp)
+        val height=maxOf(maxWidth/1.586f,peek+(if(large) (96+37*scale).dp else 144.dp))
+        Box(Modifier.fillMaxWidth().height(height + peek*accounts.lastIndex)) {
+            stack.forEachIndexed { i,account ->
+                key(account.id) {
+                    val open=account==front
+                    val slot=animateFloatAsState(i.toFloat(), if(reduced) snap() else spring(.91f,400f),label="Deck position")
+                    val lift=animateFloatAsState(if(open)1f else 0f,if(reduced) snap() else spring(.86f,380f),label="Card lift")
+                    // All cards stay full size. Only the offset and draw order change.
+                    val surface=Modifier.fillMaxWidth().height(height)
+                        .offset { androidx.compose.ui.unit.IntOffset(0,(peek*slot.value).roundToPx()) }
+                        .testTag("face-"+account.id).revealAt(reveal,i,8f,.86f)
+                        .graphicsLayer {
+                            val amount = (lift.value*(1f-lift.value)).coerceIn(0f,.25f)
+                            rotationZ=if(open) -5f*amount else 0f
+                            scaleX=1f-.10f*amount
+                        }
+                    WalletCard(account,book,open,peek,large,surface,lift,{
+                        if (open) model.update { copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null) }
+                        else {
+                            focus=account.id
+                            scope.launch { requester.bringIntoView() }
+                        }
+                    }) {
+                        model.update {
+                            if (panel != null || ledger !== book || draft != null || saving || identityLab != null) this
+                            else copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null)
+                                .contextEntry(book,Panel.AccountDetail)
+                        }
                     }
                 }
             }
+            Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height)
+                .bringIntoViewRequester(requester))
         }
     }
 }
 
 @Composable
-private fun WalletCard(account: Account, book: Ledger, open: Boolean, final: Boolean, modifier: Modifier,
-    select: () -> Unit, record: () -> Unit) {
-    val s = style
-    val kind = book.catalog.accounts[account.id]?.kind
-    val reduced = LocalReducedMotion.current
-    val lift = animateFloatAsState(if (open) 1f else 0f,
-        if (reduced) snap() else spring(.81f,365f),label="Card light")
-    val shape = RoundedCornerShape(21.dp)
-    val state = if (open) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-    val action = if (open) s("Lihat detail","View details") else s("Buka kartu","Expand card")
-    val finish = account.finish()
-    val amount = s.money(book.balances.getValue(account))
-    BoxWithConstraints(modifier.fillMaxWidth().clip(shape).engrave(finish,lift)
-        .border(1.dp,Color.White.copy(.19f),shape)) {
-        val bodyHeight = (maxWidth / 1.586f - 62.dp).coerceIn(122.dp, 208.dp)
-        Column {
-            Row(Modifier.fillMaxWidth().heightIn(min=62.dp).testTag("wallet-"+account.id)
-                .semantics { stateDescription=state; onClick(action, null) }.motionClick(onClick=select)
-                .padding(horizontal=15.dp,vertical=9.dp),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.graphicsLayer {
-                    rotationZ = -12f*lift.value*(1f-lift.value)
-                    scaleX = 1f + lift.value*.06f
-                    scaleY = scaleX
-                }) { AccountMark(account,36.dp) }
-                ValuePair(amount, Modifier.weight(1f), Color.White, 14) {
-                    Label(account.name,14,true,Color.White,lines=2)
+private fun WalletCard(account:Account,book:Ledger,front:Boolean,peek:Dp,large:Boolean,
+    modifier:Modifier,lift:State<Float>,select:()->Unit,record:()->Unit) {
+    val s=style
+    val kind=book.catalog.accounts[account.id]?.kind
+    val shape=RoundedCornerShape(18.dp)
+    val art=account.artwork()
+    val brand=account.institution()
+    val amount=s.money(book.balances.getValue(account))
+    val state=if(front) s("Di depan","At front") else s("Di belakang","Behind")
+    val action=if(front) s("Lihat detail","View details") else s("Bawa ke depan","Bring forward")
+    val ink=if (art==WalletArt.Pocket) Color(0xff39172a) else Color.White
+    val paint=if(art!=null) Modifier.faceArt(art) else Modifier.engrave(account.finish(),lift)
+    val recognized=brand in listOf(Institution.Bca,Institution.Mandiri,Institution.Gopay,Institution.Dana,Institution.Jago)
+    Column(modifier.shadow(6.dp,shape,clip=false).clip(shape).then(paint)
+        .border(1.dp,Brush.linearGradient(listOf(Color.White.copy(.40f),Color.White.copy(.09f),Color.Black.copy(.25f))),shape)) {
+        @Composable fun HeaderLogo() {
+            when {
+                recognized && brand!=null && !(brand==Institution.Jago && art==null) ->
+                    CardBrand(brand,Modifier.size(94.dp,31.dp),true)
+                account.markKey()==CASH_MARK -> Row(verticalAlignment=Alignment.CenterVertically) {
+                    CashGlyph(ink,35.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Label(s("Tunai","Cash"),16,true,ink)
+                }
+                else -> AccountMark(account,36.dp)
+            }
+        }
+        @Composable fun Balance() {
+            Box(Modifier.clip(CircleShape).background(Color.Black.copy(.49f))
+                .padding(horizontal=10.dp,vertical=5.dp)) {
+                Label(amount,14,true,Color.White,lines=1)
+            }
+        }
+        val top=Modifier.fillMaxWidth().height(peek).testTag("wallet-"+account.id)
+            .semantics { stateDescription=state; onClick(action,null); contentDescription=account.name }
+            .motionClick(onClick=select).padding(horizontal=15.dp)
+        if (large) Column(top,verticalArrangement=Arrangement.SpaceEvenly) {
+            HeaderLogo()
+            Box(Modifier.align(Alignment.End)) { Balance() }
+        } else Row(top,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            HeaderLogo()
+            Balance()
+        }
+        if (front) {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal=15.dp,vertical=11.dp)
+                .graphicsLayer { alpha=lift.value.coerceIn(0f,1f) },verticalArrangement=Arrangement.SpaceBetween) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    when (kind) {
+                        "credit-card","current-account","saving","overdraft" -> CardChip()
+                        "cash" -> Label("Rp",25,true,ink)
+                        else -> LajurIcon(LajurGlyph.Wallet,ink,Modifier.size(29.dp))
+                    }
+                    val product=when(art) {
+                        WalletArt.Blue,WalletArt.Gold,WalletArt.Platinum,WalletArt.Archipelago -> art.title
+                        else -> s.accountKind(kind)
+                    }
+                    Label(product,12,true,ink,lines=1)
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color.Black.copy(.55f))) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=50.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).heightIn(min=50.dp).testTag("wallet-detail-"+account.id)
+                            .motionClick(onClick=select).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Label(account.name,13,true,Color.White,Modifier.weight(1f),lines=2)
+                            Label("›",18,true,Color.White)
+                        }
+                        Spacer(Modifier.width(1.dp).height(23.dp).background(Color.White.copy(.35f)))
+                        Row(Modifier.heightIn(min=50.dp).testTag("wallet-record-"+account.id)
+                            .motionClick(onClick=record).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                            LajurIcon(LajurGlyph.Plus,Color.White,Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Label(s("Catat","Record"),13,true,Color.White)
+                        }
+                    }
                 }
             }
-            androidx.compose.animation.AnimatedVisibility(open,
-                enter=if (reduced) EnterTransition.None else expandVertically(spring(.88f,355f),Alignment.Top) + fadeIn(tween(180)),
-                exit=if (reduced) ExitTransition.None else shrinkVertically(spring(.88f,355f),Alignment.Top) + fadeOut(tween(115))) {
-                Column(Modifier.fillMaxWidth().heightIn(min=bodyHeight).padding(horizontal=15.dp,vertical=9.dp),
-                    verticalArrangement=Arrangement.SpaceBetween) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        when (kind) {
-                            "credit-card", "current-account", "saving", "overdraft" -> CardChip()
-                            "cash" -> CashGlyph(Color.White,44.dp)
-                            else -> LajurIcon(LajurGlyph.Wallet, Color.White, Modifier.size(32.dp))
-                        }
-                        Label(account.withProvider(s.accountKind(kind)),12,true,Color.White)
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        listOf(s("Detail","Details") to select,s("Catat","Record") to record).forEachIndexed { i, (label, onTap) ->
-                            Box(Modifier.weight(1f).heightIn(min=48.dp).testTag((if (i==0) "wallet-detail-" else "wallet-record-")+account.id)
-                                .clip(CircleShape).background(Color.Black.copy(.48f)).border(1.dp,Color.White.copy(.18f),CircleShape)
-                                .motionClick(enabled=open,onClick=onTap).padding(6.dp),contentAlignment=Alignment.Center) {
-                                Label(label,13,true,Color.White)
-                            }
-                        }
-                    }
-                }
-            }
-            if (!final) Spacer(Modifier.height(18.dp))
         }
     }
 }
@@ -227,21 +283,50 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
     val s = style
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val finish = preview.finish()
+    val providerArt=preview.artwork()
     val auto = s("Otomatis","Automatic")
     val state = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
     val heading = if (expanded) s("Pilih desain kartu","Choose card design") else s("Desain kartu","Card design")
     val subtitle = if (expanded) preview.name.ifBlank { s("Akun baru","New account") }
-        else (if (preview.cardStyle == null) "$auto · " else "") + s(finish.id,finish.en)
+        else (if (preview.cardStyle == null) "$auto · " else "") + (providerArt?.title ?: s(finish.id,finish.en))
     CatalogRow(heading,subtitle,
         modifier=Modifier.testTag("card-style").semantics { stateDescription=state },glyph=LajurGlyph.Cards,
         open=if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
     if (expanded) {
         val light = rememberUpdatedState(1f)
         val reveal = rememberReveal(Unit,370)
-        val default = preview.copy(cardStyle=null).finish()
-        CatalogRow("$auto · "+s(default.id,default.en),selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),
+        val original=preview.copy(cardStyle=null)
+        val default = original.finish()
+        CatalogRow("$auto · "+(original.artwork()?.title ?: s(default.id,default.en)),selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),
             open=if(enabled) ({ choose(null); expand(false) }) else null)
         val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
+        val variants=WalletArt.entries.filter { it.owner==preview.markKey() }
+        if (variants.isNotEmpty()) {
+            variants.chunked(columns).forEach { group ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    for (option in group) {
+                        val active=option.key==preview.cardStyle
+                        Column(Modifier.weight(1f).testTag("finish-"+option.key).motionSelect(active,enabled) {
+                            choose(option.key)
+                            expand(false)
+                        }.padding(vertical=4.dp)) {
+                            val shape=RoundedCornerShape(12.dp)
+                            Box(Modifier.fillMaxWidth().aspectRatio(1.586f).clip(shape).faceArt(option)
+                                .border(if(active) 2.dp else 1.dp,if(active) s.blue else Color.White.copy(.25f),shape).padding(9.dp)) {
+                                preview.institution()?.let { CardBrand(it,Modifier.size(50.dp,17.dp),true) }
+                                    ?: CashGlyph(Color.White,30.dp)
+                            }
+                            Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Label(option.title,12,true,modifier=Modifier.weight(1f))
+                                SelectionGlyph(active,Modifier.size(19.dp))
+                            }
+                        }
+                    }
+                    if(group.size<columns) Spacer(Modifier.weight(1f))
+                }
+            }
+            Label(s("Motif Lajur","Lajur designs"),13,true,s.muted,Modifier.padding(top=8.dp))
+        }
         Finish.entries.chunked(columns).forEachIndexed { index, pair ->
             Row(Modifier.fillMaxWidth().revealAt(reveal,index), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 for (option in pair) {

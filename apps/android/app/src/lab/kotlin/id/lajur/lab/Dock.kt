@@ -115,7 +115,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
     Row(modifier.widthIn(max = 490.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.weight(1f).shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false)
-            .clip(CircleShape).lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.76f,fallbackTint=.97f).glassRim(s.dark, opaque).padding(5.dp)) {
+            .clip(CircleShape).lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.91f).glassRim(s.dark, opaque).padding(5.dp)) {
             val compact = maxWidth < 273.dp || large
             val trackWidth = maxWidth.value
             val slotHeight = if (compact) 52.dp else 50.dp
@@ -243,7 +243,7 @@ internal fun Dock(active: Tab, model: LabModel, opaque: Boolean, modifier: Modif
         val add = s("Tambah transaksi", "Add transaction")
         Box(Modifier.size(57.dp).testTag("add").motionClick(onClick = model::openEditor)
             .shadow(if (opaque) 0.dp else 5.dp, CircleShape, clip = false).clip(CircleShape)
-            .lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.76f,fallbackTint=.97f).glassRim(s.dark, opaque)
+            .lensedGlass(source, blur = 8.dp).glassFace(source,s.card,opaque,.66f,fallbackTint=.91f).glassRim(s.dark, opaque)
             .semantics { contentDescription = add },
             contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(24.dp)) {

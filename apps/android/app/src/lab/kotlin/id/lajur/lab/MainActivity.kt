@@ -106,12 +106,12 @@ internal fun LabApp(model: LabModel) {
                             }
                         }
                     }
-                    // Attenuate rows passing under the dock without a second blur
-                    // pass or a hit target over the scrollable surface.
+                    // The scroll viewport and glass source continue to the bottom.
+                    // A light scrim attenuates only the region behind the controls.
                     Spacer(Modifier.align(Alignment.BottomCenter).widthIn(max=720.dp).fillMaxWidth()
-                        .height(92.dp).background(Brush.verticalGradient(
-                            0f to theme.canvas.copy(alpha=0f), .36f to theme.canvas.copy(alpha=.78f),
-                            1f to theme.canvas)))
+                        .height(84.dp).background(Brush.verticalGradient(
+                            0f to theme.canvas.copy(alpha=0f), .52f to theme.canvas.copy(alpha=.24f),
+                            1f to theme.canvas.copy(alpha=.58f))))
                     Dock(shell.tab, model, shell.opaqueDock, Modifier.align(Alignment.BottomCenter))
                 }
                 ActivePanel(session, ledger, model)

@@ -56,3 +56,19 @@ sizes with each owner before any release. Source links record provenance only.
 | issuer_shopeepay | <https://deo.shopeemobile.com/shopee/shopee-shopeepayfe-live-id/shopeepay-website/shopeepay-logo.png> |
 | issuer_superbank | <https://commons.wikimedia.org/wiki/File:Superbank.svg> |
 | issuer_uob | <https://commons.wikimedia.org/wiki/File:UOB_Logo_(2022).svg> |
+
+### Compact marks and card studies
+
+The compact presentation isolates the emblem when available, using aspect-fit
+and brand-aware surfaces. BPD DIY uses a reverse rendering of its original
+tall monogram. Card wordmarks may also use a reverse treatment. Review those
+treatments and provider permissions before any distribution.
+
+Kotlin illustrations in CardArtwork.kt are hand-drawn studies for synthetic
+accounts, not scans of issued cards. The three Paspor studies use the
+[Paspor BCA GPN variants](https://www.bca.co.id/id/individu/produk/simpanan/tahapan/pasporbcagpn)
+and a stylized dragon. The map is a schematic interpretation of the
+[Mandiri Debit](https://www.bankmandiri.co.id/mandiri-debit) Platinum artwork.
+Jago, DANA, GoPay and cash have individual Lajur illustrations. No screenshots,
+cardholder data or payment credentials are included. Choosing an illustration
+is a local display preference and does not indicate the actual product tier.
