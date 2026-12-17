@@ -84,6 +84,8 @@ internal data class Ledger(
 ) {
     val refundIndex = RefundIndex(entries, deleted, refunds)
     val journal = JournalIndex(entries)
+    // Derived only on demand. A ledger copy always owns a new index.
+    val protections by lazy { EntryProtections(this) }
     val balances: Map<Account, Long> = run {
         val totals = accounts.associate { it.id to it.opening }.toMutableMap()
         for (row in entries) totals[row.account.id] = checkedSum(totals.getValue(row.account.id), row.signed)

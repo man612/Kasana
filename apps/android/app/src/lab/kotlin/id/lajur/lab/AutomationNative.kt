@@ -97,8 +97,7 @@ internal fun Ledger.pauseInvalidRules():Ledger {
     return if(revised==catalog.automations)this else copy(catalog=catalog.copy(automations=revised))
 }
 internal fun Ledger.automationEligible(e:Entry):Boolean =
-    e.importedForAutomation&&e.isCashFlow&&!e.isPlanned&&e.splits.isEmpty()&&!e.category.protected&&
-    paymentLoan(e)==null&&catalog.loans.none{e.id in it.linkedCategories}&&bills.none{b->b.periods.any{it.transactionId==e.id}}
+    e.importedForAutomation && protections.ordinary(e)
 private fun AutoCondition.matchesText(value:String):Boolean {
     val hay=value.lowercase(Locale.ROOT)
     val words=keywords.map{it.lowercase(Locale.ROOT)}
@@ -129,6 +128,9 @@ private fun AutoCondition.matchesNumber(value:Long):Boolean {
 }
 internal fun Ledger.matchesRule(e:Entry,r:AutoRule):Boolean {
     if(!automationEligible(e)||r.conditions.isEmpty()||!r.conditions.all{validCondition(it)})return false
+    return matchesValidated(e,r)
+}
+private fun Ledger.matchesValidated(e:Entry,r:AutoRule):Boolean {
     fun match(c:AutoCondition):Boolean=when(c.field){
         AutoField.Note,AutoField.Merchant -> c.matchesText(e.note) // provider merchant metadata not present in the lab
         AutoField.Payee -> c.matchesIds(setOfNotNull(e.payeeId))
@@ -165,7 +167,7 @@ internal fun Ledger.previewRule(r:AutoRule,history:Boolean=false):AutoPreview {
     if(history)require(validRule(r))
     val eligible=entries.asSequence().filter{automationEligible(it)}.sortedWith(compareByDescending<Entry>{it.date}.thenByDescending{it.time}.thenByDescending{it.id})
         .take(if(history)5000 else 1000).toList()
-    val matched=eligible.filter{matchesRule(it,r)}
+    val matched=eligible.filter{matchesValidated(it,r)}
     val pending=if(history)matched.filter{applyRuleActions(it,r)!=it}else matched
     return AutoPreview(pending.take(if(history)500 else 5),eligible.size,matched.size-pending.size)
 }
@@ -173,7 +175,7 @@ internal fun Ledger.applyHistory(id:String,ids:Set<String>):AutoResult {
     val rule=requireNotNull(rule(id));require(validRule(rule));require(ids.size in 1..500)
     var applied=0
     val updated=entries.map{e->
-        if(e.id in ids&&matchesRule(e,rule)){
+        if(e.id in ids&&automationEligible(e)&&matchesValidated(e,rule)){
             val next=applyRuleActions(e,rule)
             if(next!=e)applied++
             next
@@ -191,7 +193,7 @@ internal fun Ledger.applyLiveRules(newIds:Set<String>):Ledger {
     val updated=base.entries.map{e->
         if(e.id !in newIds||!base.automationEligible(e))return@map e
         for(rule in base.catalog.automations){
-            if(rule.enabled&&!rule.paused&&base.matchesRule(e,rule)){
+            if(rule.enabled&&!rule.paused&&base.matchesValidated(e,rule)){
                 val next=base.applyRuleActions(e,rule)
                 if(next!=e){hits[rule.id]=(hits[rule.id]?:0)+1;return@map next}
             }

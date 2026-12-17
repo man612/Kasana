@@ -916,3 +916,14 @@ Account filters apply only to the ledger. No investment source fingerprints
 are included. Export files are unencrypted and are not restorable snapshots.
 PDF/image extraction, encrypted Money databases, provider connections and
 real identity flows still need services outside this isolated lab.
+
+### Protection and rendering notes
+
+The journal, duplicate scan and automation rules share derived per-ledger
+protection sets. Reserved refunds are excluded from automatic changes even
+while one side is in trash. Rule validity is checked before scanning a set.
+Security and General share the same local storage confirmation control.
+Synthetic login state is independent of local persistence. Lightweight mode
+is optional and combines reduced motion with solid surfaces, bypassing
+backdrop capture while retaining the previous glass preset. Host screenshots
+cannot establish GPU cost, pacing, or battery impact.

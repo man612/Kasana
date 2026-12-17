@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 // Settings remain scoped to the disposable lab; only preferences with an actual
 // consumer in native are selectable. Per-account default payment takes precedence.
 @kotlinx.serialization.Serializable
-internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true){
+internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true,val lightweight:Boolean=false){
     init{require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.manualAccounts().firstOrNull{it.id==defaultAccountId}?:ledger.manualAccounts().first()
@@ -80,11 +80,24 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             }
         }
     }}
-    RevealItem(2) { LocalStoragePanel(model.storage) }
+    RevealItem(2) { CatalogGroup {
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Label(s("Mode ringan","Lightweight mode"),14,true)
+                Label(s("Kurangi gerakan dan gunakan panel solid tanpa efek kaca.",
+                    "Reduce motion and use solid panels without glass effects."),12,color=s.muted)
+            }
+            SmallToggle(prefs.lightweight,true,"general-lightweight") {
+                model.update { copy(general=general.copy(lightweight=!general.lightweight)) }
+            }
+        }
+    } }
+    RevealItem(3) { LocalStoragePanel(model.storage) }
 }
 
 @Composable
-private fun LocalStoragePanel(storage: BookPersistence) {
+internal fun LocalStoragePanel(storage: BookPersistence) {
     val s = style
     val status by storage.state.collectAsState()
     var confirming by remember(status) { mutableStateOf(false) }

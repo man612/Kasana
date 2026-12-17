@@ -20,6 +20,23 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun lowEffectPreferenceAndLocalStorageAreIndependentOfSimulatedLogin() {
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value
+        ui.runOnIdle { model.update { copy(english=false,panel=Panel.General) } }
+        ui.onNodeWithTag("general-lightweight").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithTag("general-lightweight").assertIsOn()
+        assertTrue(model.state.value.shell().opaqueDock)
+        capture("general-lightweight-id-390")
+        ui.runOnIdle { model.update { copy(panel=Panel.Security) } }
+        ui.onNodeWithTag("storage-choice").performScrollTo().performClick()
+        ui.onNodeWithTag("storage-cancel").performScrollTo().performClick()
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+        assertEquals(initial.securityLab,model.state.value.securityLab)
+        assertSame(initial.ledger,model.state.value.ledger)
+    }
+
     @Test fun dualColumnReviewShowsDirectionAndBlocksAmbiguousRowsBeforeCommit() {
         start()
         val model=ui.activity.model

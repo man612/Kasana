@@ -11,13 +11,26 @@ internal data class DuplicateSet(val rows:List<Entry>)
 internal data class TransferCandidate(val outgoing:Entry,val incoming:Entry)
 private data class DuplicateKey(val account:String,val date:LocalDate,val signed:Long,val note:String)
 private fun Entry.duplicateKey()=DuplicateKey(account.id,date,signed,note.trim().lowercase(Locale.ROOT))
-internal fun Ledger.optimizationEligible(e:Entry):Boolean =
-    !refundIndex.linked(e.id)&&e.isCashFlow&&!e.isPlanned&&e.splits.isEmpty()&&!e.category.protected&&
-    e.account in manualAccounts()&&paymentLoan(e)==null&&!isLinkedLoanPayment(e)&&
-    catalog.loans.none{e.id in it.linkedCategories}&&
-    catalog.groups.none{e.id in it.transactionIds}&&catalog.trackers.none{e.id in it.manualLinks}&&
-    bills.none{b->b.periods.any{it.transactionId==e.id}}
-internal fun Ledger.duplicateSets():List<DuplicateSet> = entries.asSequence().filter{optimizationEligible(it)}
+internal class EntryProtections(ledger:Ledger) {
+    private val manual = ledger.manualAccounts().toHashSet()
+    private val obligations = buildSet<String> {
+        ledger.catalog.loans.forEach { addAll(it.linkedCategories.keys) }
+        ledger.bills.forEach { bill -> bill.periods.forEach { it.transactionId?.let { id -> add(id) } } }
+    }
+    private val assigned = buildSet<String> {
+        ledger.catalog.groups.forEach { addAll(it.transactionIds) }
+        ledger.catalog.trackers.forEach { addAll(it.manualLinks) }
+    }
+    private val refunds = ledger.refundIndex
+    // Cash-flow entries have no transfer identifier, so they cannot be a loan transfer leg.
+    fun ordinary(e:Entry) = e.isCashFlow && !e.isPlanned && e.splits.isEmpty() &&
+        !e.category.protected && !refunds.linked(e.id) && e.id !in obligations
+    fun standalone(e:Entry) = ordinary(e) && e.account in manual && e.id !in assigned
+}
+
+internal fun Ledger.optimizationEligible(e:Entry) = protections.standalone(e)
+internal fun Ledger.duplicateSets():List<DuplicateSet> = duplicateGroups(entries.filter { optimizationEligible(it) })
+internal fun duplicateGroups(eligible:List<Entry>):List<DuplicateSet> = eligible
     .groupBy{it.duplicateKey()}.values.filter{it.size in 2..100}.sortedByDescending{it.first().date}
     .take(100).map{DuplicateSet(it.sortedBy{row->row.id})}
 internal fun Ledger.reconcileRows(ids:Set<String>,keep:String?,id:String):Ledger {

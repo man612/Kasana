@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
             }}
         }
         Panel.Reconciliation->{
-            val duplicates=remember(ledger){ledger.duplicateSets()}
             val eligible=remember(ledger){ledger.entries.filter{ledger.optimizationEligible(it)}}
+            val duplicates=if(session.optimizeTab==0) remember(eligible){duplicateGroups(eligible)} else emptyList()
             val shown=remember(eligible,session.optimizeQuery){eligible.filter{e->e.note.contains(session.optimizeQuery,true)||e.account.name.contains(session.optimizeQuery,true)||e.category.name.contains(session.optimizeQuery,true)}}
             FormWithPinnedAction({
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
