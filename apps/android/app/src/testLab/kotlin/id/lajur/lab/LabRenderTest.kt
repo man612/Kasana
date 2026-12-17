@@ -2558,7 +2558,8 @@ class LabRenderTest {
         ui.onNodeWithTag("create-more").performClick().assertIsOn()
         ui.onNodeWithTag("save").assertIsEnabled().performTouchInput { doubleClick() }
         ui.waitForIdle()
-        ui.waitUntil(20_000) { model.state.value.saved }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.let { it.saved || it.saveFailed } }
+        assertTrue("Save must complete successfully", model.state.value.saved)
         val next = model.state.value
         assertEquals(book.entries.size + 1, next.ledger!!.entries.size)
         assertEquals(book.balances.values.sum() - 25000L, next.ledger!!.balances.values.sum())
@@ -2589,7 +2590,8 @@ class LabRenderTest {
         assertEquals(from, model.state.value.draft!!.to)
         capture("entry-swap-id-390")
         ui.onNodeWithTag("save").performClick()
-        ui.waitUntil(20_000) { model.state.value.saved }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.let { it.saved || it.saveFailed } }
+        assertTrue("Save must complete successfully", model.state.value.saved)
         val after = model.state.value.ledger!!
         assertEquals(book.entries.size + 2, after.entries.size)
         assertEquals(book.balances.getValue(from) + 25000L, after.balances.getValue(from))
@@ -2659,7 +2661,8 @@ class LabRenderTest {
         ui.onNodeWithTag("more-options").performScrollTo().performClick()
         ui.onNodeWithTag("planned-toggle").performScrollTo().performClick()
         ui.onNodeWithTag("save").assertIsEnabled().performClick()
-        ui.waitUntil(20_000) { model.state.value.saved }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.let { it.saved || it.saveFailed } }
+        assertTrue("Save must complete successfully", model.state.value.saved)
         assertEquals(book.balances.values.sum() + 42000L, model.state.value.ledger!!.balances.values.sum())
         ui.onNodeWithTag("undo").performScrollTo().performClick()
         assertSame(book, model.state.value.ledger)
@@ -2699,5 +2702,26 @@ class LabRenderTest {
                 assertTrue("$tag on $width at $scale: $box", box.width >= 48f && box.height >= 48f)
             }
         }
+    }
+
+    @Test fun retryFromFailedStateKeepsPayeeUntilConfirmed() {
+        start()
+        val model = ui.activity.model
+        val book = model.state.value.ledger!!
+        val payee = book.catalog.payees.first()
+        val d = book.begin().choosePayee(payee, book).copy(digits = "25000", note = "Kopi")
+        ui.runOnIdle {
+            model.update { copy(panel = Panel.Editor, english = false, draft = d, original = d, saveFailed = true) }
+        }
+        ui.onNodeWithTag("Transfer").performClick()
+        ui.onNodeWithTag("keep-payee").performScrollTo().performClick()
+        assertEquals(d, model.state.value.draft)
+        assertSame(book, model.state.value.ledger)
+        capture("entry-retry-id-390")
+        ui.onNodeWithTag("save").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.saved }
+        val row = model.state.value.ledger!!.entries.single { it.id == d.key }
+        assertEquals(payee.id, row.payeeId)
+        assertEquals(-25000L, row.signed)
     }
 }

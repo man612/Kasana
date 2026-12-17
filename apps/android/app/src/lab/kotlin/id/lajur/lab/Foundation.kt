@@ -207,12 +207,12 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
                 drawRoundRect(s.text.copy(.52f * progress), Offset(stroke,stroke),
                     Size(this.size.width - stroke * 2, this.size.height - stroke * 2), CornerRadius(16.dp.toPx()), style=Stroke(stroke))
             }
-        }.padding(14.dp),
+        },
         textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
         cursorBrush = SolidColor(s.text), singleLine = lines == 1, maxLines = lines,
         keyboardOptions = keyboard, visualTransformation = transformation,
         decorationBox = { editor ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) Label(hint, size, color = s.muted, lines=1)
                     editor()

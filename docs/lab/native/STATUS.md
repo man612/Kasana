@@ -173,3 +173,10 @@ The 320 dp paired tiles fell back to a column and the repeat-save case
 timed out. Reallocate the chevron to the label row and dispatch two taps
 on the visible action. Exercise contextual entry, name search, day totals,
 income/undo, and 360/412 dp at 100–200% in the follow-up. No route promoted.
+
+c087a2a (49981319223) passed the narrow pair and repeat-tap assertions.
+Four of 258 app cases failed. Both new sizes exposed a 40 dp editable
+semantics area inside 52 dp of layout. Move the inset into decoration,
+keep the measured targets at least 48 dp, and let long amounts fit at
+large scales. Await asynchronous publication through the activity rule
+as in the existing save tests. Exercise retry from a seeded failure state.

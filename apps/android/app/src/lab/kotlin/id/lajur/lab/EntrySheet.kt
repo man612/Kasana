@@ -84,7 +84,7 @@ internal fun Editor(
             // editable node and selection, including at the 9 -> 10 digit boundary.
             val length = draft.digits.length.coerceIn(1,12)
             val em = 1.7f + length * .59f + ((length - 1) / 3) * .3f
-            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(20,32)
+            val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(12,32)
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
                 s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
                 groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = entryDigits(it, s.english)) } }
@@ -296,39 +296,39 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
         target, spring(Motion.TravelDamping, 490f), label = "Transaction kind")
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val kindSize = if (includeAll || scale > 1.25f) 12 else 13
-    val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 5f)
-    val radius = if (vertical) 18.dp else 28.dp
-    val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
-        .background(s.field).padding(3.dp).drawBehind {
-            val raw = phase.value.coerceIn(0f, (slots - 1).toFloat())
-            val width = if (vertical) size.width else size.width / slots
-            val height = if (vertical) size.height / slots else size.height
-            val progress = if (layoutDirection == LayoutDirection.Rtl && !vertical) slots - 1 - raw else raw
-            drawRoundRect(s.card, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
-                Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f))
+        val kindSize = if (includeAll || scale > 1.25f) 12 else 13
+        val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 5f)
+        val radius = if (vertical) 18.dp else 28.dp
+        val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
+            .background(s.field).padding(3.dp).drawBehind {
+                val raw = phase.value.coerceIn(0f, (slots - 1).toFloat())
+                val width = if (vertical) size.width else size.width / slots
+                val height = if (vertical) size.height / slots else size.height
+                val progress = if (layoutDirection == LayoutDirection.Rtl && !vertical) slots - 1 - raw else raw
+                drawRoundRect(s.card, if (vertical) Offset(0f, progress * height) else Offset(progress * width, 0f),
+                    Size(width, height), CornerRadius(if (vertical) 15.dp.toPx() else height / 2f))
+            }
+        @Composable fun Option(item: Kind?, modifier: Modifier) {
+            val selected = kind == item
+            val available = !saving && !(planned && item == Kind.Transfer)
+            val tag = if (includeAll) "quick-" + (item?.name ?: "all") else requireNotNull(item).name
+            Box(modifier.heightIn(min = 48.dp).testTag(tag)
+                .motionSelect(selected, enabled = available) { select(item) }
+                .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
+                    selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
+            }
         }
-    @Composable fun Option(item: Kind?, modifier: Modifier) {
-        val selected = kind == item
-        val available = !saving && !(planned && item == Kind.Transfer)
-        val tag = if (includeAll) "quick-" + (item?.name ?: "all") else requireNotNull(item).name
-        Box(modifier.heightIn(min = 48.dp).testTag(tag)
-            .motionSelect(selected, enabled = available) { select(item) }
-            .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-            Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
-                selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
+        if (vertical) Column(Modifier.fillMaxWidth().then(track)) {
+            Kind.entries.forEach { Option(it, Modifier.fillMaxWidth()) }
+        } else {
+            val width = if (includeAll) maxOf(maxWidth, (68 * slots * scale + 6).dp) else maxWidth
+            Row(Modifier.horizontalScroll(rememberScrollState()).width(width).then(track)
+                .height(IntrinsicSize.Min)) {
+                if (includeAll) Option(null, Modifier.weight(1f).fillMaxHeight())
+                Kind.entries.forEach { Option(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
         }
-    }
-    if (vertical) Column(Modifier.fillMaxWidth().then(track)) {
-        Kind.entries.forEach { Option(it, Modifier.fillMaxWidth()) }
-    } else {
-        val width = if (includeAll) maxOf(maxWidth, (68 * slots * scale + 6).dp) else maxWidth
-        Row(Modifier.horizontalScroll(rememberScrollState()).width(width).then(track)
-            .height(IntrinsicSize.Min)) {
-            if (includeAll) Option(null, Modifier.weight(1f).fillMaxHeight())
-            Kind.entries.forEach { Option(it, Modifier.weight(1f).fillMaxHeight()) }
-        }
-    }
     }
 }
 

@@ -55,20 +55,20 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                         enter = if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(),
                         exit = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        var search by remember { mutableStateOf("") }
-                        SearchEntry(search, s("Cari kategori", "Find category"), "split-search") { search = it }
-                        val matches = ledger.orderedCategories().filter { !it.protected && ledger.categoryPath(it.id).contains(search.trim(), true) }
-                        if (matches.isEmpty()) Label(s("Kategori tidak ditemukan", "No matching category"), 13, color = s.muted)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            matches.forEach { category ->
-                                val allowed = draft.splits.none { it.key != row.key && it.category == category }
-                                Action(category.name, primary = row.category == category, enabled = allowed) {
-                                    editRow(row.key) { it.copy(category = category) }
-                                    categoryPicker = null
+                            var search by remember { mutableStateOf("") }
+                            SearchEntry(search, s("Cari kategori", "Find category"), "split-search") { search = it }
+                            val matches = ledger.orderedCategories().filter { !it.protected && ledger.categoryPath(it.id).contains(search.trim(), true) }
+                            if (matches.isEmpty()) Label(s("Kategori tidak ditemukan", "No matching category"), 13, color = s.muted)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                matches.forEach { category ->
+                                    val allowed = draft.splits.none { it.key != row.key && it.category == category }
+                                    Action(category.name, primary = row.category == category, enabled = allowed) {
+                                        editRow(row.key) { it.copy(category = category) }
+                                        categoryPicker = null
+                                    }
                                 }
                             }
                         }
-                    }
                     }
                     Field(row.digits, s("Nominal", "Amount"), "split-amount-${index}", numeric = true) {
                         editRow(row.key) { old -> old.copy(digits = it) }

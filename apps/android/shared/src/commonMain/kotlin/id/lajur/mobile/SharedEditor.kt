@@ -67,8 +67,8 @@ fun AmountInput(
         fontWeight = if (centered) FontWeight.SemiBold else null)
     // Center the editable run, not a mirror of its value. Preserve the full-width touch
     // target, native selection and horizontal scrolling for long numbers / large type.
-    val surface = if (centered) Modifier.padding(vertical = 6.dp)
-        else Modifier.background(field, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp, vertical = if(fieldFontSize<=23)11.dp else 14.dp)
+    // Keep the input semantics and gesture area outside the decoration inset.
+    val surface = if (centered) Modifier else Modifier.background(field, RoundedCornerShape(17.dp))
     BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label }
         .heightIn(min = 52.dp).then(surface), enabled = enabled,
         textStyle = type, cursorBrush = SolidColor(ink), singleLine = true,
@@ -86,7 +86,7 @@ fun AmountInput(
                 val digitsWidth = with(density) {
                     measurer.measure(grouping.filter(AnnotatedString(value.ifEmpty { "0" })).text, type, maxLines = 1, softWrap = false).size.width.toDp()
                 }
-                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                     val available = (maxWidth - prefixWidth).coerceAtLeast(12.dp)
                     val measured = (digitsWidth + 3.dp).coerceIn(12.dp, available)
                     Row(Modifier.testTag("$tag-run"), verticalAlignment = Alignment.CenterVertically) {
@@ -97,7 +97,8 @@ fun AmountInput(
                         }
                     }
                 }
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
+            } else Row(Modifier.padding(horizontal = 14.dp, vertical = if (fieldFontSize <= 23) 11.dp else 14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 BasicText("Rp ", style = type.copy(fontWeight = FontWeight.SemiBold))
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) BasicText("0", style = type.copy(color = muted))
