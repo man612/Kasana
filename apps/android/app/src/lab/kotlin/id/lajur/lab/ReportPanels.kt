@@ -45,7 +45,14 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView) {
             }
         }
     }
-    val rows=remember(ledger,month.month,axis) { ledger.pivot(month,axis) }
+    var expanded by remember(ledger,month.month,axis) { mutableIntStateOf(-1) }
+    val (rows,details)=remember(ledger,month.month,axis) {
+        val byKey = mutableMapOf<String?, MutableList<Pair<Entry,Long>>>()
+        val summary = ledger.pivot(month,axis) { key,entry,amount ->
+            byKey.getOrPut(key) { mutableListOf() }.add(entry to amount)
+        }
+        summary to byKey
+    }
     val names=remember(ledger,axis) {
         when(axis) {
             PivotAxis.Category -> ledger.categories.associate { it.id to it.name }
@@ -61,15 +68,38 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView) {
             if(i>0) SheetRule()
             val label=if(axis==PivotAxis.Payment && line.key in payments) s.payment(requireNotNull(line.key))
                 else names[line.key] ?: s("Tanpa rincian","Unspecified")
-            Column(Modifier.fillMaxWidth().padding(12.dp).testTag("pivot-row-"+i),
+            Column(Modifier.fillMaxWidth().testTag("pivot-row-"+i)
+                .motionClick { expanded=if(expanded==i) -1 else i }
+                .semantics { stateDescription=if(expanded==i) s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
+                .padding(12.dp),
                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Label(label,14,true,modifier=Modifier.weight(1f))
                     Label(s.money(line.net,true),14,true)
                 }
-                Label(line.count.toString()+s(" transaksi"," transactions"),12,color=s.muted)
-                if (line.income>0) Label(s("Masuk  ","In  ")+s.money(line.income),13,color=s.green)
-                if (line.expense>0) Label(s("Keluar  ","Out  ")+s.money(line.expense),13,color=s.red)
+                Label(line.count.toString()+s(" transaksi · "," transactions · ")+
+                    if(expanded==i) s("Tutup rincian","Hide details") else s("Rincian","Details"),12,color=s.blue)
+                if (line.income>0 && line.expense>0) {
+                    Label(s("Masuk  ","In  ")+s.money(line.income),13,color=s.green)
+                    Label(s("Keluar  ","Out  ")+s.money(line.expense),13,color=s.red)
+                }
+            }
+            if (expanded==i) {
+                val items=details[line.key].orEmpty()
+                var count by remember(line) { mutableIntStateOf(5) }
+                Column(Modifier.fillMaxWidth().testTag("pivot-detail").padding(horizontal=12.dp,vertical=6.dp)) {
+                    items.take(count).forEach { (row,amount) ->
+                        Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Label(row.note.ifBlank { row.category.name },13,true)
+                                Label(s.day(row.date)+" · "+row.account.name,12,color=s.muted)
+                                if (amount!=row.signed) Label(s("Nominal asli ","Original amount ")+s.money(row.signed,true),12,color=s.muted)
+                            }
+                            Label(s.money(amount,true),13,true,if(amount>0)s.green else s.text)
+                        }
+                    }
+                    if (items.size>count) Action(s("Muat lagi","Load more"),Modifier.fillMaxWidth()) { count+=5 }
+                }
             }
         }
     }
@@ -117,6 +147,7 @@ internal fun AccountHistory(ledger:Ledger,month:MonthView) {
     val values=remember(ledger,month.month) { ledger.accountValuesAt(month.points.last().date) }
     Label(s("Saldo rekening per ","Account balances at ")+s.day(month.points.last().date),13,color=s.muted)
     RollingMoney(month.closing,28)
+    InvestmentHistory(ledger,month)
     CatalogGroup {
         CatalogRow(s("Aset rekening","Account assets"), amount=values.values.filter { it>0 }.sum())
         SheetRule()

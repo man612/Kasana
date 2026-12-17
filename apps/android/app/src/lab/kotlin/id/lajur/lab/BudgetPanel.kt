@@ -56,6 +56,7 @@ private fun budgetAmount(digits:String):Long? =
             RevealItem(2){Action(s("Tambah alokasi","Add allocation"),Modifier.fillMaxWidth().testTag("budget-create"),true){
                 model.update{copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=null,budgetIssue=null)}
             }}
+            CompareBudget(ledger,budget)
             val groups=budget.groups.map{it.id to it.name}+listOf(null to s("Tanpa grup","Ungrouped"))
             groups.forEachIndexed{index,(groupId,groupName)->
                 val rows=budget.lines.filter{it.groupId==groupId}
@@ -209,5 +210,36 @@ private fun budgetAmount(digits:String):Long? =
             }
         }
         else->Unit
+    }
+}
+
+@Composable
+private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
+    val s=style
+    var expanded by remember { mutableStateOf(false) }
+    var distance by remember { mutableIntStateOf(1) }
+    Action(if(expanded) s("Tutup perbandingan","Hide comparison") else s("Bandingkan bulan","Compare months"),
+        Modifier.fillMaxWidth().testTag("budget-compare")) { expanded=!expanded }
+    if (!expanded) return
+    val (current,prior)=remember(ledger,plan,distance) { ledger.compareBudget(plan,distance) }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        for (n in listOf(1,3,6)) Action(n.toString()+s(" bln"," mo"),
+            Modifier.weight(1f).testTag("budget-gap-$n"),distance==n) { distance=n }
+    }
+    val days=current.plan.end.minusDays(1).dayOfMonth
+    Label(s("Tanggal 1–","Days 1–")+days+" · "+s.month(java.time.YearMonth.from(current.plan.start))+
+        " / "+s.month(java.time.YearMonth.from(prior.plan.start)),13,true)
+    Label(s("Simulasi memakai alokasi hari ini untuk kedua bulan. Anggaran lama tidak diubah.",
+        "Both months use today's allocations. Past budgets are unchanged."),12,color=s.muted)
+    CatalogGroup {
+        CatalogRow(s("Selisih sisa anggaran","Available balance difference"),
+            s.money(current.available)+" / "+s.money(prior.available),checkedSum(current.available,-prior.available),
+            modifier=Modifier.testTag("budget-variance"))
+        for (line in plan.lines) {
+            val a=checkedSum(line.assigned,current.activity.getValue(line.id))
+            val b=checkedSum(line.assigned,prior.activity.getValue(line.id))
+            SheetRule()
+            CatalogRow(line.name,s.money(a)+" / "+s.money(b),checkedSum(a,-b))
+        }
     }
 }

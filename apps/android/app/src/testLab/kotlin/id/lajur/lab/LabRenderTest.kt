@@ -20,6 +20,33 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun optionalInvestmentsRespectPeriodChangesAndBudgetUsesReadOnlyScenarios() {
+        start()
+        val model=ui.activity.model
+        val l=model.state.value.ledger!!.withTestInvestments()
+        ui.runOnIdle { model.update { copy(english=false,ledger=l,panel=Panel.Report,report=ReportKind.NetWorth) } }
+        fun awaitMark() {
+            ui.waitUntil(15_000) { ui.onAllNodesWithTag("worth-p:lab").fetchSemanticsNodes().isNotEmpty() }
+        }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().performClick() }
+        awaitMark()
+        tap("worth-p:lab")
+        tap("worth-v:lab")
+        ui.onNodeWithTag("worth-combined").performScrollTo().assertIsDisplayed()
+        capture("investment-worth-id-390")
+        tap("report-prev")
+        awaitMark()
+        ui.onNodeWithTag("worth-p:lab").assertIsNotEnabled()
+        ui.onNodeWithTag("worth-combined").assertDoesNotExist()
+        capture("investment-gap-id-390")
+        ui.runOnIdle { model.update { copy(panel=Panel.Budget) } }
+        tap("budget-compare")
+        tap("budget-gap-3")
+        ui.onNodeWithTag("budget-variance").performScrollTo().assertIsDisplayed()
+        capture("budget-comparison-id-390")
+        assertSame(l,model.state.value.ledger)
+    }
+
     @Test fun batchReviewRequiresConfirmationAndUndoRestoresTheJournal() {
         start()
         val model=ui.activity.model
@@ -58,6 +85,9 @@ class LabRenderTest {
             ui.onNodeWithTag("pivot-row-0").assertExists()
         }
         capture("pivot-categories-id-390")
+        ui.onNodeWithTag("pivot-row-0").performScrollTo().performClick()
+        ui.onNodeWithTag("pivot-detail",useUnmergedTree=true).performScrollTo()
+        capture("pivot-detail-id-390")
         openReport(ReportKind.NetWorth)
         ui.onNodeWithTag("report-prev").performScrollTo().performClick()
         ui.waitForIdle()

@@ -20,14 +20,12 @@ internal data class FireSourceSnapshot(val cashAssets:Long,val cashDebt:Long,val
         assets to debt
     }.getOrNull()
 }
-internal fun Ledger.fireSources():FireSourceSnapshot{
+internal fun Ledger.fireSources(marks: List<InvestmentMark> = investmentMarks(asOf)):FireSourceSnapshot{
     val cash=accounts.filter{val kind=catalog.accounts[it.id]?.kind;kind !in setOf("vehicle","loan","investment","crypto")&&vehicle(it.id)==null&&loan(it.id)==null}.map{balances.getValue(it)}
     fun sum(v:List<Long>)=v.fold(0L,::checkedSum)
-    val positions=catalog.portfolios.filter{it.enabled}.map{it.balance(asOf).total}
-    val deals=catalog.ventureDeals.map{it.metrics(asOf)}.filter{it.status!=VentureStatus.Unfunded}.map{it.nav}
+    fun total(kind: FireSource) = marks.includedValue(marks.filter { it.source == kind }.map { it.key }.toSet())
     return FireSourceSnapshot(sum(cash.filter{it>0}),sum(cash.filter{it<0}.map{Math.negateExact(it)}),
-        if(positions.any{it==null})null else sum(positions.filterNotNull()),
-        if(deals.any{it==null})null else sum(deals.filterNotNull()),
+        total(FireSource.Portfolio), total(FireSource.Venture),
         sum(catalog.vehicles.map{vehicleBalance(it.id).coerceAtLeast(0)}),
         sum(catalog.loans.map{outstanding(it.id)}))
 }

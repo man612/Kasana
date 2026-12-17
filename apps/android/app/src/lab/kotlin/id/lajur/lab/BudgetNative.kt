@@ -64,3 +64,38 @@ internal fun Ledger.changeBudget(change:BudgetChange):Ledger{
     }
     return copy(catalog=catalog.copy(budget=next))
 }
+
+// Compare equal day ranges against the current allocation rules. This is a
+// read-only scenario, never a claim about a past month's configured budget.
+internal data class BudgetWindow(val plan: BudgetPlan, val activity: Map<String,Long>) {
+    val net = activity.values.fold(0L,::checkedSum)
+    val assigned = plan.lines.fold(0L) { sum, row -> checkedSum(sum,row.assigned) }
+    val available = checkedSum(assigned,net)
+}
+
+internal fun Ledger.budgetWindow(plan: BudgetPlan, from: java.time.LocalDate, until: java.time.LocalDate): BudgetWindow {
+    require(from < until && until <= asOf.plusDays(1))
+    val window = plan.copy(start=from,end=until)
+    val totals = plan.lines.associate { it.id to 0L }.toMutableMap()
+    val holders = plan.lines.flatMap { line -> line.categoryIds.map { it to line.id } }.toMap()
+    val owners = categories.associate { cat ->
+        cat.id to (listOf(cat.id)+categoryAncestors(cat.id)).firstNotNullOfOrNull { holders[it] }
+    }
+    for (entry in entries) {
+        if (!entry.isCashFlow || entry.date < from || entry.date >= until) continue
+        for ((category, amount) in refundIndex.budgetParts(entry,window)) {
+            val id = owners[category.id] ?: continue
+            totals[id]=checkedSum(totals.getValue(id),amount)
+        }
+    }
+    return BudgetWindow(window,totals)
+}
+
+internal fun Ledger.compareBudget(plan: BudgetPlan, distance: Int): Pair<BudgetWindow,BudgetWindow> {
+    require(distance in 1..11)
+    val now = java.time.YearMonth.from(asOf)
+    val prior = now.minusMonths(distance.toLong())
+    val days = minOf(asOf.dayOfMonth,prior.lengthOfMonth())
+    fun window(month: java.time.YearMonth) = budgetWindow(plan,month.atDay(1),month.atDay(days).plusDays(1))
+    return window(now) to window(prior)
+}

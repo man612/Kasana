@@ -41,8 +41,7 @@ internal fun Ledger.fireSeed():FireSeed{
     val net=active.map{it.income.toDouble()-it.expense}.average()
     return FireSeed(active.size,annual,net.coerceAtLeast(0.0).roundToLong(),net<0)
 }
-internal fun Ledger.fireDraft():FireDraft{
-    val local=fireSources()
+internal fun Ledger.fireDraft(local: FireSourceSnapshot = fireSources()):FireDraft{
     val seed=fireSeed()
     return FireDraft(local.cashAssets.toString(),local.cashDebt.toString(),
         seed.annual?.toString().orEmpty(),seed.contribution.toString())
@@ -85,8 +84,9 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
 @Composable internal fun FirePanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style
     val seed=remember(ledger){ledger.fireSeed()}
-    val initial=remember(ledger){ledger.fireDraft()}
-    val local=remember(ledger){ledger.fireSources()}
+    val marks=remember(ledger){ledger.investmentMarks(ledger.asOf)}
+    val local=remember(ledger){ledger.fireSources(marks)}
+    val initial=remember(ledger){ledger.fireDraft(local)}
     val draft=session.fireDraft?:initial
     fun edit(change:FireDraft.()->FireDraft)=model.update{copy(fireDraft=(fireDraft?:initial).change())}
     val params=remember(draft){draft.params()}
@@ -142,6 +142,12 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                                     value,selected=source in draft.sources,multiple=true,modifier=Modifier.testTag("fire-source-"+source.name),
                                     open=if(value!=null||source in draft.sources)({edit{copy(sources=if(source in sources)sources-source else sources+source)}})else null)
                             }
+                        }
+                        val gaps = marks.filter { it.value==null }
+                        if (gaps.isNotEmpty()) {
+                            val names = gaps.take(4).joinToString { if(it.missing.isEmpty()) it.title else it.title+" ("+it.missing.take(3).joinToString()+")" }
+                            Label(s("Lengkapi harga atau valuasi untuk ","Complete prices or valuations for ")+names+
+                                if(gaps.size>4) " +"+(gaps.size-4) else "",12,color=s.red,modifier=Modifier.testTag("fire-missing"))
                         }
                         Label(s("Portofolio dan venture disimpan terpisah dari jurnal. Pilih hanya aset yang belum dihitung di rekening agar tidak ganda. Kendaraan bukan aset likuid otomatis.","Portfolio and venture books are separate from the journal. Select only assets not already counted in accounts. Vehicles are not automatically liquid."),12,color=s.muted)
                         if(local.assumptions(draft.sources)==null)Label(s("Valuasi belum lengkap atau total melewati batas simulasi.","Valuation incomplete or total exceeds simulation bounds."),12,color=s.red)

@@ -866,3 +866,37 @@ No server persistence, cross-currency conversion, external purchases,
 split credits, reversed income refunds or editable dates on linked rows.
 Exports retain original entries and omit lab links. No production
 acceptance, physical motion measurement or installer is implied.
+
+## Cross-module lab checkpoint — 17 December 2026
+
+This section supersedes earlier session-only and refund export notes for the lab.
+A temporary session is still the default. General settings allow explicit opt-in
+to one encrypted local book using Android Keystore and AtomicFile. Committed
+financial records, trash, local books, templates and display preferences are
+included. Identity scenarios, drafts, raw import buffers, undo and file handles
+stay transient. A read failure blocks autosave over that copy. Storage failures
+appear in the shell. This is a synthetic-data lab with no production transport.
+Host crypto and injected-store tests do not prove OEM Keystore behavior, file
+durability on process death, or recovery on a physical device.
+
+- 3d1180c, run 49938054306. Local book persistence and restore checks.
+- 0b5f9bb, run 49938665937. 250 tests, 194 renders. Monthly balance history,
+  period reports, widget netting, stable entity keys and export of refund links
+  only when both records are included by the transaction filter.
+- 94c759e, run 49939574895. 254 tests, 196 renders. Journal batch selection
+  restricted to eligible standalone entries. Review before changes, one undo,
+  separate recoverable trash rows. Selection limit 100. Category assignment
+  preserves tags and adds the category defaults. Restored books skip duplicate
+  writes. A failed read never authorizes a replacement.
+
+The following changes require their own workflow evidence. Investment positions
+use only events up to the displayed date, with the current enabled book list.
+Missing prices and missing venture NAV block inclusion. Net worth defaults to
+account balances. Optional selections are transient and reset with the period.
+FIRE uses the same valuation rules at the ledger date. Manual books can overlap
+with account entries. No automatic matching, live quotes or FX are implied.
+Budget comparisons reuse today's allocation structure and matching elapsed
+days, including shorter months. They do not create past plans or roll balances
+forward. Pivot details use the same net allocations as their displayed totals.
+
+Keep the 96 route statuses and all device gates open pending actual acceptance.

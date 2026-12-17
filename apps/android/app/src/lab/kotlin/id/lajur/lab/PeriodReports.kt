@@ -19,21 +19,24 @@ private class Bucket {
     }
 }
 
-internal fun Ledger.pivot(month: MonthView, axis: PivotAxis): List<PivotLine> {
+internal fun Ledger.pivot(month: MonthView, axis: PivotAxis,
+    collect: ((String?, Entry, Long) -> Unit)? = null): List<PivotLine> {
     val buckets = mutableMapOf<String?, Bucket>()
-    fun add(key: String?, amount: Long) {
-        if (amount != 0L) buckets.getOrPut(key) { Bucket() }.add(amount)
+    fun add(key: String?, raw: Entry, amount: Long) {
+        if (amount == 0L) return
+        buckets.getOrPut(key) { Bucket() }.add(amount)
+        collect?.invoke(key,raw,amount)
     }
     for (raw in month.entries) {
         if (!raw.isCashFlow) continue
         val e = refundIndex.net(raw)
         when (axis) {
             PivotAxis.Category -> e.categoryAllocations().groupBy { it.first.id }.forEach { (id, parts) ->
-                add(id, parts.fold(0L) { sum, part -> checkedSum(sum,part.second) })
+                add(id, raw, parts.fold(0L) { sum, part -> checkedSum(sum,part.second) })
             }
-            PivotAxis.Account -> add(e.account.id,e.signed)
-            PivotAxis.Payee -> add(e.payeeId,e.signed)
-            PivotAxis.Payment -> add(e.payment,e.signed)
+            PivotAxis.Account -> add(e.account.id,raw,e.signed)
+            PivotAxis.Payee -> add(e.payeeId,raw,e.signed)
+            PivotAxis.Payment -> add(e.payment,raw,e.signed)
         }
     }
     return buckets.map { (id,b) -> PivotLine(id,b.income,b.expense,b.count) }
