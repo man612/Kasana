@@ -230,3 +230,8 @@ Run 49994237344 passed the import layout and reversal tests. The account
 test intermittently timed out on its second asynchronous save while polling
 a cached model. Synchronize each poll with the activity and the main looper.
 Keep the 20-second timeout, zero balance, stored key and validation checks.
+
+Run 49994921530 passed all 311 tests and 434 PNGs matched the manifest.
+At 32 ms the translated text layer cut off the first and last letters of
+the swapped names. Move the text using a direction-aware placement offset
+inside the existing tile padding and preserve full text opacity.
