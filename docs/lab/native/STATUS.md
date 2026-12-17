@@ -204,3 +204,9 @@ Show local bank and wallet artwork in the editor, transfers and account lists.
 Test the full catalog, chooser, encrypted restart, aliases and a transfer
 direction change. See [account logos](ACCOUNT-LOGOS.md) for source records
 and release review. No provider integration or physical acceptance.
+
+Run 49991363177 reported a timeout on the first account save in the new
+chooser test. Clear text focus on picker changes and check the preview,
+editable name, submission readiness, account amount and saved key separately.
+Align cash and logo slots. Give category icons distinct silhouettes, spoken
+labels and a visible selection boundary. Keep the stored icon codes.

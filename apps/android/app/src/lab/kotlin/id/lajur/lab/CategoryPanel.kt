@@ -2,6 +2,10 @@ package id.lajur.lab
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -9,7 +13,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import java.util.UUID
 
-private val categoryIcons=listOf("food","vehicle-car","shopping-bag","briefcase","people","home","heart-pulse","movies-and-tv","money","wallet")
+private val categoryIcons = linkedMapOf(
+    "food" to ("Makanan" to "Food"), "vehicle-car" to ("Mobil" to "Car"),
+    "shopping-bag" to ("Belanja" to "Shopping"), "briefcase" to ("Kerja" to "Work"),
+    "people" to ("Orang" to "People"), "home" to ("Rumah" to "Home"),
+    "heart-pulse" to ("Kesehatan" to "Health"), "movies-and-tv" to ("Hiburan" to "Entertainment"),
+    "money" to ("Uang" to "Money"), "wallet" to ("Dompet" to "Wallet")
+)
+private fun Style.iconName(code: String) = categoryIcons[code.substringBefore("-20")]?.let { invoke(it.first, it.second) }
+    ?: invoke("Lainnya", "Other")
+
 private fun Style.categoryIssue(issue:CategoryIssue)=when(issue) {
     CategoryIssue.Invalid -> invoke("Periksa nama, warna, ikon dan tag.","Check name, color, icon and tags.")
     CategoryIssue.Missing -> invoke("Kategori tidak ditemukan.","Category no longer exists.")
@@ -143,17 +156,29 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                         }
                     }
                     SheetRule()
-                    CatalogRow(s("Ikon","Icon"),modifier=Modifier.testTag("category-icons"),open={iconsOpen=!iconsOpen})
+                    CatalogRow(s("Ikon","Icon"), s.iconName(icon), modifier=Modifier.testTag("category-icons"),
+                        open={iconsOpen=!iconsOpen})
                     AnimatedVisibility(iconsOpen) {
-                        Column {
-                            categoryIcons.chunked(5).forEach{icons->
-                                Row(Modifier.fillMaxWidth().padding(horizontal=5.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
-                                    icons.forEach{value->
-                                        val code=value+"-20-filled"
-                                        Box(Modifier.weight(1f).height(51.dp).testTag("category-icon-"+value)
-                                            .motionSelect(icon==code,!busy){icon=code;iconsOpen=false},contentAlignment=Alignment.Center){
-                                            Entity(Category(id,name,color,code))
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=5.dp, vertical=6.dp)) {
+                            val count = (maxWidth.value / 52).toInt().coerceIn(1,5)
+                            Column {
+                                categoryIcons.keys.chunked(count).forEach { icons ->
+                                    Row(Modifier.fillMaxWidth()) {
+                                        icons.forEach { value ->
+                                            val code = "$value-20-filled"
+                                            val title = s.iconName(code)
+                                            val border = if (icon == code) Modifier.border(2.dp, s.blue, RoundedCornerShape(14.dp))
+                                                else Modifier
+                                            Box(Modifier.weight(1f).height(52.dp).testTag("category-icon-"+value)
+                                                .semantics { contentDescription = title }
+                                                .motionSelect(icon==code,!busy){icon=code;iconsOpen=false},
+                                                contentAlignment=Alignment.Center) {
+                                                Box(Modifier.size(46.dp).then(border), contentAlignment=Alignment.Center) {
+                                                    Entity(Category(id,name,color,code))
+                                                }
+                                            }
                                         }
+                                        repeat(count - icons.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
                             }

@@ -1963,9 +1963,19 @@ class LabRenderTest {
         ui.onNodeWithTag("category-add").performClick()
         ui.onNodeWithTag("category-name").performTextInput("Kategori Uji")
         capture("category-create-id-390",dialog=true)
+        ui.onNodeWithTag("category-icons").performScrollTo().performClick()
+        ui.onNodeWithTag("category-icon-wallet").performScrollTo().assertIsSelected()
+        capture("category-icons-id-390")
+        val work = ui.onNodeWithTag("category-icon-briefcase")
+        work.assertContentDescriptionEquals("Kerja")
+        val target = bounds("category-icon-briefcase")
+        assertTrue(target.width >= 48 && target.height >= 48)
+        work.performScrollTo().performClick()
+        ui.onNodeWithText("Kerja").assertExists()
         ui.onNodeWithTag("category-save").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.CategoryDetail}
         val id=ui.activity.model.state.value.selectedEntityId!!
+        assertEquals("briefcase-20-filled", ui.activity.model.state.value.ledger!!.categories.single { it.id == id }.icon)
         ui.onNodeWithTag("category-child").performClick()
         ui.onNodeWithTag("category-name").performTextInput("Subkategori Uji")
         ui.onNodeWithTag("category-save").assertIsDisplayed().performClick()
@@ -2818,6 +2828,13 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(dark = false) } }
         capture("institutions-light-id-390")
         ui.onNodeWithContentDescription("Tambah akun").performClick()
+        fun saveAccount() {
+            ui.onNodeWithTag("account-save").assertIsEnabled().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            ui.waitUntil(20_000) { !model.state.value.saving }
+            assertFalse("Account validation failed", model.state.value.saveFailed)
+            assertEquals(Panel.AccountDetail, model.state.value.panel)
+        }
         ui.onNodeWithTag("account-name").performTextInput("Dana darurat")
         choose("logo-picker")
         choose("logo-next")
@@ -2834,19 +2851,21 @@ class LabRenderTest {
         capture("logo-search-id-390")
         choose("logo-choice-bpd-diy")
         ui.onNodeWithTag("account-name").performScrollTo()
+        ui.onNodeWithTag("logo-search").assertDoesNotExist()
+        ui.onNodeWithTag("account-name").assertTextEquals("Dana darurat")
+        ui.onNodeWithTag("issuer-bpd-diy",useUnmergedTree=true).assertExists()
         capture("logo-preview-id-390")
-        ui.onNodeWithTag("account-save").performClick()
-        ui.waitUntil(20_000) { model.state.value.panel == Panel.AccountDetail }
+        saveAccount()
         val id = model.state.value.selectedAccountId!!
         fun saved() = model.state.value.ledger!!.accounts.single { it.id == id }
         assertEquals(Institution.Diy, saved().institution())
+        assertEquals(0L, saved().opening)
         capture("logo-detail-id-390")
         ui.onNodeWithTag("account-edit").performClick()
         choose("logo-picker")
         choose("logo-mode-initials")
         ui.onNodeWithTag("account-name").performScrollTo().performTextReplacement("BCA")
-        ui.onNodeWithTag("account-save").performClick()
-        ui.waitUntil(20_000) { model.state.value.panel == Panel.AccountDetail }
+        saveAccount()
         assertEquals(INITIALS, saved().logoKey)
         assertNull(saved().institution())
     }

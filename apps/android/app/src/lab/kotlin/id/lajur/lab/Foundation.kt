@@ -256,30 +256,13 @@ internal fun pigment(hex: String) = Color(android.graphics.Color.parseColor(hex)
 @Composable
 internal fun Entity(category: Category) {
     val color = pigment(category.color)
-    Canvas(Modifier.size(40.dp).background(color.copy(alpha = .06f), RoundedCornerShape(13.dp)).padding(8.dp)) {
-        scale(size.width / 24, pivot = Offset.Zero) {
-            fun shape(tone: Color) {
-                fun box(x: Float, y: Float, w: Float, h: Float, r: Float = 2f) =
-                    drawRoundRect(tone, Offset(x, y), Size(w, h), CornerRadius(r))
-                when (category.icon.substringBefore("-20")) {
-                    "food" -> { box(2f, 9f, 20f, 11f, 5f); box(4f, 5f, 16f, 2f); box(10f, 2f, 4f, 2f) }
-                    "vehicle-car" -> { box(2f, 10f, 20f, 8f); box(5f, 5f, 14f, 7f); box(4f, 17f, 4f, 4f); box(16f, 17f, 4f, 4f) }
-                    "shopping-bag", "briefcase" -> { box(2f, 7f, 20f, 15f, 4f); drawCircle(tone, 4f, Offset(12f, 7f), style = Stroke(2f)) }
-                    "people" -> for (x in listOf(7f, 17f)) { drawCircle(tone, 4f, Offset(x, 7f)); box(x - 5f, 13f, 10f, 8f, 4f) }
-                    "home" -> { box(4f, 10f, 16f, 11f); drawPath(Path().apply { moveTo(1f, 12f); lineTo(12f, 2f); lineTo(23f, 12f); close() }, tone) }
-                    "heart-pulse" -> { box(9f, 2f, 6f, 20f); box(2f, 9f, 20f, 6f) }
-                    "arrow-swap" -> for (a in listOf(0f, 180f)) rotate(a, Offset(12f, 12f)) {
-                        box(2f, 6f, 17f, 3f)
-                        drawPath(Path().apply { moveTo(15f, 2f); lineTo(22f, 7.5f); lineTo(15f, 13f); close() }, tone)
-                    }
-                    "movies-and-tv" -> { box(2f, 4f, 20f, 14f); box(8f, 20f, 8f, 2f) }
-                    "money" -> { box(1f, 6f, 22f, 13f); drawCircle(Color.White.copy(.45f), 4f, Offset(12f, 12f)) }
-                    else -> { box(2f, 4f, 19f, 17f, 4f); box(14f, 10f, 9f, 6f) }
-                }
-            }
-            translate(1f, 1.6f) { shape(lerp(color, Color.Black, .35f)) }
-            shape(color)
-            if (!category.icon.startsWith("arrow")) drawLine(Color.White.copy(.55f), Offset(8f, 12f), Offset(15f, 12f), 1.6f, StrokeCap.Round)
+    val dark = style.dark
+    val ink = remember(color, dark) { categoryInk(color, dark) }
+    val key = remember(category.icon) { category.icon.substringBefore("-20") }
+    Canvas(Modifier.size(40.dp).background(color.copy(alpha = .09f), RoundedCornerShape(13.dp))) {
+        val factor = size.minDimension / 40f
+        translate((size.width - 24f * factor) / 2f, (size.height - 24f * factor) / 2f) {
+            scale(factor, pivot = Offset.Zero) { categoryArtwork(key, ink, dark) }
         }
     }
 }
@@ -295,7 +278,7 @@ internal fun AccountMark(account: Account, size: Dp = 35.dp, width: Dp = size * 
     }
     val s = style
     val tone = pigment(account.color)
-    Box(Modifier.size(size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(width, size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
         // Scale only the monogram independently of the
         // adjacent account name, which follows the user's full font scale.
         val ink = if (s.dark) lerp(tone, Color.White, .42f) else lerp(tone, Color.Black, .28f)

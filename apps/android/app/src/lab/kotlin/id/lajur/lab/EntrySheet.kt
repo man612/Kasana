@@ -358,7 +358,6 @@ private fun ChoiceTile(
                 val p=Motion.revealGeometry(iconReveal.value,0)
                 scaleX=.88f+.12f*p
                 scaleY=scaleX
-                rotationZ=-3f+3f*p
                 alpha=.72f+.28f*Motion.reveal(iconReveal.value,0)
             }){mark()}
             Label(name, 11, color = s.muted, modifier = Modifier.weight(1f))
