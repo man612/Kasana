@@ -38,7 +38,7 @@ internal data class LocalBook(
     val general: GeneralPrefs, val widgets: List<WidgetPlacement>, val sort: AccountSort,
     val dark: Boolean?, val english: Boolean?, val tuning: Tuning
 ) {
-    fun session(): Session {
+    fun validate() {
         require(version == 1 && accounts.isNotEmpty() && categories.any { it.id == defaultCategory })
         val owners = accounts.associateBy { it.id }
         val kinds = categories.associateBy { it.id }
@@ -59,6 +59,10 @@ internal data class LocalBook(
             }
         }
         require(widgets.distinctBy { it.id }.size == widgets.size)
+    }
+
+    fun session(): Session {
+        validate()
         val ledger = Ledger(asOf, accounts, categories, entries, planned, bills, catalog, applied,
             deleted, time, defaultCategory, refunds)
         return Session(ledger = ledger, templates = templates, general = general, widgets = widgets,
@@ -79,6 +83,7 @@ internal object BookCodec {
     private const val algorithm = "AES/GCM/NoPadding"
 
     fun seal(book: LocalBook, key: SecretKey): ByteArray {
+        book.validate()
         val cipher = Cipher.getInstance(algorithm)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val nonce = cipher.iv

@@ -14,7 +14,7 @@ internal enum class Tab { Dashboard, Accounts, Journal, Analysis }
 internal enum class Panel {
     Directory, Trend, Bills, Receipt, Editor, Source, Destination, Category, Payment,
     Templates, TemplateEditor, TemplateField, TemplateDiscard, TemplateDelete, TemplateApply, Duplicate, OptionalDraftRemove,
-    Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Planned,
+    Discard, Lab, Trial, DatePicker, Payee, Tags, Split, Delete, Filters, Batch, Planned,
     Budget, Goals, Trackers, Groups, PayeeDirectory, TagDirectory, WidgetLayout, WidgetDetail,
     Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, PortfolioImport, RegisterImport, PayeeSettings, PayeeBulkConfirm, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete, Security, SecurityMethods, SecuritySessions, SecurityPassword, SecurityDanger, AiSettings, AiConnectedApps, OAuthConsent, OAuthCallbackLab, SharedWithMe, Household, AiModels, AiFeatures, AiCategorization, StatementImport, MoneyImport, BankConnections, BankConnectionDetail, Billing, Administration, RouteCheck, NotFound
 }
@@ -184,6 +184,7 @@ internal data class Session(
         panel == Panel.Editor && draft?.contentOnly() != original?.contentOnly() -> copy(panel = Panel.Discard)
         panel == Panel.Editor -> cancelDraft()
         draft != null -> copy(panel = Panel.Editor)
+        panel == Panel.Batch -> copy(panel=null,saveFailed=false)
         panel == Panel.Delete -> copy(panel = Panel.Receipt)
         panel == Panel.Receipt -> copy(panel = receiptOrigin, receipt = null, receiptOrigin = null, saveFailed = false)
         panel == Panel.GoalDetail -> copy(panel = Panel.Goals, selectedEntityId = null)
@@ -227,7 +228,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             if (ticket != generation) return@launch
             if (local != null) {
                 mutable.value = local
-                storage.enable()
+                storage.resumeRestored()
                 return@launch
             }
             val ledger = withContext(Dispatchers.IO) {
@@ -1011,6 +1012,21 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false, appliedTemplateId=null)
     }
     fun duplicateReceipt() = update { requestDuplicate() }
+    fun commitJournalBatch(expected: Ledger, change: JournalChange) {
+        val current = mutable.value
+        if (current.saving || current.tab != Tab.Journal || current.panel != Panel.Batch || current.ledger !== expected) return
+        val ticket = generation
+        mutable.value = current.copy(saving=true,saveFailed=false)
+        viewModelScope.launch {
+            val next = withContext(Dispatchers.Default) {
+                runCatching { expected.applyJournalChange(change) }.getOrNull()
+            }
+            if (ticket != generation || mutable.value.ledger !== expected) return@launch
+            mutable.value = if (next == null) current.copy(saveFailed=true) else current.copy(
+                ledger=next, panel=null, undoLedger=expected, correctionUndoAccountId=null, saved=true, saveFailed=false)
+        }
+    }
+
     fun deleteReceipt() {
         val current = mutable.value
         val id = current.receipt?.id ?: return

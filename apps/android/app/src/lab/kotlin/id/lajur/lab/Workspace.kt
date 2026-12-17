@@ -202,8 +202,14 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         else Spacer(Modifier.weight(1f))
                         if (session.canUndo) BareAction(s("Urungkan", "Undo"), Modifier.testTag("undo")) { model.undo() }
                     }
-                    Label(records.values.sumOf { it.size }.toString() + s(" catatan · semua bulan", " entries · all months"),
-                        12, color = s.muted, modifier = Modifier.padding(top = 12.dp, bottom = 3.dp))
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        val scope = if (filters.monthOnly) s.month(month.month) else s("semua bulan","all months")
+                        Label(records.values.sumOf { it.size }.toString()+s(" catatan · "," entries · ")+scope,
+                            12,color=s.muted,modifier=Modifier.weight(1f))
+                        if (!refundsOnly && records.isNotEmpty()) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
+                            model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
+                        }
+                    }
                     }
                 }
                 val upcoming=upcomingRows(ledger,session.showUpcoming,filter,filters)

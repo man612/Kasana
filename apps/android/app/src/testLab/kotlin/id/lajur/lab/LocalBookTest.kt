@@ -43,8 +43,36 @@ class LocalBookTest {
         data[data.lastIndex]=(data.last().toInt() xor 1).toByte()
         assertTrue(runCatching { BookCodec.open(data,secret) }.isFailure)
         assertTrue(runCatching { book.copy(version=2).session() }.isFailure)
+        assertTrue(runCatching { BookCodec.seal(book.copy(version=2),secret) }.isFailure)
         assertTrue(runCatching { book.copy(entries=book.entries+book.entries.first()).session() }.isFailure)
     }
+    @Test fun restartSkipsInitialWriteAndReadFailuresCannotEnableAutosave() = runBlocking {
+        val before=Session(ledger=ledger)
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        val sessions=MutableStateFlow(before)
+        val written=CompletableDeferred<LocalBook>()
+        var fail=false
+        val store=object:BookStore {
+            override fun read(): LocalBook? { check(!fail); return before.committedBook() }
+            override fun save(book:LocalBook){ written.complete(book) }
+            override fun remove() {}
+        }
+        try {
+            val owner=BookPersistence(store)
+            owner.start(scope,sessions)
+            assertEquals(ledger,owner.open()!!.ledger)
+            owner.resumeRestored()
+            sessions.value=before.copy(draft=ledger.begin())
+            sessions.value=before.copy(dark=true)
+            assertEquals(sessions.value.committedBook(),withTimeout(8000L){ written.await() })
+            fail=true
+            val blocked=BookPersistence(store)
+            assertNull(blocked.open())
+            blocked.enable()
+            assertEquals(DiskStatus.ReadFailed,blocked.state.value)
+        } finally { scope.cancel() }
+    }
+
     @Test fun optInAndDeleteAreOrderedAndFailuresAreVisible() = runBlocking {
         val sessions=MutableStateFlow(Session(ledger=ledger))
         var disk: LocalBook?=null

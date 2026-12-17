@@ -20,6 +20,29 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun batchReviewRequiresConfirmationAndUndoRestoresTheJournal() {
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal) } }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().performClick() }
+        tap("journal-select")
+        tap("batch-row-0")
+        tap("batch-row-1")
+        ui.onNodeWithTag("batch-row-0").assertIsOn()
+        capture("batch-selection-id-390")
+        tap("batch-next")
+        tap("batch-Trash")
+        capture("batch-review-id-390")
+        assertSame(ledger,model.state.value.ledger)
+        tap("batch-confirm")
+        ui.waitUntil(20_000) { ui.activity.model.state.value.saved }
+        assertEquals(ledger.entries.size-2,model.state.value.ledger!!.entries.size)
+        tap("undo")
+        ui.waitForIdle()
+        assertSame(ledger,model.state.value.ledger)
+    }
+
     @Test fun periodReportsSwitchAxesAndNavigateHistoryWithoutPosting(){
         start()
         val model=ui.activity.model

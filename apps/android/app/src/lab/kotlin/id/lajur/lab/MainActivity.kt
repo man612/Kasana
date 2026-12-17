@@ -89,6 +89,7 @@ private fun LabApp(model: LabModel) {
                                 }
                             }
                         }
+                        StorageNotice(model)
                         AnimatedContent(shell.tab, modifier = Modifier.weight(1f).pointerInput(shell.tab, shell.hasPanel) {
                             if (!shell.hasPanel) {
                                 var distance = 0f
@@ -157,5 +158,23 @@ private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel)
     }
     LaunchedEffect(reduced, session.panel) {
         if (reduced && session.panel == null) exitingSnapshot = null
+    }
+}
+
+@Composable
+private fun StorageNotice(model: LabModel) {
+    val status by model.storage.state.collectAsStateWithLifecycle()
+    val s = style
+    val message = when (status) {
+        DiskStatus.ReadFailed -> s("Salinan lokal tidak bisa dibuka. Sesi ini sementara.","Local copy unavailable. This session is temporary.")
+        DiskStatus.WriteFailed -> s("Perubahan belum tersimpan di perangkat.","Changes are not saved to this device.")
+        DiskStatus.DeleteFailed -> s("Salinan lokal mungkin masih ada.","Local copy may still exist.")
+        else -> return
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("storage-notice")
+        .motionClick { model.update { copy(panel=Panel.General) } }
+        .semantics { liveRegion=LiveRegionMode.Polite },verticalAlignment=Alignment.CenterVertically) {
+        Label(message,13,true,s.red,Modifier.weight(1f))
+        Label(s("Periksa","Review"),13,true,s.text,Modifier.padding(start=8.dp))
     }
 }

@@ -13,6 +13,7 @@ internal enum class DiskStatus { Off, Saving, Saved, ReadFailed, WriteFailed, Re
 internal class BookPersistence(private val store: BookStore) {
     private val status = MutableStateFlow(DiskStatus.Off)
     val state = status.asStateFlow()
+    private var lastWritten: LocalBook? = null
     private enum class Mode { Off, Write, Remove }
     private data class Request(val mode: Mode, val revision: Long)
     private val requests = MutableStateFlow(Request(Mode.Off,0))
@@ -26,7 +27,8 @@ internal class BookPersistence(private val store: BookStore) {
             status.value = DiskStatus.ReadFailed
             return null
         }
-        if (restored == null) status.value = DiskStatus.Off
+        lastWritten = restored?.committedBook()
+        status.value = if (restored == null) DiskStatus.Off else DiskStatus.Saved
         return restored
     }
 
@@ -38,6 +40,7 @@ internal class BookPersistence(private val store: BookStore) {
                 if (intent != requests.value || intent.mode == Mode.Off) return@collect
                 val removing = intent.mode == Mode.Remove
                 if (!removing && book == null) return@collect
+                if (!removing && status.value == DiskStatus.Saved && lastWritten == book) return@collect
                 status.value = if (removing) DiskStatus.Removing else DiskStatus.Saving
                 val ok = withContext(Dispatchers.IO) {
                     try {
@@ -48,6 +51,7 @@ internal class BookPersistence(private val store: BookStore) {
                         false
                     }
                 }
+                lastWritten = if (ok && !removing) book else null
                 if (intent != requests.value) return@collect
                 if (removing) {
                     request(Mode.Off)
@@ -56,6 +60,10 @@ internal class BookPersistence(private val store: BookStore) {
                 else if (book == sessions.value.committedBook()) status.value = DiskStatus.Saved
             }
         }
+    }
+
+    fun resumeRestored() {
+        if (status.value == DiskStatus.Saved && lastWritten != null) request(Mode.Write)
     }
 
     fun enable() {
