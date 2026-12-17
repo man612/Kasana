@@ -126,7 +126,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                                 CatalogRow(s("Rekening tujuan","Target account"),ledger.accounts.firstOrNull{it.id==map.accountId}?.name?:s("Pilih","Choose"),
                                     modifier=Modifier.testTag("csv-account"),open={open=if(open=="account")null else "account"})
                                 AnimatedVisibility(open=="account"){Column{ledger.manualAccounts().forEach{a->
-                                    SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
+                                    SheetRule();CatalogRow(a.name,selected=a.id==map.accountId,account=a,modifier=Modifier.testTag("csv-account-"+a.id),open={update(map.copy(accountId=a.id));open=null})
                                 }}}
                                 SheetRule()
                                 CatalogRow(s("Kategori","Category"),ledger.categoryPath(map.categoryId),modifier=Modifier.testTag("csv-category"),open={open=if(open=="category")null else "category"})

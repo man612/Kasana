@@ -196,3 +196,11 @@ dialog opened at its own height. Connect receipt allocations, tracker links
 and import batches to their scoped journals. Check that a dirty automation
 opened by search still asks before discarding, and a goal's account returns
 to that goal. Keep the full route, device and service gates open.
+
+### 17 Dec 2026 · Account identity
+
+The previous c31ecd4 run 49984558954 passed 307 host tests with 407 PNGs.
+Show local bank and wallet artwork in the editor, transfers and account lists.
+Test the full catalog, chooser, encrypted restart, aliases and a transfer
+direction change. See [account logos](ACCOUNT-LOGOS.md) for source records
+and release review. No provider integration or physical acceptance.

@@ -118,13 +118,13 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
                             CatalogRow(s("Semua rekening","All accounts"),selected=!restricted,modifier=Modifier.testTag("export-account-all"),
                                 open={if(!session.saving) { restricted=false; accounts=emptySet(); accountQuery="" }})
-                            val matches = ledger.accounts.filter { it.name.contains(accountQuery.trim(), true) || it.initials.contains(accountQuery.trim(), true) }
+                            val matches = ledger.accounts.filter { it.matchesAccount(accountQuery) }
                             if (matches.isEmpty()) Label(s("Tidak ada rekening yang cocok", "No matching account"), 13,
                                 color = s.muted, modifier = Modifier.padding(12.dp))
                             matches.forEach{a->
                                 SheetRule()
                                 val chosen=a.id in accounts
-                                CatalogRow(a.name,selected=chosen,multiple=true,modifier=Modifier.testTag("export-account-"+a.id),
+                                CatalogRow(a.name,selected=chosen,multiple=true,account=a,modifier=Modifier.testTag("export-account-"+a.id),
                                     open={if(!session.saving) {
                                         restricted=true
                                         accounts=if(chosen)accounts-a.id else accounts+a.id

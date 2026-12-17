@@ -196,7 +196,7 @@ private fun ShareEdit.asShare(account:String):GoalShare?{
                         val linked=links[account.id]
                         val free=ledger.goalFreeBasisPoints(account.id,id)
                         CatalogRow(account.name,s("Tersedia ","Available ")+java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()+"%",
-                            modifier=Modifier.testTag("goal-link-"+account.id),open={
+                            account=account,modifier=Modifier.testTag("goal-link-"+account.id),open={
                                 if(linked!=null)links.remove(account.id)else links[account.id]=ShareEdit(free<=0,
                                     if(free>0)java.math.BigDecimal.valueOf(free.toLong(),2).stripTrailingZeros().toPlainString()else "","1")
                             })

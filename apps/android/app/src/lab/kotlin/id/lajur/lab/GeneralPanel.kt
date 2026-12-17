@@ -46,7 +46,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
                     })
                     ledger.manualAccounts().forEach{a->
                         SheetRule();CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),selected=source?.id==a.id,
-                            modifier=Modifier.testTag("general-account-"+a.id),open={model.update{copy(general=general.copy(defaultAccountId=a.id))};accountsOpen=false})
+                            account=a,modifier=Modifier.testTag("general-account-"+a.id),open={model.update{copy(general=general.copy(defaultAccountId=a.id))};accountsOpen=false})
                     }
                 }
             }

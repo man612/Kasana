@@ -128,30 +128,34 @@ internal fun Editor(
         Label(s("Nonaktifkan jadwal dan pembagian untuk transfer.", "Transfers require no schedule or splits."),
             12, color = s.muted, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
     }
-    @Composable fun Account(modifier: Modifier) {
-        ChoiceTile(if (transfer) s("Dari", "From") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
-            !saving, { open(Panel.Source) }) { AccountMark(draft.from) }
+    @Composable fun Account(modifier: Modifier, narrow: Boolean = false) {
+        ChoiceTile(if (transfer) s("Dari", "From") else if (narrow) s("Akun", "Account") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
+            !saving, { open(Panel.Source) }) { AccountMark(draft.from, 32.dp, if (narrow) 43.dp else 52.dp) }
     }
-    @Composable fun Detail(modifier: Modifier) {
+    @Composable fun Detail(modifier: Modifier, narrow: Boolean = false) {
         val panel = if (transfer) Panel.Destination else Panel.Category
         ChoiceTile(if (transfer) s("Ke", "To") else s("Kategori", "Category"),
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
             modifier.testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null) {
-            if (!transfer) Entity(draft.category)
-            else if (draft.to != null) AccountMark(draft.to)
+            if (!transfer) Box(Modifier.size(32.dp)) { Entity(draft.category) }
+            else if (draft.to != null) AccountMark(draft.to, 32.dp, if (narrow) 43.dp else 52.dp)
             else Entity(ledger.categories.single { it.icon == "arrow-swap-20-filled" })
         }
     }
     RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
         val cell = (maxWidth.value - 8f) / 2f
-        val captions = if (transfer) listOf(s("Dari","From"),s("Ke","To")) else listOf(s("Rekening","Account"),s("Kategori","Category"))
+        val narrow = cell < 150
+        val accountLabel = if (transfer) s("Dari","From") else if (narrow) s("Akun","Account") else s("Rekening","Account")
+        val detailLabel = if (transfer) s("Ke","To") else s("Kategori","Category")
+        val logoWidth = if (narrow) 43f else 52f
         if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
-            fitsEntryRow(captions, 11, cell - 74f) &&
+            fitsEntryRow(listOf(accountLabel), 11, cell - 42f - logoWidth) &&
+            fitsEntryRow(listOf(detailLabel), 11, cell - 42f - if (transfer) logoWidth else 32f) &&
             fitsEntryRow(labels, 13, cell - 18f)) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Account(Modifier.weight(1f).fillMaxHeight())
-                Detail(Modifier.weight(1f).fillMaxHeight())
+                Account(Modifier.weight(1f).fillMaxHeight(), narrow)
+                Detail(Modifier.weight(1f).fillMaxHeight(), narrow)
             }
         } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Account(Modifier.fillMaxWidth())
@@ -350,7 +354,7 @@ private fun ChoiceTile(
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.size(32.dp).graphicsLayer {
+            Box(Modifier.height(32.dp).graphicsLayer {
                 val p=Motion.revealGeometry(iconReveal.value,0)
                 scaleX=.88f+.12f*p
                 scaleY=scaleX
@@ -407,7 +411,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
     }
     val term = filter.trim()
     val matches = remember(options, term) {
-        options.filter { it.title.contains(term,true) || it.account?.initials?.contains(term,true)==true }
+        options.filter { it.title.contains(term,true) || it.account?.matchesAccount(term)==true }
     }
     if (panel!=Panel.Payment) RevealItem(0) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {

@@ -286,14 +286,21 @@ internal fun Entity(category: Category) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AccountMark(account: Account, size: Dp = 35.dp) {
+internal fun AccountMark(account: Account, size: Dp = 35.dp, width: Dp = size * 1.62f) {
+    val mark = remember(account) { account.markKey() }
+    val brand = remember(mark) { Institution.entries.firstOrNull { it.key == mark } }
+    if (brand != null) {
+        IssuerLogo(brand, width, size, account.name)
+        return
+    }
     val s = style
     val tone = pigment(account.color)
     Box(Modifier.size(size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-        // This is a logo. Scale the monogram within its badge independently of the
+        // Scale only the monogram independently of the
         // adjacent account name, which follows the user's full font scale.
         val ink = if (s.dark) lerp(tone, Color.White, .42f) else lerp(tone, Color.Black, .28f)
-        BasicText(account.initials, Modifier.padding(horizontal=2.dp),
+        if (mark == CASH_MARK) CashGlyph(ink, size)
+        else BasicText(account.initials, Modifier.padding(horizontal=2.dp),
             style=TextStyle(color=ink, fontSize=13.sp, fontWeight=FontWeight.SemiBold, textAlign=TextAlign.Center),
             maxLines=1, softWrap=false, overflow=TextOverflow.Ellipsis,
             autoSize=TextAutoSize.StepBased(minFontSize=6.sp,maxFontSize=13.sp,stepSize=.5.sp))

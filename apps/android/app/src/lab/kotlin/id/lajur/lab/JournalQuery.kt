@@ -101,6 +101,7 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
         null -> null
     }
     val term=query.text.trim()
+    val bankMatches = if (term.isEmpty()) emptySet() else accounts.filter { it.matchesAccount(term) }.mapTo(hashSetOf()) { it.id }
     val payees = if(term.isEmpty()) emptySet() else catalog.payees.filter { p ->
         p.name.contains(term,true) || p.aliases.any { it.contains(term,true) }
     }.mapTo(hashSetOf()) { it.id }
@@ -109,7 +110,7 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
     val number=digits.toLongOrNull() ?: if(groupedIdr.matches(digits))
         digits.replace(".","").replace(",","").toLongOrNull() else null
     fun matches(e:Entry) = term.isEmpty() || e.note.contains(term,true) ||
-        e.account.name.contains(term,true) || e.category.name.contains(term,true) ||
+        e.account.id in bankMatches || e.category.name.contains(term,true) ||
         e.reference?.contains(term,true)==true || e.payeeId in payees || e.tagIds.any { it in tags } ||
         e.splits.any { it.category.name.contains(term,true) || it.note.contains(term,true) } ||
         (number!=null && (abs(e.signed)==number || e.signed==number))

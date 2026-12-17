@@ -616,7 +616,17 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
                 Label(value,13,true,modifier=Modifier.weight(1.28f),align=TextAlign.End)
             }
         }
-        Detail(s("Rekening", "Account"), entry.account.name)
+        @Composable fun AccountDetail(label: String, account: Account) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AccountMark(account, 32.dp)
+                Column(Modifier.weight(1f)) {
+                    Label(label,12,color=s.muted)
+                    Label(account.name,14,true)
+                }
+            }
+        }
+        AccountDetail(s("Rekening", "Account"), entry.account)
         Hairline()
         Detail(s("Kategori", "Category"), if(entry.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else entry.category.name)
         Hairline()
@@ -624,7 +634,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
         else if (entry.transfer == null) Detail(s("Pembayaran", "Payment"), s.payment(entry.payment))
         else {
             val other = (ledger.entries + ledger.planned).firstOrNull { it.transfer == entry.transfer && it.id != entry.id }
-            if (other != null) Detail(s("Akun lawan", "Other account"), other.account.name)
+            if (other != null) AccountDetail(s("Akun lawan", "Other account"), other.account)
         }
         ledger.catalog.payee(entry.payeeId)?.let { Hairline(); Detail(s("Mitra", "Payee / payer"), it.name) }
         val tags = ledger.catalog.tags(entry.tagIds)

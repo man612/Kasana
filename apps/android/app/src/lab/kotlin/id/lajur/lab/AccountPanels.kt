@@ -66,6 +66,7 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val id=remember { account?.id ?: UUID.randomUUID().toString() }
     var name by remember{mutableStateOf(account?.name.orEmpty())}
     var initials by remember{mutableStateOf(account?.initials.orEmpty())}
+    var logo by remember { mutableStateOf(account?.logoKey) }
     var color by remember{mutableStateOf(account?.color ?: "#4384ce")}
     var kind by remember { mutableStateOf(ManualAccountKind.entries.firstOrNull{it.key==info?.kind} ?: ManualAccountKind.General) }
     var payment by remember{mutableStateOf(info?.defaultPayment)}
@@ -74,13 +75,14 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     var limit by remember{mutableStateOf("0")}
     var chooseKind by remember { mutableStateOf(false) }
     var choosePayment by remember { mutableStateOf(false) }
+    val preview = Account(id, name, color, initials.ifBlank { name.take(2).uppercase() }.ifBlank { "?" }, 0, logoKey = logo)
     val openAmount=parseAccountAmount(opening)?.takeIf{it>=0}?.let{if(negative)-it else it}
     val credit=parseAccountAmount(limit)?.takeIf{it>=0}
     val enabled=!session.saving
     FormWithPinnedAction(body={
     RevealItem(0) { Card {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            AccountMark(Account(id,name,color,initials.ifBlank{name.take(2).uppercase()}.ifBlank{"?"},0),52.dp)
+            AccountMark(preview, 48.dp)
             Column(Modifier.weight(1f)) {
                 Label(name.ifBlank{s("Akun baru","New account")},18,true)
                 Label(s.accountKind(kind.key)+" · IDR",12,color=s.muted)
@@ -88,7 +90,8 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
         }
         Label(s("Nama akun","Account name"),13,true,s.muted)
         Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
-        Label(s("Inisial logo","Logo initials"),13,true,s.muted)
+        InstitutionPicker(preview, enabled) { logo = it }
+        Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
         Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
         Palette(color,enabled){color=it}
     } }
@@ -134,8 +137,8 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     RevealItem(4) {
         Action(s("Simpan akun","Save account"),Modifier.fillMaxWidth().testTag("account-save"),true,
             enabled=enabled&&name.isNotBlank()&&(editing || (openAmount!=null&&credit!=null))) {
-            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment)
-            else AccountChange.Create(id,name,color,initials,kind,payment,requireNotNull(openAmount),requireNotNull(credit))
+            val change=if(editing) AccountChange.Edit(id,name,color,initials,payment,logo)
+            else AccountChange.Create(id,name,color,initials,kind,payment,requireNotNull(openAmount),requireNotNull(credit),logo)
             model.applyAccount(change)
         }
     }

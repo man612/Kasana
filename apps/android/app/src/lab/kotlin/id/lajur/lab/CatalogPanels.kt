@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
-    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, open: (() -> Unit)? = null) {
+    tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, open: (() -> Unit)? = null) {
     val s = style
     Row(modifier.fillMaxWidth().heightIn(min = 58.dp)
         .then(when {
@@ -31,8 +31,9 @@ internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? =
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (selected != null) SelectionGlyph(selected)
-        else if (glyph != null) Box(Modifier.size(34.dp).background(s.field, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { LajurIcon(glyph, s.text) }
-        else if (tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
+        if (account != null) AccountMark(account, 30.dp)
+        else if (selected == null && glyph != null) Box(Modifier.size(34.dp).background(s.field, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { LajurIcon(glyph, s.text) }
+        else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         @Composable fun Details(mod: Modifier) {
             Column(mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Label(title, 14, true)

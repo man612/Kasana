@@ -192,7 +192,9 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     .motionClick { model.update { openDirectoryHit(book, hit) } }
                     .background(s.field, RoundedCornerShape(16.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LajurIcon(hit.route.glyph(), s.blue)
+                    val account = if (hit.route == FeatureRoute.AccountList) book.accounts.firstOrNull { it.id == hit.id } else null
+                    if (account != null) AccountMark(account, 32.dp)
+                    else LajurIcon(hit.route.glyph(), s.blue)
                     Column(Modifier.weight(1f)) {
                         Label(hit.title, 13, true)
                         Label(s.featureName(hit.route), 12, color = s.muted)

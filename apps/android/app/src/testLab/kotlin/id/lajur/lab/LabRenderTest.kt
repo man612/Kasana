@@ -1,6 +1,11 @@
 package id.lajur.lab
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -2595,6 +2600,7 @@ class LabRenderTest {
     }
 
     @Test fun swapTransferRetainsDraftAndPostsExactlyTwoOppositeLegs() {
+        animationScale(1f)
         start()
         val model = ui.activity.model
         val book = model.state.value.ledger!!
@@ -2608,7 +2614,20 @@ class LabRenderTest {
         ui.onNodeWithTag("other").performClick()
         ui.onNodeWithTag("pick-"+from.id).assertDoesNotExist()
         ui.onNodeWithTag("pick-"+to.id).performScrollTo().performClick()
-        ui.onNodeWithTag("swap-accounts").performClick()
+        ui.waitForIdle()
+        ui.mainClock.autoAdvance = false
+        try {
+            capture("motion-swap-000")
+            val save = bounds("save")
+            tap("swap-accounts")
+            repeat(16) { frame ->
+                ui.mainClock.advanceTimeBy(32L)
+                assertEquals(save.bottom, bounds("save").bottom, 1f)
+                assertSame(book, model.state.value.ledger)
+                capture("motion-swap-"+((frame+1)*32).toString().padStart(3,'0'))
+            }
+        } finally { ui.mainClock.autoAdvance = true }
+        ui.waitForIdle()
         assertSame(book, model.state.value.ledger)
         assertEquals(to, model.state.value.draft!!.from)
         assertEquals(from, model.state.value.draft!!.to)
@@ -2788,5 +2807,65 @@ class LabRenderTest {
         assertEquals(JournalSource.Tracker(tracker.id), model.state.value.filters.source)
         assertEquals(setOf(entry.id), book.journalResult(model.state.value.journalQuery(book)).contributions.keys)
         assertSame(book, model.state.value.ledger)
+    }
+
+    @Test fun selectWalletFilterFindRegionalBankAndSwitchBackToInitials() {
+        start()
+        val model = ui.activity.model
+        fun choose(tag: String) = ui.onNodeWithTag(tag).performScrollTo().performClick()
+        ui.runOnIdle { model.update { copy(english = false, tab = Tab.Accounts, dark = true) } }
+        capture("institutions-dark-id-390")
+        ui.runOnIdle { model.update { copy(dark = false) } }
+        capture("institutions-light-id-390")
+        ui.onNodeWithContentDescription("Tambah akun").performClick()
+        ui.onNodeWithTag("account-name").performTextInput("Dana darurat")
+        choose("logo-picker")
+        choose("logo-next")
+        ui.onNodeWithTag("logo-choice-gopay").assertExists()
+        choose("logo-group-2")
+        ui.onNodeWithTag("logo-choice-bca").assertDoesNotExist()
+        ui.onNodeWithTag("logo-choice-linkaja").performScrollTo()
+        capture("logo-wallets-id-390")
+        val search = ui.onNodeWithTag("logo-search").performScrollTo()
+        search.performTextInput("qqqq")
+        ui.onNodeWithTag("logo-empty").assertExists()
+        search.performTextReplacement("bpd diy")
+        ui.onNodeWithTag("logo-choice-bpd-diy").performScrollTo()
+        capture("logo-search-id-390")
+        choose("logo-choice-bpd-diy")
+        ui.onNodeWithTag("account-name").performScrollTo()
+        capture("logo-preview-id-390")
+        ui.onNodeWithTag("account-save").performClick()
+        ui.waitUntil(20_000) { model.state.value.panel == Panel.AccountDetail }
+        val id = model.state.value.selectedAccountId!!
+        fun saved() = model.state.value.ledger!!.accounts.single { it.id == id }
+        assertEquals(Institution.Diy, saved().institution())
+        capture("logo-detail-id-390")
+        ui.onNodeWithTag("account-edit").performClick()
+        choose("logo-picker")
+        choose("logo-mode-initials")
+        ui.onNodeWithTag("account-name").performScrollTo().performTextReplacement("BCA")
+        ui.onNodeWithTag("account-save").performClick()
+        ui.waitUntil(20_000) { model.state.value.panel == Panel.AccountDetail }
+        assertEquals(INITIALS, saved().logoKey)
+        assertNull(saved().institution())
+    }
+
+    @Test fun inspectEveryBundledLogoAtPickerScale() {
+        start()
+        ui.runOnIdle {
+            ui.activity.setContent {
+                Column(Modifier.fillMaxSize().background(Color(0xff15171a)),
+                    verticalArrangement = Arrangement.SpaceEvenly) {
+                    Institution.entries.chunked(4).forEach { batch ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            batch.forEach { IssuerLogo(it, 66.dp, 40.dp, "") }
+                        }
+                    }
+                }
+            }
+        }
+        Institution.entries.forEach { ui.onNodeWithTag("issuer-" + it.key).assertIsDisplayed() }
+        capture("logo-catalog-id-390")
     }
 }

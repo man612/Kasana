@@ -234,7 +234,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     CatalogRow(s("Rekening sumber","Source account"),source?.name?:s("Pilih rekening","Choose account"),
                         modifier=Modifier.testTag("loan-source"),open={options=!options})
                     AnimatedVisibility(options){Column{sources.forEach{a->
-                        SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),modifier=Modifier.testTag("loan-source-"+a.id),
+                        SheetRule();CatalogRow(a.name,s.money(ledger.balances.getValue(a)),account=a,modifier=Modifier.testTag("loan-source-"+a.id),
                             open={selected=a.id;options=false})
                     }}}
                     SheetRule();CatalogRow(s("Ke pinjaman","To loan"),account.name)

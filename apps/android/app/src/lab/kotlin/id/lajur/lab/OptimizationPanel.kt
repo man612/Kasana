@@ -105,7 +105,7 @@ import androidx.compose.ui.unit.dp
                     if(session.optimizeMerge&&session.optimizeKeep==null)Label(s("Pilih satu transaksi untuk dipertahankan.","Select one record to keep."),13,color=s.muted)
                     removals.groupBy{it.account}.forEach{(account,list)->
                         val delta=-list.sumOf{it.signed}
-                        CatalogRow(account.name,s("Saldo setelah: ","New balance: ")+s.money(ledger.balances.getValue(account)+delta),delta)
+                        CatalogRow(account.name,s("Saldo setelah: ","New balance: ")+s.money(ledger.balances.getValue(account)+delta),delta,account=account)
                     }
                     Label(s("Baris akan masuk Sampah. Jika ternyata bukan duplikat, pulihkan melalui riwayat.","Records move to Trash. If they were not duplicates, restore from history."),12,color=s.muted)
                 }

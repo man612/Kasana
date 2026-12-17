@@ -47,7 +47,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                         val a=ledger.accounts.single { it.id==share.accountId }
                         if(i>0) SheetRule()
                         CatalogRow(a.name, share.fixedAmount?.let { s.money(it)+" · "+s("nominal tetap","fixed") } ?: (share.percentText+"%"), ledger.goalContribution(goal,share), glyph=LajurGlyph.Wallet,
-                            modifier=Modifier.testTag("goal-account-"+a.id),
+                            account=a,modifier=Modifier.testTag("goal-account-"+a.id),
                             open={model.update {
                                 if (panel == Panel.GoalDetail && selectedEntityId == goal.id && this.ledger === ledger)
                                     copy(panel=Panel.AccountDetail, selectedAccountId=a.id, accountGoalId=goal.id, groupReturnId=null)

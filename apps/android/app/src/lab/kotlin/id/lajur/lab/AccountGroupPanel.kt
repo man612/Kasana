@@ -56,7 +56,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     AnimatedVisibility(g.id in expanded){Column{
                         children.forEach{child->Branch(child,depth+1)}
                         accounts.forEach{a->CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),
-                            modifier=Modifier.padding(start=10.dp),glyph=LajurGlyph.Wallet,open={model.update{openGroupedAccount(a,g.id,ledger.loan(a.id)!=null)}})}
+                            account=a,modifier=Modifier.padding(start=10.dp),glyph=LajurGlyph.Wallet,open={model.update{openGroupedAccount(a,g.id,ledger.loan(a.id)!=null)}})}
                     }}
                 }
             }
@@ -98,7 +98,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 else CatalogGroup{accounts.forEachIndexed{i,a->
                     if(i>0)SheetRule()
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),glyph=LajurGlyph.Wallet,modifier=Modifier.weight(1f).testTag("ag-detail-account-"+a.id),open={model.update{openGroupedAccount(a,group.id,ledger.loan(a.id)!=null)}})
+                        CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),glyph=LajurGlyph.Wallet,account=a,modifier=Modifier.weight(1f).testTag("ag-detail-account-"+a.id),open={model.update{openGroupedAccount(a,group.id,ledger.loan(a.id)!=null)}})
                         Action(s("Lepas","Remove"),Modifier.testTag("ag-unlink-"+a.id)){model.update{copy(panel=Panel.AccountGroupUnlink,selectedAccountGroupMember=a.id,accountGroupIssue=null)}}
                     }
                 }}
@@ -156,7 +156,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             if(group==null)return
             var selected by remember{mutableStateOf(emptySet<String>())}
             var query by remember{mutableStateOf("")}
-            val accounts=ledger.accounts.filter{it.name.contains(query,true)}
+            val accounts=ledger.accounts.filter{it.matchesAccount(query)}
             val moved=selected.count{ledger.groupForAccount(it)!=null}
             @Composable fun Rows(rows:List<Account>,heading:String){
                 if(rows.isEmpty())return
@@ -167,7 +167,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     val already=current?.id==group.id
                     val chosen=already||a.id in selected
                     CatalogRow(a.name,if(already)s("Sudah di grup","Already in group")else if(chosen)s("Dipilih","Selected")else current?.let{ledger.groupPathLabel(it.id)},
-                        ledger.balances.getValue(a),modifier=Modifier.testTag("ag-account-"+a.id),selected=chosen,multiple=true,
+                        ledger.balances.getValue(a),account=a,modifier=Modifier.testTag("ag-account-"+a.id),selected=chosen,multiple=true,
                         open=if(already)null else ({selected=if(chosen)selected-a.id else selected+a.id}))
                 }}
             }

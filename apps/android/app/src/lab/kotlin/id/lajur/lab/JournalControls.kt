@@ -201,12 +201,13 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         SectionRow(key,title,items.find { it.first==selected }?.second ?: all) {
             var search by remember(key) { mutableStateOf("") }
             var page by remember(key,search) { mutableIntStateOf(0) }
-            val matches=items.filter { it.second.contains(search.trim(),true) }
+            val accountMap = remember(ledger, key) { if (key == "account") ledger.accounts.associateBy { it.id } else emptyMap() }
+            val matches=items.filter { it.second.contains(search.trim(),true) || accountMap[it.first]?.matchesAccount(search) == true }
             if(items.size>6) SearchEntry(search,s("Cari","Search"),"filter-search-"+key) { search=it.take(100) }
             CatalogRow(all,selected=selected==null,modifier=Modifier.testTag("filter-"+key+"-all"),
                 open={ change(null); panel="" })
             matches.drop(page*6).take(6).forEach { (id,name) ->
-                CatalogRow(name,selected=selected==id,modifier=Modifier.testTag("filter-"+key+"-"+id),
+                CatalogRow(name,account=accountMap[id],selected=selected==id,modifier=Modifier.testTag("filter-"+key+"-"+id),
                     open={ change(id); panel="" })
             }
             if(matches.isEmpty()) Label(s("Tidak ada hasil","No matches"),12,color=s.muted)

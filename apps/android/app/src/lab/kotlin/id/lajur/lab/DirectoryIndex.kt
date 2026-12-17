@@ -19,7 +19,7 @@ internal fun Ledger.directoryIndex(): List<DirectoryHit> = buildList {
             vehicle(it.id) != null -> FeatureRoute.Inventory
             else -> FeatureRoute.AccountList
         }
-        add(DirectoryHit(route, it.id, it.name, it.initials))
+        add(DirectoryHit(route, it.id, it.name, it.searchLabels()))
     }
     catalog.accountGroups.forEach { add(DirectoryHit(FeatureRoute.AccountGroups, it.id, it.name)) }
     catalog.portfolios.forEach { add(DirectoryHit(FeatureRoute.Investments, it.id, it.name)) }

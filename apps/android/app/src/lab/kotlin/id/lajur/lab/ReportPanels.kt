@@ -219,7 +219,7 @@ internal fun AccountHistory(ledger:Ledger,month:MonthView) {
     CatalogGroup {
         values.entries.sortedByDescending { it.value }.forEachIndexed { i,(account,balance) ->
             if(i>0) SheetRule()
-            CatalogRow(account.name,amount=balance,tint=pigment(account.color))
+            CatalogRow(account.name,amount=balance,account=account)
         }
     }
 }
