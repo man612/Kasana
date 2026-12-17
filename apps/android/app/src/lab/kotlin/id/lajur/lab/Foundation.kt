@@ -6,6 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -174,6 +177,12 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
         AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize, change = change)
         return
     }
+    TextEntry(value, hint, tag, change=change)
+}
+
+@Composable
+internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1, change: (String) -> Unit) {
+    val s = style
     val size = 15
     var focused by remember { mutableStateOf(false) }
     val target = if (focused) 1f else 0f
@@ -192,7 +201,7 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
             }
         }.padding(14.dp),
         textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
-        cursorBrush = SolidColor(s.text), singleLine = true,
+        cursorBrush = SolidColor(s.text), singleLine = lines == 1, maxLines = lines,
         decorationBox = { editor ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -266,11 +275,18 @@ internal fun Entity(category: Category) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AccountMark(account: Account, size: Dp = 35.dp) {
     val s = style
     val tone = pigment(account.color)
     Box(Modifier.size(size).background(tone.copy(.10f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-        Label(account.initials, 12, true, if (s.dark) lerp(tone, Color.White, .42f) else lerp(tone, Color.Black, .28f))
+        // This is a logo. Scale the monogram within its badge independently of the
+        // adjacent account name, which follows the user's full font scale.
+        val ink = if (s.dark) lerp(tone, Color.White, .42f) else lerp(tone, Color.Black, .28f)
+        BasicText(account.initials, Modifier.padding(horizontal=2.dp),
+            style=TextStyle(color=ink, fontSize=13.sp, fontWeight=FontWeight.SemiBold, textAlign=TextAlign.Center),
+            maxLines=1, softWrap=false, overflow=TextOverflow.Ellipsis,
+            autoSize=TextAutoSize.StepBased(minFontSize=6.sp,maxFontSize=13.sp,stepSize=.5.sp))
     }
 }

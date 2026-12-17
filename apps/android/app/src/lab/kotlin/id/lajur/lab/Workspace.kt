@@ -341,7 +341,12 @@ private fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Uni
             offset < last) { change(offset + 1) }
         Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).motionClick(onClick = open).testTag("period-picker"),
             contentAlignment = Alignment.Center) {
-            Label(s.month(month.month), 11, true)
+            val monthReveal = rememberReveal(month.month,180)
+            Label(s.month(month.month), 11, true, modifier = Modifier.graphicsLayer {
+                val p = monthReveal.value
+                translationY = (1f - p) * 4.dp.toPx()
+                alpha = .68f + .32f * p
+            })
         }
         BareAction("›", Modifier.semantics { contentDescription = s("Bulan berikutnya", "Next month") },
             offset > 0) { change(offset - 1) }

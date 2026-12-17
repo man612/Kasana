@@ -105,6 +105,12 @@ internal fun LabApp(model: LabModel) {
                             }
                         }
                     }
+                    // Attenuate rows passing under the dock without a second blur
+                    // pass or a hit target over the scrollable surface.
+                    Spacer(Modifier.align(Alignment.BottomCenter).widthIn(max=720.dp).fillMaxWidth()
+                        .height(92.dp).background(Brush.verticalGradient(
+                            0f to theme.canvas.copy(alpha=0f), .36f to theme.canvas.copy(alpha=.78f),
+                            1f to theme.canvas)))
                     Dock(shell.tab, model, shell.opaqueDock, Modifier.align(Alignment.BottomCenter))
                 }
                 ActivePanel(session, ledger, model)

@@ -36,7 +36,7 @@ import id.lajur.mobile.AmountInput
 @Composable
 internal fun Editor(
     draft: Draft, ledger: Ledger, model: LabModel, saving: Boolean, reduced: Boolean,
-    returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean, open: (Panel) -> Unit
+    returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean, createMore:Boolean, open: (Panel) -> Unit
 ) {
     val s = style
     fun edit(change: Draft.() -> Draft) = model.update {
@@ -127,24 +127,18 @@ internal fun Editor(
             Detail(Modifier.fillMaxWidth())
         }
     } }
-    if (!transfer) RevealItem(3) { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)) {
-        Row(Modifier.fillMaxWidth().testTag("payment").focusRequester(payment).heightIn(min = 52.dp)
-            .motionClick(enabled = !saving) { open(Panel.Payment) }
-            .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label(s("Pembayaran", "Payment"), 13, color = s.muted, modifier = Modifier.weight(1f))
-            Label(s.payment(draft.payment), 14, true, modifier = Modifier.weight(1f), align = TextAlign.End)
-            ChoiceChevron()
-        }
-    } }
+    if (!transfer) RevealItem(3) {
+        DetailChoice(s("Pembayaran", "Payment"), s.payment(draft.payment),
+            Modifier.testTag("payment").focusRequester(payment), !saving) { open(Panel.Payment) }
+    }
     RevealItem(4) {
-        Field(draft.note, s("Catatan opsional", "Optional note"), "note") {
+        TextEntry(draft.note, s("Catatan opsional", "Optional note"), "note", lines=3) {
             if (it.length <= 1000) edit { copy(note = it) }
         }
     }
     if(draft.templateVisible()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
         verticalAlignment=Alignment.CenterVertically) {
-        DetailChoice(s("Template","Template"),appliedTemplate?.name?:s("Pilih","Choose"),
+        DetailChoice(s("Templat","Template"),appliedTemplate?.name?:s("Pilih","Choose"),
             Modifier.weight(1f).testTag("template-open").focusRequester(templateFocus),!saving) { open(Panel.Templates) }
         if(appliedTemplate!=null) Action(s("Lepas","Detach"),Modifier.testTag("template-detach"),enabled=!saving) {
             model.update{if(panel==Panel.Editor&&this.draft?.key==draft.key)copy(appliedTemplateId=null)else this}
@@ -156,12 +150,28 @@ internal fun Editor(
     }
     RevealItem(5) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (ledger.canToggleDraftPlan(draft)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Label(s("Terencana", "Planned"), 14, true, modifier = Modifier.weight(1f))
-                SmallToggle(draft.isPlanned, !saving, "planned-toggle") {
-                    edit { ledger.setDraftPlan(this,!isPlanned) }
+            val plan = ledger.canToggleDraftPlan(draft)
+            val repeat = draft.editingId == null
+            @Composable fun Flag(modifier: Modifier, isPlan: Boolean) {
+                Row(modifier.heightIn(min=48.dp), verticalAlignment=Alignment.CenterVertically) {
+                    Label(if (isPlan) s("Terencana","Planned") else s("Buat lagi","Create another"),
+                        12, true, modifier=Modifier.weight(1f))
+                    if (isPlan) SmallToggle(draft.isPlanned, !saving, "planned-toggle") {
+                        edit { ledger.setDraftPlan(this,!isPlanned) }
+                    } else SmallToggle(createMore, !saving, "create-more") {
+                        model.update { if (panel == Panel.Editor && this.draft?.key == draft.key)
+                            copy(createMore = !this.createMore) else this }
+                    }
                 }
+            }
+            if (plan && repeat && !large) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Flag(Modifier.weight(1f),true)
+                    Flag(Modifier.weight(1f),false)
+                }
+            } else {
+                if (plan) Flag(Modifier.fillMaxWidth(),true)
+                if (repeat) Flag(Modifier.fillMaxWidth(),false)
             }
             if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),
                 if (draft.splits.isEmpty()) s("Tambah", "Add") else draft.splits.size.toString() + s(" pembagian", " splits"),

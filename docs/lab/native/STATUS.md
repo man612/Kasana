@@ -80,3 +80,10 @@ checks cover 320/390 dp, simulated 1.5× text, touch separation, scrolled
 navigation, and a 12-digit input. Check the matching push manifest for results.
 IME/OEM insets, 120 Hz frame times, optics and owner review remain open.
 No route promotions, package delivery, production writes or cutover.
+
+521d354, push run 49968881790, passed 232 app and 44 shared tests with
+221 PNGs. Review still caught the account mark and payment label wrapping
+at 1.5× and a gap above the moving picker header at 96 ms. Follow-up
+changes anchor the header, adapt detail labels and logo size, group draft
+switches in the scrolling area, and keep only Save pinned. Additional
+checks cover a 12-digit negative row and the moving header's position.

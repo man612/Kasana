@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -36,8 +37,15 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
     Row(modifier.fillMaxWidth().heightIn(min = 52.dp).motionClick(enabled, onClick = open)
         .clip(RoundedCornerShape(16.dp)).background(s.field).padding(horizontal = 13.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Label(title, 13, color = s.muted, modifier = Modifier.weight(1f))
-        Label(value, 13, true, modifier = Modifier.weight(1.35f), align = TextAlign.End)
+        if (LocalDensity.current.fontScale > 1.15f) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Label(title, 12, color = s.muted)
+                Label(value, 13, true)
+            }
+        } else {
+            Label(title, 13, color = s.muted, modifier = Modifier.weight(1f))
+            Label(value, 13, true, modifier = Modifier.weight(1.15f), align = TextAlign.End)
+        }
         ChoiceChevron()
     }
 }

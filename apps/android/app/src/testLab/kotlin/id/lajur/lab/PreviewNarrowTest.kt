@@ -1,6 +1,10 @@
 package id.lajur.lab
 
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -27,6 +31,34 @@ class PreviewNarrowTest {
 
     private fun bounds(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
+    @Test fun longRowsStackBeforeSqueezingNamesOrLosingDigits() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        val model = ui.activity.model
+        val row = model.state.value.ledger!!.entries.first { it.isCashFlow }
+        val note = "Pembayaran biaya pemeliharaan kendaraan operasional untuk bulan Desember"
+        val sample = row.copy(note=note, signed=-123456789012L)
+        val theme = Style(dark=true,english=false)
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides theme, LocalDensity provides Density(1f,1.5f)) {
+                    Column(Modifier.fillMaxSize().background(theme.canvas).padding(16.dp)) {
+                        Label("Transaksi",17,true)
+                        EntryLine(sample,model)
+                        Hairline()
+                        CatalogRow("Rekening operasional", "Tabungan", 123456789012L, glyph=LajurGlyph.Group)
+                    }
+                }
+            }
+        }
+        val label = ui.onNodeWithText(note,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        val money = ui.onNodeWithText("−Rp123.456.789.012",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        assertTrue(label.bottom <= money.top)
+        assertTrue(money.right <= 304f && money.left >= 16f)
+        assertTrue(money.height <= 36f)
+        ui.onNodeWithText("Rp123.456.789.012").assertIsDisplayed()
+        capture("rows-long-id-320")
+    }
+
     @Test fun enlargedTextKeepsEditorChoicesAndFooterSeparate() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         ui.runOnIdle {
@@ -46,6 +78,10 @@ class PreviewNarrowTest {
         ui.onNodeWithTag("save").assertIsDisplayed()
         assertEquals("125000", ui.activity.model.state.value.draft!!.digits)
         assertEquals("Pembayaran rekening rumah", ui.activity.model.state.value.draft!!.note)
+        ui.onNodeWithTag("note").performScrollTo()
+        val key = ui.onNodeWithText("Pembayaran",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        val value = ui.onNodeWithText("Transfer bank",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        assertTrue(key.bottom <= value.top)
         capture("editor-note-large-id-320")
     }
 
@@ -89,6 +125,9 @@ class PreviewNarrowTest {
         assertTrue(bounds("source").right <= bounds("other").left)
         assertEquals(bounds("source").height,bounds("other").height,1f)
         assertTrue(bounds("note").bottom <= bounds("save").top)
+        assertTrue(bounds("planned-toggle").right <= bounds("create-more").left)
+        ui.onNodeWithTag("create-more").performClick()
+        assertTrue(ui.activity.model.state.value.createMore)
         capture("editor-long-id-320")
     }
 

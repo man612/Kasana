@@ -249,7 +249,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val reveal = remember { Animatable(if (reduced) 1f else 0f) }
     val recoil = remember(panel) { Animatable(0f) }
     var drag by remember(panel) { mutableFloatStateOf(0f) }
-    val contentReveal = rememberReveal(panel, 360)
+    val contentReveal = rememberReveal(panel, if (internalPicker) 185 else 290)
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
@@ -297,7 +297,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         // Retarget measured sheet height only when the keyboard is not moving.
         // IME and safety insets remain controlled by the platform.
         val heightMotion = if (reduced || imeVisible) Modifier else
-            Modifier.animateContentSize(spring(.85f, 380f), alignment = Alignment.BottomCenter)
+            // The parent pins the bottom. Keep the handle and heading flush
+            // with the moving top edge instead of leaving an empty upper panel.
+            Modifier.animateContentSize(spring(.9f, 480f), alignment = Alignment.TopCenter)
         LaunchedEffect(panel, closing) {
             if (closing || panel != Panel.Editor) { focus.clearFocus(force = true); keyboard?.hide() }
         }
@@ -413,7 +415,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
-                                session.receipt?.let(ledger::canDuplicateReceipt)==true) { target ->
+                                session.receipt?.let(ledger::canDuplicateReceipt)==true, session.createMore) { target ->
                                 opener = target
                                 model.update { if(target==Panel.Templates)openTemplates() else if (this.panel == Panel.Editor) copy(panel = target, draft=if(target==Panel.Category)draft?.copy(categoryUserTouched=true)else draft) else this }
                             }
@@ -500,13 +502,6 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                 }
                 if (panel == Panel.Editor) {
-                    if (session.draft?.editingId == null) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Label(s("Buat lagi", "Create another"), 13, color = s.muted, modifier = Modifier.weight(1f))
-                        SmallToggle(session.createMore, !session.saving && !closing, "create-more") {
-                            model.update { if (panel == Panel.Editor) copy(createMore = !createMore) else this }
-                        }
-                    }
                     if (session.saveFailed) Label(s("Gagal menyimpan. Draf tetap ada.", "Save failed. Draft kept."), color = s.red)
                     RevealItem(5) {
                         Action(if (session.saving) s("Menyimpan…", "Saving…") else s("Simpan simulasi", "Save simulation"),

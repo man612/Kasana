@@ -1901,7 +1901,11 @@ class LabRenderTest {
             repeat(5) {
                 ui.mainClock.advanceTimeBy(32)
                 shrinking += bounds("sheet").height
-                if (it == 2) capture("sheet-height-travel-96ms")
+                if (it == 2) {
+                    val gap = bounds("close").top - bounds("sheet").top
+                    assertTrue("Header left the moving sheet edge: $gap", gap in 0f..24f)
+                    capture("sheet-height-travel-96ms")
+                }
             }
             ui.mainClock.advanceTimeBy(1000)
             val end = bounds("sheet").height
