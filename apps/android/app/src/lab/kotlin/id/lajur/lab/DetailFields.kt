@@ -5,6 +5,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -80,6 +84,78 @@ internal fun Style.draftDateMessage(issue:DraftDateIssue)=when(issue){
     DraftDateIssue.PlannedTransfer -> invoke("Transfer tidak mendukung rencana.","Transfers cannot be planned.")
 }
 
+// The editable value stays numeric. Both cursor positions around the
+// inserted colon resolve to the same boundary in the underlying four digits.
+internal object ClockDisplay : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (text.length <= 2) return TransformedText(text, OffsetMapping.Identity)
+        val shown = text.text.take(2) + ":" + text.text.drop(2)
+        return TransformedText(AnnotatedString(shown), object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = if (offset<=2) offset else offset+1
+            override fun transformedToOriginal(offset: Int) = if (offset<=2) offset else offset-1
+        })
+    }
+}
+
+internal fun parseClockDigits(digits: String): java.time.LocalTime? {
+    if (digits.length!=4 || digits.any { it !in '0'..'9' }) return null
+    val hour=digits.take(2).toInt()
+    val minute=digits.takeLast(2).toInt()
+    return if (hour<24 && minute<60) java.time.LocalTime.of(hour,minute) else null
+}
+
+@Composable
+private fun CalendarDays(month:YearMonth,day:LocalDate,bounds:DraftDateBounds,select:(LocalDate)->Unit) {
+    val s=style
+    val locale=if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
+    val reveal=rememberReveal(month,215)
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)
+        .padding(vertical=6.dp).selectableGroup()) {
+        val scale=LocalDensity.current.fontScale
+        val weekly=maxWidth>=336.dp && scale<=1.3f
+        val columns=when {
+            weekly -> 7
+            scale>1.5f -> 3
+            scale>1.15f || maxWidth<250.dp -> 4
+            else -> 5
+        }
+        val start=if(weekly) month.atDay(1).dayOfWeek.value-1 else 0
+        val rows=(month.lengthOfMonth()+start+columns-1)/columns
+        Column {
+            if(weekly) Row(Modifier.padding(vertical=5.dp)) {
+                java.time.DayOfWeek.entries.forEach { weekday ->
+                    Label(weekday.getDisplayName(TextStyle.SHORT,locale),11,color=s.muted,
+                        modifier=Modifier.weight(1f),align=TextAlign.Center)
+                }
+            }
+            repeat(rows) { row ->
+                Row(Modifier.fillMaxWidth().revealAt(reveal,row,4f)) {
+                    repeat(columns) { column ->
+                        val number=row*columns+column+1-start
+                        if(number !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f))
+                        else {
+                            val date=month.atDay(number)
+                            val enabled=bounds.contains(date)
+                            val active=date==day
+                            val weekday=date.dayOfWeek.getDisplayName(TextStyle.SHORT,locale)
+                            val ink=if(active)s.actionText else if(enabled)s.text else s.muted.copy(.5f)
+                            Column(Modifier.weight(1f).heightIn(min=48.dp).testTag("date-$date")
+                                .semantics { contentDescription="$weekday, ${s.day(date)} ${date.year}" }
+                                .motionSelect(active,enabled) { select(date) }
+                                .padding(2.dp).background(if(active)s.text else Color.Transparent,RoundedCornerShape(16.dp))
+                                .padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                verticalArrangement=Arrangement.Center) {
+                                if(!weekly) Label(weekday,11,color=if(active)ink else s.muted)
+                                Label(number.toString(),14,active,ink)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     val s = style
@@ -88,51 +164,9 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         if(bounds.first<=bounds.last)it.coerceIn(bounds.first,bounds.last)else ledger.asOf
     })) }
     var day by remember { mutableStateOf(draft.date ?: ledger.asOf) }
-    var clock by remember { mutableStateOf((draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
-    val parsed = runCatching { java.time.LocalTime.parse(clock) }.getOrNull()
-    val earliest = bounds.first
-    val latest = bounds.last
-    val locale = if (s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
-    RevealItem(0) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Action("‹", Modifier.width(48.dp), enabled = month.atDay(1) > earliest) { month = month.minusMonths(1) }
-            Label(s.month(month), 16, true, modifier = Modifier.weight(1f), align = TextAlign.Center)
-            Action("›", Modifier.width(48.dp), enabled = month.atEndOfMonth() < latest) { month = month.plusMonths(1) }
-        }
-    }
-    RevealItem(1) {
-        Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(18.dp)).padding(5.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val weekdays = java.time.DayOfWeek.entries
-            Row {
-                weekdays.forEach { day -> Label(day.getDisplayName(TextStyle.SHORT, locale), 11, color = s.muted,
-                    modifier = Modifier.weight(1f), align = TextAlign.Center) }
-            }
-            val start = month.atDay(1).dayOfWeek.value - 1
-            val weeks = (start + month.lengthOfMonth() + 6) / 7
-            repeat(weeks) { row ->
-                Row {
-                    repeat(7) { column ->
-                        val number = row * 7 + column - start + 1
-                        if (number !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(48.dp))
-                        else {
-                            val date = month.atDay(number)
-                            val active = date == day
-                            val enabled = bounds.contains(date)
-                            Box(Modifier.weight(1f).height(48.dp).testTag("date-${date}")
-                                .motionSelect(active, enabled) {
-                                    day = date
-                                }.padding(2.dp).clip(CircleShape).background(if (active) s.text else Color.Transparent),
-                                contentAlignment = Alignment.Center) {
-                                Label(number.toString(), 14, active, if (!enabled) s.muted.copy(.4f) else if (active) s.actionText else s.text)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    Field(clock, s("Jam (HH:mm)", "Time (HH:mm)"), "transaction-clock") { clock = it.take(5) }
+    var clock by remember { mutableStateOf((draft.time ?: ledger.asOfTime)
+        .format(java.time.format.DateTimeFormatter.ofPattern("HHmm", Locale.ROOT))) }
+    val parsed = parseClockDigits(clock)
     val candidate=parsed?.let{ledger.selectDraftDate(draft,day,it)}
     val dateError=when{
         parsed==null -> s("Jam harus berformat HH:mm.","Enter time as HH:mm.")
@@ -141,22 +175,49 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         candidate==null -> s.draftDateMessage(DraftDateIssue.PlanDate)
         else -> null
     }
-    if(dateError!=null)Label(dateError,12,color=s.red,modifier=Modifier.testTag("calendar-date-error").semantics{liveRegion=LiveRegionMode.Polite})
-    Action(s("Terapkan", "Apply"), Modifier.fillMaxWidth().testTag("date-apply"), true,
-        enabled = candidate!=null) {
-        model.update {
-            val current = this.draft
-            val actualLedger=this.ledger
-            val updated=if(current?.key==draft.key&&parsed!=null&&actualLedger!=null)
-                actualLedger.selectDraftDate(current,day,parsed)else null
-            if(panel!=Panel.DatePicker||updated==null)this else copy(panel=Panel.Editor,draft=updated)
+    FormWithPinnedAction(body={
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Action("‹",Modifier.width(48.dp).testTag("calendar-prev").semantics {
+                contentDescription=s("Bulan sebelumnya","Previous month")
+            },enabled=month.atDay(1)>bounds.first) { month=month.minusMonths(1) }
+            Label(s.month(month),16,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
+            Action("›",Modifier.width(48.dp).testTag("calendar-next").semantics {
+                contentDescription=s("Bulan berikutnya","Next month")
+            },enabled=month.atEndOfMonth()<bounds.last) { month=month.plusMonths(1) }
         }
-    }
-    Label(if(draft.editingId==null&&draft.kind!=Kind.Transfer)
-        s("Tanggal mendatang menjadi transaksi terencana. Saldo aktual tidak berubah.",
-            "Future dates create planned records. Actual balances do not change.")
-        else s("Pemilihan tanggal tidak mengubah status transaksi.","Choosing a date does not change posting status."),
-        12,color=s.muted)
+        CalendarDays(month,day,bounds) { day=it }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Label(s("Jam transaksi","Transaction time"),13,true)
+                Label(s("Format 24 jam","24-hour clock"),11,color=s.muted)
+            }
+            Box(Modifier.width(116.dp)) {
+                TextEntry(clock,"HH:mm","transaction-clock",
+                    keyboard=KeyboardOptions(keyboardType=KeyboardType.Number,imeAction=ImeAction.Done),
+                    transformation=ClockDisplay) { next ->
+                    val digits=if(next.length==5 && next[2]==':') next.removeRange(2,3) else next
+                    if (digits.length<=4 && digits.all { it in '0'..'9' }) clock=digits
+                }
+            }
+        }
+        if(dateError!=null) Label(dateError,12,color=s.red,
+            modifier=Modifier.testTag("calendar-date-error").semantics { liveRegion=LiveRegionMode.Polite })
+        else if(candidate?.isPlanned==true) Label(
+            s("Terencana · saldo saat ini tetap.","Planned · current balance unchanged."),12,color=s.muted)
+    },footer={
+        Action(s("Terapkan · ", "Apply · ")+s.day(day)+" "+day.year, Modifier.fillMaxWidth().testTag("date-apply"), true,
+            enabled = candidate!=null) {
+            model.update {
+                val current = this.draft
+                val actualLedger=this.ledger
+                val updated=if(current?.key==draft.key&&parsed!=null&&actualLedger!=null)
+                    actualLedger.selectDraftDate(current,day,parsed)else null
+                if(panel!=Panel.DatePicker||updated==null)this else copy(panel=Panel.Editor,draft=updated)
+            }
+        }
+    })
+
 }
 
 @Composable

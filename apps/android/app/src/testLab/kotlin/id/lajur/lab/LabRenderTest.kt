@@ -20,6 +20,110 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun directorySearchFindsToolsAndReportsAcrossLanguages() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        ui.onNodeWithTag("directory").performClick()
+        capture("directory-dark-id-390")
+        val search=ui.onNodeWithTag("menu-search")
+        search.performTextReplacement("cicilan")
+        ui.onNodeWithTag("feature-Loans").assertIsDisplayed()
+        search.performTextReplacement("mutasi")
+        ui.onNodeWithTag("feature-ImportExport").assertIsDisplayed()
+        search.performTextReplacement("not-in-the-catalog")
+        ui.onNodeWithTag("menu-count").assertTextEquals("Tidak ada hasil. Coba kata lain.")
+        ui.onNodeWithTag("menu-search-clear").performClick()
+        search.performTextReplacement("investasi")
+        capture("directory-search-id-390")
+        search.performTextReplacement("net worth")
+        ui.onNodeWithTag("menu-report-NetWorth").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Report,model.state.value.panel)
+        assertEquals(ReportKind.NetWorth,model.state.value.report)
+    }
+
+    @Test fun changingPeriodClearsOnlyConflictingDateScopesAndChipsRemoveOneRule() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val criteria=JournalFilter(kind=Kind.Expense,minimum=50000,maximum=200000,window=JournalWindow.Quarter)
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,filters=criteria,panel=Panel.Period) } }
+        val first=book.months.first().month
+        val next=book.months.indexOfFirst { it.month.year==first.year && it.month!=first }
+        assertTrue(next>0)
+        ui.onNodeWithTag("period-$first").assertIsSelected()
+        capture("period-grid-id-390")
+        ui.onNodeWithTag("period-"+book.months[next].month).performScrollTo().performClick()
+        ui.waitForIdle()
+        assertEquals(next,model.state.value.offset)
+        val expected=criteria.copy(monthOnly=true,window=null)
+        assertEquals(expected,model.state.value.filters)
+        ui.onNodeWithTag("remove-min").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(expected.copy(minimum=null),model.state.value.filters)
+        ui.onNodeWithTag("quick-Expense").assertIsSelected()
+        capture("journal-single-rule-id-390")
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun pickerChoicesKeepDraftAndDoNotRepeatSearchForThreePaymentTypes() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false) } }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("275000")
+        ui.onNodeWithTag("payment").performClick()
+        ui.onNodeWithTag("pickerSearch").assertDoesNotExist()
+        capture("payment-choice-id-390")
+        ui.onNodeWithTag("pick-qris").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("source").performClick()
+        val draft=model.state.value.draft!!
+        ui.onNodeWithTag("pick-"+draft.from.id).assertIsSelected()
+        capture("account-choice-id-390")
+        ui.onNodeWithTag("pickerSearch").performTextInput("xyz-no-account")
+        ui.onNodeWithTag("picker-empty").assertIsDisplayed()
+        ui.onNodeWithTag("pickerSearch-clear").performClick()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("other").performClick()
+        ui.onNodeWithTag("picker-category-create").assertIsDisplayed()
+        capture("category-choice-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals("qris",model.state.value.draft!!.payment)
+        assertEquals("275000",model.state.value.draft!!.digits)
+    }
+
+    @Test fun clockAcceptsDigitsAndPastedTimesWithoutMovingTheDraftUntilApply() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false) } }
+        ui.onNodeWithTag("add").performClick()
+        val draft=model.state.value.draft!!
+        ui.onNodeWithTag("entry-date").performClick()
+        val field=ui.onNodeWithTag("transaction-clock")
+        field.performScrollTo().performTextReplacement("2360")
+        ui.onNodeWithTag("date-apply").assertIsNotEnabled()
+        field.performTextReplacement("0715")
+        assertEquals(draft,model.state.value.draft)
+        ui.onNodeWithTag("date-apply").assertIsEnabled()
+        capture("calendar-clock-id-390")
+        field.performTextReplacement("08:45")
+        ui.onNodeWithTag("date-apply").performClick()
+        ui.waitForIdle()
+        assertEquals(java.time.LocalTime.of(8,45),model.state.value.draft!!.time)
+        for (length in 0..4) {
+            val raw="2359".take(length)
+            val transformed=ClockDisplay.filter(androidx.compose.ui.text.AnnotatedString(raw))
+            val map=transformed.offsetMapping
+            for (i in 0..length) assertEquals(i,map.transformedToOriginal(map.originalToTransformed(i)))
+            for (i in 0..transformed.text.length) assertTrue(map.transformedToOriginal(i) in 0..length)
+        }
+        assertNull(parseClockDigits("2400"))
+        assertNull(parseClockDigits("09"))
+        assertEquals(java.time.LocalTime.MIDNIGHT,parseClockDigits("0000"))
+    }
+
     @Test fun localizedWorkspacesKeepToolsAndEditorInReach() {
         start()
         val model = ui.activity.model
@@ -311,6 +415,7 @@ class LabRenderTest {
         }
         fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().performClick() }
         show(purchase)
+        capture("receipt-detail-id-390")
         tap("refund-preview")
         ui.onNodeWithTag("refund-search").performScrollTo().performTextReplacement("no_match_123456")
         ui.onNodeWithTag("refund-row-"+credit.id).assertDoesNotExist()
@@ -461,11 +566,11 @@ class LabRenderTest {
             ui.onNodeWithTag("date-${ledger.asOf.plusDays(1)}").assertIsNotEnabled()
         ui.onNodeWithTag("transaction-clock").performScrollTo().performTextReplacement("99:99")
         ui.onNodeWithTag("calendar-date-error").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("date-apply").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithTag("date-apply").assertIsDisplayed().assertIsNotEnabled()
         capture("calendar-invalid-clock-id-390")
         ui.onNodeWithTag("transaction-clock").performScrollTo().performTextReplacement(
             ledger.asOfTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
-        ui.onNodeWithTag("date-apply").performScrollTo().assertIsEnabled().performClick()
+        ui.onNodeWithTag("date-apply").assertIsDisplayed().assertIsEnabled().performClick()
         assertFalse(ui.activity.model.state.value.draft!!.isPlanned)
         assertEquals(ledger,ui.activity.model.state.value.ledger)
     }
@@ -2173,7 +2278,8 @@ class LabRenderTest {
     @Test fun sharedBalanceExerciseIsIsolated() {
         start()
         ui.onNodeWithTag("directory").performClick()
-        ui.onNodeWithTag("trial").performScrollTo().performClick()
+        ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag("trial"))
+        ui.onNodeWithTag("trial").assertIsDisplayed().performClick()
         ui.onNodeWithTag("trial-balance").assertTextEquals("Rp1.250.000")
         ui.onNodeWithTag("trial-apply").assertIsNotEnabled()
         capture("lajur-shared-before", dialog = true)

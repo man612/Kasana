@@ -217,13 +217,14 @@ internal fun RollingMoney(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.text,
-    modifier: Modifier = Modifier, minSize: Int = 13, signed: Boolean = false) {
+    modifier: Modifier = Modifier, minSize: Int = 13, signed: Boolean = false,
+    align: androidx.compose.ui.text.style.TextAlign = androidx.compose.ui.text.style.TextAlign.Start) {
     val s=style
     val maximum=typeSize(size).coerceAtLeast(minSize)
     val reduced=LocalReducedMotion.current
     @Composable fun Run(number: Long) {
         BasicText(s.money(number,signed),Modifier.fillMaxWidth(), style=TextStyle(color=color,
-            fontSize=maximum.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum"),
+            fontSize=maximum.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum",textAlign=align),
             maxLines=1,softWrap=false,autoSize=TextAutoSize.StepBased(minFontSize=minSize.sp,maxFontSize=maximum.sp,stepSize=.5.sp))
     }
     val semantics=modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(s.money(value,signed)) }

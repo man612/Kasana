@@ -93,3 +93,14 @@ The 150% note capture showed the second line at the Save boundary. Reserve
 a fixed gutter outside the scroll viewport and bring the whole note into
 view on focus or line growth. Check the clearance without a second manual
 scroll, and verify localized names on both switches.
+
+## Native entry, discovery and review · 17 December 2026 WIB
+
+600c2d6 (49970568722) passed 277 host tests, 222 synthetic PNGs. Next
+candidate adds a searchable directory of feature and report destinations,
+short-list and category pickers, selected-period grid, day targets for
+narrow screens, digit clock entry, individual filter removal, and revised
+receipt and refund details. Date Apply is pinned outside scrolling content.
+The balance trial is reached through the lazy directory. Host tests should
+exercise these actual controls and preserve draft and account invariants.
+Compare only the latest matching push manifest. Route status is unchanged.

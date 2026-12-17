@@ -3,6 +3,10 @@ package id.lajur.lab
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,40 +90,12 @@ internal fun MenuGroup(routes: List<FeatureRoute>, model: LabModel) {
 }
 
 @Composable
-internal fun DirectoryPanel(session: Session, model: LabModel) {
-    val s = style
-    RevealItem(0) {
-        Label(s("Data simulasi · tanpa koneksi", "Synthetic data · offline"), 12, color = s.muted)
-        CatalogGroup {
-            CatalogRow(s("Atur dashboard", "Customize dashboard"), modifier = Modifier.testTag("customize-dashboard"),
-                open = { model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) } })
-            SheetRule()
-            CatalogRow(s("Ganti tema", "Switch theme"), modifier = Modifier.testTag("theme"),
-                open = { model.update { copy(dark = !s.dark) } })
-            SheetRule()
-            CatalogRow(s("Laboratorium desain", "Design Lab"), modifier = Modifier.testTag("lab"), open = { model.update { copy(panel = Panel.Lab) } })
-            SheetRule()
-            CatalogRow(s("Simulasi saldo", "Balance trial"), modifier = Modifier.testTag("trial"),
-                open = { model.update { copy(panel = Panel.Trial) } })
-            SheetRule()
-            CatalogRow(s("Uji navigasi internal","Test internal navigation"),modifier=Modifier.testTag("route-check"),open={model.update{copy(panel=Panel.RouteCheck)}})
-        }
-    }
-    FeatureFamily.entries.forEachIndexed { i, family -> RevealItem(i+1) {
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Label(s(family.id, family.en), 12, true, s.muted)
-            MenuGroup(FeatureRoute.entries.filter { it.family == family }, model)
-        }
-    } }
-}
-
-@Composable
 internal fun CashSummary(month: MonthView) {
     val s = style
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(s("Arus kas bersih", "Net cash flow"), 12, color = s.muted)
-        RollingMoney(month.income - month.expense, 26, signed = true)
+        FittedRollingMoney(month.income - month.expense, 26, signed = true)
         Hairline()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
@@ -167,19 +143,59 @@ internal fun MonthlyBars(ledger: Ledger, month: MonthView) {
 }
 
 @Composable
+private fun PeriodGrid(session: Session, ledger: Ledger, model: LabModel) {
+    val s = style
+    val periods = ledger.months
+    val active = periods[session.offset.coerceIn(periods.indices)].month
+    val years = remember(periods) { periods.map { it.month.year }.distinct().sorted() }
+    var year by remember(active,years) { mutableIntStateOf(years.indexOf(active.year)) }
+    val focus = years[year]
+    val columns = if (LocalDensity.current.fontScale > 1.25f) 2 else 3
+    val lookup = remember(periods) { periods.withIndex().associate { it.value.month to it.index } }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Action("‹",Modifier.width(48.dp).testTag("year-prev").semantics {
+            contentDescription=s("Tahun sebelumnya","Previous year")
+        },enabled=year>0) { year-- }
+        Label(focus.toString(),18,true,modifier=Modifier.weight(1f).semantics { heading() },align=TextAlign.Center)
+        Action("›",Modifier.width(48.dp).testTag("year-next").semantics {
+            contentDescription=s("Tahun berikutnya","Next year")
+        },enabled=year<years.lastIndex) { year++ }
+    }
+    val progress=rememberReveal(focus,210)
+    Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        (1..12).chunked(columns).forEachIndexed { index, group ->
+            Row(Modifier.fillMaxWidth().revealAt(progress,index,6f),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                group.forEach { number ->
+                    val value=java.time.YearMonth.of(focus,number)
+                    val position=lookup[value]
+                    val selected=active==value
+                    val name=s.month(value)
+                    Box(Modifier.weight(1f).heightIn(min=54.dp).testTag("period-$value")
+                        .semantics { contentDescription=name }
+                        .motionSelect(selected,enabled=position!=null) {
+                            if (position!=null) model.update {
+                                if (panel!=Panel.Period || this.ledger?.months?.getOrNull(position)?.month!=value) this
+                                else if(tab==Tab.Journal) copy(offset=position,panel=null,
+                                    filters=filters.copy(monthOnly=true,window=null,from=null,until=null))
+                                else copy(offset=position,panel=null)
+                            }
+                        }.background(if(selected)s.text else s.field,RoundedCornerShape(17.dp)),
+                        contentAlignment=Alignment.Center) {
+                        Label(name.substringBefore(' '),14,selected,
+                            if(selected)s.actionText else if(position==null)s.muted.copy(.5f) else s.text)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
     val s = style
     val month = ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)]
     when (session.panel) {
-        Panel.Period -> ledger.months.forEachIndexed { i, value ->
-            RevealItem(i) { Action(s.month(value.month), Modifier.fillMaxWidth(), i == session.offset) {
-                model.update {
-                    if(tab==Tab.Journal) copy(offset=i,panel=null,
-                        filters=filters.copy(monthOnly=true,window=null,from=null,until=null))
-                    else copy(offset=i,panel=null)
-                }
-            } }
-        }
+        Panel.Period -> PeriodGrid(session, ledger, model)
         Panel.Report -> {
             val report = session.report
             if(report in setOf(ReportKind.Pivot,ReportKind.NetWorth,ReportKind.Drivers,ReportKind.Trends,
@@ -187,7 +203,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
             when (report) {
                 ReportKind.Pivot -> PivotPanel(ledger,month,model)
                 ReportKind.Spending -> {
-                    RollingMoney(month.expense, 29)
+                    FittedRollingMoney(month.expense, 29)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
                     CatalogGroup { month.spending.forEachIndexed { i, (category, amount) ->
                         if (i > 0) SheetRule()
@@ -217,13 +233,13 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
         Panel.AccountSort -> AccountSortPanel(session,model)
         Panel.Currencies -> CatalogGroup { CatalogRow("IDR · Rupiah", s("Mata uang fixture offline", "Offline fixture currency")) }
         Panel.Appearance -> {
-            Action(s("Terang", "Light"), Modifier.fillMaxWidth(), !s.dark) { model.update { copy(dark = false) } }
-            Action(s("Gelap", "Dark"), Modifier.fillMaxWidth(), s.dark) { model.update { copy(dark = true) } }
+            Action(s("Terang", "Light"), Modifier.fillMaxWidth(), session.dark == false) { model.update { copy(dark = false) } }
+            Action(s("Gelap", "Dark"), Modifier.fillMaxWidth(), session.dark == true) { model.update { copy(dark = true) } }
             Action(s("Ikuti sistem", "System"), Modifier.fillMaxWidth(), session.dark == null) { model.update { copy(dark = null) } }
         }
         Panel.Language -> {
-            Action("Indonesia", Modifier.fillMaxWidth(), !s.english) { model.update { copy(english = false) } }
-            Action("English", Modifier.fillMaxWidth(), s.english) { model.update { copy(english = true) } }
+            Action("Indonesia", Modifier.fillMaxWidth(), session.english == false) { model.update { copy(english = false) } }
+            Action("English", Modifier.fillMaxWidth(), session.english == true) { model.update { copy(english = true) } }
             Action(s("Ikuti sistem", "System"), Modifier.fillMaxWidth(), session.english == null) { model.update { copy(english = null) } }
         }
         Panel.Feature -> {

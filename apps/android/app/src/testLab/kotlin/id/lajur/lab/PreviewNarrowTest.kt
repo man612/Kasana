@@ -31,6 +31,27 @@ class PreviewNarrowTest {
 
     private fun bounds(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
+    @Test fun compactMenuAndClockKeepDistinctTouchTargets() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger!=null }
+        val model=ui.activity.model
+        val today=model.state.value.ledger!!.asOf
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-search").assertIsDisplayed()
+        capture("directory-dark-id-320")
+        ui.onNodeWithTag("menu-list").performScrollToNode(hasTestTag("feature-Categories"))
+        ui.onNodeWithTag("feature-Categories").assertIsDisplayed()
+        ui.onNodeWithTag("menu-search").assertIsDisplayed()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("entry-date").performClick()
+        val one=bounds("date-"+today.withDayOfMonth(1))
+        val two=bounds("date-"+today.withDayOfMonth(2))
+        assertTrue(one.width>=48f && one.height>=48f && one.right<=two.left)
+        ui.onNodeWithTag("date-$today").assertIsSelected()
+        ui.onNodeWithTag("date-apply").assertIsDisplayed()
+        capture("calendar-compact-id-320")
+    }
+
     @Test fun longRowsStackBeforeSqueezingNamesOrLosingDigits() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         val model = ui.activity.model

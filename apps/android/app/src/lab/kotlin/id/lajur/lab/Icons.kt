@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.dp
 
 // Original common 24-unit stroke grammar; motion comes from the enclosing control.
-internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
+internal enum class LajurGlyph { Scan, Plus, Sliders, Calendar, Wallet, List, Chart, Target, Tag, Shield, Gear, Link, Person, Group, Trash, Box, Spark, Transfer, Globe, Vehicle, Motorcycle, Bicycle, Boat, Plane, Mobility }
 @Composable internal fun LajurIcon(glyph: LajurGlyph, ink: Color, modifier: Modifier = Modifier) {
     Canvas(modifier.size(22.dp)) {
         scale(size.width / 24f, size.height / 24f, Offset.Zero) {
@@ -25,6 +25,11 @@ internal enum class LajurGlyph { Plus, Sliders, Calendar, Wallet, List, Chart, T
             fun rect(x: Float, y: Float, w: Float, h: Float, r: Float = 2.5f) = drawRoundRect(ink, Offset(x,y), Size(w,h), CornerRadius(r), style = Stroke(1.65f))
             fun circle(x: Float, y: Float, r: Float) = drawCircle(ink,r,Offset(x,y),style=Stroke(1.65f))
             when(glyph) {
+                LajurGlyph.Scan -> {
+                    rect(3f,3f,7f,7f,1f); rect(14f,3f,7f,7f,1f); rect(3f,14f,7f,7f,1f)
+                    line(14f,14f,17f,14f); line(21f,14f,21f,17f); line(14f,17f,14f,21f)
+                    line(17f,17f,17f,21f); line(17f,21f,21f,21f)
+                }
                 LajurGlyph.Plus -> { line(12f,5f,12f,19f); line(5f,12f,19f,12f) }
                 LajurGlyph.Sliders -> { listOf(5f,12f,19f).forEachIndexed { i,y -> line(3f,y,21f,y); val x=if(i==1) 15f else 9f; drawCircle(ink,3f,Offset(x,y)) } }
                 LajurGlyph.Calendar -> { rect(4f,5f,16f,16f); line(8f,3f,8f,7f);line(16f,3f,16f,7f);line(4f,10f,20f,10f) }

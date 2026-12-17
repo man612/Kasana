@@ -22,16 +22,20 @@ internal fun RefundPreview(entry: Entry, ledger: Ledger, session: Session, model
         if (links.isNotEmpty()) {
             Label(s("Pengembalian","Refunds"), 15, true,
                 modifier = Modifier.testTag("refund-saved"))
-            Label(s("Nilai bersih","Net amount")+" · "+s.money(index.net(entry).signed, true), 16, true)
-            Label(s("Lepas semua tautan untuk mengubah transaksi. Saldo tetap sama.",
-                "Unlink all refunds to edit this transaction. Balances stay unchanged."), 13, color=s.muted)
+            ValuePair(s.money(index.net(entry).signed,true),Modifier.fillMaxWidth(),size=15) {
+                Label(s("Nilai bersih","Net amount"),13,true)
+            }
+            Label(s("Lepas tautan sebelum mengubah transaksi. Saldo tetap sama.",
+                "Unlink refunds before editing. Balances stay unchanged."),12,color=s.muted)
             for (link in links) {
                 val other = index.counterpart(link, entry.id)
                 val active = index.active(link)
                 val original = if (entry.signed < 0) entry else other
                 val category = original.splits.firstOrNull { it.category.id == link.splitCategory }?.category ?: original.category
                 Hairline()
-                Label(other.note.ifBlank { other.account.name }+" · "+s.money(requireNotNull(link.amount)), 14, true)
+                ValuePair(s.money(requireNotNull(link.amount)),Modifier.fillMaxWidth()) {
+                    Label(other.note.ifBlank { other.account.name },13,true)
+                }
                 Label(s.day(other.date)+" · "+other.account.name+" · "+category.name, 13, color=s.muted)
                 if (!active) Label(s("Ditangguhkan selama transaksi pasangan di sampah.",
                     "Paused while the other transaction is in trash."), 13, color=s.muted)
@@ -100,8 +104,11 @@ private fun RefundPicker(anchor: Entry, ledger: Ledger, select: (Entry)->Unit) {
     if (rows.isEmpty()) Label(s("Tidak ada transaksi yang cocok.",
         "No matching transactions."),14)
     rows.drop(page*4).take(4).forEach { row ->
-        Action(s.day(row.date)+" · "+s.money(ledger.refundIndex.remainingRoom(row))+" · "+
-            row.note.ifBlank { row.account.name },Modifier.fillMaxWidth().testTag("refund-row-"+row.id)){ select(row) }
+        CatalogGroup {
+            CatalogRow(row.note.ifBlank { row.account.name },s.day(row.date)+" · "+row.account.name,
+                amount=ledger.refundIndex.remainingRoom(row),modifier=Modifier.testTag("refund-row-"+row.id),
+                open={ select(row) })
+        }
     }
     if (page>0) Action(s("Sebelumnya","Previous"),Modifier.fillMaxWidth()){page--}
     if ((page+1)*4<rows.size) Action(s("Berikutnya","Next"),Modifier.fillMaxWidth()){page++}

@@ -1,0 +1,148 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+
+private data class Destination(
+    val tag: String, val title: String, val glyph: LajurGlyph,
+    val terms: String, val open: () -> Unit
+)
+
+private fun FeatureRoute.keywords(): String = when (this) {
+    FeatureRoute.Inventory -> "kendaraan motor mobil vehicle"
+    FeatureRoute.AccountList -> "saldo rekening dompet wallet"
+    FeatureRoute.Subscriptions -> "langganan tagihan rutin subscription"
+    FeatureRoute.ImportExport -> "csv xlsx ofx json mutasi"
+    FeatureRoute.Trash -> "hapus pulihkan deleted restore"
+    FeatureRoute.Planned -> "mendatang jadwal upcoming"
+    FeatureRoute.General -> "pengaturan penyimpanan lokal settings storage"
+    FeatureRoute.Loans -> "utang hutang cicilan debt"
+    FeatureRoute.Appearance -> "tema gelap terang dark light"
+    else -> ""
+}
+
+private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Destination>>> {
+    val shortcuts = listOf(
+        Destination("customize-dashboard",s("Atur dasbor","Customize home"),LajurGlyph.Sliders,"widget dashboard dasbor") {
+            model.update { copy(panel=Panel.WidgetLayout,widgetDraft=widgets) }
+        },
+        Destination("theme",s("Ganti tema","Switch theme"),LajurGlyph.Spark,"tema theme gelap terang dark light") {
+            model.update { copy(dark = !s.dark) }
+        }
+    )
+    val features = FeatureFamily.entries.map { family ->
+        s(family.id,family.en) to FeatureRoute.entries.filter { it.family == family }.map { route ->
+            Destination("feature-"+route.name,s.featureName(route),route.glyph(),
+                "${route.id} ${route.en} ${route.keywords()}") { model.update { openFeature(route) } }
+        }
+    }
+    val reports = ReportKind.entries.map { report ->
+        Destination("menu-report-"+report.name,s.reportName(report),LajurGlyph.Chart,
+            "${report.id} ${report.en} ${report.idDetail} ${report.enDetail}") {
+            model.update { copy(panel=Panel.Report,report=report) }
+        }
+    }
+    val tools = listOf(
+        Destination("lab",s("Desain","Design Lab"),LajurGlyph.Sliders,"laboratorium desain design lab") {
+            model.update { copy(panel=Panel.Lab) }
+        },
+        Destination("trial",s("Simulasi saldo","Balance trial"),LajurGlyph.Wallet,"saldo simulasi balance trial") {
+            model.update { copy(panel=Panel.Trial) }
+        },
+        Destination("route-check",s("Uji navigasi","Test navigation"),LajurGlyph.Link,"uji navigasi internal route") {
+            model.update { copy(panel=Panel.RouteCheck) }
+        }
+    )
+    return listOf("" to shortcuts) + features + listOf(s("Laporan","Reports") to reports, s("Laboratorium","Lab") to tools)
+}
+
+@Composable
+internal fun SearchEntry(value: String, hint: String, tag: String, change: (String) -> Unit) {
+    val s = style
+    Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.weight(1f)) { Field(value,hint,tag) { change(it.take(100)) } }
+        if (value.isNotEmpty()) Action("×",Modifier.width(48.dp).testTag("$tag-clear")
+            .semantics { contentDescription=s("Hapus pencarian","Clear search") }) { change("") }
+    }
+}
+
+@Composable
+private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
+    val s=style
+    Row(mod.heightIn(min=58.dp).testTag(item.tag).motionClick(onClick=item.open)
+        .clip(RoundedCornerShape(17.dp)).background(s.field)
+        .padding(horizontal=10.dp,vertical=9.dp), verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+        Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
+            contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
+        Label(item.title,13,true,modifier=Modifier.weight(1f))
+    }
+}
+
+@Composable
+internal fun DirectoryPanel(model: LabModel) {
+    val s = style
+    var query by remember { mutableStateOf("") }
+    val catalog = remember(s,model) { destinations(s,model) }
+    val groups = remember(query,catalog) {
+        val tokens = query.trim().split(' ').filter { it.isNotBlank() }
+        catalog.mapNotNull { (group, rows) ->
+            val hits = rows.filter { row ->
+                val terms = "$group ${row.title} ${row.terms}"
+                tokens.all { terms.contains(it,ignoreCase=true) }
+            }
+            if (hits.isEmpty()) null else group to hits
+        }
+    }
+    val list = rememberLazyListState()
+    LaunchedEffect(query) { list.scrollToItem(0) }
+    SearchEntry(query,s("Cari menu atau laporan","Search menus and reports"),"menu-search") { query=it }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 306.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
+        val reveal = LocalReveal.current
+        LazyColumn(Modifier.fillMaxSize().testTag("menu-list"),state=list,
+            verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
+            item("status") {
+                val count=groups.sumOf { it.second.size }
+                Label(if (query.isBlank()) s("Data simulasi · offline","Synthetic data · offline")
+                    else if (count==0) s("Tidak ada hasil. Coba kata lain.","No results. Try another word.")
+                    else s("$count hasil","$count results"),12,color=s.muted,
+                    modifier=Modifier.testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
+            }
+            groups.forEachIndexed { index, (title,items) ->
+                if (title.isNotEmpty()) item("section-$title","heading") {
+                    Label(title,14,true,modifier=Modifier.padding(top=8.dp).semantics { heading() })
+                }
+                items.chunked(columns).forEach { pair ->
+                    item(pair.joinToString { it.tag },"pair") {
+                        val accent = when(title) {
+                            s("Akun & aset","Accounts & assets"),s("Laporan","Reports") -> s.blue
+                            s("Perencanaan","Planning"),s("Transaksi","Transactions") -> s.green
+                            else -> s.text
+                        }
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+                            .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f) else Modifier),
+                            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { item ->
+                                DestinationTile(item,accent,Modifier.weight(1f).fillMaxHeight())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

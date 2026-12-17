@@ -1,6 +1,9 @@
 package id.lajur.lab
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -28,20 +31,53 @@ private fun Style.scopeName(source:JournalSource,book:Ledger):String {
     } ?: missing
 }
 
-private fun Style.criteria(f:JournalFilter,book:Ledger):String = listOfNotNull(
-    f.window?.let { windowTitle(it) },
-    f.source?.let { scopeName(it,book) },
-    f.accountId?.let { id -> book.accounts.find { it.id==id }?.name },
-    f.categoryId?.let { id -> book.categories.find { it.id==id }?.name },
-    f.payeeId?.let { book.catalog.payee(it)?.name },
-    invoke("Tanpa mitra","No payee").takeIf { f.noPayee },
-    f.tagId?.let { id -> book.catalog.tags.find { it.id==id }?.name },
-    f.payment?.let { payment(it) },
-    f.minimum?.let { "≥ "+money(it) },f.maximum?.let { "≤ "+money(it) },
-    f.from?.let { invoke("Dari ","From ")+day(it)+" "+it.year },
-    f.until?.let { invoke("Sampai ","To ")+day(it)+" "+it.year },
-    invoke("Arus kas","Cash flow").takeIf { f.cashOnly }
-).joinToString(" · ")
+private data class Criterion(val id: String, val label: String, val remove: JournalFilter.() -> JournalFilter)
+
+private fun Style.criteria(f: JournalFilter, book: Ledger): List<Criterion> = buildList {
+    val unavailable = invoke("Tidak tersedia","Unavailable")
+    f.window?.let { add(Criterion("window",windowTitle(it)) { copy(window=null) }) }
+    f.source?.let { add(Criterion("source",scopeName(it,book)) { copy(source=null) }) }
+    f.accountId?.let { id -> add(Criterion("account",book.accounts.find { it.id==id }?.name ?: unavailable) { copy(accountId=null) }) }
+    f.categoryId?.let { id -> add(Criterion("category",book.categories.find { it.id==id }?.name ?: unavailable) { copy(categoryId=null) }) }
+    f.payeeId?.let { add(Criterion("payee",book.catalog.payee(it)?.name ?: unavailable) { copy(payeeId=null) }) }
+    if (f.noPayee) add(Criterion("no-payee",invoke("Tanpa mitra","No payee")) { copy(noPayee=false) })
+    f.tagId?.let { id -> add(Criterion("tag",book.catalog.tags.find { it.id==id }?.name ?: unavailable) { copy(tagId=null) }) }
+    f.payment?.let { add(Criterion("payment",payment(it)) { copy(payment=null) }) }
+    f.minimum?.let { add(Criterion("min","≥ "+money(it)) { copy(minimum=null) }) }
+    f.maximum?.let { add(Criterion("max","≤ "+money(it)) { copy(maximum=null) }) }
+    f.from?.let { add(Criterion("from",invoke("Dari ","From ")+day(it)+" "+it.year) { copy(from=null) }) }
+    f.until?.let { add(Criterion("until",invoke("Sampai ","To ")+day(it)+" "+it.year) { copy(until=null) }) }
+    if (f.cashOnly) add(Criterion("cash",invoke("Arus kas","Cash flow")) { copy(cashOnly=false) })
+}
+
+@Composable
+private fun AppliedFilters(items: List<Criterion>, model: LabModel) {
+    val s=style
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            items.forEach { item -> key(item.id) {
+                val reveal=rememberReveal(item.label,160)
+                Box(Modifier.heightIn(min=48.dp).testTag("remove-"+item.id)
+                    .semantics { contentDescription=s("Lepas filter ","Remove filter ")+item.label }
+                    .motionClick { model.update { copy(filters=item.remove(filters)) } }
+                    .revealAt(reveal,0,4f),contentAlignment=Alignment.Center) {
+                    Row(Modifier.background(s.blue.copy(.11f),RoundedCornerShape(16.dp))
+                        .padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        Label(item.label,12,true,s.blue)
+                        Label("×",13,true,s.blue)
+                    }
+                }
+            } }
+        }
+        Box(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).testTag("journal-reset")
+            .motionClick { model.update { copy(filters=JournalFilter()) } },contentAlignment=Alignment.Center) {
+            Label(s("Reset","Reset"),12,true)
+        }
+    }
+}
 
 @Composable
 internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:JournalResult,model:LabModel,
@@ -108,10 +144,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }) { model.update { copy(filter="") } }
         Action(s("Filter","Filters"),Modifier.testTag("journal-filters"),f.active) { edit() }
     }
-    if(summary.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
-        Label(summary,12,true,s.blue,Modifier.weight(1f))
-        Action(s("Hapus","Clear"),Modifier.testTag("journal-reset")) { model.update { copy(filters=JournalFilter()) } }
-    }
+    if (summary.isNotEmpty()) AppliedFilters(summary,model)
     Box(Modifier.fillMaxWidth().padding(top=6.dp)) {
         KindTrack(f.kind, includeAll=true) { type ->
             model.update { copy(filters=filters.copy(kind=type, cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
@@ -134,9 +167,24 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         if(!draft.valid) null else ledger.journalResult(JournalQuery(session.filter,draft,month)).count
     }
     @Composable fun SectionRow(key:String,title:String,subtitle:String,body:@Composable ()->Unit) {
-        CatalogRow(title,subtitle,modifier=Modifier.testTag("filter-"+key).semantics {
-            stateDescription=if(panel==key) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-        },open={ panel=if(panel==key) "" else key })
+        val expanded=panel==key
+        val target=if(expanded) 90f else 0f
+        val angle=if(LocalReducedMotion.current) rememberUpdatedState(target)
+            else animateFloatAsState(target,spring(.9f,540f),label="Filter disclosure")
+        Row(Modifier.fillMaxWidth().heightIn(min=53.dp).testTag("filter-"+key)
+            .semantics { stateDescription=if(expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
+            .motionClick { panel=if(expanded) "" else key }.padding(horizontal=12.dp,vertical=8.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            val simple = subtitle.length<=14 && title.length<=16 && LocalDensity.current.fontScale<=1.12f
+            if (simple) {
+                Label(title,13,true,modifier=Modifier.weight(1f))
+                Label(subtitle,12,color=if(expanded)s.blue else s.muted)
+            } else Column(Modifier.weight(1f)) {
+                Label(title,13,true)
+                Label(subtitle,12,color=if(expanded)s.blue else s.muted)
+            }
+            Box(Modifier.graphicsLayer { rotationZ=angle.value }) { ChoiceChevron() }
+        }
         Column(Modifier.fillMaxWidth().resizeForContent()) {
             if(panel==key) Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),
                 verticalArrangement=Arrangement.spacedBy(6.dp)) { body() }
@@ -149,7 +197,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             var search by remember(key) { mutableStateOf("") }
             var page by remember(key,search) { mutableIntStateOf(0) }
             val matches=items.filter { it.second.contains(search.trim(),true) }
-            if(items.size>6) Field(search,s("Cari","Search"),"filter-search-"+key) { search=it.take(100) }
+            if(items.size>6) SearchEntry(search,s("Cari","Search"),"filter-search-"+key) { search=it.take(100) }
             CatalogRow(all,selected=selected==null,modifier=Modifier.testTag("filter-"+key+"-all"),
                 open={ change(null); panel="" })
             matches.drop(page*6).take(6).forEach { (id,name) ->
@@ -259,7 +307,17 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         }
     },footer={
         Column {
-            if(count==null) Label(s("Periksa urutan tanggal dan nominal.","Check date and amount ranges."),12,color=s.red)
+            if(count==null) {
+                val error = when {
+                    (draft.minimum ?: 0L) > (draft.maximum ?: Long.MAX_VALUE) ->
+                        s("Minimum melebihi maksimum.","Minimum exceeds maximum.")
+                    draft.from!=null && draft.until!=null && requireNotNull(draft.from)>requireNotNull(draft.until) ->
+                        s("Tanggal mulai melewati tanggal akhir.","Start date is after end date.")
+                    else -> s("Periksa kembali pilihan filter.","Check your filters.")
+                }
+                Label(error,12,color=s.red,modifier=Modifier.padding(bottom=6.dp)
+                    .testTag("filter-error").semantics { liveRegion=LiveRegionMode.Polite })
+            }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Action(s("Reset","Reset"),Modifier.testTag("filter-reset")) { draft=JournalFilter(); panel="" }
                 Action(if(count==null)s("Terapkan","Apply") else s("Lihat $count catatan","Show $count entries"),

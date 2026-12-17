@@ -361,45 +361,70 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
         }
     }
     val term = filter.trim()
-    val matches = remember(options, term) { options.filter { it.title.contains(term, true) } }
-    RevealItem(0) { Field(filter, s("Cari", "Search"), "pickerSearch") { filter = it.take(100) } }
-    if(panel==Panel.Category) RevealItem(1) {
-        Action(s("Tambah kategori","Add category"),Modifier.fillMaxWidth().testTag("picker-category-create")) {
-            model.update { if(this.panel==Panel.Category) copy(panel=Panel.CategoryCreate,categoryOrigin=Panel.Category,
-                categoryParentId=null,categoryIssue=null) else this }
+    val matches = remember(options, term) {
+        options.filter { it.title.contains(term,true) || it.account?.initials?.contains(term,true)==true }
+    }
+    if (panel!=Panel.Payment) RevealItem(0) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) {
+                val hint = if (panel==Panel.Category) s("Cari kategori","Find category") else s("Cari rekening","Find account")
+                SearchEntry(filter,hint,"pickerSearch") { filter=it }
+            }
+            if (panel==Panel.Category) {
+                Box(Modifier.size(48.dp).testTag("picker-category-create")
+                    .semantics { contentDescription=s("Tambah kategori","Add category") }
+                    .motionClick {
+                        model.update { if(this.panel==Panel.Category) copy(panel=Panel.CategoryCreate,categoryOrigin=Panel.Category,
+                            categoryParentId=null,categoryIssue=null) else this }
+                    }.background(s.field,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center) {
+                    LajurIcon(LajurGlyph.Plus,s.text)
+                }
+            }
         }
     }
-    // Bound the viewport using the unfiltered option count so the search field
-    // doesn't move under the user's fingers while they type.
+    // With an on-screen keyboard keep the search target stable. A short list
+    // shrinks naturally when the keyboard is hidden or a physical keyboard is used.
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current)>0
+    val reserve = if (ime && panel!=Panel.Payment) (options.size*58).coerceIn(58,340).dp else 0.dp
     val reveal = LocalReveal.current
-    val height = minOf((options.size.coerceAtLeast(1) * 55).dp,
-        if (panel == Panel.Payment) 168.dp else 356.dp)
-    Column(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(18.dp)).background(s.field)
+    Column(Modifier.fillMaxWidth().heightIn(min=reserve,max=356.dp)
         .selectableGroup().verticalScroll(key(term) { rememberScrollState() })) {
-        if (matches.isEmpty()) Label(s("Tidak ada hasil", "No matches"), color = s.muted,
-            modifier = Modifier.padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite })
-        matches.forEachIndexed { index, option ->
-            if (index > 0) SheetRule()
-            val chosen = if(panel==Panel.Category)draft.category.id==option.category?.id else draft==option.draft
-            Row(Modifier.fillMaxWidth().then(if (reveal != null) Modifier.revealAt(reveal, index + 1, 9f) else Modifier)
-                .heightIn(min = 55.dp)
-                .motionSelect(chosen) {
-                    model.update {
-                        if (this.panel == panel && this.draft == draft)
-                            copy(draft = option.draft, panel = Panel.Editor, saveFailed = false) else this
-                    }
-                }.padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                option.account?.let { AccountMark(it) }
-                option.category?.let { Entity(it) }
-                Column(Modifier.weight(1f)) {
-                    Label(option.title, 14, chosen)
-                    option.account?.let { Label(s.money(ledger.balances.getValue(it)), 12, color = s.muted) }
+        CatalogGroup {
+            if (matches.isEmpty()) Label(s("Tidak ada hasil. Coba kata lain.","No results. Try a different word."),13,
+                color=s.muted, modifier=Modifier.padding(16.dp).testTag("picker-empty").semantics { liveRegion = LiveRegionMode.Polite })
+            matches.forEachIndexed { index, option ->
+                if (index > 0) SheetRule()
+                // Selection follows the visible field, even if changing the
+                // source would also refresh a default payment preference.
+                val chosen = when (panel) {
+                    Panel.Source -> draft.from.id==option.account?.id
+                    Panel.Destination -> draft.to?.id==option.account?.id
+                    Panel.Category -> draft.category.id==option.category?.id
+                    else -> draft.payment==option.draft.payment
                 }
-                if (chosen) Canvas(Modifier.size(20.dp)) {
-                    val corner = Offset(size.width * .39f, size.height * .72f)
-                    drawLine(s.text, Offset(size.width * .16f, size.height * .50f), corner, 1.6.dp.toPx(), StrokeCap.Round)
-                    drawLine(s.text, corner, Offset(size.width * .85f, size.height * .26f), 1.6.dp.toPx(), StrokeCap.Round)
+                val id = option.account?.id ?: option.category?.id ?: option.draft.payment
+                Row(Modifier.fillMaxWidth().testTag("pick-$id")
+                    .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f) else Modifier)
+                    .heightIn(min=58.dp).motionSelect(chosen) {
+                        model.update {
+                            if (this.panel == panel && this.draft == draft)
+                                copy(draft=option.draft,panel=Panel.Editor,saveFailed=false) else this
+                        }
+                    }.background(if(chosen) s.blue.copy(.085f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .padding(horizontal=12.dp,vertical=8.dp),
+                    horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                    option.account?.let { AccountMark(it) }
+                    option.category?.let { Entity(it) }
+                    if (panel==Panel.Payment) LajurIcon(when(option.draft.payment) {
+                        "cash" -> LajurGlyph.Wallet
+                        "qris" -> LajurGlyph.Scan
+                        else -> LajurGlyph.Transfer
+                    },if(chosen) s.blue else s.muted)
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                        Label(option.title,14,chosen)
+                        option.account?.let { Label(s.money(ledger.balances.getValue(it)),12,color=s.muted) }
+                    }
+                    SelectionGlyph(chosen, Modifier.size(28.dp))
                 }
             }
         }

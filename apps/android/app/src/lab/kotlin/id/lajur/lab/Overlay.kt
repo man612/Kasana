@@ -70,7 +70,7 @@ private fun Style.title(panel: Panel): String = when (panel) {
     Panel.TemplateApply -> invoke("Ganti isi draf?","Replace draft fields?")
     Panel.Duplicate -> invoke("Duplikat transaksi?","Duplicate transaction?")
     Panel.OptionalDraftRemove -> invoke("Hapus rincian draf?","Remove draft detail?")
-    Panel.Source -> invoke("Akun", "Account")
+    Panel.Source -> invoke("Pilih rekening", "Account")
     Panel.Destination -> invoke("Tujuan", "Destination")
     Panel.Category -> invoke("Kategori", "Category")
     Panel.Payment -> invoke("Pembayaran", "Payment")
@@ -335,7 +335,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .then(heightMotion)
-                .padding(horizontal = 16.dp).padding(bottom = 14.dp)
+                .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else 16.dp).padding(bottom = 14.dp)
             ) {
                 if (!alert) {
                     Column(handle.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -362,7 +362,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true) {
                 key(panel) {
                     val scroll = when {
-                        internalPicker || panel in setOf(Panel.Filters,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
+                        directory || internalPicker || panel in setOf(Panel.DatePicker,Panel.Filters,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
                         // caret cannot scroll flush against the save target.
                         panel == Panel.Editor -> Modifier.padding(bottom=12.dp).verticalScroll(editorScroll)
@@ -371,7 +371,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (panel) {
-                            Panel.Directory -> DirectoryPanel(session, model)
+                            Panel.Directory -> DirectoryPanel(model)
                             Panel.Duplicate -> Confirmation(title,
                                 s("Buat draf baru dari rincian saat ini. Transaksi asli tidak berubah. Tanggal disesuaikan ke sesi ini.",
                                     "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),
@@ -562,17 +562,24 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
     RevealItem(0) { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Entity(entry.category)
-        Label(entry.note.ifEmpty { entry.category.name }, 16, true, align = TextAlign.Center)
-        Label(s.money(entry.signed, true), 27, true, align = TextAlign.Center)
+        FittedRollingMoney(entry.signed,30,if(entry.isCashFlow && entry.signed>0) s.green else s.text,
+            modifier=Modifier.testTag("receipt-amount"),signed=true,align=TextAlign.Center)
+        Label(entry.note.ifBlank { entry.category.name }, 15, true, align=TextAlign.Center)
         Label(s.day(entry.date) + " " + entry.date.year + " · " + entry.time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), 13, color = s.muted)
         Spacer(Modifier.height(8.dp))
     } }
     RevealItem(2) { Column(Modifier.fillMaxWidth().background(s.field, RoundedCornerShape(17.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         @Composable fun Detail(label: String, value: String) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label(label, 13, color = s.muted, modifier = Modifier.weight(1f))
-                Label(value, 14, true, modifier = Modifier.weight(1.5f), align = TextAlign.End)
+            if (LocalDensity.current.fontScale > 1.15f || value.length>21 || label.length>16) {
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Label(label,12,color=s.muted)
+                    Label(value,14,true)
+                }
+            } else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Label(label,13,color=s.muted,modifier=Modifier.weight(1f))
+                Label(value,13,true,modifier=Modifier.weight(1.28f),align=TextAlign.End)
             }
         }
         Detail(s("Rekening", "Account"), entry.account.name)
@@ -585,7 +592,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
             val other = (ledger.entries + ledger.planned).firstOrNull { it.transfer == entry.transfer && it.id != entry.id }
             if (other != null) Detail(s("Akun lawan", "Other account"), other.account.name)
         }
-        ledger.catalog.payee(entry.payeeId)?.let { Hairline(); Detail(s("Penerima / pengirim", "Payee / payer"), it.name) }
+        ledger.catalog.payee(entry.payeeId)?.let { Hairline(); Detail(s("Mitra", "Payee / payer"), it.name) }
         val tags = ledger.catalog.tags(entry.tagIds)
         if (tags.isNotEmpty()) { Hairline(); Detail(s("Tag", "Tags"), tags.joinToString(", ") { it.name }) }
         entry.reference?.let { Hairline(); Detail(s("Referensi", "Reference"), it) }
@@ -612,7 +619,8 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
     }
     if(!(entry.balanceAdjustment&&(ledger.loan(entry.account.id)!=null||ledger.vehicle(entry.account.id)!=null))&&ledger.paymentLoan(entry)?.archived!=true&&!ledger.isLinkedLoanPayment(entry)) RevealItem(4) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Action(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete")) {
+            IntentAction(s("Hapus", "Delete"), Modifier.weight(1f).testTag("receipt-delete"),
+                ActionIntent.Destructive, !session.saving) {
                 model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }
             }
             if(!entry.balanceAdjustment && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.VisualTransformation
 import id.lajur.mobile.AmountInput
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -181,7 +183,10 @@ internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = 
 }
 
 @Composable
-internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1, change: (String) -> Unit) {
+internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
+    keyboard: KeyboardOptions = KeyboardOptions.Default,
+    transformation: VisualTransformation = VisualTransformation.None,
+    change: (String) -> Unit) {
     val s = style
     val size = 15
     var focused by remember { mutableStateOf(false) }
@@ -202,6 +207,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
         }.padding(14.dp),
         textStyle = TextStyle(color = s.text, fontSize = size.sp, fontFeatureSettings = "tnum"),
         cursorBrush = SolidColor(s.text), singleLine = lines == 1, maxLines = lines,
+        keyboardOptions = keyboard, visualTransformation = transformation,
         decorationBox = { editor ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
