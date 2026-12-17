@@ -9,6 +9,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -132,9 +136,7 @@ internal fun Editor(
             Modifier.testTag("payment").focusRequester(payment), !saving) { open(Panel.Payment) }
     }
     RevealItem(4) {
-        TextEntry(draft.note, s("Catatan opsional", "Optional note"), "note", lines=3) {
-            if (it.length <= 1000) edit { copy(note = it) }
-        }
+        DraftNote(draft.note) { if (it.length <= 1000) edit { copy(note = it) } }
     }
     if(draft.templateVisible()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
         verticalAlignment=Alignment.CenterVertically) {
@@ -154,11 +156,11 @@ internal fun Editor(
             val repeat = draft.editingId == null
             @Composable fun Flag(modifier: Modifier, isPlan: Boolean) {
                 Row(modifier.heightIn(min=48.dp), verticalAlignment=Alignment.CenterVertically) {
-                    Label(if (isPlan) s("Terencana","Planned") else s("Buat lagi","Create another"),
-                        12, true, modifier=Modifier.weight(1f))
-                    if (isPlan) SmallToggle(draft.isPlanned, !saving, "planned-toggle") {
+                    val label = if (isPlan) s("Terencana","Planned") else s("Buat lagi","Create another")
+                    Label(label, 12, true, modifier=Modifier.weight(1f).clearAndSetSemantics { })
+                    if (isPlan) SmallToggle(draft.isPlanned, !saving, "planned-toggle", label) {
                         edit { ledger.setDraftPlan(this,!isPlanned) }
-                    } else SmallToggle(createMore, !saving, "create-more") {
+                    } else SmallToggle(createMore, !saving, "create-more", label) {
                         model.update { if (panel == Panel.Editor && this.draft?.key == draft.key)
                             copy(createMore = !this.createMore) else this }
                     }
@@ -221,6 +223,26 @@ internal fun Editor(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DraftNote(value: String, change: (String) -> Unit) {
+    val bring = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    var height by remember { mutableIntStateOf(0) }
+    // Follow line growth only. The text field owns its caret and its own scroll
+    // above three lines, so typing within a line never retargets the sheet.
+    LaunchedEffect(focused, height) {
+        if (focused && height > 0) {
+            withFrameNanos { }
+            bring.bringIntoView()
+        }
+    }
+    Box(Modifier.fillMaxWidth().bringIntoViewRequester(bring)
+        .onFocusChanged { focused = it.hasFocus }.onSizeChanged { height = it.height }) {
+        TextEntry(value, style("Catatan opsional","Optional note"),"note",lines=3,change=change)
     }
 }
 

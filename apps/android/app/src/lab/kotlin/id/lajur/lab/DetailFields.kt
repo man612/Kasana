@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,12 +52,13 @@ internal fun DetailChoice(title: String, value: String, modifier: Modifier = Mod
 }
 
 @Composable
-internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, toggle: () -> Unit) {
+internal fun SmallToggle(value: Boolean, enabled: Boolean, tag: String, label: String? = null, toggle: () -> Unit) {
     val s = style
     val reduced = LocalReducedMotion.current
     val position = animateFloatAsState(if (value) 1f else 0f,
         if (reduced) snap() else spring(Motion.TravelDamping, 440f), label = "Switch thumb")
     Box(Modifier.size(60.dp, 48.dp).testTag(tag)
+        .then(if (label == null) Modifier else Modifier.semantics { contentDescription=label })
         .motionToggle(value, enabled, onClick = toggle),
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(50.dp, 30.dp)) {

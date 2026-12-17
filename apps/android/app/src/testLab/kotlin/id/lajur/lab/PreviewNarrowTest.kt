@@ -78,7 +78,9 @@ class PreviewNarrowTest {
         ui.onNodeWithTag("save").assertIsDisplayed()
         assertEquals("125000", ui.activity.model.state.value.draft!!.digits)
         assertEquals("Pembayaran rekening rumah", ui.activity.model.state.value.draft!!.note)
-        ui.onNodeWithTag("note").performScrollTo()
+        ui.waitForIdle()
+        val gap = bounds("save").top - bounds("note").bottom
+        assertTrue("Keep note and Save separate after wrapping: $gap", gap >= 11f)
         val key = ui.onNodeWithText("Pembayaran",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
         val value = ui.onNodeWithText("Transfer bank",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
         assertTrue(key.bottom <= value.top)
@@ -126,7 +128,8 @@ class PreviewNarrowTest {
         assertEquals(bounds("source").height,bounds("other").height,1f)
         assertTrue(bounds("note").bottom <= bounds("save").top)
         assertTrue(bounds("planned-toggle").right <= bounds("create-more").left)
-        ui.onNodeWithTag("create-more").performClick()
+        ui.onNodeWithTag("planned-toggle").assertContentDescriptionEquals("Terencana")
+        ui.onNodeWithTag("create-more").assertContentDescriptionEquals("Buat lagi").performClick()
         assertTrue(ui.activity.model.state.value.createMore)
         capture("editor-long-id-320")
     }

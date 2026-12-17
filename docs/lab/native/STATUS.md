@@ -87,3 +87,9 @@ at 1.5× and a gap above the moving picker header at 96 ms. Follow-up
 changes anchor the header, adapt detail labels and logo size, group draft
 switches in the scrolling area, and keep only Save pinned. Additional
 checks cover a 12-digit negative row and the moving header's position.
+
+15b8cc8, run 49969786769, passed 277 host tests and produced 222 PNGs.
+The 150% note capture showed the second line at the Save boundary. Reserve
+a fixed gutter outside the scroll viewport and bring the whole note into
+view on focus or line growth. Check the clearance without a second manual
+scroll, and verify localized names on both switches.
