@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DateText::class)
+
 package id.lajur.lab
 
 import id.lajur.mobile.checkedSum
@@ -5,12 +7,15 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
 
+private val groupedIdr=Regex("""-?[0-9]{1,3}(?:[.][0-9]{3})+|-?[0-9]{1,3}(?:,[0-9]{3})+""")
+
 internal sealed interface JournalSource {
     data class Budget(val id: String): JournalSource
     data class Tracker(val id: String): JournalSource
     data class Import(val id: String): JournalSource
 }
 
+@kotlinx.serialization.Serializable
 internal data class JournalFilter(
     val accountId: String? = null, val categoryId: String? = null,
     val payeeId: String? = null, val tagId: String? = null, val kind: Kind? = null,
@@ -18,10 +23,11 @@ internal data class JournalFilter(
     val from: LocalDate? = null, val until: LocalDate? = null,
     val minimum: Long? = null, val maximum: Long? = null,
     val refundsOnly: Boolean = false, val cashOnly: Boolean = false,
-    val source: JournalSource? = null
+    val window: JournalWindow? = null,
+    @kotlinx.serialization.Transient val source: JournalSource? = null
 ) {
     val active get() = this != JournalFilter()
-    val valid get() = (minimum == null || minimum >= 0) && (maximum == null || maximum >= 0) &&
+    val valid get() = (window==null || (!monthOnly && from==null && until==null)) && (minimum == null || minimum >= 0) && (maximum == null || maximum >= 0) &&
         (minimum == null || maximum == null || minimum <= maximum) &&
         (from == null || until == null || from <= until) && (!monthOnly || (from == null && until == null)) &&
         (!noPayee || payeeId == null) && (payment == null || payment in payments) &&
@@ -70,9 +76,13 @@ internal data class JournalResult(
 // Use the original entry for receipts, search and edits. Only the attributed
 // amount contributes to a report. A transfer leg or adjustment moves a balance
 // but never creates income or spending. A missing source must never widen a query.
-internal fun Ledger.journalResult(query:JournalQuery):JournalResult {
-    val f=query.filters
-    require(f.valid)
+internal fun Ledger.journalResult(query:JournalQuery):JournalResult =
+    if(query.text.isBlank() && !query.filters.active) allJournalRows else collectJournal(query)
+
+internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
+    val raw=query.filters
+    require(raw.valid)
+    val f=raw.window?.let { raw.copy(window=null,from=it.start(asOf),until=asOf) } ?: raw
     val budget = (f.source as? JournalSource.Budget)?.let { ref ->
         catalog.budget?.let { plan ->
             plan.lines.singleOrNull { it.id==ref.id }?.let { line ->
@@ -92,7 +102,9 @@ internal fun Ledger.journalResult(query:JournalQuery):JournalResult {
         p.name.contains(term,true) || p.aliases.any { it.contains(term,true) }
     }.mapTo(hashSetOf()) { it.id }
     val tags = if(term.isEmpty()) emptySet() else catalog.tags.filter { it.name.contains(term,true) }.mapTo(hashSetOf()) { it.id }
-    val number=term.removePrefix("Rp").removePrefix("rp").trim().replace(".","").replace(",","").toLongOrNull()
+    val digits=term.removePrefix("Rp").removePrefix("rp").trim()
+    val number=digits.toLongOrNull() ?: if(groupedIdr.matches(digits))
+        digits.replace(".","").replace(",","").toLongOrNull() else null
     fun matches(e:Entry) = term.isEmpty() || e.note.contains(term,true) ||
         e.account.name.contains(term,true) || e.category.name.contains(term,true) ||
         e.reference?.contains(term,true)==true || e.payeeId in payees || e.tagIds.any { it in tags } ||

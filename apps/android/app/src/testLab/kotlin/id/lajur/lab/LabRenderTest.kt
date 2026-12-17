@@ -20,6 +20,35 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun namedJournalFiltersLoadIntoADraftAndRequireDeletionConfirmation() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,tab=Tab.Journal,panel=Panel.Filters) } }
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().performClick() }
+        tap("filter-dates")
+        tap("filter-window-Quarter")
+        capture("journal-dates-id-390")
+        tap("filter-views")
+        ui.onNodeWithTag("view-name").performScrollTo().performTextInput("Tiga bulan")
+        tap("view-save")
+        capture("journal-saved-view-id-390")
+        ui.onNodeWithTag("filter-reset").assertIsDisplayed().performClick()
+        tap("filter-views")
+        tap("view-load-0")
+        assertFalse(model.state.value.filters.active)
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(JournalWindow.Quarter,model.state.value.filters.window)
+        tap("journal-filters")
+        tap("filter-views")
+        tap("view-remove-0")
+        assertEquals(1,model.state.value.journalViews.size)
+        tap("view-confirm")
+        ui.waitForIdle()
+        assertTrue(model.state.value.journalViews.isEmpty())
+        assertEquals(JournalWindow.Quarter,model.state.value.filters.window)
+    }
+
     @Test fun drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult() {
         start()
         val model=ui.activity.model
@@ -44,7 +73,7 @@ class LabRenderTest {
         assertFalse(model.state.value.journalExport)
         assertEquals(initial.filters,model.state.value.filters)
         tap("journal-filters")
-        tap("filter-reset")
+        ui.onNodeWithTag("filter-reset").assertIsDisplayed().performClick()
         tap("filter-amount")
         ui.onNodeWithTag("filter-min").performScrollTo().performTextInput("50000")
         ui.onNodeWithTag("filter-max").performScrollTo().performTextInput("20000")
@@ -52,14 +81,14 @@ class LabRenderTest {
         assertEquals(initial.filters,model.state.value.filters)
         capture("journal-invalid-range-id-390")
         ui.onNodeWithTag("filter-max").performTextReplacement("200000")
-        tap("filter-apply")
+        ui.onNodeWithTag("filter-apply").assertIsDisplayed().performClick()
         ui.waitForIdle()
         assertEquals(JournalFilter(minimum=50000,maximum=200000),model.state.value.filters)
         tap("quick-Expense")
         ui.onNodeWithTag("quick-Expense").assertIsSelected()
         capture("journal-expenses-id-390")
         tap("journal-filters")
-        tap("filter-reset")
+        ui.onNodeWithTag("filter-reset").assertIsDisplayed().performClick()
         ui.onNodeWithTag("close").performClick()
         ui.waitForIdle()
         assertEquals(Kind.Expense,model.state.value.filters.kind)

@@ -372,7 +372,7 @@
       "component": "@/ui-next/transactions/JournalPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Server endpoints, bulk, refunds, attachments, payment legs, location, templates and physical acceptance remain open."
+      "implementation": "Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open."
     },
     {
       "line": 255,

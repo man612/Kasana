@@ -934,3 +934,29 @@ must be checked against their own exact workflow run. Import review now
 shares its amount, opening adjustment and resulting balance calculation
 with commit. Flagged-only view does not alter selection. Distinct warnings
 identify two populated columns, no populated column and malformed values.
+
+### Journal integration and saved views
+
+The journal groups, totals, batch selection and restricted export use the same
+query against one ledger. A source is resolved again after each ledger change.
+Missing budgets, trackers and import batches produce empty results. Pivot,
+spending, cash flow, tag spending and category widgets use net contributions.
+A fully allocated transaction no longer appears under an empty remainder.
+Transfers and corrections remain searchable with zero cash-flow contribution.
+Budget detail retains budget-period attribution. Trackers use whole posted
+records. The displayed receipt stays at its original signed amount.
+
+The native filter sheet previews counts and commits on Apply. Closing cancels
+draft changes. Search includes split notes, references, names, aliases, tags
+and exact amounts. Date bounds are inclusive. Amount ranges use the magnitude
+of the original entry. The rolling windows follow the Vue saved-views.ts
+calendar offsets from the synthetic as-of day. Picked months instead follow
+the period rail. Named views are explicitly saved, skip temporary sources
+and search text, and follow the local encrypted storage preference. Missing
+references disable a view until the user removes it or restores the reference.
+No remote view sync or cross-device sorting is implied.
+
+Journal-only exports contain a summary and the matching posted entries, with
+separate original and attributed amounts. Full export settings remain separate.
+Device file-picker completion and large-journal timing still need measurement.
+See JournalQueryTest, LocalBookTest, LabRenderTest and PreviewNarrowTest.

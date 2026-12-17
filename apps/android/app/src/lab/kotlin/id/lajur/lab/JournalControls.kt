@@ -12,6 +12,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
+private fun Style.windowTitle(w:JournalWindow)=if(w==JournalWindow.Current) invoke("Bulan ini","This month")
+    else w.months.toString()+invoke(" bulan terakhir"," months back")
+
 private fun Style.scopeName(source:JournalSource,book:Ledger):String {
     val missing=invoke("Sumber tidak tersedia","Source unavailable")
     return when(source) {
@@ -26,6 +29,7 @@ private fun Style.scopeName(source:JournalSource,book:Ledger):String {
 }
 
 private fun Style.criteria(f:JournalFilter,book:Ledger):String = listOfNotNull(
+    f.window?.let { windowTitle(it) },
     f.source?.let { scopeName(it,book) },
     f.accountId?.let { id -> book.accounts.find { it.id==id }?.name },
     f.categoryId?.let { id -> book.categories.find { it.id==id }?.name },
@@ -46,13 +50,19 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
     fun edit()=model.update { copy(panel=Panel.Filters) }
     val summary=remember(f,book,s.english) { s.criteria(f,book) }
     WorkspaceHeading(s("Transaksi","Transactions"), if(f.monthOnly) period else null,
-        s("Filter jurnal","Journal filters")) { edit() }
+        if(f.monthOnly) s("Semua tanggal","All dates") else s("Pilih bulan","Pick month"),
+        if(f.monthOnly) LajurGlyph.List else LajurGlyph.Calendar) {
+        model.update {
+            if(filters.monthOnly) copy(filters=filters.copy(monthOnly=false))
+            else copy(panel=Panel.Period)
+        }
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
         .padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             val scope=when {
                 f.monthOnly -> s("Bulan terpilih","Selected month")
-                f.from!=null || f.until!=null -> s("Rentang tanggal","Date range")
+                f.window!=null || f.from!=null || f.until!=null -> s("Rentang tanggal","Date range")
                 f.source!=null -> s("Hasil pilihan","Selection")
                 else -> s("Semua bulan","All months")
             }
@@ -91,8 +101,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }) { model.update { copy(filter="") } }
         Action(s("Filter","Filters"),Modifier.testTag("journal-filters"),f.active) { edit() }
     }
-    if(summary.isNotBlank() || f.monthOnly) Row(verticalAlignment=Alignment.CenterVertically) {
-        Label(summary.ifBlank { s("Bulan terpilih","Selected month") },12,true,s.blue,Modifier.weight(1f))
+    if(summary.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
+        Label(summary,12,true,s.blue,Modifier.weight(1f))
         Action(s("Hapus","Clear"),Modifier.testTag("journal-reset")) { model.update { copy(filters=JournalFilter()) } }
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
@@ -159,7 +169,13 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
                 draft=draft.copy(source=null)
             }
         }
+        CatalogGroup {
+            SectionRow("views",s("Filter tersimpan","Saved filters"),session.journalViews.size.toString()) {
+                JournalViewList(session,ledger,model,draft) { draft=it; panel="" }
+            }
+        }
         val period=when {
+            draft.window!=null -> s.windowTitle(requireNotNull(draft.window))
             draft.monthOnly -> s.month(month)
             draft.from!=null || draft.until!=null -> (draft.from?.toString() ?: "…")+" – "+(draft.until?.toString()?:"…")
             else -> s("Semua tanggal","All dates")
@@ -168,18 +184,27 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             SectionRow("dates",s("Periode","Period"),period) {
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Action(all,Modifier.weight(1f).testTag("filter-all-dates"),
-                        !draft.monthOnly && draft.from==null && draft.until==null) {
-                        draft=draft.copy(monthOnly=false,from=null,until=null)
+                        draft.window==null && !draft.monthOnly && draft.from==null && draft.until==null) {
+                        draft=draft.copy(window=null,monthOnly=false,from=null,until=null)
                     }
                     Action(s.month(month),Modifier.weight(1f).testTag("filter-month"),draft.monthOnly) {
-                        draft=draft.copy(monthOnly=true,from=null,until=null)
+                        draft=draft.copy(window=null,monthOnly=true,from=null,until=null)
+                    }
+                }
+                JournalWindow.entries.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { w ->
+                            Action(s.windowTitle(w),Modifier.weight(1f).testTag("filter-window-"+w.name),draft.window==w) {
+                                draft=draft.copy(window=w,from=null,until=null,monthOnly=false)
+                            }
+                        }
                     }
                 }
                 PlanningDate(draft.from,null,"filter-from",s("Mulai","From"),month.atDay(1)) {
-                    draft=draft.copy(from=it,monthOnly=false)
+                    draft=draft.copy(window=null,from=it,monthOnly=false)
                 }
                 PlanningDate(draft.until,null,"filter-until",s("Sampai","Through"),ledger.asOf) {
-                    draft=draft.copy(until=it,monthOnly=false)
+                    draft=draft.copy(window=null,until=it,monthOnly=false)
                 }
             }
             SheetRule()

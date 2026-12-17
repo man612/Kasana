@@ -49,3 +49,23 @@ spellings while requiring one exact numeric value; it retains exact lab ID,
 target SDK, debuggable, permissions, signature and screenshot gates. Five
 parser regression test groups ran locally. The fixed collector still needs
 hosted readback and is not a backdated pass for the first job.
+
+## Android lab journal integration, 17 December 2026 WIB
+
+Recovered the isolated motion branch at cde14aa6b79ba5934cc5083379e740fc3d594ee8.
+Run 49963988150 produced 222 app tests, 44 shared tests, zero failures or
+skips and 204 Compose host images. Its verified artifact SHA-256 was
+125ccdfe8b1286dacfd26aa11fbe64b11a189df763f63f7678e5c13a23a90c49.
+This baseline evidence applies to that commit alone.
+
+The initial journal integration is 5a019e404412d3441999c47e7c37247a0b40e3f1.
+Use the latest isolated branch commit and its matching push run to check
+saved views, rolling ranges, journal export, selection and report navigation.
+The associated manifest records the tested commit, tree, test cases and PNG
+hashes. Only host evidence counts here. The release gate remains closed.
+No production endpoints, owner data, APK, GPU timings or physical input tests.
+
+Run 49965501819 identified two UI failures in 5a019e4. Restore the
+all-month count label on unfiltered navigation from the dashboard and
+exercise the pinned filter actions directly, outside the scrolling body.
+Retain the existing dashboard assertion and re-run the full host suite.

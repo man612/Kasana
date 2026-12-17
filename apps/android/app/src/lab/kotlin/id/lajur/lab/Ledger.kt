@@ -84,6 +84,7 @@ internal data class Ledger(
 ) {
     val refundIndex = RefundIndex(entries, deleted, refunds)
     val journal = JournalIndex(entries)
+    val allJournalRows by lazy { collectJournal(JournalQuery("",JournalFilter(),YearMonth.from(asOf))) }
     // Derived only on demand. A ledger copy always owns a new index.
     val protections by lazy { EntryProtections(this) }
     val balances: Map<Account, Long> = run {

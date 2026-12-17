@@ -173,7 +173,11 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
     when (session.panel) {
         Panel.Period -> ledger.months.forEachIndexed { i, value ->
             RevealItem(i) { Action(s.month(value.month), Modifier.fillMaxWidth(), i == session.offset) {
-                model.update { copy(offset = i, panel = null) }
+                model.update {
+                    if(tab==Tab.Journal) copy(offset=i,panel=null,
+                        filters=filters.copy(monthOnly=true,window=null,from=null,until=null))
+                    else copy(offset=i,panel=null)
+                }
             } }
         }
         Panel.Report -> {

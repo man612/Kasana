@@ -10,6 +10,30 @@ import org.junit.Test
 class LocalBookTest {
     private val ledger by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
     private fun key()=KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    @Test fun explicitlySavedFiltersSurviveEncryptedRestartWithoutTransientSearchAndSource() {
+        val prefs=JournalFilter(kind=Kind.Expense,minimum=50000,window=JournalWindow.Quarter)
+        val before=Session(ledger=ledger,panel=Panel.Filters,filter="private query")
+        val changed=before.rememberView("  Belanja  ",prefs)
+        assertEquals(1,changed.journalViews.size)
+        assertSame(changed,changed.rememberView("belanja",prefs))
+        assertSame(changed,changed.rememberView("Batch",prefs.copy(source=JournalSource.Import("x"))))
+        assertSame(changed,changed.rememberView("X",prefs.copy(accountId="unknown")))
+        val secret=key()
+        val restored=BookCodec.open(BookCodec.seal(changed.committedBook()!!,secret),secret).session()
+        assertEquals(listOf(JournalView("Belanja",prefs)),restored.journalViews)
+        assertEquals("",restored.filter)
+        assertFalse(restored.filters.active)
+        assertNull(restored.panel)
+        val day=java.time.LocalDate.of(2024,5,31)
+        assertEquals(java.time.LocalDate.of(2024,2,29),JournalWindow.Quarter.start(day))
+        for(window in JournalWindow.entries) {
+            val range=JournalFilter(from=window.start(ledger.asOf),until=ledger.asOf)
+            val month=ledger.months.first().month
+            assertEquals(ledger.journalResult(JournalQuery("",range,month)),
+                ledger.journalResult(JournalQuery("",JournalFilter(window=window),month)))
+        }
+    }
+
     @Test fun restartRebuildsReportsAndOmitsTransientEditorAndIdentity() {
         val credit=ledger.entries.filter { it.refundable() && it.signed>0 }.maxBy { it.date }
         val row=ledger.refundCandidates(credit).first()

@@ -174,7 +174,9 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         if (session.canUndo) BareAction(s("Urungkan", "Undo"), Modifier.testTag("undo")) { model.undo() }
                     }
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        Label(summary.count.toString()+s(" catatan"," entries"),12,color=s.muted,
+                        val allMonths = !filters.active && filter.isBlank()
+                        val label = if(allMonths) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
+                        Label(summary.count.toString()+label,12,color=s.muted,
                             modifier=Modifier.weight(1f).testTag("journal-count"))
                         if (records.isNotEmpty()) {
                             BareAction(s("Ekspor","Export"),Modifier.testTag("journal-export")) {
