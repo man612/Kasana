@@ -189,3 +189,10 @@ Check the action bounds during travel. Block Save during payee removal.
 Also exercise bilingual directory aliases and the export account scope.
 An empty explicit choice must never silently widen to every account.
 Only synthetic data and host rendering are in scope. No route promoted.
+
+0e7b941 (49983658189) passed 259 app and 44 shared tests. All 405 PNGs
+matched the manifest. The options samples kept Save visible and the discard
+dialog opened at its own height. Connect receipt allocations, tracker links
+and import batches to their scoped journals. Check that a dirty automation
+opened by search still asks before discarding, and a goal's account returns
+to that goal. Keep the full route, device and service gates open.

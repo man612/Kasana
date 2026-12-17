@@ -2123,6 +2123,12 @@ class LabRenderTest {
         ui.onNodeWithTag("goal-" + goal.id).performClick()
         ui.onNodeWithText("Detail tujuan").assertIsDisplayed()
         capture("goal-detail-id-390", dialog = true)
+        val account = goal.shares.first().accountId
+        ui.onNodeWithTag("goal-account-"+account).performScrollTo().performClick()
+        assertEquals(Panel.AccountDetail, ui.activity.model.state.value.panel)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithText("Detail tujuan").assertIsDisplayed()
+        assertEquals(goal.id, ui.activity.model.state.value.selectedEntityId)
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("goal-" + goal.id).assertExists()
         ui.runOnIdle { ui.activity.model.update { copy(panel = Panel.Trackers) } }
@@ -2750,5 +2756,37 @@ class LabRenderTest {
         val row = model.state.value.ledger!!.entries.single { it.id == d.key }
         assertEquals(payee.id, row.payeeId)
         assertEquals(-25000L, row.signed)
+    }
+
+    @Test fun receiptExplainsAllocationAndOpensItsExactJournal() {
+        start()
+        val model = ui.activity.model
+        val initial = requireNotNull(model.state.value.ledger)
+        val plan = requireNotNull(initial.catalog.budget)
+        val entry = initial.entries.first { initial.receiptBudgetAmounts(it).isNotEmpty() }
+        val id = initial.receiptBudgetAmounts(entry).keys.first()
+        val tracker = initial.catalog.trackers.first().copy(manualLinks = setOf(entry.id), ruleLinks = emptySet())
+        val book = initial.copy(catalog = initial.catalog.copy(trackers = listOf(tracker)))
+        fun show() {
+            ui.runOnIdle { model.update { copy(ledger = book, panel = Panel.Receipt, receipt = entry, english = false) } }
+            ui.onNodeWithTag("receipt-links").performScrollTo().performClick()
+        }
+        show()
+        ui.onNodeWithTag("receipt-tracker-"+tracker.id).performScrollTo().assertIsDisplayed()
+        capture("receipt-links-id-390")
+        ui.onNodeWithTag("receipt-budget-"+id).performScrollTo().performClick()
+        val result = model.state.value
+        assertEquals(Tab.Journal, result.tab)
+        assertNull(result.receipt)
+        assertNull(result.panel)
+        assertEquals(JournalSource.Budget(id), result.filters.source)
+        assertEquals(book.budgetNet(plan.lines.single { it.id == id }, plan), book.journalResult(result.journalQuery(book)).net)
+        ui.waitForIdle()
+        capture("receipt-budget-journal-id-390")
+        show()
+        ui.onNodeWithTag("receipt-tracker-"+tracker.id).performScrollTo().performClick()
+        assertEquals(JournalSource.Tracker(tracker.id), model.state.value.filters.source)
+        assertEquals(setOf(entry.id), book.journalResult(model.state.value.journalQuery(book)).contributions.keys)
+        assertSame(book, model.state.value.ledger)
     }
 }

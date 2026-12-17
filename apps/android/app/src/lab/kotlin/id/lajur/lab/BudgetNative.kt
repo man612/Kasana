@@ -13,9 +13,14 @@ internal sealed interface BudgetChange {
     data class DeleteLine(val id:String):BudgetChange
 }
 
+internal fun BudgetPlan.categoryOwners() = lines.flatMap { row -> row.categoryIds.map { it to row.id } }.toMap()
+
+internal fun Ledger.lineOwner(id: String, owners: Map<String,String>) =
+    owners[id] ?: categoryAncestors(id).firstNotNullOfOrNull { owners[it] }
+
 internal fun Ledger.budgetAllocations(line:BudgetLine,plan:BudgetPlan):Sequence<Pair<Entry,Long>>{
-    val holders=plan.lines.flatMap{row->row.categoryIds.map{it to row.id}}.toMap()
-    val covered=categories.filter{c->(listOf(c.id)+categoryAncestors(c.id)).firstNotNullOfOrNull{holders[it]}==line.id}.map{it.id}.toSet()
+    val holders=plan.categoryOwners()
+    val covered=categories.filter{c->lineOwner(c.id, holders)==line.id}.map{it.id}.toSet()
     return entries.asSequence().filter{it.isCashFlow&&it.date>=plan.start&&it.date<plan.end}
         .mapNotNull{entry->
             val allocations=refundIndex.budgetParts(entry,plan).filter{it.first.id in covered}

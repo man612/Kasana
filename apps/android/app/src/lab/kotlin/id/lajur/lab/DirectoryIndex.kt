@@ -49,7 +49,7 @@ internal fun Session.openDirectoryHit(expected: Ledger, hit: DirectoryHit): Sess
             FeatureRoute.Venture -> copy(panel = Panel.VentureDealDetail, ventureDealId = id, ventureError = false)
             FeatureRoute.AccountGroups -> copy(panel = Panel.AccountGroupDetail, selectedAccountGroupId = id, accountGroupIssue = null)
             FeatureRoute.Groups -> copy(panel = Panel.GroupDetail, selectedGroupId = id, selectedGroupMemberId = null, groupIssue = null)
-            FeatureRoute.Automations -> return editAutomation(expected.catalog.automations.single { it.id == id })
+            FeatureRoute.Automations -> editAutomation(expected.catalog.automations.single { it.id == id })
             FeatureRoute.Budget -> copy(panel = Panel.BudgetLineDetail, selectedBudgetLineId = id, budgetIssue = null)
             FeatureRoute.Goals -> copy(panel = Panel.GoalDetail, selectedEntityId = id, goalIssue = null)
             FeatureRoute.Trackers -> copy(panel = Panel.TrackerDetail, selectedEntityId = id, trackerIssue = null)

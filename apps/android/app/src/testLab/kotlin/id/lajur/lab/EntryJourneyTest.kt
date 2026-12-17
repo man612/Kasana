@@ -16,7 +16,7 @@ class EntryJourneyTest {
             val opened = initial.openDirectoryHit(book, hit)
             assertNotEquals(Panel.Directory, opened.panel)
             assertSame(book, opened.ledger)
-            if (hit.route != FeatureRoute.Automations) assertEquals(Panel.Directory, opened.back().panel)
+            assertEquals(Panel.Directory, opened.back().panel)
             assertSame(initial, initial.openDirectoryHit(book, hit.copy(id = "missing-id")))
         }
         assertSame(initial, initial.openDirectoryHit(book.copy(), hits.first()))
@@ -73,5 +73,48 @@ class EntryJourneyTest {
             assertFalse(entryDigits(it, false).wholeInput())
             assertFalse(entryDigits(it, true).wholeInput())
         }
+    }
+
+    @Test fun ruleFoundByNameReturnsToSearchOnlyAfterResolvingDirtyState() {
+        val rule = AutoRule("example", "Transport")
+        val data = book.copy(catalog = book.catalog.copy(automations = listOf(rule)))
+        val search = Session(ledger = data, panel = Panel.Directory)
+        val edit = search.openDirectoryHit(data, data.directoryIndex().single { it.route == FeatureRoute.Automations })
+        assertEquals(Panel.AutomationEditor, edit.panel)
+        assertEquals(Panel.Directory, edit.back().panel)
+        val changed = edit.copy(autoDraft = rule.copy(name = "Transport A"))
+        assertEquals(Panel.AutomationDiscard, changed.back().panel)
+        assertEquals(changed, changed.back().back())
+        val discard = changed.back().closeAutomationDetail()
+        assertEquals(Panel.Directory, discard.panel)
+        assertNull(discard.autoDraft)
+        assertSame(data, discard.ledger)
+    }
+
+    @Test fun receiptAmountsAgreeWithBudgetAndExcludePlansAndTransfers() {
+        val plan = requireNotNull(book.catalog.budget)
+        val expected = plan.lines.associate { line ->
+            line.id to book.budgetAllocations(line, plan).associate { it.first.id to it.second }
+        }
+        assertTrue(expected.values.any { it.isNotEmpty() })
+        for (row in book.entries + book.planned) {
+            val amounts = expected.mapNotNull { (id, values) -> values[row.id]?.let { id to it } }.toMap()
+            assertEquals(amounts, book.receiptBudgetAmounts(row))
+        }
+    }
+
+    @Test fun splitReceiptExplainsOnlyTheAmountForEachLine() {
+        val plan = requireNotNull(book.catalog.budget)
+        val byLine = book.categories.filter { !it.protected }.mapNotNull { c ->
+            book.lineOwner(c.id, plan.categoryOwners())?.let { it to c }
+        }.toMap().entries.toList()
+        val (first, second) = byLine
+        val draft = book.begin().chooseCategory(first.value).copy(digits = "90000",
+            splits = listOf(SplitDraft(category = second.value, digits = "32000")))
+        val data = book.simulate(draft)
+        val row = data.entries.single { it.id == draft.key }
+        assertEquals(mapOf(first.key to -58000L, second.key to -32000L), data.receiptBudgetAmounts(row))
+        assertTrue(data.receiptBudgetAmounts(row.copy(date = plan.end)).isEmpty())
+        assertTrue(data.receiptBudgetAmounts(row.copy(isPlanned = true)).isEmpty())
     }
 }

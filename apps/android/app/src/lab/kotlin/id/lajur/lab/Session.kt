@@ -76,12 +76,12 @@ internal data class Session(
     val bankConnection:id.lajur.mobile.SampleBankConnection?=null,val bankConnectionId:String?=null,val notFoundFromCheck:Boolean=false,
     val templates:List<TransactionTemplate> = emptyList(),val appliedTemplateId:String?=null,
     val templateEdit:TemplateEdit?=null,val templateField:TemplateField?=null,val pendingTemplateId:String?=null,
-    val pickerBaseline: Draft? = null, val directoryReturn: Panel? = null, val entryOrigin: Panel? = null,
+    val pickerBaseline: Draft? = null, val directoryReturn: Panel? = null, val entryOrigin: Panel? = null, val accountGoalId: String? = null,
     val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null
 ) {
     fun back(): Session = when {
         saving -> this
-        panel != null && panel == directoryReturn && draft == null ->
+        panel != null && panel == directoryReturn && panel != Panel.AutomationEditor && draft == null ->
             copy(panel = Panel.Directory, directoryReturn = null, feature = null)
         panel in setOf(Panel.Split, Panel.Tags) && pickerBaseline != null && pickerBaseline.key == draft?.key ->
             copy(panel = Panel.Editor, draft = pickerBaseline, pickerBaseline = null)
@@ -125,6 +125,9 @@ internal data class Session(
         panel==Panel.AutomationDiscard -> copy(panel=Panel.AutomationEditor)
         panel==Panel.AutomationEditor && autoDraft!=autoOriginal -> copy(panel=Panel.AutomationDiscard)
         panel in setOf(Panel.AutomationEditor,Panel.AutomationDelete,Panel.AutomationHistory) -> closeAutomationDetail()
+        panel == Panel.AccountDetail && accountGoalId != null ->
+            copy(panel = if (ledger?.catalog?.goals?.any { it.id == accountGoalId } == true) Panel.GoalDetail else Panel.Goals,
+                selectedEntityId = accountGoalId, selectedAccountId = null, accountGoalId = null)
         panel in setOf(Panel.AccountDetail,Panel.LoanDetail,Panel.VehicleDetail)&&groupReturnId!=null -> copy(panel=Panel.AccountGroupDetail,
             selectedAccountGroupId=groupReturnId,groupReturnId=null,selectedAccountId=null,selectedLoanId=null,selectedLoanPaymentId=null,selectedVehicleId=null)
         panel==Panel.AccountGroupCreate -> copy(panel=if(accountGroupParentId==null)Panel.AccountGroups else Panel.AccountGroupDetail,
@@ -188,8 +191,12 @@ internal data class Session(
         tab != Tab.Dashboard -> copy(tab = Tab.Dashboard)
         else -> this
     }
-    fun closeAutomationDetail()=copy(panel=Panel.Automations,autoDraft=null,autoOriginal=null,autoId=null,
-        autoPreview=null,autoSelected=emptySet(),autoError=false)
+    fun closeAutomationDetail(): Session {
+        val returnToSearch = directoryReturn == Panel.AutomationEditor
+        return copy(panel = if (returnToSearch) Panel.Directory else Panel.Automations,
+            feature = if (returnToSearch) null else feature, directoryReturn = null,
+            autoDraft = null, autoOriginal = null, autoId = null, autoPreview = null, autoSelected = emptySet(), autoError = false)
+    }
     fun editAutomation(r:AutoRule)=copy(panel=Panel.AutomationEditor,autoDraft=r,autoOriginal=r,autoId=r.id,autoPreview=null,autoResult=null,autoError=false)
     fun openGroupedAccount(account:Account,groupId:String,loan:Boolean)=
         if(ledger?.vehicle(account.id)!=null)copy(panel=Panel.VehicleDetail,selectedVehicleId=account.id,groupReturnId=groupId,vehicleIssue=null)
@@ -235,8 +242,8 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         val current = mutable.value
         if (!current.saving) {
             val next = current.block()
-            mutable.value = if (next.panel == null && next.directoryReturn != null)
-                next.copy(directoryReturn = null) else next
+            mutable.value = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
+                next.copy(directoryReturn = null, accountGoalId = null) else next
         }
     }
     fun changeVenture(change:Ledger.()->Ledger,target:Panel,dealId:String?=null,platformId:String?=null){
@@ -1063,7 +1070,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                 live.ledger !== ledger || live.draft !== draft) return@launch
             mutable.value = if (next == null) current.copy(saveFailed = true) else {
                 val base = current.copy(ledger = next, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
-                    entryOrigin = null, directoryReturn = null,
+                    entryOrigin = null, directoryReturn = null, accountGoalId = null,
                     draft = null, original = null, receipt = null, receiptOrigin = null, saved = true, appliedTemplateId=null,
                     tab = Tab.Journal, offset = 0, filter = "", filters = JournalFilter(), saveFailed = false)
                 if (current.createMore && draft.editingId == null) {

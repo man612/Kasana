@@ -638,6 +638,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
             entry.categoryAllocations().forEach { (category, value) -> Detail(category.name, s.money(value, true)) }
         }
     } }
+    ReceiptLinks(entry, ledger, model)
     if (entry.refundable() && (entry.signed < 0 || entry.splits.isEmpty())) {
         key(entry.id, ledger.refunds) { RefundPreview(entry, ledger, session, model) }
     }
