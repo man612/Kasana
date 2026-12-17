@@ -7,6 +7,14 @@ import org.junit.Test
 class EntryJourneyTest {
     private val book by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
 
+    @Test fun splitPercentageRoundsOnlyTheDisplayAndPreservesNearBoundaries() {
+        assertEquals("25",splitPercent(25000L,100001L))
+        assertEquals("90",splitPercent(90000L,100001L))
+        assertEquals("<1",splitPercent(1L,999999999999L))
+        assertEquals(">99",splitPercent(999999999998L,999999999999L))
+        assertEquals("100",splitPercent(999999999999L,999999999999L))
+    }
+
     @Test fun evenAllocationProtectsEnteredRowsAndLeavesOddRupiahInMainCategory() {
         val empty=SplitDraft()
         val fixed=SplitDraft(digits="25001",note="Fixed")

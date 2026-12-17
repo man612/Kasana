@@ -98,14 +98,19 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val rows=remember(ledger,loan.id){ledger.loanPayments(loan.id)}
             RevealItem(0){Card{
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically){
-                    LajurIcon(LajurGlyph.Wallet,pigment(account.color),Modifier.size(28.dp))
+                    Badge(LajurGlyph.Loan,pigment(account.color))
                     Column(Modifier.weight(1f)){Label(account.name,21,true);Label(s.loanType(loan.type)+" · "+s.loanStatus(loan,outstanding),13,color=s.muted)}
                 }
                 Spacer(Modifier.height(4.dp))
+                ValuePair(s.money(loan.original),ink=s.muted,size=12) {
+                    Label(s("Pokok awal","Original principal"),12,color=s.muted)
+                }
                 Label(s("Sisa pokok","Outstanding principal"),13,color=s.muted)
                 FittedRollingMoney(outstanding,33,if(outstanding==0L)s.green else s.text)
                 Meter((loan.original-outstanding).coerceAtLeast(0L),loan.original,s.green)
-                Label(s.money((loan.original-outstanding).coerceAtLeast(0L))+s(" dari "," of ")+s.money(loan.original)+s(" pokok"," principal"),13,color=s.muted)
+                ValuePair(s.money((loan.original-outstanding).coerceAtLeast(0L)),size=13) {
+                    Label(s("Pokok terbayar","Principal repaid"),13,color=s.muted)
+                }
                 if(!loan.archived)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Bayar","Pay"),Modifier.weight(1f).testTag("loan-pay"),true,outstanding>0){model.update{copy(panel=Panel.LoanPay,selectedLoanPaymentId=null,loanIssue=null)}}
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("loan-edit")){go(Panel.LoanEdit)}

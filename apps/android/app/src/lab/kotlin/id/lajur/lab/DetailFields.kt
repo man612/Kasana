@@ -170,7 +170,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     val parsed = parseClockDigits(clock)
     val candidate=parsed?.let{ledger.selectDraftDate(draft,day,it)}
     val dateError=when{
-        parsed==null -> s("Jam harus berformat HH:mm.","Enter time as HH:mm.")
+        parsed==null -> s("Gunakan jam 00–23 dan menit 00–59.","Enter time as HH:mm.")
         !bounds.contains(day) -> s.draftDateMessage(DraftDateIssue.Range)
         day==ledger.asOf&&parsed>ledger.asOfTime -> s.draftDateMessage(DraftDateIssue.FutureTime)
         candidate==null -> s.draftDateMessage(DraftDateIssue.PlanDate)
@@ -186,11 +186,33 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                 contentDescription=s("Bulan berikutnya","Next month")
             },enabled=month.atEndOfMonth()<bounds.last) { month=month.plusMonths(1) }
         }
+        val shortcuts=listOf(
+            ledger.asOf.minusDays(1) to s("Kemarin","Yesterday"),
+            ledger.asOf to s("Hari ini","Today"),
+            ledger.asOf.plusDays(1) to s("Besok","Tomorrow")
+        ).filter { bounds.contains(it.first) }
+        if(shortcuts.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+                horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)) {
+                shortcuts.forEach { (target,label) ->
+                    val active=day==target
+                    Box(Modifier.heightIn(min=48.dp).testTag("quick-date-$target")
+                        .motionSelect(active,true) { month=YearMonth.from(target);day=target }
+                        .padding(vertical=4.dp).background(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(18.dp))
+                        .padding(horizontal=16.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
+                        Label(label,13,active,if(active)s.blue else s.text)
+                    }
+                }
+            }
+        }
         CalendarDays(month,day,bounds) { day=it }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Label(s("Jam transaksi","Transaction time"),13,true)
+                Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+                    LajurIcon(LajurGlyph.Clock,s.blue,Modifier.size(19.dp))
+                    Label(s("Jam transaksi","Transaction time"),13,true)
+                }
                 Label(s("Format 24 jam","24-hour clock"),11,color=s.muted)
             }
             Box(Modifier.width(116.dp)) {
@@ -207,7 +229,7 @@ internal fun CalendarPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         else if(candidate?.isPlanned==true) Label(
             s("Terencana · saldo saat ini tetap.","Planned · current balance unchanged."),12,color=s.muted)
     },footer={
-        Action(s("Terapkan · ", "Apply · ")+s.day(day)+" "+day.year, Modifier.fillMaxWidth().testTag("date-apply"), true,
+        Action((if(candidate?.isPlanned==true)s("Rencana · ","Planned · ") else s("Terapkan · ", "Apply · "))+s.day(day)+" "+day.year, Modifier.fillMaxWidth().testTag("date-apply"), true,
             enabled = candidate!=null) {
             model.update {
                 val current = this.draft

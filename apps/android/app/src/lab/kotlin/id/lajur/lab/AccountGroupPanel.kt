@@ -17,11 +17,13 @@ private fun Style.accountGroupError(issue:AccountGroupIssue)=when(issue){
     AccountGroupIssue.Cycle->invoke("Grup tidak dapat dipindahkan ke dalam dirinya sendiri.","A group cannot move into itself.")
     AccountGroupIssue.Account->invoke("Periksa pilihan akun.","Check the selected accounts.")
 }
-@Composable private fun GroupMark(group:AccountGroup){
-    val tone=pigment(group.color)
+@Composable private fun GroupMark(group:AccountGroup)=GroupMark(group.color,group.initials)
+
+@Composable private fun GroupMark(color:String,initials:String){
+    val tone=pigment(color)
     Box(Modifier.size(44.dp).background(tone.copy(alpha=.13f),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){
-        if(group.initials.isEmpty())LajurIcon(LajurGlyph.Group,tone,Modifier.size(24.dp))
-        else Label(group.initials,14,true,tone)
+        if(initials.isBlank())LajurIcon(LajurGlyph.Group,tone,Modifier.size(24.dp))
+        else Label(initials,if(initials.length<=3)14 else 11,true,tone,lines=1)
     }
 }
 private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString(" / "){it.name}
@@ -71,8 +73,14 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             val children=ledger.childAccountGroups(group.id)
             val accounts=ledger.accounts.filter{it.id in group.accountIds}
             RevealItem(0){Card{
-                Label(ledger.groupPathLabel(group.id),12,color=s.muted)
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){GroupMark(group);Label(group.name,22,true)}
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    GroupMark(group)
+                    Column(Modifier.weight(1f)) {
+                        group.parentId?.let { Label(ledger.groupPathLabel(it),12,color=s.muted) }
+                        Label(group.name,19,true)
+                        Label(accounts.size.toString()+s(" akun langsung · "," direct accounts · ")+children.size+s(" subgrup"," subgroups"),12,color=s.muted)
+                    }
+                }
                 Label(s("Saldo grup dan subgrup","Group and subgroup balance"),13,color=s.muted)
                 FittedRollingMoney(ledger.accountGroupBalance(group.id),29,s.text)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -81,8 +89,8 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 }
             }}
             RevealItem(1){CatalogGroup{
-                CatalogRow(s("Ubah nama & ikon","Rename & icon"),modifier=Modifier.testTag("ag-edit"),open={go(Panel.AccountGroupEdit)})
-                SheetRule();CatalogRow(s("Pindahkan grup","Move group"),modifier=Modifier.testTag("ag-move"),open={go(Panel.AccountGroupMove)})
+                CatalogRow(s("Ubah nama & ikon","Rename & icon"),glyph=LajurGlyph.Sliders,modifier=Modifier.testTag("ag-edit"),open={go(Panel.AccountGroupEdit)})
+                SheetRule();CatalogRow(s("Pindahkan grup","Move group"),glyph=LajurGlyph.Transfer,modifier=Modifier.testTag("ag-move"),open={go(Panel.AccountGroupMove)})
             }}
             if(children.isNotEmpty())RevealItem(2){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Label(s("Subgrup","Subgroups"),15,true)
@@ -116,10 +124,16 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             var color by remember{mutableStateOf(if(creating)"#557FC5"else group?.color?:"#557FC5")}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    parent?.let{Label(ledger.groupPathLabel(it),12,color=s.muted)}
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        GroupMark(color,initials)
+                        Column(Modifier.weight(1f)) {
+                            Label(name.ifBlank { s("Grup akun","Account group") },16,true,lines=2)
+                            parent?.let { Label(ledger.groupPathLabel(it),12,color=s.muted) }
+                        }
+                    }
                     Label(s("Nama grup","Group name"),13,true)
                     Field(name,s("Nama","Name"),"ag-name"){name=it.take(120)}
-                    Label(s("Monogram opsional","Optional monogram"),13,true)
+                    Label(s("Inisial (opsional)","Optional monogram"),13,true)
                     Field(initials,s("Inisial","Initials"),"ag-initials"){initials=it.take(8)}
                     Palette(color,!session.saving){color=it}
                 }}
@@ -137,7 +151,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
             var query by remember{mutableStateOf("")}
             val choices=remember(ledger,group.id){ledger.moveAccountGroupTargets(group.id)}
             FormWithPinnedAction(body={
-                RevealItem(0){Field(query,s("Cari tujuan","Find destination"),"ag-move-query"){query=it}}
+                RevealItem(0){SearchEntry(query,s("Cari tujuan","Find destination"),"ag-move-query"){query=it}}
                 RevealItem(1){CatalogGroup{
                     CatalogRow(s("Tingkat utama","Top level"),if(selected==null)s("Dipilih","Selected")else null,modifier=Modifier.testTag("ag-move-root"),open={selected=null})
                     choices.filter{ledger.groupPathLabel(it.id).contains(query,true)}.forEach{g->
@@ -172,7 +186,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 }}
             }
             FormWithPinnedAction(body={
-                RevealItem(0){Field(query,s("Cari akun","Find accounts"),"ag-search"){query=it}}
+                RevealItem(0){SearchEntry(query,s("Cari akun","Find accounts"),"ag-search"){query=it}}
                 RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
                     Rows(accounts.filter{ledger.groupForAccount(it.id)==null},s("Belum dikelompokkan","Ungrouped"))
                     Rows(accounts.filter{ledger.groupForAccount(it.id)?.let{g->g.id!=group.id}==true},s("Di grup lain","In other groups"))
@@ -181,8 +195,9 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 }}
                 Error()
             },footer={
-                Label(selected.size.toString()+s(" dipilih · "," selected · ")+moved+s(" dari grup lain"," from other groups"),12,color=s.muted)
-                Action(s("Tambahkan akun","Add accounts"),Modifier.fillMaxWidth().testTag("ag-link-save"),true,!session.saving&&selected.isNotEmpty()){
+                if(moved>0) Label(moved.toString()+s(" akun akan berpindah grup."," accounts will change groups."),12,
+                    color=symbolColor(LajurGlyph.Clock),modifier=Modifier.padding(bottom=6.dp))
+                Action(s("Tambahkan akun","Add accounts")+(if(selected.isEmpty())"" else " · "+selected.size),Modifier.fillMaxWidth().testTag("ag-link-save"),true,!session.saving&&selected.isNotEmpty()){
                     model.applyAccountGroup(AccountGroupChange.Link(group.id,selected))
                 }
             })

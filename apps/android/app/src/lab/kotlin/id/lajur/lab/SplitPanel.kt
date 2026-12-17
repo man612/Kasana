@@ -10,6 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
+// Both values come from positive, at-most-12-digit rupiah inputs.
+// Round for display without implying that a partial amount uses the entire total.
+internal fun splitPercent(value:Long,total:Long):String {
+    val rounded=(value*100+total/2)/total
+    return when {
+        value*100<total -> "<1"
+        rounded==100L && value<total -> ">99"
+        else -> rounded.toString()
+    }
+}
+
 // Existing lines are never overwritten. The primary category receives odd rupiah.
 internal fun splitShare(total:Long?,rows:List<SplitDraft>):Long? {
     if(total==null || rows.none { it.digits.isEmpty() }) return null
@@ -114,8 +125,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     if(over)s.red else s.text) {
                     Column {
                         Label(if(over)s("Kelebihan","Over total") else draft.category.name,14,true)
-                        Label(if(over)s("Kurangi pembagian","Reduce the split")
-                            else s("Sisa otomatis","Automatic remainder"),12,color=s.muted)
+                        if(!over) Label(s("Sisa otomatis","Automatic remainder"),12,color=s.muted)
                     }
                 }
             }
@@ -146,8 +156,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                                 Label(row.category?.name ?: s("Pilih kategori","Choose category"),14,true)
                                 val value=row.amount
                                 if(value!=null && total!=null && value<=total) {
-                                    val percent=value*100/total
-                                    Label((if(percent==0L)"<1" else percent.toString())+s("% dari total","% of total"),12,color=s.muted)
+                                    Label(splitPercent(value,total)+s("% dari total","% of total"),12,color=s.muted)
                                 }
                             }
                             ChoiceChevron()

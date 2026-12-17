@@ -59,7 +59,7 @@ internal fun ProjectionChart(points:List<ProjectionSample>,initial:Int,tag:Strin
         Step(-1)
         Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
             Label(current.label,12,color=s.muted,modifier=Modifier.testTag("$tag-label"))
-            FittedRollingMoney(current.value,21,s.blue)
+            FittedRollingMoney(current.value,21,s.blue,align=androidx.compose.ui.text.style.TextAlign.Center)
         }
         Step(1)
     }

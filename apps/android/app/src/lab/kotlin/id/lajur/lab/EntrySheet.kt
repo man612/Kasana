@@ -292,7 +292,7 @@ internal fun Editor(
                                 if (it.length <= 2048) edit { copy(url = it.takeIf(String::isNotBlank)) }
                             }
                         }
-                        if(invalidUrl)Label(s("Gunakan alamat lengkap dengan http:// atau https://.",
+                        if(invalidUrl)Label(s("Periksa alamat HTTP atau HTTPS.",
                             "Use a full address starting with http:// or https://."),13,color=s.red,
                             modifier=Modifier.testTag("url-error").semantics{liveRegion=LiveRegionMode.Polite})
                     }

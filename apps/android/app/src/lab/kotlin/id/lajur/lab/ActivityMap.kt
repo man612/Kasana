@@ -97,6 +97,15 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
                 Label(s.month(month),18,true)
                 Label(totals.count.toString()+if(filtered)s(" hasil filter"," matches") else s(" catatan"," entries"),12,color=s.muted)
             }
+            if(selected!=today) {
+                val todayLabel=s("Kembali ke hari ini","Return to today")
+                Box(Modifier.size(48.dp).testTag("activity-today").semantics { contentDescription=todayLabel;role=Role.Button }
+                    .motionClick { end=YearMonth.from(today);choose(today) },contentAlignment=Alignment.Center) {
+                    Box(Modifier.size(33.dp).background(s.blue.copy(.13f),CircleShape),contentAlignment=Alignment.Center) {
+                        LajurIcon(LajurGlyph.Calendar,s.blue,Modifier.size(18.dp))
+                    }
+                }
+            }
             Arrow(false,true)
             Arrow(true,true)
         }
@@ -110,7 +119,10 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
                     Label(name,12,true,if(b.month==month)s.text else s.muted)
                     val description=s.month(b.month)+", "+s("jumlah catatan per hari","daily entry count")
                     Canvas(Modifier.padding(top=7.dp).fillMaxWidth().height(cellHeight*7)
-                        .testTag("activity-"+b.month).semantics { contentDescription=description }
+                        .testTag("activity-"+b.month).semantics {
+                            contentDescription=description
+                            if(b.month==month) stateDescription=s.day(selected)+" · "+rows.size+s(" catatan"," entries")
+                        }
                         .pointerInput(b,today,floor) {
                             detectTapGestures { point ->
                                 val week=(point.x*b.weeks/size.width).toInt()
@@ -134,7 +146,10 @@ internal fun ActivityMap(result:JournalResult,book:Ledger,selected:LocalDate,fil
                             } else {
                                 val level=when(count) { 0 -> .02f; 1 -> .28f; 2 -> .47f; 3 -> .68f; else -> .94f }
                                 drawRoundRect(if(day==selected) s.blue else lerp(s.field,s.text,level),edge,square,corner)
-                                if (day==selected) drawCircle(s.canvas,side*.19f,center)
+                                if(day==selected) {
+                                    drawRoundRect(s.text.copy(.82f),edge,square,corner,style=Stroke(1.dp.toPx()))
+                                    drawCircle(s.canvas,side*.19f,center)
+                                }
                             }
                         }
                     }

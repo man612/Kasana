@@ -346,3 +346,10 @@ new SHA separately. Stay on the isolated Android lab with synthetic data.
 - Check the exact Actions run for the tests, screenshots and any follow-up
   fixes. Device gestures, TalkBack, IME, performance, web parity and owner
   visual approval remain open. No installer, merge or deploy.
+
+Run 50174773883 on ca78f0a passed 327 tests. The review of its host renders
+found a left-aligned amount below a centered date and truncated percentages
+for indivisible totals. Center the chart readout and round only the displayed
+percentage. Verify date shortcuts before committing the selection, the
+activity return-to-today control, group identity and the revised split states
+against the new commit. Keep physical acceptance open.

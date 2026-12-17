@@ -244,6 +244,13 @@ class LabRenderTest {
         ui.onNodeWithTag("add").performClick()
         val draft=model.state.value.draft!!
         ui.onNodeWithTag("entry-date").performClick()
+        val today=requireNotNull(model.state.value.ledger).asOf
+        ui.onNodeWithTag("quick-date-"+today.plusDays(1)).performScrollTo().performClick()
+        capture("calendar-tomorrow-id-390",dialog=true)
+        ui.onNodeWithTag("date-"+today.plusDays(1)).assertIsSelected()
+        assertEquals(draft,model.state.value.draft)
+        ui.onNodeWithTag("quick-date-$today").performScrollTo().performClick()
+        ui.onNodeWithTag("date-$today").assertIsSelected()
         val field=ui.onNodeWithTag("transaction-clock")
         field.performScrollTo().performTextReplacement("2360")
         ui.onNodeWithTag("date-apply").assertIsNotEnabled()
@@ -2646,6 +2653,8 @@ class LabRenderTest {
         ui.onNodeWithTag("add-split").performScrollTo().performClick()
         ui.onNodeWithTag("split-amount-0").performScrollTo().performTextInput("25000")
         ui.onNodeWithTag("add-split").performScrollTo().performClick()
+        ui.onNodeWithTag("split-even").performScrollTo()
+        capture("split-even-id-390",dialog=true)
         ui.onNodeWithTag("split-even").performScrollTo().performClick()
         ui.waitForIdle()
         assertEquals(listOf("25000","37500"),requireNotNull(model.state.value.draft).splits.map{it.digits})
@@ -3311,6 +3320,9 @@ class LabRenderTest {
         ui.onNodeWithTag("activity-day-next").performClick()
         ui.onNodeWithTag("activity-month-prev").performClick()
         capture("activity-previous-id-390")
+        ui.onNodeWithTag("activity-today").performClick()
+        ui.onNodeWithTag("activity-day-next").assertIsNotEnabled()
+        ui.onNodeWithTag("activity-month-prev").performClick()
         ui.onNodeWithTag("activity-month-next").performClick()
         val block=ActivityMonth(month)
         val day=book.allJournalRows.groups.keys.filter { it!=latest && java.time.YearMonth.from(it)==month }.minOrNull()!!
