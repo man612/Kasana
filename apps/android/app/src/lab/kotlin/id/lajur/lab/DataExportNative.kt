@@ -17,6 +17,7 @@ internal data class ExportSpec(val format:ExportFormat=ExportFormat.Json,val gro
     fun valid(ledger:Ledger)= (journal==null || (journal.filters.valid && groups==setOf(ExportGroup.Transactions) &&
         accounts.isEmpty() && from==null && to==null)) && groups.isNotEmpty()&&(from==null||to==null||from<=to)&&accounts.all{id->ledger.accounts.any{it.id==id}}
     fun includes(date:LocalDate)=(from==null||date>=from)&&(to==null||date<=to)
+    fun includesEntry(row: Entry) = (accounts.isEmpty() || row.account.id in accounts) && includes(row.date)
     fun overlaps(start:LocalDate,end:LocalDate)=(from==null||end>=from)&&(to==null||start<=to)
     fun filename(date:LocalDate)="Lajur-Lab-"+date+"."+format.extension
 }
@@ -50,7 +51,7 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
     }
     val chosen=accounts.filter{spec.accounts.isEmpty()||it.id in spec.accounts}
     val chosenIds=chosen.map{it.id}.toSet()
-    val rows=(entries+planned).filter{it.account.id in chosenIds&&spec.includes(it.date)}
+    val rows = (entries + planned).filter(spec::includesEntry)
     fun table(name:String,columns:String,rows:List<List<Any?>>)=ExportTable(name,columns.split(" "),rows)
     val tables=buildList{
         add(table("manifest","key value",listOf(listOf("schema","lajur-native-lab-1"),listOf("synthetic",true),listOf("currency","IDR"),listOf("as_of",asOf.toString()))))

@@ -2,13 +2,13 @@ package id.lajur.lab
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.*
 import java.time.LocalDate
 
 private fun Style.exportGroup(group:ExportGroup)=when(group){
@@ -64,7 +64,10 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             var groups by remember{mutableStateOf(ExportGroup.entries.toSet())}
             var from by remember{mutableStateOf("")}
             var to by remember{mutableStateOf("")}
-            var accounts by remember{mutableStateOf(emptySet<String>())}
+            // An explicit empty selection is different from the "all" default.
+            var restricted by remember { mutableStateOf(false) }
+            var accounts by remember { mutableStateOf(emptySet<String>()) }
+            var accountQuery by remember { mutableStateOf("") }
             var accountOpen by remember{mutableStateOf(false)}
             val start=runCatching{LocalDate.parse(from)}.getOrNull()
             val end=runCatching{LocalDate.parse(to)}.getOrNull()
@@ -72,7 +75,8 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             val result=remember(ledger,scope) { scope?.let(ledger::journalResult) }
             val spec=if (scope==null) ExportSpec(format,groups,start,end,accounts)
                 else ExportSpec(format,setOf(ExportGroup.Transactions),journal=scope)
-            val valid=(result==null || result.count>0) && spec.valid(ledger)&&(from.isBlank()||start!=null)&&(to.isBlank()||end!=null)
+            val emptyScope = scope == null && restricted && accounts.isEmpty() && ExportGroup.Transactions in groups
+            val valid = !emptyScope && (result==null || result.count>0) && spec.valid(ledger)&&(from.isBlank()||start!=null)&&(to.isBlank()||end!=null)
             val jsonLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Json.mime)){model.completeExport(it)}
             val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Csv.mime)){model.completeExport(it)}
             val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Xlsx.mime)){model.completeExport(it)}
@@ -107,17 +111,24 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 RevealItem(2){Card{
                     Label(s("Rekening","Accounts"),15,true)
                     CatalogGroup{
-                        CatalogRow(s("Filter rekening","Account filter"),if(accounts.isEmpty())s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
+                        CatalogRow(s("Filter rekening","Account filter"),if(!restricted)s("Semua rekening","All accounts")else accounts.size.toString()+s(" dipilih"," selected"),
                             modifier=Modifier.testTag("export-accounts"),open={if(!session.saving)accountOpen=!accountOpen})
-                        AnimatedVisibility(accountOpen){Column{
+                        Column(Modifier.resizeForContent()) { if (accountOpen) {
                             SheetRule()
-                            CatalogRow(s("Semua rekening","All accounts"),selected=accounts.isEmpty(),modifier=Modifier.testTag("export-account-all"),
-                                open={if(!session.saving)accounts=emptySet()})
-                            ledger.accounts.forEach{a->
+                            SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
+                            CatalogRow(s("Semua rekening","All accounts"),selected=!restricted,modifier=Modifier.testTag("export-account-all"),
+                                open={if(!session.saving) { restricted=false; accounts=emptySet(); accountQuery="" }})
+                            val matches = ledger.accounts.filter { it.name.contains(accountQuery.trim(), true) || it.initials.contains(accountQuery.trim(), true) }
+                            if (matches.isEmpty()) Label(s("Tidak ada rekening yang cocok", "No matching account"), 13,
+                                color = s.muted, modifier = Modifier.padding(12.dp))
+                            matches.forEach{a->
                                 SheetRule()
                                 val chosen=a.id in accounts
                                 CatalogRow(a.name,selected=chosen,multiple=true,modifier=Modifier.testTag("export-account-"+a.id),
-                                    open={if(!session.saving)accounts=if(chosen)accounts-a.id else accounts+a.id})
+                                    open={if(!session.saving) {
+                                        restricted=true
+                                        accounts=if(chosen)accounts-a.id else accounts+a.id
+                                    }})
                             }
                         }}
                     }
@@ -148,14 +159,36 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 },13,color=if(status==ExportStatus.Failed)s.red else if(status==ExportStatus.Saved)s.green else s.muted)}
                 Label(s("File ekspor tidak terenkripsi. Simpan hanya data uji.","Exports are unencrypted. Save synthetic data only."),12,color=s.muted)
             },footer={
-                Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan file","Save file"),
-                    Modifier.fillMaxWidth().testTag("export-save"),true,valid&&!session.saving){
-                    if(model.prepareExport(spec)){
-                        try{when(format){
-                            ExportFormat.Json->jsonLauncher.launch(spec.filename(ledger.asOf))
-                            ExportFormat.Csv->csvLauncher.launch(spec.filename(ledger.asOf))
-                            ExportFormat.Xlsx->xlsxLauncher.launch(spec.filename(ledger.asOf))
-                        }}catch(_:Exception){model.failExport()}
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (scope == null) {
+                        val summary = when {
+                            groups.isEmpty() -> s("Pilih kelompok data.", "Select a data group.")
+                            emptyScope -> s("Pilih rekening atau pilih Semua rekening.", "Select accounts or choose All accounts.")
+                            !valid -> s("Periksa periode.", "Check the date range.")
+                            ExportGroup.Transactions !in groups -> s("Tanpa transaksi rekening", "No account transactions")
+                            else -> {
+                                val counts = remember(ledger, start, end, accounts) {
+                                    val active = ledger.entries.count(spec::includesEntry)
+                                    val future = ledger.planned.count(spec::includesEntry)
+                                    active to future
+                                }
+                                val n = if (restricted) accounts.size else ledger.accounts.size
+                                s("$n rekening · ${counts.first} catatan · ${counts.second} terencana",
+                                    "$n accounts · ${counts.first} entries · ${counts.second} planned")
+                            }
+                        }
+                        Label(summary, 12, color = if (valid) s.muted else s.red, modifier = Modifier.testTag("export-scope")
+                            .semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan file","Save file"),
+                        Modifier.fillMaxWidth().testTag("export-save"),true,valid&&!session.saving){
+                        if(valid && model.prepareExport(spec)){
+                            try{when(format){
+                                ExportFormat.Json->jsonLauncher.launch(spec.filename(ledger.asOf))
+                                ExportFormat.Csv->csvLauncher.launch(spec.filename(ledger.asOf))
+                                ExportFormat.Xlsx->xlsxLauncher.launch(spec.filename(ledger.asOf))
+                            }}catch(_:Exception){model.failExport()}
+                        }
                     }
                 }
             })

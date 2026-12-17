@@ -24,6 +24,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -248,6 +251,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val editorScroll = key(draftKey) { rememberScrollState() }
     val templateFocus = remember(draftKey) { FocusRequester() }
     var optionsOpen by remember(draftKey) { mutableStateOf(session.draft?.url?.let { !validLink(it) } == true) }
+    var transferPending by remember(panel, draftKey, session.draft?.kind, session.draft?.payeeId) { mutableStateOf(false) }
     var opener by remember(draftKey) { mutableStateOf<Panel?>(null) }
     val returning = remember(panel, draftKey) { if (panel == Panel.Editor) opener else null }
     // Keep gesture, presentation and model lifecycles separate. Keyboard insets
@@ -257,7 +261,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     var drag by remember(panel) { mutableFloatStateOf(0f) }
     // Editor fields, template actions and Save share the sheet travel. Do
     // not run a second stagger over an already moving input surface.
-    val contentReveal = if (panel == Panel.Editor) null else rememberReveal(panel, if (internalPicker) 185 else 290)
+    val contentReveal = if (panel == Panel.Editor || alert) null else rememberReveal(panel, if (internalPicker) 155 else 290)
+    val dialogScale = if (alert && !reduced) rememberReveal(panel, 145) else null
     val dim = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(closing, reduced) {
         val target = if (closing) 0f else 1f
@@ -304,7 +309,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         // Retarget measured sheet height only when the keyboard is not moving.
         // IME and safety insets remain controlled by the platform.
-        val heightMotion = if (reduced || imeVisible) Modifier else
+        // Read both heights only during placement/draw. Keep Save on the live
+        // bottom edge even while the target content is much taller or shorter.
+        var visibleHeight by remember { mutableIntStateOf(0) }
+        var contentHeight by remember { mutableIntStateOf(0) }
+        val heightMotion = if (reduced || imeVisible || alert) Modifier else
             // The parent pins the bottom. Keep the handle and heading flush
             // with the moving top edge instead of leaving an empty upper panel.
             Modifier.animateContentSize(spring(.9f, 480f), alignment = Alignment.TopCenter)
@@ -335,8 +344,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         else -> drag + recoil.value + (size.height + 20.dp.toPx()) * travel
                     }
                     val compression = (drag / 124.dp.toPx()).coerceIn(0f, 1f)
-                    scaleX = 1f - .022f * remaining - .018f * compression
-                    scaleY = 1f - .018f * remaining
+                    val enterScale = dialogScale?.let { .96f + .04f * Motion.revealGeometry(it.value,0) } ?: 1f
+                    scaleX = enterScale * (1f - .022f * remaining - .018f * compression)
+                    scaleY = enterScale * (1f - .018f * remaining)
                 }
                 // The optical surface, rim and semantics must use the *animated*
                 // outer bounds. Putting these after animateContentSize paints the
@@ -348,7 +358,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     fallbackTint = .99f, radius = settings.radius.dp, edge = 5.dp)
                 .glassRim(s.dark, opaque, settings.radius.dp)
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                .onSizeChanged { visibleHeight = it.height }
                 .then(heightMotion)
+                .onSizeChanged { contentHeight = it.height }
                 .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else 16.dp).padding(bottom = 14.dp)
             ) {
                 if (!alert) {
@@ -385,7 +397,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
                         // caret cannot scroll flush against the save target.
-                        panel == Panel.Editor -> Modifier.padding(bottom=12.dp).verticalScroll(editorScroll)
+                        panel == Panel.Editor -> Modifier.padding(bottom=12.dp).drawWithContent {
+                            val edge = (size.height + visibleHeight - contentHeight).coerceIn(0f, size.height)
+                            clipRect(bottom = edge) { this@drawWithContent.drawContent() }
+                        }.verticalScroll(editorScroll)
                         else -> Modifier.verticalScroll(rememberScrollState())
                     }
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
@@ -437,7 +452,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
-                                session.receipt?.let(ledger::canDuplicateReceipt)==true, optionsOpen, { optionsOpen = it }, templateFocus) { target ->
+                                session.receipt?.let(ledger::canDuplicateReceipt)==true, optionsOpen, { optionsOpen = it },
+                                transferPending, { transferPending = it }, templateFocus) { target ->
                                 opener = target
                                 model.update { if (this.panel == Panel.Editor && draft?.key == draftKey) copy(panel = target,
                                     pickerBaseline = draft.takeIf { target == Panel.Split || target == Panel.Tags }) else this }
@@ -525,7 +541,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                 }
                 if (panel == Panel.Editor) {
-                    EntryFooter(session, ledger, model, closing)
+                    Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }) {
+                        EntryFooter(session, ledger, model, closing, transferPending)
+                    }
                 }
                 }
             }

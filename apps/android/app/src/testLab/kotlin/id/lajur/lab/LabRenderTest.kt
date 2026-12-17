@@ -156,6 +156,11 @@ class LabRenderTest {
         ui.onNodeWithTag("directory").performClick()
         capture("directory-dark-id-390")
         val search=ui.onNodeWithTag("menu-search")
+        search.performTextReplacement("passkey")
+        ui.onNodeWithTag("feature-Security").assertIsDisplayed()
+        capture("directory-auth-id-390")
+        search.performTextReplacement("undangan")
+        ui.onNodeWithTag("feature-Sharing").assertIsDisplayed()
         search.performTextReplacement("cicilan")
         ui.onNodeWithTag("feature-Loans").assertIsDisplayed()
         search.performTextReplacement("mutasi")
@@ -1588,6 +1593,19 @@ class LabRenderTest {
         ui.onNodeWithTag("export-accounts").performScrollTo().performClick()
         val a=initial.accounts.first()
         ui.onNodeWithTag("export-account-"+a.id).performScrollTo().assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("export-account-"+a.id).performScrollTo().performClick().assertIsOff()
+        ui.onNodeWithTag("export-account-all").assertIsNotSelected()
+        ui.onNodeWithTag("export-save").assertIsNotEnabled()
+        ui.onNodeWithTag("export-scope").assertIsDisplayed()
+        capture("export-empty-scope-id-390")
+        ui.onNodeWithTag("export-account-all").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("export-save").assertIsEnabled()
+        ui.onNodeWithTag("export-search").performScrollTo().performTextInput(a.name)
+        ui.onNodeWithTag("export-account-"+a.id).performScrollTo().performClick().assertIsOn()
+        val check = ExportSpec(from = initial.asOf.withDayOfMonth(1), to = initial.asOf, accounts = setOf(a.id))
+        val rows = initial.exportBundle(check).tables.single { it.name == "transactions" }.rows
+        val planned = rows.count { it[13] == true }
+        ui.onNodeWithTag("export-scope").assertTextEquals("1 rekening · "+(rows.size-planned)+" catatan · "+planned+" terencana")
         ui.onNodeWithTag("export-groups-all").performScrollTo().performClick()
         ui.onNodeWithTag("export-save").assertIsNotEnabled()
         ui.onNodeWithTag("export-group-Transactions").performScrollTo().assertIsOff().performClick().assertIsOn()
@@ -2609,9 +2627,16 @@ class LabRenderTest {
         try {
             fun sample(prefix: String, tag: String) {
                 capture("motion-"+prefix+"-000")
+                val fixed = if (prefix == "options") bounds("save") else null
                 tap(tag)
                 repeat(16) { i ->
                     ui.mainClock.advanceTimeBy(32L)
+                    if (fixed != null) {
+                        val live = bounds("save")
+                        assertEquals("Save moved at sample $i", fixed.bottom, live.bottom, 1f)
+                        assertTrue("Save clipped at sample $i: $live", live.height >= 48f)
+                    }
+                    if (prefix == "discard" && i >= 1) assertTrue(bounds("sheet").height < 400f)
                     capture("motion-"+prefix+"-"+((i+1)*32).toString().padStart(3,'0'))
                 }
                 ui.mainClock.advanceTimeBy(600L)
@@ -2714,6 +2739,8 @@ class LabRenderTest {
             model.update { copy(panel = Panel.Editor, english = false, draft = d, original = d, saveFailed = true) }
         }
         ui.onNodeWithTag("Transfer").performClick()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+        capture("entry-confirm-transfer-id-390")
         ui.onNodeWithTag("keep-payee").performScrollTo().performClick()
         assertEquals(d, model.state.value.draft)
         assertSame(book, model.state.value.ledger)

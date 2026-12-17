@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 private data class Destination(
     val tag: String, val title: String, val glyph: LajurGlyph,
-    val terms: String, val open: () -> Unit
+    val terms: String, val scope: String? = null, val open: () -> Unit
 )
 
 private fun FeatureRoute.keywords(): String = when (this) {
@@ -27,6 +27,18 @@ private fun FeatureRoute.keywords(): String = when (this) {
     FeatureRoute.ImportExport -> "csv xlsx ofx json mutasi"
     FeatureRoute.Trash -> "hapus pulihkan deleted restore"
     FeatureRoute.Planned -> "mendatang jadwal upcoming"
+    FeatureRoute.Security -> "autentikasi masuk sandi sesi passkey oauth login password sessions authentication"
+    FeatureRoute.Sharing -> "izin undangan akses permissions invite"
+    FeatureRoute.Household -> "keluarga anggota family members"
+    FeatureRoute.Connected -> "sinkronisasi bank status integrasi offline sync consent bank"
+    FeatureRoute.Ai -> "model profil aplikasi terhubung token connected apps"
+    FeatureRoute.Administration -> "admin pengumuman broadcast"
+    FeatureRoute.Billing -> "paket tagihan plan billing"
+    FeatureRoute.Automations -> "aturan otomatis rule"
+    FeatureRoute.Optimizations -> "deteksi transfer rekonsiliasi categorization"
+    FeatureRoute.Venture -> "usaha pendanaan modal bisnis deal"
+    FeatureRoute.Trackers -> "pemantau batas pengeluaran spending limit"
+    FeatureRoute.Goals -> "tabungan target menabung saving"
     FeatureRoute.General -> "pengaturan penyimpanan lokal settings storage"
     FeatureRoute.Loans -> "utang hutang cicilan debt"
     FeatureRoute.Appearance -> "tema gelap terang dark light"
@@ -57,7 +69,12 @@ private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Desti
     val features = FeatureFamily.entries.map { family ->
         s(family.id,family.en) to FeatureRoute.entries.filter { it.family == family }.map { route ->
             Destination("feature-"+route.name,s.featureName(route),route.glyph(),
-                "${route.id} ${route.en} ${route.keywords()}") { model.update { openFeature(route) } }
+                "${route.id} ${route.en} ${route.keywords()}", when (route) {
+                    FeatureRoute.Connected, FeatureRoute.Ai, FeatureRoute.Security, FeatureRoute.Household,
+                    FeatureRoute.Sharing -> s("Simulasi lokal", "Local demo")
+                    FeatureRoute.Billing, FeatureRoute.Administration -> s("Belum terverifikasi", "Unverified")
+                    else -> null
+                }) { model.update { openFeature(route) } }
         }
     }
     val reports = ReportKind.entries.map { report ->
@@ -100,7 +117,10 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
         horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
             contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
-        Label(item.title,13,true,modifier=Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Label(item.title, 13, true)
+            item.scope?.let { Label(it, 11, color = s.muted) }
+        }
     }
 }
 

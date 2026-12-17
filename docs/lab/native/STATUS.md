@@ -180,3 +180,12 @@ semantics area inside 52 dp of layout. Move the inset into decoration,
 keep the measured targets at least 48 dp, and let long amounts fit at
 large scales. Await asynchronous publication through the activity rule
 as in the existing save tests. Exercise retry from a seeded failure state.
+
+80d4fd4 (49982287669) passed 259 app and 44 shared tests with 402 PNGs.
+Sampling every 32 ms exposed a clipped Save row while options grew and a
+full-height transient on discard. Pin the editor actions to the measured
+surface, reveal options from the top, and give alerts independent geometry.
+Check the action bounds during travel. Block Save during payee removal.
+Also exercise bilingual directory aliases and the export account scope.
+An empty explicit choice must never silently widen to every account.
+Only synthetic data and host rendering are in scope. No route promoted.

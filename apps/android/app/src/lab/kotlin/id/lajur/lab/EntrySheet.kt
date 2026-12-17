@@ -41,7 +41,8 @@ import id.lajur.mobile.AmountInput
 internal fun Editor(
     draft: Draft, ledger: Ledger, model: LabModel, saving: Boolean, reduced: Boolean,
     returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean,
-    more: Boolean, showOptions: (Boolean) -> Unit, templateFocus: FocusRequester, open: (Panel) -> Unit
+    more: Boolean, showOptions: (Boolean) -> Unit,
+    confirmTransfer: Boolean, askTransfer: (Boolean) -> Unit, templateFocus: FocusRequester, open: (Panel) -> Unit
 ) {
     val s = style
     fun edit(change: Draft.() -> Draft) = model.update {
@@ -62,7 +63,6 @@ internal fun Editor(
     val invalidUrl = !validLink(draft.url)
     val badSplit = !draft.validSplits(ledger.categories)
     val expanded = more || invalidUrl || badSplit
-    var confirmTransfer by remember(draft.key, draft.kind, draft.payeeId) { mutableStateOf(false) }
     val summary = s.entrySummary(draft, ledger)
     LaunchedEffect(Unit) {
         // Restore focus to the opener, not the amount field (which would reopen the IME).
@@ -108,15 +108,16 @@ internal fun Editor(
             modifier=Modifier.testTag("entry-date-error").semantics{liveRegion=LiveRegionMode.Polite})
     } }
     RevealItem(1) { KindTrack(draft.kind, saving=saving, planned=draft.isPlanned || draft.splits.isNotEmpty()) { next ->
-        confirmTransfer = next == Kind.Transfer && draft.payeeId != null
-        if (!confirmTransfer && next != null) edit { changeKind(next, ledger) }
+        val needsConfirmation = next == Kind.Transfer && draft.payeeId != null
+        askTransfer(needsConfirmation)
+        if (!needsConfirmation && next != null) edit { changeKind(next, ledger) }
     } }
     if (confirmTransfer) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label(s("Beralih ke transfer akan melepas mitra dan tag otomatisnya.",
                 "Switching to transfer removes the payee and their automatic tags."), 13)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Action(s("Batal", "Cancel"), Modifier.weight(1f).testTag("keep-payee")) { confirmTransfer = false }
+                Action(s("Batal", "Cancel"), Modifier.weight(1f).testTag("keep-payee")) { askTransfer(false) }
                 Action(s("Beralih", "Switch"), Modifier.weight(1f).testTag("switch-transfer"), enabled = !saving) {
                     edit { changeKind(Kind.Transfer, ledger) }
                 }
@@ -144,7 +145,9 @@ internal fun Editor(
     RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
         val cell = (maxWidth.value - 8f) / 2f
+        val captions = if (transfer) listOf(s("Dari","From"),s("Ke","To")) else listOf(s("Rekening","Account"),s("Kategori","Category"))
         if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
+            fitsEntryRow(captions, 11, cell - 74f) &&
             fitsEntryRow(labels, 13, cell - 18f)) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Account(Modifier.weight(1f).fillMaxHeight())
@@ -203,6 +206,7 @@ internal fun Editor(
                         badSplit -> s("Periksa pembagian", "Check split")
                         summary.isNotEmpty() -> summary
                         transfer -> s("Tag, referensi, tautan", "Tags, reference, link")
+                        LocalDensity.current.fontScale > 1.3f -> s("Jadwal, mitra, tag", "Schedule, payee, tags")
                         else -> s("Jadwal, pembagian, mitra, tag", "Schedule, splits, payee, tags")
                     }
                     if (!expanded || locked || summary.isNotEmpty())
@@ -213,8 +217,8 @@ internal fun Editor(
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
             }
             AnimatedVisibility(expanded,
-                enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically() + fadeIn(),
-                exit = if (reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically() + fadeOut()) {
+                enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = if (reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (ledger.canToggleDraftPlan(draft)) {
                         val label = s("Terencana", "Planned")
@@ -345,8 +349,8 @@ private fun ChoiceTile(
         .padding(horizontal=9.dp,vertical=8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.graphicsLayer {
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(32.dp).graphicsLayer {
                 val p=Motion.revealGeometry(iconReveal.value,0)
                 scaleX=.88f+.12f*p
                 scaleY=scaleX
@@ -445,7 +449,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                 }
                 val id = option.account?.id ?: option.category?.id ?: option.draft.payment
                 Row(Modifier.fillMaxWidth().testTag("pick-$id")
-                    .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f) else Modifier)
+                    .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f,initialAlpha=.55f) else Modifier)
                     .heightIn(min=58.dp).motionSelect(chosen) {
                         model.update {
                             if (this.panel == panel && this.draft == draft)

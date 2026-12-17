@@ -61,10 +61,10 @@ internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () 
 }
 
 @Composable
-internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, closing: Boolean) {
+internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, closing: Boolean, transferPending: Boolean) {
     val s = style
     val draft = session.draft ?: return
-    val ready = !session.saving && !closing
+    val ready = !session.saving && !closing && !transferPending
     val retry = session.saveFailed
     if (session.saved && session.createMore && draft.digits.isEmpty()) {
         Label(s("Tersimpan · Isi transaksi berikutnya", "Saved · Enter the next transaction"), 12, true, s.green,
