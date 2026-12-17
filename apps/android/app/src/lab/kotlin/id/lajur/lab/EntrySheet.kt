@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -361,10 +362,11 @@ private fun ChoiceTile(
 ) {
     val s = style
     val iconReveal=rememberReveal(value,260)
+    val leftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
     fun travel(distance: Float) = if (swap == null) Modifier else Modifier.graphicsLayer {
         val offset = direction * distance.dp.toPx() * (1f - Motion.revealGeometry(swap.value, 0))
         if (stacked) translationY = offset
-        else translationX = if (layoutDirection == LayoutDirection.Ltr) offset else -offset
+        else translationX = if (leftToRight) offset else -offset
         alpha = .7f + .3f * Motion.reveal(swap.value, 0)
     }
     Column(modifier.heightIn(min = 76.dp).motionClick(enabled = enabled, onClick = open)

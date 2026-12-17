@@ -222,3 +222,6 @@ result previously placed summary, balances and action on top of one another.
 Give CSV and OFX results a single layout with the target account and fixed
 action. Verify non-overlap, keep the CSV undo path, and move transfer
 identities in opposite directions on reversal with reduced-motion support.
+
+Run 49993802456 stopped at compilation. Read LocalLayoutDirection during
+composition because GraphicsLayerScope only provides density for offsets.
