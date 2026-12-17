@@ -40,7 +40,8 @@ import id.lajur.mobile.AmountInput
 @Composable
 internal fun Editor(
     draft: Draft, ledger: Ledger, model: LabModel, saving: Boolean, reduced: Boolean,
-    returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean, createMore:Boolean, open: (Panel) -> Unit
+    returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean,
+    more: Boolean, showOptions: (Boolean) -> Unit, templateFocus: FocusRequester, open: (Panel) -> Unit
 ) {
     val s = style
     fun edit(change: Draft.() -> Draft) = model.update {
@@ -57,9 +58,12 @@ internal fun Editor(
     val payeeFocus = remember { FocusRequester() }
     val tagsFocus = remember { FocusRequester() }
     val splitFocus = remember { FocusRequester() }
-    val templateFocus = remember { FocusRequester() }
-    var more by remember(draft.key) { mutableStateOf(draft.payeeId != null ||
-        draft.tagIds.isNotEmpty() || draft.splits.isNotEmpty() || draft.reference != null || draft.url != null || returningFrom in listOf(Panel.Payee, Panel.Tags)) }
+    val transfer = draft.kind == Kind.Transfer
+    val invalidUrl = !validLink(draft.url)
+    val badSplit = !draft.validSplits(ledger.categories)
+    val expanded = more || invalidUrl || badSplit
+    var confirmTransfer by remember(draft.key, draft.kind, draft.payeeId) { mutableStateOf(false) }
+    val summary = s.entrySummary(draft, ledger)
     LaunchedEffect(Unit) {
         // Restore focus to the opener, not the amount field (which would reopen the IME).
         when (returningFrom) {
@@ -67,9 +71,9 @@ internal fun Editor(
             Panel.Category, Panel.Destination -> other.requestFocus()
             Panel.Payment -> payment.requestFocus()
             Panel.DatePicker -> dateFocus.requestFocus()
-            Panel.Payee -> payeeFocus.requestFocus()
-            Panel.Tags -> tagsFocus.requestFocus()
-            Panel.Split -> splitFocus.requestFocus()
+            Panel.Payee -> if (expanded && !transfer) payeeFocus.requestFocus()
+            Panel.Tags -> if (expanded) tagsFocus.requestFocus()
+            Panel.Split -> if (expanded && !transfer) splitFocus.requestFocus()
             Panel.Templates -> if(draft.templateVisible())templateFocus.requestFocus()
             else -> Unit
         }
@@ -83,7 +87,7 @@ internal fun Editor(
             val font = ((maxWidth.value - 6f) / (em * LocalDensity.current.fontScale)).toInt().coerceIn(20,32)
             AmountInput(draft.digits, s("Jumlah rupiah", "Amount in rupiah"), "amount",
                 s.text, s.field, s.muted, centered = true, enabled = !saving, fieldFontSize=font,
-                groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = it) } }
+                groupSeparator=if(s.english) ',' else '.') { edit { copy(digits = entryDigits(it, s.english)) } }
         }
         if (draft.digits.isNotEmpty() && draft.amount == null) {
             Label(s("Masukkan 1–12 digit, lebih dari nol.", "Enter 1–12 digits, above zero."), 13, color = s.red,
@@ -91,37 +95,57 @@ internal fun Editor(
         }
         val day = draft.date ?: ledger.asOf
         val dateIssue=ledger.draftDateIssue(draft)
-        Box(Modifier.heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
+        Row(Modifier.heightIn(min = 48.dp).testTag("entry-date").focusRequester(dateFocus)
             .motionClick(enabled = !saving) { open(Panel.DatePicker) }.padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center) {
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LajurIcon(LajurGlyph.Calendar, if (draft.isPlanned) s.blue else s.muted, Modifier.size(18.dp))
             Label(s.day(day) + " " + day.year + " · " + (draft.time ?: ledger.asOfTime).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + if (draft.isPlanned) s(" · terencana", " · planned") else "",
-                13, color = if(dateIssue==null)s.muted else s.red, align = TextAlign.Center)
+                13, color = if(dateIssue==null)s.text else s.red, align = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false))
+            ChoiceChevron()
         }
         if(dateIssue!=null)Label(s.draftDateMessage(dateIssue),12,color=s.red,align=TextAlign.Center,
             modifier=Modifier.testTag("entry-date-error").semantics{liveRegion=LiveRegionMode.Polite})
     } }
     RevealItem(1) { KindTrack(draft.kind, saving=saving, planned=draft.isPlanned || draft.splits.isNotEmpty()) { next ->
-        if (next != null) edit { changeKind(next,ledger) }
+        confirmTransfer = next == Kind.Transfer && draft.payeeId != null
+        if (!confirmTransfer && next != null) edit { changeKind(next, ledger) }
     } }
-    val transfer = draft.kind == Kind.Transfer
-    val large = LocalDensity.current.fontScale > 1.15f
+    if (confirmTransfer) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Label(s("Beralih ke transfer akan melepas mitra dan tag otomatisnya.",
+                "Switching to transfer removes the payee and their automatic tags."), 13)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Action(s("Batal", "Cancel"), Modifier.weight(1f).testTag("keep-payee")) { confirmTransfer = false }
+                Action(s("Beralih", "Switch"), Modifier.weight(1f).testTag("switch-transfer"), enabled = !saving) {
+                    edit { changeKind(Kind.Transfer, ledger) }
+                }
+            }
+        }
+    }
+    if (draft.isPlanned || draft.splits.isNotEmpty()) {
+        Label(s("Transfer perlu transaksi tanpa jadwal dan pembagian.", "Transfers require no schedule or splits."),
+            12, color = s.muted, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
+    }
     @Composable fun Account(modifier: Modifier) {
-        ChoiceTile(s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
+        ChoiceTile(if (transfer) s("Dari", "From") else s("Rekening", "Account"), draft.from.name, modifier.testTag("source").focusRequester(source),
             !saving, { open(Panel.Source) }) { AccountMark(draft.from) }
     }
     @Composable fun Detail(modifier: Modifier) {
         val panel = if (transfer) Panel.Destination else Panel.Category
-        ChoiceTile(if (transfer) s("Tujuan", "Destination") else s("Kategori", "Category"),
+        ChoiceTile(if (transfer) s("Ke", "To") else s("Kategori", "Category"),
             if (transfer) draft.to?.name ?: s("Pilih tujuan", "Choose account") else draft.category.name,
-            modifier.testTag("other").focusRequester(other), !saving, { open(panel) }) {
+            modifier.testTag("other").focusRequester(other), !saving, { open(panel) }, missing = transfer && draft.to == null) {
             if (!transfer) Entity(draft.category)
             else if (draft.to != null) AccountMark(draft.to)
             else Entity(ledger.categories.single { it.icon == "arrow-swap-20-filled" })
         }
     }
     RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Leave each tile at least 128dp. Large text gets a full row.
-        if (maxWidth >= 264.dp && !large) {
+        val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
+        val cell = (maxWidth.value - 8f) / 2f
+        if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
+            fitsEntryRow(labels, 13, cell - 36f)) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Account(Modifier.weight(1f).fillMaxHeight())
                 Detail(Modifier.weight(1f).fillMaxHeight())
@@ -131,6 +155,21 @@ internal fun Editor(
             Detail(Modifier.fillMaxWidth())
         }
     } }
+    if (transfer && draft.to != null) {
+        val reversed = ledger.reverseTransfer(draft)
+        if (reversed != null) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("swap-accounts")
+                .motionClick(!saving) { edit { ledger.reverseTransfer(this) ?: this } },
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically) {
+                LajurIcon(LajurGlyph.Transfer, s.blue)
+                Label(s("Tukar rekening", "Swap accounts"), 13, true, s.blue)
+            }
+        }
+        if (draft.amount != null && !ledger.loanDraftAllowed(draft))
+            Label(s("Periksa tujuan dan sisa pinjaman.", "Check destination and outstanding loan."),
+                13, color = s.red, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
     if (!transfer) RevealItem(3) {
         DetailChoice(s("Pembayaran", "Payment"), s.payment(draft.payment),
             Modifier.testTag("payment").focusRequester(payment), !saving) { open(Panel.Payment) }
@@ -138,12 +177,12 @@ internal fun Editor(
     RevealItem(4) {
         DraftNote(draft.note) { if (it.length <= 1000) edit { copy(note = it) } }
     }
-    if(draft.templateVisible()) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        DetailChoice(s("Templat","Template"),appliedTemplate?.name?:s("Pilih","Choose"),
-            Modifier.weight(1f).testTag("template-open").focusRequester(templateFocus),!saving) { open(Panel.Templates) }
-        if(appliedTemplate!=null) Action(s("Lepas","Detach"),Modifier.testTag("template-detach"),enabled=!saving) {
-            model.update{if(panel==Panel.Editor&&this.draft?.key==draft.key)copy(appliedTemplateId=null)else this}
+    if (appliedTemplate != null && draft.templateVisible()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Label(appliedTemplate.name, 13, true, modifier = Modifier.weight(1f))
+            Action(s("Lepas","Detach"), Modifier.testTag("template-detach"), enabled = !saving) {
+                model.update { if(panel == Panel.Editor && this.draft?.key == draft.key) copy(appliedTemplateId=null) else this }
+            }
         }
     }
     if(duplicateEligible&&draft.editingId!=null&&ledger.canDuplicateDraft(draft)) {
@@ -152,39 +191,23 @@ internal fun Editor(
     }
     RevealItem(5) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val plan = ledger.canToggleDraftPlan(draft)
-            val repeat = draft.editingId == null
-            @Composable fun Flag(modifier: Modifier, isPlan: Boolean) {
-                Row(modifier.heightIn(min=48.dp), verticalAlignment=Alignment.CenterVertically) {
-                    val label = if (isPlan) s("Terencana","Planned") else s("Buat lagi","Create another")
-                    Label(label, 12, true, modifier=Modifier.weight(1f).clearAndSetSemantics { })
-                    if (isPlan) SmallToggle(draft.isPlanned, !saving, "planned-toggle", label) {
-                        edit { ledger.setDraftPlan(this,!isPlanned) }
-                    } else SmallToggle(createMore, !saving, "create-more", label) {
-                        model.update { if (panel == Panel.Editor && this.draft?.key == draft.key)
-                            copy(createMore = !this.createMore) else this }
-                    }
-                }
-            }
-            if (plan && repeat && !large) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Flag(Modifier.weight(1f),true)
-                    Flag(Modifier.weight(1f),false)
-                }
-            } else {
-                if (plan) Flag(Modifier.fillMaxWidth(),true)
-                if (repeat) Flag(Modifier.fillMaxWidth(),false)
-            }
-            if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),
-                if (draft.splits.isEmpty()) s("Tambah", "Add") else draft.splits.size.toString() + s(" pembagian", " splits"),
-                Modifier.testTag("split-editor").focusRequester(splitFocus), !saving) { open(Panel.Split) }
-            val invalidUrl=!validLink(draft.url)
-            val expanded=more||invalidUrl
+            val locked = invalidUrl || badSplit
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("more-options")
-                .motionClick(enabled = !saving&&!invalidUrl) { more = !more }
+                .motionClick(enabled = !saving && !locked) { showOptions(!more) }
                 .semantics{stateDescription=if(expanded)s("Terbuka","Expanded")else s("Tertutup","Collapsed")},
                 verticalAlignment = Alignment.CenterVertically) {
-                Label(s("Detail tambahan", "More options"), 14, true, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f).padding(vertical = 6.dp, horizontal = 4.dp)) {
+                    Label(s("Opsi lainnya", "More options"), 14, true)
+                    val hint = when {
+                        invalidUrl -> s("Periksa tautan", "Check link")
+                        badSplit -> s("Periksa pembagian", "Check split")
+                        summary.isNotEmpty() -> summary
+                        transfer -> s("Tag, referensi, tautan", "Tags, reference, link")
+                        else -> s("Jadwal, pembagian, mitra, tag", "Schedule, splits, payee, tags")
+                    }
+                    if (!expanded || locked || summary.isNotEmpty())
+                        Label(hint, 12, color = if (locked) s.red else s.muted, lines = 2)
+                }
                 val turn = if (reduced) rememberUpdatedState(if (expanded) 90f else 0f)
                     else animateFloatAsState(if (expanded) 90f else 0f, spring(.84f,520f),label="Details arrow")
                 Box(Modifier.graphicsLayer { rotationZ=turn.value }) { ChoiceChevron() }
@@ -193,6 +216,22 @@ internal fun Editor(
                 enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically() + fadeIn(),
                 exit = if (reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically() + fadeOut()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (ledger.canToggleDraftPlan(draft)) {
+                        val label = s("Terencana", "Planned")
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Label(label, 13, true, modifier = Modifier.clearAndSetSemantics { })
+                                Label(if (draft.isPlanned) s("Belum masuk saldo", "Excluded from balance")
+                                    else s("Jadwalkan untuk nanti", "Schedule for later"), 12, color = s.muted)
+                            }
+                            SmallToggle(draft.isPlanned, !saving, "planned-toggle", label) {
+                                edit { ledger.setDraftPlan(this, !isPlanned) }
+                            }
+                        }
+                    }
+                    if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),
+                        if (draft.splits.isEmpty()) s("Tambah", "Add") else draft.splits.size.toString() + s(" pembagian", " splits"),
+                        Modifier.testTag("split-editor").focusRequester(splitFocus), !saving) { open(Panel.Split) }
                     if (!transfer) DetailChoice(s("Penerima / pengirim", "Payee / payer"),
                         ledger.catalog.payee(draft.payeeId)?.name ?: s("Pilih", "Choose"),
                         Modifier.testTag("payee").focusRequester(payeeFocus), !saving) { open(Panel.Payee) }
@@ -256,7 +295,8 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
     val phase = if (reduced) rememberUpdatedState(target) else animateFloatAsState(
         target, spring(Motion.TravelDamping, 490f), label = "Transaction kind")
     val scale = LocalDensity.current.fontScale
-    val vertical = !includeAll && scale > 1.25f
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), 13, (maxWidth.value - 6f) / slots - 5f)
     val radius = if (vertical) 18.dp else 28.dp
     val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
         .background(s.field).padding(3.dp).drawBehind {
@@ -280,26 +320,28 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
     }
     if (vertical) Column(Modifier.fillMaxWidth().then(track)) {
         Kind.entries.forEach { Option(it, Modifier.fillMaxWidth()) }
-    } else BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cell = if (includeAll) 68 else 74
-        val width = maxOf(maxWidth, (cell * slots * scale + 6).dp)
+    } else {
+        val width = if (includeAll) maxOf(maxWidth, (68 * slots * scale + 6).dp) else maxWidth
         Row(Modifier.horizontalScroll(rememberScrollState()).width(width).then(track)
             .height(IntrinsicSize.Min)) {
             if (includeAll) Option(null, Modifier.weight(1f).fillMaxHeight())
             Kind.entries.forEach { Option(it, Modifier.weight(1f).fillMaxHeight()) }
         }
     }
+    }
 }
 
 @Composable
 private fun ChoiceTile(
     name: String, value: String, modifier: Modifier, enabled: Boolean,
-    open: () -> Unit, mark: @Composable () -> Unit
+    open: () -> Unit, missing: Boolean = false, mark: @Composable () -> Unit
 ) {
     val s = style
     val iconReveal=rememberReveal(value,260)
     Column(modifier.heightIn(min = 76.dp).motionClick(enabled = enabled, onClick = open)
-        .clip(RoundedCornerShape(18.dp)).background(s.field).padding(horizontal=10.dp,vertical=8.dp),
+        .clip(RoundedCornerShape(18.dp)).background(s.field)
+        .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
+        .padding(horizontal=10.dp,vertical=8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -313,7 +355,7 @@ private fun ChoiceTile(
             Label(name, 11, color = s.muted, modifier = Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Label(value, 13, true, modifier=Modifier.weight(1f), lines=2)
+            Label(value, 13, true, if (missing) s.blue else s.text, modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
     }
@@ -347,9 +389,9 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
     var filter by remember { mutableStateOf("") }
     val options = remember(panel, draft, ledger, s) {
         when (panel) {
-            Panel.Source -> ledger.manualAccounts().map {
+            Panel.Source -> ledger.manualAccounts().filterNot { draft.kind == Kind.Transfer && it == draft.to }.map {
                 Option(it.name, draft.copy(from = it, to = draft.to?.takeUnless { target -> target == it },
-                    payment = ledger.catalog.accounts[it.id]?.defaultPayment ?: draft.payment), account = it)
+                    payment = if (it == draft.from) draft.payment else ledger.catalog.accounts[it.id]?.defaultPayment ?: draft.payment), account = it)
             }
             Panel.Destination -> ledger.accounts.filterNot { it == draft.from || ledger.loan(it.id)?.archived==true || ledger.vehicle(it.id)!=null }.map {
                 Option(it.name, draft.copy(to = it), account = it)

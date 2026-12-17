@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
     val s = style
+    val reduced = LocalReducedMotion.current
     val total = draft.amount
     val assigned = draft.splits.sumOf { it.amount ?: 0L }
     val remaining = total?.minus(assigned)
@@ -50,9 +51,16 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                         Modifier.testTag("split-category-${index}")) {
                         categoryPicker = if (categoryPicker == row.key) null else row.key
                     }
-                    AnimatedVisibility(categoryPicker == row.key) {
+                    AnimatedVisibility(categoryPicker == row.key,
+                        enter = if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(),
+                        exit = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        var search by remember { mutableStateOf("") }
+                        SearchEntry(search, s("Cari kategori", "Find category"), "split-search") { search = it }
+                        val matches = ledger.orderedCategories().filter { !it.protected && ledger.categoryPath(it.id).contains(search.trim(), true) }
+                        if (matches.isEmpty()) Label(s("Kategori tidak ditemukan", "No matching category"), 13, color = s.muted)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ledger.categories.filterNot { it.icon.startsWith("arrow-swap") }.forEach { category ->
+                            matches.forEach { category ->
                                 val allowed = draft.splits.none { it.key != row.key && it.category == category }
                                 Action(category.name, primary = row.category == category, enabled = allowed) {
                                     editRow(row.key) { it.copy(category = category) }
@@ -61,8 +69,16 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                             }
                         }
                     }
+                    }
                     Field(row.digits, s("Nominal", "Amount"), "split-amount-${index}", numeric = true) {
-                        editRow(row.key) { old -> old.copy(digits = it.take(12)) }
+                        editRow(row.key) { old -> old.copy(digits = entryDigits(it, s.english)) }
+                    }
+                    if (remaining != null && remaining > 0L && (row.digits.isEmpty() || row.amount != null)) {
+                        val fill = remaining + (row.amount ?: 0L)
+                        Action(s("Gunakan sisa · ", "Fill remaining · ") + s.money(fill),
+                            Modifier.fillMaxWidth().testTag("split-fill-$index")) {
+                            editRow(row.key) { it.copy(digits = fill.toString()) }
+                        }
                     }
                     Field(row.note, s("Catatan", "Note"), "split-note-${index}") {
                         editRow(row.key) { old -> old.copy(note = it.take(100)) }
@@ -78,6 +94,6 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
         "Use distinct categories and positive amounts not exceeding the total."), 12, color = s.red)
     Action(s("Selesai", "Done"), Modifier.fillMaxWidth().testTag("split-done"), primary = true,
         enabled = draft.validSplits(ledger.categories)) {
-        model.update { if (panel == Panel.Split) copy(panel = Panel.Editor) else this }
+        model.update { if (panel == Panel.Split && this.draft == draft && this.ledger === ledger && draft.validSplits(ledger.categories)) copy(panel = Panel.Editor, pickerBaseline = null, saveFailed = false) else this }
     }
 }

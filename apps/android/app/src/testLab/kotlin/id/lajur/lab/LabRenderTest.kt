@@ -706,6 +706,7 @@ class LabRenderTest {
         val ledger=ui.activity.model.state.value.ledger!!
         val plan=ledger.begin().copy(digits="12000",isPlanned=true,date=ledger.asOf.plusDays(1),time=java.time.LocalTime.of(23,59))
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.Editor,draft=plan,original=plan)}}
+        ui.onNodeWithTag("more-options").performScrollTo().performClick()
         ui.onNodeWithTag("planned-toggle").performScrollTo().performClick()
         val posted=ui.activity.model.state.value.draft!!
         assertEquals(ledger.asOf,posted.date)
@@ -819,7 +820,7 @@ class LabRenderTest {
         ui.onNodeWithTag("close").performClick()
         ui.onNodeWithTag("amount").performTextInput("42000")
         ui.onNodeWithTag("note").performScrollTo().performTextInput("Kopi")
-        ui.onNodeWithTag("template-open").performScrollTo().performClick()
+        ui.onNodeWithTag("template-open").assertIsDisplayed().performClick()
         ui.onNodeWithTag("template-save-current").assertIsDisplayed().performClick()
         ui.onNodeWithTag("template-name").performTextReplacement("Kopi rutin")
         ui.onNodeWithTag("template-save").assertIsDisplayed().assertIsEnabled()
@@ -835,14 +836,14 @@ class LabRenderTest {
         assertEquals("42000",ui.activity.model.state.value.draft!!.digits)
         // Applying replaces draft fields but does not create or modify a journal row.
         ui.onNodeWithTag("amount").performTextReplacement("999")
-        ui.onNodeWithTag("template-open").performScrollTo().performClick()
+        ui.onNodeWithTag("template-open").assertIsDisplayed().performClick()
         ui.onNodeWithTag("template-detail-${saved.id}").performScrollTo().performClick()
         capture("template-preview-id-390")
         ui.onNodeWithTag("template-use-${saved.id}").performScrollTo().performClick()
         assertEquals(saved.id,ui.activity.model.state.value.appliedTemplateId)
         assertEquals("42000",ui.activity.model.state.value.draft!!.digits)
         assertEquals(original,ui.activity.model.state.value.ledger)
-        ui.onNodeWithTag("template-open").performScrollTo().performClick()
+        ui.onNodeWithTag("template-open").assertIsDisplayed().performClick()
         ui.onNodeWithTag("template-edit-${saved.id}").performScrollTo().performClick()
         ui.onNodeWithTag("template-name").performTextReplacement("Kopi pagi")
         ui.onNodeWithTag("close").performClick()
@@ -2479,6 +2480,7 @@ class LabRenderTest {
         val category = seed.categories.first { it != seed.begin().category && !it.icon.startsWith("arrow-swap") }
         ui.onNodeWithTag("add").performClick()
         ui.onNodeWithTag("amount").performTextInput("100000")
+        ui.onNodeWithTag("more-options").performScrollTo().performClick()
         ui.onNodeWithTag("split-editor").performScrollTo().performClick()
         ui.onNodeWithTag("add-split").performScrollTo().performClick()
         ui.onNodeWithTag("split-category-0").performScrollTo().performClick()
@@ -2514,5 +2516,106 @@ class LabRenderTest {
         assertEquals(101275500L, ledger.balances.values.sum())
         assertEquals(32487500L, ledger.balances[ledger.accounts[1]])
         ui.onNodeWithTag("saved").assertIsDisplayed()
+    }
+
+    @Test fun groupedPasteCancelSplitAndSaveAnotherOnlyOnce() {
+        start()
+        val model = ui.activity.model
+        val book = model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english = false, dark = false) } }
+        ui.onNodeWithTag("add").performClick()
+        val amount = ui.onNodeWithTag("amount")
+        for (bad in listOf("0", "12.34", "-500", "1234567890123", "Rp 25.000,50")) {
+            amount.performTextReplacement(bad)
+            ui.onNodeWithTag("save").assertIsNotEnabled()
+        }
+        for (n in listOf("1", "123456789", "1234567890", "123456789012")) {
+            amount.performTextReplacement(n)
+            assertEquals(n, model.state.value.draft!!.digits)
+            ui.onNodeWithTag("save").assertIsEnabled()
+        }
+        amount.performTextReplacement("Rp 25.000")
+        val draft = model.state.value.draft!!
+        assertEquals("25000", draft.digits)
+        capture("entry-light-id-390")
+        ui.onNodeWithTag("more-options").performClick()
+        ui.onNodeWithTag("split-editor").performScrollTo().performClick()
+        ui.onNodeWithTag("add-split").performScrollTo().performClick()
+        ui.onNodeWithTag("split-fill-0").performScrollTo().performClick()
+        assertEquals(25000L, model.state.value.draft!!.splits.single().amount)
+        ui.onNodeWithTag("split-amount-0").performScrollTo().performTextReplacement("1234567890123")
+        assertNull(model.state.value.draft!!.splits.single().amount)
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(draft, model.state.value.draft)
+        ui.onNodeWithTag("tags").performScrollTo().performClick()
+        ui.onNodeWithTag("tag-"+book.catalog.tags.first().id).performScrollTo().performClick()
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(draft, model.state.value.draft)
+        ui.onNodeWithTag("create-more").performClick().assertIsOn()
+        ui.runOnIdle { model.save(); model.save() }
+        ui.waitUntil(20_000) { model.state.value.saved }
+        val next = model.state.value
+        assertEquals(book.entries.size + 1, next.ledger!!.entries.size)
+        assertEquals(book.balances.values.sum() - 25000L, next.ledger!!.balances.values.sum())
+        assertNotEquals(draft.key, next.draft!!.key)
+        assertEquals("", next.draft!!.digits)
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+        capture("entry-next-id-390")
+    }
+
+    @Test fun swapTransferRetainsDraftAndPostsExactlyTwoOppositeLegs() {
+        start()
+        val model = ui.activity.model
+        val book = model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english = false) } }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("25000")
+        ui.onNodeWithTag("Transfer").performClick()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+        val from = model.state.value.draft!!.from
+        val to = book.manualAccounts().first { it != from }
+        ui.onNodeWithTag("other").performClick()
+        ui.onNodeWithTag("pick-"+from.id).assertDoesNotExist()
+        ui.onNodeWithTag("pick-"+to.id).performScrollTo().performClick()
+        ui.onNodeWithTag("swap-accounts").performClick()
+        assertSame(book, model.state.value.ledger)
+        assertEquals(to, model.state.value.draft!!.from)
+        assertEquals(from, model.state.value.draft!!.to)
+        capture("entry-swap-id-390")
+        ui.onNodeWithTag("save").performClick()
+        ui.waitUntil(20_000) { model.state.value.saved }
+        val after = model.state.value.ledger!!
+        assertEquals(book.entries.size + 2, after.entries.size)
+        assertEquals(book.balances.getValue(from) + 25000L, after.balances.getValue(from))
+        assertEquals(book.balances.getValue(to) - 25000L, after.balances.getValue(to))
+    }
+
+    @Test fun sampleEditorPickersOptionsAndDiscard() {
+        animationScale(1f)
+        start()
+        ui.runOnIdle { ui.activity.model.update { copy(english = false, dark = true) } }
+        ui.onNodeWithTag("add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("25000")
+        ui.waitForIdle()
+        ui.mainClock.autoAdvance = false
+        try {
+            fun sample(prefix: String, tag: String) {
+                capture("motion-"+prefix+"-000")
+                tap(tag)
+                repeat(16) { i ->
+                    ui.mainClock.advanceTimeBy(32L)
+                    capture("motion-"+prefix+"-"+((i+1)*32).toString().padStart(3,'0'))
+                }
+                ui.mainClock.advanceTimeBy(600L)
+            }
+            sample("category", "other")
+            sample("return", "close")
+            sample("method", "payment")
+            sample("paid", "pick-qris")
+            sample("options", "more-options")
+            sample("discard", "close")
+            assertEquals(Panel.Discard, ui.activity.model.state.value.panel)
+        } finally { ui.mainClock.autoAdvance = true }
     }
 }

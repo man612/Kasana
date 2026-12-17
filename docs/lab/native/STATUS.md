@@ -157,3 +157,13 @@ captions while crossing unselected tabs. Only measure the destination
 caption and show the whole label after the icon clears its space. Move
 all editor fields with the sheet instead of revealing the template row
 ahead of the rest of the form. Recheck tap, scrub and reduced motion.
+
+## Android entry and draft controls · 17 December 2026 WIB
+
+The verified 7cd7aa7 parent (push 49977052898, tree 1f4e284c232cfbdcd7dcacccccc2b671f605fe17)
+passed 247 app and 44 shared tests. Its 277 images match the handoff.
+This candidate retains the amount-first path and direct Add, moves templates
+to the header and repeat entry to the footer. A single disclosure contains
+planning, splits and metadata. Recheck whole-IDR paste, cancellation, transfer
+direction, accidental repeat saves and picker transitions on its own push.
+Physical input, assistive technology, frame pacing and acceptance remain open.

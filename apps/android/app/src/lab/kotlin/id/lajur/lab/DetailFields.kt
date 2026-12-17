@@ -229,14 +229,17 @@ internal fun PayeePicker(draft: Draft, ledger: Ledger, model: LabModel) {
         if (panel != Panel.Payee || active?.key != draft.key) this
         else copy(panel = Panel.Editor, draft = active.choosePayee(ledger.catalog.payee(id),ledger))
     }
-    RevealItem(0) { Field(query, s("Cari penerima", "Find payee"), "payee-search") { query = it.take(100) } }
+    RevealItem(0) { SearchEntry(query, s("Cari penerima", "Find payee"), "payee-search") { query = it } }
     RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Action(s("Tambah penerima baru", "Add new payee"), Modifier.fillMaxWidth().testTag("picker-add-payee")) {
             model.openMetadata(MetadataKind.Payee, seed=query)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)) {
             DetailChoice(s("Tanpa penerima", "No payee"), if (draft.payeeId == null) "✓" else "") { choose(null) }
-            ledger.catalog.payees.filter { it.name.contains(query, true) || it.aliases.any { alias -> alias.contains(query,true) } }.forEach { payee ->
+            val matches = ledger.catalog.payees.filter { it.name.contains(query.trim(), true) || it.aliases.any { alias -> alias.contains(query.trim(),true) } }
+            if (matches.isEmpty()) Label(s("Mitra tidak ditemukan", "No matching payee"), 13, color = s.muted,
+                modifier = Modifier.padding(14.dp).testTag("payee-empty"))
+            matches.forEach { payee ->
                 SheetRule()
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("payee-${payee.id}")
                     .motionSelect(draft.payeeId == payee.id) { choose(payee.id) }.padding(10.dp),
@@ -256,18 +259,21 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
     val s = style
     var query by remember { mutableStateOf("") }
     RevealItem(0) {
-        Field(query,s("Cari tag","Find tag"),"tag-search"){query=it.take(100)}
+        SearchEntry(query,s("Cari tag","Find tag"),"tag-search"){query=it}
     }
     RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Action(s("Tambah tag baru","Add new tag"),Modifier.fillMaxWidth().testTag("picker-add-tag")) {
             model.openMetadata(MetadataKind.Tag,seed=query)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(s.field)) {
-            ledger.catalog.tags.filter{it.name.contains(query,true)}.forEachIndexed { index, tag ->
+            val matches = ledger.catalog.tags.filter { it.name.contains(query.trim(), true) }
+            if (matches.isEmpty()) Label(s("Tag tidak ditemukan", "No matching tag"), 13, color = s.muted,
+                modifier = Modifier.padding(14.dp).testTag("tags-empty"))
+            matches.forEachIndexed { index, tag ->
                 if (index > 0) SheetRule()
                 val checked = tag.id in draft.tagIds
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("tag-${tag.id}")
-                    .motionSelect(checked, role = Role.Checkbox) {
+                    .motionCheckbox(checked) {
                         model.update {
                             val active = this.draft
                             if (panel != Panel.Tags || active?.key != draft.key) this
@@ -283,6 +289,6 @@ internal fun TagPicker(draft: Draft, ledger: Ledger, model: LabModel) {
         }
     } }
     Action(s("Selesai", "Done"), Modifier.fillMaxWidth().testTag("tags-done"), primary = true) {
-        model.update { if (panel == Panel.Tags) copy(panel = Panel.Editor) else this }
+        model.update { if (panel == Panel.Tags && this.draft == draft) copy(panel = Panel.Editor, pickerBaseline = null, saveFailed = false) else this }
     }
 }

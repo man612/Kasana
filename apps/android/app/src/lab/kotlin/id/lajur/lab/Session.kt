@@ -76,10 +76,13 @@ internal data class Session(
     val bankConnection:id.lajur.mobile.SampleBankConnection?=null,val bankConnectionId:String?=null,val notFoundFromCheck:Boolean=false,
     val templates:List<TransactionTemplate> = emptyList(),val appliedTemplateId:String?=null,
     val templateEdit:TemplateEdit?=null,val templateField:TemplateField?=null,val pendingTemplateId:String?=null,
+    val pickerBaseline: Draft? = null,
     val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel in setOf(Panel.Split, Panel.Tags) && pickerBaseline != null && pickerBaseline.key == draft?.key ->
+            copy(panel = Panel.Editor, draft = pickerBaseline, pickerBaseline = null)
         panel==Panel.Duplicate -> copy(panel=duplicateOrigin?:Panel.Receipt,duplicateOrigin=null)
         panel==Panel.OptionalDraftRemove -> copy(panel=Panel.Editor,pendingOptionalField=null)
         panel==Panel.TemplateField -> copy(panel=Panel.TemplateEditor,templateField=null)
@@ -1049,7 +1052,9 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         mutable.value = current.copy(saving = true, saveFailed = false)
         viewModelScope.launch {
             val next = withContext(Dispatchers.Default) { runCatching { ledger.simulate(draft) }.getOrNull() }
-            if (generation != ticket || mutable.value.draft?.key != draft.key) return@launch
+            val live = mutable.value
+            if (generation != ticket || live.panel != Panel.Editor || !live.saving ||
+                live.ledger !== ledger || live.draft !== draft) return@launch
             mutable.value = if (next == null) current.copy(saveFailed = true) else {
                 val base = current.copy(ledger = next, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
                     draft = null, original = null, receipt = null, receiptOrigin = null, saved = true, appliedTemplateId=null,

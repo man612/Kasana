@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -241,9 +242,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val reduced = LocalReducedMotion.current
     val internalPicker = panel in listOf(Panel.Source, Panel.Destination, Panel.Category, Panel.Payment)
     val picker = internalPicker || panel in listOf(Panel.DatePicker, Panel.Payee, Panel.Tags)
-    val editorScroll = rememberScrollState()
-    var opener by remember { mutableStateOf<Panel?>(null) }
-    val returning = remember(panel) { if (panel == Panel.Editor) opener else null }
+    val draftKey = session.draft?.key
+    val editorScroll = key(draftKey) { rememberScrollState() }
+    val templateFocus = remember(draftKey) { FocusRequester() }
+    var optionsOpen by remember(draftKey) { mutableStateOf(session.draft?.url?.let { !validLink(it) } == true) }
+    var opener by remember(draftKey) { mutableStateOf<Panel?>(null) }
+    val returning = remember(panel, draftKey) { if (panel == Panel.Editor) opener else null }
     // Keep gesture, presentation and model lifecycles separate. Keyboard insets
     // are platform-owned; visual clocks are read inside layer/draw callbacks.
     val reveal = remember { Animatable(if (reduced) 1f else 0f) }
@@ -351,6 +355,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Label(title, 17, true, modifier = Modifier.weight(1f).semantics { heading() })
+                            if (panel == Panel.Editor && session.draft?.templateVisible() == true) {
+                                TemplateShortcut(templateFocus, !session.saving && !closing) {
+                                    opener = Panel.Templates
+                                    model.update { if (draft?.key == draftKey) openTemplates() else this }
+                                }
+                            }
                             val close = s("Tutup", "Close")
                             Box(Modifier.testTag("close").size(48.dp).clip(CircleShape)
                                 .motionClick(enabled = !session.saving && !closing, onClick = exit)
@@ -425,9 +435,10 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Trial -> RevealItem(1) { BalanceTrial(s.dark, s.english) }
                             Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
-                                session.receipt?.let(ledger::canDuplicateReceipt)==true, session.createMore) { target ->
+                                session.receipt?.let(ledger::canDuplicateReceipt)==true, optionsOpen, { optionsOpen = it }, templateFocus) { target ->
                                 opener = target
-                                model.update { if(target==Panel.Templates)openTemplates() else if (this.panel == Panel.Editor) copy(panel = target, draft=if(target==Panel.Category)draft?.copy(categoryUserTouched=true)else draft) else this }
+                                model.update { if (this.panel == Panel.Editor && draft?.key == draftKey) copy(panel = target,
+                                    pickerBaseline = draft.takeIf { target == Panel.Split || target == Panel.Tags }) else this }
                             }
                             Panel.Discard -> Discard(title, exit) {
                                 model.update {
@@ -512,12 +523,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                 }
                 if (panel == Panel.Editor) {
-                    if (session.saveFailed) Label(s("Gagal menyimpan. Draf tetap ada.", "Save failed. Draft kept."), color = s.red)
-                    RevealItem(5) {
-                        Action(if (session.saving) s("Menyimpan…", "Saving…") else s("Simpan simulasi", "Save simulation"),
-                            Modifier.fillMaxWidth().testTag("save"), true, session.draft?.let(ledger::accepts) == true && !session.saving && !closing,
-                            model::save)
-                    }
+                    EntryFooter(session, ledger, model, closing)
                 }
                 }
             }
