@@ -21,21 +21,21 @@ import androidx.compose.ui.unit.dp
 internal fun CatalogRow(title: String, subtitle: String? = null, amount: Long? = null,
     tint: Color? = null, modifier: Modifier = Modifier, glyph: LajurGlyph? = null, selected: Boolean? = null, multiple: Boolean = false, account: Account? = null, captionColor:Color=style.muted, open: (() -> Unit)? = null) {
     val s = style
-    Row(modifier.fillMaxWidth().heightIn(min = 58.dp)
+    Row(modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight)
         .then(when {
             selected != null && multiple -> Modifier.motionCheckbox(selected, enabled = open != null, onClick = { open?.invoke() })
             selected != null -> Modifier.motionSelect(selected, enabled = open != null, onClick = { open?.invoke() })
             open != null -> Modifier.motionClick(onClick = open)
             else -> Modifier
         })
-        .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        .padding(horizontal = LajurSpacing.inset, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         if (selected != null) SelectionGlyph(selected)
         if (account != null) AccountMark(account, 30.dp)
         else if (selected == null && glyph != null) Badge(glyph,tint ?: symbolColor(glyph))
         else if (selected == null && tint != null) Box(Modifier.size(10.dp).background(tint, CircleShape))
         @Composable fun Details(mod: Modifier) {
-            Column(mod, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(mod, verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(title, 14, true)
                 subtitle?.let { Label(it, 12, color = captionColor) }
             }
@@ -69,11 +69,11 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 if(schedule.isNotEmpty()) {
                     RatioRail(listOf(incoming.toDouble() to s.green,outgoing.toDouble() to s.red))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                             Label(s("Masuk","In"),12,color=s.muted)
                             FittedRollingMoney(incoming,16,s.green)
                         }
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                             Label(s("Keluar","Out"),12,color=s.muted)
                             FittedRollingMoney(outgoing,16,s.red)
                         }
@@ -89,8 +89,10 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     Label(s.day(date)+" "+date.year,13,true,s.muted,Modifier.padding(start=5.dp))
                     CatalogGroup {
                         rows.forEachIndexed { i,entry ->
-                            if(i>0) Box(Modifier.padding(start=60.dp)){Hairline()}
-                            EntryLine(entry,model,Panel.Planned)
+                            if(i>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){Hairline()}
+                            Box(Modifier.padding(horizontal=LajurSpacing.inset)) {
+                                EntryLine(entry,model,Panel.Planned)
+                            }
                         }
                     }
                 } }

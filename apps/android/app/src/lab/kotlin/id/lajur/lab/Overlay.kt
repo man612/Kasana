@@ -361,7 +361,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .onSizeChanged { visibleHeight = it.height }
                 .then(heightMotion)
                 .onSizeChanged { contentHeight = it.height }
-                .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else 16.dp).padding(bottom = 14.dp)
+                .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else LajurSpacing.inset).padding(bottom = LajurSpacing.inset)
             ) {
                 if (!alert) {
                     Column(handle.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -389,7 +389,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(10.dp))
                 }
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
@@ -405,7 +405,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         when (panel) {
                             Panel.Directory -> DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
                             Panel.Duplicate -> Confirmation(title,
@@ -595,7 +595,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
         RevealItem(0) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Label(title, 18, true, modifier = Modifier.semantics { heading() }, align = TextAlign.Center)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(LajurSpacing.related))
                 Label(description, 13, color = s.muted, align = TextAlign.Center)
                 if (failed) Label(s("Gagal menghapus", "Delete failed"), color = s.red)
             }
@@ -616,7 +616,7 @@ internal fun Confirmation(title: String, description: String, cancel: String, co
 private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Session) {
     val s = style
     RevealItem(0) { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         Entity(entry.category)
         FittedRollingMoney(entry.signed,30,if(entry.isCashFlow && entry.signed>0) s.green else s.text,
             modifier=Modifier.testTag("receipt-amount"),signed=true,align=TextAlign.Center)

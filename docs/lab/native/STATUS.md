@@ -353,3 +353,18 @@ for indivisible totals. Center the chart readout and round only the displayed
 percentage. Verify date shortcuts before committing the selection, the
 activity return-to-today control, group identity and the revised split states
 against the new commit. Keep physical acceptance open.
+
+## 18 December 2026 WIB · Dashboard highlights and layout rhythm
+
+The baseline f7f3aa0 passed 328 host tests in 50176106807. The two
+dashboard shortcuts now explain their totals with the leading expense
+category and the earliest outstanding expense schedule. The category uses
+the same refund-adjusted allocations as the report. The due amount refers
+to one occurrence, separate from the monthly equivalent. Missing amounts,
+empty months and inactive schedules need no invented amounts or dates.
+
+Check the 360, 390 and 412 dp paired layouts, stacked cards with enlarged
+text, schedule and spending drill-downs, sheet controls, template fields
+and grouped rows. Inspect the workflow for this exact commit. These
+synthetic host checks do not certify physical keyboard, touch, TalkBack,
+GPU or frame times. No APK, merge, production write or deployment.

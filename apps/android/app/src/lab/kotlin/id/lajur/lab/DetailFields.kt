@@ -39,12 +39,12 @@ import java.util.Locale
 internal fun DetailChoice(title: String, value: String, modifier: Modifier = Modifier,
     enabled: Boolean = true, icon: LajurGlyph? = null, open: () -> Unit) {
     val s = style
-    Row(modifier.fillMaxWidth().heightIn(min = 52.dp).motionClick(enabled, onClick = open)
-        .clip(RoundedCornerShape(16.dp)).background(s.field).padding(horizontal = 13.dp, vertical = 8.dp),
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).motionClick(enabled, onClick = open)
+        .clip(RoundedCornerShape(16.dp)).background(s.field).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) LajurIcon(icon,symbolColor(icon),Modifier.size(20.dp))
-        if (LocalDensity.current.fontScale > 1.15f) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (LocalDensity.current.fontScale > 1.15f || (icon!=null && title.length>17)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(title, 12, color = s.muted)
                 Label(value, 13, true)
             }

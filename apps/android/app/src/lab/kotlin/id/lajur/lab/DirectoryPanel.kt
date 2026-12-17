@@ -111,13 +111,13 @@ internal fun SearchEntry(value: String, hint: String, tag: String, change: (Stri
 @Composable
 private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
     val s=style
-    Row(mod.heightIn(min=58.dp).testTag(item.tag).motionClick(onClick=item.open)
+    Row(mod.heightIn(min=LajurSpacing.rowHeight).testTag(item.tag).motionClick(onClick=item.open)
         .clip(RoundedCornerShape(17.dp)).background(s.field)
-        .padding(horizontal=10.dp,vertical=9.dp), verticalAlignment=Alignment.CenterVertically,
+        .padding(horizontal=LajurSpacing.item,vertical=10.dp), verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
             contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Label(item.title, 13, true)
             item.scope?.let { Label(it, 11, color = s.muted) }
         }
@@ -154,7 +154,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         val columns = if (maxWidth >= 306.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
-            verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
+            verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
             item("status") {
                 val count=groups.sumOf { it.second.size } + results.size
                 Label(if (query.isBlank()) s("Data simulasi · offline","Synthetic data · offline")
@@ -175,7 +175,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                         }
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                             .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f) else Modifier),
-                            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             pair.forEach { item ->
                                 DestinationTile(item,accent,Modifier.weight(1f).fillMaxHeight())
                             }

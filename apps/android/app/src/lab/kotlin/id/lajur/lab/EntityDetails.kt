@@ -131,12 +131,13 @@ private fun EntityHistory(rows: List<Entry>, ledger: Ledger, model: LabModel, pa
     var page by remember(rows) { mutableIntStateOf(0) }
     val size = 12
     val start = page * size
-    rows.drop(start).take(size).forEachIndexed { index, row ->
-        key(row.id) {
-            RevealItem(index + 2) {
-                Column {
-                    EntryLine(row, model, panel, ledger.refundIndex)
-                    Hairline()
+    val pageRows=rows.drop(start).take(size)
+    if(pageRows.isNotEmpty()) CatalogGroup {
+        pageRows.forEachIndexed { index,row ->
+            key(row.id) {
+                if(index>0) Box(Modifier.padding(start=68.dp,end=LajurSpacing.inset)){ Hairline() }
+                Box(Modifier.padding(horizontal=LajurSpacing.inset)) {
+                    EntryLine(row,model,panel,ledger.refundIndex)
                 }
             }
         }

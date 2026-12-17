@@ -49,6 +49,17 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+// Rhythm shared by sheets, form fields, summary cards and list cells.
+// Inset belongs to the surface. Nested content must not add another full inset.
+internal object LajurSpacing {
+    val caption=4.dp
+    val related=8.dp
+    val item=12.dp
+    val inset=16.dp
+    val section=20.dp
+    val rowHeight=64.dp
+}
+
 internal class Style(val dark: Boolean, val english: Boolean) {
     // Canonical mobile Lajur overrides in styles/worthful-lab.css, not the
     // warmer legacy theme-tokens.css palette. Keep content solid and use
@@ -122,12 +133,12 @@ internal fun ValuePair(amount: String, modifier: Modifier = Modifier, ink: Color
     }) { children, constraints ->
         val loose = constraints.copy(minWidth=0, minHeight=0)
         val value = children[1].measure(loose)
-        val gap = 8.dp.roundToPx()
+        val gap = LajurSpacing.item.roundToPx()
         val width = constraints.maxWidth
         val inline = width - value.width - gap >= (102.dp.toPx() * fontScale)
         val label = children[0].measure(loose.copy(maxWidth=if (inline) width - value.width - gap else width))
         val height = (if (inline) maxOf(value.height,label.height)
-            else label.height + 3.dp.roundToPx() + value.height).coerceIn(constraints.minHeight,constraints.maxHeight)
+            else label.height + LajurSpacing.caption.roundToPx() + value.height).coerceIn(constraints.minHeight,constraints.maxHeight)
         layout(width,height) {
             label.placeRelative(0, if (inline) (height-label.height)/2 else 0)
             value.placeRelative(width-value.width, if (inline) (height-value.height)/2 else height-value.height)
@@ -248,19 +259,20 @@ internal val LocalSheetDelta = staticCompositionLocalOf<() -> Int> { { 0 } }
 internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
     val delta = LocalSheetDelta.current
     var bodyHeight by remember { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         Column(Modifier.weight(1f,fill=false).onSizeChanged { bodyHeight=it.height }.drawWithContent {
             clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
         }.fadedScroll(rememberScrollState()).fillMaxWidth(),
-            verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
-        Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) }) { footer() }
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.item),content=body)
+        Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) },
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) { footer() }
     }
 }
 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(LocalSheetContent.current)style.sheetCard else style.card).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp), content = body)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if(LocalSheetContent.current)style.sheetCard else style.card).padding(LajurSpacing.inset),
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.related), content = body)
 }
 
 internal fun pigment(hex: String) = Color(android.graphics.Color.parseColor(hex))

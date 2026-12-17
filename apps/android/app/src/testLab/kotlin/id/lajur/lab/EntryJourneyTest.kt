@@ -7,6 +7,21 @@ import org.junit.Test
 class EntryJourneyTest {
     private val book by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
 
+    @Test fun highlightsExcludeIncomeMissingDatesAndFinishedSchedules() {
+        val base=book.bills.first().copy(direction=Kind.Expense,active=true,completed=false,due=book.asOf)
+        val earlier=base.copy(id="early",due=book.asOf.minusDays(2),expectedAmount=null)
+        val excluded=listOf(base.copy(direction=Kind.Income),base.copy(active=false),base.copy(completed=true),
+            base.copy(due=null))
+        assertNull(excluded.firstExpenseDue())
+        assertEquals(earlier,(excluded+base+earlier).firstExpenseDue())
+        assertNull((excluded+earlier).firstExpenseDue()?.expectedAmount)
+        assertEquals("59%",spendingShare(2045000L,3452000L))
+        assertEquals("0%",spendingShare(0L,0L))
+        assertEquals("<1%",spendingShare(1L,Long.MAX_VALUE))
+        assertEquals(">99%",spendingShare(Long.MAX_VALUE-1,Long.MAX_VALUE))
+        assertEquals("100%",spendingShare(735L,735L))
+    }
+
     @Test fun splitPercentageRoundsOnlyTheDisplayAndPreservesNearBoundaries() {
         assertEquals("25",splitPercent(25000L,100001L))
         assertEquals("90",splitPercent(90000L,100001L))

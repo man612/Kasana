@@ -40,7 +40,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     val reveal = rememberReveal(tab,260)
     val filter = session.filter
     val filters = session.filters
-    val paired = LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale <= 1.12f
+    val paired = usePairedWidgets()
     val result = remember(ledger, filter, filters, month.month, tab) {
         if(tab==Tab.Journal) ledger.journalResult(JournalQuery(filter,filters,month.month)) else null
     }
@@ -75,7 +75,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
     val filters = session.filters
     val stream = rememberReveal(filters to filter, 300)
     LazyColumn(state = scroll, modifier = Modifier.fillMaxSize().softEdges(scroll,s.canvas,false).testTag("workspace"),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)) {
+        contentPadding = PaddingValues(top = LajurSpacing.related, bottom = 104.dp)) {
         when (tab) {
             Tab.Dashboard -> {
                 val rows=dashboardRows(session.widgets,paired)
@@ -87,7 +87,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 rows.forEachIndexed { index,row ->
                     item("widgets-"+row.joinToString("-") { it.id.key }) {
                         val single=row.singleOrNull()
-                        val surface=Modifier.fillMaxWidth().tabItem(reveal,index).padding(bottom=12.dp)
+                        val surface=Modifier.fillMaxWidth().tabItem(reveal,index).padding(bottom=LajurSpacing.item)
                         when {
                             single?.id==WidgetId.Balance -> Box(surface) { BalanceFolio(month,model) }
                             single?.id==WidgetId.Latest -> Box(surface) {
@@ -96,7 +96,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             else -> Row(surface.height(IntrinsicSize.Min),
                                 horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                 row.forEach { placement ->
-                                    val pair=row.size==2 && row.all { it.id==WidgetId.Spending || it.id==WidgetId.Subscriptions }
+                                    val pair=LocalConfiguration.current.screenWidthDp<600 && row.size==2 && row.all { it.id==WidgetId.Spending || it.id==WidgetId.Subscriptions }
                                     val tile=Modifier.weight(1f).then(if(pair) Modifier.aspectRatio(1f) else Modifier.fillMaxHeight())
                                     when(placement.id) {
                                         WidgetId.Spending -> SpendingTile(month,tile) {
@@ -126,11 +126,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 } }
                 item("account-title") {
-                    Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=12.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().tabItem(reveal,1).padding(top=LajurSpacing.inset,bottom=LajurSpacing.related),verticalAlignment=Alignment.CenterVertically) {
                         Label(if (session.walletMode) s("Dompet","Wallet") else s("Rekening", "Account list"),
                             15,true,modifier=Modifier.weight(1f))
                         DeckToggle(session.walletMode) { model.update { copy(walletMode = !walletMode) } }
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(LajurSpacing.related))
                         Action(s("Urutkan", "Sort"),Modifier.testTag("account-sort")) {model.update{copy(panel=Panel.AccountSort)}}
                     }
                 }
@@ -173,7 +173,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
                 item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {
-                        Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = 16.dp, bottom = 8.dp))
+                        Section(s("Akun & aset lainnya", "Accounts & assets"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
                         MenuGroup(FeatureRoute.entries.filter { it.family == FeatureFamily.Assets && it != FeatureRoute.AccountList }, model)
                     }
                 }
@@ -233,7 +233,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         val dateLabel = if(date==ledger.asOf) s("Hari ini","Today")
                             else if(date==ledger.asOf.minusDays(1)) s("Kemarin","Yesterday") else dayName
                         ValuePair(if(rows.size>1)amount else "",Modifier.tabItem(stream,groupIndex+1)
-                            .padding(start=5.dp,end=5.dp,top=12.dp,bottom=8.dp).testTag("journal-day-"+date)
+                            .padding(horizontal=6.dp).padding(top=LajurSpacing.inset,bottom=10.dp).testTag("journal-day-"+date)
                             .clearAndSetSemantics {
                                 heading()
                                 contentDescription=s.day(date)+" "+date.year+s(", arus bersih ",", net flow ")+amount
@@ -248,12 +248,12 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         val bottom=if(index==rows.lastIndex)18.dp else 0.dp
                         Column(Modifier.tabItem(stream,groupIndex+1).fillMaxWidth()
                             .clip(RoundedCornerShape(top,top,bottom,bottom)).background(s.card)
-                            .padding(horizontal=12.dp)) {
+                            .padding(horizontal=LajurSpacing.inset)) {
                             EntryLine(e, model, refunds=ledger.refundIndex,
                                 contribution=summary.contributions[e.id]?.takeIf {
                                     e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Budget) && it!=e.signed
                                 })
-                            if(index<rows.lastIndex) Box(Modifier.padding(start=49.dp)) { Hairline() }
+                            if(index<rows.lastIndex) Box(Modifier.padding(start=52.dp)) { Hairline() }
                         }
                     }
                 }
@@ -262,13 +262,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 item("cashflow") { Box(Modifier.tabItem(reveal, 1)) { CashFlow(month,ledger,model) } }
                 item("analysis-reports") {
                     Column(Modifier.tabItem(reveal, 2)) {
-                        Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = 18.dp, bottom = 8.dp))
+                        Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))
                         val investment=ReportKind.Contributions.ordinal
                         for(group in listOf(ReportKind.entries.take(investment),ReportKind.entries.drop(investment))) {
                         if(group.first()==ReportKind.Contributions)
-                            Section(s("Investasi dan target","Investing and goals"),Modifier.padding(top=18.dp,bottom=8.dp))
+                            Section(s("Investasi dan target","Investing and goals"),Modifier.padding(top=LajurSpacing.section,bottom=LajurSpacing.item))
                         CatalogGroup { group.forEachIndexed { index, report ->
-                            if (index > 0) Box(Modifier.padding(start=58.dp)){Hairline()}
+                            if (index > 0) Box(Modifier.padding(start=64.dp)){Hairline()}
                             CatalogRow(s.reportName(report),s.reportDescription(report),glyph=report.glyph(),
                                 modifier=Modifier.testTag("report-"+report.name),open = {
                                 model.update { copy(panel = Panel.Report, report = report) }
@@ -415,7 +415,7 @@ private fun PeriodRail(month: MonthView, offset: Int, last: Int, open: () -> Uni
 private fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,count: Int) {
     val s=style
     Column(Modifier.fillMaxWidth().testTag("widget-latest-records").clip(RoundedCornerShape(20.dp))
-        .background(s.card).padding(horizontal=12.dp,vertical=5.dp)) {
+        .background(s.card).padding(horizontal=LajurSpacing.inset,vertical=LajurSpacing.related)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Label(s("Transaksi terbaru","Recent activity"),14,true,modifier=Modifier.weight(1f))
             BareAction(s("Semua  ›","See all  ›"),Modifier.testTag("all-transactions")) {
@@ -425,7 +425,7 @@ private fun RecentActivity(month: MonthView,ledger: Ledger,model: LabModel,count
         if(month.entries.isEmpty()) Label(s("Belum ada transaksi bulan ini.","No records this month."),
             13,color=s.muted,modifier=Modifier.padding(bottom=10.dp))
         month.entries.take(count).forEachIndexed { index,row ->
-            if (index>0) Box(Modifier.padding(start=54.dp)) { Hairline() }
+            if (index>0) Box(Modifier.padding(start=52.dp)) { Hairline() }
             EntryLine(row,model,refunds=ledger.refundIndex,showDate=true)
         }
     }
@@ -438,23 +438,24 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
     val delta=Math.subtractExact(month.closing,month.opening)
     val ink=if(delta<0)s.red else if(delta>0)s.green else s.muted
     Column(Modifier.fillMaxWidth().testTag("widget-balance-trend").clip(RoundedCornerShape(22.dp))
-        .background(s.card).padding(horizontal=15.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Column(Modifier.fillMaxWidth().testTag("balance").motionClick { model.update { copy(panel=Panel.Trend) } }) {
+        .background(s.card).padding(horizontal=LajurSpacing.inset,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
+        Column(Modifier.fillMaxWidth().testTag("balance").motionClick { model.update { copy(panel=Panel.Trend) } },
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(s("Saldo rekening","Account balance"),13,true,s.muted,
                     Modifier.weight(1f).semantics { heading() })
                 ChoiceChevron()
             }
             FittedRollingMoney(month.closing,32)
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related),
                 verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Box(Modifier.background(ink.copy(.10f),RoundedCornerShape(9.dp)).padding(horizontal=7.dp,vertical=3.dp)) {
                     RollingMoney(delta,12,ink,signed=true)
                 }
-                Label(s("sejak awal bulan","since month start"),11,color=s.muted)
+                Label(s("sejak awal bulan","since month start"),11,color=s.muted,modifier=Modifier.padding(vertical=2.dp))
             }
         }
-        Trend(month,Modifier.fillMaxWidth().height(62.dp).motionClick {
+        Trend(month,Modifier.fillMaxWidth().height(58.dp).motionClick {
             model.update { copy(panel=Panel.Trend) }
         })
         @Composable fun Shortcut(label:String,mod:Modifier,go:()->Unit) {
@@ -467,57 +468,11 @@ private fun BalanceFolio(month: MonthView, model: LabModel) {
             Shortcut(s("Detail tren","Explore trend"),Modifier.fillMaxWidth()) { model.update { copy(panel=Panel.Trend) } }
             Shortcut(s("Akun","Accounts"),Modifier.fillMaxWidth()) { model.update { copy(tab=Tab.Accounts) } }
             Shortcut(s("Portofolio","Portfolio"),Modifier.fillMaxWidth()) { model.update { openFeature(FeatureRoute.Investments) } }
-        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
             Shortcut(s("Detail tren","Trend"),Modifier.weight(1f).fillMaxHeight()) { model.update { copy(panel=Panel.Trend) } }
             Shortcut(s("Akun","Accounts"),Modifier.weight(1f).fillMaxHeight()) { model.update { copy(tab=Tab.Accounts) } }
             Shortcut(s("Portofolio","Portfolio"),Modifier.weight(1f).fillMaxHeight()) { model.update { openFeature(FeatureRoute.Investments) } }
         }
-    }
-}
-
-@Composable
-private fun SpendingTile(month:MonthView,modifier:Modifier,open:()->Unit) {
-    val s = style
-    val last = month.points.lastOrNull()?.date
-    val period = if (last != null) (if(last.dayOfMonth>1)"1–" else "") + s.day(last) + " " + last.year
-        else s.month(month.month)
-    Insight(modifier.testTag("insight-spending"),s("Pengeluaran","Spending"),month.expense,
-        period,LajurGlyph.Chart,s.red,open,month.spending.map { it.second.toDouble() to pigment(it.first.color) },
-        month.spending.maxByOrNull { it.second }?.first?.name ?: s("Belum ada belanja","No spending"))
-}
-
-@Composable
-private fun BillsTile(ledger:Ledger,modifier:Modifier,open:()->Unit) {
-    val s = style
-    val bills=ledger.activeBills().filter { it.direction==Kind.Expense }
-    val next=bills.mapNotNull { it.due }.minOrNull()
-    Insight(modifier.testTag("insight-bills"),s("Tagihan rutin","Recurring bills"),ledger.bills.monthly(),
-        s("Rata-rata per bulan","Monthly average"),LajurGlyph.Repeat,s.blue,open,
-        bills.map { it.amount.toDouble()*it.frequency.annualCount to pigment(it.color) },
-        if(next==null)s("Tanpa jadwal","No schedule") else s("Tempo ","Due ")+s.day(next))
-}
-
-@Composable
-private fun Insight(modifier:Modifier,title:String,amount:Long,period:String,glyph:LajurGlyph,tint:Color,open:()->Unit,shares:List<Pair<Double,Color>>,hint:String) {
-    val s = style
-    val square=LocalConfiguration.current.screenWidthDp>=360 && LocalDensity.current.fontScale<=1.12f && LocalConfiguration.current.screenWidthDp<600
-    val block=modifier
-    Column(block.clip(RoundedCornerShape(20.dp)).motionClick(onClick=open)
-        .background(s.card).padding(horizontal=14.dp,vertical=15.dp)) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            LajurIcon(glyph,tint,Modifier.size(17.dp))
-            Label(title,12,true,modifier=Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        FittedRollingMoney(amount,21)
-        Spacer(Modifier.height(3.dp))
-        Label(period,11,color=s.muted)
-        Spacer(Modifier.height(9.dp))
-        if (square) Spacer(Modifier.weight(1f))
-        RatioRail(shares)
-        Spacer(Modifier.height(8.dp))
-        Label(hint,12,true,lines=1)
     }
 }
 
@@ -552,12 +507,12 @@ internal fun SpendingDonut(month: MonthView, modifier: Modifier) {
 @Composable
 private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, open: () -> Unit) {
     val s = style
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(13.dp))
-        .testTag("account-"+account.id).motionClick(onClick = open).padding(horizontal = 3.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = LajurSpacing.rowHeight).clip(RoundedCornerShape(13.dp))
+        .testTag("account-"+account.id).motionClick(onClick = open).padding(horizontal = 4.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         AccountMark(account, captioned = true)
         ValuePair(s.money(balance), Modifier.weight(1f), if (balance < 0) s.red else s.text) {
-            Column {
+            Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Label(account.name,13,true,lines=2)
                 Label(account.withProvider(s.accountKind(info?.kind)),11,color=s.muted)
             }
@@ -569,10 +524,11 @@ private fun AccountLine(account: Account, balance: Long, info: AccountInfo?, ope
 private fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
     val s=style
     val net=Math.subtractExact(month.income,month.expense)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(14.dp),
-        verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card).padding(LajurSpacing.inset),
+        verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         Column(Modifier.fillMaxWidth().testTag("analysis-net")
-            .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } }) {
+            .motionClick { model.update { copy(panel=Panel.Report,report=ReportKind.CashFlow) } },
+            verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Label(s("Arus kas bersih","Net cash flow"),13,true,s.muted,Modifier.weight(1f))
                 ChoiceChevron()
@@ -586,7 +542,8 @@ private fun CashFlow(month: MonthView, ledger: Ledger, model: LabModel) {
             val tone=if(income)s.green else s.red
             Column(mod.heightIn(min=54.dp).testTag("flow-"+kind.name).motionClick {
                 model.update { openJournal(JournalFilter(monthOnly=true,kind=kind,cashOnly=true)) }
-            }.background(s.field,RoundedCornerShape(15.dp)).padding(horizontal=11.dp,vertical=8.dp)) {
+            }.background(s.field,RoundedCornerShape(15.dp)).padding(horizontal=LajurSpacing.item,vertical=10.dp),
+                verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(7.dp).background(tone,CircleShape))
                     Label(if(income)s("Pemasukan","Income") else s("Pengeluaran","Expenses"),11,
@@ -652,13 +609,13 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 @Composable
 internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null, showDate:Boolean=false) {
     val s = style
-    Row(Modifier.fillMaxWidth().heightIn(min = if(showDate) 64.dp else 66.dp).clip(RoundedCornerShape(13.dp))
-        .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(13.dp))
+        .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = LajurSpacing.item),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
         Entity(e.category)
         ValuePair(s.money(e.signed, true), Modifier.weight(1f),
             if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text) {
-          Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
+          Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Label(e.note.ifBlank { e.category.name }, 14, true, lines=2)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 AccountMark(e.account,17.dp)

@@ -60,8 +60,8 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
     val data = remember(placement, ledger, month, s.english) { ledger.widget(placement, month, s.english) }
     Column(modifier.heightIn(min = if (placement.rows > 1) 216.dp else 124.dp)
         .testTag("widget-${placement.id.key}").motionClick { model.update { openWidget(placement.id) } }
-        .clip(RoundedCornerShape(20.dp)).background(s.card).padding(13.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        .clip(RoundedCornerShape(20.dp)).background(s.card).padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(LajurSpacing.related)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             LajurIcon(placement.id.icon(),s.blue,Modifier.size(18.dp))
             Label(s.widgetName(placement.id),13,true,modifier=Modifier.weight(1f))
@@ -87,6 +87,7 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
 }
 
 private fun WidgetId.icon()=when(this) {
+    WidgetId.Spending -> LajurGlyph.Chart
     WidgetId.Budget,WidgetId.Goals,WidgetId.CategoryTracker -> LajurGlyph.Target
     WidgetId.Subscriptions -> LajurGlyph.Repeat
     WidgetId.Latest -> LajurGlyph.List
@@ -156,7 +157,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
     val reduced=LocalReducedMotion.current
     var browse by remember { mutableStateOf(false) }
     val available=WidgetId.entries.filter { id -> draft.none { it.id==id } }
-    val paired=LocalConfiguration.current.screenWidthDp>=360 && LocalDensity.current.fontScale<=1.12f
+    val paired=usePairedWidgets()
     var search by remember { mutableStateOf("") }
     LaunchedEffect(search) { if (browse) state.scrollToItem(0) }
     val matches=available.filter { s.widgetName(it).contains(search.trim(),true) }
@@ -173,7 +174,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
     }
     if (browse) SearchEntry(search,s("Cari widget","Find widget"),"layout-search") { search=it }
     LazyColumn(Modifier.softEdges(state,s.popup).weight(1f,fill=false).fillMaxWidth().testTag("layout-list"),state=state,
-        verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)) {
+        verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=LajurSpacing.related)) {
         if (browse) {
             if (matches.isEmpty()) item("empty") {
                 Label(if(available.isEmpty()) s("Semua widget sudah aktif.","All widgets are active.")
@@ -198,11 +199,11 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                 val rows=dashboardRows(draft,paired)
                 if (rows.isEmpty()) Label(s("Tambahkan widget untuk mengisi dasbor.","Add widgets to fill your dashboard."),13,color=s.muted)
                 else Column(Modifier.fillMaxWidth().testTag("layout-preview").resizeForContent(),
-                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                     val month=ledger.months[session.offset]
                     Label(s("Pratinjau","Preview")+"  ·  "+s.month(month.month),12,true,s.muted,Modifier.padding(vertical=5.dp))
                     rows.forEach { row ->
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(LajurSpacing.related)) {
                             row.forEach { p ->
                                 val active=expanded==p.id
                                 Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=if (p.rows>1) 74.dp else 48.dp)
@@ -216,7 +217,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                                     val data=remember(p,ledger,month,s.english) { ledger.widget(p,month,s.english) }
                                     Column(Modifier.fillMaxWidth().padding(3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                            LajurIcon(p.id.icon(),s.blue,Modifier.size(16.dp))
+                                            LajurIcon(p.id.icon(),if(p.id==WidgetId.Spending)s.red else s.blue,Modifier.size(16.dp))
                                             Label(s.widgetName(p.id),11,true,if(active)s.blue else s.muted)
                                         }
                                         if(p.id==WidgetId.Balance) Trend(month,Modifier.fillMaxWidth().height(34.dp))
@@ -242,7 +243,7 @@ internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, mo
                         Column(Modifier.weight(1f).heightIn(min=62.dp).testTag("configure-"+id.key)
                             .semantics { stateDescription=if(isOpen)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
                             .motionClick { expanded=if(isOpen)null else id }.padding(horizontal=6.dp,vertical=7.dp),
-                            verticalArrangement=Arrangement.Center) {
+                            verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption,Alignment.CenterVertically)) {
                             Label(label,13,true)
                             Label(if(isOpen)s("Tutup rincian","Hide details") else
                                 "${placement.width} × ${placement.rows}  ·  "+s("Sesuaikan","Customize"),11,color=s.muted)

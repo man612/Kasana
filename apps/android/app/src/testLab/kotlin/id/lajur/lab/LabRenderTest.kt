@@ -2447,6 +2447,77 @@ class LabRenderTest {
         }
     }
 
+    private fun checkDashboardInsets() {
+        fun region(id:String)=ui.onNodeWithTag(id,useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        val highlights=listOf("spending","bills").map { id ->
+            val card=region("insight-$id")
+            val bottom=region("highlight-$id")
+            val mark=region("mark-$id")
+            assertTrue("Keep highlight inside $id: $card $bottom",
+                bottom.left-card.left>=11f && card.right-bottom.right>=11f && card.bottom-bottom.bottom>=11f)
+            assertTrue("No clipped $id visual: $mark",mark.height>=39f && mark.width>=39f)
+            assertEquals(card.width,card.height,1f)
+            mark
+        }
+        assertEquals(highlights.first().center.y,highlights.last().center.y,1f)
+        assertTrue(bounds("insight-spending").top-bounds("widget-balance-trend").bottom>=11f)
+        assertTrue(bounds("widget-latest-records").top-bounds("insight-spending").bottom>=11f)
+    }
+
+    @Test @Config(qualifiers="in-rID-w360dp-h780dp-port-night-mdpi")
+    fun compactDashboardLeavesRoomForTheHighlightAndItsNeighbour() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        checkDashboardInsets()
+        capture("home-pair-id-360")
+    }
+
+    @Test @Config(qualifiers="in-rID-w412dp-h900dp-port-night-mdpi")
+    fun largeLabelsReflowInsteadOfClippingInsideDashboardSquares() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        checkDashboardInsets()
+        capture("home-pair-id-412")
+        ui.runOnIdle { ui.activity.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+        } }
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("insight-bills"))
+        ui.onNodeWithTag("insight-spending").assertIsDisplayed()
+        val spend=bounds("insight-spending")
+        val bills=bounds("insight-bills")
+        assertTrue(bills.top-spend.bottom>=11f)
+        assertEquals(spend.width,bills.width,1f)
+        capture("home-large-id-412")
+    }
+
+    @Test fun dashboardHighlightsOpenTheirReportsAndHandleMissingData() {
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        checkDashboardInsets()
+        ui.onNodeWithTag("insight-spending").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Report,model.state.value.panel)
+        assertEquals(ReportKind.Spending,model.state.value.report)
+        capture("home-spending-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("insight-bills").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Bills,model.state.value.panel)
+        capture("home-schedules-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(book,model.state.value.ledger)
+        val empty=book.copy(entries=emptyList(),bills=emptyList(),planned=emptyList())
+        ui.runOnIdle { model.update { copy(ledger=empty) } }
+        ui.onNodeWithText("Belum ada pengeluaran").assertExists()
+        ui.onNodeWithText("Belum ada tagihan").assertExists()
+        capture("home-empty-id-390")
+    }
+
     @Test fun closingCleanEditorRetainsNoActionableDraft() {
         animationScale(1f)
         start()

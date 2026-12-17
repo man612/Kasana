@@ -183,15 +183,16 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                 Column(Modifier.fillMaxWidth().testTag("pivot-detail").background(s.field,RoundedCornerShape(14.dp)).padding(12.dp)) {
                     items.take(count).forEachIndexed { index,(row,amount) ->
                         if(index>0) Hairline()
-                        ValuePair(s.money(amount,true),Modifier.fillMaxWidth().padding(vertical=7.dp),
+                        ValuePair(s.money(amount,true),Modifier.fillMaxWidth().padding(vertical=10.dp),
                             if(amount>0)s.green else s.text) {
-                            Column {
+                            Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                 Label(row.note.ifBlank { row.category.name },13,true)
                                 Label(s.day(row.date)+" · "+row.account.name,12,color=s.muted)
                                 if (amount!=row.signed) Label(s("Nominal asli ","Original amount ")+s.money(row.signed,true),12,color=s.muted)
                             }
                         }
                     }
+                    Spacer(Modifier.height(LajurSpacing.related))
                     Action(s("Buka di jurnal","Open in journal"),Modifier.fillMaxWidth().testTag("pivot-journal"),true) {
                         model.update { openJournal(pivotFilter(axis,line.key)) }
                     }

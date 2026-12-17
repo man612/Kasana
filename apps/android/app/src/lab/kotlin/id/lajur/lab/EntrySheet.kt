@@ -153,20 +153,20 @@ internal fun Editor(
     }
     RevealItem(2) { BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
-        val cell = (maxWidth.value - 8f) / 2f
+        val cell = (maxWidth.value - LajurSpacing.item.value) / 2f
         val narrow = cell < 150
         val accountLabel = if (transfer) s("Dari","From") else if (narrow) s("Akun","Account") else s("Rekening","Account")
         val detailLabel = if (transfer) s("Ke","To") else s("Kategori","Category")
         val logoWidth = 32f
         if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
-            fitsEntryRow(listOf(accountLabel), 11, cell - 42f - logoWidth) &&
-            fitsEntryRow(listOf(detailLabel), 11, cell - 42f - if (transfer) logoWidth else 32f) &&
-            fitsEntryRow(labels, 13, cell - 18f)) {
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            fitsEntryRow(listOf(accountLabel), 11, cell - 52f - logoWidth) &&
+            fitsEntryRow(listOf(detailLabel), 11, cell - 52f - if (transfer) logoWidth else 32f) &&
+            fitsEntryRow(labels, 13, cell - 24f)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                 Account(Modifier.weight(1f).fillMaxHeight(), narrow)
                 Detail(Modifier.weight(1f).fillMaxHeight(), narrow)
             }
-        } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
             Account(Modifier.fillMaxWidth(), stacked = true)
             Detail(Modifier.fillMaxWidth(), stacked = true)
         }
@@ -238,13 +238,13 @@ internal fun Editor(
             AnimatedVisibility(expanded,
                 enter = if (reduced) androidx.compose.animation.EnterTransition.None else expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                 exit = if (reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                     if (ledger.canToggleDraftPlan(draft)) {
                         val label = s("Terencana", "Planned")
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start=12.dp),
                             horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
                             LajurIcon(LajurGlyph.Clock,symbolColor(LajurGlyph.Clock),Modifier.size(20.dp))
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                 Label(label, 13, true, modifier = Modifier.clearAndSetSemantics { })
                                 Label(if (draft.isPlanned) s("Belum masuk saldo", "Excluded from balance")
                                     else s("Jadwalkan untuk nanti", "Schedule for later"), 12, color = s.muted)
@@ -257,7 +257,7 @@ internal fun Editor(
                     if (!transfer) DetailChoice(s("Pecah kategori", "Split categories"),
                         if (draft.splits.isEmpty()) s("Tambah", "Add") else draft.splits.size.toString() + s(" pembagian", " splits"),
                         Modifier.testTag("split-editor").focusRequester(splitFocus), !saving, LajurGlyph.Layers) { open(Panel.Split) }
-                    if (!transfer) DetailChoice(s("Penerima / pengirim", "Payee / payer"),
+                    if (!transfer) DetailChoice(s("Mitra transaksi", "Payee / payer"),
                         ledger.catalog.payee(draft.payeeId)?.name ?: s("Pilih", "Choose"),
                         Modifier.testTag("payee").focusRequester(payeeFocus), !saving, LajurGlyph.Person) { open(Panel.Payee) }
                     @Composable fun OptionalRow(field:OptionalDraftField,tag:String,description:String,
@@ -405,13 +405,13 @@ private fun ChoiceTile(
         val delta = (direction * distance * (1f - Motion.revealGeometry(swap.value, 0))).dp.roundToPx()
         if (stacked) IntOffset(0, delta) else IntOffset(delta, 0)
     }
-    Column(modifier.heightIn(min = 76.dp).motionClick(enabled = enabled, onClick = open)
+    Column(modifier.heightIn(min = 80.dp).motionClick(enabled = enabled, onClick = open)
         .clip(RoundedCornerShape(18.dp)).background(s.field)
         .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
-        .padding(horizontal=9.dp,vertical=8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        .padding(horizontal=LajurSpacing.item,vertical=10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.height(32.dp).then(travel(3f)).graphicsLayer {
                 val p=Motion.revealGeometry(iconReveal.value,0)
                 scaleX=.88f+.12f*p
@@ -512,14 +512,14 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                 val id = option.account?.id ?: option.category?.id ?: option.draft.payment
                 Row(Modifier.fillMaxWidth().testTag("pick-$id")
                     .then(if (reveal!=null) Modifier.revealAt(reveal,index,7f,initialAlpha=.55f) else Modifier)
-                    .heightIn(min=58.dp).motionSelect(chosen) {
+                    .heightIn(min=LajurSpacing.rowHeight).motionSelect(chosen) {
                         model.update {
                             if (this.panel == panel && this.draft == draft)
                                 copy(draft=option.draft,panel=Panel.Editor,saveFailed=false) else this
                         }
                     }.background(if(chosen) s.blue.copy(.085f) else androidx.compose.ui.graphics.Color.Transparent)
-                    .padding(horizontal=12.dp,vertical=8.dp),
-                    horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                    .padding(horizontal=LajurSpacing.inset,vertical=10.dp),
+                    horizontalArrangement=Arrangement.spacedBy(LajurSpacing.item),verticalAlignment=Alignment.CenterVertically) {
                     option.account?.let { AccountMark(it, captioned = true) }
                     option.category?.let { Entity(it) }
                     if (panel==Panel.Payment) LajurIcon(when(option.draft.payment) {
@@ -527,7 +527,7 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
                         "qris" -> LajurGlyph.Scan
                         else -> LajurGlyph.Transfer
                     },if(chosen) s.blue else s.muted)
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                         Label(option.title,14,chosen)
                         option.account?.let { Label(it.withProvider(s.money(ledger.balances.getValue(it))),12,color=s.muted) }
                     }

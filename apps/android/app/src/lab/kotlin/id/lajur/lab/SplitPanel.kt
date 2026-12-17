@@ -65,14 +65,14 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     val used=draft.splits.any { it.key!=picking.key && it.category==category }
                     val active=picking.category==category
                     if(i>0) Box(Modifier.padding(start=64.dp)) { Hairline() }
-                    Row(Modifier.fillMaxWidth().heightIn(min=60.dp).motionSelect(active,!used) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=LajurSpacing.rowHeight).motionSelect(active,!used) {
                         editRow(picking.key) { it.copy(category=category) }
                         focus.clearFocus()
                         categoryPicker=null
-                    }.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+                    }.padding(horizontal=LajurSpacing.inset,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Entity(category)
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                             Label(category.name,14,true,if (used) s.muted else s.text)
                             if (used) Label(s("Sudah dipakai","Already used"),12,color=s.muted)
                         }
@@ -123,7 +123,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                 if(over) Badge(LajurGlyph.Dial,s.red) else Entity(draft.category)
                 ValuePair(s.money(kotlin.math.abs(remaining)),Modifier.weight(1f).testTag("split-remainder"),
                     if(over)s.red else s.text) {
-                    Column {
+                    Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                         Label(if(over)s("Kelebihan","Over total") else draft.category.name,14,true)
                         if(!over) Label(s("Sisa otomatis","Automatic remainder"),12,color=s.muted)
                     }
@@ -152,7 +152,7 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                             row.category?.let { Entity(it) } ?: Box(Modifier.size(40.dp).background(s.field,RoundedCornerShape(13.dp)),
                                 contentAlignment=Alignment.Center) { LajurIcon(LajurGlyph.Tiles,s.muted) }
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                 Label(row.category?.name ?: s("Pilih kategori","Choose category"),14,true)
                                 val value=row.amount
                                 if(value!=null && total!=null && value<=total) {

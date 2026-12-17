@@ -72,7 +72,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                             else Badge(LajurGlyph.Layers,symbolColor(LajurGlyph.Layers))
                             ValuePair(template.amount?.let { s.money(it) } ?: s("Bebas","Variable"),
                                 Modifier.weight(1f),if(template.kind==Kind.Income)s.green else s.text,14) {
-                                Column {
+                                Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                     Label(template.name,15,true)
                                     Label(s.kind(template.kind),12,color=s.muted)
                                 }
@@ -85,7 +85,7 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
                                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                 if(account!=null) AccountMark(account,34.dp)
                                 else LajurIcon(LajurGlyph.Wallet,s.muted)
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                                     Label(account?.name ?: s("Rekening saat ini","Current account"),13,true)
                                     val detail=listOfNotNull(category?.name,template.payment?.let { s.payment(it) })
                                     if(detail.isNotEmpty()) Label(detail.joinToString(" · "),12,color=s.muted)
@@ -164,7 +164,7 @@ private fun TemplateEditor(session:Session,ledger:Ledger,model:LabModel){
         }else Label(s("Nominal bebas karena rekening tidak dipatok.","The amount stays variable when no account is pinned."),12,color=s.muted)
         DetailChoice(s("Kategori","Category"),value.categoryId?.let{id->ledger.categories.firstOrNull{it.id==id}?.name?:missing}?:unset,
             Modifier.testTag("template-field-category"),icon=LajurGlyph.Tiles){field(TemplateField.Category)}
-        DetailChoice(s("Penerima / pengirim","Payee / payer"),value.payeeId?.let{id->ledger.catalog.payee(id)?.name?:missing}?:unset,
+        DetailChoice(s("Mitra transaksi","Payee / payer"),value.payeeId?.let{id->ledger.catalog.payee(id)?.name?:missing}?:unset,
             Modifier.testTag("template-field-payee"),icon=LajurGlyph.Person){field(TemplateField.Payee)}
         DetailChoice(s("Tag","Tags"),if(value.tagIds.isEmpty())unset else value.tagIds.size.toString(),
             Modifier.testTag("template-field-tags"),icon=LajurGlyph.Tag){field(TemplateField.Tags)}

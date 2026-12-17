@@ -46,15 +46,25 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
             var type by remember{mutableStateOf<BillType?>(null)}
             var typesOpen by remember{mutableStateOf(false)}
             RevealItem(0){Card{
-                Label(s("Estimasi pengeluaran bulanan","Estimated monthly spending"),13,color=s.muted)
-                FittedRollingMoney(ledger.bills.monthly(),30)
-                Label(s("Tahunan ","Yearly ")+s.money(ledger.bills.yearly()),13,color=s.muted)
+                PanelHeading(LajurGlyph.Repeat,s("Tagihan rutin","Recurring bills"),s("Rata-rata per bulan","Monthly average"))
+                val expenses=ledger.activeBills().filter { it.direction==Kind.Expense && !it.completed }
+                if(expenses.isNotEmpty() && expenses.all { it.expectedAmount==null }) {
+                    Label(s("Nominal belum diisi","Amounts not set"),18,true)
+                } else {
+                    FittedRollingMoney(ledger.bills.monthly(),28)
+                    ValuePair(s.money(ledger.bills.yearly())) {
+                        Label(s("Per tahun","Per year"),13,color=s.muted)
+                    }
+                }
+                if(expenses.any { it.expectedAmount==null }) {
+                    Label(s("Tagihan tanpa nominal belum dihitung.","Bills without an amount are excluded."),12,color=s.muted)
+                }
                 if(ledger.bills.monthly(Kind.Income)>0)Label(s("Pemasukan bulanan ","Monthly income ")+s.money(ledger.bills.monthly(Kind.Income)),13,color=s.green)
                 Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
                     model.update{copy(panel=Panel.BillCreate,selectedBillId=null,billIssue=null)}
                 }
             }}
-            RevealItem(1){Field(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
+            RevealItem(1){SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
             RevealItem(2){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Action(if(activeOnly)s("Aktif","Active")else s("Semua status","All statuses"),Modifier.weight(1f).testTag("bill-active-filter"),activeOnly){activeOnly=!activeOnly}
                 Action(type?.let{s.billType(it)}?:s("Semua jenis","All types"),Modifier.weight(1f)){typesOpen=!typesOpen}
@@ -64,9 +74,12 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                 BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
             }}
             val rows=ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
+                .sortedWith(compareBy<Bill>{ !it.active || it.completed }.thenBy{it.due==null}.thenBy{it.due}.thenBy{it.id})
             rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
                 CatalogRow(row.name,s.billType(row.type)+" · "+s.frequency(row.frequency)+" · "+s.fullDate(row.due),
                     row.expectedAmount?.let{if(row.direction==Kind.Expense)-it else it},pigment(row.color),
+                    glyph=if(row.direction==Kind.Expense)LajurGlyph.Repeat else LajurGlyph.Calendar,
+                    captionColor=if(row.active && !row.completed && row.due?.isBefore(ledger.asOf)==true)s.red else s.muted,
                     modifier=Modifier.testTag("bill-row-"+row.id),open={model.update{copy(panel=Panel.BillDetail,selectedBillId=row.id,billIssue=null)}})
             }}}
             if(rows.isEmpty())RevealItem(3){Card{Label(s("Tidak ada jadwal","No schedules"),14,color=s.muted)}}
