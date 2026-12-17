@@ -927,3 +927,10 @@ Synthetic login state is independent of local persistence. Lightweight mode
 is optional and combines reduced motion with solid surfaces, bypassing
 backdrop capture while retaining the previous glass preset. Host screenshots
 cannot establish GPU cost, pacing, or battery impact.
+
+Verified host runs include 87cf27e (49962669845, 258 tests and 200 renders)
+and 281ba8b (49963148013, 262 tests and 202 renders). Subsequent changes
+must be checked against their own exact workflow run. Import review now
+shares its amount, opening adjustment and resulting balance calculation
+with commit. Flagged-only view does not alter selection. Distinct warnings
+identify two populated columns, no populated column and malformed values.

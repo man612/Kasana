@@ -53,7 +53,14 @@ class LabRenderTest {
         ui.waitUntil(20000) { ui.activity.model.state.value.csv.stage==CsvStage.Review }
         assertEquals(setOf(1,2),model.state.value.csv.selected)
         assertEquals(1,model.state.value.csv.preview!!.invalid)
+        ui.onNodeWithTag("csv-impact").assertExists()
         capture("statement-dual-review-id-390")
+        ui.onNodeWithTag("csv-flagged").performScrollTo().performClick()
+        ui.onNodeWithTag("csv-row-1").assertDoesNotExist()
+        ui.onNodeWithTag("csv-row-3").assertIsNotEnabled()
+        ui.onNodeWithText("Debit dan kredit terisi",substring=true,useUnmergedTree=true).assertExists()
+        assertEquals(setOf(1,2),model.state.value.csv.selected)
+        capture("statement-flagged-id-390")
         assertSame(l,model.state.value.ledger)
     }
 

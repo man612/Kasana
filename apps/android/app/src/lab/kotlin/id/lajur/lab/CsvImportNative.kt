@@ -30,7 +30,7 @@ internal data class CsvMap(val date:String,val amount:String,val note:String?,va
         return index>=0&&t.rows.any{row->row.getOrNull(index)?.trim()?.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}"))==true}
     }
 }
-internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening,DuplicateRef}
+internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening,DuplicateRef,BothSides,NeitherSide,Debit,Credit}
 internal data class CsvRow(val index:Int,val date:LocalDate?,val amount:Long?,val note:String,val issue:CsvRowIssue?,val duplicate:Boolean=false,val payeeId:String?=null,val categorySuggestion:String?=null,val enforceCategoryId:String?=null)
 internal data class CsvPreview(val rows:List<CsvRow>){
     val valid get()=rows.filter{it.issue==null}
@@ -116,16 +116,25 @@ internal fun defaultCsvMap(t:CsvTable,ledger:Ledger,prefs:GeneralPrefs):CsvMap{
 
 private val unsignedIdr=Regex("[0-9]{1,12}")
 private val signedIdr=Regex("[+-]?[0-9]{1,12}")
+private fun statementSide(text:String):Long? {
+    val v=text.trim()
+    if(v.isEmpty()) return 0L
+    return v.takeIf { unsignedIdr.matches(it) }?.toLongOrNull()?.takeIf { it<=ACCOUNT_INPUT_LIMIT }
+}
+private fun splitIssue(raw:String,credit:String):CsvRowIssue? {
+    val outgoing=statementSide(raw)?:return CsvRowIssue.Debit
+    val incoming=statementSide(credit)?:return CsvRowIssue.Credit
+    return when {
+        outgoing>0 && incoming>0 -> CsvRowIssue.BothSides
+        outgoing==0L && incoming==0L -> CsvRowIssue.NeitherSide
+        else -> null
+    }
+}
 internal fun statementAmount(raw:String,credit:String?):Long? {
     if(credit==null) return raw.trim().takeIf { signedIdr.matches(it) }?.toLongOrNull()
         ?.takeIf { it!=0L && it in -ACCOUNT_INPUT_LIMIT..ACCOUNT_INPUT_LIMIT }
-    fun side(text:String):Long? {
-        val v=text.trim()
-        if(v.isEmpty()) return 0L
-        return v.takeIf { unsignedIdr.matches(it) }?.toLongOrNull()?.takeIf { it<=ACCOUNT_INPUT_LIMIT }
-    }
-    val debit=side(raw)?:return null
-    val incoming=side(credit)?:return null
+    val debit=statementSide(raw)?:return null
+    val incoming=statementSide(credit)?:return null
     if((debit==0L)==(incoming==0L))return null
     return incoming-debit
 }
@@ -163,7 +172,7 @@ internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
         val issue=when{
             day==null||day<earliest||day>asOf->CsvRowIssue.Date
             account.openingDate!=null&&day<account.openingDate->CsvRowIssue.BeforeOpening
-            amount==null->CsvRowIssue.Amount
+            amount==null->creditIndex?.let { splitIssue(row[amountIndex],row[it]) } ?: CsvRowIssue.Amount
             note.length>1000->CsvRowIssue.Note
             table.format==ImportFormat.Ofx&&!refs.add(table.sourceRefs[i])->CsvRowIssue.DuplicateRef
             else->null
@@ -176,6 +185,24 @@ internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
     }
     return CsvPreview(rows)
 }
+internal data class ImportImpact(val before:Long,val total:Long,val openingOffset:Long) {
+    val after=checkedSum(before,checkedSum(total,openingOffset))
+}
+
+internal fun Ledger.importImpact(account:Account,recalculate:Boolean,rows:List<CsvRow>):ImportImpact {
+    val boundary=if(recalculate)entries.asSequence().filter{it.account.id==account.id}.maxOfOrNull{it.date} else null
+    var total=0L
+    var offset=0L
+    for (row in rows) {
+        require(row.issue==null)
+        val amount=requireNotNull(row.amount)
+        total=checkedSum(total,amount)
+        if(!recalculate || (boundary!=null && requireNotNull(row.date)<boundary)) offset=checkedSum(offset,-amount)
+    }
+    checkedSum(account.opening,offset)
+    return ImportImpact(balances.getValue(account),total,offset)
+}
+
 internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchId:String):Pair<Ledger,CsvBatch>{
     require(batchId.matches(Regex("[A-Za-z0-9-]{1,100}"))&&catalog.csvBatches.none{it.id==batchId})
     val preview=previewCsv(table,map)
@@ -183,13 +210,8 @@ internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchI
     require(accepted.isNotEmpty()&&accepted.size==selected.size)
     val a=manualAccounts().single{it.id==map.accountId}
     val category=categories.single{it.id==map.categoryId&&!it.protected}
-    val old=balances.getValue(a)
-    // Same source balance policy: only new/at-boundary rows move existing
-    // current balance, and only when recalculation was explicitly enabled.
-    val boundary=entries.filter{it.account.id==a.id}.maxOfOrNull{it.date}
-    val backfill=accepted.filter{!map.recalculate||(boundary!=null&&requireNotNull(it.date)<boundary)}
-    val backfillDelta=backfill.fold(0L){sum,r->checkedSum(sum,requireNotNull(r.amount))}
-    val revised=a.copy(opening=checkedSum(a.opening,-backfillDelta))
+    val impact=importImpact(a,map.recalculate,accepted)
+    val revised=a.copy(opening=checkedSum(a.opening,impact.openingOffset))
     fun remap(entry:Entry)=if(entry.account.id==a.id)entry.copy(account=revised)else entry
     val payment=catalog.accounts[a.id]?.defaultPayment?:"bankTransfer"
     val existingIds=(entries+planned+deleted.flatMap{it.entries}).map{it.id}.toSet()
@@ -203,7 +225,9 @@ internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchI
     val next=copy(accounts=accounts.map{if(it.id==a.id)revised else it},
         entries=(entries.map(::remap)+added).sortedByDescending{it.date},planned=planned.map(::remap),
         deleted=deleted.map{it.copy(entries=it.entries.map(::remap))}).reconcileTrackers()
-    val batch=CsvBatch(batchId,a.id,added.size,preview.valid.size-added.size,preview.invalid,old,next.balances.getValue(revised),added.map{it.id}.toSet(),asOf,-backfillDelta,table.format)
+    check(next.balances.getValue(revised)==impact.after)
+    val batch=CsvBatch(batchId,a.id,added.size,preview.valid.size-added.size,preview.invalid,impact.before,
+        impact.after,added.map{it.id}.toSet(),asOf,impact.openingOffset,table.format)
     return next.copy(catalog=next.catalog.copy(csvBatches=next.catalog.csvBatches+batch)).applyLiveRules(batch.rowIds) to batch
 }
 

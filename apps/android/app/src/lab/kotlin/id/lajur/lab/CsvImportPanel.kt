@@ -16,6 +16,10 @@ import androidx.compose.ui.unit.dp
 private fun Style.csvProblem(issue:CsvRowIssue)=when(issue){
     CsvRowIssue.Date->invoke("Tanggal tidak valid atau di luar periode lab","Invalid date or outside session period")
     CsvRowIssue.Amount->invoke("Nominal harus rupiah bulat bertanda","Amount must be signed whole rupiah")
+    CsvRowIssue.BothSides->invoke("Debit dan kredit terisi. Kosongkan salah satunya.","Both sides filled. Clear debit or credit.")
+    CsvRowIssue.NeitherSide->invoke("Isi nominal debit atau kredit.","Enter a debit or credit.")
+    CsvRowIssue.Debit->invoke("Debit harus rupiah bulat tanpa tanda atau pemisah.","Debit must be unsigned whole rupiah without grouping.")
+    CsvRowIssue.Credit->invoke("Kredit harus rupiah bulat tanpa tanda atau pemisah.","Credit must be unsigned whole rupiah without grouping.")
     CsvRowIssue.Note->invoke("Catatan terlalu panjang","Note too long")
     CsvRowIssue.Width->invoke("Jumlah kolom berbeda","Column count differs")
     CsvRowIssue.DuplicateRef->invoke("Identitas OFX sudah tercatat","OFX identity already recorded")
@@ -158,13 +162,25 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                 CsvStage.Review->{
                     val preview=wizard.preview?:return@CompositionLocalProvider
                     val selected=wizard.selected
-                    val rows=preview.rows
-                    val picked=preview.valid.filter{it.index in selected}
-                    val total=picked.sumOf{it.amount?:0L}
+                    val mapping=wizard.mapping?:return@CompositionLocalProvider
+                    var flaggedOnly by remember(preview) { mutableStateOf(false) }
+                    val flagged=remember(preview) { preview.rows.filter { it.issue!=null || it.duplicate } }
+                    val rows=if(flaggedOnly) flagged else preview.rows
+                    val picked=remember(preview,selected) { preview.rows.filter { it.issue==null && it.index in selected } }
+                    val impact=remember(ledger,mapping,picked) { runCatching {
+                        val account=ledger.accounts.single { it.id==mapping.accountId }
+                        ledger.importImpact(account,mapping.recalculate,picked)
+                    }.getOrNull() }
                     FormWithPinnedAction(body={
                         RevealItem(0){Card{
-                            Label(s("Siap diimpor","Ready to import"),13,color=s.muted)
-                            FittedRollingMoney(total,26)
+                            Label(s("Total bersih pilihan","Selected net flow"),13,color=s.muted)
+                            if (impact==null) Label(s("Saldo melampaui batas. Kurangi pilihan.","Balance out of range. Reduce selection."),13,color=s.red)
+                            else {
+                                FittedRollingMoney(impact.total,26)
+                                Label(if (impact.before==impact.after) s("Saldo tetap ","Balance unchanged ")+s.money(impact.after)
+                                    else s("Saldo ","Balance ")+s.money(impact.before)+" → "+s.money(impact.after),13,true,modifier=Modifier.testTag("csv-impact"))
+                                if(impact.openingOffset!=0L) Label(s("Penyesuaian saldo awal ","Opening balance adjustment ")+s.money(impact.openingOffset,true),12,color=s.muted)
+                            }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 Column(Modifier.weight(1f)){Label(picked.size.toString(),20,true);Label(s("Dipilih","Selected"),12,color=s.muted)}
                                 Column(Modifier.weight(1f)){Label(preview.rows.count{it.duplicate||it.issue==CsvRowIssue.DuplicateRef}.toString(),20,true);Label(s("Duplikat","Duplicates"),12,color=s.muted)}
@@ -172,6 +188,10 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                             }
                             Label(if(wizard.format==ImportFormat.Ofx)s("Identitas OFX yang sudah tercatat diblokir. Kecocokan isi perlu diperiksa.","Known OFX identities are blocked. Similar content requires review.")else s("Duplikat tidak dipilih otomatis; periksa sebelum menyertakannya.","Duplicates are not selected automatically; review before including them."),12,color=s.muted)
                         }}
+                        if(flagged.isNotEmpty()) Action(if(flaggedOnly) s("Tampilkan semua baris","Show all rows")
+                            else s("Perlu diperiksa · ","Review flagged · ")+flagged.size,
+                            Modifier.fillMaxWidth().testTag("csv-flagged"),flaggedOnly,!session.saving){flaggedOnly=!flaggedOnly}
+                        if(flaggedOnly) Label(s("Filter tampilan saja. Pilihan lain tetap akan diimpor.","Display filter only. Other selected rows will still be imported."),12,color=s.muted)
                         RevealItem(1){CatalogGroup{
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max=290.dp).testTag("csv-preview-list")){
                                 itemsIndexed(rows,key={_,row->row.index}){i,row->
@@ -179,7 +199,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                                     val checked=row.index in selected
                                     val label=row.note.ifBlank{s("Baris ","Row ")+row.index}
                                     val subtitle=when{
-                                        row.issue!=null->s.csvProblem(row.issue)
+                                        row.issue!=null->s("Baris ","Row ")+row.index+" · "+s.csvProblem(row.issue)
                                         row.duplicate->s("Kemungkinan duplikat","Potential duplicate")
                                         else->listOfNotNull(row.date.toString(),ledger.catalog.payee(row.payeeId)?.name,
                                             row.categorySuggestion?.let{(if(row.enforceCategoryId!=null)s("Kategori: ","Category: ")else s("Saran: ","Hint: "))+ledger.categoryPath(it)}).joinToString(" · ")
@@ -192,7 +212,7 @@ private fun Style.csvStage(stage:CsvStage)=when(stage){
                         Error()
                     },footer={
                         Action(if(session.saving)s("Mengimpor…","Importing…")else s("Impor ","Import ")+picked.size+s(" transaksi"," transactions"),
-                            Modifier.fillMaxWidth().testTag("csv-commit"),true,picked.isNotEmpty()&&!session.saving){model.commitCsv()}
+                            Modifier.fillMaxWidth().testTag("csv-commit"),true,impact!=null&&picked.isNotEmpty()&&!session.saving){model.commitCsv()}
                     })
                 }
                 CsvStage.Done->{
