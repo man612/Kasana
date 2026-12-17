@@ -53,19 +53,26 @@ internal fun dashboardRows(widgets: List<WidgetPlacement>, paired: Boolean): Lis
 internal data class WidgetLine(val title: String, val amount: Long, val color: String? = null, val sourceId: String? = null)
 internal data class WidgetValue(val amount: Long?, val description: String, val rows: List<WidgetLine> = emptyList())
 
+// Match elapsed days for partial months, and use the selected period
+// instead of implicitly resetting the pace widget to the most recent one.
+internal fun Ledger.spendingComparison(view: MonthView): Pair<Long,Long>? {
+    val prior=months.firstOrNull { it.month==view.month.minusMonths(1) } ?: return null
+    val days=minOf(view.points.size,prior.points.size)
+    return periodFlow(view,days).expense to periodFlow(prior,days).expense
+}
+
 internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: Boolean): WidgetValue {
     fun t(id: String, en: String) = if (english) en else id
     fun Iterable<Long>.sumChecked() = fold(0L, ::checkedSum)
-    val current = months.first()
     fun categories(rows: List<Pair<Category, Long>>) = rows.map { WidgetLine(it.first.name, it.second, it.first.color, it.first.id) }
     fun net(rows: List<Entry>) = rows.filter { it.isCashFlow }.map { refundIndex.net(it).signed }.sumChecked()
     return when (widget.id) {
         WidgetId.Balance -> WidgetValue(month.closing, t("Saldo gabungan", "Combined balance"))
         WidgetId.Pace -> {
-            val last = months.getOrNull(1)
-            val previous = last?.entries.orEmpty().filter { it.date.dayOfMonth <= asOf.dayOfMonth }
-            WidgetValue(current.expense, t("Pengeluaran hingga hari ini", "Spent to date"),
-                listOf(WidgetLine(t("Periode sebelumnya · hari setara", "Previous period · same days"), -net(previous.filter { it.signed < 0 }))))
+            val pair=spendingComparison(month)
+            if (pair==null) WidgetValue(month.expense,t("Belum ada bulan pembanding","No prior month"))
+            else WidgetValue(pair.first,t("Pengeluaran · hari setara","Spending · matched days"),
+                listOf(WidgetLine(t("Bulan sebelumnya","Prior month"),pair.second)))
         }
         WidgetId.Spending -> WidgetValue(month.expense, t("Pengeluaran per kategori", "Spending by category"), categories(month.spending))
         WidgetId.Tags -> {
@@ -96,11 +103,11 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
                 WidgetValue(paid, t("Pembayaran tercatat · bukan kewajiban pajak", "Recorded payments · not tax liability"))
             }
         }
-        WidgetId.NetWorth -> WidgetValue(month.closing, t("Aset akun pada fixture · IDR", "Fixture account assets · IDR"))
+        WidgetId.NetWorth -> WidgetValue(month.closing, t("Saldo rekening · IDR", "Account balances · IDR"))
         WidgetId.CashAccounts -> {
             // Cash widget uses account categories, not name guessing.
             val cash = accounts.filter { catalog.accounts[it.id]?.kind in setOf("cash", "current-account", "saving", "digital-wallet") }
-            WidgetValue(cash.map { balances.getValue(it) }.sumChecked(), t("Akun likuid pada fixture", "Fixture liquid accounts"),
+            WidgetValue(cash.map { balances.getValue(it) }.sumChecked(), t("Rekening likuid", "Liquid accounts"),
                 cash.map { WidgetLine(it.name, balances.getValue(it), it.color, it.id) })
         }
         WidgetId.Assets -> WidgetValue(balances.values.sumChecked(), t("Aset dan liabilitas akun", "Account assets and liabilities"),
@@ -108,7 +115,7 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
                 WidgetLine(t("Liabilitas", "Liabilities"), -balances.values.filter { it < 0 }.sumChecked())))
         WidgetId.Credit -> {
             val rows = accounts.filter { (catalog.accounts[it.id]?.creditLimit ?: 0L) > 0L }
-            if (rows.isEmpty()) WidgetValue(null, t("Tidak ada akun kredit pada fixture", "No fixture credit accounts"))
+            if (rows.isEmpty()) WidgetValue(null, t("Belum ada rekening kredit", "No credit accounts"))
             else WidgetValue(rows.map { -balances.getValue(it).coerceAtMost(0) }.sumChecked(), t("Kredit terpakai", "Credit used"))
         }
         WidgetId.Planned -> WidgetValue(planned.map { it.signed }.sumChecked(), t("Arus kas terencana · bukan saldo aktual", "Planned flow · not actual balance"),
@@ -128,6 +135,6 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
         WidgetId.Goals -> WidgetValue(null, t("Tujuan tabungan", "Savings goals"), catalog.goals.filter{it.status!=GoalStatus.Archived}.map { WidgetLine(it.name, goalValue(it), it.color) })
         // The verified web fixture lacks FIRE entitlement/settings. Do not fake an
         // investment forecast or imply this lab has the complete calculator.
-        WidgetId.Fire -> WidgetValue(null, t("FIRE belum tersedia untuk fixture ini", "FIRE is unavailable for this fixture"))
+        WidgetId.Fire -> WidgetValue(null, t("Buka simulasi kebebasan finansial", "Open the financial independence planner"))
     }
 }

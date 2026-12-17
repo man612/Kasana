@@ -7,6 +7,20 @@ import org.junit.Test
 class LedgerTest {
     private val ledger by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
 
+    @Test fun spendingUsesEqualDayCountsForTheSelectedPairOfMonths() {
+        for (index in listOf(0,1,4,9)) {
+            val view=ledger.months[index]
+            val prior=ledger.months[index+1]
+            val days=minOf(view.points.size,prior.points.size)
+            fun expense(m:MonthView)= -m.entries.filter {
+                it.date.dayOfMonth<=days && it.isCashFlow && it.signed<0
+            }.sumOf { it.signed }
+            assertEquals(expense(view) to expense(prior), ledger.spendingComparison(view))
+            assertEquals(expense(view),ledger.widget(WidgetPlacement(WidgetId.Pace),view,false).amount)
+        }
+        assertNull(ledger.spendingComparison(ledger.months.last()))
+    }
+
     @Test fun monthEndProjectionUsesOnlyUnobservedDaysOfThisMonth() {
         val original=ledger.months.first()
         val end=original.month.atEndOfMonth()

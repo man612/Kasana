@@ -21,6 +21,40 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun customizePreviewKeepsNativeTilesAndCancelsUnsavedReorder() {
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
+        ui.onNodeWithTag("balance-config").performClick()
+        ui.onNodeWithTag("save-layout").assertIsDisplayed()
+        capture("widgets-order-id-390")
+        ui.onNodeWithTag("layout-browse").performClick()
+        ui.onNodeWithTag("layout-search").performTextInput("anggaran")
+        capture("widgets-browse-id-390")
+        ui.onNodeWithTag("add-widget-budget").performClick()
+        ui.onNodeWithTag("layout-list").performScrollToNode(hasTestTag("up-budget"))
+        ui.onNodeWithTag("up-budget").performClick()
+        ui.waitForIdle()
+        assertEquals(WidgetId.Budget,model.state.value.widgetDraft!![3].id)
+        assertEquals(defaultWidgets,model.state.value.widgets)
+        ui.onNodeWithTag("save-layout").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("balance").assertIsDisplayed()
+        ui.onNodeWithTag("insight-bills").assertIsDisplayed()
+        ui.onNodeWithTag("insight-spending").assertIsDisplayed()
+        capture("widgets-saved-id-390")
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("widget-budget"))
+        ui.onNodeWithTag("widget-budget").assertIsDisplayed()
+        val saved=model.state.value.widgets
+        ui.onNodeWithTag("balance-config").performClick()
+        ui.onNodeWithTag("layout-reset").performClick()
+        ui.waitForIdle()
+        assertEquals(defaultWidgets,model.state.value.widgetDraft)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertNull(model.state.value.widgetDraft)
+        assertEquals(saved,model.state.value.widgets)
+    }
+
     @Test fun inspectByTapDragAndDayButtonsThenOpenOnlyThatJournalDay() {
         start()
         val model=ui.activity.model
@@ -48,6 +82,9 @@ class LabRenderTest {
         assertEquals(setOf(point.date),book.journalResult(state.journalQuery(book)).groups.keys)
         assertSame(book,state.ledger)
         capture("journal-day-id-390")
+        ui.onNodeWithTag("remove-day").performClick()
+        ui.waitForIdle()
+        assertEquals(JournalFilter(),model.state.value.filters)
     }
 
     @Test fun directorySearchFindsToolsAndReportsAcrossLanguages() {

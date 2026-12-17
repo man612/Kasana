@@ -2,6 +2,14 @@ package id.lajur.lab
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.*
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,14 +34,16 @@ internal fun Style.widgetName(id: WidgetId): String = when (id) {
     WidgetId.Planned -> invoke("Transaksi terencana", "Planned records")
     WidgetId.Subscriptions -> invoke("Tagihan & langganan", "Bills & subscriptions")
     WidgetId.Budget -> invoke("Anggaran", "Budget")
-    WidgetId.Trackers -> invoke("Tracker", "Trackers")
+    WidgetId.Trackers -> invoke("Pelacak", "Trackers")
     WidgetId.Goals -> invoke("Tujuan", "Goals")
     WidgetId.Fire -> "FIRE"
 }
 
 internal fun Session.openWidget(id: WidgetId): Session = when (id) {
     WidgetId.Balance -> copy(panel = Panel.Trend)
-    WidgetId.Spending, WidgetId.CashFlow -> copy(tab = Tab.Analysis, panel = null)
+    WidgetId.Spending -> copy(panel=Panel.Report,report=ReportKind.Spending)
+    WidgetId.CashFlow -> copy(panel=Panel.Report,report=ReportKind.CashFlow)
+    WidgetId.Fire -> copy(panel=Panel.Report,report=ReportKind.Fire,fireDraft=null)
     WidgetId.Latest -> copy(tab = Tab.Journal, panel = null, filters = JournalFilter(), filter = "")
     WidgetId.Planned -> copy(panel = Panel.Planned)
     WidgetId.Subscriptions -> copy(panel = Panel.Bills)
@@ -53,20 +63,12 @@ internal fun WidgetCard(placement: WidgetPlacement, ledger: Ledger, month: Month
         .clip(RoundedCornerShape(20.dp)).background(s.card).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Label(s.widgetName(placement.id), 12, true, s.muted)
-        data.amount?.let { RollingMoney(it, if (placement.width > 1) 26 else 18) }
+        data.amount?.let { FittedRollingMoney(it, if (placement.width > 1) 26 else 18,
+            signed=placement.id==WidgetId.Planned || placement.id==WidgetId.CashFlow) }
         Label(data.description, 12, color = s.muted)
         data.rows.take(if (placement.rows > 1) 5 else 2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(row.title, 12, modifier = Modifier.weight(1f))
-                Label(s.money(row.amount), 12, true)
-            }
-        }
-        if (placement.id == WidgetId.Latest) {
-            month.entries.take(3).forEach { row ->
-                Row {
-                    Label(row.note.ifEmpty { row.category.name }, 12, modifier = Modifier.weight(1f))
-                    Label(s.money(row.signed, true), 12, true)
-                }
+            ValuePair(s.money(row.amount),Modifier.fillMaxWidth(),size=12) {
+                Label(row.title,12,lines=2)
             }
         }
     }
@@ -80,7 +82,7 @@ internal fun WidgetDetail(session: Session, ledger: Ledger, model: LabModel) {
     val data = ledger.widget(placement, ledger.months[session.offset.coerceIn(0, ledger.months.lastIndex)], s.english)
     RevealItem(0) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            data.amount?.let { RollingMoney(it, 30, signed = id == WidgetId.Planned || id == WidgetId.CashFlow) }
+            data.amount?.let { FittedRollingMoney(it, 30, signed = id == WidgetId.Planned || id == WidgetId.CashFlow) }
             Label(data.description, 13, color = s.muted)
         }
     }
@@ -110,7 +112,7 @@ internal fun WidgetDetail(session: Session, ledger: Ledger, model: LabModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WidgetLayoutEditor(session: Session, ledger: Ledger, model: LabModel) {
+internal fun ColumnScope.WidgetLayoutEditor(session: Session, ledger: Ledger, model: LabModel) {
     val s = style
     val draft = session.widgetDraft ?: session.widgets
     var expanded by remember { mutableStateOf<WidgetId?>(null) }
@@ -125,27 +127,97 @@ internal fun WidgetLayoutEditor(session: Session, ledger: Ledger, model: LabMode
         val to = from + by
         if (from < 0 || to !in rows.indices) rows else rows.toMutableList().apply { add(to, removeAt(from)) }
     }
-    RevealItem(0) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Action(s("Reset", "Reset"), Modifier.weight(1f)) { edit { defaultWidgets } }
-            Action(s("Simpan", "Save"), Modifier.weight(1f).testTag("save-layout"), primary = true) {
-                model.update { copy(widgets = widgetDraft ?: widgets, widgetDraft = null, panel = null) }
-            }
-        }
+    val state=rememberLazyListState()
+    val scope=rememberCoroutineScope()
+    val reduced=LocalReducedMotion.current
+    var browse by remember { mutableStateOf(false) }
+    val available=WidgetId.entries.filter { id -> draft.none { it.id==id } }
+    val paired=LocalConfiguration.current.screenWidthDp>=360 && LocalDensity.current.fontScale<=1.12f
+    var search by remember { mutableStateOf("") }
+    LaunchedEffect(search) { if (browse) state.scrollToItem(0) }
+    val matches=available.filter { s.widgetName(it).contains(search.trim(),true) }
+    fun switch(toBrowse:Boolean) {
+        browse=toBrowse
+        search=""
+        scope.launch { state.scrollToItem(0) }
     }
-    Label(s("Widget aktif", "Active widgets"), 13, true, s.muted)
-    draft.forEachIndexed { index, placement ->
-        RevealItem(index + 1) {
-            CatalogGroup {
-                CatalogRow(s.widgetName(placement.id), placement.width.toString() + " × " + placement.rows,
-                    open = { expanded = if (expanded == placement.id) null else placement.id })
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Action("↑", Modifier.weight(1f), enabled = index > 0) { move(placement.id, -1) }
-                    Action("↓", Modifier.weight(1f), enabled = index < draft.lastIndex) { move(placement.id, 1) }
-                    Action(s("Hapus", "Remove"), Modifier.weight(1.7f)) { edit { it.filterNot { p -> p.id == placement.id } } }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Action(s("Aktif","Active")+" · "+draft.size,Modifier.weight(1f).testTag("layout-active")
+            .semantics { selected=!browse },primary=!browse) { switch(false) }
+        Action(s("Tambah","Add")+" · "+available.size,Modifier.weight(1f).testTag("layout-browse")
+            .semantics { selected=browse },primary=browse) { switch(true) }
+    }
+    if (browse) SearchEntry(search,s("Cari widget","Find widget"),"layout-search") { search=it }
+    LazyColumn(Modifier.weight(1f,fill=false).fillMaxWidth().testTag("layout-list"),state=state,
+        verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=8.dp)) {
+        if (browse) {
+            if (matches.isEmpty()) item("empty") {
+                Label(if(available.isEmpty()) s("Semua widget sudah aktif.","All widgets are active.")
+                    else s("Tidak ada hasil.","No matches."),13,color=s.muted)
+            }
+            items(matches,key={ "add-"+it.key }) { id ->
+                CatalogGroup {
+                    CatalogRow(s.widgetName(id),glyph=LajurGlyph.Plus,modifier=Modifier.testTag("add-widget-"+id.key),open={
+                        edit { rows -> if (rows.any { it.id==id }) rows else rows+WidgetPlacement(id) }
+                        expanded=id
+                        browse=false
+                        search=""
+                        scope.launch {
+                            withFrameNanos { }
+                            state.scrollToItem(draft.size+1)
+                        }
+                    })
                 }
-                if (expanded == placement.id) {
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            }
+        } else {
+            item("overview") {
+                val rows=dashboardRows(draft,paired)
+                if (rows.isEmpty()) Label(s("Tambahkan widget untuk mengisi dasbor.","Add widgets to fill your dashboard."),13,color=s.muted)
+                else Column(Modifier.fillMaxWidth().testTag("layout-preview").resizeForContent(),
+                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    rows.forEach { row ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            row.forEach { p ->
+                                val active=expanded==p.id
+                                Box(Modifier.weight(1f).fillMaxHeight().heightIn(min=if (p.rows>1) 74.dp else 48.dp)
+                                    .testTag("layout-preview-"+p.id.key)
+                                    .motionClick {
+                                        expanded=p.id
+                                        val position=draft.indexOfFirst { it.id==p.id }+1
+                                        scope.launch { if(reduced) state.scrollToItem(position) else state.animateScrollToItem(position) }
+                                    }.background(if(active)s.blue.copy(.16f) else s.field,RoundedCornerShape(14.dp))
+                                    .padding(8.dp),contentAlignment=Alignment.Center) {
+                                    Label(s.widgetName(p.id),11,true,if(active)s.blue else s.text,align=androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            itemsIndexed(draft,key={ _,p -> p.id.key }) { index,placement ->
+                val id=placement.id
+                val label=s.widgetName(id)
+                val isOpen=expanded==id
+                Column(Modifier.fillMaxWidth().then(if(reduced) Modifier else Modifier.animateItem())
+                    .clip(RoundedCornerShape(18.dp)).background(s.field).resizeForContent()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).heightIn(min=58.dp).testTag("configure-"+id.key)
+                            .semantics { stateDescription=if(isOpen)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
+                            .motionClick { expanded=if(isOpen)null else id }.padding(horizontal=6.dp,vertical=7.dp),
+                            verticalArrangement=Arrangement.Center) {
+                            Label(label,13,true)
+                            Label(if(isOpen)s("Tutup rincian","Hide details") else
+                                "${placement.width} × ${placement.rows}  ·  "+s("Atur","Edit"),11,color=s.muted)
+                        }
+                        for(step in listOf(-1,1)) {
+                            val up=step<0
+                            Action(if(up)"↑" else "↓",Modifier.width(48.dp)
+                                .testTag((if(up)"up-" else "down-")+id.key)
+                                .semantics { contentDescription=(if(up)s("Naikkan ","Move up ") else s("Turunkan ","Move down "))+label },
+                                enabled=index+step in draft.indices) { move(id,step) }
+                        }
+                    }
+                    if(isOpen) Column(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Label(s("Ukuran", "Size"), 12, color = s.muted)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             placement.id.widths.sorted().forEach { width ->
@@ -175,18 +247,24 @@ internal fun WidgetLayoutEditor(session: Session, ledger: Ledger, model: LabMode
                                 }
                             }
                         }
+                        IntentAction(s("Lepas dari dasbor","Remove from home"),Modifier.fillMaxWidth().testTag("remove-widget-"+id.key),
+                            ActionIntent.Destructive,true) {
+                            edit { rows -> rows.filterNot { it.id==id } }
+                            expanded=null
+                        }
                     }
                 }
             }
         }
     }
-    Label(s("Tambahkan widget", "Add widgets"), 13, true, s.muted)
-    CatalogGroup {
-        WidgetId.entries.filter { id -> draft.none { it.id == id } }.forEach { id ->
-            CatalogRow(s.widgetName(id), if (id == WidgetId.Fire) s("Tidak tersedia di fixture", "Unavailable in fixture") else null,
-                modifier = Modifier.testTag("add-widget-${id.key}"),
-                open = { edit { rows -> if (rows.any { it.id == id }) rows else rows + WidgetPlacement(id) } })
-            SheetRule()
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Action(s("Reset","Reset"),Modifier.testTag("layout-reset")) {
+            edit { defaultWidgets }
+            expanded=null
+            switch(false)
+        }
+        Action(s("Simpan susunan","Save layout"),Modifier.weight(1f).testTag("save-layout"),primary=true) {
+            model.update { if(panel==Panel.WidgetLayout) copy(widgets=widgetDraft ?: widgets,widgetDraft=null,panel=null) else this }
         }
     }
 }

@@ -113,3 +113,11 @@ one shared comparison control, grouped pivot details and exact projection
 bounds. Test period limits, overflow, tap/drag, accessible progress,
 day filtering and unchanged controls against the matching push SHA.
 No physical performance or release acceptance is implied.
+
+23a9642 (49972991518) passed 240 app and 44 shared tests with 235
+synthetic PNGs. Follow-up keeps one-day journal scopes together, uses
+the native balance, spending, bills and recent-activity tiles even when
+customized, and adds a selectable layout preview with search and pinned
+Save. Pace compares the same number of days for the selected months.
+Inspect 320/390 dp, chart and saved-layout evidence in the next matching
+push run. The native lab remains unaccepted for device performance.

@@ -45,8 +45,12 @@ private fun Style.criteria(f: JournalFilter, book: Ledger): List<Criterion> = bu
     f.payment?.let { add(Criterion("payment",payment(it)) { copy(payment=null) }) }
     f.minimum?.let { add(Criterion("min","≥ "+money(it)) { copy(minimum=null) }) }
     f.maximum?.let { add(Criterion("max","≤ "+money(it)) { copy(maximum=null) }) }
-    f.from?.let { add(Criterion("from",invoke("Dari ","From ")+day(it)+" "+it.year) { copy(from=null) }) }
-    f.until?.let { add(Criterion("until",invoke("Sampai ","To ")+day(it)+" "+it.year) { copy(until=null) }) }
+    if (f.from!=null && f.from==f.until) {
+        add(Criterion("day",day(f.from)+" "+f.from.year) { copy(from=null,until=null) })
+    } else {
+        f.from?.let { add(Criterion("from",invoke("Dari ","From ")+day(it)+" "+it.year) { copy(from=null) }) }
+        f.until?.let { add(Criterion("until",invoke("Sampai ","To ")+day(it)+" "+it.year) { copy(until=null) }) }
+    }
     if (f.cashOnly) add(Criterion("cash",invoke("Arus kas","Cash flow")) { copy(cashOnly=false) })
 }
 
@@ -91,6 +95,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         .padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         val scope = when {
             f.monthOnly -> s("Bulan terpilih","Selected month")
+            f.from!=null && f.from==f.until -> s("Harian","Daily")
             f.window!=null || f.from!=null || f.until!=null -> s("Rentang tanggal","Date range")
             else -> null
         }
