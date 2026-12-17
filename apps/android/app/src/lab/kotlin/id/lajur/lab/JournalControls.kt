@@ -104,16 +104,23 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }
         @Composable fun Net(modifier: Modifier) {
             Column(modifier) {
-                Label(s("Selisih","Net flow") + (scope?.let { " · $it" } ?: if (!f.active && query.isBlank()) s(" · Semua bulan"," · All months") else ""), 12, color=s.muted)
+                Label(scope?.let { s("Selisih","Net flow") + " · $it" }
+                    ?: s("Selisih masuk dan keluar","Net cash flow"), 12, color=s.muted)
                 FittedRollingMoney(result.net,25,modifier=Modifier.testTag("journal-net"))
             }
         }
         @Composable fun Plans() {
             val next = upcoming.firstOrNull()
             val tag = if (next == null) "journal-planned" else "journal-upcoming"
-            Column(Modifier.testTag(tag).heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
+            val control = Modifier.testTag(tag).heightIn(min=48.dp).clip(RoundedCornerShape(16.dp))
                 .background(s.field).motionClick { model.update { copy(panel=Panel.Planned) } }
-                .padding(horizontal=12.dp,vertical=5.dp), horizontalAlignment=Alignment.CenterHorizontally,
+                .padding(horizontal=12.dp,vertical=5.dp)
+            if (scale > 1.2f && scale <= 1.65f) Row(control.fillMaxWidth(),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(18.dp))
+                Label(s("Rencana","Planned"),12,true,modifier=Modifier.weight(1f))
+                if (next != null) Label("${upcoming.size} · ${s.day(next.date)}",11,color=s.muted)
+            } else Column(control, horizontalAlignment=Alignment.CenterHorizontally,
                 verticalArrangement=Arrangement.Center) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(15.dp))

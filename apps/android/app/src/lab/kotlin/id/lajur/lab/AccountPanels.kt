@@ -96,27 +96,31 @@ internal fun AccountEditor(session:Session,ledger:Ledger,model:LabModel) {
     val enabled=!session.saving
     FormWithPinnedAction(body={
     RevealItem(0) { Card {
-        Row(Modifier.bringIntoViewRequester(summary), verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            AccountMark(preview, 48.dp, captioned = true)
-            Column(Modifier.weight(1f)) {
-                Label(name.ifBlank{s("Akun baru","New account")},18,true)
-                Label(preview.withProvider(s.accountKind(kind.key)+" · IDR"),12,color=s.muted)
+        if (!designOpen) {
+            Row(Modifier.bringIntoViewRequester(summary), verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                AccountMark(preview, 48.dp, captioned = true)
+                Column(Modifier.weight(1f)) {
+                    Label(name.ifBlank{s("Akun baru","New account")},18,true)
+                    Label(preview.withProvider(s.accountKind(kind.key)+" · IDR"),12,color=s.muted)
+                }
             }
-        }
-        Label(s("Nama akun","Account name"),13,true,s.muted)
-        Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
-        InstitutionPicker(preview, enabled, logoOpen, { logoOpen=it; designOpen=false }) {
-            logo = it
-            previewRevision++
+            Label(s("Nama akun","Account name"),13,true,s.muted)
+            Field(name,s("Nama akun","Account name"),"account-name"){if(enabled) name=it.take(120)}
+            InstitutionPicker(preview, enabled, logoOpen, { logoOpen=it; designOpen=false }) {
+                logo = it
+                previewRevision++
+            }
         }
         CardStylePicker(preview, enabled, designOpen, { designOpen=it; logoOpen=false }) {
             cardStyle=it
             previewRevision++
         }
-        Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
-        Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
-        Palette(color,enabled){color=it}
+        if (!designOpen) {
+            Label(s("Inisial cadangan","Fallback initials"),13,true,s.muted)
+            Field(initials,s("Otomatis","Automatic"),"account-initials"){if(enabled) initials=it.take(8)}
+            Palette(color,enabled){color=it}
+        }
     } }
     if(!editing) RevealItem(1) {
         Card {

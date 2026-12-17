@@ -341,7 +341,28 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
                     selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
             }
         }
-        if (vertical) Column(Modifier.fillMaxWidth().then(track)) {
+        if (includeAll && maxWidth < (68 * slots * scale + 6).dp) {
+            // Keep every type visible with enlarged fonts. Animate the two axes
+            // independently so a diagonal move never stops in a third segment.
+            val x = animateFloatAsState(target % 2f, if (reduced) androidx.compose.animation.core.snap()
+                else spring(Motion.TravelDamping, 490f), label="Journal type column")
+            val y = animateFloatAsState((target.toInt()/2).toFloat(), if (reduced) androidx.compose.animation.core.snap()
+                else spring(Motion.TravelDamping, 490f), label="Journal type row")
+            Column(Modifier.selectableGroup().fillMaxWidth().height(IntrinsicSize.Min)
+                .clip(RoundedCornerShape(21.dp)).background(s.field).padding(3.dp).drawBehind {
+                    val left = x.value.coerceIn(0f,1f)
+                    val top = y.value.coerceIn(0f,1f)
+                    val column = if (layoutDirection == LayoutDirection.Rtl) 1f-left else left
+                    drawRoundRect(s.card, Offset(column*size.width/2f,top*size.height/2f),
+                        Size(size.width/2f,size.height/2f),CornerRadius(18.dp.toPx()))
+                }) {
+                (listOf<Kind?>(null)+Kind.entries).chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth().weight(1f)) {
+                        pair.forEach { Option(it,Modifier.weight(1f).fillMaxHeight()) }
+                    }
+                }
+            }
+        } else if (vertical) Column(Modifier.fillMaxWidth().then(track)) {
             Kind.entries.forEach { Option(it, Modifier.fillMaxWidth()) }
         } else {
             val width = if (includeAll) maxOf(maxWidth, (68 * slots * scale + 6).dp) else maxWidth

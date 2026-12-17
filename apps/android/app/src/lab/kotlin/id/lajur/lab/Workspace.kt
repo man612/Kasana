@@ -488,7 +488,7 @@ private fun Insight(modifier:Modifier,title:String,amount:Long,period:String,cap
     detail:String,tint:Color,glyph:LajurGlyph,open:()->Unit) {
     val s = style
     val progress = rememberReveal(name to detail,360)
-    Column(modifier.heightIn(min=189.dp).clip(RoundedCornerShape(20.dp)).motionClick(onClick=open)
+    Column(modifier.heightIn(min=160.dp).clip(RoundedCornerShape(20.dp)).motionClick(onClick=open)
         .background(s.card).padding(13.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Label(title,13,true,modifier=Modifier.weight(1f))
@@ -497,19 +497,19 @@ private fun Insight(modifier:Modifier,title:String,amount:Long,period:String,cap
         Spacer(Modifier.height(6.dp))
         FittedRollingMoney(amount,19)
         Label(period,11,color=s.muted)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(13.dp))
         Hairline()
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             LajurIcon(glyph,tint,Modifier.size(16.dp).graphicsLayer {
                 rotationZ = (Motion.revealGeometry(progress.value,0)-1f)*28f
             })
             Label(caption,11,color=s.muted)
         }
-        Spacer(Modifier.height(4.dp))
-        Column(Modifier.revealAt(progress,1,5f,.70f)) {
-            Label(name,12,true,lines=2)
-            Label(detail,11,color=s.muted)
+        Spacer(Modifier.height(6.dp))
+        Column(Modifier.revealAt(progress,1,5f,.70f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Label(name,13,true,lines=2)
+            Label(detail,12,color=s.muted)
         }
     }
 }

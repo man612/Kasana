@@ -25,6 +25,8 @@ import kotlin.math.*
 private enum class Finish(val key: String, val id: String, val en: String,
     val ground: Color, val glow: Color, val thread: Color) {
     Tide("tide","Samudra","Ocean",Color(0xff091935),Color(0xff1a559e),Color(0xff96e1ff)),
+    Sky("sky","Langit","Sky",Color(0xff05284b),Color(0xff006baf),Color(0xff87e8ff)),
+    Pine("pine","Pinus","Pine",Color(0xff0c2420),Color(0xff196042),Color(0xffb3e3a2)),
     Halo("halo","Orbit","Orbit",Color(0xff13222e),Color(0xff086367),Color(0xff6ee6cf)),
     Silk("silk","Sutra","Silk",Color(0xff101935),Color(0xff26447d),Color(0xffffc34c)),
     Sun("sun","Senja","Sunset",Color(0xff341321),Color(0xff973411),Color(0xffffc356)),
@@ -40,17 +42,17 @@ private const val PlateWidth = 366f
 private fun makeEngraving(f: Finish): List<Path> {
     val w = PlateWidth
     val h = w / 1.586f
-    val radial = f == Finish.Sun || f == Finish.Halo || f == Finish.Ink
+    val radial = f == Finish.Sun || f == Finish.Halo || f == Finish.Ink || f == Finish.Sky
     return List(if (radial) 27 else 22) { i ->
         val t = i / 26f
         Path().apply {
             if (radial) {
-                val n = when (f) { Finish.Ink -> 16; Finish.Sun -> 9; else -> 5 }
+                val n = when (f) { Finish.Ink -> 16; Finish.Sun -> 9; Finish.Sky -> 2; else -> 5 }
                 for (p in 0..180) {
                     val a = p * 2 * PI / 180
                     val r = (.06f + t*.36f) * (1 + .09f * cos(a*n + 6*t).toFloat())
-                    val x = w * (.78f + r*cos(a).toFloat())
-                    val y = h * .71f + w * r*sin(a).toFloat()
+                    val x = w * ((if (f==Finish.Sky) .69f else .78f) + r*cos(a).toFloat())
+                    val y = h * (if (f==Finish.Sky) .76f else .71f) + w * r*sin(a).toFloat()
                     if (p == 0) moveTo(x,y) else lineTo(x,y)
                 }
                 close()
@@ -66,14 +68,16 @@ internal fun validCardStyle(value: String?) = value == null || Finish.entries.an
 
 private fun Account.finish() = Finish.entries.find { it.key == cardStyle } ?: when (markKey()) {
     "mandiri", "btn", "bjb" -> Finish.Silk
-    "gopay", "bsi", "bni", "bca-digital" -> Finish.Halo
+    "gopay", "bni" -> Finish.Halo
     "jago", "shopeepay", "seabank", "cimb", "ocbc", "linkaja" -> Finish.Sun
     "ovo", CASH_MARK -> Finish.Frost
-    "bca", "bri", "dana", "jenius", "bca-syariah" -> Finish.Tide
+    "dana", "jenius", "bca-digital" -> Finish.Sky
+    "bsi", "permata" -> Finish.Pine
+    "bca", "bri", "bca-syariah" -> Finish.Tide
     else -> Finish.Ink
 }
 
-// Original line engravings, generated at the card's actual width. Cache paths
+// Scale original line engravings to the actual width. Cache paths
 // outside the draw pass. Reveal the pattern below a quiet band for the figures.
 private fun Modifier.engrave(f: Finish, lift: State<Float>) = drawWithCache {
     val w = size.width
@@ -163,8 +167,8 @@ private fun WalletCard(account: Account, book: Ledger, open: Boolean, final: Boo
                 .padding(horizontal=15.dp,vertical=9.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.graphicsLayer {
-                    rotationZ = -5f*(1f-lift.value)
-                    scaleX = .93f + lift.value*.07f
+                    rotationZ = -12f*lift.value*(1f-lift.value)
+                    scaleX = 1f + lift.value*.06f
                     scaleY = scaleX
                 }) { AccountMark(account,36.dp) }
                 ValuePair(amount, Modifier.weight(1f), Color.White, 14) {
@@ -189,7 +193,7 @@ private fun WalletCard(account: Account, book: Ledger, open: Boolean, final: Boo
                         listOf(s("Detail","Details") to select,s("Catat","Record") to record).forEachIndexed { i, (label, onTap) ->
                             Box(Modifier.weight(1f).heightIn(min=48.dp).testTag((if (i==0) "wallet-detail-" else "wallet-record-")+account.id)
                                 .clip(CircleShape).background(Color.Black.copy(.48f)).border(1.dp,Color.White.copy(.18f),CircleShape)
-                                .motionClick(onClick=onTap).padding(6.dp),contentAlignment=Alignment.Center) {
+                                .motionClick(enabled=open,onClick=onTap).padding(6.dp),contentAlignment=Alignment.Center) {
                                 Label(label,13,true,Color.White)
                             }
                         }
@@ -225,13 +229,17 @@ internal fun CardStylePicker(preview: Account, enabled: Boolean, expanded: Boole
     val finish = preview.finish()
     val auto = s("Otomatis","Automatic")
     val state = if (expanded) s("Terbuka","Expanded") else s("Tertutup","Collapsed")
-    CatalogRow(s("Desain kartu","Card design"), (if (preview.cardStyle == null) "$auto · " else "") + s(finish.id,finish.en),
+    val heading = if (expanded) s("Pilih desain kartu","Choose card design") else s("Desain kartu","Card design")
+    val subtitle = if (expanded) preview.name.ifBlank { s("Akun baru","New account") }
+        else (if (preview.cardStyle == null) "$auto · " else "") + s(finish.id,finish.en)
+    CatalogRow(heading,subtitle,
         modifier=Modifier.testTag("card-style").semantics { stateDescription=state },glyph=LajurGlyph.Cards,
         open=if (enabled) ({ focus.clearFocus(); expand(!expanded) }) else null)
     if (expanded) {
         val light = rememberUpdatedState(1f)
         val reveal = rememberReveal(Unit,370)
-        CatalogRow(auto,selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),
+        val default = preview.copy(cardStyle=null).finish()
+        CatalogRow("$auto · "+s(default.id,default.en),selected=preview.cardStyle==null,modifier=Modifier.testTag("finish-auto"),
             open=if(enabled) ({ choose(null); expand(false) }) else null)
         val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
         Finish.entries.chunked(columns).forEachIndexed { index, pair ->

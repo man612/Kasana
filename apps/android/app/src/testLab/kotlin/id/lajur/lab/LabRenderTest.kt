@@ -3072,7 +3072,16 @@ class LabRenderTest {
             capture("wallet-design-large-id-320")
             ui.runOnIdle { model.update { copy(tab=Tab.Journal,panel=null) } }
             assertTrue(bounds("search").right < bounds("journal-filters").left)
+            val quick = listOf("all","Expense","Income","Transfer").map { name ->
+                val tag = "quick-"+name
+                ui.onNodeWithTag(tag).assertIsDisplayed()
+                bounds(tag)
+            }
+            quick.forEach { assertTrue(it.height >= 48f && it.width >= 48f) }
+            assertTrue(quick[0].right<=quick[1].left && quick[1].bottom<=quick[3].top)
+            assertTrue(quick[0].bottom<=quick[2].top && quick[2].right<=quick[3].left)
             capture("journal-large-id-320")
+            ui.onNodeWithTag("quick-Transfer").performClick().assertIsSelected()
         } finally { animationScale(1f) }
     }
 }

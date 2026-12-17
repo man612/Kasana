@@ -262,3 +262,10 @@ above 32,000,000 bytes. Keep the same workflow, budget, resolution, scenarios
 and sampling cadence. Recompress locally generated PNG rows in the host test,
 dropping only fully opaque alpha and checking decoded pixels against the source.
 Reuse six immutable card paths instead of rebuilding them as card height moves.
+
+2ee09a9 passed 316 host tests and 479 PNGs on run 50010125077. Review of the
+320 dp, 150% capture found the fourth type off-screen. Wrap all four into
+a two-axis selector and require four visible, distinct targets. Adjust the
+dashboard card footprint and remove duplicated scope text. Add Sky and Pine
+finishes, distinguish the default DANA and BCA cards, keep emblems upright at
+rest and give the pattern grid priority over the name and fallback fields.
