@@ -191,14 +191,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 } else item("journal-filters") {
                     Column(Modifier.tabItem(reveal, 0)) {
                     JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
-                    if (session.saved || session.canUndo) Row(Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        if (session.saved) Label(s("Perubahan diterapkan", "Changes applied"),
-                            12, true, s.green,
-                            Modifier.weight(1f).testTag("saved").semantics { liveRegion = LiveRegionMode.Polite })
-                        else Spacer(Modifier.weight(1f))
-                        if (session.canUndo) BareAction(s("Urungkan", "Undo"), Modifier.testTag("undo")) { model.undo() }
-                    }
+                    if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                         val allMonths = !filters.active && filter.isBlank()
                         val label = if(allMonths) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
@@ -217,11 +210,22 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
                 if (records.isEmpty() && activityDay==null) item("empty") {
                     Card {
-                        Label(s("Tidak ada transaksi yang cocok", "No matching transactions"), 15, true)
-                        if (filter.isNotBlank()) BareAction(s("Hapus pencarian", "Clear search"),
-                            Modifier.testTag("clear-query")) { model.update { copy(filter = "") } }
-                        if (filters.active) BareAction(s("Ubah filter", "Edit filters"),
-                            Modifier.testTag("empty-filters")) { model.update { copy(panel = Panel.Filters) } }
+                        if (filter.isBlank() && !filters.active) {
+                            PanelHeading(LajurGlyph.List, s("Jurnal masih kosong", "No entries yet"),
+                                s("Transaksi yang kamu catat akan muncul di sini.", "Your recorded transactions will appear here."))
+                            Action(s("Catat transaksi", "Record a transaction"),
+                                Modifier.fillMaxWidth().testTag("empty-add"), primary = true, onClick = model::openEditor)
+                        } else PanelHeading(LajurGlyph.Sliders,
+                            s("Tidak ada transaksi yang cocok", "No matching transactions"),
+                            when {
+                                filters.active && filter.isNotBlank() -> s("Coba kata lain atau ubah filter.", "Try a different search or edit filters.")
+                                filters.active -> s("Periksa periode dan filter yang dipilih.", "Check the period and filters.")
+                                else -> s("Coba kata lain atau hapus pencarian.", "Try another term or clear the search.")
+                            })
+                        if (filter.isNotBlank()) Action(s("Hapus pencarian", "Clear search"),
+                            Modifier.fillMaxWidth().testTag("clear-query")) { model.update { copy(filter = "") } }
+                        if (filters.active) Action(s("Ubah filter", "Edit filters"),
+                            Modifier.fillMaxWidth().testTag("empty-filters")) { model.update { copy(panel = Panel.Filters) } }
                     }
                 }
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->

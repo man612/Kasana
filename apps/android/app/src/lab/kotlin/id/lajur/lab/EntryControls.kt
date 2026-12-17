@@ -66,7 +66,9 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
     val ready = !session.saving && !closing && !transferPending
     val retry = session.saveFailed
     if (session.saved && session.createMore && draft.digits.isEmpty()) {
-        Label(s("Tersimpan · Isi transaksi berikutnya", "Saved · Enter the next transaction"), 12, true, s.green,
+        val status = rememberCommitStatus(model)
+        Label(s("Dicatat · ", "Recorded · ") + s.commitMessage(status), 12, true,
+            if (status == DiskStatus.Saved) s.green else s.muted,
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(bottom = 6.dp))
     }
     if (retry) Label(s("Gagal menyimpan. Draf tetap ada.", "Save failed. Draft kept."), 13, color = s.red,

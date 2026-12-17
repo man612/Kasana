@@ -62,6 +62,9 @@ internal class BookPersistence(private val store: BookStore) {
         }
     }
 
+    fun includes(session: Session): Boolean =
+        status.value == DiskStatus.Saved && lastWritten != null && lastWritten == session.committedBook()
+
     fun resumeRestored() {
         if (status.value == DiskStatus.Saved && lastWritten != null) request(Mode.Write)
     }

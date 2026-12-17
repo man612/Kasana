@@ -3441,4 +3441,94 @@ class LabRenderTest {
             assertEquals(ActivityTotals(result.count,result.income,result.expense),actual)
         }
     }
+
+    @Test fun inspectSimilarBeforeWritingAndUndoOnlyTheNewEntry() {
+        start()
+        val model = ui.activity.model
+        val original = requireNotNull(model.state.value.ledger)
+        val first = original.begin().copy(note = "Makan siang", digits = "34500", time = java.time.LocalTime.of(12, 10))
+        val ledger = original.simulate(first)
+        val draft = ledger.begin().copy(note = "Makan siang", digits = "34500", time = java.time.LocalTime.of(12, 15))
+        ui.runOnIdle { model.update { copy(english = false, dark = true, ledger = ledger, panel = Panel.Editor,
+            draft = draft, original = ledger.begin()) } }
+        fun checkSave() {
+            ui.onNodeWithTag("save").performClick()
+            ui.waitUntil(20_000) { model.state.value.similar != null }
+            ui.onNodeWithTag("review-continue").assertIsDisplayed()
+            ui.onNodeWithTag("save").assertDoesNotExist()
+            assertSame(ledger, model.state.value.ledger)
+            assertTrue(bounds("review-continue").bottom <= bounds("review-back").top)
+        }
+        checkSave()
+        capture("review-match-id-390")
+        val previous = requireNotNull(model.state.value.similar)
+        ui.runOnIdle { model.save() }
+        assertSame(previous, model.state.value.similar)
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(draft, model.state.value.draft)
+        checkSave()
+        ui.onNodeWithTag("review-back").performClick()
+        assertEquals(draft, model.state.value.draft)
+        capture("review-return-id-390")
+        checkSave()
+        ui.runOnIdle { model.confirmSimilar(previous) }
+        assertFalse(model.state.value.saving)
+        assertSame(ledger, model.state.value.ledger)
+        ui.onNodeWithTag("review-continue").performClick()
+        ui.waitUntil(20_000) { model.state.value.saved }
+        assertNull(model.state.value.similar)
+        assertEquals(ledger.entries.size + 1, model.state.value.ledger!!.entries.size)
+        assertEquals(ledger.balances.values.sum() - 34500L, model.state.value.ledger!!.balances.values.sum())
+        ui.onNodeWithText("Hanya di sesi ini", useUnmergedTree = true).assertIsDisplayed()
+        capture("journal-session-id-390")
+        ui.onNodeWithTag("undo").performScrollTo().performClick()
+        assertSame(ledger, model.state.value.ledger)
+        ui.onNodeWithTag("undo").assertDoesNotExist()
+        capture("journal-reverted-id-390")
+    }
+
+    @Test fun emptyAndFilteredJournalOfferDifferentWaysOut() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle { model.update { copy(tab = Tab.Journal, english = false, dark = true, filter = "Nolhasil123xyz") } }
+        ui.onNodeWithTag("clear-query").assertIsDisplayed()
+        ui.onNodeWithTag("empty-add").assertDoesNotExist()
+        capture("journal-no-results-id-390")
+        ui.onNodeWithTag("clear-query").performClick()
+        ui.onNodeWithTag("clear-query").assertDoesNotExist()
+        assertEquals("", model.state.value.filter)
+        ui.runOnIdle { model.update { copy(ledger = book.copy(entries = emptyList(), planned = emptyList(), bills = emptyList())) } }
+        ui.onNodeWithTag("empty-add").assertIsDisplayed()
+        capture("journal-first-id-390")
+        ui.onNodeWithTag("empty-add").performClick()
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+    }
+
+    @Test @Config(qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun similarEntryHasReachableActionsWithLongNotesAndLargeType() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        val first = book.begin().copy(digits = "73600", note = "Belanja bahan makanan untuk keluarga ".repeat(8))
+        val ledger = book.simulate(first)
+        val draft = first.copy(key = "again")
+        ui.runOnIdle {
+            model.update { copy(ledger = ledger, panel = Panel.Editor, draft = draft, original = draft, english = false, dark = true) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { LabApp(model) }
+            }
+            model.save()
+        }
+        ui.waitUntil(20_000) { model.state.value.similar != null }
+        ui.onNodeWithTag("review-continue").assertIsDisplayed()
+        ui.onNodeWithTag("review-back").assertIsDisplayed()
+        assertTrue(bounds("review-continue").bottom <= bounds("review-back").top)
+        assertTrue(bounds("review-back").bottom <= 740f)
+        capture("review-long-id-320")
+        ui.onNodeWithTag("review-back").performClick()
+        assertSame(ledger, model.state.value.ledger)
+        assertEquals(draft, model.state.value.draft)
+    }
 }

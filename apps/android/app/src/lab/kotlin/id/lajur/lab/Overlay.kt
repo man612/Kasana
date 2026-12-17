@@ -231,7 +231,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val source = LocalGlassSource.current.takeUnless { opaque }
     val alert = panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
     val directory = panel == Panel.Directory
+    val review = session.similar.takeIf { panel == Panel.Editor }
     val title = when {
+        review != null -> s("Transaksi serupa", "Similar entry")
         panel == Panel.MetadataEditor && session.metadata != null -> {
             val entity = if (session.metadata.kind == MetadataKind.Payee) s("penerima / pengirim", "payee") else s("tag", "tag")
             (if (session.metadata.id == null) s("Tambah ", "Add ") else s("Ubah ", "Edit ")) + entity
@@ -317,8 +319,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             // The parent pins the bottom. Keep the handle and heading flush
             // with the moving top edge instead of leaving an empty upper panel.
             Modifier.animateContentSize(spring(.86f, 408f), alignment = Alignment.TopCenter)
-        LaunchedEffect(panel, closing) {
-            if (closing || panel != Panel.Editor) { focus.clearFocus(force = true); keyboard?.hide() }
+        LaunchedEffect(panel, closing, review) {
+            if (closing || panel != Panel.Editor || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
         }
         Box(Modifier.fillMaxSize().drawWithContent {
             drawRect(Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
@@ -369,7 +371,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         Box(Modifier.size(36.dp, 4.dp).background(s.muted.copy(.48f), CircleShape))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Label(title, 17, true, modifier = Modifier.weight(1f).semantics { heading() })
-                            if (panel == Panel.Editor && session.draft?.templateVisible() == true) {
+                            if (panel == Panel.Editor && review == null && session.draft?.templateVisible() == true) {
                                 TemplateShortcut(templateFocus, !session.saving && !closing) {
                                     opener = Panel.Templates
                                     model.update { if (draft?.key == draftKey) openTemplates() else this }
@@ -393,7 +395,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
-                key(panel) {
+                key(panel, review) {
                     val scroll = when {
                         directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
@@ -401,7 +403,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         panel == Panel.Editor -> Modifier.padding(bottom=12.dp).drawWithContent {
                             val edge = (size.height + visibleHeight - contentHeight).coerceIn(0f, size.height)
                             clipRect(bottom = edge) { this@drawWithContent.drawContent() }
-                        }.fadedScroll(editorScroll)
+                        }.fadedScroll(if (review == null) editorScroll else rememberScrollState())
                         else -> Modifier.fadedScroll(rememberScrollState())
                     }
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
@@ -472,7 +474,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     Action(s("Catat pengeluaran","Record expense"),Modifier.fillMaxWidth().testTag("trial-apply"),true,valid,submit)
                                 })
                             }
-                            Panel.Editor -> Editor(requireNotNull(session.draft), ledger, model,
+                            Panel.Editor -> if (review != null) SimilarEntryBody(review, ledger)
+                            else Editor(requireNotNull(session.draft), ledger, model,
                                 session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
                                 session.receipt?.let(ledger::canDuplicateReceipt)==true, optionsOpen, { optionsOpen = it },
                                 transferPending, { transferPending = it }, templateFocus) { target ->
@@ -564,7 +567,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 if (panel == Panel.Editor) {
                     Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }) {
-                        EntryFooter(session, ledger, model, closing, transferPending)
+                        if (review != null) SimilarEntryActions(review, model, !session.saving && !closing, exit)
+                        else EntryFooter(session, ledger, model, closing, transferPending)
                     }
                 }
                 }

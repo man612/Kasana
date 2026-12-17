@@ -77,7 +77,8 @@ internal data class Session(
     val templates:List<TransactionTemplate> = emptyList(),val appliedTemplateId:String?=null,
     val templateEdit:TemplateEdit?=null,val templateField:TemplateField?=null,val pendingTemplateId:String?=null,
     val pickerBaseline: Draft? = null, val directoryReturn: Panel? = null, val entryOrigin: Panel? = null, val accountGoalId: String? = null,
-    val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null
+    val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null,
+    val similar: SimilarEntry? = null
 ) {
     fun back(): Session = when {
         saving -> this
@@ -176,6 +177,7 @@ internal data class Session(
         panel in setOf(Panel.AccountEdit, Panel.AccountAdjust) -> copy(panel = Panel.AccountDetail, saveFailed = false)
         metadata != null && panel in setOf(Panel.MetadataEditor, Panel.MetadataDelete, Panel.MetadataMerge, Panel.MetadataAlias) ->
             copy(panel = metadata.origin, metadata = null, metadataIssue = null)
+        panel == Panel.Editor && similar != null -> copy(similar = null)
         panel == Panel.Editor && draft?.contentOnly() != original?.contentOnly() -> copy(panel = Panel.Discard)
         panel == Panel.Editor -> cancelDraft()
         draft != null -> copy(panel = Panel.Editor)
@@ -241,7 +243,10 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     fun update(block: Session.() -> Session) {
         val current = mutable.value
         if (!current.saving) {
-            val next = current.block()
+            val proposal = current.block()
+            val next = if (current.similar != null && (proposal.panel != Panel.Editor ||
+                proposal.draft !== current.draft || proposal.ledger !== current.ledger)) proposal.copy(similar = null)
+                else proposal
             mutable.value = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
                 next.copy(directoryReturn = null, accountGoalId = null) else next
         }
@@ -1055,21 +1060,35 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         val previous = undoLedger ?: return@update this
         if (panel != null) this else copy(ledger = previous, undoLedger = null, correctionUndoAccountId = null, saved = false)
     }
-    fun save() {
+    fun save() = submitEntry(null)
+    fun confirmSimilar(review: SimilarEntry) = submitEntry(review)
+
+    private fun submitEntry(review: SimilarEntry?) {
         val current = mutable.value
         val draft = current.draft ?: return
         if (current.panel != Panel.Editor || current.saving) return
         val ledger = current.ledger ?: return
+        // A stale click on Save cannot act as consent. Bind the second
+        // action to this exact review instance and unchanged draft.
+        if (current.similar !== review || (review != null && review.draft !== draft)) return
         if (!ledger.accepts(draft)) return
         val ticket = generation
         mutable.value = current.copy(saving = true, saveFailed = false)
         viewModelScope.launch {
-            val next = withContext(Dispatchers.Default) { runCatching { ledger.simulate(draft) }.getOrNull() }
+            val (match, next) = withContext(Dispatchers.Default) {
+                runCatching {
+                    val candidate = ledger.similarEntry(draft)
+                    if (candidate != null && candidate !== review?.existing)
+                        SimilarEntry(draft, candidate) to null
+                    else null to ledger.simulate(draft)
+                }.getOrNull() ?: (null to null)
+            }
             val live = mutable.value
             if (generation != ticket || live.panel != Panel.Editor || !live.saving ||
                 live.ledger !== ledger || live.draft !== draft) return@launch
-            mutable.value = if (next == null) current.copy(saveFailed = true) else {
-                val base = current.copy(ledger = next, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
+            mutable.value = if (match != null) current.copy(similar = match, saveFailed = false)
+            else if (next == null) current.copy(saveFailed = true, similar = null) else {
+                val base = current.copy(ledger = next, similar = null, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
                     entryOrigin = null, directoryReturn = null, accountGoalId = null,
                     draft = null, original = null, receipt = null, receiptOrigin = null, saved = true, appliedTemplateId=null,
                     tab = Tab.Journal, offset = 0, filter = "", filters = JournalFilter(), saveFailed = false)

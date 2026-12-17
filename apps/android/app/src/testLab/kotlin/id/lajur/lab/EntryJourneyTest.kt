@@ -167,4 +167,94 @@ class EntryJourneyTest {
         assertTrue(data.receiptBudgetAmounts(row.copy(date = plan.end)).isEmpty())
         assertTrue(data.receiptBudgetAmounts(row.copy(isPlanned = true)).isEmpty())
     }
+
+    @Test fun similarEntryNeedsMoreEvidenceThanAnAmountAndNeverComparesEditsToThemselves() {
+        val first = book.begin().copy(digits = "43721", note = "Kopi  sore")
+        val data = book.simulate(first)
+        val again = first.copy(key = "other", note = " kopi sore ", time = java.time.LocalTime.NOON)
+        assertEquals(first.key, data.similarEntry(again)?.id)
+        assertNull(data.similarEntry(again.copy(note = "Sarapan")))
+        assertNull(data.similarEntry(again.copy(date = book.asOf.minusDays(1))))
+        assertNull(data.similarEntry(again.copy(digits = "43722")))
+        assertNull(data.similarEntry(again.copy(kind = Kind.Income)))
+        assertNull(data.similarEntry(again.copy(isPlanned = true)))
+        assertNull(data.similarEntry(again.copy(from = book.accounts.first { it != first.from })))
+        assertNull(data.similarEntry(data.edit(data.entries.first { it.id == first.key })))
+        assertNull(data.similarEntry(first))
+        val referenced = book.simulate(first.copy(reference = "ABC-3045"))
+        assertEquals(first.key, referenced.similarEntry(again.copy(note = "Revisi", reference = " ABC-3045 "))?.id)
+        assertNull(referenced.similarEntry(again.copy(reference = "ABC-3046")))
+        val blank = first.copy(note = "", time = java.time.LocalTime.of(9, 5))
+        val cash = book.simulate(blank)
+        assertNull(cash.similarEntry(blank.copy(key = "evening", time = java.time.LocalTime.of(17, 5))))
+        assertNotNull(cash.similarEntry(blank.copy(key = "same-minute")))
+        assertNull(data.trash(first.key).similarEntry(again))
+    }
+
+    @Test fun similarTransferChecksDestinationAndNeverMatchesAnIncomeOrReverseLeg() {
+        val first = book.begin().copy(kind = Kind.Transfer, digits = "45733", note = "Pindah saldo",
+            to = book.manualAccounts()[1])
+        val data = book.simulate(first)
+        val again = first.copy(key = "copy")
+        assertEquals(first.key, data.similarEntry(again)?.id)
+        assertNull(data.similarEntry(again.copy(to = book.manualAccounts()[2])))
+        assertNull(data.similarEntry(again.copy(from = requireNotNull(first.to), to = first.from)))
+        assertNull(data.similarEntry(again.copy(kind = Kind.Expense, to = null)))
+        val plan = book.planned.first { it.transfer == null && !it.balanceAdjustment }
+        val future = book.edit(plan).copy(editingId = null)
+        assertNotNull(book.similarEntry(future))
+        assertNull(book.similarEntry(future.copy(isPlanned = false)))
+    }
+
+    @Test fun localStatusFollowsActualWritesAndDoesNotSerializeReviewOrMistakeAFailedRetryForSuccess() {
+        val initial = Session(ledger = book)
+        val draft = book.begin().copy(digits = "38231", note = "Tiket")
+        val changed = initial.copy(ledger = book.simulate(draft))
+        val snapshot = requireNotNull(changed.committedBook())
+        val other = draft.copy(key = "different")
+        val pending = changed.copy(draft = other, similar = SimilarEntry(other, snapshot.entries.first()))
+        assertEquals(snapshot, pending.committedBook())
+        assertNull(snapshot.session().similar)
+        assertNull(snapshot.session().draft)
+        var stored = initial.committedBook()
+        var fail = true
+        val disk = BookPersistence(object : BookStore {
+            override fun read() = stored
+            override fun save(book: LocalBook) {
+                if (fail) throw java.io.IOException("Synthetic full storage")
+                stored = book
+            }
+            override fun remove() { stored = null }
+        })
+        kotlinx.coroutines.runBlocking {
+            val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+            val stream = kotlinx.coroutines.flow.MutableStateFlow(initial)
+            try {
+                disk.start(scope, stream)
+                assertEquals(DiskStatus.Off, disk.state.value)
+                assertEquals(initial.committedBook(), disk.open()?.committedBook())
+                assertTrue(disk.includes(initial))
+                assertFalse(disk.includes(changed))
+                disk.resumeRestored()
+                stream.value = changed
+                suspend fun waitFor(expected: DiskStatus) = kotlinx.coroutines.withTimeout(6000L) {
+                    while (disk.state.value != expected) kotlinx.coroutines.delay(5)
+                }
+                waitFor(DiskStatus.WriteFailed)
+                assertEquals(initial.committedBook(), stored)
+                assertFalse(disk.includes(changed))
+                fail = false
+                disk.enable()
+                waitFor(DiskStatus.Saved)
+                assertTrue(disk.includes(pending))
+                assertEquals(snapshot, stored)
+                disk.remove()
+                waitFor(DiskStatus.Off)
+                assertNull(stored)
+                assertFalse(disk.includes(changed))
+            } finally {
+                scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+            }
+        }
+    }
 }

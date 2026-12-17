@@ -368,3 +368,18 @@ text, schedule and spending drill-downs, sheet controls, template fields
 and grouped rows. Inspect the workflow for this exact commit. These
 synthetic host checks do not certify physical keyboard, touch, TalkBack,
 GPU or frame times. No APK, merge, production write or deployment.
+
+## 18 December 2026 WIB · Review before recording and storage feedback
+
+Starting at da04c6f (332 host tests, run 50181678739), review new manual
+entries that match the same account, date, direction and amount plus
+supporting details. Keep posted and planned entries separate. Require a
+fresh explicit decision without merging, dropping or persisting a draft.
+Compare the source and destination for transfers. CSV and bank imports
+keep their separate matching policies. This heuristic cannot prove identity.
+
+Distinguish a change to the session from a verified, opt-in local write.
+Exercise failed writes, retry and removal on an in-memory fake, plus undo,
+stale confirmation, long notes, empty journals and no search matches. Inspect
+the run for this exact source. Physical Keystore, process death, keyboard,
+TalkBack and frame times remain unverified. Use synthetic data only.
