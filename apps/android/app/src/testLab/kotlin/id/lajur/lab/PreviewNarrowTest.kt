@@ -53,7 +53,12 @@ class PreviewNarrowTest {
         val last=bounds("share-"+sample.accounts.last().id)
         assertTrue(first.height>=48f && last.height>=48f && first.bottom<last.top)
         assertTrue(last.bottom<740f && last.right<=306f)
-        ui.onNodeWithText("Rp0",useUnmergedTree=true).assertIsDisplayed()
+        // The rolling amount provides one accessible value over a painted
+        // BasicText. Query the user-facing tree, not both implementation nodes.
+        ui.onAllNodesWithText("Rp0").assertCountEquals(1)
+        ui.onNodeWithTag("portfolio-summary").assert(hasText("Rp0")).assertIsDisplayed()
+        ui.onNodeWithTag("share-"+sample.accounts.first().id).assert(hasText("Rp123.456.789.012"))
+        ui.onNodeWithTag("share-"+sample.accounts.last().id).assert(hasText("−Rp123.456.789.012"))
         capture("accounts-mixed-id-320")
     }
 

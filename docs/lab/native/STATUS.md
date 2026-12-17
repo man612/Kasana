@@ -136,3 +136,9 @@ separates positive and negative account shares and traces an account to
 its journal. Sample both tab travel and editor entry at 32 ms intervals
 on the Compose test clock. These frames demonstrate intermediate UI
 states only. Device animation timing and user acceptance remain open.
+
+8cd14eb (49975053604) ran 247 app tests. The narrow mixed-saldo case
+passed the geometry checks but matched two Rp0 nodes in the unmerged
+tree (the fitted text and its accessibility wrapper). Check the single
+merged value and the two signed row values separately. No screenshot
+or performance acceptance from the failed run.
