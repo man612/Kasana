@@ -1,5 +1,9 @@
 package id.lajur.lab
 
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.provider.Settings
@@ -2552,7 +2556,8 @@ class LabRenderTest {
         ui.onNodeWithTag("close").performClick()
         assertEquals(draft, model.state.value.draft)
         ui.onNodeWithTag("create-more").performClick().assertIsOn()
-        ui.runOnIdle { model.save(); model.save() }
+        ui.onNodeWithTag("save").assertIsEnabled().performTouchInput { doubleClick() }
+        ui.waitForIdle()
         ui.waitUntil(20_000) { model.state.value.saved }
         val next = model.state.value
         assertEquals(book.entries.size + 1, next.ledger!!.entries.size)
@@ -2617,5 +2622,82 @@ class LabRenderTest {
             sample("discard", "close")
             assertEquals(Panel.Discard, ui.activity.model.state.value.panel)
         } finally { ui.mainClock.autoAdvance = true }
+    }
+
+    @Test fun searchLocalAccountRecordCancelAndResumeSameQuery() {
+        start()
+        val model = ui.activity.model
+        val book = model.state.value.ledger!!
+        val account = book.manualAccounts().first()
+        ui.runOnIdle { model.update { copy(english=false) } }
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-search").performTextReplacement(account.name)
+        val hit = "hit-AccountList-"+account.id
+        ui.onNodeWithTag(hit).assertIsDisplayed()
+        capture("entry-search-account-id-390")
+        ui.onNodeWithTag(hit).performClick()
+        ui.onNodeWithTag("account-record").performScrollTo().performClick()
+        assertEquals(account, model.state.value.draft!!.from)
+        ui.onNodeWithTag("close").performClick()
+        assertEquals(Panel.AccountDetail, model.state.value.panel)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag(hit).assertIsDisplayed()
+        assertSame(book, model.state.value.ledger)
+    }
+
+    @Test fun scheduleFromPlanAndValidateIncomeBeforeUndo() {
+        start()
+        val model = ui.activity.model
+        val book = model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english = false, panel = Panel.Planned) } }
+        capture("entry-plan-list-id-390")
+        ui.onNodeWithTag("plan-record").performClick()
+        ui.onNodeWithTag("Income").performClick()
+        ui.onNodeWithTag("amount").performTextReplacement("Rp 42.000")
+        assertTrue(model.state.value.draft!!.isPlanned)
+        capture("entry-planned-income-id-390")
+        ui.onNodeWithTag("more-options").performScrollTo().performClick()
+        ui.onNodeWithTag("planned-toggle").performScrollTo().performClick()
+        ui.onNodeWithTag("save").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { model.state.value.saved }
+        assertEquals(book.balances.values.sum() + 42000L, model.state.value.ledger!!.balances.values.sum())
+        ui.onNodeWithTag("undo").performScrollTo().performClick()
+        assertSame(book, model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers = "in-rID-w360dp-h780dp-port-night-mdpi")
+    fun entryGeometry360() = entryGeometry(360)
+
+    @Test @Config(qualifiers = "in-rID-w412dp-h900dp-port-night-mdpi")
+    fun entryGeometry412() = entryGeometry(412)
+
+    private fun entryGeometry(width: Int) {
+        start()
+        val model = ui.activity.model
+        assertEquals(width, ui.activity.window.decorView.width)
+        ui.runOnIdle { model.update { copy(english = false) } }
+        for (scale in listOf(1f, 1.3f, 1.5f, 2f)) {
+            ui.runOnIdle {
+                ui.activity.setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(1f, scale)) { LabApp(model) }
+                }
+            }
+            if (model.state.value.panel == null) ui.onNodeWithTag("add").performClick()
+            ui.onNodeWithTag("amount").performScrollTo().performTextReplacement("123456789012")
+            for (dark in listOf(true, false)) {
+                ui.runOnIdle { model.update { copy(dark = dark) } }
+                capture("entry-"+width+"-"+(scale*100).toInt()+"-"+if (dark) "dark" else "light")
+            }
+            for (tag in listOf("amount","entry-date","Expense","Income","Transfer","source","other","payment","note","more-options")) {
+                ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+                val box = bounds(tag)
+                assertTrue("$tag on $width at $scale: $box", box.width >= 48f && box.height >= 48f)
+                assertTrue(box.bottom <= bounds("save").top)
+            }
+            for (tag in listOf("save","close","template-open","create-more")) {
+                val box = bounds(tag)
+                assertTrue("$tag on $width at $scale: $box", box.width >= 48f && box.height >= 48f)
+            }
+        }
     }
 }

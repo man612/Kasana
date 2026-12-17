@@ -62,7 +62,10 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                     Label(s("Tidak memengaruhi saldo aktual", "Excluded from actual balances"), 12, color = s.muted)
                 }
             }
-            ledger.planned.sortedBy { it.date }.forEachIndexed { index, entry ->
+            Action(s("Jadwalkan transaksi", "Schedule transaction"), Modifier.fillMaxWidth().testTag("plan-record"), true) {
+                model.update { contextEntry(ledger, Panel.Planned) }
+            }
+            ledger.planned.sortedWith(compareBy<Entry> { it.date }.thenBy { it.time }).forEachIndexed { index, entry ->
                 RevealItem(index + 1) {
                     Column {
                         Label(s.day(entry.date) + " " + entry.date.year, 12, color = s.muted)

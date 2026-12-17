@@ -25,6 +25,8 @@ internal data class FireDraft(val assets:String,val debts:String,val annual:Stri
     val barista:String="",val coastYears:String="",val target:FireTarget=FireTarget.Regular,val sources:Set<FireSource> = emptySet()){
     fun params():FireParams?{
         fun String.num()=replace(',','.').toDoubleOrNull()
+        if (!assets.wholeInput(16) || !debts.wholeInput(16) || !annual.wholeInput(16) ||
+            !contribution.removePrefix("-").wholeInput(16) || (barista.isNotBlank() && !barista.wholeInput())) return null
         return FireParams(assets.num()?:return null,debts.num()?:return null,annual.num()?:return null,
             contribution.num()?:return null,returnPct.num()?:return null,inflation.num()?:return null,withdrawal.num()?:return null,
             lean.num()?:return null,fat.num()?:return null,
@@ -127,9 +129,9 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
         AnimatedVisibility(assumptions){
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Label(s("Aset likuid (IDR)","Liquid assets (IDR)"),13,true)
-                Field(draft.assets,s("Aset","Assets"),"fire-assets",true,18){edit{copy(assets=it.take(12))}}
+                Field(draft.assets,s("Aset","Assets"),"fire-assets",true,18){edit{copy(assets=it)}}
                 Label(s("Kewajiban tetap (IDR)","Fixed liabilities (IDR)"),13,true)
-                Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it.take(12))}}
+                Field(draft.debts,s("Kewajiban","Liabilities"),"fire-debt",true,18){edit{copy(debts=it)}}
                 Action(if(sourceOpen)s("Tutup sumber saldo","Close sources")else s("Pilih sumber saldo","Choose balance sources"),Modifier.fillMaxWidth().testTag("fire-source-choice")){sourceOpen=!sourceOpen}
                 AnimatedVisibility(sourceOpen){
                     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -157,7 +159,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                     local.assumptions(draft.sources)?.let{(a,d)->edit{copy(assets=a.toString(),debts=d.toString())}}
                 }
                 Label(s("Pengeluaran per tahun (IDR)","Annual spending (IDR)"),13,true)
-                Field(draft.annual,s("Pengeluaran","Spending"),"fire-annual",true,18){edit{copy(annual=it.take(12))}}
+                Field(draft.annual,s("Pengeluaran","Spending"),"fire-annual",true,18){edit{copy(annual=it)}}
                 Label(s("Arus dana bulanan (IDR)","Monthly contributions (IDR)"),13,true)
                 val withdraw=draft.contribution.startsWith("-")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -165,7 +167,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                     Action(s("Penarikan","Withdrawal"),Modifier.weight(1f),withdraw){edit{copy(contribution="-"+contribution.removePrefix("-").ifBlank{"0"})}}
                 }
                 Field(draft.contribution.removePrefix("-"),if(withdraw)s("Penarikan","Withdrawal")else s("Setoran","Contribution"),"fire-contribution",true,18){
-                    value->edit{copy(contribution=(if(withdraw)"-"else "")+value.take(12))}
+                    value->edit{copy(contribution=(if(withdraw)"-"else "")+value)}
                 }
                 Action(s("Gunakan arus kas ","Use cash flow ")+seed.months+s(" bulan lengkap"," complete months"),
                     Modifier.fillMaxWidth().testTag("fire-use-cashflow"),enabled=seed.annual!=null){edit{copy(annual=seed.annual.toString(),contribution=seed.contribution.toString())}}
@@ -180,7 +182,7 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 Field(draft.lean,"0.25 – 1","fire-lean"){edit{copy(lean=it.take(6))}}
                 Field(draft.fat,"1 – 3","fire-fat"){edit{copy(fat=it.take(6))}}
                 Label(s("Penghasilan Barista per bulan (opsional)","Barista monthly income (optional)"),13,true)
-                Field(draft.barista,"IDR","fire-barista",true,18){edit{copy(barista=it.take(12))}}
+                Field(draft.barista,"IDR","fire-barista",true,18){edit{copy(barista=it)}}
                 Label(s("Coast: jangka waktu tanpa setoran (tahun, opsional)","Coast: years without contributions (optional)"),13,true)
                 Field(draft.coastYears,"1 – 50","fire-coast"){edit{copy(coastYears=it.filter(Char::isDigit).take(2))}}
                 if(plan==null)Label(s("Periksa batas dan format masukan.","Check input ranges and format."),13,color=s.red)

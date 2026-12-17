@@ -168,7 +168,12 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             val event=parsed?.let{PortfolioEvent(id,kind,it,if(!trade&&!marked)amount.toLongOrNull()?:0 else 0,
                 if(trade||marked)symbol.trim().uppercase(Locale.ROOT)else "",if(trade)units.toLongOrNull()?:0 else 0,
                 if(trade||marked)price.toLongOrNull()?:0 else 0,if(trade)fee.toLongOrNull()?:0 else 0,note)}
-            val valid=event!=null&&parsed!!<=ledger.asOf&&(if(trade)symbol.isNotBlank()&&(units.toLongOrNull()?:0)>0&&(price.toLongOrNull()?:0)>0 else if(marked)symbol.isNotBlank()&&(price.toLongOrNull()?:0)>0 else (amount.toLongOrNull()?:0)>0)
+            val valid = event != null && parsed!! <= ledger.asOf && when {
+                trade -> symbol.isNotBlank() && units.wholeInput(10) && units.toLong() in 1L..1_000_000_000L &&
+                    price.wholeInput() && price.toLong() > 0L && (fee.isEmpty() || fee.wholeInput())
+                marked -> symbol.isNotBlank() && price.wholeInput() && price.toLong() > 0L
+                else -> amount.wholeInput() && amount.toLong() > 0L
+            }
             FormWithPinnedAction({
                 DetailChoice(s("Jenis transaksi","Record type"),s.eventKind(kind),Modifier.testTag("portfolio-event-kind")){expanded=!expanded}
                 if(expanded)CatalogGroup{PortfolioEventKind.entries.forEachIndexed{i,k->
@@ -182,17 +187,17 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     Field(symbol,"BBCA","portfolio-event-symbol"){symbol=it.take(30)}
                     if(trade){
                         Label(s("Jumlah unit bulat","Whole units"),13,true)
-                        Field(units,s("Unit","Units"),"portfolio-event-units"){units=it.filter(Char::isDigit).take(10)}
+                        Field(units,s("Unit","Units"),"portfolio-event-units"){units=it}
                     }
                     Label(s("Harga per unit (IDR)","Unit price (IDR)"),13,true)
-                    Field(price,"IDR","portfolio-event-price",true,18){price=it.take(12)}
+                    Field(price,"IDR","portfolio-event-price",true,18){price=it}
                     if(trade){
                         Label(s("Biaya (IDR)","Fee (IDR)"),13,true)
-                        Field(fee,"IDR","portfolio-event-fee",true,18){fee=it.take(12)}
+                        Field(fee,"IDR","portfolio-event-fee",true,18){fee=it}
                     }
                 }else{
                     Label(s("Nominal (IDR)","Amount (IDR)"),13,true)
-                    Field(amount,"IDR","portfolio-event-amount",true,18){amount=it.take(12)}
+                    Field(amount,"IDR","portfolio-event-amount",true,18){amount=it}
                 }
                 Field(note,s("Catatan","Note"),"portfolio-event-note"){note=it.take(500)}
                 Label(s("Saldo kas dan unit diperiksa ulang pada seluruh urutan transaksi sebelum disimpan.","Cash and units are rechecked across the entire transaction timeline before saving."),12,color=s.muted)

@@ -161,7 +161,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         SheetRule()
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Action(s("Catat","Record"),Modifier.weight(1f).testTag("account-record"),true) {
-                model.update {val new=general.draft(ledger,account);copy(panel=Panel.Editor,draft=new,original=new,receipt=null,saved=false)}
+                model.update {contextEntry(ledger, Panel.AccountDetail)}
             }
             Action(s("Sesuaikan","Adjust"),Modifier.weight(1f).testTag("account-adjust")) {
                 model.update{copy(panel=Panel.AccountAdjust,saveFailed=false)}

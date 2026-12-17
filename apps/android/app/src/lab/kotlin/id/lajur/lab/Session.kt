@@ -76,11 +76,13 @@ internal data class Session(
     val bankConnection:id.lajur.mobile.SampleBankConnection?=null,val bankConnectionId:String?=null,val notFoundFromCheck:Boolean=false,
     val templates:List<TransactionTemplate> = emptyList(),val appliedTemplateId:String?=null,
     val templateEdit:TemplateEdit?=null,val templateField:TemplateField?=null,val pendingTemplateId:String?=null,
-    val pickerBaseline: Draft? = null,
+    val pickerBaseline: Draft? = null, val directoryReturn: Panel? = null, val entryOrigin: Panel? = null,
     val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null
 ) {
     fun back(): Session = when {
         saving -> this
+        panel != null && panel == directoryReturn && draft == null ->
+            copy(panel = Panel.Directory, directoryReturn = null, feature = null)
         panel in setOf(Panel.Split, Panel.Tags) && pickerBaseline != null && pickerBaseline.key == draft?.key ->
             copy(panel = Panel.Editor, draft = pickerBaseline, pickerBaseline = null)
         panel==Panel.Duplicate -> copy(panel=duplicateOrigin?:Panel.Receipt,duplicateOrigin=null)
@@ -193,8 +195,8 @@ internal data class Session(
         if(ledger?.vehicle(account.id)!=null)copy(panel=Panel.VehicleDetail,selectedVehicleId=account.id,groupReturnId=groupId,vehicleIssue=null)
         else if(loan)copy(panel=Panel.LoanDetail,selectedLoanId=account.id,selectedLoanPaymentId=null,groupReturnId=groupId,loanIssue=null)
         else copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=groupId,saveFailed=false)
-    fun cancelDraft() = copy(panel = if (draft?.editingId != null && receipt != null) Panel.Receipt else null,
-        draft = null, original = null, saveFailed = false, createMore = false, appliedTemplateId=null,
+    fun cancelDraft() = copy(panel = if (draft?.editingId != null && receipt != null) Panel.Receipt else entryOrigin,
+        entryOrigin = null, draft = null, original = null, saveFailed = false, createMore = false, appliedTemplateId=null,
         templateEdit=null,templateField=null,pendingTemplateId=null,duplicateOrigin=null,pendingOptionalField=null)
 }
 
@@ -231,7 +233,11 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     }
     fun update(block: Session.() -> Session) {
         val current = mutable.value
-        if (!current.saving) mutable.value = current.block()
+        if (!current.saving) {
+            val next = current.block()
+            mutable.value = if (next.panel == null && next.directoryReturn != null)
+                next.copy(directoryReturn = null) else next
+        }
     }
     fun changeVenture(change:Ledger.()->Ledger,target:Panel,dealId:String?=null,platformId:String?=null){
         val current=mutable.value;val ledger=current.ledger?:return
@@ -1057,6 +1063,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                 live.ledger !== ledger || live.draft !== draft) return@launch
             mutable.value = if (next == null) current.copy(saveFailed = true) else {
                 val base = current.copy(ledger = next, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
+                    entryOrigin = null, directoryReturn = null,
                     draft = null, original = null, receipt = null, receiptOrigin = null, saved = true, appliedTemplateId=null,
                     tab = Tab.Journal, offset = 0, filter = "", filters = JournalFilter(), saveFailed = false)
                 if (current.createMore && draft.editingId == null) {

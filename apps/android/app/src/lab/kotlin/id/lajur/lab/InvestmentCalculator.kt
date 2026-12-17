@@ -69,8 +69,8 @@ internal fun InvestmentCalculator(ledger: Ledger) {
     var expanded by remember { mutableStateOf(false) }
     var showPresets by remember { mutableStateOf(false) }
     val params=remember(initial,contribution,years,rate,inflation) {
-        InvestmentProjectionParams(initial.ifEmpty{"0"}.toDoubleOrNull() ?: Double.NaN,
-            contribution.ifEmpty{"0"}.toDoubleOrNull() ?: Double.NaN,
+        InvestmentProjectionParams(initial.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,
+            contribution.ifEmpty{"0"}.takeIf { it.wholeInput(16) }?.toDoubleOrNull() ?: Double.NaN,
             years.ifEmpty{"0"}.toIntOrNull() ?: -1,rate.replace(',','.').toDoubleOrNull() ?: Double.NaN,
             inflation.toDouble())
     }
@@ -90,10 +90,10 @@ internal fun InvestmentCalculator(ledger: Ledger) {
                 exit=if(reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically()+fadeOut()) {
                 Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Label(s("Saldo awal","Initial balance"),13,true,s.muted)
-                    Field(initial,s("Saldo awal","Initial balance"),"projection-initial",true){initial=it.take(12)}
+                    Field(initial,s("Saldo awal","Initial balance"),"projection-initial",true){initial=it}
                     Action(s("Gunakan saldo saat ini","Use current balance"),Modifier.fillMaxWidth().testTag("projection-use-current")){initial=currentBalance.toString()}
                     Label(s("Setoran per bulan","Monthly contribution"),13,true,s.muted)
-                    Field(contribution,s("Setoran","Contribution"),"projection-contribution",true){contribution=it.take(12);seedPeriod=0}
+                    Field(contribution,s("Setoran","Contribution"),"projection-contribution",true){contribution=it;seedPeriod=0}
                     Label(s("Rata-rata arus kas bersih","Average net cash flow"),12,color=s.muted)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         listOf(3,6,12,-1).forEach { n ->

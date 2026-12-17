@@ -124,7 +124,7 @@ internal fun Editor(
         }
     }
     if (draft.isPlanned || draft.splits.isNotEmpty()) {
-        Label(s("Transfer perlu transaksi tanpa jadwal dan pembagian.", "Transfers require no schedule or splits."),
+        Label(s("Nonaktifkan jadwal dan pembagian untuk transfer.", "Transfers require no schedule or splits."),
             12, color = s.muted, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
     }
     @Composable fun Account(modifier: Modifier) {
@@ -145,7 +145,7 @@ internal fun Editor(
         val labels = listOf(draft.from.name, if (transfer) draft.to?.name ?: s("Pilih tujuan","Choose account") else draft.category.name)
         val cell = (maxWidth.value - 8f) / 2f
         if (cell >= 128 && LocalDensity.current.fontScale <= 1.25f &&
-            fitsEntryRow(labels, 13, cell - 36f)) {
+            fitsEntryRow(labels, 13, cell - 18f)) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Account(Modifier.weight(1f).fillMaxHeight())
                 Detail(Modifier.weight(1f).fillMaxHeight())
@@ -296,7 +296,8 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
         target, spring(Motion.TravelDamping, 490f), label = "Transaction kind")
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), 13, (maxWidth.value - 6f) / slots - 5f)
+    val kindSize = if (includeAll || scale > 1.25f) 12 else 13
+    val vertical = !includeAll && !fitsEntryRow(Kind.entries.map(s::kind), kindSize, (maxWidth.value - 6f) / slots - 5f)
     val radius = if (vertical) 18.dp else 28.dp
     val track = Modifier.selectableGroup().clip(RoundedCornerShape(radius))
         .background(s.field).padding(3.dp).drawBehind {
@@ -314,7 +315,7 @@ internal fun KindTrack(kind: Kind?, includeAll: Boolean = false, saving: Boolean
         Box(modifier.heightIn(min = 48.dp).testTag(tag)
             .motionSelect(selected, enabled = available) { select(item) }
             .padding(horizontal = 2.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-            Label(if (item == null) s("Semua","All") else s.kind(item), if (includeAll) 12 else 13,
+            Label(if (item == null) s("Semua","All") else s.kind(item), kindSize,
                 selected, if (selected) s.text else if (!available) s.muted.copy(.55f) else s.muted, align = TextAlign.Center)
         }
     }
@@ -341,7 +342,7 @@ private fun ChoiceTile(
     Column(modifier.heightIn(min = 76.dp).motionClick(enabled = enabled, onClick = open)
         .clip(RoundedCornerShape(18.dp)).background(s.field)
         .then(if (missing) Modifier.border(1.dp, s.blue, RoundedCornerShape(18.dp)) else Modifier)
-        .padding(horizontal=10.dp,vertical=8.dp),
+        .padding(horizontal=9.dp,vertical=8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -353,11 +354,9 @@ private fun ChoiceTile(
                 alpha=.72f+.28f*Motion.reveal(iconReveal.value,0)
             }){mark()}
             Label(name, 11, color = s.muted, modifier = Modifier.weight(1f))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label(value, 13, true, if (missing) s.blue else s.text, modifier=Modifier.weight(1f))
             ChoiceChevron()
         }
+        Label(value, 13, true, if (missing) s.blue else s.text)
     }
 }
 

@@ -105,9 +105,16 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
 }
 
 @Composable
-internal fun DirectoryPanel(model: LabModel) {
+internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
+    list: androidx.compose.foundation.lazy.LazyListState, change: (String) -> Unit) {
     val s = style
-    var query by remember { mutableStateOf("") }
+    val index = remember(book) { book.directoryIndex() }
+    val results = remember(index, query) {
+        val term = query.trim()
+        val tokens = term.split(' ').filter { it.isNotBlank() }
+        if (term.length < 2) emptyList() else index.filter { it.matches(tokens) }
+            .sortedBy { if (it.title.startsWith(term, true)) 0 else 1 }
+    }
     val catalog = remember(s,model) { destinations(s,model) }
     val groups = remember(query,catalog) {
         val tokens = query.trim().split(' ').filter { it.isNotBlank() }
@@ -119,16 +126,17 @@ internal fun DirectoryPanel(model: LabModel) {
             if (hits.isEmpty()) null else group to hits
         }
     }
-    val list = rememberLazyListState()
-    LaunchedEffect(query) { list.scrollToItem(0) }
-    SearchEntry(query,s("Cari menu atau laporan","Search menus and reports"),"menu-search") { query=it }
+    SearchEntry(query,s("Cari menu, laporan, atau nama","Search menus, reports or names"),"menu-search") {
+        list.requestScrollToItem(0)
+        change(it)
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (maxWidth >= 306.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().testTag("menu-list"),state=list,
             verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=16.dp)) {
             item("status") {
-                val count=groups.sumOf { it.second.size }
+                val count=groups.sumOf { it.second.size } + results.size
                 Label(if (query.isBlank()) s("Data simulasi · offline","Synthetic data · offline")
                     else if (count==0) s("Tidak ada hasil. Coba kata lain.","No results. Try another word.")
                     else s("$count hasil","$count results"),12,color=s.muted,
@@ -153,6 +161,23 @@ internal fun DirectoryPanel(model: LabModel) {
                             }
                         }
                     }
+                }
+            }
+            if (results.isNotEmpty()) item("local-names", "heading") {
+                Label(s("Di buku ini", "In this book"), 14, true, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
+            }
+            items(results.size, key = { "hit-" + results[it].key }, contentType = { "record" }) { i ->
+                val hit = results[i]
+                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag("hit-" + hit.key)
+                    .motionClick { model.update { openDirectoryHit(book, hit) } }
+                    .background(s.field, RoundedCornerShape(16.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LajurIcon(hit.route.glyph(), s.blue)
+                    Column(Modifier.weight(1f)) {
+                        Label(hit.title, 13, true)
+                        Label(s.featureName(hit.route), 12, color = s.muted)
+                    }
+                    ChoiceChevron()
                 }
             }
         }

@@ -45,6 +45,9 @@ private fun Ledger.actionIds(kind:AutoActionKind):Set<String> = when(kind){
 private fun AutoCondition.bounds(max:Long):Boolean {
     val lo=lower.toLongOrNull()
     val hi=upper.toLongOrNull()
+    val digits = if (field == AutoField.Day) 2 else 12
+    if (op != AutoOp.AtMost && !lower.wholeInput(digits)) return false
+    if (op in listOf(AutoOp.AtMost, AutoOp.Between) && !upper.wholeInput(digits)) return false
     val minimum=if(field==AutoField.Day)1L else 0L
     return when(op){
         AutoOp.Between -> lo!=null&&hi!=null&&lo in minimum..max&&hi in lo..max

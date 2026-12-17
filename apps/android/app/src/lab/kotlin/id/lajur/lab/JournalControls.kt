@@ -284,7 +284,7 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
             }
             if(draft.source !is JournalSource.Budget) {
                 SheetRule()
-                Choices("category",s("Kategori","Category"),ledger.categories.map { it.id to it.name },draft.categoryId) {
+                Choices("category",s("Kategori","Category"),ledger.orderedCategories().map { it.id to ledger.categoryPath(it.id) },draft.categoryId) {
                     draft=draft.copy(categoryId=it)
                 }
             }
@@ -304,11 +304,11 @@ internal fun FilterPanel(session:Session,ledger:Ledger,model:LabModel) {
         }
         Row(verticalAlignment=Alignment.CenterVertically) {
             Label(s("Hanya arus kas bersih","Only nonzero cash flow"),13,true,modifier=Modifier.weight(1f))
-            SmallToggle(draft.cashOnly,draft.kind!=Kind.Transfer,"filter-cash") { draft=draft.copy(cashOnly=!draft.cashOnly) }
+            SmallToggle(draft.cashOnly,draft.kind!=Kind.Transfer,"filter-cash",s("Hanya arus kas bersih","Only nonzero cash flow")) { draft=draft.copy(cashOnly=!draft.cashOnly) }
         }
         if(ledger.refunds.isNotEmpty() || draft.refundsOnly) Row(verticalAlignment=Alignment.CenterVertically) {
             Label(s("Terkait pengembalian","Linked to refunds"),13,true,modifier=Modifier.weight(1f))
-            SmallToggle(draft.refundsOnly,true,"filter-refunds") { draft=draft.copy(refundsOnly=!draft.refundsOnly) }
+            SmallToggle(draft.refundsOnly,true,"filter-refunds",s("Terkait pengembalian","Linked to refunds")) { draft=draft.copy(refundsOnly=!draft.refundsOnly) }
         }
     },footer={
         Column {

@@ -243,6 +243,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val internalPicker = panel in listOf(Panel.Source, Panel.Destination, Panel.Category, Panel.Payment)
     val picker = internalPicker || panel in listOf(Panel.DatePicker, Panel.Payee, Panel.Tags)
     val draftKey = session.draft?.key
+    var directoryQuery by remember { mutableStateOf("") }
+    val directoryList = androidx.compose.foundation.lazy.rememberLazyListState()
     val editorScroll = key(draftKey) { rememberScrollState() }
     val templateFocus = remember(draftKey) { FocusRequester() }
     var optionsOpen by remember(draftKey) { mutableStateOf(session.draft?.url?.let { !validLink(it) } == true) }
@@ -389,7 +391,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         when (panel) {
-                            Panel.Directory -> DirectoryPanel(model)
+                            Panel.Directory -> DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
                             Panel.Duplicate -> Confirmation(title,
                                 s("Buat draf baru dari rincian saat ini. Transaksi asli tidak berubah. Tanggal disesuaikan ke sesi ini.",
                                     "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),

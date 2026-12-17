@@ -81,8 +81,8 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
         }
         AutoField.Amount,AutoField.Day->{
             if(c.field==AutoField.Amount)Label("IDR",12,color=s.muted)
-            if(c.op!=AutoOp.AtMost)Field(c.lower,if(c.op==AutoOp.Equals)s("Nilai","Value")else s("Minimum","Minimum"),"$tag-low",true,17){change(c.copy(lower=it.take(12)))}
-            if(c.op in listOf(AutoOp.AtMost,AutoOp.Between))Field(c.upper,s("Maksimum","Maximum"),"$tag-high",true,17){change(c.copy(upper=it.take(12)))}
+            if(c.op!=AutoOp.AtMost)Field(c.lower,if(c.op==AutoOp.Equals)s("Nilai","Value")else s("Minimum","Minimum"),"$tag-low",c.field==AutoField.Amount,17){change(c.copy(lower=it))}
+            if(c.op in listOf(AutoOp.AtMost,AutoOp.Between))Field(c.upper,s("Maksimum","Maximum"),"$tag-high",c.field==AutoField.Amount,17){change(c.copy(upper=it))}
         }
         AutoField.Direction->AutoChoice(s("Jenis","Direction"),c.direction,listOf(Kind.Expense,Kind.Income),
             {if(it==Kind.Income)s("Pemasukan","Income")else s("Pengeluaran","Expense")},"$tag-direction"){change(c.copy(direction=it))}

@@ -71,10 +71,10 @@ internal fun SplitPanel(draft: Draft, ledger: Ledger, model: LabModel) {
                     }
                     }
                     Field(row.digits, s("Nominal", "Amount"), "split-amount-${index}", numeric = true) {
-                        editRow(row.key) { old -> old.copy(digits = entryDigits(it, s.english)) }
+                        editRow(row.key) { old -> old.copy(digits = it) }
                     }
-                    if (remaining != null && remaining > 0L && (row.digits.isEmpty() || row.amount != null)) {
-                        val fill = remaining + (row.amount ?: 0L)
+                    if (remaining != null && remaining > 0L && row.digits.isEmpty()) {
+                        val fill = remaining
                         Action(s("Gunakan sisa · ", "Fill remaining · ") + s.money(fill),
                             Modifier.fillMaxWidth().testTag("split-fill-$index")) {
                             editRow(row.key) { it.copy(digits = fill.toString()) }

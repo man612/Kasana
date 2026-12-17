@@ -84,6 +84,11 @@ internal fun CategoryPanel(session:Session,ledger:Ledger,model:LabModel) {
                 }
             }}
             RevealItem(1){CatalogGroup {
+                if (!category.protected) {
+                    CatalogRow(s("Catat transaksi","Record transaction"), glyph = LajurGlyph.Plus,
+                        modifier = Modifier.testTag("category-record"), open = { model.update { contextEntry(ledger, Panel.CategoryDetail) } })
+                    SheetRule()
+                }
                 CatalogRow(s("Lihat transaksi","View transactions"),open={model.update{
                     copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(categoryId=category.id),selectedEntityId=null)
                 }})

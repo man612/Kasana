@@ -167,3 +167,9 @@ to the header and repeat entry to the footer. A single disclosure contains
 planning, splits and metadata. Recheck whole-IDR paste, cancellation, transfer
 direction, accidental repeat saves and picker transitions on its own push.
 Physical input, assistive technology, frame pacing and acceptance remain open.
+
+074f80e compiled. Run 49980224738 had 2 failures in 250 app tests.
+The 320 dp paired tiles fell back to a column and the repeat-save case
+timed out. Reallocate the chevron to the label row and dispatch two taps
+on the visible action. Exercise contextual entry, name search, day totals,
+income/undo, and 360/412 dp at 100–200% in the follow-up. No route promoted.

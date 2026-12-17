@@ -186,15 +186,25 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 if (records.isEmpty()) item("empty") {
-                    Label(s("Tidak ada transaksi yang cocok", "No matching transactions"), modifier = Modifier.padding(top = 24.dp))
-                    BareAction(s("Hapus pencarian", "Clear search")) { model.update { copy(filter = "", filters = JournalFilter()) } }
+                    Card {
+                        Label(s("Tidak ada transaksi yang cocok", "No matching transactions"), 15, true)
+                        if (filter.isNotBlank()) BareAction(s("Hapus pencarian", "Clear search"),
+                            Modifier.testTag("clear-query")) { model.update { copy(filter = "") } }
+                        if (filters.active) BareAction(s("Ubah filter", "Edit filters"),
+                            Modifier.testTag("empty-filters")) { model.update { copy(panel = Panel.Filters) } }
+                    }
                 }
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->
                     item(date.toString(), "day") {
-                        Row(Modifier.tabItem(reveal, groupIndex + 1).fillMaxWidth().padding(top = 14.dp, bottom = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Label(s.day(date) + " " + date.year, 12, true, s.muted, Modifier.semantics { heading() })
-                            Box(Modifier.weight(1f)) { Hairline() }
+                        val net = remember(summary, date) { summary.netOn(date) }
+                        val amount = s.money(net, true)
+                        ValuePair(amount, Modifier.tabItem(reveal, groupIndex + 1).fillMaxWidth()
+                            .padding(top = 14.dp, bottom = 2.dp).testTag("journal-day-" + date)
+                            .clearAndSetSemantics {
+                                heading()
+                                contentDescription = s.day(date) + " " + date.year + s(", arus bersih ", ", net flow ") + amount
+                            }, s.muted, 12) {
+                            Label(s.day(date) + " " + date.year, 12, true, s.muted)
                         }
                     }
                     itemsIndexed(rows, key = { _, it -> it.id }, contentType = { _, _ -> "entry" }) { index, e ->

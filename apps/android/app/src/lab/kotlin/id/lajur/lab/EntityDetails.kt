@@ -67,6 +67,9 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             } }
             RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 CatalogGroup {
+                    CatalogRow(s("Catat transaksi", "Record transaction"), glyph = LajurGlyph.Plus,
+                        modifier = Modifier.testTag("payee-record"), open = { model.update { contextEntry(ledger, Panel.PayeeDetail) } })
+                    SheetRule()
                     CatalogRow(s("Ubah penerima", "Edit payee"),glyph=LajurGlyph.Gear,modifier=Modifier.testTag("edit-payee"),
                         open={model.openMetadata(MetadataKind.Payee,id=payee.id)})
                     SheetRule()
@@ -96,6 +99,9 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
             } }
             RevealItem(1) { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 CatalogGroup {
+                    CatalogRow(s("Catat transaksi", "Record transaction"), glyph = LajurGlyph.Plus,
+                        modifier = Modifier.testTag("tag-record"), open = { model.update { contextEntry(ledger, Panel.TagDetail) } })
+                    SheetRule()
                     CatalogRow(s("Ubah tag", "Edit tag"),glyph=LajurGlyph.Gear,modifier=Modifier.testTag("edit-tag"),
                         open={model.openMetadata(MetadataKind.Tag,id=tag.id)})
                     if(!coreTag(tag.name)) {

@@ -24,10 +24,14 @@ private val groupedIdr = Regex("""(?:Rp\s*)?([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)""
 private val groupedEn = Regex("""(?:Rp\s*)?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)""", RegexOption.IGNORE_CASE)
 
 internal fun entryDigits(raw: String, english: Boolean): String {
+    if (raw.length > 64) return raw
     if (raw.all { it in '0'..'9' }) return raw
     val match = (if (english) groupedEn else groupedIdr).matchEntire(raw.trim()) ?: return raw
     return match.groupValues[1].filter { it in '0'..'9' }
 }
+
+internal fun String.wholeInput(maxDigits: Int = 12) =
+    length in 1..maxDigits && all { it in '0'..'9' }
 
 internal fun Ledger.reverseTransfer(draft: Draft): Draft? {
     val destination = draft.to ?: return null
@@ -62,6 +66,10 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
     val draft = session.draft ?: return
     val ready = !session.saving && !closing
     val retry = session.saveFailed
+    if (session.saved && session.createMore && draft.digits.isEmpty()) {
+        Label(s("Tersimpan · Isi transaksi berikutnya", "Saved · Enter the next transaction"), 12, true, s.green,
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(bottom = 6.dp))
+    }
     if (retry) Label(s("Gagal menyimpan. Draf tetap ada.", "Save failed. Draft kept."), 13, color = s.red,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(bottom = 6.dp))
     val title = when {
@@ -87,7 +95,7 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
                 }.background(if (active) s.blue.copy(.12f) else s.field, RoundedCornerShape(24.dp))
                 .padding(horizontal = if (compact) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
-                if (active) SelectionGlyph(true, Modifier.size(22.dp))
+                if (active) SelectionGlyph(true, Modifier.size(20.dp))
                 else LajurIcon(LajurGlyph.Repeat, ink, Modifier.size(20.dp))
                 if (!compact) Label(label, 12, true, ink, Modifier.padding(start = 6.dp).clearAndSetSemantics { })
             }

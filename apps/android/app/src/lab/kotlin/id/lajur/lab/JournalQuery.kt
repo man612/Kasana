@@ -71,6 +71,9 @@ internal data class JournalResult(
 ) {
     val net get() = Math.subtractExact(income,expense)
     val count get() = contributions.size
+    fun netOn(date: LocalDate): Long = groups[date].orEmpty().fold(0L) { sum, row ->
+        checkedSum(sum, contributions.getValue(row.id))
+    }
 }
 
 // Use the original entry for receipts, search and edits. Only the attributed

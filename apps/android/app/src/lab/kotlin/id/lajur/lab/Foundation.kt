@@ -179,7 +179,7 @@ internal fun IntentAction(title: String, modifier: Modifier, intent: ActionInten
 internal fun Field(value: String, hint: String, tag: String, numeric: Boolean = false, amountSize: Int = 21, change: (String) -> Unit) {
     val s = style
     if (numeric) {
-        AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize, change = change)
+        AmountInput(value, hint, tag, s.text, s.field, s.muted, groupSeparator=if(s.english) ',' else '.', fieldFontSize=amountSize) { change(entryDigits(it, s.english)) }
         return
     }
     TextEntry(value, hint, tag, change=change)

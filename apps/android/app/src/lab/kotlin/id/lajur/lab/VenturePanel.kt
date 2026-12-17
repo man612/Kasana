@@ -146,7 +146,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val locked=deal?.events?.isNotEmpty()==true
             val day=runCatching{LocalDate.parse(invested)}.getOrNull()
             val exit=expected.takeIf{it.isNotBlank()}?.let{runCatching{LocalDate.parse(it)}.getOrNull()}
-            val valid=name.isNotBlank()&&(principal.toLongOrNull()?:0)>0&&day!=null&&(expected.isBlank()||exit!=null)&&terms.parsed()!=null&&(fee.isBlank()||fee.toLongOrNull()!=null)
+            val valid=name.isNotBlank()&&principal.wholeInput() && principal.toLong()>0&&day!=null&&(expected.isBlank()||exit!=null)&&terms.parsed()!=null&&(fee.isEmpty()||fee.wholeInput())
             FormWithPinnedAction({
                 Field(name,s("Nama venture","Deal name"),"venture-name"){name=it.take(100)}
                 DetailChoice(s("Platform","Platform"),ledger.venturePlatform(platformId)?.name?:s("Mandiri","Independent"),Modifier.testTag("venture-platform-choice")){choosePlatform=!choosePlatform}
@@ -167,9 +167,9 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                     CatalogGroup{CatalogRow(s("Pokok","Principal"),amount=deal!!.principal);SheetRule();CatalogRow(s("Biaya masuk","Entry fee"),amount=deal.actualEntryFee)}
                 }else{
                     Label(s("Pokok investasi (IDR)","Investment principal (IDR)"),13,true)
-                    Field(principal,"IDR","venture-principal",true,18){principal=it.take(12)}
+                    Field(principal,"IDR","venture-principal",true,18){principal=it}
                     Label(s("Biaya masuk tetap (opsional)","Fixed entry fee (optional)"),13,true)
-                    Field(fee,"IDR","venture-entry-fee",true,18){fee=it.take(12)}
+                    Field(fee,"IDR","venture-entry-fee",true,18){fee=it}
                     Label(s("Tanggal investasi (TTTT-BB-HH)","Investment date (YYYY-MM-DD)"),13,true)
                     Field(invested,"YYYY-MM-DD","venture-investment-date"){invested=it.take(10)}
                     VentureTermFields(terms){terms=it}
@@ -255,7 +255,8 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             val grossRequired=kind !in setOf(VentureEventKind.Initial,VentureEventKind.NavUpdate,VentureEventKind.Writedown)
             val parsedDate=runCatching{LocalDate.parse(date)}.getOrNull()
             val event=parsedDate?.let{VentureEvent(id,kind,it,if(grossRequired)gross.toLongOrNull()?:-1 else 0,if(carryBearing)carry.toLongOrNull()?:-1 else 0,if(navRequired)nav.toLongOrNull() else null,note)}
-            val valid=event!=null&&(runCatching{d.copy(events=d.events+event).metrics(ledger.asOf)}.isSuccess)
+            val valid=event!=null && (!grossRequired || gross.wholeInput()) &&
+                (!carryBearing || carry.wholeInput()) && (!navRequired || nav.wholeInput()) && (runCatching{d.copy(events=d.events+event).metrics(ledger.asOf)}.isSuccess)
             FormWithPinnedAction({
                 DetailChoice(s("Jenis aktivitas","Activity type"),s.ventureKind(kind),Modifier.testTag("venture-event-kind")){if(!initial)expanded=!expanded}
                 if(expanded)CatalogGroup{
@@ -264,13 +265,13 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 if(initial){
                     CatalogGroup{CatalogRow(s("Pokok","Principal"),amount=d.principal);SheetRule();CatalogRow(s("Biaya masuk","Entry fee"),amount=d.actualEntryFee)}
                 }else Field(date,"YYYY-MM-DD","venture-event-date"){date=it.take(10)}
-                if(grossRequired){Label(s("Jumlah bruto (IDR)","Gross amount (IDR)"),13,true);Field(gross,"IDR","venture-event-gross",true,18){gross=it.take(12)}}
+                if(grossRequired){Label(s("Jumlah bruto (IDR)","Gross amount (IDR)"),13,true);Field(gross,"IDR","venture-event-gross",true,18){gross=it}}
                 if(carryBearing){
                     Label(s("Carry aktual (isi 0 bila tidak ada)","Actual carry (enter 0 if none)"),13,true)
-                    Field(carry,"IDR","venture-event-carry",true,18){carry=it.take(12)}
-                    if(gross.toLongOrNull()!=null&&carry.toLongOrNull()!=null&&carry.toLong()<=gross.toLong())VentureMoney(s("Distribusi bersih","Net distribution"),gross.toLong()-carry.toLong())
+                    Field(carry,"IDR","venture-event-carry",true,18){carry=it}
+                    if(gross.wholeInput()&&carry.wholeInput()&&carry.toLong()<=gross.toLong())VentureMoney(s("Distribusi bersih","Net distribution"),gross.toLong()-carry.toLong())
                 }
-                if(navRequired){Label(s("NAB setelah aktivitas (IDR)","NAV after event (IDR)"),13,true);Field(nav,"IDR","venture-event-nav",true,18){nav=it.take(12)}}
+                if(navRequired){Label(s("NAB setelah aktivitas (IDR)","NAV after event (IDR)"),13,true);Field(nav,"IDR","venture-event-nav",true,18){nav=it}}
                 Field(note,s("Catatan","Notes"),"venture-event-note"){note=it.take(500)}
                 Label(s("Aktivitas lokal di luar rekening jurnal. Perubahan divalidasi terhadap seluruh riwayat.","Local activity outside ledger accounts. Changes are validated against the full timeline."),12,color=s.muted)
             },{
