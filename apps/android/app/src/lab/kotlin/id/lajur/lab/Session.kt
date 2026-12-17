@@ -19,21 +19,6 @@ internal enum class Panel {
     Period, Report, AccountCreate, AccountDetail, Categories, Currencies, Appearance, Feature, Trash, Language, GoalDetail, TrackerDetail, PayeeDetail, TagDetail, MetadataEditor, MetadataDelete, MetadataMerge, MetadataAlias, AccountEdit, AccountAdjust, AccountSort, GroupCreate, GroupDetail, GroupEdit, GroupAdd, GroupRemove, GroupDelete, CategoryCreate, CategoryDetail, CategoryEdit, CategoryDelete, GoalCreate, GoalEdit, GoalDelete, TrackerCreate, TrackerEdit, TrackerDelete, TrackerLink, TrackerUnlink, TrashDetail, TrashPurge, TrashRestoreAll, TrashPurgeAll, BillDetail, BillCreate, BillEdit, BillPay, BillSkip, BillDelete, BudgetLineDetail, BudgetLineCreate, BudgetLineEdit, BudgetAssign, BudgetLineDelete, BudgetRename, Loans, LoanDetail, LoanCreate, LoanEdit, LoanPay, LoanPaymentDetail, LoanPaymentDelete, LoanCorrect, LoanDelete, LoanNote, LoanLink, LoanUnlink, AccountGroups, AccountGroupDetail, AccountGroupCreate, AccountGroupEdit, AccountGroupMove, AccountGroupLink, AccountGroupUnlink, AccountGroupDelete, Inventory, VehicleDetail, VehicleCreate, VehicleEdit, VehicleOverride, VehicleDelete, General, DataManagement, DataExport, DataExportConfigure, DataImport, CsvImport, CsvHistory, CsvBatchDetail, CsvBatchDelete, Automations, AutomationEditor, AutomationDiscard, AutomationDelete, AutomationHistory, Optimizations, Reconciliation, ReconcileConfirm, ReconcileRestore, TransferScan, TransferConfirm, Investments, PortfolioDetail, PortfolioEditor, PortfolioDelete, PortfolioEventEditor, PortfolioEventDelete, PortfolioImport, RegisterImport, PayeeSettings, PayeeBulkConfirm, Venture, VenturePlatforms, VenturePlatformEditor, VenturePlatformDelete, VentureDealDetail, VentureDealEditor, VentureDealDelete, VentureEventEditor, VentureEventDelete, Security, SecurityMethods, SecuritySessions, SecurityPassword, SecurityDanger, AiSettings, AiConnectedApps, OAuthConsent, OAuthCallbackLab, SharedWithMe, Household, AiModels, AiFeatures, AiCategorization, StatementImport, MoneyImport, BankConnections, BankConnectionDetail, Billing, Administration, RouteCheck, NotFound
 }
 
-internal data class JournalFilter(val accountId: String? = null, val categoryId: String? = null,
-    val payeeId: String? = null, val tagId: String? = null, val kind: Kind? = null,
-    val monthOnly: Boolean = false) {
-    val active get() = this != JournalFilter()
-    fun accepts(entry: Entry, month: java.time.YearMonth): Boolean =
-        (accountId == null || entry.account.id == accountId) &&
-        (categoryId == null || entry.category.id == categoryId || entry.splits.any { it.category.id == categoryId }) &&
-        (payeeId == null || entry.payeeId == payeeId) &&
-        (tagId == null || tagId in entry.tagIds) &&
-        (kind == null || when (kind) {
-            Kind.Transfer -> entry.transfer != null
-            Kind.Income -> entry.isCashFlow && entry.signed > 0
-            Kind.Expense -> entry.isCashFlow && entry.signed < 0
-        }) && (!monthOnly || java.time.YearMonth.from(entry.date) == month)
-}
 @kotlinx.serialization.Serializable
 internal data class Tuning(val opacity: Int = 92, val radius: Int = 28, val blur: Int = 4, val solid: Boolean = false) {
     init { require(opacity in 86..100 && radius in 20..32 && blur in 0..6) }
@@ -69,7 +54,7 @@ internal data class Session(
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
     val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null,
-    val general:GeneralPrefs=GeneralPrefs(),val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
+    val general:GeneralPrefs=GeneralPrefs(),val journalExport:Boolean=false,val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
     val payeeModeDraft:PayeeCategoryMode=PayeeCategoryMode.Enforce,val payeeSettingsError:Boolean=false,
     val register:RegisterWizard=RegisterWizard(),val registerPickPending:Boolean=false,val registerDateOrder:CsvDateOrder=CsvDateOrder.DayFirst,val registerConfirm:Boolean=false,
     val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
@@ -151,6 +136,7 @@ internal data class Session(
         }
         panel in setOf(Panel.StatementImport,Panel.MoneyImport) -> copy(panel=Panel.DataImport,sourceFiles=emptyList(),sourceIssue=null,sourcePickPending=false,csvFromStatement=false)
         panel==Panel.DataImport -> copy(panel=Panel.DataManagement,csv=CsvWizard(),csvPickPending=false,csvFromStatement=false)
+        panel==Panel.DataExportConfigure && journalExport -> copy(panel=null,journalExport=false,exportRequest=null,exportStatus=null)
         panel==Panel.DataExportConfigure -> copy(panel=Panel.DataExport,exportRequest=null,exportStatus=null)
         panel==Panel.DataExport -> copy(panel=Panel.DataManagement,exportRequest=null,exportStatus=null)
         panel in setOf(Panel.VehicleDetail,Panel.VehicleCreate) -> copy(panel=Panel.Inventory,selectedVehicleId=null,vehicleIssue=null)
@@ -698,6 +684,8 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         val current=mutable.value
         val ledger=current.ledger?:return false
         if(current.panel!=Panel.DataExportConfigure||current.saving||!spec.valid(ledger))return false
+        if(current.journalExport != (spec.journal != null))return false
+        if(current.journalExport && spec.journal != current.journalQuery(ledger))return false
         mutable.value=current.copy(saving=true,exportRequest=spec,exportStatus=null)
         return true
     }
@@ -1019,7 +1007,11 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         mutable.value = current.copy(saving=true,saveFailed=false)
         viewModelScope.launch {
             val next = withContext(Dispatchers.Default) {
-                runCatching { expected.applyJournalChange(change) }.getOrNull()
+                runCatching {
+                    val visible = expected.journalResult(current.journalQuery(expected))
+                    require(change.ids.all { it in visible.contributions })
+                    expected.applyJournalChange(change)
+                }.getOrNull()
             }
             if (ticket != generation || mutable.value.ledger !== expected) return@launch
             mutable.value = if (next == null) current.copy(saveFailed=true) else current.copy(
@@ -1044,7 +1036,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     }
     fun undo() = update {
         val previous = undoLedger ?: return@update this
-        if (panel != null) this else copy(ledger = previous, undoLedger = null, correctionUndoAccountId = null, saved = false, offset = 0)
+        if (panel != null) this else copy(ledger = previous, undoLedger = null, correctionUndoAccountId = null, saved = false)
     }
     fun save() {
         val current = mutable.value

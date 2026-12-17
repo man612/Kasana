@@ -27,7 +27,7 @@ internal fun ReportPeriod(ledger: Ledger, month: MonthView, model: LabModel) {
 }
 
 @Composable
-internal fun PivotPanel(ledger:Ledger,month:MonthView) {
+internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
     val s=style
     var axis by remember { mutableStateOf(PivotAxis.Category) }
     var shown by remember(axis,month.month) { mutableIntStateOf(10) }
@@ -88,6 +88,9 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView) {
                 val items=details[line.key].orEmpty()
                 var count by remember(line) { mutableIntStateOf(5) }
                 Column(Modifier.fillMaxWidth().testTag("pivot-detail").padding(horizontal=12.dp,vertical=6.dp)) {
+                    Action(s("Buka di jurnal","Open in journal"),Modifier.fillMaxWidth().testTag("pivot-journal")) {
+                        model.update { openJournal(pivotFilter(axis,line.key)) }
+                    }
                     items.take(count).forEach { (row,amount) ->
                         Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             Column(Modifier.weight(1f)) {

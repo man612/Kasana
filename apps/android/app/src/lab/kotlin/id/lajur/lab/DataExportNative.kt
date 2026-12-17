@@ -13,8 +13,9 @@ internal enum class ExportFormat(val extension:String,val mime:String,val title:
 }
 internal enum class ExportGroup(val key:String){Transactions("transactions"),Budgets("budgets"),Subscriptions("subscriptions"),Investments("investments")}
 internal data class ExportSpec(val format:ExportFormat=ExportFormat.Json,val groups:Set<ExportGroup> = ExportGroup.entries.toSet(),
-    val from:LocalDate?=null,val to:LocalDate?=null,val accounts:Set<String> = emptySet()){
-    fun valid(ledger:Ledger)=groups.isNotEmpty()&&(from==null||to==null||from<=to)&&accounts.all{id->ledger.accounts.any{it.id==id}}
+    val from:LocalDate?=null,val to:LocalDate?=null,val accounts:Set<String> = emptySet(),val journal:JournalQuery?=null){
+    fun valid(ledger:Ledger)= (journal==null || (journal.filters.valid && groups==setOf(ExportGroup.Transactions) &&
+        accounts.isEmpty() && from==null && to==null)) && groups.isNotEmpty()&&(from==null||to==null||from<=to)&&accounts.all{id->ledger.accounts.any{it.id==id}}
     fun includes(date:LocalDate)=(from==null||date>=from)&&(to==null||date<=to)
     fun overlaps(start:LocalDate,end:LocalDate)=(from==null||end>=from)&&(to==null||start<=to)
     fun filename(date:LocalDate)="Lajur-Lab-"+date+"."+format.extension
@@ -29,6 +30,24 @@ internal data class ExportBundle(val date:LocalDate,val tables:List<ExportTable>
 internal enum class ExportStatus{Cancelled,Failed,Saved}
 internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
     require(spec.valid(this))
+    spec.journal?.let { query ->
+        // A scoped export must contain no unrelated catalog, account balance,
+        // future posting or refund counterpart outside the visible result.
+        val result=journalResult(query)
+        require(result.count>0)
+        val summary=ExportTable("summary",listOf("rows","income_idr","expense_idr","net_idr"),
+            listOf(listOf(result.count,result.income,result.expense,result.net)))
+        val rows=ExportTable("journal",listOf("date","time","account","primary_category","note","payment",
+            "original_idr","contribution_idr","type"),result.groups.values.flatten().map { e ->
+            listOf(e.date.toString(),e.time.toString(),e.account.name,e.category.name,e.note,e.payment,
+                e.signed,result.contributions.getValue(e.id),when {
+                    e.balanceAdjustment -> "adjustment"
+                    e.transfer!=null -> "transfer"
+                    else -> "cash_flow"
+                })
+        })
+        return ExportBundle(asOf,listOf(summary,rows))
+    }
     val chosen=accounts.filter{spec.accounts.isEmpty()||it.id in spec.accounts}
     val chosenIds=chosen.map{it.id}.toSet()
     val rows=(entries+planned).filter{it.account.id in chosenIds&&spec.includes(it.date)}

@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
                 }
             }}
             val rows=ledger.entries.filter{it.id in b.rowIds}
+            if (rows.isNotEmpty()) Action(s("Buka di jurnal","Open in journal"), Modifier.fillMaxWidth().testTag("import-journal")) {
+                model.update { openJournal(JournalFilter(source=JournalSource.Import(b.id))) }
+            }
             RevealItem(1){CatalogGroup{
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max=288.dp)){
                     itemsIndexed(rows,key={_,e->e.id}){i,e->

@@ -60,7 +60,7 @@ internal fun BatchPanel(session: Session, ledger: Ledger, model: LabModel) {
     val s = style
     val month = ledger.months[session.offset].month
     val matching = remember(ledger,session.filter,session.filters,month) {
-        ledger.journal.groups(session.filter).values.flatten().filter { session.filters.accepts(it,month) }
+        ledger.journalResult(session.journalQuery(ledger)).groups.values.flatten()
     }
     val eligible = remember(matching,ledger) { matching.filter { ledger.optimizationEligible(it) } }
     var ids by remember(eligible) { mutableStateOf(emptySet<String>()) }

@@ -68,8 +68,11 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             var accountOpen by remember{mutableStateOf(false)}
             val start=runCatching{LocalDate.parse(from)}.getOrNull()
             val end=runCatching{LocalDate.parse(to)}.getOrNull()
-            val spec=ExportSpec(format,groups,start,end,accounts)
-            val valid=spec.valid(ledger)&&(from.isBlank()||start!=null)&&(to.isBlank()||end!=null)
+            val scope=if(session.journalExport) session.journalQuery(ledger) else null
+            val result=remember(ledger,scope) { scope?.let(ledger::journalResult) }
+            val spec=if (scope==null) ExportSpec(format,groups,start,end,accounts)
+                else ExportSpec(format,setOf(ExportGroup.Transactions),journal=scope)
+            val valid=(result==null || result.count>0) && spec.valid(ledger)&&(from.isBlank()||start!=null)&&(to.isBlank()||end!=null)
             val jsonLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Json.mime)){model.completeExport(it)}
             val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Csv.mime)){model.completeExport(it)}
             val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Xlsx.mime)){model.completeExport(it)}
@@ -82,6 +85,15 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             open={if(!session.saving)format=f})
                     }}
                 }}
+                if(result!=null) {
+                    Card {
+                        Label(s("Hanya hasil jurnal","Journal results only"),15,true)
+                        Label(result.count.toString()+s(" catatan · arus bersih"," entries · net flow"),13,color=s.muted)
+                        FittedRollingMoney(result.net,23)
+                        Label(s("Nominal asli dan kontribusi ke ringkasan disimpan terpisah. Saldo rekening dan transaksi lain tidak disertakan.",
+                            "Original amounts and summary contributions are separate. Account balances and other entries are omitted."),13,color=s.muted)
+                    }
+                } else {
                 RevealItem(1){Card{
                     Label(s("Periode (opsional)","Period (optional)"),15,true)
                     Label(s("Mulai · TTTT-BB-HH","From · YYYY-MM-DD"),12,color=s.muted)
@@ -128,6 +140,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     if(ExportGroup.Investments in groups) Label(s("Aktivitas investasi mengikuti tanggal. Filter rekening tidak berlaku untuk portofolio dan venture.",
                         "Investment events use the date filter. Account filters exclude neither portfolios nor venture deals."),12,color=s.muted)
                 }}
+                }
                 session.exportStatus?.let{status->Label(when(status){
                     ExportStatus.Cancelled->s("Penyimpanan dibatalkan.","Save cancelled.")
                     ExportStatus.Failed->s("File gagal disimpan. Coba lagi.","Could not save the file. Try again.")

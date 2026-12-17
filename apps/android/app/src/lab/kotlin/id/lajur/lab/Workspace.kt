@@ -37,14 +37,12 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     val filter = session.filter
     val filters = session.filters
     val paired = LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale <= 1.12f
-    var refundsOnly by remember(tab, ledger.refunds.isEmpty()) { mutableStateOf(false) }
-    val records = remember(ledger, filter, filters, month.month, tab, refundsOnly) {
-        if (tab != Tab.Journal) emptyMap()
-        else if (!filters.active && !refundsOnly) ledger.journal.groups(filter)
-        else ledger.journal.groups(filter).mapValues { (_, rows) -> rows.filter { filters.accepts(it, month.month) && (!refundsOnly || ledger.refundIndex.linked(it.id)) } }
-            .filterValues { it.isNotEmpty() }
+    val result = remember(ledger, filter, filters, month.month, tab) {
+        if(tab==Tab.Journal) ledger.journalResult(JournalQuery(filter,filters,month.month)) else null
     }
-    LaunchedEffect(filter, filters, refundsOnly) { if (tab == Tab.Journal) scroll.scrollToItem(0) }
+    LaunchedEffect(filter, filters, month.month.takeIf { filters.monthOnly }) {
+        if (tab == Tab.Journal) scroll.scrollToItem(0)
+    }
     LaunchedEffect(session.saved) { if (session.saved) scroll.scrollToItem(0) }
     val period = @Composable {
         PeriodRail(month, session.offset, ledger.months.lastIndex,
@@ -162,38 +160,11 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                 }
             }
             Tab.Journal -> {
+                val summary = requireNotNull(result)
+                val records = summary.groups
                 item("journal-filters") {
                     Column(Modifier.revealAt(reveal, 0)) {
-                    WorkspaceHeading(s("Transaksi", "Transactions"), period, s("Filter jurnal", "Journal filters")) {
-                        model.update { copy(panel = Panel.Filters) }
-                    }
-                    CashSummary(month)
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            Field(filter, s("Cari transaksi", "Search transactions"), "search") {
-                                model.update { copy(filter = it.take(100)) }
-                            }
-                        }
-                        if (filter.isNotEmpty()) {
-                            BareAction("×", Modifier.semantics { contentDescription = s("Hapus pencarian", "Clear search") }) {
-                                model.update { copy(filter = "") }
-                            }
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Action(if (filters.active) s("Filter aktif", "Filter active") else s("Filter", "Filters"),
-                            Modifier.weight(1f).testTag("journal-filters"), primary = filters.active) {
-                            model.update { copy(panel = Panel.Filters) }
-                        }
-                        Action(s("Terencana", "Planned"), Modifier.weight(1f).testTag("journal-planned")) {
-                            model.update { copy(panel = Panel.Planned) }
-                        }
-                    }
-                    if (ledger.refunds.isNotEmpty()) {
-                        BareAction(if (refundsOnly) s("Tampilkan semua transaksi","Show all transactions")
-                            else s("Hanya pengembalian","Refunds only"),
-                            Modifier.testTag("journal-refunds").semantics { selected=refundsOnly }) { refundsOnly=!refundsOnly }
-                    }
+                    JournalHeader(filter,filters,ledger,summary,model,period)
                     if (session.saved || session.canUndo) Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (session.saved) Label(s("Perubahan diterapkan", "Changes applied"),
@@ -203,17 +174,21 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                         if (session.canUndo) BareAction(s("Urungkan", "Undo"), Modifier.testTag("undo")) { model.undo() }
                     }
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        val scope = if (filters.monthOnly) s.month(month.month) else s("semua bulan","all months")
-                        Label(records.values.sumOf { it.size }.toString()+s(" catatan · "," entries · ")+scope,
-                            12,color=s.muted,modifier=Modifier.weight(1f))
-                        if (!refundsOnly && records.isNotEmpty()) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
-                            model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
+                        Label(summary.count.toString()+s(" catatan"," entries"),12,color=s.muted,
+                            modifier=Modifier.weight(1f).testTag("journal-count"))
+                        if (records.isNotEmpty()) {
+                            BareAction(s("Ekspor","Export"),Modifier.testTag("journal-export")) {
+                                model.update { copy(panel=Panel.DataExportConfigure,journalExport=true,exportStatus=null) }
+                            }
+                            if(!filters.refundsOnly) BareAction(s("Pilih","Select"),Modifier.testTag("journal-select")) {
+                                model.update { copy(panel=Panel.Batch,saveFailed=false,saved=false) }
+                            }
                         }
                     }
                     }
                 }
                 val upcoming=upcomingRows(ledger,session.showUpcoming,filter,filters)
-                if(!refundsOnly && upcoming.isNotEmpty())item("upcoming"){
+                if(upcoming.isNotEmpty())item("upcoming"){
                     val next=upcoming.first()
                     Column(Modifier.fillMaxWidth().padding(top=4.dp,bottom=6.dp).clip(RoundedCornerShape(18.dp)).background(s.card)){
                         CatalogRow(s("Mendatang","Upcoming"),upcoming.size.toString()+s(" terencana · "," planned · ")+s.day(next.date),
@@ -222,7 +197,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                 }
                 if (records.isEmpty()) item("empty") {
                     Label(s("Tidak ada transaksi yang cocok", "No matching transactions"), modifier = Modifier.padding(top = 24.dp))
-                    BareAction(s("Hapus pencarian", "Clear search")) { refundsOnly=false; model.update { copy(filter = "", filters = JournalFilter()) } }
+                    BareAction(s("Hapus pencarian", "Clear search")) { model.update { copy(filter = "", filters = JournalFilter()) } }
                 }
                 records.entries.forEachIndexed { groupIndex, (date, rows) ->
                     item(date.toString(), "day") {
@@ -239,7 +214,10 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                             bottomEnd = if (index == rows.lastIndex) 16.dp else 0.dp)
                         Column(Modifier.revealAt(reveal, groupIndex + index + 2).clip(shape).background(s.card)
                             .padding(horizontal = 11.dp)) {
-                            EntryLine(e, model, refunds=ledger.refundIndex)
+                            EntryLine(e, model, refunds=ledger.refundIndex,
+                                contribution=summary.contributions[e.id]?.takeIf {
+                                    e.isCashFlow && (filters.categoryId!=null || filters.source is JournalSource.Budget) && it!=e.signed
+                                })
                             if (index != rows.lastIndex) Hairline()
                         }
                     }
@@ -576,7 +554,7 @@ private fun AmountColumn(amount: String, ink: Color = style.text) {
 }
 
 @Composable
-internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null) {
+internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds: RefundIndex? = null, contribution: Long? = null) {
     val s = style
     Row(Modifier.fillMaxWidth().heightIn(min = 53.dp).clip(RoundedCornerShape(9.dp))
         .motionClick { model.update { copy(panel = Panel.Receipt, receipt = e, receiptOrigin = origin) } }.padding(vertical = 3.dp),
@@ -585,7 +563,8 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
         Column(Modifier.weight(1f)) {
             Label(e.note.ifEmpty { e.category.name }, 13, true)
             Label(e.account.name, 11, color = s.muted)
-            if (refunds != null && refunds.linked(e.id)) {
+            if (contribution!=null) Label(s("Porsi ","Share ")+s.money(contribution,true),12,color=s.muted)
+            else if (refunds != null && refunds.linked(e.id)) {
                 val net = refunds.net(e).signed
                 Label(if (net == e.signed) s("Pengembalian ditangguhkan","Refund paused")
                     else s("Bersih ","Net ")+s.money(net,true), 12, color=s.muted,

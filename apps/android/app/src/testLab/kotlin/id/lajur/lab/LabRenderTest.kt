@@ -20,6 +20,52 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
+    @Test fun drillThroughUsesTheExactPivotScopeAndExportClosesToTheSameResult() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        fun tap(tag:String) { ui.onNodeWithTag(tag).performScrollTo().performClick() }
+        ui.runOnIdle { model.update { copy(english=false,panel=Panel.Report,report=ReportKind.Pivot) } }
+        tap("pivot-row-0")
+        tap("pivot-journal")
+        ui.waitForIdle()
+        val initial=model.state.value
+        val row=book.pivot(book.months.first(),PivotAxis.Category).first()
+        assertEquals(pivotFilter(PivotAxis.Category,row.key),initial.filters)
+        assertEquals(Tab.Journal,initial.tab)
+        ui.onNodeWithTag("journal-count").assertTextEquals(row.count.toString()+" catatan")
+        capture("journal-pivot-id-390")
+        tap("journal-export")
+        ui.onNodeWithTag("export-from").assertDoesNotExist()
+        tap("export-format-Csv")
+        capture("journal-scoped-export-id-390")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertFalse(model.state.value.journalExport)
+        assertEquals(initial.filters,model.state.value.filters)
+        tap("journal-filters")
+        tap("filter-reset")
+        tap("filter-amount")
+        ui.onNodeWithTag("filter-min").performScrollTo().performTextInput("50000")
+        ui.onNodeWithTag("filter-max").performScrollTo().performTextInput("20000")
+        ui.onNodeWithTag("filter-apply").assertIsNotEnabled()
+        assertEquals(initial.filters,model.state.value.filters)
+        capture("journal-invalid-range-id-390")
+        ui.onNodeWithTag("filter-max").performTextReplacement("200000")
+        tap("filter-apply")
+        ui.waitForIdle()
+        assertEquals(JournalFilter(minimum=50000,maximum=200000),model.state.value.filters)
+        tap("quick-Expense")
+        ui.onNodeWithTag("quick-Expense").assertIsSelected()
+        capture("journal-expenses-id-390")
+        tap("journal-filters")
+        tap("filter-reset")
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(Kind.Expense,model.state.value.filters.kind)
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun lowEffectPreferenceAndLocalStorageAreIndependentOfSimulatedLogin() {
         start()
         val model=ui.activity.model

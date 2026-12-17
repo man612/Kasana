@@ -89,8 +89,8 @@ internal fun WidgetDetail(session: Session, ledger: Ledger, model: LabModel) {
     }
     data.rows.forEachIndexed { index, row ->
         val filter = when (id) {
-            WidgetId.Tags -> ledger.catalog.tags.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(tagId = it.id, monthOnly = true) }
-            WidgetId.CategoryTracker, WidgetId.Spending -> ledger.categories.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(categoryId = it.id, monthOnly = true) }
+            WidgetId.Tags -> ledger.catalog.tags.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(tagId = it.id, monthOnly = true, kind=Kind.Expense, cashOnly=true) }
+            WidgetId.CategoryTracker, WidgetId.Spending -> ledger.categories.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(categoryId = it.id, monthOnly = true, kind=Kind.Expense, cashOnly=true) }
             WidgetId.CashAccounts -> ledger.accounts.firstOrNull { it.id == row.sourceId }?.let { JournalFilter(accountId = it.id) }
             else -> null
         }

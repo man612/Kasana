@@ -181,7 +181,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
             if(report in setOf(ReportKind.Pivot,ReportKind.NetWorth,ReportKind.Drivers,ReportKind.Trends,
                 ReportKind.CashFlow,ReportKind.Spending)) ReportPeriod(ledger,month,model)
             when (report) {
-                ReportKind.Pivot -> PivotPanel(ledger,month)
+                ReportKind.Pivot -> PivotPanel(ledger,month,model)
                 ReportKind.Spending -> {
                     RollingMoney(month.expense, 29)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SpendingDonut(month, Modifier.size(145.dp)) }
@@ -189,10 +189,16 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                         if (i > 0) SheetRule()
                         CatalogRow(category.name, amount = amount, tint = pigment(category.color),
                             open = { model.update { copy(tab = Tab.Journal, panel = null,
-                                filters = JournalFilter(categoryId = category.id, monthOnly = true), filter = "") } })
+                                filters = JournalFilter(categoryId = category.id, monthOnly = true, kind=Kind.Expense, cashOnly=true), filter = "") } })
                     } }
                 }
-                ReportKind.CashFlow -> { CashSummary(month); MonthlyBars(ledger, month) }
+                ReportKind.CashFlow -> {
+                    CashSummary(month)
+                    MonthlyBars(ledger, month)
+                    Action(s("Lihat transaksi arus kas","View cash flow entries"),Modifier.fillMaxWidth().testTag("flow-journal")) {
+                        model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
+                    }
+                }
                 ReportKind.Trends -> TrendsReport(ledger,month)
                 ReportKind.NetWorth -> AccountHistory(ledger,month)
                 ReportKind.InvestmentCalculator -> InvestmentCalculator(ledger)

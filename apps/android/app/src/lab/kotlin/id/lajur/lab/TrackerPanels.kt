@@ -163,6 +163,9 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                 Column(Modifier.weight(1f)){Label(s("Transaksi terkait","Related records"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
                 Action(s("Tambah","Add"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}
             }}
+            if (rows.any { !it.isPlanned }) Action(s("Buka di jurnal","Open in journal"), Modifier.fillMaxWidth().testTag("tracker-journal")) {
+                model.update { openJournal(JournalFilter(source=JournalSource.Tracker(t.id))) }
+            }
             // Keep long lists bounded; the user can reveal all records without
             // abandoning the detail modal or the current scroll position.
             var shown by remember{mutableIntStateOf(12)}

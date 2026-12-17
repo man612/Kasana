@@ -40,6 +40,7 @@ class PreviewNarrowTest {
         capture("dashboard-dark-id-320")
         ui.onNodeWithTag("Journal").performTouchInput { click() }.assertIsSelected()
         ui.onNodeWithTag("search").assertIsDisplayed()
+        capture("journal-dark-id-320")
         ui.onNodeWithTag("add").performTouchInput { click() }
         ui.onNodeWithTag("amount").assertIsDisplayed()
         ui.onNodeWithTag("save").assertIsNotEnabled()

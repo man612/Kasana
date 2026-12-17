@@ -1,0 +1,130 @@
+package id.lajur.lab
+
+import id.lajur.mobile.checkedSum
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.abs
+
+internal sealed interface JournalSource {
+    data class Budget(val id: String): JournalSource
+    data class Tracker(val id: String): JournalSource
+    data class Import(val id: String): JournalSource
+}
+
+internal data class JournalFilter(
+    val accountId: String? = null, val categoryId: String? = null,
+    val payeeId: String? = null, val tagId: String? = null, val kind: Kind? = null,
+    val monthOnly: Boolean = false, val payment: String? = null, val noPayee: Boolean = false,
+    val from: LocalDate? = null, val until: LocalDate? = null,
+    val minimum: Long? = null, val maximum: Long? = null,
+    val refundsOnly: Boolean = false, val cashOnly: Boolean = false,
+    val source: JournalSource? = null
+) {
+    val active get() = this != JournalFilter()
+    val valid get() = (minimum == null || minimum >= 0) && (maximum == null || maximum >= 0) &&
+        (minimum == null || maximum == null || minimum <= maximum) &&
+        (from == null || until == null || from <= until) && (!monthOnly || (from == null && until == null)) &&
+        (!noPayee || payeeId == null) && (payment == null || payment in payments) &&
+        (!cashOnly || kind != Kind.Transfer) && (source !is JournalSource.Budget || categoryId == null)
+
+    fun accepts(entry: Entry, month: YearMonth): Boolean =
+        (accountId == null || entry.account.id == accountId) &&
+        (categoryId == null || entry.categoryAllocations().any { it.first.id == categoryId }) &&
+        (payeeId == null || entry.payeeId == payeeId) && (!noPayee || entry.payeeId == null) &&
+        (tagId == null || tagId in entry.tagIds) && (payment == null || payment == entry.payment) &&
+        (minimum == null || abs(entry.signed) >= minimum) && (maximum == null || abs(entry.signed) <= maximum) &&
+        (from == null || entry.date >= from) && (until == null || entry.date <= until) &&
+        (!monthOnly || YearMonth.from(entry.date) == month) &&
+        (kind == null || when (kind) {
+            Kind.Transfer -> entry.transfer != null
+            Kind.Income -> entry.isCashFlow && entry.signed > 0
+            Kind.Expense -> entry.isCashFlow && entry.signed < 0
+        })
+}
+
+internal data class JournalQuery(val text:String, val filters:JournalFilter, val month:YearMonth)
+internal fun Session.journalQuery(book:Ledger) =
+    JournalQuery(filter,filters,book.months[offset.coerceIn(book.months.indices)].month)
+
+internal fun Session.openJournal(criteria: JournalFilter) =
+    copy(tab=Tab.Journal, panel=null, filter="", filters=criteria, saved=false)
+
+internal fun pivotFilter(axis: PivotAxis, key: String?): JournalFilter {
+    val base = JournalFilter(monthOnly=true, cashOnly=true)
+    return when(axis) {
+        PivotAxis.Category -> base.copy(categoryId=requireNotNull(key))
+        PivotAxis.Account -> base.copy(accountId=requireNotNull(key))
+        PivotAxis.Payee -> base.copy(payeeId=key,noPayee=key==null)
+        PivotAxis.Payment -> base.copy(payment=requireNotNull(key))
+    }
+}
+
+internal data class JournalResult(
+    val groups:Map<LocalDate,List<Entry>>, val contributions:Map<String,Long>,
+    val income:Long, val expense:Long
+) {
+    val net get() = Math.subtractExact(income,expense)
+    val count get() = contributions.size
+}
+
+// Use the original entry for receipts, search and edits. Only the attributed
+// amount contributes to a report. A transfer leg or adjustment moves a balance
+// but never creates income or spending. A missing source must never widen a query.
+internal fun Ledger.journalResult(query:JournalQuery):JournalResult {
+    val f=query.filters
+    require(f.valid)
+    val budget = (f.source as? JournalSource.Budget)?.let { ref ->
+        catalog.budget?.let { plan ->
+            plan.lines.singleOrNull { it.id==ref.id }?.let { line ->
+                budgetAllocations(line,plan).associate { it.first.id to it.second }
+            }
+        }.orEmpty()
+    }
+    val ids = when(val src=f.source) {
+        is JournalSource.Import -> csvBatch(src.id)?.rowIds.orEmpty()
+        is JournalSource.Tracker -> catalog.trackers.singleOrNull { it.id==src.id }
+            ?.let { it.ruleLinks+it.manualLinks }.orEmpty()
+        is JournalSource.Budget -> requireNotNull(budget).keys
+        null -> null
+    }
+    val term=query.text.trim()
+    val payees = if(term.isEmpty()) emptySet() else catalog.payees.filter { p ->
+        p.name.contains(term,true) || p.aliases.any { it.contains(term,true) }
+    }.mapTo(hashSetOf()) { it.id }
+    val tags = if(term.isEmpty()) emptySet() else catalog.tags.filter { it.name.contains(term,true) }.mapTo(hashSetOf()) { it.id }
+    val number=term.removePrefix("Rp").removePrefix("rp").trim().replace(".","").replace(",","").toLongOrNull()
+    fun matches(e:Entry) = term.isEmpty() || e.note.contains(term,true) ||
+        e.account.name.contains(term,true) || e.category.name.contains(term,true) ||
+        e.reference?.contains(term,true)==true || e.payeeId in payees || e.tagIds.any { it in tags } ||
+        e.splits.any { it.category.name.contains(term,true) || it.note.contains(term,true) } ||
+        (number!=null && (abs(e.signed)==number || e.signed==number))
+    val amounts=linkedMapOf<String,Long>()
+    var income=0L
+    var expense=0L
+    val all=journal.groups("")
+    val unfiltered=!f.active && term.isEmpty()
+    val selected=linkedMapOf<LocalDate,List<Entry>>()
+    for ((day,rows) in all) {
+        val visible=if (unfiltered) null else mutableListOf<Entry>()
+        for (row in rows) {
+            if (!unfiltered && ((ids!=null && row.id !in ids) || (f.refundsOnly && !refundIndex.linked(row.id)) ||
+                !f.accepts(row,query.month) || !matches(row))) continue
+            val net=refundIndex.net(row)
+            val amount=when {
+                !row.isCashFlow -> 0L
+                budget!=null -> budget.getValue(row.id)
+                f.categoryId==null -> net.signed
+                else -> net.categoryAllocations().fold(0L) { sum,part ->
+                    if(part.first.id==f.categoryId) checkedSum(sum,part.second) else sum
+                }
+            }
+            if (f.cashOnly && amount==0L) continue
+            amounts[row.id]=amount
+            visible?.add(row)
+            if(amount>0) income=checkedSum(income,amount)
+            if(amount<0) expense=checkedSum(expense,Math.negateExact(amount))
+        }
+        if(!visible.isNullOrEmpty()) selected[day]=visible
+    }
+    return JournalResult(if(unfiltered) all else selected,amounts,income,expense)
+}

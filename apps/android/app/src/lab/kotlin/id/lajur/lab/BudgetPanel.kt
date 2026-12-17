@@ -108,6 +108,9 @@ private fun budgetAmount(digits:String):Long? =
                 Label(s("Aktivitas transaksi","Transaction activity"),16,true,modifier=Modifier.weight(1f))
                 Label(rows.size.toString(),13,color=s.muted)
             }}
+            if (rows.isNotEmpty()) Action(s("Buka di jurnal","Open in journal"), Modifier.fillMaxWidth().testTag("budget-journal")) {
+                model.update { openJournal(JournalFilter(source=JournalSource.Budget(line.id))) }
+            }
             if(rows.isEmpty())RevealItem(4){Card{Label(s("Belum ada aktivitas periode ini","No activity this period"),13,color=s.muted)}}
             else CatalogGroup{
                 rows.forEachIndexed{i,(entry,contribution)->
