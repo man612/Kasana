@@ -401,3 +401,27 @@ include encrypted file round trips for 10,000 and 50,000 synthetic entries.
 The interrupted write test rolls back a partial AtomicFile write
 using a host key. Process death, hardware Keystore recovery, physical frame
 times, TalkBack, restore after upgrade and G-N5 through G-N8 remain open.
+
+## 18 December 2026 WIB · Verify daily history and protect the device copy
+
+Run 50193300312 on b02ba55 passed 310 app and 44 shared host tests.
+For this follow-up, inspect the exact SHA and matching preview manifest.
+
+- Inject a missing key and a partial write into the same AtomicFile path used
+  by the app. Compare the previous ciphertext before retrying. Reject future
+  postings and per-account overflow before writing. Use synthetic keys only.
+- Walk all chart days backwards from the account balances and compare monthly
+  cash flows after refunds. Include a bad intermediate point with a good close.
+- Check spacing at 320 dp with large type, directory results, opt-in and the
+  empty-range action. Source-specific journal filters keep their scope.
+- Restrict recurring exports by account and recorded due dates, including
+  past periods. No recurrence projection. Check JSON, CSV and XLSX. Skip
+  building transaction rows for unrelated groups.
+- Keep physical Keystore, low-storage and process-death testing, TalkBack,
+  frame times and G-N5 through G-N8 open. No distribution or deployment.
+
+Follow-up checks for the same candidate include a short write without an
+exception, a colliding transfer ID reserved by trash, reuse of a draft key,
+and a payment outside the selected bill account or date. Validate long
+amounts as text in XLSX beyond 15 digits. Check the journal total at 96 ms
+for a single current amount. These test cases need a new host run.

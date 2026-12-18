@@ -67,16 +67,33 @@ internal data class LocalBook(
                 require(row.categoryAllocations().fold(0L) { sum, part -> Math.addExact(sum, part.second) } == row.signed)
             }
         }
-        entries.forEach { verify(it, false) }
+        // Mirror the order of Ledger.balances. A book which cannot be
+        // reopened due to overflow must never replace the prior copy.
+        val balances = accounts.associate { it.id to it.opening }.toMutableMap()
+        entries.forEach {
+            verify(it, false)
+            require(it.date <= asOf)
+            val id = it.account.id
+            balances[id] = Math.addExact(balances.getValue(id), it.signed)
+        }
         planned.forEach { verify(it, true) }
         deleted.forEach { batch -> batch.entries.forEach { verify(it, batch.planned) } }
-        for (rows in listOf(entries,planned) + deleted.map { it.entries }) {
-            rows.filter { it.transfer != null }.groupBy { requireNotNull(it.transfer) }.forEach { (key, legs) ->
-                require(key.isNotBlank() && seenTransfers.add(key))
-                require(legs.size == 2 && legs[0].account.id != legs[1].account.id && legs[0].signed == -legs[1].signed)
-                require(legs.none { it.balanceAdjustment || it.signed == 0L })
+        fun verifyTransfers(rows: List<Entry>) {
+            val pending = hashMapOf<String, Entry>()
+            for (row in rows) {
+                val key = row.transfer ?: continue
+                require(key.isNotBlank() && key !in seenTransfers && !row.balanceAdjustment && row.signed != 0L)
+                val other = pending.remove(key)
+                if (other == null) pending[key] = row else {
+                    require(other.account.id != row.account.id && other.signed == -row.signed)
+                    seenTransfers.add(key)
+                }
             }
+            require(pending.isEmpty())
         }
+        verifyTransfers(entries)
+        verifyTransfers(planned)
+        deleted.forEach { verifyTransfers(it.entries) }
         require(widgets.distinctBy { it.id }.size == widgets.size)
     }
 

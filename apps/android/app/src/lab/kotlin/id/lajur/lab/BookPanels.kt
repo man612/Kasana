@@ -22,20 +22,20 @@ internal fun EmptyPanel(icon: LajurGlyph, title: String, detail: String, modifie
     val tone = symbolColor(icon)
     val reveal = rememberReveal(icon, 280)
     Column(modifier.fillMaxWidth().background(if (LocalSheetContent.current) s.sheetCard else s.card,
-        RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 24.dp),
+        RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.revealAt(reveal, 0, 5f).size(56.dp)
             .background(tone.copy(.13f), RoundedCornerShape(19.dp)), contentAlignment = Alignment.Center) {
             LajurIcon(icon, tone, Modifier.size(28.dp))
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Label(title, 17, true, align = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         Label(detail, 13, color = s.muted, align = TextAlign.Center,
             modifier = Modifier.widthIn(max = 300.dp).padding(horizontal = 6.dp))
         if (actions != null) {
-            Spacer(Modifier.height(20.dp))
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = actions)
+            Spacer(Modifier.height(24.dp))
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp), content = actions)
         }
     }
 }
@@ -91,19 +91,20 @@ internal fun BalanceCheckPanel(ledger: Ledger) {
                 @Composable fun Line(label: String, amount: Int) {
                     ValuePair(amount.toString()) { Label(label, 13, color = s.muted) }
                 }
+                Line(s("Hari diperiksa", "Days checked"), done.days)
                 Line(s("Rekening", "Accounts"), done.accounts)
                 Line(s("Baris transaksi", "Transaction rows"), done.entries)
                 Line(s("Pasangan transfer", "Transfer pairs"), done.transfers)
                 Line(s("Transaksi terbagi", "Split entries"), done.splitEntries)
-                Label(s("Saldo dihitung dari saldo awal dan transaksi tercatat. Cocokkan juga dengan mutasi bank.",
-                    "Checked opening balances and posted entries. Compare with your bank statement separately."), 12, color = s.muted)
+                Label(s("Saldo harian dan arus kas bulanan cocok. Bandingkan juga dengan mutasi bank.",
+                    "Daily balances and monthly cash flows match. Compare with your bank statement separately."), 12, color = s.muted)
                 Action(s("Tutup hasil", "Hide result"), Modifier.fillMaxWidth().testTag("check-hide")) { checked = null }
             } else {
                 if (failed) Label(s("Hasil belum cocok. Periksa transaksi dan transfer sebelum melanjutkan.",
                     "Mismatch detected. Review entries and transfers before continuing."), 13, color = s.red,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                else Label(s("Hitung ulang saldo tiap rekening dan cek kedua sisi transfer. Data tidak berubah.",
-                    "Recalculate each account and check both sides of transfers. No data is changed."), 13, color = s.muted)
+                else Label(s("Cek saldo harian, arus kas dan kedua sisi transfer tanpa mengubah catatan.",
+                    "Check daily balances, cash flows and transfer pairs without changing any entries."), 13, color = s.muted)
                 Action(if (running) s("Memeriksa…", "Checking…") else s("Periksa sekarang", "Check now"),
                     Modifier.fillMaxWidth().testTag("check-start"), primary = true, enabled = !running) { running = true; failed = false }
             }

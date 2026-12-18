@@ -212,8 +212,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if (records.isEmpty() && activityDay==null) item("empty") {
                     val first = filter.isBlank() && !filters.active
                     val detail = when {
-                        first -> s("Mulai dari satu pemasukan atau pengeluaran. Riwayatnya akan muncul di sini.",
-                            "Record your first income or expense to start your history.")
+                        first && ledger.planned.isNotEmpty() -> s("Transaksi terencana belum mengubah saldo.",
+                            "Planned transactions do not affect your balance yet.")
+                        first -> s("Catat pemasukan atau pengeluaran pertamamu.",
+                            "Record your first income or expense.")
                         filters.active && filter.isNotBlank() -> s("Coba kata lain atau ubah filter.", "Try a different search or edit filters.")
                         filters.active -> s("Periksa periode dan filter yang dipilih.", "Check the period and filters.")
                         else -> s("Coba kata lain atau hapus pencarian.", "Try another term or clear the search.")
@@ -230,6 +232,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                         if (filter.isNotBlank()) Action(s("Hapus pencarian", "Clear search"),
                             Modifier.fillMaxWidth().testTag("clear-query")) { model.update { copy(filter = "") } }
+                        if (filters.active && filters.source == null && filter.isBlank())
+                            Action(s("Lihat semua transaksi", "Show all entries"),
+                                Modifier.fillMaxWidth().testTag("empty-reset"), primary = true) {
+                                model.update { copy(filters = JournalFilter()) }
+                            }
                         if (filters.active) Action(s("Ubah filter", "Edit filters"),
                             Modifier.fillMaxWidth().testTag("empty-filters")) { model.update { copy(panel = Panel.Filters) } }
                     }

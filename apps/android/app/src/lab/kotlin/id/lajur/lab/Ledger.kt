@@ -205,7 +205,14 @@ internal data class Ledger(
             val target = requireNotNull(draft.to)
             require(target in accounts)
             val oldDestination = prior?.transfer?.let { id -> (entries + planned).firstOrNull { it.transfer == id && it.signed > 0 }?.id }
-            listOf(primary, primary.copy(id = oldDestination ?: rootId + ":in", account = target, signed = value))
+            val destinationId = oldDestination ?: rootId + ":in"
+            // An edit keeps the original posting ID, not the fresh draft key.
+            // A matching ID in trash is still reserved for a future restore.
+            require(destinationId != rootId)
+            fun conflicts(row: Entry) = row.id == destinationId || row.transfer == transferId
+            require(base.entries.none(::conflicts) && base.planned.none(::conflicts) &&
+                base.deleted.none { batch -> batch.entries.any(::conflicts) })
+            listOf(primary, primary.copy(id = destinationId, account = target, signed = value))
         } else listOf(primary)
         // Stable date sort: new same-day rows retain insertion order and both transfer legs.
         return (if (draft.isPlanned) base.copy(planned = (next + base.planned).sortedBy { it.date },

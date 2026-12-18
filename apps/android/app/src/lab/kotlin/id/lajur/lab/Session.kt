@@ -1107,7 +1107,11 @@ internal class LabModel(application: Application) : AndroidViewModel(application
             val live = mutable.value
             if (generation != ticket || live.panel != Panel.Editor || !live.saving ||
                 live.ledger !== ledger || live.draft !== draft) return@launch
-            mutable.value = if (next == null) current.copy(saveFailed = true, similar = null) else {
+            // Replaying a used key is a no-op in Ledger. Keep the draft visible
+            // instead of acknowledging a write that did not happen.
+            mutable.value = if (next == null || next === ledger)
+                current.copy(saved = false, saveFailed = true, similar = null)
+            else {
                 val base = current.copy(ledger = next, similar = null, undoLedger = ledger, correctionUndoAccountId = null, panel = null,
                     entryOrigin = null, directoryReturn = null, accountGoalId = null,
                     draft = null, original = null, receipt = null, receiptOrigin = null, saved = true, appliedTemplateId=null,

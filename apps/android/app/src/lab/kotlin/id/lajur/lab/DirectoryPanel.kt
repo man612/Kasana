@@ -101,7 +101,7 @@ private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Desti
 internal fun SearchEntry(value: String, hint: String, tag: String, change: (String) -> Unit) {
     val s = style
     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f)) { Field(value,hint,tag) { change(it.take(100)) } }
         if (value.isNotEmpty()) Action("×",Modifier.width(48.dp).testTag("$tag-clear")
             .semantics { contentDescription=s("Hapus pencarian","Clear search") }) { change("") }
@@ -113,11 +113,11 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
     val s=style
     Row(mod.heightIn(min=LajurSpacing.rowHeight).testTag(item.tag).motionClick(onClick=item.open)
         .clip(RoundedCornerShape(17.dp)).background(s.field)
-        .padding(horizontal=LajurSpacing.item,vertical=10.dp), verticalAlignment=Alignment.CenterVertically,
+        .padding(horizontal=LajurSpacing.item,vertical=14.dp), verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         Box(Modifier.size(32.dp).background(tone.copy(alpha=.11f),RoundedCornerShape(10.dp)),
             contentAlignment=Alignment.Center) { LajurIcon(item.glyph,tone,Modifier.size(19.dp)) }
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Label(item.title, 13, true)
             item.scope?.let { Label(it, 11, color = s.muted) }
         }
@@ -198,7 +198,7 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                     val account = if (hit.route == FeatureRoute.AccountList) book.accounts.firstOrNull { it.id == hit.id } else null
                     if (account != null) AccountMark(account, 32.dp)
                     else LajurIcon(hit.route.glyph(), s.blue)
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Label(hit.title, 13, true)
                         Label(s.featureName(hit.route), 12, color = s.muted)
                     }

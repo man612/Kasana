@@ -75,10 +75,27 @@ private class AndroidBook(context: Context) : BookStore {
         }
     }
 
+    private val storage by lazy { AtomicBookStore(file, ::key, { store().deleteEntry(alias) }) }
+    override fun read() = storage.read()
+    override fun save(book: LocalBook) = storage.save(book)
+    override fun remove() = storage.remove()
+}
+
+// Keep the real AtomicFile path testable with host keys and a failing stream.
+internal class AtomicBookStore(
+    private val file: AtomicFile,
+    private val key: (create: Boolean) -> SecretKey,
+    private val deleteKey: () -> Unit,
+    private val writeBytes: (java.io.OutputStream, ByteArray) -> Unit = { out, data -> out.write(data) }
+) : BookStore {
+    private fun hasCopy(): Boolean {
+        val base = file.baseFile
+        return base.exists() || File(base.path + ".bak").exists() || File(base.path + ".new").exists()
+    }
+
     private fun bytes(): ByteArray? {
         val stream = try { file.openRead() } catch (e: FileNotFoundException) {
-            val base = file.baseFile
-            if (base.exists() || File(base.path + ".bak").exists() || File(base.path + ".new").exists()) throw e
+            if (hasCopy()) throw e
             return null
         }
         return stream.use {
@@ -92,10 +109,14 @@ private class AndroidBook(context: Context) : BookStore {
 
     override fun read(): LocalBook? = bytes()?.let { BookCodec.open(it,key(false)) }
     override fun save(book: LocalBook) {
-        val sealed = BookCodec.seal(book,key(true))
+        // A missing alias may be temporary. Never generate a replacement
+        // while an encrypted copy or an unfinished write is still present.
+        val sealed = BookCodec.seal(book, key(!hasCopy()))
         val output = file.startWrite()
         try {
-            output.write(sealed)
+            writeBytes(output, sealed)
+            // Detect a silent short write before publishing the replacement.
+            check(output.channel.size() == sealed.size.toLong())
             output.fd.sync()
             file.finishWrite(output)
         } catch (e: Exception) {
@@ -107,6 +128,6 @@ private class AndroidBook(context: Context) : BookStore {
     override fun remove() {
         file.delete()
         check(bytes() == null)
-        store().deleteEntry(alias)
+        deleteKey()
     }
 }

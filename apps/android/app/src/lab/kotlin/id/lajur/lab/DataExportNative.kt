@@ -51,7 +51,10 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
     }
     val chosen=accounts.filter{spec.accounts.isEmpty()||it.id in spec.accounts}
     val chosenIds=chosen.map{it.id}.toSet()
-    val rows = (entries + planned).filter(spec::includesEntry)
+    // Avoid copying a large journal for unrelated export groups.
+    val rows = if (ExportGroup.Transactions in spec.groups)
+        (entries.asSequence() + planned.asSequence()).filter(spec::includesEntry).toList()
+    else emptyList()
     fun table(name:String,columns:String,rows:List<List<Any?>>)=ExportTable(name,columns.split(" "),rows)
     val tables=buildList{
         add(table("manifest","key value",listOf(listOf("schema","lajur-native-lab-1"),listOf("synthetic",true),listOf("currency","IDR"),listOf("as_of",asOf.toString()))))
@@ -101,9 +104,26 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
                 }}))
         }
         if(ExportGroup.Subscriptions in spec.groups){
+            val allDates = spec.from == null && spec.to == null
+            val selected = bills.filter { bill ->
+                (spec.accounts.isEmpty() || bill.accountId in spec.accounts) &&
+                    (allDates || bill.due?.let(spec::includes) == true || bill.periods.any { spec.includes(it.due) })
+            }
             add(table("subscriptions","id name type frequency direction active amount_idr start end due account_id category_id notes",
-                bills.map{b->listOf(b.id,b.name,b.type.key,b.frequency.key,b.direction.name.lowercase(),b.active,b.expectedAmount,b.start.toString(),b.end?.toString(),b.due?.toString(),b.accountId,b.categoryId,b.notes)}))
-            add(table("subscription_periods","subscription_id due status transaction_id",bills.flatMap{b->b.periods.map{p->listOf(b.id,p.due.toString(),p.status.name.lowercase(),p.transactionId)}}))
+                selected.map{b->listOf(b.id,b.name,b.type.key,b.frequency.key,b.direction.name.lowercase(),b.active,b.expectedAmount,b.start.toString(),b.end?.toString(),b.due?.takeIf(spec::includes)?.toString(),b.accountId,b.categoryId,b.notes)}))
+            // Bill settings may have changed since payment. Check the actual
+            // posting separately from its due date and current bill account.
+            val referenced = selected.asSequence().flatMap { it.periods.asSequence() }
+                .filter { spec.includes(it.due) }.mapNotNull { it.transactionId }.toHashSet()
+            val allowed = if (referenced.isEmpty()) emptySet() else entries.asSequence()
+                .filter { it.id in referenced && spec.includesEntry(it) }.map { it.id }.toHashSet()
+            add(table("subscription_periods", "subscription_id due status transaction_id",
+                selected.flatMap { bill ->
+                    bill.periods.filter { spec.includes(it.due) }.map { period ->
+                        listOf(bill.id, period.due.toString(), period.status.name.lowercase(),
+                            period.transactionId?.takeIf { it in allowed })
+                    }
+                }))
         }
     }
     return ExportBundle(asOf,tables)
@@ -167,6 +187,12 @@ private fun xlsx(bundle:ExportBundle,out:OutputStream){
                     val cell=col(c)+rid
                     when(v){
                         null->Unit
+                        // Excel preserves only 15 significant decimal digits in numeric cells.
+                        is Long -> {
+                            if (v in -999_999_999_999_999L..999_999_999_999_999L)
+                                part("<c r=\"$cell\"><v>$v</v></c>")
+                            else part("<c r=\"$cell\" t=\"inlineStr\"><is><t>$v</t></is></c>")
+                        }
                         is Number->part("<c r=\"$cell\"><v>${xml(v)}</v></c>")
                         is Boolean->part("<c r=\"$cell\" t=\"b\"><v>${if(v)1 else 0}</v></c>")
                         else->part("<c r=\"$cell\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${xml(v)}</t></is></c>")

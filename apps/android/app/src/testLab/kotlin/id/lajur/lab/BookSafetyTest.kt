@@ -241,4 +241,60 @@ class BookSafetyTest {
     @Test fun reconcileSearch500() = largeBook(500)
     @Test fun reconcileSearch10000AndReopen() = largeBook(10000)
     @Test fun reconcileSearch50000AndReopenPackedBook() = largeBook(50000)
+
+    @Test fun balancedFuturePostingsAndOverflowCannotPassTheWriteBoundary() {
+        val row = sample.entries.first { it.isCashFlow }.copy(splits = emptyList(), signed = 1L)
+        val future = row.copy(date = sample.asOf.plusDays(1))
+        val rows = listOf(future, future.copy(id = "offset", signed = -1L))
+        val invalid = base.copy(entries = rows, refunds = emptyList())
+        assertTrue(runCatching { invalid.validate() }.isFailure)
+        assertTrue(runCatching { sample.copy(entries = rows, refunds = emptyList()).verifyBalances() }.isFailure)
+        val account = row.account.copy(opening = Long.MAX_VALUE)
+        val overflow = base.copy(accounts = listOf(account), entries = listOf(row.copy(account = account)),
+            planned = emptyList(), deleted = emptyList(), refunds = emptyList())
+        assertTrue(runCatching { overflow.validate() }.exceptionOrNull() is ArithmeticException)
+    }
+
+    @Test fun dailyInspectionDetectsAnIntermediateErrorWithAnUnchangedClose() {
+        val ledger = sample.copy()
+        val first = java.time.YearMonth.from(ledger.asOf).minusMonths(11).atDay(1)
+        val days = java.time.temporal.ChronoUnit.DAYS.between(first, ledger.asOf) + 1
+        assertEquals(days, ledger.verifyBalances().days.toLong())
+        val month = ledger.months.last()
+        val close = month.closing
+        val points = month.points as MutableList<DayPoint>
+        points[1] = points[1].copy(value = points[1].value + 1)
+        assertEquals(close, month.closing)
+        assertTrue(runCatching { ledger.verifyBalances() }.isFailure)
+    }
+
+    @Test fun refundsAndTrashReconcileAcrossAllDailyPoints() {
+        val credit = sample.entries.filter { it.refundable() && it.signed > 0 }.maxBy { it.date }
+        val purchase = sample.refundCandidates(credit).first()
+        val linked = sample.changeRefund(RefundShare(credit.id, purchase.id, 1L), false)
+        val before = linked.verifyBalances()
+        val removed = linked.trash(purchase.id)
+        assertTrue(removed.verifyBalances().entries < before.entries)
+        assertEquals(before, removed.restore(removed.deleted.last()).verifyBalances())
+    }
+
+    @Test fun transferEditReservesItsDestinationEvenIfTheOtherPostingIsInTrash() {
+        val source = sample.begin().copy(key = "entry", digits = "40701")
+        val first = sample.simulate(source)
+        val entry = first.entries.single { it.id == source.key }
+        val edit = first.edit(entry).copy(kind = Kind.Transfer, to = sample.manualAccounts()[1])
+        val target = entry.copy(id = "entry:in", signed = -99L)
+        val conflict = first.copy(entries = first.entries + target)
+        val inTrash = conflict.trash(target.id)
+        for (book in listOf(conflict, inTrash)) {
+            assertTrue(book.accepts(edit))
+            assertTrue(runCatching { book.simulate(edit) }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(1, book.entries.count { it.id == "entry" })
+            assertTrue(book.entries.none { it.transfer == "entry" })
+        }
+        val good = first.simulate(edit)
+        assertEquals(2, good.entries.count { it.transfer == "entry" })
+        assertEquals(sample.balances.values.sum(), good.balances.values.sum())
+        assertSame(good, good.simulate(edit))
+    }
 }

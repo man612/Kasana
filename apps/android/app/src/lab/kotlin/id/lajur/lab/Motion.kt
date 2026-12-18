@@ -170,8 +170,23 @@ internal fun Modifier.motionCheckbox(checked:Boolean,enabled:Boolean=true,onClic
         .graphicsLayer{scaleX=scale.value;scaleY=scale.value}
 }
 
-// A real amount rolls as one clipped run. Do not interpolate ledger values or
-// animate editable text/caret. Display the exact old and new formatted numbers.
+// The caption, semantics and visible amount must agree even during rapid
+// filter changes. Keep a single formatted run; animate emphasis, never IDs,
+// rows or interpolated currency. Do not animate the initial composition.
+@Composable
+private fun CurrentAmount(value: Long, modifier: Modifier, content: @Composable () -> Unit) {
+    var previous by remember { mutableStateOf(value) }
+    val emphasis = remember(value) { Animatable(if (previous == value) 1f else 0f) }
+    LaunchedEffect(value) {
+        previous = value
+        if (emphasis.value < 1f) emphasis.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
+    }
+    Box(modifier.graphicsLayer {
+        val remaining = 1f - emphasis.value
+        alpha = 1f - .24f * remaining
+        translationY = 2.dp.toPx() * remaining
+    }) { content() }
+}
 @Composable
 internal fun RollingMoney(
     value: Long, size: Int, color: Color = style.text, signed: Boolean = false,
@@ -193,11 +208,7 @@ internal fun RollingMoney(
     // Do not use a subcompose layout here: bento rows require intrinsic measurement.
     // Smaller or tightly constrained amounts preserve the whole-run transition.
     if (size < 28 || available < measured + amount.length || amount.length > 22) {
-        AnimatedContent(value, modifier = semanticModifier, transitionSpec = {
-            val dir = if(targetState >= initialState) 1 else -1
-            (slideInVertically(tween(235)) { dir * it / 2 } + fadeIn(tween(180))) togetherWith
-                (slideOutVertically(tween(190)) { -dir * it / 2 } + fadeOut(tween(145)))
-        }, label = "Amount roll") { v -> Label(s.money(v,signed),size,true,color) }
+        CurrentAmount(value, semanticModifier) { Label(amount, size, true, color) }
     } else Row(semanticModifier, verticalAlignment = Alignment.CenterVertically) {
         amount.forEachIndexed { index, char ->
             key(amount.lastIndex - index) {
@@ -229,11 +240,7 @@ internal fun FittedRollingMoney(value: Long, size: Int, color: Color = style.tex
     }
     val semantics=modifier.fillMaxWidth().clearAndSetSemantics { text=AnnotatedString(s.money(value,signed)) }
     if(reduced) Box(semantics) { Run(value) }
-    else AnimatedContent(value,modifier=semantics,transitionSpec={
-        val direction=if(targetState>=initialState)1 else -1
-        (slideInVertically(tween(235)){direction*it/2}+fadeIn(tween(180))) togetherWith
-            (slideOutVertically(tween(190)){-direction*it/2}+fadeOut(tween(145)))
-    },label="Fitted amount roll") { Run(it) }
+    else CurrentAmount(value, semantics) { Run(value) }
 }
 
 internal fun Modifier.glassRim(dark: Boolean, opaque: Boolean, radius: Dp? = null): Modifier =

@@ -1,10 +1,12 @@
 package id.lajur.lab
 
 import java.math.BigInteger
+import java.time.LocalDate
+import java.time.YearMonth
 
 // Cross-check from the original postings with independent, unbounded arithmetic.
 // No account names, identifiers, notes or amounts are sent to a logger or server.
-internal data class BookCheck(val accounts: Int, val entries: Int, val transfers: Int, val splitEntries: Int)
+internal data class BookCheck(val accounts: Int, val entries: Int, val transfers: Int, val splitEntries: Int, val days: Int)
 
 internal fun Ledger.verifyBalances(): BookCheck {
     val totals = accounts.associate { it.id to it.opening.toBigInteger() }.toMutableMap()
@@ -13,12 +15,31 @@ internal fun Ledger.verifyBalances(): BookCheck {
     val kinds = categories.associateBy { it.id }
     val legs = HashMap<String, Entry>()
     val paired = HashSet<String>()
+    check(owners.size == accounts.size && kinds.size == categories.size)
+    val floor = YearMonth.from(asOf).minusMonths(11).atDay(1)
+    val changes = HashMap<LocalDate, BigInteger>()
+    val inflows = HashMap<YearMonth, BigInteger>()
+    val outflows = HashMap<YearMonth, BigInteger>()
+    fun record(date: LocalDate, value: BigInteger) {
+        if (date >= floor) changes[date] = (changes[date] ?: BigInteger.ZERO) + value
+    }
+    for (account in accounts) account.openingDate?.let { date ->
+        check(date <= asOf)
+        record(date, account.opening.toBigInteger())
+    }
     var splits = 0
     for (row in entries) {
         check(row.id.isNotBlank() && ids.add(row.id))
         check(owners[row.account.id] == row.account && kinds[row.category.id] == row.category)
-        check(!row.isPlanned && row.signed != Long.MIN_VALUE)
+        check(!row.isPlanned && row.date <= asOf && row.signed != Long.MIN_VALUE)
         val value = row.signed.toBigInteger()
+        record(row.date, value)
+        if (row.isCashFlow && row.date >= floor) {
+            val month = YearMonth.from(row.date)
+            val amount = refundIndex.net(row).signed.toBigInteger()
+            val flow = if (amount.signum() < 0) outflows else inflows
+            flow[month] = (flow[month] ?: BigInteger.ZERO) + amount.abs()
+        }
         val id = row.account.id
         totals[id] = totals.getValue(id) + value
         val transfer = row.transfer
@@ -44,12 +65,27 @@ internal fun Ledger.verifyBalances(): BookCheck {
     }
     check(legs.isEmpty() && totals.size == accounts.size)
     accounts.forEach { check(totals.getValue(it.id) == balances.getValue(it).toBigInteger()) }
-    check(totals.values.fold(BigInteger.ZERO) { sum, value -> sum + value } == months.first().closing.toBigInteger())
+    // Work backwards from the account totals. The chart is built forwards
+    // from day buckets, so a bad intermediate point cannot hide in the close.
+    var running = totals.values.fold(BigInteger.ZERO) { sum, value -> sum + value }
+    var date = asOf
+    var days = 0
     months.forEach { month ->
+        check(month.month == YearMonth.from(date))
+        check(month.income.toBigInteger() == (inflows[month.month] ?: BigInteger.ZERO))
+        check(month.expense.toBigInteger() == (outflows[month.month] ?: BigInteger.ZERO))
+        for (point in month.points.asReversed()) {
+            check(point.date == date && point.value.toBigInteger() == running)
+            running -= changes[date] ?: BigInteger.ZERO
+            date = date.minusDays(1)
+            days++
+        }
+        check(month.opening.toBigInteger() == running)
         check(month.spending.fold(BigInteger.ZERO) { sum, row -> sum + row.second.toBigInteger() } ==
             month.expense.toBigInteger())
     }
-    return BookCheck(accounts.size, entries.size, paired.size, splits)
+    check(date == floor.minusDays(1))
+    return BookCheck(accounts.size, entries.size, paired.size, splits, days)
 }
 
 internal data class PlanTotals(val income: BigInteger, val expense: BigInteger) {

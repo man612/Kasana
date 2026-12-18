@@ -67,9 +67,10 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
                 }
             }
         }
-        Label(s("Metode yang diatur di rekening tetap diutamakan.","An account-specific payment setting takes precedence."),12,color=s.muted,modifier=Modifier.padding(horizontal=4.dp))
+        Label(s("Metode rekening diutamakan.","Account settings take priority."),12,color=s.muted,
+            modifier=Modifier.padding(start=4.dp,end=4.dp,bottom=8.dp))
     }}
-    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
         Label(s("Tampilan jurnal","Journal view"),13,true,s.muted)
         CatalogGroup{
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -146,12 +147,15 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
             Hairline()
             Label(if(off) s("Simpan transaksi, impor, template, sampah, dan pengaturan secara terenkripsi. Draf tidak disimpan. Gunakan data contoh saja.",
                 "Encrypt transactions, imports, templates, trash and settings on this device. Drafts are excluded. Use sample data only.")
+                else if (status == DiskStatus.ReadFailed)
+                    s("Hapus permanen buku yang gagal dibuka? Data contoh tidak dapat menggantikannya.",
+                        "Permanently delete the unreadable book? Sample data cannot restore it.")
                 else s("Hapus data tersimpan dan matikan simpan otomatis? Sesi saat ini tetap terbuka.",
                     "Delete stored data and turn off autosave? The current session stays open."),14)
-            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Action(s("Batal","Cancel"),Modifier.weight(1f).testTag("storage-cancel")) { confirming=false }
-                IntentAction(if (off) s("Aktifkan","Enable") else s("Hapus","Delete"),
-                    Modifier.weight(1f).testTag("storage-confirm"),
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("storage-cancel")) { confirming=false }
+                IntentAction(if (off) s("Aktifkan","Enable") else s("Hapus salinan lokal","Delete local copy"),
+                    Modifier.fillMaxWidth().testTag("storage-confirm"),
                     if(off) ActionIntent.Primary else ActionIntent.Destructive,true) {
                     confirming=false
                     if(off) storage.enable() else storage.remove()

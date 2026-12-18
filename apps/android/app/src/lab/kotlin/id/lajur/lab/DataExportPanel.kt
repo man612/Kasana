@@ -75,7 +75,8 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             val result=remember(ledger,scope) { scope?.let(ledger::journalResult) }
             val spec=if (scope==null) ExportSpec(format,groups,start,end,accounts)
                 else ExportSpec(format,setOf(ExportGroup.Transactions),journal=scope)
-            val emptyScope = scope == null && restricted && accounts.isEmpty() && ExportGroup.Transactions in groups
+            val emptyScope = scope == null && restricted && accounts.isEmpty() &&
+                (ExportGroup.Transactions in groups || ExportGroup.Subscriptions in groups)
             val valid = !emptyScope && (result==null || result.count>0) && spec.valid(ledger)&&(from.isBlank()||start!=null)&&(to.isBlank()||end!=null)
             val jsonLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Json.mime)){model.completeExport(it)}
             val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Csv.mime)){model.completeExport(it)}
@@ -132,7 +133,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             }
                         }}
                     }
-                    Label(s("Filter berlaku untuk transaksi dan daftar rekening.","Filters transaction rows and account list."),12,color=s.muted)
+                    Label(s("Pilihan ini membatasi transaksi, rekening dan tagihan berulang.","Limits transactions, accounts and recurring bills."),12,color=s.muted)
                 }}
                 RevealItem(3){Card{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -148,6 +149,9 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         CatalogRow(s.exportGroup(g),selected=chosen,multiple=true,modifier=Modifier.testTag("export-group-"+g.name),
                             open={if(!session.saving)groups=if(chosen)groups-g else groups+g})
                     }}
+                    if (ExportGroup.Subscriptions in groups) Label(
+                        s("Rentang tanggal mengikuti jatuh tempo yang tercatat. Tagihan tanpa rekening hanya ikut saat semua rekening dipilih.",
+                            "Dates apply to recorded due dates. Bills without an account require All accounts."), 12, color = s.muted)
                     if(ExportGroup.Investments in groups) Label(s("Aktivitas investasi mengikuti tanggal. Filter rekening tidak berlaku untuk portofolio dan venture.",
                         "Investment events use the date filter. Account filters exclude neither portfolios nor venture deals."),12,color=s.muted)
                 }}
@@ -157,9 +161,12 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     ExportStatus.Failed->s("File gagal disimpan. Coba lagi.","Could not save the file. Try again.")
                     ExportStatus.Saved->s("File simulasi berhasil disimpan.","Simulation file saved.")
                 },13,color=if(status==ExportStatus.Failed)s.red else if(status==ExportStatus.Saved)s.green else s.muted)}
+                if (format == ExportFormat.Xlsx) Label(
+                    s("Nominal di atas 15 digit disimpan sebagai teks agar tetap utuh.",
+                        "Amounts longer than 15 digits are stored as text to keep them exact."), 12, color = s.muted)
                 Label(s("File ekspor tidak terenkripsi. Simpan hanya data uji.","Exports are unencrypted. Save synthetic data only."),12,color=s.muted)
             },footer={
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (scope == null) {
                         val summary = when {
                             groups.isEmpty() -> s("Pilih kelompok data.", "Select a data group.")

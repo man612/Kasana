@@ -510,6 +510,7 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(english=false,panel=Panel.General) } }
         ui.onNodeWithTag("storage-choice").performScrollTo().performClick()
         ui.onNodeWithTag("storage-confirm").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("storage-cancel").bottom + 11f <= bounds("storage-confirm").top)
         capture("storage-opt-in-id-390")
         ui.onNodeWithTag("storage-cancel").performClick()
         ui.onNodeWithTag("storage-confirm").assertDoesNotExist()
@@ -3299,6 +3300,29 @@ class LabRenderTest {
         ui.onNodeWithTag("account-"+first).assertIsDisplayed()
     }
 
+    @Test fun journalAmountShowsOnlyTheCurrentValueMidTransition() {
+        animationScale(1f)
+        start()
+        val model = ui.activity.model
+        val ledger = requireNotNull(model.state.value.ledger)
+        val s = Style(true, false)
+        val latest = ledger.journalResult(JournalQuery("", JournalFilter(kind = Kind.Income), ledger.months.first().month))
+        val previous = s.money(ledger.allJournalRows.net)
+        val current = s.money(latest.income)
+        assertNotEquals(previous, current)
+        ui.runOnIdle { model.update { copy(tab = Tab.Journal, dark = true, english = false) } }
+        ui.onNodeWithTag("journal-net", useUnmergedTree = true).assertTextEquals(previous)
+        ui.mainClock.autoAdvance = false
+        try {
+            tap("quick-Income")
+            ui.mainClock.advanceTimeBy(96L)
+            ui.onNodeWithTag("journal-net", useUnmergedTree = true).assertTextEquals(current)
+            val underAmount = hasAnyAncestor(hasTestTag("journal-net"))
+            ui.onAllNodes(underAmount and hasText(previous), useUnmergedTree = true).assertCountEquals(0)
+            ui.onAllNodes(underAmount and hasText(current), useUnmergedTree = true).assertCountEquals(1)
+        } finally { ui.mainClock.autoAdvance = true }
+    }
+
     @Test fun filterJournalWithoutCoveringControls() {
         animationScale(1f)
         start()
@@ -3588,6 +3612,8 @@ class LabRenderTest {
         }
         ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("empty-add"))
         ui.onNodeWithTag("empty-add").assertIsDisplayed()
+        ui.onNodeWithTag("journal-planned").assertIsDisplayed()
+        assertTrue(bounds("empty-add").bottom + 13f <= bounds("journal-planned").top)
         capture("journal-first-large-id-320")
         ui.onNodeWithTag("empty-add").performClick()
         ui.onNodeWithTag("save").assertIsNotEnabled()
@@ -3632,5 +3658,84 @@ class LabRenderTest {
             file.failWrite(incomplete)
             assertEquals(book, BookCodec.open(file.readFully(), key))
         } finally { file.delete() }
+    }
+
+    @Test fun storageRejectsMissingKeyAndRecoversFromPartialWriteWithoutReplacingCopy() {
+        start()
+        val original = requireNotNull(ui.activity.model.state.value.committedBook())
+        val revised = original.copy(dark = original.dark != true)
+        val secret = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val path = File.createTempFile("atomic-book", ".test", ui.activity.cacheDir)
+        check(path.delete())
+        val file = android.util.AtomicFile(path)
+        var missing = false
+        var generated = 0
+        val resolve: (Boolean) -> javax.crypto.SecretKey = { create ->
+            if (create) generated++
+            check(!missing || create)
+            secret
+        }
+        val normal = AtomicBookStore(file, resolve, {})
+        try {
+            normal.save(original)
+            val first = file.readFully()
+            missing = true
+            assertTrue(runCatching { normal.save(revised) }.isFailure)
+            assertEquals(1, generated)
+            assertArrayEquals(first, file.readFully())
+            missing = false
+            val interrupted = AtomicBookStore(file, resolve, {}) { out, data ->
+                out.write(data, 0, data.size / 2)
+                throw java.io.IOException("Simulated storage full")
+            }
+            assertTrue(runCatching { interrupted.save(revised) }.exceptionOrNull() is java.io.IOException)
+            assertArrayEquals(first, file.readFully())
+            assertEquals(original, normal.read())
+            val short = AtomicBookStore(file, resolve, {}) { out, data ->
+                out.write(data, 0, data.size - 1)
+            }
+            assertTrue(runCatching { short.save(revised) }.exceptionOrNull() is IllegalStateException)
+            assertArrayEquals(first, file.readFully())
+            assertEquals(original, normal.read())
+            normal.save(revised)
+            assertEquals(revised, normal.read())
+            assertEquals(1, generated)
+        } finally { file.delete() }
+    }
+
+    @Test fun emptyFilteredJournalCanResetWithoutChangingAnyPosting() {
+        start()
+        val model = ui.activity.model
+        val before = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(tab = Tab.Journal, english = false, dark = true,
+                filters = JournalFilter(from = before.asOf.plusDays(1))) }
+        }
+        ui.onNodeWithTag("empty-reset").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("empty-filters").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("empty-reset").bottom + 13f <= bounds("empty-filters").top)
+        capture("journal-empty-range-id-390")
+        ui.onNodeWithTag("empty-reset").performScrollTo().performClick()
+        ui.onNodeWithTag("journal-count").assertExists()
+        assertFalse(model.state.value.filters.active)
+        assertSame(before, model.state.value.ledger)
+    }
+
+    @Test fun conflictingDraftKeyNeverShowsASuccessOrDropsTheDraft() {
+        start()
+        val model = ui.activity.model
+        val before = requireNotNull(model.state.value.ledger)
+        val draft = before.begin().copy(key = before.entries.first().id, digits = "916237", note = "Key collision")
+        ui.runOnIdle {
+            model.update { copy(draft = draft, original = draft, panel = Panel.Editor, saved = false) }
+            model.save()
+        }
+        ui.waitUntil(20_000) { !ui.activity.model.state.value.saving }
+        val after = model.state.value
+        assertTrue(after.saveFailed)
+        assertFalse(after.saved)
+        assertSame(before, after.ledger)
+        assertSame(draft, after.draft)
+        assertEquals(Panel.Editor, after.panel)
     }
 }
