@@ -111,3 +111,115 @@ internal fun BalanceCheckPanel(ledger: Ledger) {
         }
     }
 }
+
+@Composable
+private fun BookMark(icon: LajurGlyph) {
+    val s = style
+    Box(Modifier.size(48.dp).background(s.green.copy(.14f), RoundedCornerShape(16.dp)),
+        contentAlignment = Alignment.Center) { LajurIcon(icon, s.green, Modifier.size(25.dp)) }
+}
+
+@Composable
+internal fun StartBook(model: LabModel) {
+    val s = style
+    var options by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(options) { options = false }
+    key(options) {
+        Column(Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 28.dp)
+            .testTag("book-start")) {
+            Label("Lajur.", 22, true, s.green)
+            Spacer(Modifier.height(24.dp))
+            Label(if (options) s("Simpan di mana?", "Where to save?")
+                else s("Mulai dari nol", "Start from zero"), 29, true, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(10.dp))
+            Label(if (options) s("Buku ini hanya tersedia di HP ini.", "This book stays on this device.")
+                else s("Versi uji. Gunakan data rekaan saja.", "Test version. Use made-up data only."), 14, color = s.muted)
+            Spacer(Modifier.height(26.dp))
+            Column(Modifier.fillMaxWidth().background(s.card, RoundedCornerShape(26.dp)).padding(20.dp)) {
+                if (options) {
+                    BookMark(LajurGlyph.Shield)
+                    Spacer(Modifier.height(18.dp))
+                    Label(s("Simpan otomatis", "Autosave"), 19, true)
+                    Spacer(Modifier.height(10.dp))
+                    Label(s("Buku dienkripsi di perangkat. Jika aplikasi dihapus atau HP hilang, buku tidak bisa dipulihkan.",
+                        "The book is encrypted locally. Uninstalling the app or losing this device loses the book."), 14, color = s.muted)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BookMark(LajurGlyph.Wallet)
+                        Label(s("Tunai", "Cash"), 16, true, modifier = Modifier.padding(start = 14.dp))
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    Label(s.money(0L), 34, true)
+                    Spacer(Modifier.height(8.dp))
+                    Label(s("Satu dompet kosong. Tambahkan rekening lain kapan saja.",
+                        "One empty wallet. Add more accounts anytime."), 14, color = s.muted)
+                }
+                Spacer(Modifier.height(24.dp))
+                if (options) Action(s("Simpan di HP ini", "Save on this device"),
+                    Modifier.fillMaxWidth().testTag("start-save"), primary = true) { model.chooseBook(true) }
+                else Action(s("Buat buku kosong", "Create empty book"),
+                    Modifier.fillMaxWidth().testTag("start-empty"), primary = true) { options = true }
+            }
+            Spacer(Modifier.height(22.dp))
+            Label(if (options) s("Tanpa penyimpanan, catatan hilang saat sesi berakhir.", "Unsaved entries disappear when this session ends.")
+                else s("Ingin melihat laporan yang sudah terisi?", "Want to see reports with sample entries?"),
+                13, color = s.muted, modifier = Modifier.padding(horizontal = 6.dp))
+            Spacer(Modifier.height(14.dp))
+            if (options) {
+                Action(s("Gunakan sementara", "Use temporarily"), Modifier.fillMaxWidth().testTag("start-once")) {
+                    model.chooseBook(false)
+                }
+                Spacer(Modifier.height(12.dp))
+                Action(s("Kembali", "Back"), Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("start-back")) { options = false }
+            } else Action(s("Jelajahi data contoh", "Explore sample data"),
+                Modifier.fillMaxWidth().testTag("start-demo"), onClick = model::exploreSample)
+        }
+    }
+}
+
+@Composable
+internal fun CreationInterrupted(retry: () -> Unit) {
+    val s = style
+    Column(Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
+        .verticalScroll(rememberScrollState()).padding(20.dp)) {
+        EmptyPanel(LajurGlyph.Shield, s("Penyimpanan belum pasti", "Save unconfirmed"),
+            s("Periksa ulang untuk membuka buku yang tersimpan. Jika belum ada buku, kamu bisa memilih lagi.",
+                "Check for a saved book before choosing how to start again."), Modifier.testTag("create-interrupted")) {
+            Action(s("Periksa ulang", "Check again"), Modifier.fillMaxWidth().testTag("create-check"), true, onClick = retry)
+        }
+    }
+}
+
+@Composable
+internal fun FirstSteps(account: Account, model: LabModel) {
+    val s = style
+    val status by model.storage.state.collectAsState()
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("first-steps")) {
+        Column(Modifier.fillMaxWidth().background(s.card, RoundedCornerShape(26.dp)).padding(22.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BookMark(LajurGlyph.Wallet)
+                Label(account.name, 16, true, modifier = Modifier.padding(start = 14.dp))
+            }
+            Spacer(Modifier.height(26.dp))
+            Label(s("Saldo saat ini", "Current balance"), 13, color = s.muted)
+            Spacer(Modifier.height(6.dp))
+            Label(s.money(0L), 36, true, modifier = Modifier.testTag("first-zero"))
+            Spacer(Modifier.height(24.dp))
+            Action(s("Catat transaksi pertama", "Record first transaction"), Modifier.fillMaxWidth().testTag("first-entry"),
+                primary = true, onClick = model::openEditor)
+        }
+        Spacer(Modifier.height(18.dp))
+        Action(s("Tambah rekening", "Add account"), Modifier.fillMaxWidth().testTag("first-account")) {
+            model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
+        }
+        if (status == DiskStatus.Off) {
+            Spacer(Modifier.height(26.dp))
+            Label(s("Sesi sementara", "Temporary session"), 15, true, modifier = Modifier.padding(horizontal = 12.dp))
+            Spacer(Modifier.height(8.dp))
+            Label(s("Catatan hilang saat sesi berakhir. Penyimpanan bisa diaktifkan di Pengaturan umum.",
+                "Entries disappear when this session ends. Enable storage in General settings."),
+                13, color = s.muted, modifier = Modifier.padding(horizontal = 12.dp))
+        }
+    }
+}

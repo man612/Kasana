@@ -78,7 +78,9 @@ internal data class Session(
     val templateEdit:TemplateEdit?=null,val templateField:TemplateField?=null,val pendingTemplateId:String?=null,
     val pickerBaseline: Draft? = null, val directoryReturn: Panel? = null, val entryOrigin: Panel? = null, val accountGoalId: String? = null,
     val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null,
-    val similar: SimilarEntry? = null
+    val similar: SimilarEntry? = null,
+    val firstRun: Boolean = false, val startedEmpty: Boolean = false,
+    val creationFailed: Boolean = false
 ) {
     fun back(): Session = when {
         saving -> this
@@ -209,6 +211,33 @@ internal data class Session(
         templateEdit=null,templateField=null,pendingTemplateId=null,duplicateOrigin=null,pendingOptionalField=null)
 }
 
+// No sample assets, dates, aliases or opening postings enter this path.
+internal fun emptySession(now: java.time.LocalDateTime): Session {
+    val cash = Account(java.util.UUID.randomUUID().toString(), "Tunai", "#32775f", "TN", 0L)
+    val types = listOf(
+        Category("other", "Lainnya", "#6986bf", "wallet-20-filled"),
+        Category("food", "Makan & minum", "#dd8646", "food-20-filled"),
+        Category("income", "Pemasukan", "#339369", "money-20-filled"),
+        Category("transfer", "Transfer", "#6885c0", "arrow-swap-20-filled", type = "internal")
+    )
+    return Session(ledger = Ledger(now.toLocalDate(), listOf(cash), types,
+        emptyList(), emptyList(), emptyList(),
+        catalog = Catalog(accounts = mapOf(cash.id to AccountInfo("cash", 0L, "cash"))),
+        asOfTime = now.toLocalTime().withSecond(0).withNano(0), defaultCategoryId = types.first().id),
+        startedEmpty = true)
+}
+
+// Sample clocks are intentionally frozen. Never move committed entries into
+// the future when the device clock goes backwards, or retime a draft.
+internal fun Session.atLocalTime(now: java.time.LocalDateTime): Session {
+    val book = ledger ?: return this
+    if (!startedEmpty || saving || panel != null || draft != null) return this
+    val date = maxOf(book.asOf, now.toLocalDate())
+    val time = now.toLocalTime().withSecond(0).withNano(0)
+    if (book.asOf == date && book.asOfTime == time) return this
+    return copy(ledger = book.copy(asOf = date, asOfTime = time))
+}
+
 // Only committed synthetic data may leave memory after explicit local opt-in.
 internal class LabModel(application: Application) : AndroidViewModel(application) {
     private val mutable = MutableStateFlow(Session())
@@ -238,8 +267,34 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                 mutable.value = Session(failed = true)
                 return@launch
             }
-            loadSample(ticket)
+            mutable.value = Session(firstRun = true)
         }
+    }
+
+    fun chooseBook(saveOnDevice: Boolean) {
+        if (!mutable.value.firstRun || storage.state.value != DiskStatus.Off) return
+        val ticket = ++generation
+        mutable.value = Session()
+        val initial = emptySession(java.time.LocalDateTime.now())
+        if (!saveOnDevice) {
+            mutable.value = initial
+            return
+        }
+        viewModelScope.launch {
+            val ok = storage.create(initial)
+            if (ticket != generation) return@launch
+            if (ok) {
+                mutable.value = initial
+                storage.resumeRestored()
+            } else mutable.value = Session(failed = true, creationFailed = true)
+        }
+    }
+
+    fun exploreSample() {
+        if (!mutable.value.firstRun || storage.state.value != DiskStatus.Off) return
+        val ticket = ++generation
+        mutable.value = Session()
+        viewModelScope.launch { loadSample(ticket) }
     }
 
     fun temporarySample() {
@@ -1007,8 +1062,9 @@ internal class LabModel(application: Application) : AndroidViewModel(application
     }
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this
-        val new = general.draft(ledger)
-        copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false, appliedTemplateId=null)
+        val live = atLocalTime(java.time.LocalDateTime.now())
+        val new = general.draft(requireNotNull(live.ledger))
+        live.copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false, appliedTemplateId=null)
     }
     fun saveRefund(expected: Ledger, receiptId: String, previous: RefundShare?, next: RefundShare?) {
         val current = mutable.value

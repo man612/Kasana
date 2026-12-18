@@ -20,16 +20,43 @@ internal class BookPersistence(private val store: BookStore) {
     private val requests = MutableStateFlow(Request(Mode.Off,0))
     private fun request(mode: Mode) { requests.value = Request(mode,requests.value.revision+1) }
 
+    private var confirmedEmpty = false
+
+    // A failed rename or readback is ambiguous. Return to read-only discovery
+    // before any retry. Never turn an uncertain write into a new blank book.
+    suspend fun create(session: Session): Boolean {
+        if (!confirmedEmpty || status.value != DiskStatus.Off || !session.startedEmpty) return false
+        val book = session.committedBook() ?: return false
+        confirmedEmpty = false
+        status.value = DiskStatus.Saving
+        try {
+            withContext(Dispatchers.IO) {
+                check(store.read() == null)
+                store.save(book)
+                check(store.read() == book)
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            status.value = DiskStatus.ReadFailed
+            return false
+        }
+        lastWritten = book
+        status.value = DiskStatus.Saved
+        return true
+    }
+
     suspend fun open(): Session? {
         check(requests.value.mode == Mode.Off)
+        confirmedEmpty = false
         val restored = try {
-            withContext(Dispatchers.IO) { store.read()?.session() }
+            withContext(Dispatchers.IO) { store.read()?.session()?.atLocalTime(java.time.LocalDateTime.now()) }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             lastWritten = null
             status.value = DiskStatus.ReadFailed
             return null
         }
+        confirmedEmpty = restored == null
         lastWritten = restored?.committedBook()
         status.value = if (restored == null) DiskStatus.Off else DiskStatus.Saved
         return restored
@@ -77,6 +104,7 @@ internal class BookPersistence(private val store: BookStore) {
 
     fun enable() {
         if (status.value !in setOf(DiskStatus.Off,DiskStatus.WriteFailed)) return
+        confirmedEmpty = false
         status.value = DiskStatus.Saving
         request(Mode.Write)
     }

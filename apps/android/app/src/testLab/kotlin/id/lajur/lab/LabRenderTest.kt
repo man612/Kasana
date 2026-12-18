@@ -685,7 +685,106 @@ class LabRenderTest {
     }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    @Test fun newBookNeverOpensSampleAndTheFirstEntryReachesTheJournal() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.onNodeWithText("Rp101.288.000").assertDoesNotExist()
+        capture("start-id-390")
+        ui.onNodeWithTag("start-empty").performClick()
+        capture("start-options-id-390")
+        ui.onNodeWithTag("start-save").assertIsDisplayed()
+        ui.onNodeWithTag("start-once").performClick()
+        ui.onNodeWithTag("first-zero").assertTextEquals("Rp0")
+        assertTrue(ui.activity.model.state.value.startedEmpty)
+        assertTrue(ui.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0)
+        ui.runOnIdle {
+            ui.activity.model.exploreSample()
+            ui.activity.model.chooseBook(true)
+        }
+        assertEquals(DiskStatus.Off, ui.activity.model.storage.state.value)
+        capture("start-home-id-390")
+        ui.onNodeWithTag("Journal").performClick()
+        ui.onNodeWithTag("journal-empty").assertIsDisplayed()
+        capture("start-journal-id-390")
+        ui.onNodeWithTag("empty-add").performClick()
+        ui.onNodeWithTag("amount").performTextInput("12500")
+        capture("start-expense-id-390", dialog = true)
+        ui.onNodeWithTag("save").assertIsEnabled().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.saved }
+        val posted = requireNotNull(ui.activity.model.state.value.ledger)
+        assertEquals(-12500L, posted.entries.single().signed)
+        assertEquals(-12500L, posted.balances.values.single())
+        capture("start-posted-id-390")
+        ui.onNodeWithTag("Dashboard").performClick()
+        ui.onNodeWithTag("first-steps").assertDoesNotExist()
+        capture("start-after-id-390")
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun startOptionsRemainReachableAtLargeType() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        val model = ui.activity.model
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { LabApp(model) }
+            }
+        }
+        capture("start-large-id-320")
+        ui.onNodeWithTag("start-empty").performScrollTo().performClick()
+        ui.onNodeWithTag("start-save").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("start-once").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("start-back").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("start-once").bottom <= bounds("start-back").top)
+        capture("start-options-large-id-320")
+        ui.onNodeWithTag("start-back").performClick()
+        ui.onNodeWithTag("start-demo").performScrollTo().performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        assertFalse(model.state.value.startedEmpty)
+        assertEquals(DiskStatus.Off, model.storage.state.value)
+        assertTrue(requireNotNull(model.state.value.ledger).entries.isNotEmpty())
+    }
+
+    @Test @Config(qualifiers = "in-rID-w390dp-h844dp-port-notnight-mdpi")
+    fun lightStartAndUncertainCreationOfferOnlySafeActions() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        capture("start-light-id-390")
+        ui.onNodeWithTag("start-empty").performClick()
+        ui.onNodeWithTag("start-once").performClick()
+        capture("start-home-light-id-390")
+        ui.onNodeWithTag("first-entry").performClick()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+        ui.runOnIdle { ui.activity.model.update { Session(failed = true, creationFailed = true) } }
+        ui.onNodeWithTag("start-save").assertDoesNotExist()
+        ui.onNodeWithTag("start-demo").assertDoesNotExist()
+        capture("start-uncertain-id-390")
+        ui.onNodeWithTag("create-check").performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+    }
+
+    @Test @Config(sdk = [36])
+    fun processExitBeforeFinishKeepsTheLastCommittedRevision() {
+        val path = File(ui.activity.cacheDir, "atomic-" + java.util.UUID.randomUUID())
+        val file = android.util.AtomicFile(path)
+        val secret = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        fun reopen() = AtomicBookStore(android.util.AtomicFile(path), { secret }, {})
+        val first = requireNotNull(emptySession(java.time.LocalDateTime.now()).committedBook())
+        val second = first.copy(dark = true)
+        try {
+            reopen().save(first)
+            val sealed = BookCodec.seal(second, secret)
+            for (size in listOf(1, sealed.size / 2, sealed.size)) {
+                // Simulate descriptors being closed by process exit. Neither
+                // finishWrite nor failWrite is called before the cold read.
+                file.startWrite().use { it.write(sealed, 0, size); it.fd.sync() }
+                assertEquals(first, reopen().read())
+            }
+            reopen().save(second)
+            assertEquals(second, reopen().read())
+        } finally { file.delete() }
+    }
+
     private fun start() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.runOnIdle { ui.activity.model.exploreSample() }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         ui.runOnIdle { ui.activity.model.update { copy(english = true) } }
         ui.onNodeWithTag("balance").assertIsDisplayed()
@@ -2241,6 +2340,8 @@ class LabRenderTest {
     }
 
     @Test fun defaultIndonesianAndCapturePolicy() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.runOnIdle { ui.activity.model.exploreSample() }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         assertEquals(false, ui.activity.model.state.value.english)
         assertEquals(0, ui.activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE)

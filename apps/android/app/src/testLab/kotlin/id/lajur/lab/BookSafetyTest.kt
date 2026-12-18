@@ -336,4 +336,102 @@ class BookSafetyTest {
         assertEquals(sample.balances,done.balances)
     }
 
+
+    private val now = java.time.LocalDateTime.of(2026,12,31,23,59)
+
+    @Test fun freshWalletIsIndependentAndReconcilesAfterReopen() {
+        val fresh = emptySession(now)
+        val l = requireNotNull(fresh.ledger)
+        assertNotEquals(l.accounts.single().id, emptySession(now).ledger!!.accounts.single().id)
+        assertEquals(0L, l.balances.values.single())
+        assertTrue(l.entries.isEmpty() && l.planned.isEmpty() && l.bills.isEmpty())
+        assertEquals(Catalog(accounts = mapOf(l.accounts.single().id to AccountInfo("cash",0L,"cash"))), l.catalog)
+        val draft = l.begin().copy(digits = "12500")
+        val posted = l.simulate(draft)
+        val k = key()
+        val encoded = BookCodec.seal(fresh.copy(ledger = posted).committedBook()!!, k)
+        val loaded = BookCodec.open(encoded,k).session().atLocalTime(now.plusMinutes(1))
+        assertTrue(loaded.startedEmpty)
+        val book = requireNotNull(loaded.ledger)
+        assertEquals(now.toLocalDate().plusDays(1), book.asOf)
+        assertEquals(now.toLocalDate(), book.entries.single().date)
+        assertEquals(-12500L, book.balances.values.single())
+        assertEquals(book.asOf, loaded.atLocalTime(now.minusDays(1)).ledger!!.asOf)
+        assertEquals(book, book.simulate(draft))
+        val active = loaded.copy(panel = Panel.Editor, draft = book.begin())
+        assertSame(active, active.atLocalTime(now.plusDays(2)))
+    }
+
+    @Test fun creatingRequiresAnAbsentBookAndReadbackBeforeSuccess() = runBlocking {
+        val memory = Memory(null)
+        val storage = BookPersistence(memory)
+        val fresh = emptySession(now)
+        assertFalse(storage.create(fresh))
+        assertNull(storage.open())
+        assertFalse(storage.create(base.session()))
+        assertTrue(storage.create(fresh))
+        assertTrue(storage.includes(fresh))
+        assertFalse(storage.create(emptySession(now)))
+        assertEquals(fresh.committedBook(), memory.book)
+        val cold = BookPersistence(memory)
+        assertTrue(cold.open()!!.startedEmpty)
+        assertFalse(cold.create(emptySession(now)))
+        assertEquals(fresh.committedBook(), memory.book)
+    }
+
+    @Test fun competingCreationAndUncertainCommitNeverResetABook() = runBlocking {
+        val memory = Memory(null)
+        val owner = BookPersistence(memory)
+        assertNull(owner.open())
+        memory.book = base
+        assertFalse(owner.create(emptySession(now)))
+        assertEquals(base,memory.book)
+        assertEquals(DiskStatus.ReadFailed,owner.state.value)
+        assertFalse(owner.create(emptySession(now)))
+        assertEquals(base, owner.open()!!.committedBook())
+        for (rename in listOf(true,false)) {
+            val disk = Memory(null)
+            val failing = object : BookStore by disk {
+                override fun save(book: LocalBook) {
+                    if (rename) disk.save(book)
+                    throw java.io.IOException()
+                }
+            }
+            val storage = BookPersistence(failing)
+            val first = emptySession(now)
+            assertNull(storage.open())
+            assertFalse(storage.create(first))
+            assertFalse(storage.includes(first))
+            assertFalse(storage.create(emptySession(now)))
+            assertEquals(if (rename) first.committedBook() else null, disk.book)
+            assertEquals(rename,storage.open() != null)
+        }
+    }
+
+    @Test fun bothPreviousEnvelopesOpenWithoutARewriteOrAnOriginChange() = runBlocking {
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+        val raw = json.encodeToString(LocalBook.serializer(),base).encodeToByteArray()
+        assertFalse(raw.decodeToString().contains("\"startedEmpty\""))
+        val k = key()
+        for (packed in listOf(false,true)) {
+            val header = (if (packed) "Lajur.Lab/2" else "Lajur.Lab/1").encodeToByteArray()
+            val bytes = if (!packed) raw else ByteArrayOutputStream().apply {
+                java.util.zip.GZIPOutputStream(this).use { it.write(raw) }
+            }.toByteArray()
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,k)
+            cipher.updateAAD(header)
+            val old = header + cipher.iv + cipher.doFinal(bytes)
+            val disk = Memory(BookCodec.open(old,k))
+            val original = disk.book
+            val restored = BookPersistence(disk).open()!!
+            assertFalse(restored.startedEmpty)
+            assertSame(original,disk.book)
+            assertEquals(base,restored.committedBook())
+            assertArrayEquals(raw,json.encodeToString(LocalBook.serializer(),restored.committedBook()!!).encodeToByteArray())
+            old[header.lastIndex] = '9'.code.toByte()
+            assertTrue(runCatching { BookCodec.open(old,k) }.isFailure)
+        }
+        Unit
+    }
 }

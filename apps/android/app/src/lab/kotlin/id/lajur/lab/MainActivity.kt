@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
             val storage by model.storage.state.collectAsStateWithLifecycle()
             // A capture-enabled demo build must not keep that allowance after
             // a saved book is opened. Keep it secure for this activity lifetime.
-            if (storage != DiskStatus.Off) SideEffect {
+            val current = model.state.collectAsStateWithLifecycle()
+            val blankOrigin by remember(current) { derivedStateOf { current.value.startedEmpty } }
+            if (storage != DiskStatus.Off || blankOrigin) SideEffect {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             LabApp(model)
@@ -67,7 +69,9 @@ internal fun LabApp(model: LabModel) {
             val activeIdentity=identity
             if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
             else if (ledger == null) {
-                if (shell.failed) BookUnavailable(model.storage.state.value == DiskStatus.ReadFailed, model::load, model::temporarySample)
+                if (session.value.creationFailed) CreationInterrupted(model::load)
+                else if (session.value.firstRun) StartBook(model)
+                else if (shell.failed) BookUnavailable(model.storage.state.value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
             } else {
                 val scrolls = Tab.entries.map { rememberLazyListState() }

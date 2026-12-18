@@ -43,7 +43,10 @@ internal data class LocalBook(
     val catalog: Catalog, val applied: Set<String>, val deleted: List<DeletedBatch>,
     val refunds: List<RefundShare>, val templates: List<TransactionTemplate>,
     val general: GeneralPrefs, val widgets: List<WidgetPlacement>, val sort: AccountSort,
-    val dark: Boolean?, val english: Boolean?, val tuning: Tuning, val journalViews:List<JournalView> = emptyList()
+    val dark: Boolean?, val english: Boolean?, val tuning: Tuning, val journalViews:List<JournalView> = emptyList(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val startedEmpty: Boolean = false
 ) {
     fun validate() {
         require(journalViews.distinctBy { it.name.lowercase() }.size==journalViews.size)
@@ -107,7 +110,7 @@ internal data class LocalBook(
         validate()
         val ledger = Ledger(asOf, accounts, categories, entries, planned, bills, catalog, applied,
             deleted, time, defaultCategory, refunds)
-        return Session(ledger = ledger, templates = templates, general = general, widgets = widgets,
+        return Session(ledger = ledger, startedEmpty = startedEmpty, templates = templates, general = general, widgets = widgets,
             journalViews=journalViews, accountSort = sort, dark = dark, english = english, tuning = tuning)
     }
 }
@@ -115,7 +118,7 @@ internal data class LocalBook(
 internal fun Session.committedBook(): LocalBook? = ledger?.let {
     LocalBook(1, it.asOf, it.asOfTime, it.accounts, it.categories, it.defaultCategoryId,
         it.entries, it.planned, it.bills, it.catalog, it.appliedDrafts, it.deleted,
-        it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews)
+        it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews, startedEmpty)
 }
 
 // Bound both sides of compression. The encrypted file still has its original

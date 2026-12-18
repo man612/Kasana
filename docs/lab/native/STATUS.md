@@ -482,3 +482,15 @@ Run 50236044853 passed all 376 host tests. In the 320 dp API 36 capture
 the account purpose now fits, but the group heading wraps mid-word beside
 the action. Give each its own row on compact layouts. Check the heading's
 width, one-line height and separation from the control in a fresh run.
+
+### First use and local continuity · 18 December 2026 WIB
+
+G-N3/G-N4 candidate. Only a confirmed missing book offers a clean, zero-IDR
+cash wallet or explicit sample exploration. Encrypted creation requires
+consent, a second absence check and readback. An ambiguous outcome requires
+rediscovery. Existing lab books retain their sample clock. Tests exercise
+prior envelope shapes, interrupted replacement, two writers and the first
+journal entry. Use synthetic inputs only. The lab has no network permission.
+G-N5 real authenticated backend/tenant integration, G-N6 physical kill and
+hardware measurements, and G-N7 signed in-place update remain unaccepted.
+No APK, distribution or live-account change is implied by host evidence.

@@ -78,6 +78,13 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
         contentPadding = PaddingValues(top = LajurSpacing.related, bottom = 104.dp)) {
         when (tab) {
             Tab.Dashboard -> {
+                if (session.startedEmpty && session.offset == 0 && ledger.accounts.size == 1 &&
+                    ledger.accounts.single().opening == 0L && ledger.entries.isEmpty() &&
+                    ledger.planned.isEmpty() && ledger.bills.isEmpty() && ledger.deleted.isEmpty() &&
+                    ledger.catalog.goals.isEmpty() && ledger.catalog.budget == null && ledger.catalog.loans.isEmpty()) {
+                    item("first-steps") { FirstSteps(ledger.accounts.single(), model) }
+                    return@LazyColumn
+                }
                 val rows=dashboardRows(session.widgets,paired)
                 if (rows.isEmpty()) item("no-widgets") {
                     Action(s("Tambahkan widget", "Add widgets"), Modifier.fillMaxWidth()) {
@@ -300,10 +307,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
 }
 
 internal data class WorkspaceState(val tab: Tab, val offset: Int, val filter: String, val saved: Boolean,
-    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false,val walletHidden:Boolean=false)
+    val filters: JournalFilter, val widgets: List<WidgetPlacement>, val canUndo: Boolean, val accountSort: AccountSort,val showUpcoming:Boolean, val walletMode:Boolean = false,val walletHidden:Boolean=false,val startedEmpty:Boolean=false)
 
 internal fun Session.workspace(): WorkspaceState =
-    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden)
+    WorkspaceState(tab, offset, filter, tab == Tab.Journal && saved, filters, widgets, undoLedger != null, accountSort,general.showUpcoming,walletMode,walletHidden,startedEmpty)
 
 @Composable
 private fun Section(value: String, modifier: Modifier = Modifier) {
