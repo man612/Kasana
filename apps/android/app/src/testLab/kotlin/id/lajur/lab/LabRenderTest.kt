@@ -955,6 +955,33 @@ class LabRenderTest {
     }
 
     @Test @Config(sdk = [36])
+    fun ambiguousLegacyBackupCannotRollBackOverwriteOrEraseANewerBook() {
+        val path=File(ui.activity.cacheDir,"collision-"+java.util.UUID.randomUUID())
+        val backup=File(path.path+".bak")
+        val file=android.util.AtomicFile(path)
+        val key=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val store=AtomicBookStore(file,{key},{error("Must keep key")})
+        val prior=emptySession(java.time.LocalDateTime.now()).committedBook()!!
+        val current=prior.copy(dark=!prior.dark)
+        try {
+            store.save(current)
+            val published=path.readBytes()
+            val older=BookCodec.seal(prior,key)
+            backup.writeBytes(older)
+            assertTrue(runCatching{store.read()}.isFailure)
+            assertTrue(runCatching{store.save(prior)}.isFailure)
+            assertTrue(runCatching{store.remove()}.isFailure)
+            assertArrayEquals(published,path.readBytes())
+            assertArrayEquals(older,backup.readBytes())
+            assertTrue(backup.delete())
+            assertEquals(current,store.read())
+            assertTrue(path.renameTo(backup))
+            assertEquals(current,store.read())
+            assertFalse(backup.exists())
+        } finally { file.delete() }
+    }
+
+    @Test @Config(sdk = [36])
     fun interruptedFirstWriteRemainsUntouchedEvenWithACompleteCiphertext() {
         val path = File(ui.activity.cacheDir, "orphan-" + java.util.UUID.randomUUID())
         val file = android.util.AtomicFile(path)
@@ -1183,6 +1210,12 @@ class LabRenderTest {
         val colors = mutableSetOf<Int>()
         for (y in 0 until bitmap.height step 4) for (x in 0 until bitmap.width step 4) colors.add(bitmap.getPixel(x, y))
         assertTrue("Empty render: $name", colors.size >= 16)
+        if(name in setOf("proof-expired-id-390","proof-revoked-id-390","proof-signedout-id-390")){
+            // Check real pixels over the dashboard, not just node visibility.
+            val canvas=android.graphics.Color.rgb(8,8,9)
+            for(y in 18 until 160 step 3)for(x in 18 until bitmap.width-18 step 3)
+                assertEquals("Backdrop leaked at $x,$y for $name",canvas,bitmap.getPixel(x,y))
+        }
         val target = File(requireNotNull(System.getProperty("lajur.previews")), "$name.png")
         target.parentFile?.mkdirs()
         bitmap.writeCapture(target)
@@ -2631,10 +2664,11 @@ class LabRenderTest {
         val book=model.state.value.ledger!!
         val table=parseCsv("date,amount,note\n"+book.asOf+",-32000,Makan siang\n"+book.asOf+",-32000,Makan siang")
         val mapping=defaultCsvMap(table,book,GeneralPrefs(book.manualAccounts().first().id))
-        ui.runOnIdle{
-            model.update{copy(english=false,dark=true,panel=Panel.CsvImport,csv=CsvWizard(CsvStage.Map,table,mapping))}
-            model.reviewCsv()
-        }
+        ui.runOnIdle{model.update{copy(english=false,dark=true,panel=Panel.DataManagement)}}
+        ui.onNodeWithTag("manage-data-import").performClick()
+        ui.onNodeWithTag("import-csv").performClick()
+        ui.runOnIdle{model.update{copy(csv=CsvWizard(CsvStage.Map,table,mapping))}}
+        ui.onNodeWithTag("csv-review").assertIsEnabled().performClick()
         ui.waitUntil(20000){model.state.value.csv.stage==CsvStage.Review}
         ui.onNodeWithTag("csv-row-2").assertIsOff().performClick().assertIsOn()
         ui.onNodeWithTag("csv-commit").performClick()

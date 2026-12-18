@@ -234,9 +234,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             else model.update { if (this.panel == panel) back() else this }
         }
     }
-    val opaque = settings.solid || session.general.lightweight
+    // A denial must cover the underlying balance as well as receipt text.
+    // Suppress backdrop sampling and make the cover immediate, even mid-motion.
+    val concealed=activeExercise?.privateState==true
+    val opaque = concealed || settings.solid || session.general.lightweight
     val source = LocalGlassSource.current.takeUnless { opaque }
-    val alert = panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
+    val alert = concealed || panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
     val directory = panel == Panel.Directory
     val review = session.similar.takeIf { panel == Panel.Editor }
     val title = when {
@@ -332,7 +335,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             if (closing || panel != Panel.Editor || review != null) { focus.clearFocus(force = true); keyboard?.hide() }
         }
         Box(Modifier.fillMaxSize().drawWithContent {
-            drawRect(Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
+            drawRect(if(concealed)s.canvas else Color.Black.copy(alpha = .25f * dim.value.coerceIn(0f, 1f)))
             drawContent()
         }.testTag("backdrop"),
             contentAlignment = when { alert -> Alignment.Center; directory -> Alignment.TopEnd; else -> Alignment.BottomCenter }) {
@@ -374,6 +377,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .onSizeChanged { contentHeight = it.height }
                 .padding(horizontal = if (panel==Panel.DatePicker) 12.dp else LajurSpacing.inset).padding(bottom = LajurSpacing.inset)
             ) {
+                if(concealed) {
+                    Label(title,13,true,s.muted,Modifier.padding(horizontal=4.dp,vertical=16.dp).semantics{heading()})
+                }
                 if (!alert) {
                     Column(handle.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))

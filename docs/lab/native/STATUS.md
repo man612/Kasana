@@ -746,3 +746,22 @@ The next source batch requires fresh verification in both jobs.
   stale callbacks, repeated taps, 320 dp receipt details, date labels and
   recovery from invalid calendar and clock input. No client network, device
   enrollment, installation, signing, independent acceptance or release.
+
+Follow-up on 98cb37b (isolated API run 50285536221 passed). Route
+the pair count through the shared creator policy after the repository
+lint boundary rejected direct queries. Include planned rows and adjustments
+in that count. Exercise a concurrent same-key race with unequal amounts.
+The local lint rerun and all 3,997 backend unit tests passed. Existing
+Vue type errors are unchanged. New CI evidence is required for this tree.
+
+For the local book preserve both candidates on a legacy backup collision.
+On denied, expired and signed-out receipt exercises block backdrop pixels
+as well as private receipt fields. G-N7 checks both ends of the synthetic
+stable Profile channel for offline policy, standalone installation flags
+and version names. Those checks are still metadata only.
+
+In 50285536222 two of 398 app cases failed. Enter the CSV review
+through the actual button, not simultaneous model setup and launch.
+Replace the nested date scroller on narrow screens with four-date pages
+and bring the active group into the form viewport. Retain visibility,
+keyboard, consent, duplicate-write and invalid-input assertions.

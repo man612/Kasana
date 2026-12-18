@@ -1,7 +1,7 @@
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { ConflictError, NotFoundError, ValidationError } from '@js/errors';
 import Accounts from '@models/accounts.model';
-import { findTransactions } from '@models/transactions-query';
+import { countTransactions, findTransactions } from '@models/transactions-query';
 import Transactions from '@models/transactions.model';
 import { deserializeCreateTransaction, serializeTransactionTuple } from '@root/serializers';
 import { withTransaction } from '@services/common/with-transaction';
@@ -27,7 +27,13 @@ const conflict = () => new ConflictError({ message: 'Transfer command or receipt
 // Two valid IDs alone do not establish a pair. Reject a third active leg
 // even if it is hidden by the posted/common-transfer filters.
 async function requireOnlyPair(actor: number, transferId: Transactions['transferId']) {
-  if ((await Transactions.count({ where: { userId: actor, transferId } })) !== 2) throw conflict();
+  const legs = await countTransactions({
+    access: { creator: actor },
+    planned: 'include',
+    balanceAdjustments: 'include',
+    where: { transferId },
+  });
+  if (legs !== 2) throw conflict();
 }
 
 // An opt-in, narrow contract. Keys identify intent, never amount + time.

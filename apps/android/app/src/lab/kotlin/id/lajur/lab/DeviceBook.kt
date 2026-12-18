@@ -103,7 +103,13 @@ internal class AtomicBookStore(
     // ciphertext in .new is not a published revision. Keep it untouched.
     private fun rejectOrphan() {
         val base = file.baseFile
-        check(base.exists() || File(base.path + ".bak").exists() || !File(base.path + ".new").exists())
+        val backup = File(base.path + ".bak")
+        val stage = File(base.path + ".new")
+        // Legacy recovery can rename .bak over an existing base on open
+        // or write. When two candidates coexist neither has known authority.
+        // Preserve both until resolved. A lone backup can still be recovered.
+        check(!backup.exists() || (!base.exists() && !stage.exists()))
+        check(base.exists() || !stage.exists())
     }
 
     private fun bytes(): ByteArray? {

@@ -166,6 +166,7 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     private val credit=id()
     var state by mutableStateOf(ProofState.Pending)
         private set
+    val privateState:Boolean get()=state in setOf(ProofState.Expired,ProofState.Revoked,ProofState.SignedOut,ProofState.Stale)
     fun checkReceipt() {
         if(state!=ProofState.Pending && state!=ProofState.Unavailable && state!=ProofState.Missing)return
         if(!open()) { state=ProofState.Revoked; return }
@@ -222,7 +223,7 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     val s=style
     val state=exercise.state
     val verified=state==ProofState.Verified
-    val privateState=state in setOf(ProofState.Expired,ProofState.Revoked,ProofState.SignedOut,ProofState.Stale)
+    val privateState=exercise.privateState
     val canRead=state in setOf(ProofState.Pending,ProofState.Missing,ProofState.Unavailable)
     val (title,detail)=when(state) {
         ProofState.Pending -> s("Status belum pasti","Status unknown") to

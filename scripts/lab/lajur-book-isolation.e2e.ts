@@ -208,6 +208,23 @@ describe('Lajur lab first book', () => {
     expect((await lookup(forwardKey)).body.response.legs[0].account).toBe(a.id);
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000, 1250000, 1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000, 1250000, 1250000] });
+
+    // Two clients disagree on the amount while racing for one key.
+    // Either may win. The rejected intent must leave no leg or balance delta.
+    const collision = randomUUID();
+    const changed = { ...payload, amount: 3500, destinationAmount: 3500 };
+    const attempts = await Promise.all([sendTransfer(payload, collision), sendTransfer(changed, collision)]);
+    expect(attempts.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const winner = attempts[0].statusCode === 200 ? 12500 : 3500;
+    const proof = await lookup(collision);
+    expect(proof.statusCode).toBe(200);
+    expect(proof.body.response.legs.map((leg: { signedRupiah: number }) => leg.signedRupiah)).toEqual([
+      -winner,
+      winner,
+    ]);
+    const amounts = [winner * 100, 1250000, 1250000, 1250000];
+    expect(await state(a.id)).toEqual({ cents: -1250000 - winner * 100, amounts });
+    expect(await state(b.id)).toEqual({ cents: 1250000 + winner * 100, amounts });
   });
 
   it('contrasts legacy duplicates with atomic actor-scoped concurrent retries and lost replies', async () => {

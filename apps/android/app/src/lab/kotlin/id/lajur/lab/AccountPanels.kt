@@ -240,6 +240,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     } }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     val s=style
@@ -298,7 +299,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     RevealItem(2) { CatalogGroup {
         CatalogRow(s("Tanggal efektif","Effective date"),s.day(day)+" "+day.year,glyph=LajurGlyph.Calendar,
             modifier=Modifier.testTag("adjust-date"),open={calendar=!calendar})
-        AnimatedVisibility(calendar) {
+        if(calendar) {
             Column(Modifier.fillMaxWidth().padding(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Action("‹",Modifier.width(48.dp).semantics{contentDescription=s("Bulan sebelumnya","Previous month")},enabled=month.atDay(1)>earliest){month=month.minusMonths(1)}
@@ -311,15 +312,34 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                         val first=maxOf(month.atDay(1),earliest)
                         val last=minOf(month.atEndOfMonth(),ledger.asOf)
                         val dates=remember(first,last){generateSequence(first){it.plusDays(1)}.takeWhile{it<=last}.toList()}
-                        val scroll=androidx.compose.foundation.lazy.rememberLazyListState()
-                        LaunchedEffect(month){scroll.scrollToItem(dates.indexOf(day).coerceAtLeast(0))}
+                        // Keep the form as the only vertical scroll owner. Page
+                        // four dates at a time so month navigation stays nearby.
+                        val pageSize=4
+                        val start=dates.indexOf(day).coerceAtLeast(0)/pageSize
+                        var page by remember(month){mutableIntStateOf(start)}
+                        val firstIndex=page*pageSize
+                        val visible=dates.drop(firstIndex).take(pageSize)
                         val fmt=DateTimeFormatter.ofPattern("EEEE, d MMM",locale)
-                        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max=240.dp)
-                            .selectableGroup(),state=scroll){
-                            items(dates.size,key={dates[it].toString()}) { i->
-                                val date=dates[i]
-                                CatalogRow(date.format(fmt),selected=day==date,modifier=Modifier.testTag("adjust-day-"+date),
-                                    open=if(enabled)({day=date;calendar=false})else null)
+                        val reveal=remember { BringIntoViewRequester() }
+                        LaunchedEffect(month,page){
+                            withFrameNanos { }
+                            reveal.bringIntoView()
+                        }
+                        Column(Modifier.fillMaxWidth().bringIntoViewRequester(reveal).padding(bottom=24.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Action("−",Modifier.width(48.dp).testTag("adjust-earlier")
+                                    .semantics{contentDescription=s("Tanggal sebelumnya","Earlier dates")},enabled=page>0){page--}
+                                Label(visible.first().dayOfMonth.toString()+"–"+visible.last().dayOfMonth,13,true,
+                                    modifier=Modifier.weight(1f).semantics{liveRegion=LiveRegionMode.Polite},align=TextAlign.Center)
+                                Action("+",Modifier.width(48.dp).testTag("adjust-later")
+                                    .semantics{contentDescription=s("Tanggal berikutnya","Later dates")},
+                                    enabled=firstIndex+pageSize<dates.size){page++}
+                            }
+                            Column(Modifier.fillMaxWidth().selectableGroup()){
+                                visible.forEach { date->
+                                    CatalogRow(date.format(fmt),selected=day==date,modifier=Modifier.testTag("adjust-day-"+date),
+                                        open=if(enabled)({day=date;calendar=false})else null)
+                                }
                             }
                         }
                     } else Column {

@@ -34,7 +34,7 @@ class ProfileChecks(unittest.TestCase):
 
     def test_actual_predecessor_must_match_declared_history(self):
         old = VALID.replace(".profile.sample", ".profile")
-        candidate = ET.fromstring(old.replace('versionCode="17"', 'versionCode="18"'))
+        candidate = ET.fromstring(old.replace('versionCode="17"', 'versionCode="18"').replace("0.1.17", "0.1.18"))
         verify = checks["verify_pair"]
         verify(ET.fromstring(old), candidate, 17, "a"*64, "a"*64)
         for xml, code, cert in ((old, 16, "a"), (old, 17, "b"), (VALID, 17, "a"),
@@ -44,7 +44,7 @@ class ProfileChecks(unittest.TestCase):
 
     def test_update_refuses_split_shared_identity_and_ambiguous_versions(self):
         old = VALID.replace(".profile.sample", ".profile")
-        new = old.replace('versionCode="17"', 'versionCode="18"')
+        new = old.replace('versionCode="17"', 'versionCode="18"').replace("0.1.17", "0.1.18")
         verify = checks["verify_pair"]
         for attr in ('split="config.en"', 'android:sharedUserId="other"'):
             for previous, proposed in ((old.replace("<manifest ", f"<manifest {attr} "), new),
@@ -55,6 +55,28 @@ class ProfileChecks(unittest.TestCase):
             with self.subTest(code=code), self.assertRaises(ValueError):
                 verify(ET.fromstring(old), ET.fromstring(new.replace('versionCode="18"', f'versionCode="{code}"')),
                        17, "a"*64, "a"*64)
+
+    def test_both_versions_must_be_standalone_offline_and_installable(self):
+        old = VALID.replace(".profile.sample", ".profile")
+        new = old.replace('versionCode="17"', 'versionCode="18"').replace("0.1.17", "0.1.18")
+        verify = checks["verify_pair"]
+        verify(ET.fromstring(old), ET.fromstring(new), 17, "a"*64, "a"*64)
+        for tag, attr in (
+            ("application", 'android:testOnly="true"'),
+            ("application", 'android:enabled="false"'),
+            ("manifest", 'android:requiredSplitTypes="abi"'),
+            ("manifest", 'android:isFeatureSplit="true"'),
+            ("manifest", 'android:isSplitRequired="true"'),
+            ("manifest", 'configForSplit="feature"'),
+        ):
+            for side in range(2):
+                pair = [old, new]
+                pair[side] = pair[side].replace(f"<{tag} ", f"<{tag} {attr} ")
+                with self.subTest(side=side, attr=attr), self.assertRaises(ValueError):
+                    verify(ET.fromstring(pair[0]), ET.fromstring(pair[1]), 17, "a"*64, "a"*64)
+        online = old.replace(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", ".INTERNET")
+        with self.assertRaisesRegex(ValueError, "permission"):
+            verify(ET.fromstring(online), ET.fromstring(new), 17, "a"*64, "a"*64)
 
     def test_sample_and_stable_separate_ids(self):
         manifest = checks["verify_manifest"]

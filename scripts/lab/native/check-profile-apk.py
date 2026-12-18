@@ -33,6 +33,11 @@ def standalone_version(root):
         raise ValueError("unsupported manifest or extended version code")
     if "split" in root.attrib or ANDROID + "sharedUserId" in root.attrib or root.findall("uses-split"):
         raise ValueError("expected one independent lab package")
+    if (root.get(ANDROID + "isSplitRequired", "false") != "false"
+            or root.get(ANDROID + "isFeatureSplit", "false") != "false"
+            or root.get(ANDROID + "requiredSplitTypes", "").strip()
+            or "configForSplit" in root.attrib):
+        raise ValueError("package must install without companion splits")
     raw = root.get(ANDROID + "versionCode", "")
     if not re.fullmatch("[1-9][0-9]{0,9}", raw) or int(raw) > 2_100_000_000:
         raise ValueError("invalid version code")
@@ -46,7 +51,11 @@ def verify_pair(prior, candidate, expected_version, prior_cert, candidate_cert):
     old = identity(prior, prior_cert)
     if old["version"] != expected_version:
         raise ValueError("predecessor differs from declared channel version")
-    check_update(old, identity(candidate, candidate_cert))
+    proposed = identity(candidate, candidate_cert)
+    check_update(old, proposed)
+    # Both ends must be standalone builds of this offline Profile channel.
+    verify_manifest(prior, "stable", old["version"])
+    verify_manifest(candidate, "stable", proposed["version"])
 
 
 def verify_manifest(root, track, code):
@@ -72,6 +81,8 @@ def verify_manifest(root, track, code):
     for attr in ("allowBackup", "usesCleartextTraffic"):
         if app.get(ANDROID + attr) != "false":
             raise ValueError(f"APK application must declare {attr}=false")
+    if app.get(ANDROID + "testOnly", "false") != "false" or app.get(ANDROID + "enabled", "true") != "true":
+        raise ValueError("Profile must be enabled and installable outside adb test mode")
     profiles = app.findall("profileable")
     if len(profiles) != 1 or profiles[0].get(ANDROID + "shell") != "true" or profiles[0].get(ANDROID + "enabled", "true") != "true":
         raise ValueError("Profile APK must explicitly permit shell profiling")
