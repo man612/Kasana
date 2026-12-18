@@ -87,7 +87,7 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
     require(raw.valid)
     val f=raw.window?.let { raw.copy(window=null,from=it.start(asOf),until=asOf) } ?: raw
     val budget = (f.source as? JournalSource.Budget)?.let { ref ->
-        catalog.budget?.let { plan ->
+        catalog.planForLine(ref.id)?.let { plan ->
             plan.lines.singleOrNull { it.id==ref.id }?.let { line ->
                 budgetAllocations(line,plan).associate { it.first.id to it.second }
             }

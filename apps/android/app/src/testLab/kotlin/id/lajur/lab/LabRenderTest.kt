@@ -1823,6 +1823,49 @@ class LabRenderTest {
         assertEquals(DiskStatus.Off,model.storage.state.value)
     }
 
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
+    fun carryForwardRequiresConfirmationAndKeepsTheFirstWalletActions() {
+        val model=ui.activity.model
+        ui.waitUntil(20000){model.state.value.firstRun}
+        val start=java.time.LocalDateTime.of(2026,12,31,23,59)
+        val first=emptySession(start)
+        val original=first.ledger!!.changeBudget(BudgetChange.SaveLine("demo-line","Makan & minum",setOf("food"),null,true,
+            java.time.YearMonth.from(start),250000L))
+        ui.runOnIdle {
+            model.chooseBook(false)
+            model.update { first.copy(ledger=original,english=false) }
+        }
+        ui.onNodeWithTag("first-storage").assertIsDisplayed()
+        ui.onNodeWithTag("first-entry").assertIsDisplayed()
+        ui.onNodeWithTag("first-budget").assertIsDisplayed()
+        capture("period-wallet-id-390")
+        ui.onNodeWithTag("first-storage").performClick()
+        ui.onNodeWithTag("storage-choice").assertIsDisplayed()
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        ui.runOnIdle { model.refreshClock(start.plusMinutes(1)) }
+        ui.onNodeWithTag("first-budget").performClick()
+        ui.onNodeWithTag("budget-next").assertIsDisplayed()
+        capture("period-offer-id-390",dialog=true)
+        ui.onNodeWithTag("budget-next").performClick()
+        ui.onNodeWithTag("budget-next-cancel").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("budget-next").assertIsDisplayed()
+        assertTrue(model.state.value.ledger!!.catalog.budgetHistory.isEmpty())
+        ui.onNodeWithTag("budget-next").performClick()
+        capture("period-review-id-390",dialog=true)
+        ui.onNodeWithTag("budget-next-confirm").assertIsEnabled().performClick()
+        ui.waitUntil(20000){model.state.value.ledger!!.catalog.budgetHistory.size==1}
+        ui.onNodeWithTag("budget-next").assertDoesNotExist()
+        ui.onNodeWithTag("history-monthly-2026-12").performScrollTo().performClick()
+        ui.onNodeWithTag("history-line-demo-line").performScrollTo().assertIsDisplayed()
+        capture("period-history-id-390",dialog=true)
+        val result=model.state.value.ledger!!
+        assertEquals(original.catalog.budget,result.catalog.budgetHistory.single())
+        assertEquals(original.balances,result.balances)
+        assertTrue(result.entries.isEmpty())
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
     @Test fun manualPriceCompletesPositionWithoutTouchingAccountBalances() {
         start()
         val model=ui.activity.model

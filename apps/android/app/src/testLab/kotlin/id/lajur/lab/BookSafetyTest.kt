@@ -372,6 +372,65 @@ class BookSafetyTest {
         assertEquals(2,next.entries.size)
     }
 
+    @Test fun monthlyHistoryPreservesJournalExportAndEncryptedBookAcrossTheYear() {
+        val start=emptySession(now)
+        val december=java.time.YearMonth.from(now)
+        val january=december.plusMonths(1)
+        val planned=start.ledger!!.changeBudget(BudgetChange.SaveLine("original","Food",setOf("food"),null,true,december,250000L))
+        fun Ledger.spend(n:String)=simulate(begin().copy(category=categories.single{it.id=="food"},digits=n))
+        val posted=planned.spend("12500")
+        val secret=key()
+        val prior=start.copy(ledger=posted).committedBook()!!
+        assertEquals(1,prior.version)
+        val oldBytes=BookCodec.seal(prior,secret)
+        val current=BookCodec.open(oldBytes,secret).session().atLocalTime(now.plusMinutes(1))
+        val book=current.ledger!!.spend("7000")
+        val widget=WidgetPlacement(WidgetId.Budget)
+        assertNull(book.widget(widget,book.months.first(),false).amount)
+        val onlyJanuary=ExportSpec(groups=setOf(ExportGroup.Budgets),from=january.atDay(1))
+        assertTrue(book.exportBundle(onlyJanuary).tables.all{it.rows.isEmpty()})
+        val command=BudgetChange.NextMonth("monthly-$december",january)
+        assertThrows(BudgetFailure::class.java){posted.changeBudget(command)}
+        val next=book.changeBudget(command)
+        assertThrows(BudgetFailure::class.java){next.changeBudget(command)}
+        val fresh=next.catalog.budget!!.lines.single()
+        assertNotEquals("original",fresh.id)
+        assertEquals(250000L,fresh.assigned)
+        assertEquals(book.entries,next.entries)
+        assertEquals(book.balances,next.balances)
+        val changed=next.changeBudget(BudgetChange.Assign(fresh.id,100000L))
+        val data=current.copy(ledger=changed).committedBook()!!
+        assertEquals(2,data.version)
+        val restored=BookCodec.open(BookCodec.seal(data,secret),secret).session().ledger!!
+        assertEquals(-19500L,restored.balances.values.single())
+        assertEquals(93000L,restored.widget(widget,restored.months.first(),false).amount)
+        assertEquals(237500L,restored.widget(widget,restored.months[1],false).amount)
+        assertEquals(mapOf("original" to -12500L),restored.receiptBudgetAmounts(posted.entries.single()))
+        assertEquals(-12500L,restored.journalResult(JournalQuery("",JournalFilter(source=JournalSource.Budget("original")),january)).net)
+        val rows=restored.exportBundle(onlyJanuary).tables.single{it.name=="budget_lines"}.rows
+        assertEquals(fresh.id,rows.single()[1])
+        assertEquals(2,restored.exportBundle(onlyJanuary.copy(from=null)).tables.single{it.name=="budgets"}.rows.size)
+        assertThrows(CategoryFailure::class.java){restored.changeCategory(CategoryChange.Delete("food","other"))}
+        val history=data.catalog.budgetHistory
+        assertThrows(IllegalArgumentException::class.java){data.copy(catalog=data.catalog.copy(budgetHistory=history+history)).session()}
+        assertThrows(IllegalArgumentException::class.java){data.copy(version=1).session()}
+        assertEquals(prior,BookCodec.open(oldBytes,secret))
+    }
+
+    @Test fun skippedMonthsStayEmptyAndOldBudgetCannotBeReplayed() {
+        val month=java.time.YearMonth.from(now)
+        val original=emptySession(now)
+        val plan=original.ledger!!.changeBudget(BudgetChange.SaveLine("a","Makan",setOf("food"),null,true,month,300000L))
+        val later=original.copy(ledger=plan).atLocalTime(now.plusMonths(3)).ledger!!
+        val copied=later.changeBudget(BudgetChange.NextMonth("monthly-$month",month.plusMonths(3)))
+        assertEquals(2,copied.catalog.periods().size)
+        assertNull(copied.catalog.planAt(month.plusMonths(2).atDay(1)))
+        assertThrows(BudgetFailure::class.java){
+            copied.changeBudget(BudgetChange.SaveLine("a","Stale",setOf("other"),null,true))
+        }
+        assertEquals(plan.balances,copied.balances)
+    }
+
     @Test fun freshWalletIsIndependentAndReconcilesAfterReopen() {
         val fresh = emptySession(now)
         val l = requireNotNull(fresh.ledger)

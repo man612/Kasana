@@ -50,7 +50,12 @@ internal data class LocalBook(
 ) {
     fun validate() {
         require(journalViews.distinctBy { it.name.lowercase() }.size==journalViews.size)
-        require(version == 1 && accounts.isNotEmpty() && categories.any { it.id == defaultCategory })
+        require(accounts.isNotEmpty() && categories.any { it.id == defaultCategory })
+        require(version == (if(catalog.budgetHistory.isEmpty()) 1 else 2))
+        if (version==2) {
+            require(startedEmpty)
+            catalog.validatePeriods(categories.filterNot{it.protected}.map{it.id}.toSet())
+        }
         val owners = accounts.associateBy { it.id }
         val kinds = categories.associateBy { it.id }
         require(accounts.all { validAccountMark(it.logoKey) && validCardStyle(it.cardStyle) })
@@ -117,7 +122,7 @@ internal data class LocalBook(
 }
 
 internal fun Session.committedBook(): LocalBook? = ledger?.let {
-    LocalBook(1, it.asOf, it.asOfTime, it.accounts, it.categories, it.defaultCategoryId,
+    LocalBook(if(it.catalog.budgetHistory.isEmpty()) 1 else 2, it.asOf, it.asOfTime, it.accounts, it.categories, it.defaultCategoryId,
         it.entries, it.planned, it.bills, it.catalog, it.appliedDrafts, it.deleted,
         it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews, startedEmpty)
 }

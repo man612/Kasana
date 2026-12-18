@@ -913,6 +913,10 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(current.saving||current.draft!=null)return
         if(current.clockConflict || current.identityLab!=null || (expectedBook!=null && ledger!==expectedBook))return
         val expected=when(change){
+            is BudgetChange.NextMonth->{
+                if (!current.startedEmpty || expectedBook==null) return
+                Panel.Budget
+            }
             is BudgetChange.Rename->Panel.BudgetRename
             is BudgetChange.SaveLine->if(change.create)Panel.BudgetLineCreate else Panel.BudgetLineEdit
             is BudgetChange.Assign->Panel.BudgetAssign
@@ -922,18 +926,18 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
             is BudgetChange.SaveLine->change.id
             is BudgetChange.Assign->change.id
             is BudgetChange.DeleteLine->change.id
-            is BudgetChange.Rename->null
+            is BudgetChange.Rename, is BudgetChange.NextMonth->null
         }
         // A cancelled allocation and the next editor can share the very same ledger.
         // Require the live editor ID as well as the period and source book.
-        if(current.panel!=expected || (expected!=Panel.BudgetRename && current.selectedBudgetLineId!=lineId))return
+        if(current.panel!=expected || (lineId!=null && current.selectedBudgetLineId!=lineId))return
         val ticket=generation
         mutable.value=current.copy(saving=true,budgetIssue=null)
         viewModelScope.launch {
             val result=withContext(Dispatchers.Default){runCatching{ledger.changeBudget(change)}}
             if(generation!=ticket||mutable.value.panel!=expected)return@launch
             mutable.value=result.fold(onSuccess={next->
-                val list=change is BudgetChange.DeleteLine||change is BudgetChange.Rename
+                val list=change is BudgetChange.DeleteLine||change is BudgetChange.Rename||change is BudgetChange.NextMonth
                 current.copy(ledger=next,panel=if(list)Panel.Budget else Panel.BudgetLineDetail,
                     selectedBudgetLineId=if(list)null else lineId,saving=false,budgetIssue=null,
                     undoLedger=null,correctionUndoAccountId=null,saved=false)

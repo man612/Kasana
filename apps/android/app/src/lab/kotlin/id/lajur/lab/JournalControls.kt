@@ -24,7 +24,7 @@ private fun Style.windowTitle(w:JournalWindow)=if(w==JournalWindow.Current) invo
 private fun Style.scopeName(source:JournalSource,book:Ledger):String {
     val missing=invoke("Sumber tidak tersedia","Source unavailable")
     return when(source) {
-        is JournalSource.Budget -> book.catalog.budget?.lines?.find { it.id==source.id }?.name?.let {
+        is JournalSource.Budget -> book.catalog.planForLine(source.id)?.lines?.find { it.id==source.id }?.name?.let {
             invoke("Anggaran · ","Budget · ")+it
         }
         is JournalSource.Tracker -> book.catalog.trackers.find { it.id==source.id }?.name?.let {

@@ -611,3 +611,20 @@ callbacks from a cancelled editor even if the ledger is unchanged. Capture
 the first limit and categories in a single command. Check the selected
 category, enabled action, persisted model amount and later adjustment
 separately. Retain the encrypted reopen and calendar boundary checks.
+
+### Explicit monthly budgets after 8d6fe00
+
+A fresh wallet keeps first-entry and local storage actions after its first
+allocation. Only user confirmation copies category limits into the current
+book month. Do not create missing months, move cash or carry unspent funds.
+The old plan remains available with separate line IDs. Journal links and
+receipts resolve the original period. Widget data follows the displayed
+month. The end date of a plan is exclusive, including in date-scoped exports.
+Reject category changes that would silently remap archived allocations.
+
+Books without history retain the v1 payload. A first confirmed archive
+uses v2 with validated ordered periods and unique allocation IDs. The
+encrypted envelope is unchanged. Old readers cannot open v2. This is a
+synthetic host migration exercise, not an installed upgrade, rollback
+guarantee or release approval. Historical net activity is recalculated from
+the ledger and can change if earlier transactions are edited.

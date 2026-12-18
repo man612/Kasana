@@ -122,8 +122,8 @@ internal fun Ledger.widget(widget: WidgetPlacement, month: MonthView, english: B
             planned.map { WidgetLine(it.note, it.signed, it.category.color) })
         WidgetId.Subscriptions -> WidgetValue(bills.monthly(), t("Jadwal berikutnya", "Upcoming schedule"), activeBills().filter{it.direction==Kind.Expense}.map { WidgetLine(it.name, it.amount) })
         WidgetId.Budget -> {
-            val budget = catalog.budget
-            if (budget == null) WidgetValue(null, t("Belum ada anggaran", "No budget"))
+            val budget = catalog.periods().singleOrNull { it.start<=month.month.atEndOfMonth() && it.end>month.month.atDay(1) }
+            if (budget == null) WidgetValue(null, t("Belum ada anggaran bulan ini", "No budget this month"))
             else {
                 val rows = budget.lines.map { line -> WidgetLine(line.name, checkedSum(line.assigned, budgetNet(line,budget))) }
                 WidgetValue(rows.map { it.amount }.sumChecked(), t("Anggaran tersisa", "Budget available"), rows)

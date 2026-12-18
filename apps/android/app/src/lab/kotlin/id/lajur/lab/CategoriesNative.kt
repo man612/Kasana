@@ -87,6 +87,19 @@ internal fun Ledger.changeCategory(change:CategoryChange):Ledger {
     var nextCatalog=catalog
     var nextDefault=defaultCategoryId
     val old=categories.firstOrNull{it.id==change.id}
+    // A replacement or reparenting can silently move historical spending.
+    if(old!=null && catalog.budgetHistory.isNotEmpty()){
+        val target = when(change) {
+            is CategoryChange.Delete -> change.replacementId
+            is CategoryChange.Save -> change.parentId
+        }
+        if(change is CategoryChange.Delete || old.parentId!=target) {
+            for(period in catalog.budgetHistory) {
+                val owners=period.categoryOwners()
+                ensureCategory(lineOwner(old.id,owners)==null && (target==null || lineOwner(target,owners)==null),CategoryIssue.Planning)
+            }
+        }
+    }
     var replacement:String?=null
     when(change) {
         is CategoryChange.Save -> {

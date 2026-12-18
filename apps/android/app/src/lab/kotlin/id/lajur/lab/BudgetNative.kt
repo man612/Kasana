@@ -5,8 +5,33 @@ import id.lajur.mobile.checkedSum
 internal enum class BudgetIssue { Missing, Invalid, CategoryConflict }
 internal class BudgetFailure(val issue:BudgetIssue):IllegalArgumentException(issue.name)
 
-// One explicit period only. This is not a recurrence or carry-forward engine.
+// The user explicitly starts a period. Never infer missed months or carry cash.
+internal fun Catalog.periods() = budgetHistory + listOfNotNull(budget)
+internal fun Catalog.planForLine(id:String) = periods().singleOrNull { plan -> plan.lines.any { it.id==id } }
+internal fun Catalog.planAt(day:java.time.LocalDate) = periods().singleOrNull { day>=it.start && day<it.end }
+internal fun BudgetPlan.monthly() = start.dayOfMonth==1 && end==start.plusMonths(1) &&
+    id=="monthly-${java.time.YearMonth.from(start)}"
+
+internal fun Catalog.validatePeriods(categories:Set<String>) {
+    if (budgetHistory.isEmpty()) return
+    requireNotNull(budget)
+    val plans=periods()
+    require(plans.zipWithNext().all { (a,b) -> a.end<=b.start })
+    val ids=mutableSetOf<String>()
+    for(plan in plans){
+        require(plan.monthly() && plan.name.isNotBlank())
+        val owners=mutableSetOf<String>()
+        var assigned=0L
+        for(line in plan.lines){
+            require(line.id.isNotBlank() && ids.add(line.id) && line.assigned in 0L..999_999_999_999L)
+            require(line.categoryIds.isNotEmpty() && line.categoryIds.all { it in categories && owners.add(it) })
+            require(line.groupId==null || plan.groups.any { it.id==line.groupId })
+            assigned=checkedSum(assigned,line.assigned)
+        }
+    }
+}
 internal sealed interface BudgetChange {
+    data class NextMonth(val source:String,val target:java.time.YearMonth):BudgetChange
     data class Rename(val name:String):BudgetChange
     data class SaveLine(val id:String,val name:String,val categories:Set<String>,val groupId:String?,val create:Boolean,
         val firstMonth:java.time.YearMonth?=null, val initialAmount:Long=0L):BudgetChange
@@ -49,6 +74,16 @@ internal fun Ledger.changeBudget(change:BudgetChange):Ledger{
         initialBudget(first)
     }else catalog.budget?:throw BudgetFailure(BudgetIssue.Missing)
     val next=when(change){
+        is BudgetChange.NextMonth->{
+            val month=change.target
+            need(plan.monthly() && plan.id==change.source && month==java.time.YearMonth.from(asOf))
+            need(plan.end<=month.atDay(1))
+            val fresh=initialBudget(month).copy(name=plan.name,groups=plan.groups,
+                lines=plan.lines.map { it.copy(id=java.util.UUID.randomUUID().toString()) })
+            val revised=catalog.copy(budgetHistory=catalog.budgetHistory+plan,budget=fresh)
+            revised.validatePeriods(categories.filterNot{it.protected}.map{it.id}.toSet())
+            return copy(catalog=revised)
+        }
         is BudgetChange.Rename->{
             need(change.name.trim().length in 1..100)
             plan.copy(name=change.name.trim())
@@ -56,6 +91,7 @@ internal fun Ledger.changeBudget(change:BudgetChange):Ledger{
         is BudgetChange.SaveLine->{
             val old=plan.lines.firstOrNull{it.id==change.id}
             need((old==null)==change.create,BudgetIssue.Missing)
+            need(catalog.budgetHistory.none { period -> period.lines.any { it.id==change.id } })
             need(change.id.isNotBlank()&&change.name.trim().length in 1..100&&change.categories.isNotEmpty())
             need(change.groupId==null||plan.groups.any{it.id==change.groupId})
             need(change.categories.all{id->categories.any{it.id==id&&!it.protected}})

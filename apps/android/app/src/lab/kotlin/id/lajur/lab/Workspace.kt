@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import id.lajur.mobile.checkedSum
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
@@ -81,8 +82,22 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 if (session.startedEmpty && session.offset == 0 && ledger.accounts.size == 1 &&
                     ledger.accounts.single().opening == 0L && ledger.entries.isEmpty() &&
                     ledger.planned.isEmpty() && ledger.bills.isEmpty() && ledger.deleted.isEmpty() &&
-                    ledger.catalog.goals.isEmpty() && ledger.catalog.budget == null && ledger.catalog.loans.isEmpty()) {
+                    ledger.catalog.goals.isEmpty() && ledger.catalog.loans.isEmpty()) {
                     item("first-steps") { FirstSteps(ledger.accounts.single(), model) }
+                    ledger.catalog.budget?.let { plan ->
+                        item("first-budget") {
+                            val current=month.month.atDay(1)>=plan.start && month.month.atDay(1)<plan.end
+                            val label=if(current)s("Anggaran bulan ini","This month's budget") else s("Periksa periode anggaran","Review budget period")
+                            val total=remember(plan) { plan.lines.fold(0L){n,l->checkedSum(n,l.assigned)} }
+                            Column(Modifier.padding(top=10.dp)) {
+                                CatalogGroup {
+                                    CatalogRow(label,s.month(java.time.YearMonth.from(plan.start))+" · "+s("Alokasi","Assigned"),
+                                        if(current)total else null,glyph=LajurGlyph.Target,modifier=Modifier.testTag("first-budget"),
+                                        open={model.update{if(panel==null && this.ledger?.catalog?.budget==plan)copy(panel=Panel.Budget)else this}})
+                                }
+                            }
+                        }
+                    }
                     return@LazyColumn
                 }
                 val rows=dashboardRows(session.widgets,paired)

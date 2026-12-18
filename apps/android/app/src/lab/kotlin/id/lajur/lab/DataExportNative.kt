@@ -21,7 +21,7 @@ internal data class ExportSpec(val format:ExportFormat=ExportFormat.Json,val gro
         accounts.isEmpty() && from==null && to==null)) && groups.isNotEmpty()&&(from==null||to==null||from<=to)&&accounts.all{id->ledger.accounts.any{it.id==id}}
     fun includes(date:LocalDate)=(from==null||date>=from)&&(to==null||date<=to)
     fun includesEntry(row: Entry) = (accounts.isEmpty() || row.account.id in accounts) && includes(row.date)
-    fun overlaps(start:LocalDate,end:LocalDate)=(from==null||end>=from)&&(to==null||start<=to)
+    fun overlaps(start:LocalDate,end:LocalDate)=(from==null||end>from)&&(to==null||start<=to)
     fun filename(date:LocalDate)="Lajur-Lab-"+date+"."+format.extension
 }
 internal data class ExportTable(val name:String,val columns:List<String>,val rows:List<List<Any?>>){
@@ -98,10 +98,14 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
                 catalog.vehicles.filter{!spec.scoped && it.id in chosenIds}.map{v->listOf(v.id,v.id,v.method.type.key,v.make,v.model,v.year,v.purchasePrice,v.purchaseDate.toString(),v.anchor.value,v.anchor.date.toString(),v.method.preset.key,v.method.rate,v.method.floor)}))
         }
         if(ExportGroup.Budgets in spec.selectedGroups){
-            val b=catalog.budget?.takeIf{spec.overlaps(it.start,it.end)}
-            add(table("budgets","id name start end",listOfNotNull(b?.let{listOf(it.id,it.name,it.start.toString(),it.end.toString())})))
-            add(table("budget_lines","budget_id id name group_id assigned_idr category_ids",b?.lines.orEmpty().map{l->listOf(b!!.id,l.id,l.name,l.groupId,l.assigned,l.categoryIds.sorted().joinToString("|"))}))
-            add(table("budget_groups","budget_id id name sort_order",b?.groups.orEmpty().map{g->listOf(b!!.id,g.id,g.name,g.order)}))
+            val periods=catalog.periods().filter { spec.overlaps(it.start,it.end) }
+            add(table("budgets","id name start end",periods.map { listOf(it.id,it.name,it.start.toString(),it.end.toString()) }))
+            add(table("budget_lines","budget_id id name group_id assigned_idr category_ids",periods.flatMap { b ->
+                b.lines.map { l -> listOf(b.id,l.id,l.name,l.groupId,l.assigned,l.categoryIds.sorted().joinToString("|")) }
+            }))
+            add(table("budget_groups","budget_id id name sort_order",periods.flatMap { b ->
+                b.groups.map { g -> listOf(b.id,g.id,g.name,g.order) }
+            }))
         }
         if(ExportGroup.Investments in spec.selectedGroups) {
             // Only include parent records referenced by an in-range event when filtered.

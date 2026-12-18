@@ -61,7 +61,10 @@ internal data class Catalog(
     val csvBatches:List<CsvBatch> = emptyList(),
     val automations:List<AutoRule> = emptyList(),val reconciliation:List<ReconcileEvent> = emptyList(),val portfolios:List<Portfolio> = emptyList(),
     val venturePlatforms:List<VenturePlatform> = emptyList(),val ventureDeals:List<VentureDeal> = emptyList(),
-    val registerFingerprints:Set<String> = emptySet(),val payeeDetection:PayeeDetectionPrefs=PayeeDetectionPrefs()
+    val registerFingerprints:Set<String> = emptySet(),val payeeDetection:PayeeDetectionPrefs=PayeeDetectionPrefs(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val budgetHistory: List<BudgetPlan> = emptyList()
 ) {
     fun payee(id: String?) = payees.firstOrNull { it.id == id }
     fun tags(ids: Set<String>) = tags.filter { it.id in ids }

@@ -10,7 +10,7 @@ import id.lajur.mobile.checkedSum
 // A receipt can be split across several allocations. Resolve only its own
 // parts, using the same nearest ancestor and refund date as the journal.
 internal fun Ledger.receiptBudgetAmounts(row: Entry): Map<String, Long> {
-    val plan = catalog.budget ?: return emptyMap()
+    val plan = catalog.planAt(row.date) ?: return emptyMap()
     if (row.isPlanned || !row.isCashFlow || row.date < plan.start || row.date >= plan.end) return emptyMap()
     val owners = plan.categoryOwners()
     return buildMap<String, Long> {
@@ -25,7 +25,7 @@ internal fun Ledger.receiptBudgetAmounts(row: Entry): Map<String, Long> {
 internal fun ReceiptLinks(row: Entry, book: Ledger, model: LabModel) {
     val s = style
     val amounts = remember(book, row) { book.receiptBudgetAmounts(row) }
-    val plans = remember(book, amounts) { book.catalog.budget?.lines.orEmpty().filter { it.id in amounts } }
+    val plans = remember(book, row, amounts) { book.catalog.planAt(row.date)?.lines.orEmpty().filter { it.id in amounts } }
     val trackers = remember(book, row) { book.catalog.trackers.filter { row.id in it.ruleLinks || row.id in it.manualLinks } }
     val batches = remember(book, row) { book.catalog.csvBatches.filter { row.id in it.rowIds } }
     val bills = remember(book, row) { book.bills.filter { bill -> bill.periods.any { it.transactionId == row.id } } }
