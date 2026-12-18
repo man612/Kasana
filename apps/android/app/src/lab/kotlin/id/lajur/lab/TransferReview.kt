@@ -64,12 +64,55 @@ import java.util.UUID
     }
 }
 
+@Composable private fun MultipleTransferMatches(review:SimilarEntry,ledger:Ledger){
+    val s=style
+    val draft=review.draft
+    var index by remember(review){mutableIntStateOf(0)}
+    val row=review.matches[index]
+    val total=review.matches.size
+    val day=s.day(row.date)+" "+row.date.year
+    val stamp=remember{DateTimeFormatter.ofPattern("HH:mm",java.util.Locale.ROOT)}
+    val exact=!draft.reference.isNullOrBlank() && draft.reference?.trim()==row.reference?.trim()
+    Card{
+        Label(day,13,true,color=s.muted)
+        FittedRollingMoney(requireNotNull(draft.amount),28)
+        Label(draft.from.name+" → "+requireNotNull(draft.to).name,14,true)
+    }
+    Card{
+        ValuePair((index+1).toString()+" / "+total){
+            Label(s("Perbandingan","Comparison"),14,true,modifier=Modifier.semantics{heading()})
+        }
+        SheetRule()
+        Column(Modifier.fillMaxWidth().testTag("match-record").semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite},
+            verticalArrangement=Arrangement.spacedBy(6.dp)){
+            ValuePair(row.time.format(stamp)){
+                Label(if(draft.isPlanned)s("Terjadwal","Scheduled") else s("Tercatat","Recorded"),13,true,color=s.muted)
+            }
+            ValuePair((draft.time?:ledger.asOfTime).format(stamp),ink=s.blue){
+                Label(s("Draf ini","Draft"),13,true,color=s.blue)
+            }
+            if(exact)Label(s("Nomor referensi sama","Same reference number"),13,true,color=symbolColor(LajurGlyph.Clock),
+                modifier=Modifier.testTag("match-reference"))
+            if(row.note==draft.note && row.note.isNotBlank())Label(row.note,14)
+            else if(row.note!=draft.note){
+                Label(s("Catatan lama · ","Recorded note · ")+row.note.ifBlank{"—"},13,color=s.muted)
+                Label(s("Draf · ","Draft · ")+draft.note.ifBlank{"—"},13)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Action(s("Sebelumnya","Previous"),Modifier.weight(1f).testTag("match-prev"),enabled=index>0){if(index>0)index--}
+            Action(s("Berikutnya","Next"),Modifier.weight(1f).testTag("match-next"),enabled=index<total-1){if(index<total-1)index++}
+        }
+    }
+}
+
 @Composable internal fun TransferMatch(review:SimilarEntry,ledger:Ledger) {
     val s=style
     val draft=review.draft
     val row=review.existing
     val day=s.day(row.date)+" "+row.date.year
-    if(LocalDensity.current.fontScale>1.15f) {
+    if(review.matches.size>1)MultipleTransferMatches(review,ledger)
+    else if(LocalDensity.current.fontScale>1.15f) {
         // Make both timestamps visible before the fixed confirmation footer.
         Card {
             Label(day,13,true,color=s.muted)
@@ -131,7 +174,11 @@ import java.util.UUID
             }
         }
     }
-    Label(s("Catat lagi hanya jika ini transfer yang berbeda.",
+    if(review.matches.size==1 && !draft.reference.isNullOrBlank() && row.reference?.trim()==draft.reference?.trim())
+        Label(s("Nomor referensi sama","Same reference number"),13,true,color=symbolColor(LajurGlyph.Clock),
+            modifier=Modifier.testTag("match-reference"))
+    Label(if(draft.editingId!=null)s("Periksa sebelum mengubah transfer ini.","Review before updating this transfer.")
+        else s("Catat lagi hanya jika ini transfer yang berbeda.",
         "Record again only if this is a separate transfer."),13,color=s.muted,
         modifier=Modifier.padding(horizontal=5.dp).semantics { liveRegion=LiveRegionMode.Polite })
 }
@@ -139,7 +186,13 @@ import java.util.UUID
 @Composable internal fun TransferMatchActions(review:SimilarEntry,model:LabModel,enabled:Boolean,exit:()->Unit) {
     val s=style
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Action(s("Catat transfer kedua","Record a second transfer"),Modifier.fillMaxWidth().testTag("review-continue"),
+        val label=when{
+            review.draft.editingId!=null->s("Simpan perubahan","Save changes")
+            review.draft.isPlanned->s("Tetap jadwalkan","Schedule anyway")
+            review.matches.size>1->s("Catat transfer baru","Record new transfer")
+            else->s("Catat transfer kedua","Record a second transfer")
+        }
+        Action(label,Modifier.fillMaxWidth().testTag("review-continue"),
             enabled=enabled){model.confirmSimilar(review)}
         Action(s("Kembali ke draf","Back to draft"),Modifier.fillMaxWidth().testTag("review-back"),true,enabled,exit)
     }

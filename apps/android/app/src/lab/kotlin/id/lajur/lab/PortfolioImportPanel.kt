@@ -1,7 +1,5 @@
 package id.lajur.lab
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,10 +27,10 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
 }
 @Composable internal fun PortfolioImportPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style;val w=session.portfolioImport;val p=ledger.portfolio(session.portfolioId)?:return
-    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){model.completePortfolioFile(it)}
+    ImportPicker(session,model)
     @Composable fun Error(){
         if(w.issue!=null)Label(when(w.issue){
-            CsvIssue.File->s("File tidak dapat dibaca.","Could not read the file.")
+            CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
             CsvIssue.Format->s("CSV tidak valid atau terlalu besar (2 MB / 2.000 baris).","Invalid CSV or exceeds limits (2 MB / 2,000 rows).")
             CsvIssue.Mapping->s("Pemetaan tidak valid.","Invalid mapping.")
             CsvIssue.Commit->s("Impor ditolak: kas/unit tidak cukup atau urutan transaksi tidak konsisten. Tidak ada catatan berubah.","Import rejected: insufficient cash/units or inconsistent history. No records changed.")
@@ -47,7 +45,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                     PanelHeading(LajurGlyph.List,p.name,s("CSV transaksi investasi","Investment trade CSV"))
                     Label(s("Beli/jual dalam IDR dengan unit bulat. Pilih file UTF-8 atau tempel CSV. Kas yang diperlukan harus sudah dicatat di portofolio.","IDR buys/sells with whole units. Select UTF-8 CSV or paste CSV. Required cash must already be recorded."),13,color=s.muted)
                     Action(s("Pilih CSV","Choose CSV"),Modifier.fillMaxWidth().testTag("portfolio-file"),false,!session.saving){
-                        if(model.preparePortfolioFile())try{launcher.launch(arrayOf("text/*","application/csv","application/vnd.ms-excel"))}catch(_:Exception){model.failPortfolioFile()}
+                        model.prepareImport(session.panel)
                     }
                 }
                 Label(s("Atau tempel CSV","Or paste CSV"),13,true)

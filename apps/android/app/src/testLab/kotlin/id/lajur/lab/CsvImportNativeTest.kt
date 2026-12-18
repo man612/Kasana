@@ -9,6 +9,23 @@ import org.junit.Test
 class CsvImportNativeTest{
     private val ledger by lazy{parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText())}
     private fun reject(block:()->Unit){try{block();fail("Expected refusal")}catch(_:Exception){}}
+    @Test fun providerByteCountRejectsParsablePrefixesAndAllowsUnknownSizeOrShortChunks(){
+        val content="date,amount,note\n2026-12-01,-1200,café"
+        val raw=content.toByteArray()
+        val chunks=object:ByteArrayInputStream(raw){
+            override fun read(b:ByteArray,off:Int,len:Int)=super.read(b,off,minOf(2,len))
+        }
+        assertEquals(content,readCsv(chunks,raw.size.toLong()))
+        assertEquals(content,readCsv(raw.inputStream(),null))
+        reject{readCsv(raw.inputStream(),raw.size+1L)}
+        reject{readCsv(raw.inputStream(),raw.size-1L)}
+        reject{readCsv(raw.inputStream(),0L)}
+        reject{readCsv(raw.inputStream(),Long.MAX_VALUE)}
+        reject{readCsv(object:ByteArrayInputStream(raw){override fun read(b:ByteArray,off:Int,len:Int)=0})}
+        val tooLarge=ByteArrayInputStream(ByteArray(2*1024*1024+40){65})
+        reject{readCsv(tooLarge)}
+        assertEquals(39,tooLarge.available())
+    }
     @Test fun parserSupportsQuotesDelimiterAndNewlinesAndRefusesAmbiguousHeaders(){
         val t=parseCsv("\uFEFFtanggal;nominal;catatan\r\n2026-12-01;-1400;\"a; b\n baris kedua\"\r\n2026-12-02;5000;\"kutip \"\"ok\"\"\"")
         assertEquals(';',t.delimiter)

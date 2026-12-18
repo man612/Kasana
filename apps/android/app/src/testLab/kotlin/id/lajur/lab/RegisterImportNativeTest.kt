@@ -50,4 +50,37 @@ class RegisterImportNativeTest{
         assertTrue(bad.problems.any{it.issue==RegisterIssue.Currency});assertTrue(bad.problems.any{it.issue==RegisterIssue.Amount})
         assertTrue(runCatching{ledger.importRegister(bad,true,"bad")}.isFailure)
     }
+
+    @Test fun reorderedReplayIsBlockedEvenAfterRenamingAccountsAndAcrossEncryptedRestart(){
+        val header="Account,Date,Payee,Outflow,Inflow\n"
+        val a="Uji (IDR),$day,Warung,5000,0"
+        val b="Uji (IDR),$day,Bus,7000,0"
+        fun preview(l:Ledger,vararg rows:String)=l.previewRegister(header+rows.joinToString("\n"),RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val original=preview(ledger,a,b,a)
+        assertEquals(-17000L,original.total)
+        assertEquals(original.fingerprint,preview(ledger,b,a,a).fingerprint)
+        assertNotEquals(original.fingerprint,preview(ledger,b,a).fingerprint)
+        assertNotEquals(original.legacyFingerprint,preview(ledger,b,a,a).legacyFingerprint)
+        assertTrue(runCatching{ledger.copy().importRegister(original,true,"stale")}.isFailure)
+        val next=ledger.importRegister(original,true,"fresh").first
+        val disk=Session(ledger=next).committedBook()!!
+        val key=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val restored=BookCodec.open(BookCodec.seal(disk,key),key).session().ledger!!
+        val account=restored.accounts.single{it.name=="YNAB · Uji (IDR)"}
+        val renamed=restored.changeAccount(AccountChange.Edit(account.id,"Akun baru","#35b779","AN","qris"))
+        val repeated=preview(renamed,b,a,a)
+        assertTrue(repeated.replay);assertFalse(repeated.conflict);assertFalse(repeated.ready)
+        assertTrue(runCatching{renamed.importRegister(repeated,true,"again")}.isFailure)
+        val legacy=ledger.copy(catalog=ledger.catalog.copy(registerFingerprints=setOf(original.legacyFingerprint)))
+        assertTrue(preview(legacy,a,b,a).replay)
+    }
+    @Test fun caseCollisionsAndBatchCapacityAreBlockedAtPreview(){
+        val header="Account,Date,Payee,Outflow,Inflow\n"
+        val row="Tunai (IDR),$day,Bus,2000,0"
+        val p=ledger.previewRegister(header+row+"\n"+row.replace("Tunai","TUNAI"),RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertTrue(p.conflict);assertFalse(p.ready)
+        val full=ledger.copy(catalog=ledger.catalog.copy(registerFingerprints=(1..100).map{it.toString()}.toSet()))
+        val r=full.previewRegister(header+row,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertTrue(r.full);assertFalse(r.ready)
+    }
 }

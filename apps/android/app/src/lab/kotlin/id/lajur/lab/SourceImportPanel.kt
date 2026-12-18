@@ -3,8 +3,6 @@ package id.lajur.lab
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -12,8 +10,44 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
 
+// A result belongs to one book, one destination and one format, even if
+// an old picker returns while the same screen is open again.
+internal class ImportRequest(val panel:Panel,val book:Ledger,c:Session){
+    val key=java.util.UUID.randomUUID().toString()
+    val format=c.csv.format
+    private val register=c.register.format
+    private val order=c.registerDateOrder
+    private val portfolio=c.portfolioId
+    fun matches(s:Session)=s.panel==panel && s.ledger===book && when(panel){
+        Panel.CsvImport->s.csv.format==format && s.csv.stage==CsvStage.Upload
+        Panel.RegisterImport->s.register.format==register && s.registerDateOrder==order
+        Panel.PortfolioImport->s.portfolioId==portfolio && s.portfolioImport.stage==CsvStage.Upload
+        Panel.MoneyImport,Panel.StatementImport->true
+        else->false
+    }
+    fun types()=when{
+        panel==Panel.MoneyImport || panel==Panel.StatementImport ||
+            (panel==Panel.CsvImport && format==ImportFormat.Ofx)->arrayOf("*/*")
+        else->arrayOf("text/*","application/csv","application/vnd.ms-excel")
+    }
+}
+internal fun Uri.documentUri()=scheme=="content" && !authority.isNullOrBlank() && !path.isNullOrBlank()
+
+// SIZE is optional and never used to allocate. Count the actual stream too.
+internal fun android.content.ContentResolver.documentSize(uri:Uri):Long?{
+    val cursor=try{query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)}
+        catch(_:UnsupportedOperationException){null}
+        catch(_:IllegalArgumentException){null}
+    return cursor?.use{
+        val col=it.getColumnIndex(OpenableColumns.SIZE)
+        if(col<0 || !it.moveToFirst() || it.isNull(col))null else it.getLong(col).takeIf{n->n>=0}
+    }
+}
+
 internal fun readSourcePreflight(context:Context,uri:Uri,source:ImportSource):PreflightResult{
+    if(!uri.documentUri())return PreflightResult.Rejected(PreflightIssue.Unreadable)
     val resolver=context.contentResolver
+    val size=resolver.documentSize(uri)
     val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{cursor->
         if(cursor.moveToFirst())cursor.getString(0)else null
     }?:return PreflightResult.Rejected(PreflightIssue.Extension)
@@ -33,6 +67,8 @@ internal fun readSourcePreflight(context:Context,uri:Uri,source:ImportSource):Pr
             if(copy>0){buffer.copyInto(header,head,0,copy);head+=copy}
             total+=count
         }
+        if(total<=source.maxBytes() && size!=null && size!=total)
+            return@use PreflightResult.Rejected(PreflightIssue.Unreadable)
         checkImportFile(source,name,total,header.copyOf(head))
     }
 }
@@ -61,7 +97,7 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
     val source=if(money)ImportSource.Money else ImportSource.Statement
     val cap=if(money)1 else STATEMENT_LAB_MAX_FILES
     var paste by remember{mutableStateOf(CsvPaste(STATEMENT_PASTE_LIMIT))}
-    val launch=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){model.completeSourceSelection(it)}
+    ImportPicker(session,model)
     Card{
         Label(if(money)s("Microsoft Money","Microsoft Money")else s("Impor mutasi","Import statement"),19,true)
         Label(if(money)s("Pemeriksaan nama dan ukuran .mny. Decoder database terenkripsi berada di backend.","Name and size check for .mny. The encrypted database decoder is server-side.")
@@ -70,7 +106,7 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
         Label(s("Gunakan hanya file sintetis. Tidak ada unggah, simpan file, atau koneksi akun.","Use synthetic files only. No upload, file retention or account connection."),12,color=s.muted)
         Action(if(session.saving)s("Memeriksa file…","Checking file…")else s("Pilih file contoh","Choose sample file"),Modifier.fillMaxWidth().testTag("source-pick"),primary=true,
             enabled=!session.saving&&session.sourceFiles.size<cap){
-            if(model.prepareSourceSelection())try{launch.launch(arrayOf("*/*"))}catch(_:Exception){model.failSourceSelection()}
+            model.prepareImport(session.panel)
         }
     }
     session.sourceIssue?.let{Label(s.preflightIssue(it),13,color=s.red)}

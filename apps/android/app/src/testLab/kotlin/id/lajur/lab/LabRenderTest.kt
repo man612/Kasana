@@ -719,6 +719,33 @@ class LabRenderTest {
         return prior
     }
 
+    @Test fun reviewAllSimilarDebitsAndReturnToDraftWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val first=book.begin().copy(kind=Kind.Transfer,to=book.manualAccounts()[1],
+            digits="150000",note="Dana bulanan",reference="UJI-42",time=java.time.LocalTime.of(8,10))
+        val second=first.copy(key="second",reference=null,time=java.time.LocalTime.of(9,20))
+        val prior=book.simulate(first).simulate(second)
+        val draft=first.copy(key="again",time=java.time.LocalTime.of(10,45))
+        ui.runOnIdle{model.update{copy(ledger=prior,panel=Panel.Editor,draft=draft,original=draft,dark=true,english=false)}}
+        ui.onNodeWithTag("save").performClick()
+        ui.onNodeWithTag("match-reference").assertIsDisplayed()
+        ui.onNodeWithTag("match-prev").assertIsNotEnabled()
+        ui.onNodeWithTag("review-continue").assertIsDisplayed()
+        capture("transfer-multiple-first-id-390",dialog=true)
+        ui.onNodeWithTag("match-next").performScrollTo().performClick()
+        ui.onNodeWithTag("match-reference").assertDoesNotExist()
+        ui.onNodeWithTag("match-next").assertIsNotEnabled()
+        ui.onNodeWithText("09:20",useUnmergedTree=true).assertIsDisplayed()
+        capture("transfer-multiple-other-id-390",dialog=true)
+        ui.onNodeWithTag("match-prev").performClick()
+        ui.onNodeWithTag("match-reference").assertExists()
+        ui.onNodeWithTag("review-back").performClick()
+        assertSame(prior,model.state.value.ledger)
+        assertSame(draft,model.state.value.draft)
+    }
+
     @Test fun transferMatchNeedsExplicitFreshConsentAndKeepsExactlyOneAdditionalPair() {
         val prior=similarTransferFixture()
         val model=ui.activity.model
@@ -952,6 +979,64 @@ class LabRenderTest {
             reopen().save(second)
             assertEquals(second, reopen().read())
         } finally { file.delete() }
+    }
+
+    @Test @Config(sdk=[36])
+    fun orphanedBookKeyOrSilentKeyDeletionMustNeverLookLikeAFreshInstall(){
+        val file=android.util.AtomicFile(File(ui.activity.cacheDir,"key-"+java.util.UUID.randomUUID()))
+        val key=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val first=emptySession(java.time.LocalDateTime.now()).committedBook()!!
+        var present=false
+        var deletes=0
+        var requests=0
+        fun disk()=AtomicBookStore(file,{create->
+            requests++
+            if(create)present=true
+            key
+        },{deletes++},keyPresent={present})
+        try{
+            assertNull(disk().read())
+            disk().save(first)
+            assertEquals(first,disk().read())
+            assertTrue(runCatching{disk().remove()}.exceptionOrNull() is StaleBook)
+            assertFalse(file.baseFile.exists())
+            val before=requests
+            assertTrue(runCatching{disk().read()}.exceptionOrNull() is StaleBook)
+            assertTrue(runCatching{disk().save(first)}.exceptionOrNull() is StaleBook)
+            assertTrue(runCatching{disk().remove()}.exceptionOrNull() is StaleBook)
+            assertEquals(before,requests);assertEquals(1,deletes)
+            assertFalse(file.baseFile.exists())
+        }finally{file.delete()}
+    }
+
+    @Test fun changedCopyExplainsRecoveryWithoutOfferingUnsafeOperations(){
+        val activity=ui.activity
+        val initial=emptySession(java.time.LocalDateTime.now()).copy(dark=true,english=false).committedBook()!!
+        var current:LocalBook?=initial
+        val backing=object:BookStore{
+            override fun read()=current
+            override fun save(book:LocalBook){current=book}
+            override fun remove(){error("No deletion")}
+        }
+        val gate=BookGate()
+        val model=ui.runOnIdle{
+            val next=LabModel(activity.application,gate.connect(backing))
+            activity.setContent{LabApp(next)}
+            next
+        }
+        try{
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.includes(model.state.value)}}
+            val peer=gate.connect(backing)
+            val changed=peer.read()!!.copy(dark=false)
+            peer.save(changed)
+            ui.runOnIdle{model.update{copy(panel=Panel.General,tuning=tuning.copy(radius=if(tuning.radius==24)25 else 24))}}
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.state.value==DiskStatus.Changed}}
+            ui.onNodeWithTag("storage-protect").assertIsDisplayed()
+            ui.onNodeWithTag("storage-choice").assertDoesNotExist()
+            ui.onNodeWithTag("storage-confirm").assertDoesNotExist()
+            capture("storage-protected-id-390",dialog=true)
+            assertEquals(changed,peer.read())
+        }finally{ui.runOnIdle{model.viewModelScope.cancel()}}
     }
 
     @Test @Config(sdk = [36])
@@ -1940,6 +2025,110 @@ class LabRenderTest {
         capture("payee-settings-ignored-id-390",dialog=true)
     }
 
+    @Test fun documentCallbacksAreScopedAcrossEveryImportAndConsumedBeforeReading(){
+        start()
+        val model=ui.activity.model
+        val original=model.state.value.ledger!!
+        val book=original.savePortfolio(Portfolio("scope-p","Uji dokumen"))
+        val resolver=org.robolectric.Shadows.shadowOf(ui.activity.application.contentResolver)
+        val uri=android.net.Uri.parse("content://lajur.test/document/register")
+        val count=java.util.concurrent.atomic.AtomicInteger()
+        val text="Account,Date,Payee,Outflow,Inflow\nTes (IDR),"+book.asOf.minusDays(1)+",Belanja,12000,0"
+        resolver.registerInputStreamSupplier(uri){
+            count.incrementAndGet()
+            java.io.ByteArrayInputStream(text.toByteArray())
+        }
+        ui.runOnIdle{
+            for(panel in listOf(Panel.CsvImport,Panel.PortfolioImport,Panel.MoneyImport,Panel.StatementImport,Panel.RegisterImport)){
+                model.update{copy(panel=panel,ledger=book,portfolioId="scope-p",english=false,dark=true)}
+                assertTrue(model.prepareImport(panel))
+                val old=model.state.value.importRequest!!
+                assertFalse(model.prepareImport(panel))
+                assertFalse(old.matches(model.state.value.copy(ledger=book.copy())))
+                model.completeImport(old,null)
+                assertFalse(model.state.value.saving)
+                assertTrue(model.prepareImport(panel))
+                val fresh=model.state.value.importRequest!!
+                model.completeImport(old,uri)
+                model.completeImport(old,null,launchFailed=true)
+                assertSame(fresh,model.state.value.importRequest)
+                assertEquals(0,count.get())
+                model.completeImport(fresh,android.net.Uri.parse("file:///denied"))
+                assertFalse(model.state.value.saving)
+                assertNull(model.state.value.importRequest)
+                assertSame(book,model.state.value.ledger)
+                assertTrue(model.prepareImport(panel))
+                model.completeImport(model.state.value.importRequest!!,null,launchFailed=true)
+                assertFalse(model.state.value.saving)
+            }
+            assertTrue(model.prepareImport(Panel.RegisterImport))
+            val selected=model.state.value.importRequest!!
+            model.completeImport(selected,uri)
+            model.completeImport(selected,uri)
+        }
+        ui.waitUntil(20000){!ui.activity.model.state.value.saving}
+        assertEquals(1,count.get())
+        assertEquals(-12000L,model.state.value.register.preview!!.total)
+        assertNull(model.state.value.importRequest)
+        assertSame(book,model.state.value.ledger)
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+    }
+
+    @Test fun registerConsentCannotSurviveRetoggleReparseOrDestinationChange(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val text="Account,Date,Payee,Outflow,Inflow\nDana (IDR),"+book.asOf.minusDays(1)+",Bus,1000,0"
+        val first=book.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val fresh=book.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(preview=first),registerConsent=null)}
+            model.confirmRegister(first,null)
+            val old=model.state.value.registerConsent!!
+            model.confirmRegister(first,old)
+            model.confirmRegister(first,null)
+            val latest=model.state.value.registerConsent!!
+            model.commitRegister(old)
+            assertFalse(model.state.value.saving)
+            model.update{copy(register=RegisterWizard(preview=fresh),registerConsent=null)}
+            model.confirmRegister(fresh,null)
+            model.commitRegister(latest)
+            assertFalse(model.state.value.saving)
+            val valid=model.state.value.registerConsent!!
+            model.update{copy(registerDateOrder=CsvDateOrder.MonthFirst)}
+            model.commitRegister(valid)
+            assertFalse(model.state.value.saving)
+            assertSame(book,model.state.value.ledger)
+        }
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun migratedRegisterWarnsBeforeAnySecondWriteAtLargeType(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val book=model.state.value.ledger!!
+        val date=book.asOf.minusDays(1)
+        val head="Account,Date,Payee,Outflow,Inflow\n"
+        val x="Dana (IDR),"+date+",Bus,1000,0"
+        val y="Dana (IDR),"+date+",Kopi,5000,0"
+        val first=book.previewRegister(head+x+"\n"+y,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val next=book.importRegister(first,true,"host").first
+        val repeat=next.previewRegister(head+y+"\n"+x,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,ledger=next,english=false,dark=true,
+                register=RegisterWizard(preview=repeat),registerConsent=null)}
+            activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        val note=ui.onNodeWithTag("register-blocked").assertIsDisplayed().assertTextContains("sudah diimpor",substring=true)
+        val action=ui.onNodeWithTag("register-commit").assertIsDisplayed().assertIsNotEnabled()
+        ui.onNodeWithTag("register-confirm").assertDoesNotExist()
+        assertTrue(note.fetchSemanticsNode().boundsInRoot.bottom<=action.fetchSemanticsNode().boundsInRoot.top)
+        capture("register-replay-150-id-320",dialog=true)
+        assertSame(next,model.state.value.ledger)
+    }
+
     @Test fun ynabRegisterCreatesNewAccountAndKeepsExistingBalances(){
         start()
         val original=ui.activity.model.state.value.ledger!!
@@ -1948,7 +2137,7 @@ class LabRenderTest {
         capture("ynab-register-upload-id-390",dialog=true)
         ui.runOnIdle{ui.activity.model.pasteRegister("Account,Date,Payee,Outflow,Inflow\nUji (IDR),"+original.asOf.minusDays(1)+",Starting Balance,0,100000\nUji (IDR),"+original.asOf+",Warung,5000,0")}
         ui.waitUntil(20000){ui.activity.model.state.value.register.preview!=null}
-        ui.onNodeWithTag("register-confirm").performScrollTo().performClick()
+        ui.onNodeWithTag("register-confirm").assertIsDisplayed().performClick()
         capture("ynab-register-review-id-390",dialog=true)
         ui.onNodeWithTag("register-commit").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.register.result!=null}

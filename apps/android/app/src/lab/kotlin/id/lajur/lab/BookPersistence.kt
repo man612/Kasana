@@ -101,6 +101,28 @@ internal class BookPersistence(private val store: BookStore) {
         onDisk = next
     }
 
+    // A retriable delete is one that left the *known* copy intact. Losing
+    // the acknowledgement after deletion or encountering a different copy
+    // must not invite another destructive attempt on an unknown revision.
+    private fun removeVerified() {
+        val expected=onDisk
+        if(inspect()!=expected)throw StaleBook()
+        if(expected==null)return
+        try {
+            store.remove()
+        } catch(e:Exception) {
+            if(e is CancellationException || e is StaleBook)throw e
+            if(inspect()!=expected)throw StaleBook()
+            throw e
+        }
+        val remaining=inspect()
+        if(remaining!=null){
+            if(remaining!=expected)throw StaleBook()
+            error("Device copy still present")
+        }
+        onDisk=null
+    }
+
     fun start(scope: CoroutineScope, sessions: StateFlow<Session>) {
         scope.launch {
             // Signals only. Read the latest pair when the writer is free, so an
@@ -114,12 +136,7 @@ internal class BookPersistence(private val store: BookStore) {
                 status.value = if (removing) DiskStatus.Removing else DiskStatus.Saving
                 val failure = withContext(Dispatchers.IO) {
                     try {
-                        if (removing) {
-                            if (inspect() != onDisk) throw StaleBook()
-                            store.remove()
-                            check(inspect() == null)
-                            onDisk = null
-                        } else replace(requireNotNull(book))
+                        if (removing) removeVerified() else replace(requireNotNull(book))
                         null
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e

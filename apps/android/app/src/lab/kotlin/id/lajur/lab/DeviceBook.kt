@@ -81,7 +81,8 @@ private class AndroidBook(context: Context) : BookStore {
         }
     }
 
-    private val storage by lazy { AtomicBookStore(file, ::key, { store().deleteEntry(alias) }) }
+    private val storage by lazy { AtomicBookStore(file, ::key, { store().deleteEntry(alias) },
+        keyPresent = { store().containsAlias(alias) }) }
     override fun read() = storage.read()
     override fun save(book: LocalBook) = storage.save(book)
     override fun remove() = storage.remove()
@@ -92,6 +93,7 @@ internal class AtomicBookStore(
     private val file: AtomicFile,
     private val key: (create: Boolean) -> SecretKey,
     private val deleteKey: () -> Unit,
+    private val keyPresent: () -> Boolean = { false },
     private val writeBytes: (java.io.OutputStream, ByteArray) -> Unit = { out, data -> out.write(data) }
 ) : BookStore {
     private fun hasCopy(): Boolean {
@@ -147,12 +149,24 @@ internal class AtomicBookStore(
         }
     }
 
-    override fun read(): LocalBook? = bytes()?.let { BookCodec.open(it,key(false)) }
+    // A surviving key is evidence of a previous attempt, not proof of a
+    // fresh installation. Fail closed even on a cold read without a base.
+    private fun requireEmpty(){
+        if(hasCopy() || keyPresent())throw StaleBook()
+    }
+
+    override fun read(): LocalBook? {
+        val data=bytes()
+        if(data==null){requireEmpty();return null}
+        return BookCodec.open(data,key(false))
+    }
     override fun save(book: LocalBook) {
         // A missing alias may be temporary. Never generate a replacement
         // while an encrypted copy or an unfinished write is still present.
         rejectOrphan()
-        val sealed = BookCodec.seal(book, key(!hasCopy()))
+        val fresh=!hasCopy()
+        if(fresh)requireEmpty()
+        val sealed = BookCodec.seal(book, key(fresh))
         val output = file.startWrite()
         try {
             writeBytes(output, sealed)
@@ -169,8 +183,10 @@ internal class AtomicBookStore(
     }
     override fun remove() {
         rejectOrphan()
+        if(!hasCopy()){requireEmpty();return}
         file.delete()
         check(bytes() == null)
         deleteKey()
+        requireEmpty()
     }
 }

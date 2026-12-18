@@ -14,12 +14,38 @@ internal data class RegisterRow(val index:Int,val account:String,val stamp:Local
     val opening:Boolean=false,val transfer:Boolean=false,val target:String?=null,val category:String="",val payee:String="",
     val note:String="",val labels:String="",val payment:String="bankTransfer",val currencyUnknown:Boolean=false,val rawPayment:String="")
 internal data class RegisterProblem(val index:Int,val issue:RegisterIssue)
-internal data class RegisterPreview(val format:RegisterFormat,val rows:List<RegisterRow>,val problems:List<RegisterProblem>,val pairs:Map<Int,Int>){
+// No line numbers in the new identity. Length-prefix each normalized field
+// and sort whole records. Identical rows retain their multiplicity.
+private fun RegisterRow.recordKey()=buildString{
+    for(value in listOf(account,stamp.toString(),signed.toString(),opening.toString(),transfer.toString(),
+        target,category,payee,note,labels,payment,currencyUnknown.toString(),rawPayment)){
+        if(value==null)append("-1:") else append(value.length).append(':').append(value)
+    }
+}
+
+internal class RegisterConsent(val preview:RegisterPreview)
+internal class RegisterPreview(val book:Ledger,val order:CsvDateOrder,val format:RegisterFormat,
+    rows:List<RegisterRow>,problems:List<RegisterProblem>,pairs:Map<Int,Int>){
+    val rows=java.util.Collections.unmodifiableList(rows.toList())
+    val problems=java.util.Collections.unmodifiableList(problems.toList())
+    val pairs=java.util.Collections.unmodifiableMap(pairs.toMap())
     val names=rows.map{it.account}.distinct()
     val unknownCurrency=rows.any{it.currencyUnknown}
     val ordinaryCount=rows.count{!it.opening&&!it.transfer}
     val transferCount=pairs.size/2
-    val fingerprint=registerHash(format.name+"\n"+rows.sortedBy{it.index}.joinToString("\n"){it.toString()})
+    val total=rows.fold(0L){sum,r->checkedSum(sum,r.signed)}
+    val fingerprint=registerHash("register-v2\n"+format.name+"\n"+rows.map{it.recordKey()}.sorted().joinToString(""))
+    // Old books only contain the old hash. No raw source exists to re-key them.
+    val legacyFingerprint=registerHash(format.name+"\n"+rows.sortedBy{it.index}.joinToString("\n"){it.toString()})
+    val replay=fingerprint in book.catalog.registerFingerprints || legacyFingerprint in book.catalog.registerFingerprints
+    val full=names.size>100 || book.catalog.registerFingerprints.size>=100
+    val conflict=names.map(::accountName).let{incoming->
+        incoming.map{it.lowercase(Locale.ROOT)}.distinct().size!=incoming.size ||
+            book.accounts.any{a->incoming.any{it.equals(a.name,true)}}
+    }
+    val ready=rows.isNotEmpty() && problems.isEmpty() && !replay && !full && !conflict
+    fun applies(s:Session)=s.panel==Panel.RegisterImport && s.ledger===book && s.register.preview===this &&
+        s.register.format==format && s.registerDateOrder==order && s.register.result==null
     fun accountName(source:String)=format.title+" · "+source
 }
 internal data class RegisterResult(val accounts:Int,val transactions:Int,val transfers:Int,val total:Long)
@@ -114,10 +140,10 @@ internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvD
             else pairs[r.index]=q.index
         }
     }
-    return RegisterPreview(format,rows,problems.distinct(),pairs)
+    return RegisterPreview(this,order,format,rows,problems.distinct(),pairs)
 }
 internal fun Ledger.importRegister(preview:RegisterPreview,confirmUnknown:Boolean,batchId:String):Pair<Ledger,RegisterResult>{
-    require(preview.problems.isEmpty()&&preview.rows.isNotEmpty()&&(!preview.unknownCurrency||confirmUnknown))
+    require(preview.book===this && preview.ready && (!preview.unknownCurrency||confirmUnknown))
     require(preview.names.size<=100&&catalog.registerFingerprints.size<100&&preview.fingerprint !in catalog.registerFingerprints)
     require(preview.rows.size<=2000&&preview.rows.map{it.index}.distinct().size==preview.rows.size)
     val byIndex=preview.rows.associateBy{it.index}
@@ -162,6 +188,6 @@ internal fun Ledger.importRegister(preview:RegisterPreview,confirmUnknown:Boolea
     require(accounts.all{next.balances[it]==balances[it]})
     val expected=preview.rows.fold(0L){sum,r->checkedSum(sum,r.signed)}
     val calculated=newAccounts.fold(0L){sum,a->checkedSum(sum,next.balances.getValue(a))}
-    require(calculated==expected)
+    require(calculated==expected && expected==preview.total)
     return next to RegisterResult(newAccounts.size,preview.ordinaryCount,preview.transferCount,calculated)
 }

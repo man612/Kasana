@@ -206,6 +206,31 @@ class EntryJourneyTest {
         assertNull(book.similarEntry(future.copy(isPlanned = false)))
     }
 
+    @Test fun transferReviewRanksStrongEvidenceAndNeverCountsEditedOrReciprocalLegs(){
+        val from=book.manualAccounts().first()
+        val to=book.manualAccounts().first{it!=from}
+        val first=book.begin(from).copy(kind=Kind.Transfer,digits="178921",to=to,note="Dana",reference="REF-01")
+        val second=first.copy(key="other",reference=null)
+        val third=first.copy(key="different",reference="REF-02")
+        val prior=book.simulate(first).simulate(second).simulate(third)
+        val next=first.copy(key="next",reference=" REF-01 ")
+        val matches=prior.similarEntries(next)
+        assertEquals(listOf(first.key,second.key),matches.map{it.id})
+        assertTrue(matches.all{it.signed<0 && it.account==from})
+        val consent=SimilarEntry(next,matches.first(),matches)
+        assertTrue(consent.covers(matches))
+        assertFalse(consent.covers(matches.dropLast(1)))
+        assertFalse(consent.covers(matches.reversed()))
+        assertFalse(consent.covers(matches.map{it.copy()}))
+        assertTrue(prior.similarEntries(next.copy(from=to,to=from)).isEmpty())
+        val edit=prior.edit(prior.entries.single{it.id==first.key+":in"})
+        assertEquals(listOf(second.key),prior.similarEntries(edit).map{it.id})
+        val after=prior.simulate(edit.copy(note="Catatan baru"))
+        assertEquals(prior.entries.size,after.entries.size)
+        assertEquals(prior.balances,after.balances)
+        assertEquals(2,after.entries.count{it.transfer==first.key})
+    }
+
     @Test fun localStatusFollowsActualWritesAndDoesNotSerializeReviewOrMistakeAFailedRetryForSuccess() {
         val initial = Session(ledger = book)
         val draft = book.begin().copy(digits = "38231", note = "Tiket")

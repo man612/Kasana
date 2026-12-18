@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,16 +40,10 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     val wizard=session.csv
     val stage=wizard.stage
     val reduced=LocalReducedMotion.current
-    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){model.completeCsvSelection(it)}
-    fun startFile(){
-        if(model.prepareCsvSelection()){
-            try{launcher.launch(if(wizard.format==ImportFormat.Ofx)arrayOf("*/*")else arrayOf("text/*","application/csv","application/vnd.ms-excel"))}
-            catch(_:Exception){model.failCsvSelection()}
-        }
-    }
+    ImportPicker(session,model)
     @Composable fun Error(){
         wizard.issue?.let{issue->Label(when(issue){
-            CsvIssue.File->s("File tidak dapat dibaca.","Could not read the file.")
+            CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
             CsvIssue.Format->s("Format tidak valid / tidak didukung, atau melebihi batas lab (2 MB / 2.000 baris).","Invalid / unsupported format or exceeds lab limits (2 MB / 2,000 rows).")
             CsvIssue.Mapping->s("Pemetaan kolom tidak valid.","Invalid column mapping.")
             CsvIssue.Commit->s("Impor gagal; tidak ada saldo yang berubah.","Import failed; no balances changed.")
@@ -73,7 +68,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                         Label(s("Data contoh saja · Maks. 2 MB dan 2.000 baris","Sample data only · Up to 2 MB and 2,000 rows"),
                             12,color=s.muted,modifier=Modifier.padding(bottom=8.dp))
                         Action(if(session.saving)s("Membaca file…","Reading file…")else s("Pilih file","Choose file"),
-                            Modifier.fillMaxWidth().testTag("csv-pick"),true,!session.saving){startFile()}
+                            Modifier.fillMaxWidth().testTag("csv-pick"),true,!session.saving){model.prepareImport(session.panel)}
                     }}
                     Error()
                 }
@@ -341,4 +336,23 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     Label(s("Teks terlalu panjang. Tempelan ditolak utuh. Pilih file CSV atau tempel teks lebih pendek.",
         "Paste too long. Nothing was pasted. Choose a CSV file or paste less text."),13,color=s.red,
         modifier=Modifier.testTag("paste-too-long").semantics{liveRegion=LiveRegionMode.Polite})
+}
+
+@Composable internal fun ImportPicker(session:Session,model:LabModel){
+    val request=session.importRequest?:return
+    key(request.key){
+        var launched by rememberSaveable{mutableStateOf(false)}
+        val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){
+            model.completeImport(request,it)
+        }
+        LaunchedEffect(request.key){
+            if(!launched){
+                launched=true
+                try{picker.launch(request.types())}catch(e:Exception){
+                    if(e is java.util.concurrent.CancellationException)throw e
+                    model.completeImport(request,null,launchFailed=true)
+                }
+            }
+        }
+    }
 }

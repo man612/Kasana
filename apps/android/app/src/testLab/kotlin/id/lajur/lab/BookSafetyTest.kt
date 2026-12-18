@@ -90,6 +90,47 @@ class BookSafetyTest {
         } finally { scope.cancel() }
     }
 
+    @Test fun uncertainDeleteNeverAuthorizesRetryOrReplacementOfAnUnknownCopy() = runBlocking {
+        for(mode in listOf("lost-ack","different","unreadable","replaced-after-return","no-op")){
+            val memory=Memory(base)
+            var attempts=0
+            val changed=base.copy(dark=base.dark!=true)
+            val store=object:BookStore by memory{
+                override fun remove(){
+                    attempts++
+                    when(mode){
+                        "lost-ack"->memory.book=null
+                        "different"->memory.book=changed
+                        "unreadable"->memory.rejectRead=true
+                        "replaced-after-return"->{memory.book=changed;return}
+                        "no-op"->return
+                    }
+                    throw java.io.IOException("simulated loss")
+                }
+            }
+            val owner=BookPersistence(BookGate().connect(store))
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+            try{
+                val restored=owner.open()!!
+                val sessions=MutableStateFlow(restored)
+                owner.start(scope,sessions)
+                owner.remove()
+                val expected=if(mode=="no-op")DiskStatus.DeleteFailed else DiskStatus.Changed
+                withTimeout(8000L){owner.state.first{it==expected}}
+                owner.enable()
+                if(mode!="no-op")owner.remove()
+                sessions.value=restored.copy(dark=restored.dark!=true)
+                assertEquals(expected,owner.state.value)
+                assertEquals(1,attempts)
+                assertEquals(when(mode){
+                    "lost-ack"->null
+                    "different","replaced-after-return"->changed
+                    else->base
+                },memory.book)
+            }finally{scope.cancel()}
+        }
+    }
+
     @Test fun removalOvertakesAQueuedWriteAndWaitsForOneInFlight() = runBlocking {
         val memory = Memory(null)
         val started = CountDownLatch(1)

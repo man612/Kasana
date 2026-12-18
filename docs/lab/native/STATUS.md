@@ -829,3 +829,27 @@ requires a fresh read even if another writer has already confirmed both legs.
 A new receipt lookup also invalidates the prior proof in shared code before
 reading storage. These tests do not establish real server authority or prevent
 an intentional new transfer with a different key after fresh authorization.
+
+## File results, migration identity, transfer comparison and storage recovery
+
+Parent 9b1ca97 passed Android run 50329574913 with 413 application and 59
+shared tests. Use the corresponding push run for this revision.
+
+- One pending document operation covers CSV/OFX, register, portfolio, Money
+  and statement panels. Reject mismatched destinations, late or repeated
+  callbacks and non-document URIs. Check known provider size against actual
+  bytes without trusting it for allocation. Unknown size remains supported.
+- Register review is scoped to the exact book, date order, format, preview
+  and single confirmation. New fingerprints preserve row multiplicity while
+  ignoring input order. Existing ordered hashes are still checked. An old
+  hash alone cannot reconstruct the order-independent identity.
+- Show all matching transfer debits in the same pool and prioritize exact
+  references. An edit excludes its own posting. Stepping through comparisons
+  cannot authorize a write. No changes to posting or balance semantics.
+- Only offer delete retry when the last verified copy still exists unchanged.
+  If a key remains without a file, block fresh enrollment and preserve it.
+  An interrupted initial write can also produce this conservative lockout.
+  Recovery requires separate evidence. Never auto-delete an ambiguous key.
+
+The synthetic tests do not validate an actual file manager, device keystore,
+process death, live identity or production readiness.

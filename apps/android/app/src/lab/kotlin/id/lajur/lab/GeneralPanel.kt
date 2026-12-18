@@ -159,8 +159,8 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
         Label(when(status) {
             DiskStatus.Off -> s("Catatan hilang saat sesi berakhir. Simpan di HP ini agar bisa dibuka lagi.",
                 "Test data is lost when the app process ends. Enable saving to keep it on this device.")
-            DiskStatus.Changed -> s("Salinan berubah atau gagal diverifikasi. Simpan otomatis berhenti. Buka ulang untuk memeriksa buku.",
-                "The device copy changed or could not be verified. Autosave stopped. Reopen to check the book.")
+            DiskStatus.Changed -> s("Salinan lokal belum bisa dipastikan. Simpan otomatis dan penghapusan dihentikan.",
+                "The device copy is unverified. Autosave and deletion have stopped.")
             DiskStatus.Saving -> s("Menyimpan di perangkat…", "Saving on device…")
             DiskStatus.Saved -> s("Tersimpan di perangkat ini. Tidak disinkronkan ke server.",
                 "Saved on this device. No server sync.")
@@ -168,10 +168,17 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
                 "Local data cannot be opened. This temporary session will not overwrite it.")
             DiskStatus.WriteFailed -> s("Perubahan terbaru belum tersimpan. Coba lagi.", "Latest changes are unsaved. Retry.")
             DiskStatus.Removing -> s("Menghapus salinan lokal…", "Removing device copy…")
-            DiskStatus.DeleteFailed -> s("Penghapusan belum terverifikasi. Coba lagi.", "Deletion unverified. Retry.")
-        }, 13, color=if(status.name.endsWith("Failed")) s.red else s.muted,
+            DiskStatus.DeleteFailed -> s("Salinan lama masih ada. Simpan otomatis berhenti.", "The previous copy remains. Autosave has stopped.")
+        }, 13, color=if(status.name.endsWith("Failed") || status==DiskStatus.Changed) s.red else s.muted,
             modifier=Modifier.testTag("storage-status").semantics { liveRegion = LiveRegionMode.Polite })
-        if (status == DiskStatus.Changed || status == DiskStatus.ReadFailed) return@Column
+        if (status == DiskStatus.Changed || status == DiskStatus.ReadFailed) {
+            Hairline()
+            Label(s("Jaga catatan sesi ini","Protect this session"),14,true)
+            Label(s("Salin perubahan penting sebelum menutup aplikasi. Jangan hapus data aplikasi atau instal ulang.",
+                "Keep a separate record of important changes before closing. Do not clear app data or reinstall."),
+                13,color=s.muted,modifier=Modifier.testTag("storage-protect"))
+            return@Column
+        }
         if (status == DiskStatus.WriteFailed) Action(s("Coba simpan lagi","Retry save"),
             Modifier.fillMaxWidth(),onClick=storage::enable)
         if (!busy && !confirming && status != DiskStatus.WriteFailed) {

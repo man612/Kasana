@@ -14,41 +14,52 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 // A suspicion is transient. Never merge, discard, or persist a user's draft.
-internal class SimilarEntry(val draft: Draft, val existing: Entry)
+internal class SimilarEntry(val draft: Draft, val existing: Entry, val matches:List<Entry> = listOf(existing)) {
+    fun covers(rows:List<Entry>)=matches.size==rows.size && matches.indices.all{matches[it]===rows[it]}
+}
 
 private val spaces = Regex("\\s+")
 private fun String.noteKey() = trim().replace(spaces, " ").lowercase()
 
 // Manual entry only. Compare planned and posted entries in separate pools.
 // A matching amount alone is weak evidence, especially for daily cash purchases.
-internal fun Ledger.similarEntry(draft: Draft): Entry? {
-    if (draft.editingId != null || draft.key in appliedDrafts) return null
-    val amount = draft.amount ?: return null
+internal fun Ledger.similarEntry(draft: Draft): Entry? = similarEntries(draft).firstOrNull()
+
+internal fun Ledger.similarEntries(draft:Draft):List<Entry> {
+    if ((draft.editingId != null && draft.kind!=Kind.Transfer) || draft.key in appliedDrafts) return emptyList()
+    val amount = draft.amount ?: return emptyList()
     val signed = if (draft.kind == Kind.Income) amount else -amount
     val transfer = draft.kind == Kind.Transfer
     val day = draft.date ?: asOf
-    val rows = (if (draft.isPlanned) plannedByDay else postedByDay)[day] ?: return null
+    val rows = (if (draft.isPlanned) plannedByDay else postedByDay)[day] ?: return emptyList()
     val reference = draft.reference?.trim().orEmpty()
     val note = draft.note.noteKey()
     val time = draft.time ?: asOfTime
     val candidates = rows.filter { row ->
         row.account.id == draft.from.id &&
-            row.id != draft.key && row.signed == signed && !row.balanceAdjustment &&
+            row.id != draft.key && row.id != draft.editingId && row.signed == signed && !row.balanceAdjustment &&
             (row.transfer != null) == transfer
     }
-    if (candidates.isEmpty()) return null
+    if (candidates.isEmpty()) return emptyList()
     val destinations = if (transfer) rows.asSequence().filter {
         it.transfer != null && it.account.id == draft.to?.id && it.signed == amount
     }.mapNotNull { it.transfer }.toSet() else emptySet()
-    return candidates.firstOrNull { row ->
-        if (transfer && row.transfer !in destinations) return@firstOrNull false
+    val matched = candidates.filter { row ->
+        if (transfer && row.transfer !in destinations) return@filter false
         val oldRef = row.reference?.trim().orEmpty()
-        if (reference.isNotBlank() && oldRef.isNotBlank()) return@firstOrNull reference == oldRef
-        if (!transfer && (row.category.id != draft.category.id || row.payeeId != draft.payeeId)) return@firstOrNull false
-        if (row.note.noteKey() != note) return@firstOrNull false
+        if (reference.isNotBlank() && oldRef.isNotBlank()) return@filter reference == oldRef
+        if (!transfer && (row.category.id != draft.category.id || row.payeeId != draft.payeeId)) return@filter false
+        if (row.note.noteKey() != note) return@filter false
         note.isNotEmpty() || (!transfer && draft.payeeId != null) ||
             (time.hour == row.time.hour && time.minute == row.time.minute)
     }
+    // Prioritize an exact reference over weaker note evidence. For transfers
+    // expose every matching debit, never the reciprocal credit or the edited row.
+    if(matched.size<2)return matched
+    val exact=matched.filter{reference.isNotBlank() && it.reference?.trim()==reference}
+    if(!transfer)return listOf(exact.firstOrNull()?:matched.first())
+    if(exact.isEmpty() || exact.size==matched.size)return matched
+    return exact+matched.filter{it.reference?.trim()!=reference}
 }
 
 private val clockFormat = DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.ROOT)
