@@ -14,11 +14,11 @@ val previews = layout.buildDirectory.dir("previews")
 
 android {
     namespace = "id.lajur.lab"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "id.lajur.lab"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = labVersion
         versionName = "0.1.$labVersion"
         buildConfigField("boolean", "LAB_CAPTURE_ALLOWED", "false")

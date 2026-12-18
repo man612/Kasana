@@ -297,4 +297,43 @@ class BookSafetyTest {
         assertEquals(sample.balances.values.sum(), good.balances.values.sum())
         assertSame(good, good.simulate(edit))
     }
+
+    @Test fun differentPostingDaysCannotMasqueradeAsANeutralTransfer() {
+        val leg = sample.entries.first { it.transfer != null }
+        val skewed = sample.entries.map { if (it.id == leg.id) it.copy(date=it.date.minusDays(1)) else it }
+        val changed = sample.copy(entries=skewed)
+        assertEquals(sample.balances, changed.balances)
+        assertTrue(runCatching { changed.verifyBalances() }.isFailure)
+        assertTrue(runCatching { BookCodec.seal(base.copy(entries=skewed),key()) }.isFailure)
+    }
+
+    @Test fun futureOpeningAndAggregateOverflowCannotReplaceReadableBook() {
+        val a = base.accounts[0].copy(opening=Long.MAX_VALUE)
+        val b = base.accounts[1].copy(opening=1L)
+        val empty = base.copy(accounts=listOf(a,b),entries=emptyList(),planned=emptyList(),deleted=emptyList(),refunds=emptyList())
+        assertTrue(runCatching { empty.validate() }.exceptionOrNull() is ArithmeticException)
+        val invalid = b.copy(openingDate=base.asOf.plusDays(1))
+        assertTrue(runCatching { empty.copy(accounts=listOf(invalid)).validate() }.isFailure)
+    }
+
+    @Test fun clearedPeriodsCannotBeReopenedByScheduleEditOrReplay() {
+        val bill = sample.bills.first().copy(type=BillType.Installment,historicalPaid=0,historicalLinks=0,maxOccurrences=3)
+        val first = requireNotNull(bill.due)
+        val start = sample.copy(bills=listOf(bill))
+        val paid = start.changeBill(BillChange.Pay(bill.id,first,false,"first"))
+        val due = requireNotNull(paid.bills.single().due)
+        val skipped = paid.changeBill(BillChange.Skip(bill.id,due))
+        val last = requireNotNull(skipped.bills.single().due)
+        fun edit(date:java.time.LocalDate,count:Int) = BillChange.Save(bill.id,bill.name,bill.expectedAmount,bill.type,
+            bill.frequency,bill.direction,bill.start,bill.end,date,bill.accountId,bill.categoryId,bill.notes,bill.color,count,false)
+        for (bad in listOf(edit(first,3),edit(due,3),edit(last,2),BillChange.Pay(bill.id,first,true,"retry"))) {
+            val error = runCatching { skipped.changeBill(bad) }.exceptionOrNull() as? BillFailure
+            assertEquals(BillIssue.Schedule,error?.issue)
+        }
+        val done = skipped.changeBill(edit(last,3)).changeBill(BillChange.Pay(bill.id,last,false,"last"))
+        assertTrue(done.bills.single().completed)
+        assertEquals(3,done.bills.single().periods.size)
+        assertEquals(sample.balances,done.balances)
+    }
+
 }

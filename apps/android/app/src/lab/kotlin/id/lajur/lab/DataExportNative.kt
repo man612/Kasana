@@ -4,7 +4,6 @@ import java.io.OutputStream
 import java.time.LocalDate
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import org.json.JSONArray
 import org.json.JSONObject
 
 internal enum class ExportFormat(val extension:String,val mime:String,val title:String){
@@ -12,9 +11,13 @@ internal enum class ExportFormat(val extension:String,val mime:String,val title:
     Xlsx("xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Excel (XLSX)")
 }
 internal enum class ExportGroup(val key:String){Transactions("transactions"),Budgets("budgets"),Subscriptions("subscriptions"),Investments("investments")}
+internal val accountExportGroups = setOf(ExportGroup.Transactions, ExportGroup.Subscriptions)
 internal data class ExportSpec(val format:ExportFormat=ExportFormat.Json,val groups:Set<ExportGroup> = ExportGroup.entries.toSet(),
     val from:LocalDate?=null,val to:LocalDate?=null,val accounts:Set<String> = emptySet(),val journal:JournalQuery?=null){
-    fun valid(ledger:Ledger)= (journal==null || (journal.filters.valid && groups==setOf(ExportGroup.Transactions) &&
+    val scoped get() = accounts.isNotEmpty() || from != null || to != null
+    // The account filter is a hard boundary, including for callers outside Compose.
+    val selectedGroups get() = if (accounts.isEmpty()) groups else groups.intersect(accountExportGroups)
+    fun valid(ledger:Ledger)= selectedGroups.isNotEmpty() && (journal==null || (journal.filters.valid && groups==setOf(ExportGroup.Transactions) &&
         accounts.isEmpty() && from==null && to==null)) && groups.isNotEmpty()&&(from==null||to==null||from<=to)&&accounts.all{id->ledger.accounts.any{it.id==id}}
     fun includes(date:LocalDate)=(from==null||date>=from)&&(to==null||date<=to)
     fun includesEntry(row: Entry) = (accounts.isEmpty() || row.account.id in accounts) && includes(row.date)
@@ -52,13 +55,13 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
     val chosen=accounts.filter{spec.accounts.isEmpty()||it.id in spec.accounts}
     val chosenIds=chosen.map{it.id}.toSet()
     // Avoid copying a large journal for unrelated export groups.
-    val rows = if (ExportGroup.Transactions in spec.groups)
+    val rows = if (ExportGroup.Transactions in spec.selectedGroups)
         (entries.asSequence() + planned.asSequence()).filter(spec::includesEntry).toList()
     else emptyList()
     fun table(name:String,columns:String,rows:List<List<Any?>>)=ExportTable(name,columns.split(" "),rows)
     val tables=buildList{
         add(table("manifest","key value",listOf(listOf("schema","lajur-native-lab-1"),listOf("synthetic",true),listOf("currency","IDR"),listOf("as_of",asOf.toString()))))
-        if(ExportGroup.Transactions in spec.groups){
+        if(ExportGroup.Transactions in spec.selectedGroups){
             add(table("transactions","id date time account_id category_id amount_idr payment note transfer_id payee_id tags reference url planned balance_adjustment",
                 rows.map{e->listOf(e.id,e.date.toString(),e.time.toString(),e.account.id,e.category.id,e.signed,e.payment,e.note,e.transfer,e.payeeId,e.tagIds.sorted().joinToString("|"),e.reference,e.url,e.isPlanned,e.balanceAdjustment)}))
             add(table("splits","transaction_id category_id amount_idr note",rows.flatMap{e->e.splits.map{sp->listOf(e.id,sp.category.id,sp.amount,sp.note)}}))
@@ -66,21 +69,41 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
             val links = refunds.filter { refundIndex.active(it) && it.original in exported && it.refund in exported }
             if (links.isNotEmpty()) add(table("refund_links","credit_id purchase_id split_category_id amount_idr",
                 links.map { listOf(it.refund, it.original, it.splitCategory, it.amount) }))
+            // A scoped statement only needs the identifiers and labels of
+            // references in these rows. Never attach unrelated contact aliases,
+            // tag descriptions, current balances or vehicle valuations.
+            val references = if (spec.scoped) buildSet<String> {
+                rows.forEach { row ->
+                    add(row.category.id)
+                    row.splits.forEach { add(it.category.id) }
+                }
+                val parents = categories.associate { it.id to it.parentId }
+                for (id in toList()) {
+                    var parent = parents[id]
+                    while (parent != null && add(parent)) parent = parents[parent]
+                }
+            } else emptySet()
+            val tags = if (spec.scoped) rows.flatMapTo(hashSetOf()) { it.tagIds } else emptySet()
+            val people = if (spec.scoped) rows.mapNotNullTo(hashSetOf()) { it.payeeId } else emptySet()
+            val usedAccounts = if (spec.scoped) rows.mapTo(hashSetOf()) { it.account.id } else emptySet()
             add(table("accounts","id name category opening_idr opening_date balance_idr credit_limit_idr default_payment",
-                chosen.map{a->listOf(a.id,a.name,catalog.accounts[a.id]?.kind,a.opening,a.openingDate?.toString(),balances.getValue(a),catalog.accounts[a.id]?.creditLimit,catalog.accounts[a.id]?.defaultPayment)}))
-            add(table("categories","id name parent_id type color icon",categories.map{c->listOf(c.id,c.name,c.parentId,c.type,c.color,c.icon)}))
-            add(table("tags","id name color description",catalog.tags.map{t->listOf(t.id,t.name,t.color,t.description)}))
-            add(table("payees","id name default_category_id aliases",catalog.payees.map{p->listOf(p.id,p.name,p.categoryId,p.aliases.sorted().joinToString("|"))}))
+                chosen.filter { !spec.scoped || it.id in usedAccounts }.map{a->
+                    if (spec.scoped) listOf(a.id, a.name, null, null, null, null, null, null)
+                    else listOf(a.id,a.name,catalog.accounts[a.id]?.kind,a.opening,a.openingDate?.toString(),balances.getValue(a),catalog.accounts[a.id]?.creditLimit,catalog.accounts[a.id]?.defaultPayment)}))
+            add(table("categories","id name parent_id type color icon",categories.filter { !spec.scoped || it.id in references }.map{c->listOf(c.id,c.name,c.parentId?.takeIf { !spec.scoped || it in references },c.type,c.color,c.icon)}))
+            add(table("tags","id name color description",catalog.tags.filter { !spec.scoped || it.id in tags }.map{t->listOf(t.id,t.name,t.color,t.description.takeUnless { spec.scoped })}))
+            add(table("payees","id name default_category_id aliases",catalog.payees.filter { !spec.scoped || it.id in people }.map{p->
+                if (spec.scoped) listOf(p.id,p.name,null,null) else listOf(p.id,p.name,p.categoryId,p.aliases.sorted().joinToString("|"))}))
             add(table("vehicles","id account_id type make model year purchase_price_idr purchase_date anchor_value_idr anchor_date preset rate_pct floor_pct",
-                catalog.vehicles.filter{it.id in chosenIds}.map{v->listOf(v.id,v.id,v.method.type.key,v.make,v.model,v.year,v.purchasePrice,v.purchaseDate.toString(),v.anchor.value,v.anchor.date.toString(),v.method.preset.key,v.method.rate,v.method.floor)}))
+                catalog.vehicles.filter{!spec.scoped && it.id in chosenIds}.map{v->listOf(v.id,v.id,v.method.type.key,v.make,v.model,v.year,v.purchasePrice,v.purchaseDate.toString(),v.anchor.value,v.anchor.date.toString(),v.method.preset.key,v.method.rate,v.method.floor)}))
         }
-        if(ExportGroup.Budgets in spec.groups){
+        if(ExportGroup.Budgets in spec.selectedGroups){
             val b=catalog.budget?.takeIf{spec.overlaps(it.start,it.end)}
             add(table("budgets","id name start end",listOfNotNull(b?.let{listOf(it.id,it.name,it.start.toString(),it.end.toString())})))
             add(table("budget_lines","budget_id id name group_id assigned_idr category_ids",b?.lines.orEmpty().map{l->listOf(b!!.id,l.id,l.name,l.groupId,l.assigned,l.categoryIds.sorted().joinToString("|"))}))
             add(table("budget_groups","budget_id id name sort_order",b?.groups.orEmpty().map{g->listOf(b!!.id,g.id,g.name,g.order)}))
         }
-        if(ExportGroup.Investments in spec.groups) {
+        if(ExportGroup.Investments in spec.selectedGroups) {
             // Only include parent records referenced by an in-range event when filtered.
             // Omit import fingerprints, input paths and external identifiers.
             val allDates=spec.from==null && spec.to==null
@@ -103,7 +126,7 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
                         e.carry,e.nav,if(initial)d.actualEntryFee else null,e.note)
                 }}))
         }
-        if(ExportGroup.Subscriptions in spec.groups){
+        if(ExportGroup.Subscriptions in spec.selectedGroups){
             val allDates = spec.from == null && spec.to == null
             val selected = bills.filter { bill ->
                 (spec.accounts.isEmpty() || bill.accountId in spec.accounts) &&
@@ -129,19 +152,25 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
     return ExportBundle(asOf,tables)
 }
 
-private fun exportJson(bundle:ExportBundle):String{
-    val tables=JSONObject()
-    bundle.tables.forEach{table->
-        val array=JSONArray()
-        table.rows.forEach{row->
-            val item=JSONObject()
-            table.columns.zip(row).forEach{(key,value)->item.put(key,value?:JSONObject.NULL)}
-            array.put(item)
+// Keep a single JSON row and a small text buffer live. The output stream
+// belongs to the document provider. Propagate all write and flush errors.
+private fun exportJson(bundle: ExportBundle, out: OutputStream) {
+    val writer = out.bufferedWriter(Charsets.UTF_8)
+    writer.write("""{"schema":"lajur-native-lab-1","synthetic":true,"currency":"IDR","as_of":"${bundle.date}","tables":{""")
+    bundle.tables.forEachIndexed { index, table ->
+        if (index > 0) writer.write(",")
+        writer.write(JSONObject.quote(table.name))
+        writer.write(":[")
+        table.rows.forEachIndexed { rowIndex, row ->
+            if (rowIndex > 0) writer.write(",")
+            val item = JSONObject()
+            table.columns.forEachIndexed { i, key -> item.put(key, row[i] ?: JSONObject.NULL) }
+            writer.write(item.toString())
         }
-        tables.put(table.name,array)
+        writer.write("]")
     }
-    return JSONObject().put("schema","lajur-native-lab-1").put("synthetic",true).put("currency","IDR")
-        .put("as_of",bundle.date.toString()).put("tables",tables).toString(2)
+    writer.write("}}")
+    writer.flush()
 }
 private fun csvCell(v:Any?):String{
     val original=v?.toString().orEmpty()
@@ -206,7 +235,7 @@ private fun xlsx(bundle:ExportBundle,out:OutputStream){
 }
 internal fun writeExport(bundle:ExportBundle,format:ExportFormat,out:OutputStream){
     when(format){
-        ExportFormat.Json->out.write(exportJson(bundle).toByteArray(Charsets.UTF_8))
+        ExportFormat.Json->exportJson(bundle, out)
         ExportFormat.Csv->ZipOutputStream(out).use{zip->
             zip.writeText("manifest.json",JSONObject().put("schema","lajur-native-lab-1").put("synthetic",true).put("currency","IDR").put("as_of",bundle.date.toString()).toString(2))
             bundle.tables.forEach{t->

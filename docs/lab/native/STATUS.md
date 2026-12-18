@@ -425,3 +425,25 @@ exception, a colliding transfer ID reserved by trash, reuse of a draft key,
 and a payment outside the selected bill account or date. Validate long
 amounts as text in XLSX beyond 15 digits. Check the journal total at 96 ms
 for a single current amount. These test cases need a new host run.
+
+## G-N2 / G-N3 / G-N4 · Android candidate after f8b55a0, 18 December 2026 WIB
+
+The previous host run 50219635833 passed 322 Android and 44 shared tests.
+This candidate needs fresh evidence. Target and compile against API 36,
+retaining min SDK 26 and the existing lab-only variants. Robolectric API 35
+screens cannot establish Android 16 behavior or Google Play acceptance.
+
+- Scoped exports limit account metadata to ID and name on referenced rows.
+  Include only referenced categories and ancestors, payees and tags. Keep the
+  complete catalogue on unfiltered exports. Selecting specific accounts also
+  excludes global investments and budgets. Check all three formats and interrupted
+  writes. Stream JSON encoding by row. The table data still resides in memory.
+- Verify the encrypted staged bytes before replacement. Exercise same-length
+  corruption as well as short writes. Reject inconsistent transfer dates,
+  aggregate overflow and future opening dates. Check on physical Android across
+  legacy and current AtomicFile layouts, storage pressure and process death.
+- Do not rewind previously processed billing periods through edits. Show posting
+  day and projected device-book balance before recording. Mark-only stays the
+  default. Verify both routes with the synthetic ledger.
+- G-N5 through G-N8 remain open. No live financial data, distribution, merge,
+  APK, deployment or owner design approval is implied.

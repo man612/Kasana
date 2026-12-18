@@ -53,6 +53,7 @@ internal data class LocalBook(
         require(accounts.all { validAccountMark(it.logoKey) && validCardStyle(it.cardStyle) })
         require(owners.size == accounts.size && kinds.size == categories.size)
         require(owners.keys.none { it.isBlank() } && kinds.keys.none { it.isBlank() })
+        require(accounts.none { it.openingDate?.isAfter(asOf) == true })
         val seenTransfers = hashSetOf<String>()
         val ids = hashSetOf<String>()
         fun verify(row: Entry, future: Boolean) {
@@ -85,7 +86,7 @@ internal data class LocalBook(
                 require(key.isNotBlank() && key !in seenTransfers && !row.balanceAdjustment && row.signed != 0L)
                 val other = pending.remove(key)
                 if (other == null) pending[key] = row else {
-                    require(other.account.id != row.account.id && other.signed == -row.signed)
+                    require(other.account.id != row.account.id && other.signed == -row.signed && other.date == row.date)
                     seenTransfers.add(key)
                 }
             }
@@ -94,6 +95,11 @@ internal data class LocalBook(
         verifyTransfers(entries)
         verifyTransfers(planned)
         deleted.forEach { verifyTransfers(it.entries) }
+        // The derived chart and monthly totals are constructed during open.
+        // Catch aggregate overflow even if every individual account fits.
+        balances.values.fold(java.math.BigInteger.ZERO) { total, value ->
+            total + value.toBigInteger()
+        }.longValueExact()
         require(widgets.distinctBy { it.id }.size == widgets.size)
     }
 

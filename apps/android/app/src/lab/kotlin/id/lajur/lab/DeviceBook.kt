@@ -107,6 +107,26 @@ internal class AtomicBookStore(
         }
     }
 
+    // Do not call AtomicFile.openRead during startWrite: it can discard
+    // the pending file. Android writes to .new, or directly to the base
+    // with a backup on older versions. Refuse to finish on a mismatch.
+    private fun verifyPending(expected: ByteArray) {
+        val base = file.baseFile
+        val staged = File(base.path + ".new")
+        val candidate = if (staged.exists()) staged else base
+        val buffer = ByteArray(8192)
+        candidate.inputStream().use { input ->
+            var offset = 0
+            while (offset < expected.size) {
+                val n = input.read(buffer, 0, minOf(buffer.size, expected.size - offset))
+                check(n > 0)
+                for (i in 0 until n) check(buffer[i] == expected[offset + i])
+                offset += n
+            }
+            check(input.read() == -1)
+        }
+    }
+
     override fun read(): LocalBook? = bytes()?.let { BookCodec.open(it,key(false)) }
     override fun save(book: LocalBook) {
         // A missing alias may be temporary. Never generate a replacement
@@ -118,6 +138,7 @@ internal class AtomicBookStore(
             // Detect a silent short write before publishing the replacement.
             check(output.channel.size() == sealed.size.toLong())
             output.fd.sync()
+            verifyPending(sealed)
             file.finishWrite(output)
         } catch (e: Exception) {
             file.failWrite(output)

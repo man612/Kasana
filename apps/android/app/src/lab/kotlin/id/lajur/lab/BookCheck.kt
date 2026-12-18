@@ -47,7 +47,7 @@ internal fun Ledger.verifyBalances(): BookCheck {
             check(transfer.isNotBlank() && transfer !in paired && !row.balanceAdjustment && row.signed != 0L)
             val first = legs.remove(transfer)
             if (first == null) legs[transfer] = row else {
-                check(first.account.id != id && first.signed.toBigInteger() + value == BigInteger.ZERO)
+                check(first.account.id != id && first.date == row.date && first.signed.toBigInteger() + value == BigInteger.ZERO)
                 paired.add(transfer)
             }
         }

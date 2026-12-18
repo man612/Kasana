@@ -1713,6 +1713,10 @@ class LabRenderTest {
         ui.onNodeWithTag("export-save").assertIsEnabled()
         ui.onNodeWithTag("export-search").performScrollTo().performTextInput(a.name)
         ui.onNodeWithTag("export-account-"+a.id).performScrollTo().performClick().assertIsOn()
+        ui.onNodeWithTag("export-group-Budgets").assertDoesNotExist()
+        ui.onNodeWithTag("export-group-Investments").assertDoesNotExist()
+        ui.onNodeWithTag("export-limited").performScrollTo().assertIsDisplayed()
+        capture("export-account-limited-id-390")
         val check = ExportSpec(from = initial.asOf.withDayOfMonth(1), to = initial.asOf, accounts = setOf(a.id))
         val rows = initial.exportBundle(check).tables.single { it.name == "transactions" }.rows
         val planned = rows.count { it[13] == true }
@@ -3698,6 +3702,14 @@ class LabRenderTest {
             assertTrue(runCatching { short.save(revised) }.exceptionOrNull() is IllegalStateException)
             assertArrayEquals(first, file.readFully())
             assertEquals(original, normal.read())
+            val altered = AtomicBookStore(file, resolve, {}) { out, data ->
+                val wrong = data.copyOf()
+                wrong[wrong.lastIndex] = (wrong.last().toInt() xor 1).toByte()
+                out.write(wrong)
+            }
+            assertTrue(runCatching { altered.save(revised) }.exceptionOrNull() is IllegalStateException)
+            assertArrayEquals(first, file.readFully())
+            assertEquals(original, normal.read())
             normal.save(revised)
             assertEquals(revised, normal.read())
             assertEquals(1, generated)
@@ -3761,4 +3773,28 @@ class LabRenderTest {
         ui.onNodeWithTag("storage-confirm").assertDoesNotExist()
         assertEquals(DiskStatus.Off, model.storage.state.value)
     }
+
+    @Test fun payingShowsActualPostingDayAndBalanceBeforeCommit() {
+        start()
+        val model = ui.activity.model
+        val ledger = requireNotNull(model.state.value.ledger)
+        val bill = ledger.bills.first { it.due != null && it.accountId != null && it.direction == Kind.Expense && it.expectedAmount != null }
+        val account = ledger.accounts.single { it.id == bill.accountId }
+        val after = Math.subtractExact(ledger.balances.getValue(account), bill.amount)
+        ui.runOnIdle { model.update { copy(english=false,dark=true,panel=Panel.BillPay,selectedBillId=bill.id) } }
+        ui.onNodeWithTag("bill-pay-record").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("bill-next-balance").performScrollTo().assertTextEquals(Style(true,false).money(after))
+        ui.onNodeWithTag("bill-posting-date").assertIsDisplayed()
+        assertSame(ledger,model.state.value.ledger)
+        ui.onNodeWithTag("bill-pay-confirm").performScrollTo().assertIsEnabled()
+        capture("bill-pay-record-id-390")
+        ui.onNodeWithTag("bill-pay-confirm").performClick()
+        ui.waitUntil(20000){ model.state.value.panel == Panel.BillDetail }
+        val next = requireNotNull(model.state.value.ledger)
+        assertEquals(after, next.balances.getValue(account))
+        assertEquals(ledger.entries.size + 1, next.entries.size)
+        val link = next.bills.single { it.id == bill.id }.periods.last()
+        assertEquals(ledger.asOf, next.entries.single { it.id == link.transactionId }.date)
+    }
+
 }

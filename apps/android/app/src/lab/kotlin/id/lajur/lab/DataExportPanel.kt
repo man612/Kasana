@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -60,13 +61,16 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }}
         }
         Panel.DataExportConfigure->{
-            var format by remember{mutableStateOf(ExportFormat.Json)}
-            var groups by remember{mutableStateOf(ExportGroup.entries.toSet())}
-            var from by remember{mutableStateOf("")}
-            var to by remember{mutableStateOf("")}
+            var format by rememberSaveable { mutableStateOf(ExportFormat.Json) }
+            var choices by rememberSaveable { mutableStateOf(ArrayList(ExportGroup.entries)) }
+            var from by rememberSaveable{mutableStateOf("")}
+            var to by rememberSaveable{mutableStateOf("")}
             // An explicit empty selection is different from the "all" default.
-            var restricted by remember { mutableStateOf(false) }
-            var accounts by remember { mutableStateOf(emptySet<String>()) }
+            var restricted by rememberSaveable { mutableStateOf(false) }
+            var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+            val accounts = selected.toSet()
+            val available = if (restricted) accountExportGroups else ExportGroup.entries.toSet()
+            val groups = choices.intersect(available)
             var accountQuery by remember { mutableStateOf("") }
             var accountOpen by remember{mutableStateOf(false)}
             val start=runCatching{LocalDate.parse(from)}.getOrNull()
@@ -83,7 +87,8 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Xlsx.mime)){model.completeExport(it)}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
-                    Label(s("Format file","File format"),15,true)
+                    Label(s("Format file","File format"),16,true)
+                    Label(s("File tidak terenkripsi. Gunakan data contoh.", "Unencrypted file. Use sample data."),13,color=s.muted)
                     CatalogGroup{ExportFormat.entries.forEachIndexed{i,f->
                         if(i>0)SheetRule()
                         CatalogRow(f.title,selected=format==f,modifier=Modifier.testTag("export-format-"+f.name),
@@ -102,9 +107,9 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 RevealItem(1){Card{
                     Label(s("Periode (opsional)","Period (optional)"),15,true)
                     Label(s("Mulai · TTTT-BB-HH","From · YYYY-MM-DD"),12,color=s.muted)
-                    Field(from,"2026-01-01","export-from"){if(!session.saving)from=it.take(10)}
+                    Field(from,"2026-01-01","export-from"){if(!session.saving)from=it}
                     Label(s("Sampai · TTTT-BB-HH","To · YYYY-MM-DD"),12,color=s.muted)
-                    Field(to,"2026-12-15","export-to"){if(!session.saving)to=it.take(10)}
+                    Field(to,"2026-12-15","export-to"){if(!session.saving)to=it}
                     if(from.isNotBlank()||to.isNotBlank())Action(s("Semua tanggal","All dates"),Modifier.fillMaxWidth(),enabled=!session.saving){from="";to=""}
                     if((from.isNotBlank()&&start==null)||(to.isNotBlank()&&end==null)||(start!=null&&end!=null&&start>end))
                         Label(s("Rentang tanggal tidak valid.","Invalid date range."),12,color=s.red)
@@ -118,7 +123,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             SheetRule()
                             SearchEntry(accountQuery, s("Cari rekening", "Find account"), "export-search") { accountQuery = it }
                             CatalogRow(s("Semua rekening","All accounts"),selected=!restricted,modifier=Modifier.testTag("export-account-all"),
-                                open={if(!session.saving) { restricted=false; accounts=emptySet(); accountQuery="" }})
+                                open={if(!session.saving) { restricted=false; selected=arrayListOf(); accountQuery="" }})
                             val matches = ledger.accounts.filter { it.matchesAccount(accountQuery) }
                             if (matches.isEmpty()) Label(s("Tidak ada rekening yang cocok", "No matching account"), 13,
                                 color = s.muted, modifier = Modifier.padding(12.dp))
@@ -128,43 +133,44 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                 CatalogRow(a.name,selected=chosen,multiple=true,account=a,modifier=Modifier.testTag("export-account-"+a.id),
                                     open={if(!session.saving) {
                                         restricted=true
-                                        accounts=if(chosen)accounts-a.id else accounts+a.id
+                                        selected=ArrayList(if(chosen)accounts-a.id else accounts+a.id)
                                     }})
                             }
                         }}
                     }
-                    Label(s("Pilihan ini membatasi transaksi, rekening dan tagihan berulang.","Limits transactions, accounts and recurring bills."),12,color=s.muted)
+                    if (restricted) Label(s("Anggaran dan investasi hanya tersedia untuk Semua rekening.",
+                        "Budgets and investments require All accounts."), 13, color=s.muted, modifier=Modifier.testTag("export-limited"))
                 }}
                 RevealItem(3){Card{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                         Label(s("Kelompok data","Data groups"),15,true,modifier=Modifier.weight(1f))
-                        Action(if(groups.size==ExportGroup.entries.size)s("Kosongkan","Clear")else s("Semua","All"),
+                        Action(if(groups.size==available.size)s("Kosongkan","Clear")else s("Semua","All"),
                             Modifier.testTag("export-groups-all"),enabled=!session.saving){
-                            groups=if(groups.size==ExportGroup.entries.size)emptySet()else ExportGroup.entries.toSet()
+                            choices=if(groups.size==available.size)arrayListOf() else ArrayList(available)
                         }
                     }
-                    CatalogGroup{ExportGroup.entries.forEachIndexed{i,g->
+                    CatalogGroup{available.forEachIndexed{i,g->
                         if(i>0)SheetRule()
                         val chosen=g in groups
                         CatalogRow(s.exportGroup(g),selected=chosen,multiple=true,modifier=Modifier.testTag("export-group-"+g.name),
-                            open={if(!session.saving)groups=if(chosen)groups-g else groups+g})
+                            open={if(!session.saving)choices=ArrayList(if(chosen)groups-g else groups+g)})
                     }}
                     if (ExportGroup.Subscriptions in groups) Label(
                         s("Rentang tanggal mengikuti jatuh tempo yang tercatat. Tagihan tanpa rekening hanya ikut saat semua rekening dipilih.",
                             "Dates apply to recorded due dates. Bills without an account require All accounts."), 12, color = s.muted)
-                    if(ExportGroup.Investments in groups) Label(s("Aktivitas investasi mengikuti tanggal. Filter rekening tidak berlaku untuk portofolio dan venture.",
-                        "Investment events use the date filter. Account filters exclude neither portfolios nor venture deals."),12,color=s.muted)
+                    if (spec.scoped && ExportGroup.Transactions in groups)
+                        Label(s("Saldo rekening, nilai kendaraan dan kontak lain tidak disertakan.",
+                            "Account balances, vehicle values and unrelated contacts are excluded."),13,color=s.muted)
                 }}
                 }
                 session.exportStatus?.let{status->Label(when(status){
                     ExportStatus.Cancelled->s("Penyimpanan dibatalkan.","Save cancelled.")
-                    ExportStatus.Failed->s("File gagal disimpan. Coba lagi.","Could not save the file. Try again.")
+                    ExportStatus.Failed->s("Ekspor gagal. File mungkin tidak lengkap. Simpan ulang ke file baru.","Export failed. The file may be incomplete. Save again to a new file.")
                     ExportStatus.Saved->s("File simulasi berhasil disimpan.","Simulation file saved.")
                 },13,color=if(status==ExportStatus.Failed)s.red else if(status==ExportStatus.Saved)s.green else s.muted)}
                 if (format == ExportFormat.Xlsx) Label(
                     s("Nominal di atas 15 digit disimpan sebagai teks agar tetap utuh.",
                         "Amounts longer than 15 digits are stored as text to keep them exact."), 12, color = s.muted)
-                Label(s("File ekspor tidak terenkripsi. Simpan hanya data uji.","Exports are unencrypted. Save synthetic data only."),12,color=s.muted)
             },footer={
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (scope == null) {
@@ -187,7 +193,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         Label(summary, 12, color = if (valid) s.muted else s.red, modifier = Modifier.testTag("export-scope")
                             .semantics { liveRegion = LiveRegionMode.Polite })
                     }
-                    Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan file","Save file"),
+                    Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan ${format.title}","Save ${format.title}"),
                         Modifier.fillMaxWidth().testTag("export-save"),true,valid&&!session.saving){
                         if(valid && model.prepareExport(spec)){
                             try{when(format){

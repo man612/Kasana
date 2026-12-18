@@ -39,6 +39,14 @@ internal fun List<Bill>.yearly(direction:Kind=Kind.Expense)=filter{it.direction=
     .fold(0L){sum,b->checkedSum(sum,Math.multiplyExact(b.amount,b.frequency.annualCount.toLong()))}
 internal fun List<Bill>.monthly(direction:Kind=Kind.Expense)=BigDecimal.valueOf(yearly(direction))
     .divide(BigDecimal.valueOf(12),0,RoundingMode.HALF_UP).longValueExact()
+// Both skipped and paid periods consume an installment. Never rewind a
+// schedule behind its recorded history or grant an extra payment by editing.
+internal fun Bill.canSchedule(next: LocalDate?, limit: Int?): Boolean {
+    val latest = periods.maxOfOrNull { it.due }
+    if (next != null && latest != null && next <= latest) return false
+    return limit == null || historicalPaid.toLong() + periods.size < limit.toLong()
+}
+
 internal fun Ledger.changeBill(change:BillChange):Ledger{
     val old=bills.firstOrNull{it.id==change.id}
     var next=this
@@ -53,6 +61,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             checkBill(change.due==null||(change.due>=change.start&&(change.end==null||change.due<=change.end)),BillIssue.Schedule)
             checkBill(change.type!=BillType.Installment||change.due!=null,BillIssue.Schedule)
             checkBill(change.maxOccurrences==null||change.type==BillType.Installment&&change.maxOccurrences in 1..9999,BillIssue.Schedule)
+            checkBill(old == null || old.canSchedule(change.due, change.maxOccurrences), BillIssue.Schedule)
             checkBill(change.accountId==null||manualAccounts().any{it.id==change.accountId})
             checkBill(change.categoryId==null||categories.any{it.id==change.categoryId&&!it.protected})
             updated=Bill(change.id,change.name.trim(),change.due,change.expected,change.type,change.frequency,
@@ -69,7 +78,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
         is BillChange.Pay,is BillChange.Skip->{
             val b=old?:throw BillFailure(BillIssue.Missing)
             val due=when(change){is BillChange.Pay->change.due;is BillChange.Skip->change.due;else->error("unreachable")}
-            checkBill(b.active&&!b.completed&&b.due==due&&b.periods.none{it.due==due},BillIssue.Schedule)
+            checkBill(b.active&&!b.completed&&b.due==due&&b.canSchedule(due,b.maxOccurrences),BillIssue.Schedule)
             var linked:String?=null
             if(change is BillChange.Pay&&change.createTransaction){
                 val account=manualAccounts().firstOrNull{it.id==b.accountId}?:throw BillFailure(BillIssue.Record)
@@ -85,7 +94,7 @@ internal fun Ledger.changeBill(change:BillChange):Ledger{
             }
             val period=BillPeriod(due,if(change is BillChange.Pay)BillPeriodStatus.Paid else BillPeriodStatus.Skipped,linked)
             val advanced=b.frequency.after(due,b.anchorDay)
-            val consumed=b.historicalPaid+b.periods.size+1
+            val consumed=b.historicalPaid.toLong()+b.periods.size+1
             val finishedInstallment=b.type==BillType.Installment&&b.maxOccurrences?.let{consumed>=it}==true
             val done=finishedInstallment||(b.end?.let{advanced>it}==true)
             updated=b.copy(due=advanced.takeUnless{done},active=b.active&&!done,completed=done&&b.type==BillType.Installment,periods=b.periods+period)

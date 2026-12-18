@@ -53,7 +53,10 @@ class DataExportNativeTest{
         assertEquals(expected.map{it.id},tx.rows.map{it[0]})
         assertEquals(expected.sumOf{it.signed},tx.rows.sumOf{it[5] as Long})
         assertEquals(1,packet.tables.single{it.name=="accounts"}.rows.size)
-        assertEquals(ledger.categories.size,packet.tables.single{it.name=="categories"}.rows.size)
+        val full = ledger.exportBundle(spec.copy(accounts=emptySet(), from=null, to=null))
+        assertEquals(ledger.categories.size,full.tables.single{it.name=="categories"}.rows.size)
+        val visible = packet.tables.single{it.name=="categories"}.rows.map { it[0] }
+        assertTrue(expected.all { it.category.id in visible })
         assertFalse(packet.tables.any{it.name=="budgets"||it.name=="subscriptions"})
         val json=JSONObject(bytes(packet,ExportFormat.Json).toString(Charsets.UTF_8))
         assertTrue(json.getBoolean("synthetic"))
@@ -160,4 +163,69 @@ class DataExportNativeTest{
             assertFalse(xml.contains("<v>$value</v>"))
         }
     }
+
+    @Test fun filteredFilesOmitUnrelatedMetadataAndAccountWideAmountsInEveryFormat() {
+        val first = ledger.entries.first { it.isCashFlow }
+        val person = Payee("vendor","Toko Lokal","#ffffff","TL",null,setOf("PRIVATE_ALIAS"))
+        val tag = TxTag("public","Belanja","#ffffff","PRIVATE_DESCRIPTION")
+        val row = first.copy(tagIds=setOf(tag.id),payeeId=person.id)
+        val other = ledger.categories.first().copy(id="unused",name="PRIVATE_CATEGORY")
+        val book = ledger.copy(entries=listOf(row),planned=emptyList(),bills=emptyList(),refunds=emptyList(),
+            categories=ledger.categories+other, catalog=ledger.catalog.copy(
+                tags=listOf(tag,tag.copy(id="hidden",name="PRIVATE_TAG")),
+                payees=listOf(person,person.copy(id="hidden",name="PRIVATE_PAYEE"))))
+        val account = setOf(row.account.id)
+        for (spec in listOf(ExportSpec(accounts=account), ExportSpec(from=row.date,to=row.date,groups=setOf(ExportGroup.Transactions)))) {
+            val packet = book.exportBundle(spec)
+            val info = packet.tables.single { it.name=="accounts" }.rows.single()
+            assertEquals(row.account.id,info.first())
+            assertTrue(info.drop(2).all { it==null })
+            assertFalse(packet.tables.any { it.name in setOf("budgets","portfolios","venture_deals") })
+            for (format in ExportFormat.entries) {
+                val data = bytes(packet,format)
+                val text = if (format==ExportFormat.Json) data.toString(Charsets.UTF_8) else zip(data).values.joinToString()
+                assertTrue(text.contains("Toko Lokal"))
+                assertFalse(text.contains("PRIVATE_"))
+            }
+        }
+        val full = bytes(book.exportBundle(ExportSpec()),ExportFormat.Json).toString(Charsets.UTF_8)
+        for (kind in listOf("TAG","ALIAS","DESCRIPTION","CATEGORY","PAYEE")) assertTrue(full.contains("PRIVATE_"+kind))
+        assertFalse(ExportSpec(accounts=account,groups=setOf(ExportGroup.Budgets)).valid(book))
+        val empty = book.exportBundle(ExportSpec(from=ledger.asOf.plusYears(2),groups=setOf(ExportGroup.Transactions)))
+        assertTrue(empty.tables.filterNot { it.name=="manifest" }.all { it.rows.isEmpty() })
+    }
+
+    @Test fun jsonStreamsRowsWithExactDigitsEscapesAndExplicitNulls() {
+        val label = "Uji \"\n,🌱\\"
+        val packet = ExportBundle(ledger.asOf,listOf(ExportTable("rows",listOf("id","text","amount","blank"),
+            List(12000) { listOf(it,label,Long.MAX_VALUE,null) })))
+        val sink = object : ByteArrayOutputStream() {
+            var largest = 0
+            override fun write(b:ByteArray,off:Int,len:Int) {
+                largest=maxOf(largest,len)
+                super.write(b,off,len)
+            }
+        }
+        writeExport(packet,ExportFormat.Json,sink)
+        assertTrue(sink.largest in 1..65536)
+        val rows=JSONObject(sink.toString("UTF-8")).getJSONObject("tables").getJSONArray("rows")
+        assertEquals(12000,rows.length())
+        val row=rows.getJSONObject(11999)
+        assertEquals(11999,row.getInt("id"))
+        assertEquals(label,row.getString("text"))
+        assertEquals(Long.MAX_VALUE,row.getLong("amount"))
+        assertTrue(row.has("blank") && row.isNull("blank"))
+    }
+
+    @Test fun allFormatsPropagateDocumentWriteFailures() {
+        val packet=ledger.exportBundle(ExportSpec())
+        for (format in ExportFormat.entries) {
+            val broken=object:java.io.OutputStream() {
+                var remaining=2048
+                override fun write(b:Int) { if (--remaining<0) throw java.io.IOException("simulated full disk") }
+            }
+            assertTrue(runCatching { writeExport(packet,format,broken) }.isFailure)
+        }
+    }
+
 }
