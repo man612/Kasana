@@ -1959,7 +1959,7 @@ class LabRenderTest {
         ui.onNodeWithTag("bill-pay").performScrollTo().performClick()
         ui.onNodeWithTag("bill-pay-mark").assertIsSelected()
         capture("bill-pay-id-390",dialog=true)
-        ui.onNodeWithTag("bill-pay-confirm").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-pay-confirm").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.BillDetail}
         val after=ui.activity.model.state.value.ledger!!
         assertEquals(original.balances,after.balances)
@@ -3786,10 +3786,18 @@ class LabRenderTest {
         ui.onNodeWithTag("bill-next-balance").performScrollTo().assertTextEquals(Style(true,false).money(after))
         ui.onNodeWithTag("bill-posting-date").assertIsDisplayed()
         assertSame(ledger,model.state.value.ledger)
-        ui.onNodeWithTag("bill-pay-confirm").performScrollTo().assertIsEnabled()
+        ui.onNodeWithTag("bill-pay-confirm").assertIsDisplayed().assertIsEnabled()
+        assertTrue(bounds("bill-pay-confirm").height >= 47f)
+        assertTrue(bounds("bill-pay-confirm").bottom <= bounds("sheet").bottom - 8f)
         capture("bill-pay-record-id-390")
         ui.onNodeWithTag("bill-pay-confirm").performClick()
-        ui.waitUntil(20000){ model.state.value.panel == Panel.BillDetail }
+        ui.waitForIdle()
+        val pending = model.state.value
+        assertTrue("Tap did not submit. Panel=${pending.panel} issue=${pending.billIssue} draft=${pending.draft!=null}",
+            pending.saving || pending.panel==Panel.BillDetail || pending.billIssue!=null)
+        ui.waitUntil(20000){ !model.state.value.saving }
+        assertNull(model.state.value.billIssue)
+        assertEquals(Panel.BillDetail,model.state.value.panel)
         val next = requireNotNull(model.state.value.ledger)
         assertEquals(after, next.balances.getValue(account))
         assertEquals(ledger.entries.size + 1, next.entries.size)

@@ -447,3 +447,10 @@ screens cannot establish Android 16 behavior or Google Play acceptance.
   default. Verify both routes with the synthetic ledger.
 - G-N5 through G-N8 remain open. No live financial data, distribution, merge,
   APK, deployment or owner design approval is implied.
+
+Run 50232420850 on 756b73d timed out after confirming the record-and-pay
+preview. Its passing domain checks do not establish UI success. Pin the
+action outside the scrolling content and check the bounds, event receipt,
+completed state and exactly one posting. Keep the same timeout. Compare
+December account export counts and account delta against the frozen fixture
+using an independent Python and SQLite calculation.

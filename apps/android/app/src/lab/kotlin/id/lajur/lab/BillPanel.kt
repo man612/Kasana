@@ -210,35 +210,38 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
             var record by remember{mutableStateOf(false)}
             val account = ledger.manualAccounts().firstOrNull { it.id == b.accountId }
             val canRecord = account != null && b.expectedAmount != null
-            val key=remember{UUID.randomUUID().toString()}
-            RevealItem(0){Card{
-                PanelHeading(LajurGlyph.Calendar,b.name,s("Jatuh tempo ", "Due ") + s.fullDate(b.due))
-                Hairline()
-                if(b.expectedAmount==null) Label(s("Nominal belum ditentukan","Amount not set"),16,true) else FittedRollingMoney(b.amount,26)}}
-            RevealItem(1){CatalogGroup{
-                BillPayChoice(s("Tandai saja","Mark only"),s("Tidak membuat transaksi atau mengubah saldo.","No record or balance change."),
-                    !record,true,"bill-pay-mark"){record=false}
-                SheetRule()
-                BillPayChoice(s("Catat transaksi","Record transaction"),if(canRecord)s("Catat di ","Post to ") + account?.name.orEmpty()else s("Atur rekening dan nominal terlebih dahulu.","Set account and amount first."),
-                    record,canRecord,"bill-pay-record"){record=true}
-            }}
-            RevealItem(2) {
-                if (record && account != null) Card {
-                    val delta = if (b.direction == Kind.Income) b.amount else -b.amount
-                    val after = ledger.balances.getValue(account).toBigInteger() + delta.toBigInteger()
-                    Label(s("Tanggal transaksi", "Posting date"), 13, color=s.muted)
-                    Label(s.fullDate(ledger.asOf), 15, true, modifier=Modifier.testTag("bill-posting-date"))
+            val key=remember(b.id, b.due){UUID.randomUUID().toString()}
+            FormWithPinnedAction(body = {
+                RevealItem(0){Card{
+                    PanelHeading(LajurGlyph.Calendar,b.name,s("Jatuh tempo ", "Due ") + s.fullDate(b.due))
                     Hairline()
-                    Label(s("Saldo setelah dicatat", "Balance after posting"), 13, color=s.muted)
-                    Label(s.grossMoney(after), 19, true, modifier=Modifier.testTag("bill-next-balance"))
-                } else Label(s("Sudah mencatat pembayarannya? Pilih Tandai saja agar saldo tidak berubah dua kali.",
-                    "Already recorded this payment? Choose Mark only to avoid counting it twice."),13,color=s.muted,
-                    modifier=Modifier.padding(horizontal=6.dp, vertical=4.dp))
-            }
-            Error()
-            RevealItem(3){Action(if(record)s("Catat dan tandai lunas","Record and mark paid")else s("Tandai lunas","Mark paid"),Modifier.fillMaxWidth().testTag("bill-pay-confirm"),true,!session.saving){
-                model.applyBill(BillChange.Pay(b.id,b.due,record,key))
-            }}
+                    if(b.expectedAmount==null) Label(s("Nominal belum ditentukan","Amount not set"),16,true) else FittedRollingMoney(b.amount,26)}}
+                RevealItem(1){CatalogGroup{
+                    BillPayChoice(s("Tandai saja","Mark only"),s("Tidak membuat transaksi atau mengubah saldo.","No record or balance change."),
+                        !record,true,"bill-pay-mark"){record=false}
+                    SheetRule()
+                    BillPayChoice(s("Catat transaksi","Record transaction"),if(canRecord)s("Catat di ","Post to ") + account?.name.orEmpty()else s("Atur rekening dan nominal terlebih dahulu.","Set account and amount first."),
+                        record,canRecord,"bill-pay-record"){record=true}
+                }}
+                RevealItem(2) {
+                    if (record && account != null) Card {
+                        val delta = if (b.direction == Kind.Income) b.amount else -b.amount
+                        val after = ledger.balances.getValue(account).toBigInteger() + delta.toBigInteger()
+                        Label(s("Tanggal transaksi", "Posting date"), 13, color=s.muted)
+                        Label(s.fullDate(ledger.asOf), 15, true, modifier=Modifier.testTag("bill-posting-date"))
+                        Hairline()
+                        Label(s("Saldo setelah dicatat", "Balance after posting"), 13, color=s.muted)
+                        Label(s.grossMoney(after), 19, true, modifier=Modifier.testTag("bill-next-balance"))
+                    } else Label(s("Sudah mencatat pembayarannya? Pilih Tandai saja agar saldo tidak berubah dua kali.",
+                        "Already recorded this payment? Choose Mark only to avoid counting it twice."),13,color=s.muted,
+                        modifier=Modifier.padding(horizontal=6.dp, vertical=4.dp))
+                }
+            }, footer = {
+                Error()
+                Action(if(record)s("Catat dan tandai lunas","Record and mark paid")else s("Tandai lunas","Mark paid"),Modifier.fillMaxWidth().testTag("bill-pay-confirm"),true,!session.saving){
+                    model.applyBill(BillChange.Pay(b.id,b.due,record,key))
+                }
+            })
         }
         Panel.BillSkip,Panel.BillDelete->{
             if(b==null)return

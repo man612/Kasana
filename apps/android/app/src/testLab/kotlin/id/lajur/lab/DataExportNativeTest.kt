@@ -228,4 +228,21 @@ class DataExportNativeTest{
         }
     }
 
+
+    @Test fun decemberAccountExportMatchesIndependentFixtureCounts() {
+        val account = ledger.accounts.single { it.name == "BCA - Gaji" }
+        val spec = ExportSpec(accounts=setOf(account.id),from=LocalDate.of(2026,12,1),to=LocalDate.of(2026,12,15))
+        val result = ledger.exportBundle(spec)
+        fun table(name:String) = result.tables.single { it.name == name }.rows
+        assertEquals(12,table("transactions").size)
+        assertEquals(4066000L,table("transactions").sumOf { it[5] as Long })
+        assertEquals(7,table("payees").size)
+        assertEquals(3,table("tags").size)
+        assertEquals(1,table("accounts").size)
+        assertNull(table("accounts").single()[5])
+        assertFalse(result.tables.any { it.name in setOf("budgets","portfolios") })
+        val empty = ledger.exportBundle(spec.copy(from=spec.to))
+        assertTrue(empty.tables.filter { it.name in setOf("transactions","payees","accounts","tags","categories") }
+            .all { it.rows.isEmpty() })
+    }
 }
