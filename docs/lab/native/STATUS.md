@@ -770,3 +770,10 @@ At 12aab6b, isolated API run 50286841312 passed all seven groups
 including the contested amount. Run 50286841281 stopped at compilation
 of the new backup test. Theme choice is nullable when it follows the
 system. Select a distinct explicit value even for that default.
+
+At 1c47286, run 50287528972 passed 398 of 399 application cases
+and 58 shared cases. Calendar visibility, privacy pixel checks and
+backup collision tests passed. The new import case timed out waiting
+for review on a cached model. Use the ActivityScenario wait pattern of
+the passing CSV/OFX tests for both async boundaries and verify the initial
+selection as well as the two resulting transactions and single batch.

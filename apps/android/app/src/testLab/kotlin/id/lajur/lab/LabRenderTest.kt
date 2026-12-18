@@ -2662,14 +2662,17 @@ class LabRenderTest {
         start()
         val model=ui.activity.model
         val book=model.state.value.ledger!!
-        val table=parseCsv("date,amount,note\n"+book.asOf+",-32000,Makan siang\n"+book.asOf+",-32000,Makan siang")
+        val table=parseCsv("date,amount,note\n"+book.asOf+",-32000,Kedai Nusa\n"+book.asOf+",-32000,Kedai Nusa")
         val mapping=defaultCsvMap(table,book,GeneralPrefs(book.manualAccounts().first().id))
         ui.runOnIdle{model.update{copy(english=false,dark=true,panel=Panel.DataManagement)}}
         ui.onNodeWithTag("manage-data-import").performClick()
         ui.onNodeWithTag("import-csv").performClick()
         ui.runOnIdle{model.update{copy(csv=CsvWizard(CsvStage.Map,table,mapping))}}
         ui.onNodeWithTag("csv-review").assertIsEnabled().performClick()
-        ui.waitUntil(20000){model.state.value.csv.stage==CsvStage.Review}
+        // Read via ActivityScenario, as in the CSV and OFX flows below.
+        // A cached model alone does not drive the host main looper.
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Review}
+        assertEquals(setOf(1),model.state.value.csv.selected)
         ui.onNodeWithTag("csv-row-2").assertIsOff().performClick().assertIsOn()
         ui.onNodeWithTag("csv-commit").performClick()
         ui.onNodeWithTag("csv-warning").assertIsDisplayed()
@@ -2687,7 +2690,7 @@ class LabRenderTest {
         assertNotSame(old,current)
         ui.onNodeWithTag("csv-confirm").performClick()
         ui.runOnIdle{model.commitCsv(current)}
-        ui.waitUntil(20000){model.state.value.csv.stage==CsvStage.Done}
+        ui.waitUntil(20000){ui.activity.model.state.value.csv.stage==CsvStage.Done}
         assertEquals(2,model.state.value.csv.result!!.imported)
         assertEquals(book.entries.size+2,model.state.value.ledger!!.entries.size)
         assertEquals(book.catalog.csvBatches.size+1,model.state.value.ledger!!.catalog.csvBatches.size)
