@@ -2,6 +2,13 @@
 
 package id.lajur.lab
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.crypto.Cipher
@@ -88,11 +95,67 @@ internal fun Session.committedBook(): LocalBook? = ledger?.let {
         it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews)
 }
 
+// Bound both sides of compression. The encrypted file still has its original
+// ceiling. No temporary cleartext file, giant JSON string or trusted gzip size.
+private class BookTooLarge : IllegalArgumentException("Local book exceeds size limit")
+
+private class LimitedWriter(private val destination: OutputStream, private val limit: Int) : OutputStream() {
+    private var used = 0
+    override fun write(b: Int) {
+        if (used >= limit) throw BookTooLarge()
+        destination.write(b)
+        used++
+    }
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        if (len > limit - used) throw BookTooLarge()
+        destination.write(b, off, len)
+        used += len
+    }
+    override fun flush() = destination.flush()
+}
+
+private class LimitedReader(private val source: InputStream, private var remaining: Int) : InputStream() {
+    override fun read(): Int {
+        val b = source.read()
+        if (b != -1) {
+            if (remaining == 0) throw BookTooLarge()
+            remaining--
+        }
+        return b
+    }
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val read = source.read(b, off, minOf(len, remaining + 1))
+        if (read > remaining) throw BookTooLarge()
+        if (read > 0) remaining -= read
+        return read
+    }
+}
+
+private class ClearBuffer : ByteArrayOutputStream() {
+    fun clearBytes() { buf.fill(0); reset() }
+}
+
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 internal object BookCodec {
     private val codec = Json { encodeDefaults = true }
     private val header = "Lajur.Lab/1".encodeToByteArray()
+    private val packed = "Lajur.Lab/2".encodeToByteArray()
     const val limit = 16 * 1024 * 1024
+    private const val expandedLimit = 64 * 1024 * 1024
     private const val algorithm = "AES/GCM/NoPadding"
+
+    private fun encode(book: LocalBook, compress: Boolean): ByteArray {
+        val clear = ClearBuffer()
+        try {
+            val bounded = LimitedWriter(clear, limit - header.size - 28)
+            if (compress) {
+                GZIPOutputStream(bounded, 8192).use { gzip ->
+                    codec.encodeToStream(LocalBook.serializer(), book, LimitedWriter(gzip, expandedLimit))
+                }
+            } else codec.encodeToStream(LocalBook.serializer(), book, bounded)
+            return clear.toByteArray()
+        } finally { clear.clearBytes() }
+    }
 
     fun seal(book: LocalBook, key: SecretKey): ByteArray {
         book.validate()
@@ -100,23 +163,36 @@ internal object BookCodec {
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val nonce = cipher.iv
         require(nonce.size == 12)
-        cipher.updateAAD(header)
-        val plain = codec.encodeToString(LocalBook.serializer(), book).encodeToByteArray()
+        // Keep the original authenticated format whenever it fits. Only books
+        // that could not be saved in v1 need the packed envelope.
+        var format = header
+        val plain = try { encode(book, false) } catch (_: BookTooLarge) {
+            format = packed
+            encode(book, true)
+        }
         return try {
-            require(plain.size <= limit - header.size - 28)
-            header + nonce + cipher.doFinal(plain)
+            cipher.updateAAD(format)
+            format + nonce + cipher.doFinal(plain)
         } finally { plain.fill(0) }
     }
 
     fun open(bytes: ByteArray, key: SecretKey): LocalBook {
-        require(bytes.size in (header.size + 28)..limit && bytes.copyOfRange(0, header.size).contentEquals(header))
+        require(bytes.size in (header.size + 28)..limit)
+        val format = bytes.copyOfRange(0, header.size)
+        val compressed = format.contentEquals(packed)
+        require(compressed || format.contentEquals(header))
         val cipher = Cipher.getInstance(algorithm)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, header.size, 12))
-        cipher.updateAAD(header)
+        cipher.updateAAD(format)
         val start = header.size + 12
+        // Authenticate before parsing or inflating anything.
         val plain = cipher.doFinal(bytes, start, bytes.size - start)
         return try {
-            codec.decodeFromString(LocalBook.serializer(), plain.decodeToString(throwOnInvalidSequence = true))
+            if (!compressed) codec.decodeFromString(LocalBook.serializer(), plain.decodeToString(throwOnInvalidSequence = true))
+            else GZIPInputStream(plain.inputStream(), 8192).use { gzip ->
+                val source = LimitedReader(gzip, expandedLimit)
+                codec.decodeFromStream(LocalBook.serializer(), source).also { require(source.read() == -1) }
+            }
         } finally { plain.fill(0) }
     }
 }

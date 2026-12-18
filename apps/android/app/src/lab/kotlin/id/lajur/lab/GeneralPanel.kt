@@ -97,7 +97,12 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         }
     } }
     RevealItem(3) { Card { LocalStoragePanel(model.storage, rememberCommitStatus(model)) } }
-    RevealItem(4) { BalanceCheckPanel(ledger) }
+    RevealItem(4) {
+        Column {
+            BalanceCheckPanel(ledger)
+            Spacer(Modifier.fillMaxWidth().height(10.dp).testTag("general-end"))
+        }
+    }
 }
 
 @Composable

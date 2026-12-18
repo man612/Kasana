@@ -394,6 +394,10 @@ directory and collection empty states share spacing and recovery actions.
 
 Check the matching workflow for compile, lint, tests and host screenshots.
 The new 500 / 10,000 / 50,000 row scenarios test correctness, not device
-latency. The interrupted write test rolls back a partial AtomicFile write
+latency. Large snapshots beyond the v1 ceiling use a compressed authenticated
+envelope (16 MiB encrypted, 64 MiB expanded). Old readers cannot read the
+new envelope. Existing v1 books retain their format while they fit. Tests
+include encrypted file round trips for 10,000 and 50,000 synthetic entries.
+The interrupted write test rolls back a partial AtomicFile write
 using a host key. Process death, hardware Keystore recovery, physical frame
 times, TalkBack, restore after upgrade and G-N5 through G-N8 remain open.

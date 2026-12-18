@@ -143,6 +143,15 @@ class BookSafetyTest {
         assertEquals(base, BookCodec.open(previous, secret))
     }
 
+    @Test fun checkRejectsAmbiguousPostingIdsAndOrphanTransfersEvenWhenTheTotalsAgree() {
+        val row = sample.entries.first { it.isCashFlow }.copy(splits = emptyList(), signed = -5000L)
+        fun verify(vararg entries: Entry) = sample.copy(entries = entries.toList(), refunds = emptyList()).verifyBalances()
+        assertEquals(2, verify(row, row.copy(id = "separate")).entries)
+        assertTrue(runCatching { verify(row, row) }.isFailure)
+        assertTrue(runCatching { verify(row.copy(transfer = "single")) }.isFailure)
+        assertTrue(runCatching { verify(row.copy(account = row.account.copy(name = "Old"))) }.isFailure)
+    }
+
     @Test fun importedTextCannotStartSpreadsheetFormulaAfterInvisibleCharacters() {
         val cells = listOf("\uFEFF=5", "\t+2", "\u200B@sum", "  -4", "＝9", "Toko biasa", -23L)
         val table = ExportTable("notes",listOf("data"),cells.map { listOf(it) })
@@ -209,10 +218,21 @@ class BookSafetyTest {
         assertEquals(matches, filtered.count)
         assertEquals(-17L * matches, filtered.net)
         assertEquals(first.opening + 6L * size, book.balances.getValue(first))
-        if (size == 10000) {
+        if (size >= 10000) {
             val secret = key()
             val encoded = BookCodec.seal(Session(ledger = book).committedBook()!!, secret)
-            val restarted = BookCodec.open(encoded, secret).session().ledger!!
+            assertTrue(encoded.size <= BookCodec.limit)
+            val expected = if (size == 50000) "Lajur.Lab/2" else "Lajur.Lab/1"
+            assertEquals(expected, encoded.copyOfRange(0, expected.length).decodeToString())
+            val file = File.createTempFile("encrypted-book", ".test")
+            val restarted = try {
+                file.writeBytes(encoded)
+                BookCodec.open(file.readBytes(), secret).session().ledger!!
+            } finally { file.delete() }
+            assertEquals(book.entries, restarted.entries)
+            val changed = encoded.copyOf()
+            changed[expected.lastIndex] = (if (size == 50000) '1' else '2').code.toByte()
+            assertTrue(runCatching { BookCodec.open(changed, secret) }.isFailure)
             assertEquals(book.verifyBalances(), restarted.verifyBalances())
             assertEquals(book.balances, restarted.balances)
         }
@@ -220,5 +240,5 @@ class BookSafetyTest {
 
     @Test fun reconcileSearch500() = largeBook(500)
     @Test fun reconcileSearch10000AndReopen() = largeBook(10000)
-    @Test fun reconcileSearch50000() = largeBook(50000)
+    @Test fun reconcileSearch50000AndReopenPackedBook() = largeBook(50000)
 }

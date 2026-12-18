@@ -8,10 +8,15 @@ internal data class BookCheck(val accounts: Int, val entries: Int, val transfers
 
 internal fun Ledger.verifyBalances(): BookCheck {
     val totals = accounts.associate { it.id to it.opening.toBigInteger() }.toMutableMap()
+    val ids = HashSet<String>()
+    val owners = accounts.associateBy { it.id }
+    val kinds = categories.associateBy { it.id }
     val legs = HashMap<String, Entry>()
     val paired = HashSet<String>()
     var splits = 0
     for (row in entries) {
+        check(row.id.isNotBlank() && ids.add(row.id))
+        check(owners[row.account.id] == row.account && kinds[row.category.id] == row.category)
         check(!row.isPlanned && row.signed != Long.MIN_VALUE)
         val value = row.signed.toBigInteger()
         val id = row.account.id
@@ -27,6 +32,12 @@ internal fun Ledger.verifyBalances(): BookCheck {
         }
         if (row.splits.isNotEmpty()) {
             splits++
+            check(row.isCashFlow)
+            val allocated = row.splits.fold(BigInteger.ZERO) { sum, part ->
+                check(kinds[part.category.id] == part.category && part.amount > 0)
+                sum + part.amount.toBigInteger()
+            }
+            check(allocated <= value.abs())
             val parts = row.categoryAllocations()
             check(parts.fold(BigInteger.ZERO) { sum, part -> sum + part.second.toBigInteger() } == value)
         }

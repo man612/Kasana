@@ -79,8 +79,8 @@ internal fun BalanceCheckPanel(ledger: Ledger) {
     val done = checked
     Card(Modifier.resizeForContent().testTag("balance-check")) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            PanelHeading(LajurGlyph.Dial, s("Periksa saldo", "Check balances"),
-                s("Hanya data sesi ini", "Current session only"))
+            PanelHeading(LajurGlyph.Gauge, s("Periksa saldo", "Check balances"),
+                s("Hanya data sesi ini", "Current session only"), tone = s.blue)
             if (done != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     LajurIcon(LajurGlyph.Shield, s.green, Modifier.size(20.dp))
@@ -105,7 +105,7 @@ internal fun BalanceCheckPanel(ledger: Ledger) {
                 else Label(s("Hitung ulang saldo tiap rekening dan cek kedua sisi transfer. Data tidak berubah.",
                     "Recalculate each account and check both sides of transfers. No data is changed."), 13, color = s.muted)
                 Action(if (running) s("Memeriksa…", "Checking…") else s("Periksa sekarang", "Check now"),
-                    Modifier.fillMaxWidth().testTag("check-start"), enabled = !running) { running = true; failed = false }
+                    Modifier.fillMaxWidth().testTag("check-start"), primary = true, enabled = !running) { running = true; failed = false }
             }
         }
     }

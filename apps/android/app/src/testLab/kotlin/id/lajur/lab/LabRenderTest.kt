@@ -173,7 +173,7 @@ class LabRenderTest {
         ui.onNodeWithTag("feature-Loans").assertIsDisplayed()
         search.performTextReplacement("mutasi")
         ui.onNodeWithTag("feature-ImportExport").assertIsDisplayed()
-        search.performTextReplacement("not-in-the-catalog")
+        search.performTextReplacement("Pembayaran parkir bandara")
         ui.onNodeWithTag("menu-count").assertIsDisplayed()
         ui.onNodeWithText("Menu tidak ditemukan").assertIsDisplayed()
         ui.onNodeWithTag("menu-clear-empty").assertIsDisplayed()
@@ -3505,7 +3505,7 @@ class LabRenderTest {
         start()
         val model = ui.activity.model
         val book = requireNotNull(model.state.value.ledger)
-        ui.runOnIdle { model.update { copy(tab = Tab.Journal, english = false, dark = true, filter = "Nolhasil123xyz") } }
+        ui.runOnIdle { model.update { copy(tab = Tab.Journal, english = false, dark = true, filter = "Tiket kapal feri") } }
         ui.onNodeWithTag("clear-query").assertIsDisplayed()
         ui.onNodeWithTag("empty-add").assertDoesNotExist()
         capture("journal-no-results-id-390")
@@ -3557,11 +3557,15 @@ class LabRenderTest {
         val model = ui.activity.model
         val before = model.state.value.ledger!!
         ui.runOnIdle { model.update { copy(english = false, dark = true, panel = Panel.General) } }
-        ui.onNodeWithTag("check-start").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("general-end").performScrollTo()
+        ui.onNodeWithTag("check-start").assertIsDisplayed()
+        assertTrue(bounds("check-start").bottom + 18f <= bounds("general-end").bottom)
         capture("check-start-id-390")
         ui.onNodeWithTag("check-start").performClick()
         ui.waitUntil(20_000) { ui.onAllNodesWithTag("check-result").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithTag("check-hide").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("general-end").performScrollTo()
+        ui.onNodeWithTag("check-hide").assertIsDisplayed()
+        assertTrue(bounds("check-hide").bottom + 18f <= bounds("general-end").bottom)
         ui.onNodeWithTag("check-result").assertIsDisplayed()
         capture("check-result-id-390")
         ui.onNodeWithTag("check-hide").performClick()
