@@ -34,9 +34,22 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+// Host-only AES. Keep real AtomicFile, codec, gate and missing-key checks.
+// The device implementation never falls back when its keystore is unavailable.
+internal class RenderBookApplication:android.app.Application(),LocalBookKeys {
+    private var secret:javax.crypto.SecretKey?=null
+    override fun present()=secret!=null
+    override fun removeKey(){secret=null}
+    override fun resolve(create:Boolean):javax.crypto.SecretKey {
+        secret?.let{return it}
+        check(create)
+        return javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey().also{secret=it}
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
+@Config(application=RenderBookApplication::class, sdk = [35], qualifiers = "en-rUS-w390dp-h844dp-port-night-mdpi")
 class LabRenderTest {
     @Test fun expandAccountCompositionAndTraceItsOwnJournal() {
         start()
@@ -1238,7 +1251,8 @@ class LabRenderTest {
     }
 
     private fun start() {
-        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.let{it.firstRun || it.failed} }
+        assertTrue("Host book discovery failed before sample selection",ui.activity.model.state.value.firstRun)
         ui.runOnIdle { ui.activity.model.exploreSample() }
         ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
         ui.runOnIdle { ui.activity.model.update { copy(english = true) } }

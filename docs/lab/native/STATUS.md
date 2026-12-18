@@ -853,3 +853,9 @@ shared tests. Use the corresponding push run for this revision.
 
 The synthetic tests do not validate an actual file manager, device keystore,
 process death, live identity or production readiness.
+
+Run 50333283998 on 967db5d reached Kotlin test execution but timed out
+waiting for first-run state in host renders. The new empty-book discovery
+requires an alias check even before opt-in. Robolectric now explicitly
+supplies test-only AES keys while still using the actual gate, AtomicFile
+and codec. Platform keystore errors on device remain fatal to discovery.

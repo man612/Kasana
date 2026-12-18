@@ -66,9 +66,27 @@ internal class DeviceBook(context: Context) : BookStore by localBookGate.connect
 private class AndroidBook(context: Context) : BookStore {
     private val app = context.applicationContext
     private val file by lazy { AtomicFile(File(app.noBackupFilesDir, "lajur-session-v1")) }
+    // The lab manifest uses the platform Application. Host tests supply
+    // keys explicitly at the Application boundary, never on a key error.
+    private val keys:LocalBookKeys = (app as? LocalBookKeys) ?: PlatformBookKeys()
+    private val storage by lazy { AtomicBookStore(file, keys::resolve, keys::removeKey, keys::present) }
+    override fun read() = storage.read()
+    override fun save(book: LocalBook) = storage.save(book)
+    override fun remove() = storage.remove()
+}
+
+internal interface LocalBookKeys {
+    fun resolve(create:Boolean):SecretKey
+    fun present():Boolean
+    fun removeKey()
+}
+
+private class PlatformBookKeys : LocalBookKeys {
     private val alias = "id.lajur.lab.local.v1"
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    private fun key(create: Boolean): SecretKey {
+    override fun present()=store().containsAlias(alias)
+    override fun removeKey()=store().deleteEntry(alias)
+    override fun resolve(create: Boolean): SecretKey {
         val existing = store().getKey(alias, null)
         if (existing != null) return existing as SecretKey
         check(create)
@@ -80,12 +98,6 @@ private class AndroidBook(context: Context) : BookStore {
             generateKey()
         }
     }
-
-    private val storage by lazy { AtomicBookStore(file, ::key, { store().deleteEntry(alias) },
-        keyPresent = { store().containsAlias(alias) }) }
-    override fun read() = storage.read()
-    override fun save(book: LocalBook) = storage.save(book)
-    override fun remove() = storage.remove()
 }
 
 // Keep the real AtomicFile path testable with host keys and a failing stream.
