@@ -1038,3 +1038,32 @@ and reject an unfinished replacement. Hold a writer across 2,000 state
 changes and check publication count, readbacks and the last revision on
 success and after failure. These measure work, not phone latency. Check
 the exact runs for this revision before using these results.
+
+## G-N5 and G-N6 · Replay, document deadlines and import review
+
+Isolated book run 50408163504 passed all seven groups on 786cc50.
+The Android test fixture is the exact synthetic observation from that
+run. The API and PostgreSQL job and Android host run independently. On
+the host, reopen a real temporary encrypted journal, recheck the owner
+projection after a receipt arrives, reject a removed account even without
+a local notification, and reconcile only the original pending command.
+Changing a balance is allowed. Changing the owner is not. No POST, network
+permission or authenticated service has been enabled in the app.
+
+- The document reader has a 30-second experimental UI deadline. The two
+  slots cover provider cleanup as well as reading. A late file cannot
+  supersede a new preview. A supplier that ignores cancellation can still
+  hold a slot until both operations actually return.
+- The YNAB and Wallet review separates opening balances, income, expenses
+  and internal transfers. Inspect a pair once by either original row
+  number, filter events or search within the preview. No search or filter
+  selects a subset to import. Reconfirm after leaving the detail view.
+- For non-ISO YNAB dates with materially different interpretations,
+  compare the same example from the input, recompute the other preview
+  on the parsing worker, and discard approval on switching. Do not
+  retain a document URI, CSV table or search in persistent state.
+- The host exercises an injected deadline, output snapshots and synthetic
+  ledger data. Physical lifecycle, handset timings and live authentication
+  remain unverified. Use the CI result for this revision for test counts.
+
+Android host job 155527548380 at 786cc50 also passed before these changes.

@@ -50,14 +50,19 @@ internal class RegisterPreview(val book:Ledger,val order:CsvDateOrder,val format
             book.accounts.any{a->incoming.any{it.equals(a.name,true)}}
     }
     val ready=rows.isNotEmpty() && problems.isEmpty() && !replay && !full && !conflict
-    fun applies(s:Session)=s.panel==Panel.RegisterImport && s.ledger===book && s.register.preview===this &&
+    // Construct the index once on the parsing worker, never per keystroke.
+    private val review=if(ready)RegisterBreakdown(this) else null
+    val breakdown get()=requireNotNull(review)
+    fun applies(s:Session)=!s.register.inspecting && s.panel==Panel.RegisterImport && s.ledger===book && s.register.preview===this &&
         s.register.format==format && s.registerDateOrder==order && s.register.result==null
     fun accountName(source:String)=format.title+" · "+source
 }
 internal data class RegisterResult(val accounts:Int,val transactions:Int,val transfers:Int,val total:Long)
 internal class RegisterUndo(val before:Ledger,val after:Ledger)
 internal data class RegisterWizard(val format:RegisterFormat=RegisterFormat.Ynab,val preview:RegisterPreview?=null,
-    val issue:CsvIssue?=null,val result:RegisterResult?=null,val undo:RegisterUndo?=null)
+    val issue:CsvIssue?=null,val result:RegisterResult?=null,val undo:RegisterUndo?=null,val inspecting:Boolean=false,
+    val alternate:RegisterPreview?=null,val example:RegisterDateExample?=null)
+internal data class RegisterDateExample(val index:Int,val input:String,val dayFirst:LocalDate?,val monthFirst:LocalDate?)
 private fun registerHash(value:String)=MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
 // Compile once per process, not once per amount in a 2,000-row file.
 private val decimalIdr=Regex("[0-9]{1,12}(\\.0{1,8})?")
@@ -101,10 +106,39 @@ private fun registerDate(value:String,format:RegisterFormat,order:CsvDateOrder):
     val p=v.split('/','.','-').map{it.toInt()}
     return runCatching{(if(order==CsvDateOrder.DayFirst)LocalDate.of(p[2],p[1],p[0])else LocalDate.of(p[2],p[0],p[1])).atTime(12,0)}.getOrNull()
 }
-internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvDateOrder):RegisterPreview{
-    val t=if(format==RegisterFormat.Wallet)parseCsv(text,';') else parseCsv(text).also {
+private fun registerTable(text:String,format:RegisterFormat):CsvTable=if(format==RegisterFormat.Wallet)parseCsv(text,';') else parseCsv(text).also {
         require(it.delimiter==',' || it.delimiter=='\t')
     }
+internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvDateOrder):RegisterPreview =
+    previewRegister(registerTable(text,format),format,order)
+
+// Compute both interpretations on the parsing worker only when they differ.
+// Neither a URI nor the original CSV table survives the review. Each option
+// rechecks dates, opening order, transfer pairs, conflicts and duplicates.
+internal fun Ledger.reviewRegister(text:String,format:RegisterFormat,order:CsvDateOrder):RegisterWizard {
+    val table=registerTable(text,format)
+    val active=previewRegister(table,format,order)
+    val single=RegisterWizard(format,active)
+    if(format!=RegisterFormat.Ynab || active.replay)return single
+    val date=table.headers.indexOfFirst{it.equals("Date",true)}
+    for((i,row) in table.rows.withIndex()){
+        if(row.size!=table.headers.size)continue
+        val input=row[date].trim()
+        if(!input.matches(shortDay))continue
+        val d=registerDate(input,format,CsvDateOrder.DayFirst)?.toLocalDate()
+        val m=registerDate(input,format,CsvDateOrder.MonthFirst)?.toLocalDate()
+        if(d==m)continue
+        val other=if(order==CsvDateOrder.DayFirst)CsvDateOrder.MonthFirst else CsvDateOrder.DayFirst
+        val alternative=previewRegister(table,format,other)
+        // Do not offer a switch that introduces invalid rows, except for a
+        // way back from a blocked input that the user explicitly corrected.
+        if(!alternative.ready && !alternative.replay && alternative.problems.size>=active.problems.size)return single
+        return single.copy(alternate=alternative,example=RegisterDateExample(i+1,input,d,m))
+    }
+    return single
+}
+
+private fun Ledger.previewRegister(t:CsvTable,format:RegisterFormat,order:CsvDateOrder):RegisterPreview {
     val cols=t.headers.withIndex().associate{it.value.lowercase(Locale.ROOT) to it.index}
     val required=if(format==RegisterFormat.Ynab)setOf("account","date","payee","outflow","inflow")else setOf("account","date","type","amount","currency","category")
     require(cols.keys.containsAll(required))

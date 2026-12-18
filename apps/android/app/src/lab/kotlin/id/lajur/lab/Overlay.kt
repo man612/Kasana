@@ -252,6 +252,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
         }
         panel==Panel.RegisterImport -> when {
             session.register.result!=null -> if(session.startedEmpty)s("Hasil impor","Import result") else s("Impor selesai","Import complete")
+            session.register.inspecting -> s("Rincian transaksi","Entry details")
             session.register.preview!=null -> s("Tinjau impor","Review import")
             session.register.format==RegisterFormat.Ynab -> s("Impor dari YNAB","Import from YNAB")
             else -> s("Impor dari Wallet","Import from Wallet")

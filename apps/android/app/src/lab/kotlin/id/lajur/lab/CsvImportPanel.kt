@@ -351,6 +351,9 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                         primary:Boolean,available:Boolean=true){
     val s=style
     val pending=session.readingImport
+    if(session.documentTimedOut)Label(s("File terlalu lama dibuka. Belum ada data yang masuk. Pilih ulang atau gunakan salinan di HP.",
+        "Reading timed out. Nothing was imported. Choose again or use a local copy."),13,true,s.red,
+        Modifier.testTag("document-timeout").semantics{liveRegion=LiveRegionMode.Polite})
     if(session.documentBusy)Label(s("Dua file masih tertahan. Tunggu sebentar lalu pilih ulang.",
         "Two reads are still blocked. Wait, then choose again."),13,true,s.red,
         Modifier.testTag("document-busy").semantics{liveRegion=LiveRegionMode.Polite})

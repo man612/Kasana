@@ -384,6 +384,26 @@ internal class SyntheticGrantSource(
     fun connect(binding:GrantBinding,read:()->List<GrantAccount>?) {
         reset { read()?.let(binding::project) }
     }
+    fun connectProjection(binding:GrantBinding,read:()->String?){
+        connect(binding){decodeGrantProjection(read())}
+    }
+
+    // Re-read the independently supplied owner facts after waiting for
+    // a receipt. A balance can legitimately move. Permissions, both IDs,
+    // currency and the original request lifetime cannot drift. Never hold
+    // the revision lock while executing an external read.
+    fun revalidate(answer:Answer):Boolean {
+        val read=synchronized(this){
+            if(current(answer)==null)return false
+            lookup?:return false
+        }
+        val observed=try{read()}catch(e:Exception){
+            if(e is java.util.concurrent.CancellationException)throw e
+            null
+        }?:return false
+        val original=current(answer)?:return false
+        return original.copy(sourceBalance=observed.sourceBalance)==observed
+    }
     @Synchronized fun request():LinkedTransfers.Request {
         answered=false
         return LinkedTransfers.Request(revision,clockMillis()).also{latest=it}
@@ -494,7 +514,13 @@ internal class LinkedTransfers(private val desk:TransferDesk,private val source:
     }
     fun inspect(ticket:BookSync.Review,reply:ReceiptReply?):ProofState {
         if(ticket.scope!==authorized())return ProofState.Stale
-        val gate=source.publication(accepted?:return ProofState.Stale)
+        val answer=accepted?:return ProofState.Stale
+        if(!desk.pending(ticket))return ProofState.Stale
+        if(reply?.code==200 && !source.revalidate(answer)){
+            if(accepted===answer)close()
+            return ProofState.Stale
+        }
+        val gate=source.publication(answer)
         val result=desk.inspect(ticket,reply,gate)
         if(authorized()!==ticket.scope)return ProofState.Stale
         if(result!=ProofState.Stale)close()
@@ -544,6 +570,8 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
         checking=null
         return sync.review(scope)?.also { checking=it }
     }
+
+    fun pending(ticket:BookSync.Review)=ticket===checking && ticket.scope===current
 
     // A synthetic, already authenticated GET result only. Never issues a POST.
     fun inspect(ticket:BookSync.Review,reply:ReceiptReply?,gate:PublicationGate?=null):ProofState {

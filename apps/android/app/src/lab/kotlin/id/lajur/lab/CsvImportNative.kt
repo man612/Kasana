@@ -11,7 +11,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
-private const val CSV_MAX_BYTES=2*1024*1024
+internal const val CSV_MAX_BYTES=2*1024*1024
 private const val CSV_MAX_ROWS=2000
 internal const val TRADE_PASTE_LIMIT=200_000
 internal const val STATEMENT_PASTE_LIMIT=100_000

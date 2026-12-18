@@ -216,4 +216,79 @@ class RegisterImportNativeTest{
         assertEquals(listOf(null,one.id,null),created.map{it.payeeId})
         assertTrue(created.all{it.category==category})
     }
+
+    @Test fun reviewKeepsTheFirstPositionWhenCreditPrecedesDebitAndDoesNotInflateIncome(){
+        val text="Account,Date,Payee,Outflow,Inflow,Memo\n"+
+            "B (IDR),$day,Transfer : A (IDR),0,7000,diterima\n"+
+            "A (IDR),$day,Warung,2400,0,siang\n"+
+            "A (IDR),$day,Transfer : B (IDR),7000,0,dikirim\n"+
+            "B (IDR),$day,Gaji,0,12000,\n"+
+            "A (IDR),$day,Starting Balance,5000,0,"
+        val p=ledger.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val info=p.breakdown
+        assertEquals(listOf(3,2,4,5),info.events.map{it.row.index})
+        assertEquals(listOf(-5000L,12000L,-2400L,7000L),listOf(info.opening,info.incoming,info.outgoing,info.moved))
+        assertEquals(4600L,p.total)
+        for(word in listOf("Diterima"," DIKIRIM ","#1","#3","7000")){
+            val event=info.matching(word,null).single()
+            assertEquals(3,event.row.index)
+            assertEquals(1,event.credit!!.index)
+        }
+        assertEquals(0,info.matching("7000",RegisterKind.Income).size)
+        assertEquals(1,info.matching("Warung",RegisterKind.Expense).size)
+        assertTrue(info.matching("#",null).isEmpty())
+        assertTrue(info.matching("#13",null).isEmpty())
+        assertTrue(info.matching("no match",null).isEmpty())
+        assertEquals(4,info.matching(day.toString(),null).size)
+        val result=ledger.importRegister(p,false,"review")
+        assertEquals(p.total,result.second.total)
+        assertEquals(1,result.second.transfers)
+    }
+
+    @Test fun walletReviewMatchesBothAccountsAndNeitherCountsAsNewMoney(){
+        val text="account;date;type;amount;currency;category;note\n"+
+            "Kartu;$day;Income;4200;IDR;Transfer, withdraw;Masuk\n"+
+            "Bank;$day;Expense;4200;IDR;Transfer, withdraw;Keluar"
+        val p=ledger.previewRegister(text,RegisterFormat.Wallet,CsvDateOrder.DayFirst)
+        assertEquals(0L,p.total)
+        assertEquals(4200L,p.breakdown.moved)
+        for(q in listOf("kartu","BANK","masuk","keluar","#1","#2")){
+            assertEquals(2,p.breakdown.matching(q,RegisterKind.Transfer).single().row.index)
+        }
+        assertEquals(0L,p.breakdown.incoming)
+        assertEquals(0L,p.breakdown.outgoing)
+        val rejected=ledger.previewRegister(text.replace("Income;4200","Income;4100"),RegisterFormat.Wallet,CsvDateOrder.DayFirst)
+        assertTrue(runCatching{rejected.breakdown}.isFailure)
+    }
+
+    @Test fun searchAtTwoThousandRowsKeepsEveryRepeatedExpenseAndOriginalIndex(){
+        val header="Account,Date,Payee,Outflow,Inflow\n"
+        val text=header+(1..2000).joinToString("\n"){"Tunai (IDR),$day,Kopi,3500,0"}
+        val preview=ledger.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertEquals(-7000000L,preview.breakdown.outgoing)
+        assertEquals(2000,preview.breakdown.matching("KoPi",RegisterKind.Expense).size)
+        for(i in listOf(1,2,10,19,111,2000)){
+            assertEquals(i,preview.breakdown.matching("#"+i,null).single().row.index)
+        }
+        assertEquals(0,preview.breakdown.matching("Kopi",RegisterKind.Transfer).size)
+        assertEquals(2000,preview.rows.size)
+    }
+
+    @Test fun choosingADateOrderRechecksEveryRowIncludingEarlierOpeningBalanceAndReplay(){
+        fun read(dates:String,order:CsvDateOrder=CsvDateOrder.DayFirst,book:Ledger=ledger)=
+            book.reviewRegister("Account,Date,Payee,Outflow,Inflow\n"+dates,RegisterFormat.Ynab,order)
+        val text="A (IDR),05/04/2026,Starting Balance,0,100000\nA (IDR),04/05/2026,Kopi,9000,0"
+        val wrong=read(text,CsvDateOrder.MonthFirst)
+        assertEquals(RegisterIssue.Opening,wrong.preview!!.problems.single().issue)
+        assertTrue(wrong.alternate!!.ready)
+        assertNull(read(text).alternate)
+        val imported=ledger.importRegister(wrong.alternate!!,false,"date").first
+        assertTrue(read(text,book=imported).preview!!.replay)
+        assertNull(read(text,book=imported).alternate)
+        val correction=read("A (IDR),11/27/2026,Bus,5000,0")
+        assertEquals(RegisterIssue.Date,correction.preview!!.problems.single().issue)
+        assertTrue(correction.alternate!!.ready)
+        assertNull(read("A (IDR),10/10/2026,Kopi,4500,0").alternate)
+        assertNull(read("A (IDR),$day,Kopi,4500,0").alternate)
+    }
 }

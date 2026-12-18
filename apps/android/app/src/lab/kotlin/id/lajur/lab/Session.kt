@@ -62,7 +62,7 @@ internal data class Session(
     val register:RegisterWizard=RegisterWizard(),val registerDateOrder:CsvDateOrder=CsvDateOrder.DayFirst,val registerConsent:RegisterConsent?=null,
     val importRequest:ImportRequest?=null,
     val readingImport:ImportRequest?=null,
-    val documentBusy:Boolean=false,
+    val documentBusy:Boolean=false,val documentTimedOut:Boolean=false,
     val csv:CsvWizard=CsvWizard(),val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
@@ -117,6 +117,8 @@ internal data class Session(
         panel in setOf(Panel.VentureDealDelete,Panel.VentureEventEditor,Panel.VentureEventDelete) -> copy(panel=Panel.VentureDealDetail,ventureEventId=null,ventureError=false)
         panel==Panel.PayeeSettings -> copy(panel=Panel.PayeeDirectory,payeeSettingsError=false)
         panel==Panel.PayeeBulkConfirm -> copy(panel=Panel.PayeeSettings,payeeSettingsError=false)
+        panel==Panel.RegisterImport && register.inspecting ->
+            copy(register=register.copy(inspecting=false),registerConsent=null)
         panel==Panel.RegisterImport -> if(register.preview!=null&&register.result==null)copy(register=RegisterWizard(register.format),registerConsent=null)else copy(panel=Panel.DataImport,register=RegisterWizard(),importRequest=null,registerConsent=null)
         panel==Panel.PortfolioImport -> when(portfolioImport.stage){
             CsvStage.Upload,CsvStage.Done->copy(panel=Panel.PortfolioDetail,portfolioImport=PortfolioImportWizard(),importRequest=null)
@@ -256,7 +258,9 @@ internal fun Session.atLocalTime(now: java.time.LocalDateTime): Session {
 }
 
 // Only committed synthetic data may leave memory after explicit local opt-in.
-internal class LabModel(application: Application, device: BookStore) : AndroidViewModel(application) {
+internal class LabModel(application: Application, device: BookStore,
+    private val awaitDocumentLimit:suspend ()->Unit={ kotlinx.coroutines.delay(30_000L) }
+) : AndroidViewModel(application) {
     constructor(application: Application) : this(application, DeviceBook(application))
     private val mutable = MutableStateFlow(Session())
     val state = mutable.asStateFlow()
@@ -368,7 +372,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         val current = mutable.value
         if (!current.saving) {
             val changed = current.block()
-            val proposal = if(current.documentBusy && changed.panel!=current.panel)changed.copy(documentBusy=false) else changed
+            val proposal = if((current.documentBusy || current.documentTimedOut) && changed.panel!=current.panel)changed.copy(documentBusy=false,documentTimedOut=false) else changed
             val next = if (current.similar != null && (proposal.panel != Panel.Editor ||
                 proposal.draft !== current.draft || proposal.ledger !== current.ledger)) proposal.copy(similar = null)
                 else proposal
@@ -403,10 +407,22 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(c.panel!=Panel.RegisterImport||c.saving||c.register.preview!=null||c.register.result!=null)return
         val ticket=generation;mutable.value=c.copy(saving=true,registerConsent=null,register=c.register.copy(issue=null))
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{require(text.length<=TRADE_PASTE_LIMIT);ledger.previewRegister(text,c.register.format,c.registerDateOrder)}}
+            val result=withContext(Dispatchers.Default){runCatching{require(text.length<=TRADE_PASTE_LIMIT);ledger.reviewRegister(text,c.register.format,c.registerDateOrder)}}
             if(ticket!=generation||mutable.value.panel!=Panel.RegisterImport)return@launch
-            mutable.value=result.fold(onSuccess={p->c.copy(saving=false,register=c.register.copy(preview=p))},onFailure={c.copy(saving=false,register=c.register.copy(issue=CsvIssue.Format))})
+            mutable.value=result.fold(onSuccess={wizard->c.copy(saving=false,register=wizard)},onFailure={c.copy(saving=false,register=c.register.copy(issue=CsvIssue.Format))})
         }
+    }
+    fun switchRegisterDates(expected:RegisterWizard)=update {
+        val p=expected.preview?:return@update this
+        val other=expected.alternate?:return@update this
+        if(register!==expected || !p.applies(this) || p.book!==other.book || p.format!=RegisterFormat.Ynab ||
+            other.format!=p.format || other.order==p.order || p.replay)return@update this
+        copy(registerDateOrder=other.order,registerConsent=null,
+            register=expected.copy(preview=other,alternate=p,issue=null))
+    }
+    fun inspectRegister(preview:RegisterPreview)=update {
+        if(!preview.ready || !preview.applies(this))this
+        else copy(register=register.copy(inspecting=true),registerConsent=null)
     }
     fun confirmRegister(preview:RegisterPreview,previous:RegisterConsent?){
         val c=mutable.value
@@ -728,6 +744,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         val documentClosers=Dispatchers.IO.limitedParallelism(2).asExecutor()
     }
     private var documentRead:kotlinx.coroutines.Job?=null
+    private var documentTimer:kotlinx.coroutines.Job?=null
     private var openDocument:DocumentStream?=null
 
     private fun stopDocumentWorker(){
@@ -735,8 +752,10 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         val stream=openDocument
         documentRead=null
         openDocument=null
-        work?.cancel()
+        documentTimer?.cancel()
+        documentTimer=null
         stream?.closeAsync(documentClosers)
+        work?.cancel()
     }
 
     override fun onCleared(){
@@ -744,11 +763,13 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         super.onCleared()
     }
 
-    fun cancelDocumentRead(request:ImportRequest){
+    fun cancelDocumentRead(request:ImportRequest)=retireDocument(request,false)
+
+    private fun retireDocument(request:ImportRequest,timedOut:Boolean){
         val c=mutable.value
         if(!c.saving || c.readingImport!==request)return
         // Retire the result first, even if the provider ignores interruption.
-        mutable.value=c.copy(saving=false,readingImport=null)
+        mutable.value=c.copy(saving=false,readingImport=null,documentTimedOut=timedOut)
         stopDocumentWorker()
     }
 
@@ -777,7 +798,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
             }
             else->return false
         }
-        mutable.value=next.copy(saving=true,documentBusy=false,importRequest=ImportRequest(panel,book,c))
+        mutable.value=next.copy(saving=true,documentBusy=false,documentTimedOut=false,importRequest=ImportRequest(panel,book,c))
         return true
     }
 
@@ -807,8 +828,14 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         }
         val processing=c.copy(importRequest=null,readingImport=request)
         mutable.value=processing
-        val handle=DocumentStream()
+        val handle=DocumentStream{documentSlots.release()}
         openDocument=handle
+        // Sibling deadline, not a child of the blocking worker. Timing out
+        // the UI must not wait for an uncooperative provider to return.
+        documentTimer=viewModelScope.launch(Dispatchers.Default){
+            awaitDocumentLimit()
+            withContext(Dispatchers.Main.immediate){retireDocument(request,true)}
+        }
         documentRead=viewModelScope.launch{
             val job=coroutineContext[kotlinx.coroutines.Job]!!
             val result=kotlinx.coroutines.runInterruptible(Dispatchers.IO){
@@ -824,6 +851,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                         val resolver=app.contentResolver
                         val size=resolver.documentSize(uri,handle.signal)
                         job.ensureActive()
+                        if(size!=null && size !in 0L..CSV_MAX_BYTES.toLong())throw java.io.IOException()
                         val stream=resolver.openInputStream(uri)?:throw java.io.IOException()
                         val text=handle.consume(stream){readCsv(it,size){job.ensureActive()}}
                         job.ensureActive()
@@ -836,8 +864,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                                 val table=parseCsv(text)
                                 base.copy(portfolioImport=PortfolioImportWizard(CsvStage.Map,table,defaultPortfolioImportMap(table)))
                             }
-                            Panel.RegisterImport->base.copy(register=c.register.copy(
-                                preview=request.book.previewRegister(text,c.register.format,c.registerDateOrder)))
+                            Panel.RegisterImport->base.copy(register=request.book.reviewRegister(text,c.register.format,c.registerDateOrder))
                             else->failure(CsvIssue.File)
                         }
                     }
@@ -850,12 +877,14 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
             if(ticket==generation && mutable.value===processing){
                 documentRead=null
                 openDocument=null
+                documentTimer?.cancel()
+                documentTimer=null
                 mutable.value=result
             }
         }.also{work->
             // A cancelled job only finishes after the blocking operation exits.
             // Completion also covers cancellation before the worker starts.
-            work.invokeOnCompletion{documentSlots.release()}
+            work.invokeOnCompletion{handle.workerFinished()}
         }
     }
 

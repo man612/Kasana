@@ -2714,6 +2714,204 @@ class LabRenderTest {
         assertSame(initial,model.state.value.ledger)
     }
 
+    @Test fun checkingAnAmbiguousDateRecomputesThePreviewAndRetiresTheOldApproval(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val text="Account,Date,Payee,Outflow,Inflow\nTunai (IDR),03/04/2026,Bus,7000,0"
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,english=false,dark=true)}
+            model.pasteRegister(text)
+        }
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview!=null}}
+        val first=model.state.value.register
+        assertTrue(first.preview!!.ready)
+        assertEquals(java.time.LocalDate.of(2026,4,3),first.preview!!.firstDate)
+        ui.onNodeWithTag("register-date-reading").assertTextContains("3 Apr 2026",substring=true)
+        ui.onNodeWithTag("register-confirm").performClick()
+        val approved=model.state.value.registerConsent!!
+        ui.onNodeWithTag("register-switch-date").performScrollTo().performClick()
+        ui.onNodeWithTag("register-date-reading").assertTextContains("4 Mar 2026",substring=true)
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        val next=model.state.value.register
+        assertSame(first.alternate,next.preview)
+        assertNotEquals(first.preview!!.fingerprint,next.preview!!.fingerprint)
+        assertEquals(CsvDateOrder.MonthFirst,model.state.value.registerDateOrder)
+        ui.runOnIdle{
+            model.switchRegisterDates(first)
+            model.commitRegister(approved)
+            assertSame(next,model.state.value.register)
+            assertSame(book,model.state.value.ledger)
+            assertNull(model.state.value.registerConsent)
+            assertFalse(model.state.value.saving)
+        }
+        capture("register-date-review-id-390",dialog=true)
+        ui.onNodeWithTag("register-switch-date").performScrollTo().performClick()
+        assertSame(first.preview,model.state.value.register.preview)
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+    }
+
+    private fun readyRegisterForReview(book:Ledger):RegisterPreview {
+        val d=book.asOf.minusDays(1)
+        val text="Account,Date,Payee,Outflow,Inflow,Memo\n"+
+            "Tunai (IDR),$d,Kedai Kopi,18000,0,Es kopi susu\n"+
+            "Jago (IDR),$d,Gaji,0,2500000,\n"+
+            "Jago (IDR),$d,Transfer : Tunai (IDR),200000,0,Tarik tunai\n"+
+            "Tunai (IDR),$d,Transfer : Jago (IDR),0,200000,ATM\n"+
+            "Tunai (IDR),$d,Bus,5000,0,"
+        return book.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+    }
+
+    @Test fun registerDrillDownFiltersBothLegsAndForgetsConsentWithoutChangingTheLedger(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val p=readyRegisterForReview(book)
+        ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=false,dark=false,register=RegisterWizard(preview=p))}}
+        ui.onNodeWithTag("register-confirm").performClick()
+        val prior=model.state.value.registerConsent!!
+        ui.onNodeWithTag("register-details").performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithTag("register-commit").assertDoesNotExist()
+        ui.onNodeWithTag("register-search").assertIsDisplayed()
+        ui.onNodeWithTag("register-count").assertTextContains("4 dari 4")
+        ui.onNodeWithTag("register-row-1").performClick()
+        ui.onNodeWithText("Es kopi susu",useUnmergedTree=true).assertIsDisplayed()
+        capture("register-items-light-id-390",dialog=true)
+        ui.onNodeWithTag("register-search").performTextReplacement("#4")
+        ui.onNodeWithTag("register-count").assertTextContains("1 dari 4")
+        ui.onNodeWithTag("register-row-3").assertIsDisplayed()
+        ui.onNodeWithTag("register-row-4").assertDoesNotExist()
+        ui.onNodeWithTag("register-kind-Expense").performScrollTo().performClick()
+        ui.onNodeWithTag("register-no-match").assertIsDisplayed()
+        ui.onNodeWithTag("register-search-clear").performClick()
+        ui.onNodeWithTag("register-count").assertTextContains("2 dari 4")
+        ui.runOnIdle{
+            model.commitRegister(prior)
+            model.confirmRegister(p,null)
+            assertNull(model.state.value.registerConsent)
+            assertSame(book,model.state.value.ledger)
+        }
+        ui.onNodeWithTag("register-summary").performClick()
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        ui.runOnIdle{
+            model.commitRegister(prior)
+            assertSame(book,model.state.value.ledger)
+            assertFalse(model.state.value.saving)
+            assertSame(p,model.state.value.register.preview)
+        }
+        ui.onNodeWithTag("register-confirm").performClick()
+        ui.onNodeWithTag("register-commit").performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.result!=null}}
+        assertEquals(2477000L,model.state.value.register.result!!.total)
+        assertEquals(1,model.state.value.register.result!!.transfers)
+        assertEquals(3,model.state.value.register.result!!.transactions)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun smallRegisterCanInspectOneTransferAndReturnWithSystemBack(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val book=model.state.value.ledger!!
+        val p=readyRegisterForReview(book)
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,english=false,dark=true,register=RegisterWizard(preview=p))}
+            activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        ui.onNodeWithTag("register-details").performScrollTo().performClick()
+        ui.onNodeWithTag("register-search").performTextReplacement("ATM")
+        ui.onNodeWithTag("register-row-3").assertIsDisplayed()
+        ui.onNodeWithTag("register-summary").assertIsDisplayed()
+        assertTrue(bounds("register-list").bottom<=bounds("register-summary").top)
+        capture("register-pair-large-id-320",dialog=true)
+        ui.runOnIdle{model.update{back()}}
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        assertSame(p,model.state.value.register.preview)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun providerDeadlineRestoresInputEvenWhenOpenIgnoresCancellation(){
+        val activity=ui.activity
+        val timer=kotlinx.coroutines.CompletableDeferred<Unit>()
+        val store=object:BookStore{
+            override fun read():LocalBook?=null
+            override fun save(book:LocalBook){error("no writes")}
+            override fun remove(){error("no delete")}
+        }
+        val model=ui.runOnIdle{
+            LabModel(activity.application,store){timer.await()}.also{owner->
+                activity.setContent{androidx.compose.runtime.key(owner){LabApp(owner)}}
+            }
+        }
+        val entered=java.util.concurrent.atomic.AtomicBoolean()
+        val release=java.util.concurrent.CountDownLatch(1)
+        val closes=java.util.concurrent.atomic.AtomicInteger()
+        val reads=java.util.concurrent.atomic.AtomicInteger()
+        val uri=android.net.Uri.parse("content://lajur.test/document/deadline")
+        org.robolectric.Shadows.shadowOf(activity.application.contentResolver).registerInputStreamSupplier(uri){
+            entered.set(true)
+            while(release.count>0){
+                try{release.await(45,java.util.concurrent.TimeUnit.SECONDS);break}catch(_:InterruptedException){}
+            }
+            object:java.io.ByteArrayInputStream(byteArrayOf()){
+                override fun read(b:ByteArray,off:Int,len:Int):Int{reads.incrementAndGet();return -1}
+                override fun close(){closes.incrementAndGet()}
+            }
+        }
+        try {
+            ui.waitUntil(20000){ui.runOnIdle{model.state.value.firstRun}}
+            ui.runOnIdle{
+                model.chooseBook(false)
+                model.update{copy(panel=Panel.RegisterImport,english=false,dark=false)}
+                assertTrue(model.prepareImport(Panel.RegisterImport))
+                model.completeImport(model.state.value.importRequest!!,uri)
+            }
+            val book=model.state.value.ledger!!
+            ui.waitUntil(20000){entered.get()}
+            timer.complete(Unit)
+            ui.waitUntil(20000){ui.runOnIdle{model.state.value.documentTimedOut}}
+            ui.onNodeWithTag("document-timeout").assertIsDisplayed()
+            ui.onNodeWithTag("register-file").assertIsEnabled()
+            ui.onNodeWithTag("cancel-read").assertDoesNotExist()
+            ui.onNodeWithTag("import-use-text").performScrollTo().performClick()
+            ui.onNodeWithTag("document-timeout").assertDoesNotExist()
+            val txt="Account,Date,Payee,Outflow,Inflow\nCash (IDR),"+book.asOf.minusDays(1)+",Bus,6000,0"
+            ui.onNodeWithTag("register-paste").performTextReplacement(txt)
+            ui.onNodeWithTag("register-read").performClick()
+            ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview?.ready==true}}
+            val p=model.state.value.register.preview!!
+            assertEquals(-6000L,p.total)
+            release.countDown()
+            ui.waitUntil(20000){ui.runOnIdle{closes.get()==1 && model.idleDocumentReaders()}}
+            assertEquals(0,reads.get())
+            assertSame(book,model.state.value.ledger)
+            assertSame(p,model.state.value.register.preview)
+        } finally {release.countDown();ui.runOnIdle{model.viewModelScope.cancel()}}
+    }
+
+    @Test fun pendingCloseRetainsAdmissionUntilBothSidesHaveFinished(){
+        for(workerFirst in listOf(false,true)){
+            var slots=0
+            var closes=0
+            val owner=DocumentStream{slots++}
+            val scheduled=mutableListOf<Runnable>()
+            val executor=java.util.concurrent.Executor{scheduled.add(it)}
+            owner.consume(object:java.io.ByteArrayInputStream(byteArrayOf()){
+                override fun close(){closes++;throw java.io.IOException("retired close")}
+            }){
+                owner.closeAsync(executor)
+                owner.closeAsync(executor)
+            }
+            assertEquals(1,scheduled.size)
+            if(workerFirst)owner.workerFinished() else scheduled.single().run()
+            assertEquals(0,slots)
+            if(workerFirst)scheduled.single().run() else owner.workerFinished()
+            owner.workerFinished()
+            assertEquals(1,slots)
+            assertEquals(1,closes)
+        }
+    }
+
     @Test fun registerCompletionCannotUndoAnotherBookOrCloseTheWrongScreen(){
         start()
         val model=ui.activity.model

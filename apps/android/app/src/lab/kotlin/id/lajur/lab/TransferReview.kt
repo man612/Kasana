@@ -12,6 +12,7 @@ import id.lajur.mobile.BookSync
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlinx.serialization.encodeToString
 
 @Composable private fun TransferSide(label:String,account:Account) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=4.dp),
@@ -207,8 +208,10 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     val source=Account(id(),"Tunai","#277359","TN",250000L)
     val target=Account(id(),"Tabungan","#426bb9","TB",0L)
     private val authority=SyntheticGrantSource { android.os.SystemClock.elapsedRealtime() }.apply {
-        connect(GrantBinding("7","demo",mapOf("cash" to source.id,"savings" to target.id),"cash")){
-            listOf(source,target).map{GrantAccount(it.id,7,"IDR",it.opening,"active",GrantRole(true))}
+        connectProjection(GrantBinding("7","demo",mapOf("cash" to source.id,"savings" to target.id),"cash")){
+            val rows=listOf(source,target).map{GrantAccount(it.id,7,"IDR",it.opening,"active",GrantRole(true))}
+            val wire=kotlinx.serialization.json.Json.encodeToString(rows)
+            """{"status":"success","response":$wire}"""
         }
     }
     private val gate=LinkedTransfers(TransferDesk(BookSync<Long>()),authority)

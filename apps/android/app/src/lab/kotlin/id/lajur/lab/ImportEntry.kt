@@ -145,8 +145,8 @@ internal class ImportDraft {
                 listOf("import-use-file","import-use-text"),if(manual)1 else 0,!session.saving,spoken=full,source=true){i->
                 input.manual=i==1
                 model.update{
-                    if(panel==Panel.RegisterImport)copy(register=register.copy(issue=null),documentBusy=false)
-                    else copy(portfolioImport=portfolioImport.copy(issue=null),documentBusy=false)
+                    if(panel==Panel.RegisterImport)copy(register=register.copy(issue=null),documentBusy=false,documentTimedOut=false)
+                    else copy(portfolioImport=portfolioImport.copy(issue=null),documentBusy=false,documentTimedOut=false)
                 }
             }
             options()

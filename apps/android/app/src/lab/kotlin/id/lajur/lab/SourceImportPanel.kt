@@ -56,26 +56,47 @@ internal fun android.content.ContentResolver.documentSize(uri:Uri,signal:android
 // Normal completion and cancellation compete for ownership of close().
 // If openInputStream returns after cancellation, the first activity check
 // inside consume throws and the reader closes the late stream itself.
-internal class DocumentStream {
+internal class DocumentStream(private val release:()->Unit={}) {
     val signal=android.os.CancellationSignal()
     private val active=java.util.concurrent.atomic.AtomicReference<java.io.InputStream?>()
+    private var finished=false
+    private var closing=false
+    @Volatile private var cancelled=false
     fun <T> consume(input:java.io.InputStream,read:(java.io.InputStream)->T):T {
         check(active.compareAndSet(null,input))
         try {
+            if(cancelled)throw java.util.concurrent.CancellationException()
             return read(input)
         } finally {
             if(active.compareAndSet(input,null))input.close()
         }
     }
+
+    // One admission covers both the original provider call and any
+    // asynchronous close. Neither a stuck close nor a late open can
+    // exhaust the executor with new work while reporting a free slot.
+    @Synchronized fun workerFinished(){
+        if(finished)return
+        finished=true
+        if(!closing)release()
+    }
+    @Synchronized private fun closeFinished(){
+        closing=false
+        if(finished)release()
+    }
     fun closeAsync(executor:java.util.concurrent.Executor){
-        val stream=active.getAndSet(null)
-        if(stream==null){
-            executor.execute { try { signal.cancel() } catch(_:Exception) { } }
-            return
+        synchronized(this){
+            if(finished || cancelled)return
+            cancelled=true
+            closing=true
         }
+        val stream=active.getAndSet(null)
         executor.execute {
-            // The result is already retired. Never publish on close failure.
-            try { stream.close() } catch(_:Exception) { }
+            try {
+                if(stream==null)signal.cancel() else stream.close()
+            } catch(_:Exception) {
+                // A retired result never commits, including on close failure.
+            } finally {closeFinished()}
         }
     }
 }
@@ -85,6 +106,7 @@ internal fun readSourcePreflight(context:Context,uri:Uri,source:ImportSource,han
     val resolver=context.contentResolver
     val size=resolver.documentSize(uri,handle.signal)
     checkActive()
+    if(size!=null && size>source.maxBytes())return PreflightResult.Rejected(PreflightIssue.Size)
     val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null,handle.signal)?.use{cursor->
         if(cursor.moveToFirst())cursor.getString(0)else null
     }?:return PreflightResult.Rejected(PreflightIssue.Extension)
@@ -141,7 +163,7 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
     if(!money && !busy)ImportSelection(listOf(s("Dari file","From file"),s("Tempel teks","Paste text")),
         listOf("statement-file-mode","statement-text-mode"),if(manual)1 else 0,!session.saving){i->
         manual=i==1
-        model.update{copy(sourceIssue=null,documentBusy=false)}
+        model.update{copy(sourceIssue=null,documentBusy=false,documentTimedOut=false)}
     }
     if(!manual || busy){
         ImportDocument(if(money)"Microsoft Money" else s("Berkas mutasi","Statement files"),

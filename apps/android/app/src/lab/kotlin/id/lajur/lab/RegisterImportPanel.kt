@@ -76,6 +76,12 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                 }){Error()}
         }
         else->{
+            if(w.inspecting && preview.ready && preview.book===ledger){
+                RegisterItems(preview){
+                    model.update{if(panel==Panel.RegisterImport && register===w)back() else this}
+                }
+                return
+            }
             val blocked=!preview.ready || !preview.applies(session)
             val consent=session.registerConsent?.takeIf{it.preview===preview}
             val reason=when{
@@ -87,6 +93,23 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                 else->null
             }
             ImportChoiceForm({
+                if(w.example!=null && w.alternate!=null && !preview.replay && preview.applies(session)){
+                    val sample=w.example
+                    val day=preview.order==CsvDateOrder.DayFirst
+                    val current=if(day)sample.dayFirst else sample.monthFirst
+                    val other=if(day)sample.monthFirst else sample.dayFirst
+                    fun display(date:java.time.LocalDate?)=if(date==null)s("Tidak valid","Invalid") else s.day(date)+" "+date.year
+                    Card(Modifier.testTag("register-date-example")){
+                        Label(s("Cek tanggal","Check the date")+" · #"+sample.index,13,true,color=s.muted)
+                        Label(sample.input+" → "+display(current),16,true,
+                            modifier=Modifier.testTag("register-date-reading").semantics{liveRegion=LiveRegionMode.Polite})
+                        val choice=if(other!=null)s("Gunakan ","Use ")+display(other) else
+                            if(day)s("Bulan dulu","Month first")else s("Hari dulu","Day first")
+                        Action(choice,Modifier.fillMaxWidth().testTag("register-switch-date"),enabled=!session.saving){
+                            model.switchRegisterDates(w)
+                        }
+                    }
+                }
                 if(preview.problems.isNotEmpty()){
                     Card(Modifier.testTag("register-issues")){
                         Label(s("Perlu diperbaiki","Needs attention")+" · "+preview.problems.size,15,true,
@@ -118,6 +141,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     if(preview.transferCount>0)ValuePair(preview.transferCount.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
                     if(!blocked && preview.unknownCurrency)Label(s("Mata uang belum diketahui. Pastikan semua rekening memakai IDR.","Unknown currency. Check that every account uses IDR."),13,color=symbolColor(LajurGlyph.Clock))
                 }
+                if(!blocked)RegisterMovementSummary(preview){model.inspectRegister(preview)}
                 if(preview.replay)Card{
                     PanelHeading(LajurGlyph.Shield,w.format.title,s("Salinan terdeteksi","Duplicate detected"),s.blue)
                     Label(s("Rekening dan transaksi yang sama tidak ditambahkan lagi.",
@@ -127,8 +151,8 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     Modifier.fillMaxWidth().testTag("register-retry"),true,!session.saving){
                     model.update{if(panel==Panel.RegisterImport && register.preview===preview)back() else this}
                 }
-                if(preview.names.isNotEmpty() && !preview.replay)Label(s("Rincian rekening","Account details"),14,true)
-                if(preview.names.isNotEmpty() && !preview.replay)PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                if(!blocked && preview.names.isNotEmpty())Label(s("Rincian rekening","Account details"),14,true)
+                if(!blocked && preview.names.isNotEmpty())PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     items(preview.names,key={it}){name->
                         val rows=preview.byAccount.getValue(name)
                         val net=rows.fold(0L){sum,r->checkedSum(sum,r.signed)}

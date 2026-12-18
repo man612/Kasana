@@ -906,4 +906,143 @@ class TransferJournalTest {
             assertTrue(disk.open().snapshot()!!.isEmpty())
         } finally { release.countDown();pool.shutdownNow() }
     }
+
+    private val capture get()=org.json.JSONObject(observedTransfer)
+    private fun projection(name:String)=capture.getJSONObject(name).toString()
+    private val capturedProof get()=capture.getJSONObject("proof").let{
+        ReceiptReply(it.getInt("code"),it.getString("contentType"),it.getString("cacheControl"),it.getString("body"))
+    }
+    private val capturedIds get()=capture.getJSONObject("start").getJSONArray("response").let{
+        mapOf("cash" to it.getJSONObject(0).getString("id"),"bank" to it.getJSONObject(1).getString("id"))
+    }
+    private val capturedLink get()=BookLink("lab","1",capturedIds)
+    private fun resumeTrace(disk:Disk,source:SyntheticGrantSource):LinkedTransfers? {
+        val owner=LinkedTransfers(disk.desk(),source)
+        val request=owner.begin("lab","cash","bank",capturedLink)!!
+        return owner.takeIf{it.complete(request,source.answer(request))}
+    }
+
+    @Test fun readOnlyPostgresPlaybackSurvivesMissingSessionConflictLostOwnerAndColdReopen()=temporary{disk->
+        val receipt=decodeReceipt(capturedProof.body,true)!!
+        val scope=GrantBinding("1","lab",capturedIds,"cash")
+        var response=projection("start")
+        var reads=0
+        authority.connectProjection(scope){reads++;response}
+        val pending=resumeTrace(disk,authority)!!.prepare(receipt.command,31700L)!!
+        assertEquals(capturedIds["cash"],pending.account)
+        assertEquals(capturedIds["bank"],pending.to)
+        assertEquals(1,reads)
+        val bytes=disk.file.readBytes()
+        response=projection("after")
+        for((status,state) in listOf("missing" to ProofState.Missing,"expired" to ProofState.Expired,
+            "conflict" to ProofState.Conflict)){
+            val owner=resumeTrace(disk,authority)!!
+            val ticket=owner.lookup()!!
+            assertEquals(state,owner.inspect(ticket,ReceiptReply(capture.getInt(status))))
+            assertEquals(ProofState.Stale,owner.inspect(ticket,capturedProof))
+            assertArrayEquals(bytes,disk.file.readBytes())
+        }
+        val active=resumeTrace(disk,authority)!!
+        val ticket=active.lookup()!!
+        // Ownership changes in the provider without replacing our in-memory source.
+        val removed=capture.getJSONObject("removed")
+        response=removed.getJSONObject("limited").toString()
+        assertEquals(404,removed.getInt("code"))
+        assertEquals(ProofState.Stale,active.inspect(ticket,capturedProof))
+        assertNull(resumeTrace(disk,authority))
+        assertArrayEquals(bytes,disk.file.readBytes())
+        response=projection("restored")
+        val fresh=resumeTrace(disk,authority)!!
+        assertNull(fresh.prepare(id(),31700L))
+        val readOnly=resumeTrace(disk,authority)!!
+        val count=reads
+        assertEquals(ProofState.Verified,readOnly.inspect(readOnly.lookup()!!,capturedProof))
+        assertEquals(count+1,reads)
+        val saved=disk.open().snapshot()!!.single()
+        assertTrue(saved.confirmed)
+        assertEquals(receipt.legs.first().pair,saved.pair)
+        assertEquals(receipt.command,saved.id)
+        assertNull(resumeTrace(disk,authority)!!.lookup())
+        assertNull(resumeTrace(disk,authority)!!.prepare(receipt.command,31700L))
+    }
+
+    @Test fun accountWireRejectsDuplicateCoercedTruncatedOrNonOwnerEvidence(){
+        val scope=GrantBinding("1","lab",capturedIds,"cash")
+        val text=projection("after")
+        fun accept(input:String?)=decodeGrantProjection(input)?.let(scope::project)
+        assertEquals(-31700L,accept(text)!!.sourceBalance)
+        for(i in text.indices)assertNull(accept(text.take(i)))
+        for(bad in listOf(null,"",text+"[]",text+" ".repeat(4096),
+            text.replaceFirst("\"userId\":1","\"userId\":\"1\""),
+            text.replaceFirst("\"userId\":1","\"userId\":1,\"userId\":1"),
+            text.replaceFirst("\"userId\":1","\"userId\":2"),
+            text.replaceFirst("\"isOwner\":true","\"isOwner\":false,\"isOwner\":true"),
+            text.replaceFirst("\"isOwner\":true","\"isOwner\":\"true\""),
+            text.replaceFirst("\"isOwner\":true","\"isOwner\":false"),
+            text.replaceFirst("active","archived"),text.replaceFirst("IDR","USD"),
+            text.replaceFirst("success","failure"),
+            text.replaceFirst("-31700","-31700.5"),text.replaceFirst("-31700","-31700e0"),
+            text.replaceFirst("-31700","9007199254740992"),
+            text.replaceFirst(capturedIds.getValue("bank"),capturedIds.getValue("cash")))){
+            assertNotEquals(text,bad)
+            assertNull(accept(bad))
+        }
+    }
+
+    @Test fun receiptRecheckDoesNotExtendTheOriginalDeadlineOrBlockRevocation()=temporary{disk->
+        var time=0L
+        val source=SyntheticGrantSource{time}
+        val scope=GrantBinding("1","lab",capturedIds,"cash")
+        val receipt=decodeReceipt(capturedProof.body,true)!!
+        source.connectProjection(scope){projection("start")}
+        resumeTrace(disk,source)!!.prepare(receipt.command,31700L)!!
+        val before=disk.file.readBytes()
+        for(expire in listOf(false,true)){
+            val entered=java.util.concurrent.CountDownLatch(1)
+            val release=java.util.concurrent.CountDownLatch(1)
+            var count=0
+            source.connectProjection(scope){
+                if(++count==2){
+                    entered.countDown()
+                    check(release.await(8,TimeUnit.SECONDS))
+                }
+                projection("after")
+            }
+            val gate=resumeTrace(disk,source)!!
+            val ticket=gate.lookup()!!
+            val pool=Executors.newFixedThreadPool(2)
+            try {
+                val answer=pool.submit<ProofState>{gate.inspect(ticket,capturedProof)}
+                assertTrue(entered.await(8,TimeUnit.SECONDS))
+                if(expire)time+=60000L else pool.submit{source.replace(null)}.get(3,TimeUnit.SECONDS)
+                release.countDown()
+                assertEquals(ProofState.Stale,answer.get(8,TimeUnit.SECONDS))
+                assertArrayEquals(before,disk.file.readBytes())
+                assertFalse(disk.open().snapshot()!!.single().confirmed)
+            }finally{release.countDown();pool.shutdownNow()}
+        }
+    }
+
+    @Test fun receiptRefreshAcceptsNewBalancesButRefusesMalformedOrFailedLookups()=temporary{disk->
+        val binding=GrantBinding("1","lab",capturedIds,"cash")
+        val receipt=decodeReceipt(capturedProof.body,true)!!
+        var current:String?=projection("start")
+        authority.connectProjection(binding){current?:throw java.io.IOException("missing projection")}
+        resumeTrace(disk,authority)!!.prepare(receipt.command,31700L)!!
+        val before=disk.file.readBytes()
+        for(bad in listOf(null,"",projection("after").dropLast(1),projection("after").replace("IDR","EUR"))){
+            current=projection("start")
+            val gate=resumeTrace(disk,authority)!!
+            val ticket=gate.lookup()!!
+            current=bad
+            assertEquals(ProofState.Stale,gate.inspect(ticket,capturedProof))
+            assertArrayEquals(before,disk.file.readBytes())
+        }
+        current=projection("start")
+        val gate=resumeTrace(disk,authority)!!
+        val ticket=gate.lookup()!!
+        current=projection("after")
+        assertEquals(ProofState.Verified,gate.inspect(ticket,capturedProof))
+        assertTrue(disk.open().snapshot()!!.single().confirmed)
+    }
 }
