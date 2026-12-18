@@ -3795,7 +3795,7 @@ class LabRenderTest {
         val pending = model.state.value
         assertTrue("Tap did not submit. Panel=${pending.panel} issue=${pending.billIssue} draft=${pending.draft!=null}",
             pending.saving || pending.panel==Panel.BillDetail || pending.billIssue!=null)
-        ui.waitUntil(20000){ !model.state.value.saving }
+        ui.waitUntil(20_000) { ui.runOnIdle { !ui.activity.model.state.value.saving } }
         assertNull(model.state.value.billIssue)
         assertEquals(Panel.BillDetail,model.state.value.panel)
         val next = requireNotNull(model.state.value.ledger)
@@ -3805,4 +3805,64 @@ class LabRenderTest {
         assertEquals(ledger.asOf, next.entries.single { it.id == link.transactionId }.date)
     }
 
+    @Test @Config(sdk = [36], qualifiers = "in-rID-w390dp-h844dp-port-night-mdpi")
+    fun android16PaymentPreviewBackAndPostAreSeparate() {
+        start()
+        assertEquals(36, android.os.Build.VERSION.SDK_INT)
+        assertEquals(36, ui.activity.applicationInfo.targetSdkVersion)
+        val model = ui.activity.model
+        val before = requireNotNull(model.state.value.ledger)
+        val bill = before.bills.first()
+        val owner = before.accounts.single { it.id == bill.accountId }
+        ui.runOnIdle { model.update { copy(english=false, dark=true, panel=Panel.BillDetail, selectedBillId=bill.id) } }
+        ui.onNodeWithTag("bill-pay").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-pay-record").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-next-balance").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("bill-pay-confirm").assertIsDisplayed().assertIsEnabled()
+        capture("bill-review-api36-id-390")
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+        assertEquals(Panel.BillDetail,model.state.value.panel)
+        assertSame(before,model.state.value.ledger)
+        ui.onNodeWithTag("bill-pay").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-pay-mark").assertIsSelected()
+        ui.onNodeWithTag("bill-pay-record").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-pay-confirm").assertIsDisplayed().performClick()
+        ui.waitUntil(20_000) { ui.runOnIdle { !ui.activity.model.state.value.saving } }
+        assertEquals(Panel.BillDetail,model.state.value.panel)
+        val result = requireNotNull(model.state.value.ledger)
+        assertEquals(before.entries.size + 1, result.entries.size)
+        assertEquals(before.balances.getValue(owner) - bill.amount,result.balances.getValue(owner))
+        assertEquals(1,result.bills.single { it.id == bill.id }.periods.size)
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun android16ExportScopeWithLargeTextAndBack() {
+        start()
+        val model = ui.activity.model
+        val before = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(english=false,dark=true,panel=Panel.DataExportConfigure) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("export-accounts").performScrollTo().performClick()
+        val tag = "export-account-"+before.accounts.first().id
+        ui.onNodeWithTag(tag).performScrollTo().performClick().assertIsOn()
+        ui.onNodeWithTag("export-group-Investments").assertDoesNotExist()
+        ui.onNodeWithTag("export-limited").performScrollTo().assertIsDisplayed()
+        val action = ui.onNodeWithTag("export-save")
+        action.assertIsDisplayed().assertIsEnabled()
+        assertTrue(bounds("export-save").height >= 47f)
+        assertTrue(bounds("export-scope").bottom <= bounds("export-save").top)
+        capture("export-limited-api36-large-id-320")
+        ui.onNodeWithTag(tag).performScrollTo().performClick().assertIsOff()
+        action.assertIsNotEnabled()
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+        assertEquals(Panel.DataExport, model.state.value.panel)
+        assertNull(model.state.value.exportRequest)
+        assertSame(before, model.state.value.ledger)
+    }
 }

@@ -454,3 +454,12 @@ action outside the scrolling content and check the bounds, event receipt,
 completed state and exactly one posting. Keep the same timeout. Compare
 December account export counts and account delta against the frozen fixture
 using an independent Python and SQLite calculation.
+
+On 7c0ab9f (run 50233494654), the geometry and submit assertions passed.
+The pending write timed out polling a cached model. Synchronize through
+the activity as in awaitRefundWrite so the Robolectric main looper can
+deliver the worker result. Keep all 20-second bounds and ledger checks.
+The December scope oracle passed. Extend the host test dependency to
+Robolectric 4.16.1 to cover Android 16 as well as the existing API 35
+suite. Verify Back before committing a bill and the pinned export action
+at 320 dp with 150% text. No physical gesture or device timing claim.
