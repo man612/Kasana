@@ -13,10 +13,7 @@ internal data class PortfolioImportMap(val symbol:String?,val date:String?,val s
         return required.all{it in t.headers}&&all.filterNotNull().distinct().size==all.size&&all.all{it in t.headers}&&
             (dateOrder!=null||!requiresDateOrder(t))
     }
-    fun requiresDateOrder(t:CsvTable):Boolean{
-        val pos=t.headers.indexOf(date)
-        return pos>=0&&t.rows.any{it.getOrNull(pos)?.trim()?.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}"))==true}
-    }
+    fun requiresDateOrder(t:CsvTable)=t.localDateExample(date)!=null
 }
 internal fun defaultPortfolioImportMap(t:CsvTable):PortfolioImportMap{
     fun find(vararg alternatives:String)=t.headers.firstOrNull{h->alternatives.any{h.equals(it,true)}}
@@ -24,7 +21,7 @@ internal fun defaultPortfolioImportMap(t:CsvTable):PortfolioImportMap{
         find("side","type","action","jenis"),find("quantity","qty","units","jumlah"),find("price","unit price","harga","price_per_unit"),
         find("fee","fees","biaya","commission"),find("currency","mata uang","currency_code"))
 }
-internal enum class PortfolioImportIssue{Width,Date,Side,Symbol,Quantity,Price,Fee,Currency,Duplicate}
+internal enum class PortfolioImportIssue{Width,Date,Side,Symbol,AmbiguousNumber,Quantity,Price,Fee,Currency,Duplicate}
 internal data class PortfolioImportRow(val index:Int,val event:PortfolioEvent?,val issue:PortfolioImportIssue?)
 internal data class PortfolioImportPreview(val rows:List<PortfolioImportRow>){
     val recommended get()=rows.filter{it.issue==null&&it.event!=null}.map{it.index}.toSet()
@@ -33,15 +30,11 @@ internal data class PortfolioImportResult(val count:Int,val skipped:Int,val befo
 internal data class PortfolioImportWizard(val stage:CsvStage=CsvStage.Upload,val table:CsvTable?=null,val mapping:PortfolioImportMap?=null,
     val preview:PortfolioImportPreview?=null,val selected:Set<Int> = emptySet(),val issue:CsvIssue?=null,val result:PortfolioImportResult?=null,val review:TradeReview?=null)
 
-private fun tradeDate(text:String,order:CsvDateOrder?):LocalDate?{
-    if(text.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))return runCatching{LocalDate.parse(text)}.getOrNull()
-    if(order==null||!text.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}")))return null
-    val p=text.split('/','.','-').map{it.toInt()}
-    return runCatching{if(order==CsvDateOrder.DayFirst)LocalDate.of(p[2],p[1],p[0])else LocalDate.of(p[2],p[0],p[1])}.getOrNull()
-}
+private val ambiguousTrade=Regex("""[0-9]{1,3}[.,]000""")
+private val wholeTrade=Regex("""[0-9]{1,15}(\.0{1,8})?""")
 private fun wholeTradeNumber(s:String,limit:Long):Long?{
     // Permit broker decimal formatting only if fractional part is exactly zero.
-    if(!s.matches(Regex("[0-9]{1,15}(\\.0{1,8})?")))return null
+    if(!wholeTrade.matches(s))return null
     return runCatching{BigDecimal(s).longValueExact()}.getOrNull()?.takeIf{it in 0..limit}
 }
 private fun PortfolioEvent.tradeKey()=listOf(kind.name,date.toString(),symbol,units.toString(),price.toString(),fee.toString()).joinToString("|")
@@ -58,7 +51,7 @@ internal fun Ledger.previewPortfolioImport(portfolioId:String,t:CsvTable,m:Portf
         fun bad(issue:PortfolioImportIssue)=PortfolioImportRow(i+1,null,issue)
         if(row.size!=t.headers.size)return@mapIndexed bad(PortfolioImportIssue.Width)
         fun cell(h:String?)=h?.let{row[cols.getValue(it)].trim()}.orEmpty()
-        val day=tradeDate(cell(m.date),m.dateOrder)?.takeIf{it.year>=1900&&it<=asOf}?:return@mapIndexed bad(PortfolioImportIssue.Date)
+        val day=parseCsvDate(cell(m.date),m.dateOrder)?.takeIf{it.year>=1900&&it<=asOf}?:return@mapIndexed bad(PortfolioImportIssue.Date)
         val kind=when(cell(m.side).lowercase(Locale.ROOT)){
             "buy","beli","b"->PortfolioEventKind.Buy
             "sell","jual","s"->PortfolioEventKind.Sell
@@ -66,6 +59,10 @@ internal fun Ledger.previewPortfolioImport(portfolioId:String,t:CsvTable,m:Portf
         }
         val symbol=cell(m.symbol).uppercase(Locale.ROOT)
         if(!symbol.matches(Regex("[A-Z0-9][A-Z0-9._-]{0,29}")))return@mapIndexed bad(PortfolioImportIssue.Symbol)
+        if(listOf(m.quantity,m.price,m.fee).any { h->
+            val value=cell(h)
+            ambiguousTrade.matches(value) && value.any{it in '1'..'9'}
+        })return@mapIndexed bad(PortfolioImportIssue.AmbiguousNumber)
         val quantity=wholeTradeNumber(cell(m.quantity),1_000_000_000)?.takeIf{it>0}?:return@mapIndexed bad(PortfolioImportIssue.Quantity)
         val price=wholeTradeNumber(cell(m.price),ACCOUNT_INPUT_LIMIT)?.takeIf{it>0}?:return@mapIndexed bad(PortfolioImportIssue.Price)
         val fee=if(m.fee==null||cell(m.fee).isBlank())0L else wholeTradeNumber(cell(m.fee),ACCOUNT_INPUT_LIMIT)?:return@mapIndexed bad(PortfolioImportIssue.Fee)

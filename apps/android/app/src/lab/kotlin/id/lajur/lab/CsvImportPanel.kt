@@ -25,6 +25,8 @@ private fun Style.csvProblem(issue:CsvRowIssue)=when(issue){
     CsvRowIssue.Credit->invoke("Kredit harus rupiah bulat tanpa tanda atau pemisah.","Credit must be unsigned whole rupiah without grouping.")
     CsvRowIssue.Note->invoke("Catatan terlalu panjang","Note too long")
     CsvRowIssue.Width->invoke("Jumlah kolom berbeda","Column count differs")
+    CsvRowIssue.ConflictingRef->invoke("ID bank sama, tanggal atau nominal berbeda. Periksa mutasi asli.",
+        "Same bank ID, different date or amount. Check the original statement.")
     CsvRowIssue.DuplicateRef->invoke("Identitas OFX sudah tercatat","OFX identity already recorded")
     CsvRowIssue.BeforeOpening->invoke("Sebelum rekening dibuka","Before account opening")
 }
@@ -40,6 +42,18 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     val stage=wizard.stage
     val reduced=LocalReducedMotion.current
     @Composable fun Error(){
+        if(wizard.format==ImportFormat.Ofx && wizard.ofxProblem!=null){
+            val warning=when(wizard.ofxProblem){
+                OfxProblem.Correction->s("File memuat koreksi bank. Periksa mutasi terbaru agar transaksi lama tidak dihitung lagi.",
+                    "Bank corrections detected. Review the latest statement to avoid counting an old entry twice.")
+                OfxProblem.Currency->s("Pilih mutasi dalam rupiah tanpa konversi mata uang.",
+                    "Choose an IDR statement without currency conversion.")
+                OfxProblem.Structure->s("Gunakan file lengkap dari satu rekening. Periksa kembali hasil ekspor.",
+                    "Choose a complete export from a single account.")
+            }
+            Label(warning,13,true,s.red,Modifier.testTag("ofx-problem").semantics{liveRegion=LiveRegionMode.Polite})
+            return
+        }
         wizard.issue?.let{issue->Label(when(issue){
             CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
             CsvIssue.Format->s("Format tidak valid / tidak didukung, atau melebihi batas lab (2 MB / 2.000 baris).","Invalid / unsupported format or exceeds lab limits (2 MB / 2,000 rows).")
@@ -77,9 +91,16 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                         RevealItem(0){Card{
                             PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"))
                             Label(s("Pemisah","Delimiter")+" · "+when(t.delimiter){','->s("Koma","Comma");';'->s("Titik koma","Semicolon");else->"Tab"},12,color=s.muted)
-                            Label(if(map.credit==null)s("Rupiah bulat tanpa pemisah ribuan. Minus berarti pengeluaran.","Whole rupiah without grouping. Negative means expense.")
-                                else s("Debit keluar, kredit masuk. Isi satu sisi dengan rupiah bulat positif. Sisi lainnya kosong atau nol.",
-                                    "Debit is outgoing, credit incoming. Use positive whole rupiah on one side and zero or blank on the other."),12,color=s.muted)
+                            Label(when(map.direction){
+                                StatementDirection.Debit->s("Debit saja. Angka positif dihitung sebagai pengeluaran.",
+                                    "Debit only. Positive values count as expenses.")
+                                StatementDirection.Credit->s("Kredit saja. Angka positif dihitung sebagai pemasukan.",
+                                    "Credit only. Positive values count as income.")
+                                StatementDirection.Split->s("Debit keluar, kredit masuk. Isi satu sisi dengan rupiah bulat positif. Sisi lainnya kosong atau nol.",
+                                    "Debit is outgoing, credit incoming. Use positive whole rupiah on one side and zero or blank on the other.")
+                                StatementDirection.Signed->s("Rupiah bulat tanpa pemisah ribuan. Minus berarti pengeluaran.",
+                                    "Whole rupiah without grouping. Negative means expense.")
+                            },12,color=s.muted,modifier=Modifier.testTag("csv-direction"))
                         }}
                         RevealItem(1){Card{
                             Label(s("Kolom file","File columns"),15,true)
@@ -96,7 +117,9 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             }
                             if(t.format==ImportFormat.Ofx)Label(s("Tanggal, nominal dan catatan telah dibaca langsung dari OFX. Periksa rekening tujuan.","Date, amount and note are read directly from OFX. Check the destination account."),13,color=s.muted)
                             else {
-                            choice("date",s("Tanggal","Date"),map.date,false){if(it!=null)update(map.copy(date=it))}
+                            choice("date",s("Tanggal","Date"),map.date.ifBlank{null},false){
+                                if(it!=null && it!=map.date)update(map.copy(date=it,dateOrder=null))
+                            }
                             if(t.headers.size>=3) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                     Action(s("Satu kolom","One amount"),Modifier.weight(1f).testTag("csv-single"),map.credit==null,!session.saving) {
@@ -109,15 +132,23 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                     }
                                 }
                             }
-                            choice("amount",if(map.credit==null)s("Nominal bertanda","Signed amount")else s("Debit · keluar","Debit · out"),map.amount.takeIf{it.isNotEmpty()},false){if(it!=null)update(map.copy(amount=it))}
+                            choice("amount",when(map.direction){
+                                StatementDirection.Signed->s("Nominal bertanda","Signed amount")
+                                StatementDirection.Credit->s("Kredit · masuk","Credit · in")
+                                else->s("Debit · keluar","Debit · out")
+                            },map.amount.takeIf{it.isNotEmpty()},false){if(it!=null)update(map.copy(amount=it))}
                             if(map.credit!=null) {
                                 choice("credit",s("Kredit · masuk","Credit · in"),map.credit.takeIf{it.isNotEmpty()},false){if(it!=null)update(map.copy(credit=it))}
-                                if(map.credit.isBlank()||map.credit in listOf(map.date,map.amount,map.note)||map.amount==map.note)
-                                    Label(s("Pilih kolom yang berbeda untuk setiap nilai.","Choose a separate column for each value."),12,color=s.red)
                             }
                             choice("note",s("Catatan","Note"),map.note,true){update(map.copy(note=it))}
-                            if(map.requiresDateOrder(t)&&map.dateOrder==null)Label(s("Pilih urutan tanggal sebelum melanjutkan.","Choose the date order before continuing."),12,color=s.muted)
-                            ImportDateOrder(map.dateOrder,!session.saving,csv=true){update(map.copy(dateOrder=it))}
+                            val columns=listOfNotNull(map.date,map.amount,map.note,map.credit)
+                            if(columns.any{it.isBlank()})Label(s("Pilih kolom yang belum dipetakan. Angka debit positif berarti uang keluar.",
+                                "Map missing columns. A positive debit means money out."),13,color=s.muted,modifier=Modifier.testTag("csv-unmapped"))
+                            else if(map.oppositePresent(t))Label(s("Gunakan debit untuk uang keluar dan kredit untuk uang masuk. Petakan kedua kolom.",
+                                "Map both columns, debit for money out and credit for money in."),13,color=s.red,modifier=Modifier.testTag("csv-direction-error"))
+                            else if(columns.distinct().size!=columns.size)Label(s("Pilih kolom yang berbeda untuk setiap nilai.",
+                                "Choose a separate column for each value."),13,color=s.red,modifier=Modifier.testTag("csv-overlap"))
+                            ImportDateExample(t,map.date,map.dateOrder,!session.saving,true){update(map.copy(dateOrder=it))}
                             }
                         }}
                         RevealItem(2){Card{
@@ -337,6 +368,22 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
 @Composable internal fun ImportChoiceForm(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit){
     val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
     ScrollableFormWithPinnedAction(rememberScrollState(),body,footer,fadeEdges=scale<=1.3f)
+}
+
+@Composable internal fun ImportDateExample(table:CsvTable,column:String?,choice:CsvDateOrder?,
+    enabled:Boolean,csv:Boolean,change:(CsvDateOrder)->Unit){
+    val s=style
+    val sample=remember(table,column){table.localDateExample(column)}?:return
+    Label(s("Urutan tanggal","Date order"),13,true)
+    ImportDateOrder(choice,enabled,csv,change)
+    val date=parseCsvDate(sample,choice)
+    val text=when{
+        choice==null -> s("Pilih cara membaca ","Choose how to read ")+sample
+        date!=null -> sample+" → "+s.day(date)+" "+date.year
+        else -> sample+s(" tidak valid. Periksa urutan tanggal."," is invalid. Check the date order.")
+    }
+    Label(text,13,true,when{choice==null->s.muted;date==null->s.red;else->s.green},
+        Modifier.testTag("mapped-date").semantics{liveRegion=LiveRegionMode.Polite})
 }
 
 @Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,change:(CsvDateOrder)->Unit){

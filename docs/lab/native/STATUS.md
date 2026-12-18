@@ -1067,3 +1067,37 @@ permission or authenticated service has been enabled in the app.
   remain unverified. Use the CI result for this revision for test counts.
 
 Android host job 155527548380 at 786cc50 also passed before these changes.
+
+## G-N5 and G-N6 · Bank and broker import consistency
+
+Android run 50408163485 at 786cc50 passed 475 app and 61 shared tests.
+The next revision extends the register review work to bank and trade files.
+
+- Recognize a lone debit or credit column and state its direction in the
+  mapping step. Do not guess based on column position. Disable overlapping
+  mappings, reversed known columns or incomplete debit and credit pairs.
+  Show an example for local dates and clear the order on column change.
+- Use the same strict local date parser for trades and statements. Decline
+  ambiguous three-zero grouping for nonzero trade units, prices and fees.
+- Accept the bounded OFX processing instruction in the XML header.
+  Decline corrections, currency overrides and mismatched statement or
+  record boundaries in the supported subset. Two rows sharing an OFX ID
+  with different posting dates or amounts are both blocked. Check the
+  original posting facts after encrypted reopen. No automatic correction,
+  multi-account or full OFX compatibility is implied.
+- Separate file guidance and paste state in the YNAB sheet. The file
+  illustration is decorative. The count is text, and does not replace
+  byte, row or format checks.
+
+References include the [OFX 2.2 specification](https://financialdataexchange.org/common/Uploaded%20files/OFX%20files/OFX%202.2.pdf),
+[OFX Banking](https://www.financialdataexchange.org/common/Uploaded%20files/OFX%20files/OFX%20Banking%20Specification%20v2.3.pdf),
+[Actual file import](https://actualbudget.org/docs/transactions/importing/),
+[Android AtomicFile](https://android.googlesource.com/platform/frameworks/base/+/HEAD/core/java/android/util/AtomicFile.java),
+and [Kotlin interruptible execution](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/run-interruptible.html).
+
+Android run 50409331607 at ed01918 passed 488 app and 61 shared tests with
+574 synthetic PNGs. This includes the captured PostgreSQL replay. The
+following revision adds the bank and broker changes above and a compact
+type picker to keep all register filters reachable at 320 dp and 150%
+font size. Use the matching run for these new checks. Physical performance
+and release remain open.

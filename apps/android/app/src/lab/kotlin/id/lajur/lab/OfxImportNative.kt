@@ -5,6 +5,9 @@ import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+internal enum class OfxProblem { Correction, Currency, Structure }
+internal class UnsupportedOfx(val reason:OfxProblem):IllegalArgumentException()
+
 // Bounded single-account bank/credit-card statement reader. No XML entity expansion,
 // external fetch, embedded script, securities transactions, foreign FX or fractional IDR.
 internal fun parseOfx(text:String):CsvTable {
@@ -12,10 +15,27 @@ internal fun parseOfx(text:String):CsvTable {
     val src=text.removePrefix("\uFEFF")
     require(src.none{it.isISOControl()&&it !in listOf('\r','\n','\t')})
     require(!src.contains("<!")) // No declarations, external entities, CDATA or comments.
+    // A correction changes an earlier transaction. Never reinterpret it
+    // as another expense. Overrides of statement currency are out of scope.
+    if(Regex("""(?i)<(?:CORRECTFITID|CORRECTACTION)\b""").containsMatchIn(src))
+        throw UnsupportedOfx(OfxProblem.Correction)
+    if(Regex("""(?i)<(?:CURRENCY|ORIGCURRENCY|CURSYM|CURRATE)\b""").containsMatchIn(src))
+        throw UnsupportedOfx(OfxProblem.Currency)
+    fun countTag(name:String):Int {
+        val starts=Regex("(?i)<"+name+">").findAll(src).count()
+        val ends=Regex("(?i)</"+name+">").findAll(src).count()
+        if(starts!=ends)throw UnsupportedOfx(OfxProblem.Structure)
+        return starts
+    }
+    if(countTag("OFX")!=1 || countTag("STMTRS")+countTag("CCSTMTRS")!=1 || countTag("BANKTRANLIST")!=1)
+        throw UnsupportedOfx(OfxProblem.Structure)
+    val recordCount=countTag("STMTTRN")
+    if(recordCount !in 1..2000)throw UnsupportedOfx(OfxProblem.Structure)
     val root=Regex("(?is)<OFX>\\s*(.*?)</OFX>").findAll(src).toList()
     require(root.size==1&&src.substring(root.single().range.last+1).isBlank())
     val prefix=src.substring(0,root.single().range.first).trim()
-    require(prefix.isBlank()||prefix.matches(Regex("(?is)<\\?xml[^<>]*\\?>"))||
+    val xmlPrefix=Regex("""(?is)(?:<\?xml\s+[^<>?]{1,512}\?>\s*)?(?:<\?OFX\s+[^<>?]{1,1024}\?>)?""")
+    require(prefix.isBlank()||xmlPrefix.matches(prefix)||
         prefix.lines().filter{it.isNotBlank()}.all{it.matches(Regex("[A-Z0-9]+:[^<>]*"))})
     val body=root.single().groupValues[1]
     val statements=Regex("(?is)<(STMTRS|CCSTMTRS)>(.*?)</\\1>").findAll(body).toList()
@@ -26,7 +46,7 @@ internal fun parseOfx(text:String):CsvTable {
         require(hits.size<=1)
         return hits.singleOrNull()?.groupValues?.get(1)?.trim()
     }
-    require(field(statement,"CURDEF")?.uppercase()=="IDR")
+    if(field(statement,"CURDEF")?.uppercase()!="IDR")throw UnsupportedOfx(OfxProblem.Currency)
     val account=field(statement,"ACCTID")?.takeIf{it.isNotBlank()&&it.length<=200}?:error("Account missing")
     val bank=field(statement,"BANKID").orEmpty()
     val accountType=field(statement,"ACCTTYPE").orEmpty()
@@ -35,7 +55,7 @@ internal fun parseOfx(text:String):CsvTable {
     require(list.size==1)
     val chunk=list.single().groupValues[1]
     val records=Regex("(?is)<STMTTRN>(.*?)</STMTTRN>").findAll(chunk).toList()
-    require(records.size in 1..2000&&Regex("(?i)<STMTTRN>").findAll(chunk).count()==records.size)
+    if(records.size!=recordCount)throw UnsupportedOfx(OfxProblem.Structure)
     fun safeText(value:String)=value.replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"")
         .replace("&apos;","'").replace("&amp;","&")
     fun identity(fit:String):String{
@@ -50,6 +70,8 @@ internal fun parseOfx(text:String):CsvTable {
         val date=field(raw,"DTPOSTED").orEmpty()
         // The statement's own transaction day is used; offset/time-of-day isn't imported.
         require(date.matches(Regex("[0-9]{8}(?:[0-9]{6}(?:\\.[0-9]{1,6})?(?:\\[[^\\[\\]<>]{1,30}\\])?)?")))
+        if(date.length>8)java.time.LocalTime.of(date.substring(8,10).toInt(),
+            date.substring(10,12).toInt(),date.substring(12,14).toInt())
         val parsedDate=LocalDate.parse(date.take(8),DateTimeFormatter.BASIC_ISO_DATE)
         val amount=field(raw,"TRNAMT").orEmpty()
         require(amount.matches(Regex("[+-]?[0-9]{1,12}(?:\\.[0-9]{1,6})?")))

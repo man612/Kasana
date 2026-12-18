@@ -19,6 +19,8 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
     PortfolioImportIssue.Date->invoke("Tanggal tidak valid","Invalid date")
     PortfolioImportIssue.Side->invoke("Jenis bukan beli/jual","Unsupported transaction side")
     PortfolioImportIssue.Symbol->invoke("Simbol tidak valid","Invalid symbol")
+    PortfolioImportIssue.AmbiguousNumber->invoke("Gunakan angka tanpa pemisah untuk unit, harga dan biaya. Contoh 12000.",
+        "Remove separators from units, price and fees. Example 12000.")
     PortfolioImportIssue.Quantity->invoke("Unit harus bulat positif","Whole positive units required")
     PortfolioImportIssue.Price->invoke("Harga IDR tidak valid","Invalid IDR price")
     PortfolioImportIssue.Fee->invoke("Biaya IDR tidak valid","Invalid IDR fee")
@@ -60,17 +62,14 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                         }
                     }
                 }
-                choice("date",s("Tanggal","Date"),m.date){update(m.copy(date=it))}
+                choice("date",s("Tanggal","Date"),m.date){if(it!=m.date)update(m.copy(date=it,dateOrder=null))}
                 choice("symbol",s("Simbol","Symbol"),m.symbol){update(m.copy(symbol=it))}
                 choice("side",s("Jenis beli/jual","Buy/sell side"),m.side){update(m.copy(side=it))}
                 choice("quantity",s("Unit bulat","Whole units"),m.quantity){update(m.copy(quantity=it))}
                 choice("price",s("Harga per unit","Unit price"),m.price){update(m.copy(price=it))}
                 choice("fee",s("Biaya (opsional)","Fee (optional)"),m.fee){update(m.copy(fee=it))}
                 choice("currency",s("Mata uang (opsional)","Currency (optional)"),m.currency){update(m.copy(currency=it))}
-                if(m.requiresDateOrder(t)){
-                    Label(s("Pilih urutan tanggal","Choose date order"),13,true)
-                    ImportDateOrder(m.dateOrder,!session.saving){update(m.copy(dateOrder=it))}
-                }
+                ImportDateExample(t,m.date,m.dateOrder,!session.saving,false){update(m.copy(dateOrder=it))}
                 Error()
             },{
                 Action(s("Periksa transaksi","Review trades"),Modifier.fillMaxWidth().testTag("portfolio-import-review"),true,m.valid(t)&&!session.saving){model.reviewPortfolioImport()}

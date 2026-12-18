@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +42,67 @@ import androidx.compose.ui.unit.dp
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Label(title,17,true)
             Label(detail,12,color=s.muted)
+        }
+    }
+}
+
+// Keep file information readable separately from the decorative paper stack.
+// Compact and paste modes reserve space for the controls and the keyboard.
+@Composable private fun RegisterIntro(title:String,manual:Boolean,characters:Int) {
+    val s=style
+    val compact=LocalDensity.current.fontScale>=1.5f
+    if(compact){
+        Label("Register · CSV / TSV",12,true,color=s.muted,
+            modifier=Modifier.testTag("register-compact-source").semantics{heading()})
+        return
+    }
+    if(manual){
+        ValuePair(characters.toString()+" / "+TRADE_PASTE_LIMIT,Modifier.testTag("register-paste-count"),ink=s.muted){
+            Label(s("Teks dengan judul kolom","Text with headers"),14,true)
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.sheetCard)
+        .padding(start=18.dp,end=12.dp,top=14.dp,bottom=14.dp),
+        horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Label("Register · CSV / TSV",12,true,color=s.green)
+            Label(title,18,true,modifier=Modifier.semantics{heading()})
+            Label(s("2.000 baris · Maks. 2 MiB","2,000 rows · Up to 2 MiB"),12,color=s.muted)
+        }
+        Canvas(Modifier.size(72.dp)){
+            val u=size.width/72f
+            fun page(x:Float,y:Float,w:Float,h:Float,c:androidx.compose.ui.graphics.Color){
+                drawRoundRect(c,Offset(x*u,y*u),androidx.compose.ui.geometry.Size(w*u,h*u),
+                    androidx.compose.ui.geometry.CornerRadius(6*u))
+            }
+            rotate(12f){
+                page(23f,7f,40f,53f,s.green.copy(.38f))
+            }
+            rotate(-9f){
+                page(9f,9f,43f,55f,if(s.dark)androidx.compose.ui.graphics.Color(0xff2e9666)else s.green)
+                page(14f,6f,43f,54f,androidx.compose.ui.graphics.Color(0xffedf9f3))
+                val ink=androidx.compose.ui.graphics.Color(0xff167855)
+                fun bar(x:Int,y:Int,length:Int,color:androidx.compose.ui.graphics.Color){
+                    drawLine(color,Offset(x*u,y*u),Offset((x+length)*u,y*u),2.6f*u,StrokeCap.Round)
+                }
+                bar(22,15,15,ink)
+                bar(22,21,26,ink.copy(.25f))
+                for(i in 0..3){
+                    val y=29+i*7
+                    drawCircle(ink.copy(.68f),1.6f*u,Offset(22*u,y*u))
+                    bar(27,y,if(i==1)6 else 9,ink.copy(.35f))
+                    bar(43,y,5,ink)
+                }
+            }
+            val center=Offset(54*u,52*u)
+            drawCircle(s.sheetCard,14*u,center)
+            drawCircle(s.green,11.5f*u,center)
+            fun stroke(a:Int,b:Int,c:Int,d:Int)=drawLine(if(s.dark)s.canvas else androidx.compose.ui.graphics.Color.White,
+                Offset(a*u,b*u),Offset(c*u,d*u),2f*u,StrokeCap.Round)
+            stroke(54,46,54,56)
+            stroke(50,52,54,56)
+            stroke(54,56,58,52)
         }
     }
 }
@@ -136,8 +198,7 @@ internal class ImportDraft {
     val reading=session.readingImport!=null
     val compact=allowTsv && LocalDensity.current.fontScale>=1.5f
     ImportChoiceForm({
-        if(compact)Label("Register · CSV / TSV",12,true,color=s.muted,
-            modifier=Modifier.testTag("register-compact-source").semantics{heading()})
+        if(allowTsv)RegisterIntro(title,manual,paste.text.length)
         else ImportDocument(title,detail)
         if(!reading){
             val full=listOf(s("Dari file","From file"),if(allowTsv)s("Tempel teks","Paste text")else s("Tempel CSV","Paste CSV"))

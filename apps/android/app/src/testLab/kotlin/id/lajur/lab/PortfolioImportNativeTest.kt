@@ -129,4 +129,23 @@ class PortfolioImportNativeTest{
             assertFalse(CsvPaste(limit).edit(exact+"000").ready)
         }
     }
+
+    @Test fun rejectAmbiguousGroupedUnitsFeesAndPricesBeforeChangingCashOrHoldings(){
+        val l=funded()
+        val date=l.asOf.toString()
+        val head="date;symbol;side;quantity;price;fee\n"
+        val numbers=listOf("1.000;5000;0","1;12.000;0","1;5000;1.000","1;12,000;0",
+            "1;10000.00;0.000","1;4000.5;0")
+        val table=parseCsv(head+numbers.joinToString("\n"){date+";ABC;buy;"+it})
+        val map=defaultPortfolioImportMap(table)
+        val preview=l.previewPortfolioImport("p",table,map)
+        assertTrue(preview.rows.take(4).all{it.issue==PortfolioImportIssue.AmbiguousNumber})
+        assertEquals(setOf(5),preview.recommended)
+        assertEquals(PortfolioImportIssue.Price,preview.rows.last().issue)
+        for(row in listOf(1,2,3,4,6))assertTrue(runCatching{l.importPortfolioTrades("p",table,map,setOf(row,5),"blocked")}.isFailure)
+        val (saved,batch)=l.importPortfolioTrades("p",table,map,setOf(5),"reviewed")
+        assertEquals(90000L,batch.afterCash)
+        assertEquals(1L,saved.portfolio("p")!!.balance(l.asOf).holdings.single().units)
+        assertTrue(l.portfolio("p")!!.balance(l.asOf).holdings.isEmpty())
+    }
 }

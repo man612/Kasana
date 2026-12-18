@@ -27,18 +27,31 @@ internal data class CsvTable(val headers:List<String>,val rows:List<List<String>
     init{require(if(format==ImportFormat.Ofx)sourceRefs.size==rows.size else sourceRefs.isEmpty())}
 }
 internal enum class CsvDateOrder{DayFirst,MonthFirst}
+private val debitHeaders=setOf("debit","debet","pengeluaran","outflow")
+private val creditHeaders=setOf("credit","kredit","pemasukan","inflow")
+internal enum class StatementDirection { Signed, Debit, Credit, Split }
+
 internal data class CsvMap(val date:String,val amount:String,val note:String?,val accountId:String,val categoryId:String,
     val dateOrder:CsvDateOrder?=null,val recalculate:Boolean=false,val allowAutoCategory:Boolean=false,val credit:String?=null){
-    fun valid(t:CsvTable,l:Ledger)=date in t.headers&&amount in t.headers&&date!=amount&&(note==null||note in t.headers)&&
+    val direction:StatementDirection get()=when{
+        credit!=null->StatementDirection.Split
+        amount.lowercase() in debitHeaders->StatementDirection.Debit
+        amount.lowercase() in creditHeaders->StatementDirection.Credit
+        else->StatementDirection.Signed
+    }
+    fun oppositePresent(t:CsvTable)=when(direction){
+        StatementDirection.Debit->t.headers.any{it.lowercase() in creditHeaders}
+        StatementDirection.Credit->t.headers.any{it.lowercase() in debitHeaders}
+        StatementDirection.Split->amount.lowercase() in creditHeaders || credit?.lowercase()?.let{it in debitHeaders}==true
+        else->false
+    }
+    fun valid(t:CsvTable,l:Ledger)=!oppositePresent(t)&&date in t.headers&&amount in t.headers&&date!=amount&&(note==null||(note in t.headers && note!=date && note!=amount))&&
         (credit==null||(t.format==ImportFormat.Csv&&credit in t.headers&&credit!=date&&credit!=amount&&credit!=note&&amount!=note))&&
         l.manualAccounts().any{it.id==accountId}&&l.categories.any{it.id==categoryId&&!it.protected}&&
         (dateOrder!=null||!requiresDateOrder(t))&&(t.format!=ImportFormat.Ofx||(date=="date"&&amount=="amount"&&note=="note"))
-    fun requiresDateOrder(t:CsvTable):Boolean{
-        val index=t.headers.indexOf(date)
-        return index>=0&&t.rows.any{row->row.getOrNull(index)?.trim()?.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}"))==true}
-    }
+    fun requiresDateOrder(t:CsvTable)=t.localDateExample(date)!=null
 }
-internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening,DuplicateRef,BothSides,NeitherSide,Debit,Credit}
+internal enum class CsvRowIssue{Date,Amount,Note,Width,BeforeOpening,DuplicateRef,ConflictingRef,BothSides,NeitherSide,Debit,Credit}
 internal data class CsvRow(val index:Int,val date:LocalDate?,val amount:Long?,val note:String,val issue:CsvRowIssue?,val duplicate:Boolean=false,val payeeId:String?=null,val categorySuggestion:String?=null,val enforceCategoryId:String?=null)
 internal data class CsvPreview(val rows:List<CsvRow>){
     val valid get()=rows.filter{it.issue==null}
@@ -59,7 +72,7 @@ internal class CsvConsent(val ledger:Ledger,val table:CsvTable,val mapping:CsvMa
 }
 internal data class CsvWizard(val stage:CsvStage=CsvStage.Upload,val table:CsvTable?=null,val mapping:CsvMap?=null,
     val preview:CsvPreview?=null,val selected:Set<Int> = emptySet(),val result:CsvBatch?=null,val issue:CsvIssue?=null,val format:ImportFormat=ImportFormat.Csv,
-    val consent:CsvConsent?=null)
+    val consent:CsvConsent?=null,val ofxProblem:OfxProblem?=null)
 
 internal fun readCsv(input:InputStream,declared:Long?=null,checkActive:()->Unit={}):String{
     if(declared!=null && declared !in 0..CSV_MAX_BYTES.toLong())throw java.io.IOException("Invalid document length")
@@ -122,13 +135,20 @@ internal fun parseCsv(text:String,delimiter:Char?=null):CsvTable{
     return CsvTable(headers,raw.drop(1),delim)
 }
 internal fun defaultCsvMap(t:CsvTable,ledger:Ledger,prefs:GeneralPrefs):CsvMap{
-    fun find(vararg tokens:String)=t.headers.firstOrNull{h->tokens.any{it.equals(h,true)}}
-    val date=find("date","tanggal","time","transaction_date")?:t.headers.first()
+    fun find(vararg tokens:String)=t.headers.singleOrNull{h->tokens.any{it.equals(h,true)}}
+    val date=find("date","tanggal","time","transaction_date").orEmpty()
     val signed=find("amount","nominal","amount_idr","jumlah")
-    val debit=find("debit","debet","pengeluaran","outflow")
-    val credit=find("credit","kredit","pemasukan","inflow")
+    val debit=t.headers.singleOrNull{it.lowercase() in debitHeaders}
+    val credit=t.headers.singleOrNull{it.lowercase() in creditHeaders}
     val split=t.format==ImportFormat.Csv&&signed==null&&debit!=null&&credit!=null&&date!=debit&&date!=credit
-    val amount=if(split)requireNotNull(debit)else signed?.takeUnless{it==date}?:t.headers.first{it!=date}
+    // A lone positive debit, reference number or running balance must
+    // never become income because it was the second column in the file.
+    val amount=when{
+        split->requireNotNull(debit)
+        signed!=null->signed
+        t.headers.none{it.lowercase() in setOf("amount","nominal","amount_idr","jumlah")}->debit?:credit.orEmpty()
+        else->""
+    }
     return CsvMap(date,amount,find("note","description","catatan","keterangan"),prefs.source(ledger).id,
         ledger.defaultCategory.id,credit=credit.takeIf { split })
 }
@@ -158,14 +178,23 @@ internal fun statementAmount(raw:String,credit:String?):Long? {
     return incoming-debit
 }
 
-private fun parseCsvDate(value:String,order:CsvDateOrder):LocalDate?{
+private val dateOnlyIso=Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+private val dateOnlyLocal=Regex("""([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})""")
+// One shared local-date grammar for bank and portfolio files. Select
+// an actual example without assuming that the first row is usable.
+internal fun CsvTable.localDateExample(header:String?):String?{
+    val index=headers.indexOf(header)
+    if(index<0)return null
+    return rows.asSequence().mapNotNull{it.getOrNull(index)?.trim()}.firstOrNull{dateOnlyLocal.matches(it)}
+}
+internal fun parseCsvDate(value:String,order:CsvDateOrder?):LocalDate?{
     val text=value.trim()
-    if(text.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))return runCatching{LocalDate.parse(text)}.getOrNull()
-    val parts=text.split('/','-','.')
-    if(parts.size!=3||parts[2].length!=4)return null
-    val a=parts[0].toIntOrNull()?:return null
-    val b=parts[1].toIntOrNull()?:return null
-    val year=parts[2].toIntOrNull()?:return null
+    if(dateOnlyIso.matches(text))return runCatching{LocalDate.parse(text)}.getOrNull()
+    if(order==null)return null
+    val parts=dateOnlyLocal.matchEntire(text)?.groupValues?:return null
+    val a=parts[1].toInt()
+    val b=parts[3].toInt()
+    val year=parts[4].toInt()
     return runCatching{if(order==CsvDateOrder.DayFirst)LocalDate.of(year,b,a)else LocalDate.of(year,a,b)}.getOrNull()
 }
 @kotlinx.serialization.Serializable
@@ -178,21 +207,50 @@ internal fun Ledger.previewCsv(table:CsvTable,map:CsvMap):CsvPreview{
     entries.asSequence().mapNotNull{it.csvOrigin}.filter{it.accountId==account.id}.forEach{existing.add(CsvKey(it.day,it.amount,it.originalNote.trim().lowercase()))}
     // OFX has stable, hashed source identity. Block exact replays (including trash) rather
     // than allowing selection override; CSV fuzzy equivalents remain reviewable.
-    val refs=(entries+planned+deleted.flatMap{it.entries}).mapNotNull{it.csvOrigin?.sourceRef}.toMutableSet()
+    val refs=mutableSetOf<String>()
+    val conflicts=mutableSetOf<String>()
+    if(table.format==ImportFormat.Ofx){
+        // Do not choose a winner by row order when two postings with one
+        // identity disagree. Block both, including a conflicting first row.
+        val facts=mutableMapOf<String,Pair<String,String>>()
+        fun observe(ref:String,day:String,value:String){
+            val posting=day to value
+            if(facts.getOrPut(ref){posting}!=posting)conflicts.add(ref)
+        }
+        for(entry in entries.asSequence()+planned.asSequence()+deleted.asSequence().flatMap{it.entries.asSequence()}){
+            val origin=entry.csvOrigin?:continue
+            val ref=origin.sourceRef?:continue
+            refs.add(ref)
+            observe(ref,origin.day.toString(),origin.amount.toString())
+        }
+        table.rows.forEachIndexed{i,r->if(r.size==3)observe(table.sourceRefs[i],r[0],r[1])}
+    }
     val dateIndex=table.headers.indexOf(map.date);val amountIndex=table.headers.indexOf(map.amount)
     val creditIndex=map.credit?.let{table.headers.indexOf(it)}
     val noteIndex=map.note?.let{table.headers.indexOf(it)}
     val earliest=months.last().month.atDay(1)
+    val direction=map.direction
     val rows=table.rows.mapIndexed{i,row->
         if(row.size!=table.headers.size)return@mapIndexed CsvRow(i+1,null,null,"",CsvRowIssue.Width)
-        val day=parseCsvDate(row[dateIndex],map.dateOrder?:CsvDateOrder.DayFirst)
-        val amount=statementAmount(row[amountIndex],creditIndex?.let { row[it] })
+        val day=parseCsvDate(row[dateIndex],map.dateOrder)
+        val raw=row[amountIndex]
+        val amount=when(direction){
+            StatementDirection.Debit->statementAmount(raw,"")
+            StatementDirection.Credit->statementAmount("",raw)
+            else->statementAmount(raw,creditIndex?.let{row[it]})
+        }
         val note=noteIndex?.let{row[it].trim()}.orEmpty()
         val issue=when{
             day==null||day<earliest||day>asOf->CsvRowIssue.Date
             account.openingDate!=null&&day<account.openingDate->CsvRowIssue.BeforeOpening
-            amount==null->creditIndex?.let { splitIssue(row[amountIndex],row[it]) } ?: CsvRowIssue.Amount
+            amount==null->when(direction){
+                StatementDirection.Debit->CsvRowIssue.Debit
+                StatementDirection.Credit->CsvRowIssue.Credit
+                StatementDirection.Split->splitIssue(raw,row[requireNotNull(creditIndex)])?:CsvRowIssue.Amount
+                StatementDirection.Signed->CsvRowIssue.Amount
+            }
             note.length>1000->CsvRowIssue.Note
+            table.format==ImportFormat.Ofx && table.sourceRefs[i] in conflicts->CsvRowIssue.ConflictingRef
             table.format==ImportFormat.Ofx&&!refs.add(table.sourceRefs[i])->CsvRowIssue.DuplicateRef
             else->null
         }

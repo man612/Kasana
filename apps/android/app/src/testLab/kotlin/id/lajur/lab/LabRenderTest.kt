@@ -2823,6 +2823,12 @@ class LabRenderTest {
         ui.onNodeWithTag("register-row-3").assertIsDisplayed()
         ui.onNodeWithTag("register-summary").assertIsDisplayed()
         assertTrue(bounds("register-list").bottom<=bounds("register-summary").top)
+        ui.onNodeWithTag("register-picker").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("register-kind-Transfer").performScrollTo().performClick()
+        ui.onNodeWithTag("register-options").assertDoesNotExist()
+        ui.onNodeWithTag("register-count").assertTextContains("1 dari 4")
+        ui.onNodeWithTag("register-search").assertTextContains("ATM")
+        ui.onNodeWithTag("register-row-3").assertIsDisplayed()
         capture("register-pair-large-id-320",dialog=true)
         ui.runOnIdle{model.update{back()}}
         ui.onNodeWithTag("register-commit").assertIsNotEnabled()
@@ -6175,5 +6181,74 @@ class LabRenderTest {
         assertEquals(Panel.DataExport, model.state.value.panel)
         assertNull(model.state.value.exportRequest)
         assertSame(before, model.state.value.ledger)
+    }
+
+    @Test fun ofxCorrectionExplainsTheBlockAndTheNextValidDocumentClearsIt(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value.ledger!!
+        val clean="<OFX><STMTRS><CURDEF>IDR<ACCTID>synthetic<BANKTRANLIST><STMTTRN><DTPOSTED>20261201<TRNAMT>-4200<FITID>bank-1</STMTTRN></BANKTRANLIST></STMTRS></OFX>"
+        var data=clean.replace("<FITID>","<CORRECTACTION>REPLACE<CORRECTFITID>old<FITID>")
+        val uri=android.net.Uri.parse("content://lajur.test/document/bank")
+        org.robolectric.Shadows.shadowOf(ui.activity.application.contentResolver).registerInputStreamSupplier(uri){
+            java.io.ByteArrayInputStream(data.toByteArray())
+        }
+        fun attempt(){
+            ui.runOnIdle{
+                assertTrue(model.prepareImport(Panel.CsvImport))
+                model.completeImport(model.state.value.importRequest!!,uri)
+            }
+            ui.waitUntil(20000){ui.runOnIdle{!model.state.value.saving}}
+        }
+        ui.runOnIdle{model.update{copy(panel=Panel.CsvImport,english=false,csv=CsvWizard(format=ImportFormat.Ofx))}}
+        attempt()
+        ui.onNodeWithTag("ofx-problem").assertTextContains("koreksi bank",substring=true).assertIsDisplayed()
+        assertNull(model.state.value.csv.table)
+        assertSame(before,model.state.value.ledger)
+        data=clean
+        attempt()
+        ui.onNodeWithTag("ofx-problem").assertDoesNotExist()
+        ui.onNodeWithTag("csv-review").assertIsEnabled()
+        assertEquals(CsvStage.Map,model.state.value.csv.stage)
+        assertSame(before,model.state.value.ledger)
+    }
+
+    @Test fun debitOnlyBankStatementDisclosesDirectionBeforeReviewAndNeverCommitsAutomatically(){
+        start()
+        val model=ui.activity.model
+        val l=model.state.value.ledger!!
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.StatementImport,english=false)}
+            model.mapStatementText("Tanggal,Debet,Keterangan\n"+l.asOf+",13500,Parkir")
+        }
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.csv.stage==CsvStage.Map}}
+        ui.onNodeWithTag("csv-direction").assertTextContains("pengeluaran",substring=true).assertIsDisplayed()
+        ui.onNodeWithTag("csv-review").performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.csv.stage==CsvStage.Review}}
+        assertEquals(-13500L,model.state.value.csv.preview!!.valid.single().amount)
+        assertSame(l,model.state.value.ledger)
+    }
+    @Test fun bankDateExampleUsesTheSelectedColumnAndResetsWhenItChanges(){
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.StatementImport,english=false)}
+            model.mapStatementText("date,posted,amount\n03/04/2026,05/06/2026,40000")
+        }
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.csv.stage==CsvStage.Map}}
+        ui.onNodeWithTag("csv-review").assertIsNotEnabled()
+        ui.onNodeWithTag("csv-date-month").performScrollTo().performClick()
+        ui.onNodeWithTag("mapped-date").performScrollTo().assertTextContains("4 Mar 2026",substring=true)
+        ui.onNodeWithTag("csv-review").assertIsEnabled()
+        ui.onNodeWithTag("csv-map-date").performScrollTo().performClick()
+        ui.onNodeWithTag("csv-map-date-posted").performScrollTo().performClick()
+        ui.onNodeWithTag("csv-review").assertIsNotEnabled()
+        ui.onNodeWithTag("mapped-date").performScrollTo().assertTextContains("05/06/2026",substring=true)
+        ui.onNodeWithTag("csv-date-day").performScrollTo().performClick()
+        ui.onNodeWithTag("csv-review").performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.csv.stage==CsvStage.Review}}
+        assertEquals("2026-06-05",model.state.value.csv.preview!!.rows.single().date.toString())
+        assertSame(ledger,model.state.value.ledger)
     }
 }

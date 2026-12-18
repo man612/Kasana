@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -143,31 +144,61 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
     var query by remember(p){mutableStateOf("")}
     var filter by remember(p){mutableStateOf<RegisterKind?>(null)}
     val rows=remember(p,query,filter){info.matching(query,filter)}
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        SearchEntry(query,s("Cari transaksi atau #baris","Search or #row"),"register-search"){query=it}
-        val choices=remember(p){listOf<RegisterKind?>(null)+info.events.map{it.kind}.distinct()}
-        androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            items(choices){kind->
-                val label=kind?.let{s.kindLabel(it)}?:s("Semua","All")
-                RegisterFilter(label,kind?.name?:"All",kind==filter){filter=kind}
-            }
+    val choices=remember(p){listOf<RegisterKind?>(null)+info.events.map{it.kind}.distinct()}
+    fun title(kind:RegisterKind?)=kind?.let{s.kindLabel(it)}?:s("Semua","All")
+    val scale=LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val compact=maxWidth.value < (choices.size*81+6)*scale || choices.size>4
+        var picking by remember(p,compact){mutableStateOf(false)}
+        @Composable fun Count(){
+            Label(rows.size.toString()+s(" dari "," of ")+info.events.size,12,true,s.muted,
+                Modifier.testTag("register-count").semantics{liveRegion=LiveRegionMode.Polite})
         }
-        Label(rows.size.toString()+s(" dari "," of ")+info.events.size,12,true,s.muted,
-            Modifier.testTag("register-count").semantics{liveRegion=LiveRegionMode.Polite})
-        key(p,query,filter){
-            LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("register-list")){
-                if(rows.isEmpty())item {
-                    Label(s("Tidak ada yang cocok. Ubah pencarian atau filter.","No matches. Change the search or filter."),
-                        14,modifier=Modifier.padding(vertical=16.dp).testTag("register-no-match"))
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            SearchEntry(query,s("Cari transaksi atau #baris","Search or #row"),"register-search"){query=it;picking=false}
+            if(compact){
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-picker")
+                    .clickable(role=Role.Button){picking=!picking}
+                    .semantics{stateDescription=if(picking)s("Terbuka","Expanded") else s("Tertutup","Collapsed")},
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Label(s("Jenis · ","Type · ")+title(filter),14,true,s.blue,Modifier.weight(1f))
+                    Count()
+                    Label(if(picking)"−" else "+",18,color=s.blue,modifier=Modifier.clearAndSetSemantics{})
                 }
-                items(rows,key={it.row.index}){event->
-                    RegisterItem(event)
-                    if(event!==rows.last())SheetRule()
+            }else{
+                androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    items(choices){kind->
+                        RegisterFilter(title(kind),kind?.name?:"All",kind==filter){filter=kind}
+                    }
+                }
+                Count()
+            }
+            if(picking){
+                LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).selectableGroup().testTag("register-options")){
+                    items(choices){kind->
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-kind-"+(kind?.name?:"All"))
+                            .selectable(kind==filter,role=Role.RadioButton){filter=kind;picking=false},
+                            verticalAlignment=Alignment.CenterVertically){
+                            Label(title(kind),14,kind==filter,modifier=Modifier.weight(1f))
+                            if(kind==filter)SelectionGlyph(true,Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }else key(p,query,filter){
+                LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).testTag("register-list")){
+                    if(rows.isEmpty())item {
+                        Label(s("Tidak ada yang cocok. Ubah pencarian atau filter.","No matches. Change the search or filter."),
+                            14,modifier=Modifier.padding(vertical=16.dp).testTag("register-no-match"))
+                    }
+                    items(rows,key={it.row.index}){event->
+                        RegisterItem(event)
+                        if(event!==rows.last())SheetRule()
+                    }
                 }
             }
+            Action(s("Kembali ke ringkasan","Back to summary"),Modifier.fillMaxWidth().testTag("register-summary"),true){back()}
         }
-        Action(s("Kembali ke ringkasan","Back to summary"),Modifier.fillMaxWidth().testTag("register-summary"),true){back()}
     }
 }
 

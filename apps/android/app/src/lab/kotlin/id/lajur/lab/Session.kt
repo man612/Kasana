@@ -781,7 +781,7 @@ internal class LabModel(application: Application, device: BookStore,
         val next=when(panel){
             Panel.CsvImport -> {
                 if(c.csv.stage!=CsvStage.Upload)return false
-                c.copy(csv=c.csv.copy(issue=null))
+                c.copy(csv=c.csv.copy(issue=null,ofxProblem=null))
             }
             Panel.RegisterImport -> {
                 if(c.register.preview!=null || c.register.result!=null)return false
@@ -868,6 +868,8 @@ internal class LabModel(application: Application, device: BookStore,
                             else->failure(CsvIssue.File)
                         }
                     }
+                }catch(e:UnsupportedOfx){
+                    base.copy(csv=c.csv.copy(issue=CsvIssue.Format,ofxProblem=e.reason))
                 }catch(e:Exception){
                     failure(if(e is java.io.IOException || e is SecurityException || e is InterruptedException ||
                         e is java.util.concurrent.CancellationException)

@@ -42,4 +42,55 @@ class OfxImportNativeTest{
         reject(statement(row()).replace("20261201","20260230"))
         reject(statement(row())+statement(row("next")))
     }
+
+    @Test fun xmlDeclarationAndBankHeaderAreAcceptedButCorrectionsAndFxNeverPost(){
+        val doc=statement(row()).substringAfter("<OFX>")
+        val header="""<?xml version="1.0" encoding="UTF-8"?>
+            <?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>"""
+        val source=header+"<OFX>"+doc
+        assertEquals(parseOfx(statement(row())),parseOfx(source))
+        for(name in listOf("CORRECTFITID","correctaction","CORRECTACTION","CURRENCY","ORIGCURRENCY","CURSYM","CURRATE")){
+            val block=source.replace("<NAME>","<"+name+">DELETE\n<NAME>")
+            val exception=runCatching{parseOfx(block)}.exceptionOrNull()
+            assertTrue(exception is UnsupportedOfx)
+            val issue=if(name.startsWith("correct",true))OfxProblem.Correction else OfxProblem.Currency
+            assertEquals(issue,(exception as UnsupportedOfx).reason)
+        }
+        for(time in listOf("250000","126000","125960")){
+            assertTrue(runCatching{parseOfx(source.replace("120000.000",time+".000"))}.isFailure)
+        }
+    }
+
+    @Test fun bankRecordsOutsideTheListAndTruncatedBlocksDoNotYieldPartialSuccess(){
+        val good=statement(row())
+        for(bad in listOf(good.replace("</STMTRS>",row("outside")+"</STMTRS>"),
+            good.replace("</OFX>","<STMTRS></OFX>"),
+            good.replace("</OFX>","</STMTTRN></OFX>"),
+            good.replace("</BANKTRANLIST>","<STMTTRN></BANKTRANLIST>"),
+            good.replace("</OFX>","<BANKTRANLIST></OFX>"))){
+            assertTrue(runCatching{parseOfx(bad)}.isFailure)
+        }
+    }
+
+    @Test fun sameReferenceWithDifferentFactsBlocksBothInEitherOrderAndAfterReopen(){
+        val old=row()
+        val changed=row(amount="-1700")
+        for(pair in listOf(old+changed,changed+old,old+old.replace("20261201","20261202"))){
+            val table=parseOfx(statement(pair+row("other","2000")))
+            val map=defaultCsvMap(table,ledger,GeneralPrefs())
+            val preview=ledger.previewCsv(table,map)
+            assertEquals(setOf(3),preview.recommended)
+            assertTrue(preview.rows.take(2).all{it.issue==CsvRowIssue.ConflictingRef})
+            assertTrue(runCatching{ledger.importCsv(table,map,setOf(1,3),"bad")}.isFailure)
+        }
+        val t=parseOfx(statement(old))
+        val map=defaultCsvMap(t,ledger,GeneralPrefs())
+        val next=ledger.importCsv(t,map,setOf(1),"posted").first
+        val key=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val restored=BookCodec.open(BookCodec.seal(Session(ledger=next).committedBook()!!,key),key).session().ledger!!
+        val changedTable=parseOfx(statement(changed))
+        assertEquals(CsvRowIssue.ConflictingRef,restored.previewCsv(changedTable,map).rows.single().issue)
+        assertTrue(runCatching{restored.importCsv(changedTable,map,setOf(1),"second")}.isFailure)
+        assertEquals(next.balances,restored.balances)
+    }
 }
