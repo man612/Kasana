@@ -32,6 +32,16 @@ class ProfileChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(dict(old, package=checks["PACKAGE"]["sample"]), new)
 
+    def test_actual_predecessor_must_match_declared_history(self):
+        old = VALID.replace(".profile.sample", ".profile")
+        candidate = ET.fromstring(old.replace('versionCode="17"', 'versionCode="18"'))
+        verify = checks["verify_pair"]
+        verify(ET.fromstring(old), candidate, 17, "a"*64, "a"*64)
+        for xml, code, cert in ((old, 16, "a"), (old, 17, "b"), (VALID, 17, "a"),
+                                (old.replace("<manifest ", '<manifest android:versionCodeMajor="1" '), 17, "a")):
+            with self.subTest(code=code, cert=cert), self.assertRaises(ValueError):
+                verify(ET.fromstring(xml), candidate, code, cert*64, "a"*64)
+
     def test_sample_and_stable_separate_ids(self):
         manifest = checks["verify_manifest"]
         self.assertEqual(manifest(ET.fromstring(VALID), "sample", 17), checks["PACKAGE"]["sample"])

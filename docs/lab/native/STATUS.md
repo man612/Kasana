@@ -533,3 +533,19 @@ still marks 87 partial and 9 structural-open.
   packaging checks to SDK 36 and reject incompatible stable identity or
   version metadata. Sample signing creates a disposable key each run.
   Metadata tests do not verify an APK. G-N8 still requires owner review.
+
+At 96e0c83, [Android preview](https://github.com/man612/Kasana/actions/runs/50247247206)
+passed 353 app and 49 shared tests. On 320 dp with large text, the first
+storage action scrolled into the bottom fade. Move storage first for a
+new empty ledger and check action bounds and cancellation. Keep posted
+rows readable when a clock correction conflicts with history.
+The [isolated HTTP run](https://github.com/man612/Kasana/actions/runs/50247247215)
+reproduced duplicate transfers. Its seventh test incorrectly expected an
+empty payload for HTTP 401. Assert the exact unauthenticated error envelope
+separately from revoked access (200 and null).
+
+For future owner-approved stable lab comparisons, supply the prior signed
+APK via LAJUR_PROFILE_PREVIOUS_APK whenever the previous version is nonzero.
+Verify its signature and manifest independently of the candidate. The ELF64
+PT_LOAD check complements ZIP alignment. Neither proves process survival,
+Keystore continuity, execution on a 16 KiB device or a working upgrade.

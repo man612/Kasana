@@ -39,7 +39,12 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     var paymentsOpen by remember{mutableStateOf(false)}
     val reduced=LocalReducedMotion.current
     val source=ledger.manualAccounts().firstOrNull{it.id==prefs.defaultAccountId}
-    RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    // The new wallet links straight here. Keep storage above the fold,
+    // including at 150% text, without changing the sample settings order.
+    val storageFirst = session.startedEmpty && ledger.entries.isEmpty()
+    val commit = rememberCommitStatus(model)
+    if (storageFirst) RevealItem(0) { Card { LocalStoragePanel(model.storage, commit) } }
+    RevealItem(if (storageFirst) 1 else 0){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         Label(s("Pilihan transaksi","Transaction defaults"),13,true,s.muted)
         CatalogGroup{
             CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
@@ -103,8 +108,8 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             }
         }
     } }
-    RevealItem(3) { Card { LocalStoragePanel(model.storage, rememberCommitStatus(model)) } }
-    if (!session.startedEmpty && rememberCommitStatus(model) == DiskStatus.Off) {
+    if (!storageFirst) RevealItem(3) { Card { LocalStoragePanel(model.storage, commit) } }
+    if (!session.startedEmpty && commit == DiskStatus.Off) {
         var leaving by remember(ledger) { mutableStateOf(false) }
         Card {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -152,7 +157,7 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
                 else -> null
             })
         Label(when(status) {
-            DiskStatus.Off -> s("Catatan hilang saat sesi berakhir. Aktifkan simpan otomatis untuk menyimpannya di HP ini.",
+            DiskStatus.Off -> s("Catatan hilang saat sesi berakhir. Simpan di HP ini agar bisa dibuka lagi.",
                 "Test data is lost when the app process ends. Enable saving to keep it on this device.")
             DiskStatus.Changed -> s("Salinan berubah atau gagal diverifikasi. Simpan otomatis berhenti. Buka ulang untuk memeriksa buku.",
                 "The device copy changed or could not be verified. Autosave stopped. Reopen to check the book.")
@@ -170,7 +175,7 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
         if (status == DiskStatus.WriteFailed) Action(s("Coba simpan lagi","Retry save"),
             Modifier.fillMaxWidth(),onClick=storage::enable)
         if (!busy && !confirming && status != DiskStatus.WriteFailed) {
-            Action(if (off) s("Aktifkan simpan otomatis","Enable local storage")
+            Action(if (off) s("Simpan di HP ini","Save on this device")
                 else s("Hapus salinan lokal","Remove device copy"),
                 Modifier.fillMaxWidth().testTag("storage-choice")) { confirming=true }
         } else if (confirming) {

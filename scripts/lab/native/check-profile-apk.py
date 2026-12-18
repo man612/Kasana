@@ -28,6 +28,19 @@ def check_update(previous, candidate):
         raise ValueError("update must advance the version")
 
 
+def verify_pair(prior, candidate, expected_version, prior_cert, candidate_cert):
+    def identity(root, certificate):
+        if root.tag != "manifest" or root.get(ANDROID + "versionCodeMajor", "0") != "0":
+            raise ValueError("unsupported manifest or extended version code")
+        return dict(package=root.get("package"), version=int(root.get(ANDROID + "versionCode", "0")),
+                    certificate=certificate)
+
+    old = identity(prior, prior_cert)
+    if old["version"] != expected_version:
+        raise ValueError("predecessor differs from declared channel version")
+    check_update(old, identity(candidate, candidate_cert))
+
+
 def verify_manifest(root, track, code):
     if root.tag != "manifest" or root.get("package") != PACKAGE[track]:
         raise ValueError("wrong synthetic Profile package")

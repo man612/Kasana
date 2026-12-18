@@ -159,10 +159,9 @@ describe('Lajur lab first book', () => {
 
   it('preserves both independent expenses submitted concurrently on one IDR account', async () => {
     const account = await h.createAccount({ raw: true });
-    const sends = [12500, 37500].map((amount) =>
-      h.createTransaction({ payload: h.buildTransactionPayload({ accountId: account.id, amount }), raw: true }),
-    );
-    const [[left], [right]] = await Promise.all(sends);
+    const send = (amount: number) =>
+      h.createTransaction({ payload: h.buildTransactionPayload({ accountId: account.id, amount }), raw: true });
+    const [[left], [right]] = await Promise.all([send(12500), send(37500)]);
     expect(left.id).not.toEqual(right.id);
     expect(await state(account.id)).toEqual({ cents: -5000000, amounts: [1250000, 3750000] });
   });
@@ -197,7 +196,7 @@ describe('Lajur lab first book', () => {
     expect(denied.body.response).toBeNull();
     const absent = await h.withoutSession(read);
     expect(absent.statusCode).toBe(401);
-    expect(absent.body.response).toBeFalsy();
+    expect(absent.body.response).toEqual({ code: 'UNAUTHENTICATED', message: 'Unauthorized' });
     expect(await state(account.id)).toEqual({ cents: -1250000, amounts: [1250000] });
   });
 });

@@ -101,17 +101,7 @@ internal fun LabApp(model: LabModel) {
                 else if (shell.failed) BookUnavailable(model.storage.state.value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
             } else if (shell.clockConflict) {
-                Column(Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).padding(20.dp)) {
-                    EmptyPanel(LajurGlyph.Clock, theme("Periksa tanggal HP", "Check device date"),
-                        theme("Tanggal HP mendahului catatan di buku. Periksa tanggal dan zona waktu sebelum mencatat lagi. Riwayat tetap utuh.",
-                            "Your device date is earlier than a book record. Check the date and time zone before continuing. History is unchanged."),
-                        Modifier.testTag("clock-conflict").semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Action(theme("Periksa ulang", "Check again"), Modifier.fillMaxWidth().testTag("clock-recheck"), true) {
-                            model.refreshClock()
-                        }
-                    }
-                }
+                ClockReview(ledger, model)
             } else {
                 val scrolls = Tab.entries.map { rememberLazyListState() }
 

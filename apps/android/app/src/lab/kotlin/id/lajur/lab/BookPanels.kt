@@ -232,3 +232,50 @@ internal fun FirstSteps(account: Account, model: LabModel) {
         }
     }
 }
+
+// Keep existing postings readable during a date conflict. Deliberately no
+// editing, undo, totals by the disputed date, or account switching here.
+@Composable
+internal fun ClockReview(ledger: Ledger, model: LabModel) {
+    val s = style
+    var history by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(history) { history = false }
+    val frame = Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
+    if (!history) {
+        Column(frame.verticalScroll(rememberScrollState()).padding(20.dp)) {
+            EmptyPanel(LajurGlyph.Clock, s("Periksa tanggal HP", "Check device date"),
+                s("Ada catatan setelah tanggal HP. Periksa tanggal dan zona waktu sebelum mencatat lagi.",
+                    "A record is later than your device date. Check the date and time zone before recording more."),
+                Modifier.testTag("clock-conflict").semantics { liveRegion = LiveRegionMode.Polite }) {
+                Action(s("Periksa ulang", "Check again"), Modifier.fillMaxWidth().testTag("clock-recheck"), true) {
+                    model.refreshClock()
+                }
+                Spacer(Modifier.height(12.dp))
+                Action(s("Lihat riwayat", "View history"), Modifier.fillMaxWidth().testTag("clock-review")) { history = true }
+            }
+        }
+        return
+    }
+    Column(frame.fillMaxHeight().padding(16.dp).testTag("clock-history")) {
+        Label(s("Riwayat", "History"), 22, true, modifier = Modifier.semantics { heading() })
+        Label(s("Hanya baca · Tanggal asli", "Read only · Original dates"), 13, color = s.muted,
+            modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+        val rows = remember(ledger) { ledger.entries.sortedWith(compareByDescending<Entry> { it.date }.thenByDescending { it.time }) }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (rows.isEmpty()) item { Label(s("Belum ada transaksi.", "No transactions yet."), color = s.muted) }
+            items(rows.size) { i ->
+                val row = rows[i]
+                Column(Modifier.fillMaxWidth().background(s.card, RoundedCornerShape(18.dp))
+                    .padding(16.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Label(s.day(row.date) + " " + row.date.year + " · " + row.account.name, 13, color = s.muted)
+                    Label(s.money(row.signed, true), 17, true)
+                    Label(if (row.balanceAdjustment) s("Koreksi saldo", "Balance adjustment") else row.category.name, 13)
+                    if (row.note.isNotBlank()) Label(row.note, 13, color = s.muted)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Action(s("Kembali", "Back"), Modifier.fillMaxWidth().testTag("clock-return")) { history = false }
+    }
+}

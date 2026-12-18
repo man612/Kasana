@@ -76,6 +76,45 @@ class ContinuityTest {
         assertEquals(good, BookCodec.open(BookCodec.seal(good, key), key))
     }
 
+    @Test fun encryptedYearBoundaryPreservesTransferRefundPreferencesAndBillHistory() {
+        val cash = ledger.accounts.single()
+        val second = cash.copy(id = "bank", name = "Bank")
+        val initial = posted.ledger!!.copy(accounts = listOf(cash, second))
+        val credit = initial.begin().copy(kind = Kind.Income, digits = "2500")
+        val refunded = initial.simulate(credit).copy(refunds = listOf(RefundShare(credit.key, expense.key)))
+        val move = refunded.begin().copy(kind = Kind.Transfer, to = second, digits = "7000")
+        assertEquals(-17000L, refunded.balanceAfterEntry(move)!!)
+        val due = midnight.toLocalDate()
+        val bill = Bill("bill", "Air", due, 4000L, BillType.Bill, BillFrequency.Monthly, Kind.Expense,
+            true, ledger.asOf, null, 1, cash.id, ledger.defaultCategoryId)
+        val transferred = refunded.simulate(move).copy(bills = listOf(bill))
+        val view = JournalView("Tunai", JournalFilter(accountId = cash.id))
+        val state = fresh.copy(ledger = transferred, journalViews = listOf(view), dark = true,
+            general = GeneralPrefs(defaultAccountId = second.id, lightweight = true))
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        fun reopen(s: Session) = BookCodec.open(BookCodec.seal(s.committedBook()!!, key), key).session()
+        val tomorrow = reopen(state).atLocalTime(midnight)
+        assertEquals(state.journalViews, tomorrow.journalViews)
+        assertEquals(state.general, tomorrow.general)
+        assertEquals(true, tomorrow.dark)
+        val book = tomorrow.ledger!!
+        assertEquals(4, book.entries.size)
+        assertEquals(2, book.entries.count { it.transfer == move.key })
+        assertEquals(mapOf(cash to -17000L, second to 7000L), book.balances)
+        assertEquals(refunded.refunds, book.refunds)
+        assertEquals(bill, book.bills.single())
+        assertSame(book, book.simulate(move))
+        val pay = BillChange.Pay(bill.id, due, true, "bill-posting")
+        val paid = book.changeBill(pay)
+        val loaded = reopen(tomorrow.copy(ledger = paid)).ledger!!
+        assertEquals(5, loaded.entries.size)
+        assertEquals(mapOf(cash to -21000L, second to 7000L), loaded.balances)
+        assertEquals(due.plusMonths(1), loaded.bills.single().due)
+        assertEquals("bill-posting", loaded.bills.single().periods.single().transactionId)
+        assertTrue(runCatching { loaded.changeBill(pay) }.isFailure)
+        loaded.verifyBalances()
+    }
+
     private class Disk(var copy: LocalBook?) : BookStore {
         var writes = 0
         var deletes = 0

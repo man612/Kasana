@@ -73,6 +73,17 @@ else
   [[ "$fingerprint" =~ ^[0-9a-f]{64}$ && "$previous" =~ ^(0|[1-9][0-9]{0,9})$ ]] && (( version > previous )) || {
     echo 'Stable Profile is missing a valid expected fingerprint or newer build version.' >&2; exit 1;
   }
+  if [[ "$previous" != 0 ]]; then
+    prior=${LAJUR_PROFILE_PREVIOUS_APK:?Supply the last signed stable lab APK for comparison}
+    [[ -s "$prior" && -f "$prior" && ! -L "$prior" ]] || exit 1
+    # Freeze the bytes so the verifier and manifest reader inspect the same file.
+    cp -- "$prior" "$tmp/previous.apk"
+    "$tools/apksigner" verify --verbose --print-certs "$tmp/previous.apk" > "$tmp/prior-signature.txt"
+    prior_cert=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest: /{print $NF}' "$tmp/prior-signature.txt")
+    [[ "$prior_cert" = "$fingerprint" ]] || { echo 'Previous signer mismatch.' >&2; exit 1; }
+    "$analyzer" manifest print "$tmp/previous.apk" > "$tmp/previous.xml"
+    prior_hash=$(sha256sum "$tmp/previous.apk")
+  fi
 fi
 
 "$tools/zipalign" -P 16 -f 4 "$unsigned" "$tmp/aligned.apk"
@@ -90,19 +101,15 @@ actual_fingerprint=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest: /{print $
 "$analyzer" manifest print "$debug" > "$tmp/debug-manifest.xml"
 python3 "$repo/scripts/lab/native/check-profile-apk.py" "$track" "$version" "$tmp/profile-manifest.xml" "$tmp/debug-manifest.xml" "$mapping" > "$tmp/profile.txt"
 
-# Compare the actual verified output to the declared previous stable lab
-# identity. A first install has no predecessor. Sample keys are disposable.
+python3 "$repo/scripts/lab/native/check-native-pages.py" "$signed" >> "$tmp/profile.txt"
 if [[ "$track" = stable && "$previous" != 0 ]]; then
-  python3 - "$repo/scripts/lab/native/check-profile-apk.py" "$tmp/profile-manifest.xml" "$previous" "$fingerprint" "$actual_fingerprint" <<'PYTHON'
+  python3 - "$repo/scripts/lab/native/check-profile-apk.py" "$tmp/previous.xml" "$tmp/profile-manifest.xml" "$previous" "$prior_cert" "$actual_fingerprint" <<'PYTHON'
 import runpy, sys, xml.etree.ElementTree as ET
-script, manifest, previous, expected, actual = sys.argv[1:]
+script, prior, candidate, version, expected, actual = sys.argv[1:]
 checks = runpy.run_path(script)
-root = ET.parse(manifest).getroot()
-checks["check_update"](
-    dict(package=checks["PACKAGE"]["stable"], version=int(previous), certificate=expected),
-    dict(package=root.get("package"), version=int(root.get(checks["ANDROID"] + "versionCode")), certificate=actual),
-)
+checks["verify_pair"](ET.parse(prior).getroot(), ET.parse(candidate).getroot(), int(version), expected, actual)
 PYTHON
+  printf 'previous_apk_sha256=%s\nprevious_code=%s\n' "${prior_hash%% *}" "$previous" >> "$tmp/profile.txt"
 fi
 entries=$(unzip -Z1 "$signed")
 if grep -Eiq '(^|/)([.]env[^/]*|[^/]+[.](pem|key|jks|p12|keystore))$' <<< "$entries"; then
