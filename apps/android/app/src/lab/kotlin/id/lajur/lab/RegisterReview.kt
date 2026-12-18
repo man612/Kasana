@@ -157,13 +157,18 @@ private fun Style.kindLabel(kind:RegisterKind)=when(kind){
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             SearchEntry(query,s("Cari transaksi atau #baris","Search or #row"),"register-search"){query=it;picking=false}
             if(compact){
-                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-picker")
-                    .clickable(role=Role.Button){picking=!picking}
-                    .semantics{stateDescription=if(picking)s("Terbuka","Expanded") else s("Tertutup","Collapsed")},
-                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Label(s("Jenis · ","Type · ")+title(filter),14,true,s.blue,Modifier.weight(1f))
+                // Keep the live result count outside the button's merged
+                // semantics so a filter change announces a separate count.
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Row(Modifier.weight(1f).heightIn(min=48.dp).testTag("register-picker")
+                        .clickable(role=Role.Button){picking=!picking}
+                        .semantics{stateDescription=if(picking)s("Terbuka","Expanded") else s("Tertutup","Collapsed")},
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        Label(s("Jenis · ","Type · ")+title(filter),14,true,s.blue,Modifier.weight(1f,fill=false))
+                        Label(if(picking)"−" else "+",18,color=s.blue,modifier=Modifier.clearAndSetSemantics{})
+                    }
                     Count()
-                    Label(if(picking)"−" else "+",18,color=s.blue,modifier=Modifier.clearAndSetSemantics{})
                 }
             }else{
                 androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().selectableGroup(),

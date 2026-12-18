@@ -1101,3 +1101,8 @@ following revision adds the bank and broker changes above and a compact
 type picker to keep all register filters reachable at 320 dp and 150%
 font size. Use the matching run for these new checks. Physical performance
 and release remain open.
+
+Run 50410686793 on dffe4f6 had one failure out of 559. The compact
+type picker merged the live count into its button semantics. Surface
+that count independently and keep the same merged-tree test. The new
+run must verify both the search text and the result after filtering.
