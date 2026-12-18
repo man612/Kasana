@@ -388,7 +388,11 @@ class BookSafetyTest {
         val widget=WidgetPlacement(WidgetId.Budget)
         assertNull(book.widget(widget,book.months.first(),false).amount)
         val onlyJanuary=ExportSpec(groups=setOf(ExportGroup.Budgets),from=january.atDay(1))
-        assertTrue(book.exportBundle(onlyJanuary).tables.all{it.rows.isEmpty()})
+        val before=book.exportBundle(onlyJanuary).tables
+        assertTrue(before.single{it.name=="manifest"}.rows.isNotEmpty())
+        for (name in listOf("budgets","budget_lines","budget_groups")) {
+            assertTrue(name,before.single{it.name==name}.rows.isEmpty())
+        }
         val command=BudgetChange.NextMonth("monthly-$december",january)
         assertThrows(BudgetFailure::class.java){posted.changeBudget(command)}
         val next=book.changeBudget(command)

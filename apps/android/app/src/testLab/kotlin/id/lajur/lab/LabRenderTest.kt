@@ -1853,8 +1853,14 @@ class LabRenderTest {
         assertTrue(model.state.value.ledger!!.catalog.budgetHistory.isEmpty())
         ui.onNodeWithTag("budget-next").performClick()
         capture("period-review-id-390",dialog=true)
-        ui.onNodeWithTag("budget-next-confirm").assertIsEnabled().performClick()
-        ui.waitUntil(20000){model.state.value.ledger!!.catalog.budgetHistory.size==1}
+        ui.onNodeWithTag("budget-next-confirm").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        ui.waitForIdle()
+        ui.waitUntil(20000){ !model.state.value.saving }
+        val after=model.state.value
+        assertNull("period submission rejected",after.budgetIssue)
+        assertEquals(Panel.Budget,after.panel)
+        assertEquals(java.time.LocalDate.of(2027,1,1),after.ledger!!.asOf)
+        assertEquals(1,after.ledger!!.catalog.budgetHistory.size)
         ui.onNodeWithTag("budget-next").assertDoesNotExist()
         ui.onNodeWithTag("history-monthly-2026-12").performScrollTo().performClick()
         ui.onNodeWithTag("history-line-demo-line").performScrollTo().assertIsDisplayed()
