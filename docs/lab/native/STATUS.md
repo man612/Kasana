@@ -864,3 +864,27 @@ Run 50339517652 on 3d8879d passed 423 of 424 app tests. The comparison
 test queried the child tag inside a merged live region. Check the accessible
 text on the merged parent and the warning visibility on the unmerged child,
 including disappearance and restoration while navigating candidates.
+
+## G-N5 and G-N6 · Document lifetime and synthetic authority
+
+Run 50341021090 at 100998e passed 424 app and 59 shared tests. Its unique
+PNGs used 31,448,412 of 32,000,000 bytes. This is the parent receipt only.
+
+- Register the picker outside moving sheets. Retire a cancelled read before
+  interrupting it. Check cancellation inside the bounded stream loops and
+  before parsing. Close an active stream off the UI thread on cancellation.
+  Two read workers limit blocked providers across model changes.
+  If both remain blocked, subsequent reads must wait or be cancelled.
+- Bind synthetic grant answers to the issuing revision and request. Check
+  again before reservation, lookup and receipt inspection. The serial lab
+  source cannot establish real server authority or cross-device freshness.
+- Verify the pending book with the currently resolved key before publication.
+  Test key loss and replacement, cold model state, picker recreation and
+  delayed callbacks. Exercise a journal beyond the 4 MiB bound without
+  truncating history on rejection. These tests do not kill an OS process.
+- Fit date order choices to measured text. Identify an existing trade that
+  would fail after a backdated insertion. Preserve the duplicate rule and
+  indicate that identical executions may require separate review.
+
+Candidate verification requires its own host run. Device and isolated
+server evidence remain separate. No changes to transport or distribution.

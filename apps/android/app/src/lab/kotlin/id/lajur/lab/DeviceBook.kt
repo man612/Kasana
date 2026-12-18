@@ -186,6 +186,9 @@ internal class AtomicBookStore(
             check(output.channel.size() == sealed.size.toLong())
             output.fd.sync()
             verifyPending(sealed)
+            // Re-resolve after the write. A key lost or replaced mid-write
+            // must fail while AtomicFile can still keep the previous base.
+            check(BookCodec.open(sealed,key(false))==book)
             file.finishWrite(output)
         } catch (e: Exception) {
             file.failWrite(output)

@@ -14,6 +14,14 @@ import id.lajur.mobile.*
 // an old picker returns while the same screen is open again.
 internal class ImportRequest(val panel:Panel,val book:Ledger,c:Session){
     val key=java.util.UUID.randomUUID().toString()
+    // Main-thread only. Keep the launch claim on the retained operation,
+    // even if Compose reattaches before the original result is delivered.
+    private var launched=false
+    fun claimLaunch():Boolean {
+        if(launched)return false
+        launched=true
+        return true
+    }
     val format=c.csv.format
     private val register=c.register.format
     private val order=c.registerDateOrder
@@ -44,31 +52,56 @@ internal fun android.content.ContentResolver.documentSize(uri:Uri):Long?{
     }
 }
 
-internal fun readSourcePreflight(context:Context,uri:Uri,source:ImportSource):PreflightResult{
+// Normal completion and cancellation compete for ownership of close().
+// If openInputStream returns after cancellation, the first activity check
+// inside consume throws and the reader closes the late stream itself.
+internal class DocumentStream {
+    private val active=java.util.concurrent.atomic.AtomicReference<java.io.InputStream?>()
+    fun <T> consume(input:java.io.InputStream,read:(java.io.InputStream)->T):T {
+        check(active.compareAndSet(null,input))
+        try {
+            return read(input)
+        } finally {
+            if(active.compareAndSet(input,null))input.close()
+        }
+    }
+    fun closeAsync(executor:java.util.concurrent.Executor){
+        val stream=active.getAndSet(null)?:return
+        executor.execute {
+            // The result is already retired. Never publish on close failure.
+            try { stream.close() } catch(_:Exception) { }
+        }
+    }
+}
+
+internal fun readSourcePreflight(context:Context,uri:Uri,source:ImportSource,handle:DocumentStream,checkActive:()->Unit):PreflightResult{
     if(!uri.documentUri())return PreflightResult.Rejected(PreflightIssue.Unreadable)
     val resolver=context.contentResolver
     val size=resolver.documentSize(uri)
+    checkActive()
     val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{cursor->
         if(cursor.moveToFirst())cursor.getString(0)else null
     }?:return PreflightResult.Rejected(PreflightIssue.Extension)
     // Read a bounded stream only. Retain no document bytes/URI or stored grant.
     // Do not trust provider-reported size; measure up to the format cap plus one.
+    checkActive()
     val stream=resolver.openInputStream(uri)?:return PreflightResult.Rejected(PreflightIssue.Unreadable)
-    return stream.use{input->
+    return handle.consume(stream){input->
         val header=ByteArray(PREFLIGHT_HEADER_BYTES)
         val buffer=ByteArray(8192)
         var total=0L
         var head=0
         while(total<=source.maxBytes()){
+            checkActive()
             val count=input.read(buffer,0,minOf(buffer.size.toLong(),source.maxBytes()+1-total).toInt())
             if(count==-1)break
-            if(count<=0)return@use PreflightResult.Rejected(PreflightIssue.Unreadable)
+            if(count<=0)return@consume PreflightResult.Rejected(PreflightIssue.Unreadable)
             val copy=minOf(count,header.size-head)
             if(copy>0){buffer.copyInto(header,head,0,copy);head+=copy}
             total+=count
         }
         if(total<=source.maxBytes() && size!=null && size!=total)
-            return@use PreflightResult.Rejected(PreflightIssue.Unreadable)
+            return@consume PreflightResult.Rejected(PreflightIssue.Unreadable)
         checkImportFile(source,name,total,header.copyOf(head))
     }
 }
@@ -97,17 +130,13 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
     val source=if(money)ImportSource.Money else ImportSource.Statement
     val cap=if(money)1 else STATEMENT_LAB_MAX_FILES
     var paste by remember{mutableStateOf(CsvPaste(STATEMENT_PASTE_LIMIT))}
-    ImportPicker(session,model)
     Card{
         Label(if(money)s("Microsoft Money","Microsoft Money")else s("Impor mutasi","Import statement"),19,true)
         Label(if(money)s("Pemeriksaan nama dan ukuran .mny. Decoder database terenkripsi berada di backend.","Name and size check for .mny. The encrypted database decoder is server-side.")
             else s("Periksa PDF, CSV, TXT, JPEG, PNG, atau WebP. Ekstraksi AI memerlukan server.","Check PDF, CSV, TXT, JPEG, PNG or WebP. AI extraction requires a server."),13,color=s.muted)
         Label(if(money)s("Maksimum 50 MiB.","Maximum 50 MiB.")else s("Maksimum 10 MiB per file; 8 file contoh di lab.","Maximum 10 MiB per file; 8 sample files in lab."),12,color=s.muted)
         Label(s("Gunakan hanya file sintetis. Tidak ada unggah, simpan file, atau koneksi akun.","Use synthetic files only. No upload, file retention or account connection."),12,color=s.muted)
-        Action(if(session.saving)s("Memeriksa file…","Checking file…")else s("Pilih file contoh","Choose sample file"),Modifier.fillMaxWidth().testTag("source-pick"),primary=true,
-            enabled=!session.saving&&session.sourceFiles.size<cap){
-            model.prepareImport(session.panel)
-        }
+        DocumentAction(session,model,s("Pilih file contoh","Choose sample file"),"source-pick",true,session.sourceFiles.size<cap)
     }
     session.sourceIssue?.let{Label(s.preflightIssue(it),13,color=s.red)}
     session.sourceFiles.forEachIndexed{i,file->key(i,file){Card{

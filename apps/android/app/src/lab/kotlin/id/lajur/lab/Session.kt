@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -59,6 +61,7 @@ internal data class Session(
     val payeeModeDraft:PayeeCategoryMode=PayeeCategoryMode.Enforce,val payeeSettingsError:Boolean=false,
     val register:RegisterWizard=RegisterWizard(),val registerDateOrder:CsvDateOrder=CsvDateOrder.DayFirst,val registerConsent:RegisterConsent?=null,
     val importRequest:ImportRequest?=null,
+    val readingImport:ImportRequest?=null,
     val csv:CsvWizard=CsvWizard(),val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
@@ -704,6 +707,38 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         Panel.MoneyImport->id.lajur.mobile.ImportSource.Money
         else->null
     }
+    // A provider can swallow interrupt indefinitely. Bound those workers
+    // across model replacements while allowing another selection to proceed.
+    private companion object {
+        val documentWorkers=Dispatchers.IO.limitedParallelism(2)
+        // Do not queue a close behind the very reads it needs to unblock.
+        val documentClosers=Dispatchers.IO.limitedParallelism(2).asExecutor()
+    }
+    private var documentRead:kotlinx.coroutines.Job?=null
+    private var openDocument:DocumentStream?=null
+
+    private fun stopDocumentWorker(){
+        val work=documentRead
+        val stream=openDocument
+        documentRead=null
+        openDocument=null
+        work?.cancel()
+        stream?.closeAsync(documentClosers)
+    }
+
+    override fun onCleared(){
+        stopDocumentWorker()
+        super.onCleared()
+    }
+
+    fun cancelDocumentRead(request:ImportRequest){
+        val c=mutable.value
+        if(!c.saving || c.readingImport!==request)return
+        // Retire the result first, even if the provider ignores interruption.
+        mutable.value=c.copy(saving=false,readingImport=null)
+        stopDocumentWorker()
+    }
+
     fun prepareImport(expected:Panel?):Boolean{
         val c=mutable.value
         val book=c.ledger?:return false
@@ -751,23 +786,28 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(uri==null){mutable.value=base;return}
         val ticket=generation
         // Consume before dispatch. There is no URI in Session or saved state.
-        val processing=c.copy(importRequest=null)
+        val processing=c.copy(importRequest=null,readingImport=request)
         mutable.value=processing
-        viewModelScope.launch{
-            val result=withContext(Dispatchers.IO){
+        val handle=DocumentStream()
+        openDocument=handle
+        documentRead=viewModelScope.launch{
+            val job=coroutineContext[kotlinx.coroutines.Job]!!
+            val result=kotlinx.coroutines.runInterruptible(documentWorkers){
                 try {
                     val app=getApplication<Application>()
                     val source=c.sourceType()
                     if(source!=null){
-                        when(val check=readSourcePreflight(app,uri,source)){
+                        when(val check=readSourcePreflight(app,uri,source,handle){job.ensureActive()}){
                             is id.lajur.mobile.PreflightResult.Accepted->base.copy(sourceFiles=c.sourceFiles+check.file)
                             is id.lajur.mobile.PreflightResult.Rejected->base.copy(sourceIssue=check.issue)
                         }
                     }else{
                         val resolver=app.contentResolver
                         val size=resolver.documentSize(uri)
+                        job.ensureActive()
                         val stream=resolver.openInputStream(uri)?:throw java.io.IOException()
-                        val text=stream.use{readCsv(it,size)}
+                        val text=handle.consume(stream){readCsv(it,size){job.ensureActive()}}
+                        job.ensureActive()
                         when(request.panel){
                             Panel.CsvImport->{
                                 val table=if(request.format==ImportFormat.Ofx)parseOfx(text)else parseCsv(text)
@@ -783,11 +823,16 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                         }
                     }
                 }catch(e:Exception){
-                    if(e is java.util.concurrent.CancellationException)throw e
-                    failure(if(e is java.io.IOException || e is SecurityException)CsvIssue.File else CsvIssue.Format)
+                    failure(if(e is java.io.IOException || e is SecurityException || e is InterruptedException ||
+                        e is java.util.concurrent.CancellationException)
+                        CsvIssue.File else CsvIssue.Format)
                 }
             }
-            if(ticket==generation && mutable.value===processing)mutable.value=result
+            if(ticket==generation && mutable.value===processing){
+                documentRead=null
+                openDocument=null
+                mutable.value=result
+            }
         }
     }
 

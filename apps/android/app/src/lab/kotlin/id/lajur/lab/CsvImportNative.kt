@@ -61,11 +61,12 @@ internal data class CsvWizard(val stage:CsvStage=CsvStage.Upload,val table:CsvTa
     val preview:CsvPreview?=null,val selected:Set<Int> = emptySet(),val result:CsvBatch?=null,val issue:CsvIssue?=null,val format:ImportFormat=ImportFormat.Csv,
     val consent:CsvConsent?=null)
 
-internal fun readCsv(input:InputStream,declared:Long?=null):String{
+internal fun readCsv(input:InputStream,declared:Long?=null,checkActive:()->Unit={}):String{
     if(declared!=null && declared !in 0..CSV_MAX_BYTES.toLong())throw java.io.IOException("Invalid document length")
     val b=ByteArrayOutputStream()
     val buffer=ByteArray(8192)
     while(true){
+        checkActive()
         val n=input.read(buffer,0,minOf(buffer.size,CSV_MAX_BYTES+1-b.size()))
         if(n<0)break
         require(n>0&&b.size()+n<=CSV_MAX_BYTES)

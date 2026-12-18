@@ -307,12 +307,30 @@ internal data class BookLink(val book:String,val actor:String,val accounts:Map<S
 internal data class BookGrants(val actor:String,val ownedIdr:Set<String>,val sourceBalance:Long,
     val book:String,val bindings:Map<String,String>,val balanceAccount:String)
 
-internal class LinkedTransfers(private val desk:TransferDesk) {
+// An independent, serial, in-memory authority for the disconnected lab.
+// Each installation owns its own source. Replacing a session (even with
+// identical facts) or revoking it retires every answer from that revision.
+// Never construct these facts from the link being checked.
+internal class SyntheticGrantSource {
+    private var revision=Any()
+    private var facts:BookGrants?=null
+    class Answer internal constructor(internal val request:LinkedTransfers.Request,internal val revision:Any)
+    fun replace(next:BookGrants?) {
+        revision=Any()
+        facts=next?.copy(ownedIdr=next.ownedIdr.toSet(),bindings=next.bindings.toMap())
+    }
+    fun request()=LinkedTransfers.Request(revision)
+    fun answer(request:LinkedTransfers.Request)=facts?.let{Answer(request,revision)}
+    fun current(answer:Answer):BookGrants?=if(answer.revision===revision && answer.request.revision===revision)facts else null
+}
+
+internal class LinkedTransfers(private val desk:TransferDesk,private val source: SyntheticGrantSource) {
+    private var accepted:SyntheticGrantSource.Answer?=null
     private var active:BookSync.Scope?=null
     private var target:String?=null
 
     // Process-local identity only. Never put the mapping or a balance in a ticket.
-    class Request internal constructor()
+    class Request internal constructor(internal val revision:Any)
     private class Pending(val token:Request,val read:BookSync.Read,val book:String,
         val ids:Map<String,String>,val destination:String)
     private var pending:Pending?=null
@@ -323,6 +341,7 @@ internal class LinkedTransfers(private val desk:TransferDesk) {
         active?.let(desk::signOut)
         active=null
         target=null
+        accepted=null
     }
 
     // Start BEFORE fetching grants. Even a malformed replacement invalidates
@@ -335,18 +354,19 @@ internal class LinkedTransfers(private val desk:TransferDesk) {
         val source=ids[from]?:return null
         val destination=ids[to]?:return null
         val read=desk.begin(link.actor,source,setOf(destination))?:return null
-        val token=Request()
+        val token=this.source.request()
         pending=Pending(token,read,book,ids,destination)
         return token
     }
 
     // Consume exactly once, including denial. The bound read compares the
     // journal before and after waiting for this particular grant response.
-    fun complete(token:Request,grants:BookGrants?):Boolean {
+    fun complete(token:Request,answer:SyntheticGrantSource.Answer?):Boolean {
         val waiting=pending?:return false
         if(waiting.token!==token)return false
         pending=null
         val scope=waiting.read.scope
+        val grants=answer?.takeIf{it.request===token}?.let(source::current)
         if(grants==null || grants.actor!=scope.actor || grants.book!=waiting.book ||
             grants.bindings!=waiting.ids || grants.balanceAccount!=scope.account ||
             scope.account !in grants.ownedIdr || waiting.destination !in grants.ownedIdr){
@@ -354,16 +374,28 @@ internal class LinkedTransfers(private val desk:TransferDesk) {
             return false
         }
         active=desk.accept(waiting.read,grants.sourceBalance)?:return false
+        accepted=answer
         target=waiting.destination
         return true
     }
 
-    fun prepare(key:String,amount:Long):BookCommand? {
+    private fun authorized():BookSync.Scope? {
         val scope=active?:return null
+        if(accepted?.let(source::current)==null){
+            close()
+            return null
+        }
+        return scope
+    }
+    fun prepare(key:String,amount:Long):BookCommand? {
+        val scope=authorized()?:return null
         return desk.prepare(scope,key,target?:return null,amount)
     }
-    fun lookup()=active?.let(desk::lookup)
-    fun inspect(ticket:BookSync.Review,reply:ReceiptReply?)=desk.inspect(ticket,reply)
+    fun lookup()=authorized()?.let(desk::lookup)
+    fun inspect(ticket:BookSync.Review,reply:ReceiptReply?):ProofState {
+        if(ticket.scope!==authorized())return ProofState.Stale
+        return desk.inspect(ticket,reply)
+    }
 }
 
 // One serial owner per authenticated scope. The transport remains disconnected.

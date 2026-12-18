@@ -82,7 +82,8 @@ internal fun Ledger.previewPortfolioImport(portfolioId:String,t:CsvTable,m:Portf
 internal class TradeReview(
     val book:Ledger,val portfolioId:String,val table:CsvTable,val mapping:PortfolioImportMap,
     val preview:PortfolioImportPreview,val selected:Set<Int>,val before:Long,val after:Long?,
-    val fees:Long,val problem:TradeProblem?=null,val row:Int?=null,val shortage:Long=0L
+    val fees:Long,val problem:TradeProblem?=null,val row:Int?=null,val shortage:Long=0L,
+    val existing:PortfolioEvent?=null
 ){
     fun matches(ledger:Ledger,id:String,w:PortfolioImportWizard)=book===ledger && portfolioId==id &&
         table===w.table && mapping==w.mapping && preview===w.preview && selected==w.selected
@@ -96,8 +97,8 @@ internal fun Ledger.projectTrades(id:String,w:PortfolioImportWizard):TradeReview
     require(fund.enabled && chosen.size==selected.size)
     val before=fund.balance(asOf).cash
     val fees=chosen.sumOf{requireNotNull(it.event).fee}
-    fun result(after:Long?,problem:TradeProblem?=null,index:Int?=null,shortage:Long=0L)=
-        TradeReview(this,id,requireNotNull(w.table),requireNotNull(w.mapping),preview,selected,before,after,fees,problem,index,shortage)
+    fun result(after:Long?,problem:TradeProblem?=null,index:Int?=null,shortage:Long=0L,existing:PortfolioEvent?=null)=
+        TradeReview(this,id,requireNotNull(w.table),requireNotNull(w.mapping),preview,selected,before,after,fees,problem,index,shortage,existing)
     if(selected.isEmpty())return result(null)
     if(fund.events.size+chosen.size>2000)return result(null,TradeProblem.Limit)
     val batch=java.util.UUID.randomUUID().toString()
@@ -106,7 +107,7 @@ internal fun Ledger.projectTrades(id:String,w:PortfolioImportWizard):TradeReview
     return try {
         result(fund.copy(events=fund.events+events).balance(asOf).cash)
     } catch(e:TradeRejected) {
-        result(null,e.problem,pending[e.eventId],e.shortage)
+        result(null,e.problem,pending[e.eventId],e.shortage,fund.events.singleOrNull{it.id==e.eventId})
     } catch(_:ArithmeticException) {
         result(null,TradeProblem.Limit)
     } catch(_:IllegalArgumentException) {

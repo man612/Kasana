@@ -206,12 +206,15 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     private fun id()=UUID.randomUUID().toString()
     val source=Account(id(),"Tunai","#277359","TN",250000L)
     val target=Account(id(),"Tabungan","#426bb9","TB",0L)
-    private val gate=LinkedTransfers(TransferDesk(BookSync<Long>()))
+    private val authority=SyntheticGrantSource().apply {
+        replace(BookGrants("7",setOf(source.id,target.id),source.opening,
+            "demo",mapOf("cash" to source.id,"savings" to target.id),source.id))
+    }
+    private val gate=LinkedTransfers(TransferDesk(BookSync<Long>()),authority)
     private val link=BookLink("demo","7",mapOf("cash" to source.id,"savings" to target.id))
     private fun open():Boolean {
         val request=gate.begin("demo","cash","savings",link)?:return false
-        return gate.complete(request,BookGrants("7",setOf(source.id,target.id),source.opening,
-            "demo",mapOf("cash" to source.id,"savings" to target.id),source.id))
+        return gate.complete(request,authority.answer(request))
     }
     private val posting=run {
         check(open())

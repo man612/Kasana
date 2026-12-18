@@ -1024,6 +1024,29 @@ class LabRenderTest {
         }finally{file.delete()}
     }
 
+    @Test @Config(sdk=[36])
+    fun losingOrReplacingTheAliasBeforePublicationKeepsTheCommittedBook(){
+        val file=android.util.AtomicFile(File(ui.activity.cacheDir,"key-race-"+java.util.UUID.randomUUID()))
+        fun secret()=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val original=secret()
+        val first=emptySession(java.time.LocalDateTime.now()).copy(dark=true).committedBook()!!
+        val normal=AtomicBookStore(file,{original},{error("keep alias")})
+        try{
+            normal.save(first)
+            val before=file.readFully()
+            for(replacement in listOf(null,secret())){
+                var current:javax.crypto.SecretKey?=original
+                val raced=AtomicBookStore(file,{create->check(!create);requireNotNull(current)},{error("keep alias")}){out,data->
+                    out.write(data)
+                    current=replacement
+                }
+                assertTrue(runCatching{raced.save(first.copy(dark=false))}.isFailure)
+                assertArrayEquals(before,file.readFully())
+                assertEquals(first,normal.read())
+            }
+        }finally{file.delete()}
+    }
+
     @Test fun changedCopyExplainsRecoveryWithoutOfferingUnsafeOperations(){
         val activity=ui.activity
         val initial=emptySession(java.time.LocalDateTime.now()).copy(dark=true,english=false).committedBook()!!
@@ -2041,6 +2064,220 @@ class LabRenderTest {
         capture("payee-settings-ignored-id-390",dialog=true)
     }
 
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun registerDateChoicesStackAtDoubleSizeAndOnlyChangeTheOrder(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,english=false,dark=false)}
+            activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,2f)){LabApp(model)}}
+        }
+        val day=ui.onNodeWithTag("date-order-DayFirst")
+        val month=ui.onNodeWithTag("date-order-MonthFirst")
+        month.performScrollTo().assertIsDisplayed()
+        val first=day.fetchSemanticsNode().boundsInRoot
+        val second=month.fetchSemanticsNode().boundsInRoot
+        assertTrue(first.height>=47f && first.bottom<=second.top && second.height>=47f)
+        month.performClick()
+        ui.waitForIdle()
+        assertEquals(CsvDateOrder.MonthFirst,model.state.value.registerDateOrder)
+        assertSame(book,model.state.value.ledger)
+        capture("register-order-200-light-id-320",dialog=true)
+    }
+
+    @Test fun coldModelDoesNotResumeAnImportOrAcceptThePriorModelsCallback(){
+        start()
+        val owner=ui.activity.model
+        val app=ui.activity.application
+        val file=android.util.AtomicFile(File(ui.activity.cacheDir,"cold-"+java.util.UUID.randomUUID()))
+        val key=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        fun disk()=AtomicBookStore(file,{key},{error("keep key")})
+        val previous=ui.runOnIdle{
+            owner.update{copy(panel=Panel.RegisterImport)}
+            assertTrue(owner.prepareImport(Panel.RegisterImport))
+            val pending=owner.state.value
+            owner.completeImport(pending.importRequest!!,null)
+            pending
+        }
+        val original=previous.committedBook()!!
+        disk().save(original)
+        val bytes=file.readFully()
+        val next=ui.runOnIdle{LabModel(app,disk())}
+        try{
+            ui.waitUntil(20000){ui.runOnIdle{next.state.value.ledger!=null}}
+            ui.runOnIdle{
+                val cold=next.state.value
+                assertFalse(cold.saving)
+                assertNull(cold.importRequest)
+                assertNull(cold.readingImport)
+                assertNull(cold.registerConsent)
+                assertEquals(original,cold.committedBook())
+                next.update{copy(panel=Panel.RegisterImport)}
+                assertTrue(next.prepareImport(Panel.RegisterImport))
+                val active=next.state.value
+                next.completeImport(previous.importRequest!!,android.net.Uri.parse("content://lajur.test/document/old"))
+                assertSame(active,next.state.value)
+                next.completeImport(active.importRequest!!,null)
+                assertEquals(original,next.state.value.committedBook())
+            }
+            assertArrayEquals(bytes,file.readFully())
+        }finally{
+            ui.runOnIdle{next.viewModelScope.cancel()}
+            file.delete()
+        }
+    }
+
+    @Test fun restoredPickerAcceptsTheOriginalResultOnceWithoutLaunchingAgain(){
+        start()
+        val before=ui.activity
+        val model=before.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=false,dark=true)}}
+        ui.onNodeWithTag("register-file").performScrollTo().performClick()
+        ui.waitForIdle()
+        val opened=requireNotNull(org.robolectric.Shadows.shadowOf(before).nextStartedActivityForResult)
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT,opened.intent.action)
+        val pending=requireNotNull(model.state.value.importRequest)
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        val after=ui.activity
+        assertNotSame(before,after)
+        assertSame(model,after.model)
+        assertSame(pending,after.model.state.value.importRequest)
+        ui.runOnIdle{assertFalse(pending.claimLaunch())}
+        assertNull(org.robolectric.Shadows.shadowOf(after).nextStartedActivityForResult)
+        val uri=android.net.Uri.parse("content://lajur.test/document/resume")
+        val count=java.util.concurrent.atomic.AtomicInteger()
+        val text="Account,Date,Payee,Outflow,Inflow\nBus (IDR),"+book.asOf.minusDays(1)+",Tiket,8300,0"
+        org.robolectric.Shadows.shadowOf(after.application.contentResolver).registerInputStreamSupplier(uri){
+            count.incrementAndGet()
+            java.io.ByteArrayInputStream(text.toByteArray())
+        }
+        ui.runOnIdle{
+            assertTrue(after.activityResultRegistry.dispatchResult(opened.requestCode,
+                android.app.Activity.RESULT_OK,android.content.Intent().setData(uri)))
+        }
+        ui.waitUntil(20000){!ui.activity.model.state.value.saving}
+        assertEquals(1,count.get())
+        assertEquals(-8300L,model.state.value.register.preview!!.total)
+        assertSame(book,model.state.value.ledger)
+        assertNull(model.state.value.registerConsent)
+    }
+
+    @Test fun cancellationClosesAnOpenBlockingReadExactlyOnceAwayFromTheUiThread(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val uri=android.net.Uri.parse("content://lajur.test/document/blocked")
+        val entered=java.util.concurrent.atomic.AtomicBoolean()
+        val exited=java.util.concurrent.atomic.AtomicBoolean()
+        val gate=java.util.concurrent.CountDownLatch(1)
+        val closes=java.util.concurrent.atomic.AtomicInteger()
+        val mainClose=java.util.concurrent.atomic.AtomicBoolean()
+        org.robolectric.Shadows.shadowOf(ui.activity.application.contentResolver).registerInputStreamSupplier(uri){
+            object:java.io.InputStream(){
+                override fun read():Int=error("use block read")
+                override fun read(b:ByteArray,off:Int,len:Int):Int{
+                    entered.set(true)
+                    try{
+                        while(gate.count>0){
+                            try{gate.await(45,java.util.concurrent.TimeUnit.SECONDS);break}
+                            catch(_:InterruptedException){}
+                        }
+                        throw java.io.IOException("closed")
+                    }finally{exited.set(true)}
+                }
+                override fun close(){
+                    mainClose.set(android.os.Looper.myLooper()===android.os.Looper.getMainLooper())
+                    closes.incrementAndGet()
+                    gate.countDown()
+                }
+            }
+        }
+        try{
+            ui.runOnIdle{
+                model.update{copy(panel=Panel.CsvImport)}
+                assertTrue(model.prepareImport(Panel.CsvImport))
+                model.completeImport(model.state.value.importRequest!!,uri)
+            }
+            ui.waitUntil(20000){entered.get()}
+            ui.runOnIdle{
+                val pending=model.state.value.readingImport!!
+                model.cancelDocumentRead(pending)
+                model.cancelDocumentRead(pending)
+                assertFalse(model.state.value.saving)
+            }
+            ui.waitUntil(20000){exited.get()}
+            assertEquals(1,closes.get())
+            assertFalse(mainClose.get())
+            assertSame(book,model.state.value.ledger)
+            assertNull(model.state.value.csv.issue)
+        }finally{gate.countDown()}
+    }
+
+    @Test fun cancellingASlowProviderAllowsFreshReviewBeforeTheOldStreamCloses(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val resolver=org.robolectric.Shadows.shadowOf(ui.activity.application.contentResolver)
+        val slow=android.net.Uri.parse("content://lajur.test/document/slow")
+        val fresh=android.net.Uri.parse("content://lajur.test/document/fast")
+        val gate=java.util.concurrent.CountDownLatch(1)
+        val entered=java.util.concurrent.atomic.AtomicBoolean()
+        val closed=java.util.concurrent.atomic.AtomicBoolean()
+        val staleReads=java.util.concurrent.atomic.AtomicInteger()
+        val text="Account,Date,Payee,Outflow,Inflow\nUji (IDR),"+book.asOf.minusDays(1)+",Tiket,"
+        resolver.registerInputStreamSupplier(slow){
+            entered.set(true)
+            // Simulate a non-cooperative provider. Never leave a worker blocked on test failure.
+            while(gate.count>0){
+                try{gate.await(45,java.util.concurrent.TimeUnit.SECONDS);break}
+                catch(_:InterruptedException){}
+            }
+            object:java.io.ByteArrayInputStream((text+"1000,0").toByteArray()){
+                override fun read(b:ByteArray,off:Int,len:Int):Int{
+                    staleReads.incrementAndGet()
+                    return super.read(b,off,len)
+                }
+                override fun close(){super.close();closed.set(true)}
+            }
+        }
+        resolver.registerInputStreamSupplier(fresh){java.io.ByteArrayInputStream((text+"6400,0").toByteArray())}
+        try{
+            ui.runOnIdle{
+                model.update{copy(panel=Panel.RegisterImport,english=false,dark=true)}
+                assertTrue(model.prepareImport(Panel.RegisterImport))
+                model.completeImport(model.state.value.importRequest!!,slow)
+            }
+            ui.waitUntil(20000){entered.get()}
+            val old=requireNotNull(model.state.value.readingImport)
+            ui.onNodeWithTag("cancel-read").performScrollTo().assertIsDisplayed()
+            capture("register-reading-id-390",dialog=true)
+            ui.onNodeWithTag("cancel-read").performClick()
+            assertFalse(model.state.value.saving)
+            assertNull(model.state.value.register.preview)
+            assertSame(book,model.state.value.ledger)
+            ui.runOnIdle{
+                assertTrue(model.prepareImport(Panel.RegisterImport))
+                model.completeImport(model.state.value.importRequest!!,fresh)
+                model.cancelDocumentRead(old)
+            }
+            ui.waitUntil(20000){!ui.activity.model.state.value.saving}
+            assertFalse(closed.get())
+            val preview=requireNotNull(model.state.value.register.preview)
+            assertEquals(-6400L,preview.total)
+            gate.countDown()
+            ui.waitUntil(20000){closed.get()}
+            assertEquals(0,staleReads.get())
+            ui.runOnIdle{
+                assertSame(preview,model.state.value.register.preview)
+                assertSame(book,model.state.value.ledger)
+            }
+        }finally{gate.countDown()}
+    }
+
     @Test fun documentCallbacksAreScopedAcrossEveryImportAndConsumedBeforeReading(){
         start()
         val model=ui.activity.model
@@ -2490,6 +2727,33 @@ class LabRenderTest {
         ui.onNodeWithTag("portfolio-mark-TEST").performClick()
         ui.onNodeWithTag("portfolio-event-save").assertExists()
         assertEquals(original.balances,model.state.value.ledger!!.balances)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun largeHistoryWarningNamesTheAffectedTradeWithoutEnablingImport(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val base=model.state.value.ledger!!
+        val day=base.asOf
+        val book=base.savePortfolio(Portfolio("p","Investasi",events=listOf(
+            PortfolioEvent("dep",PortfolioEventKind.Deposit,day.minusDays(3),100000),
+            PortfolioEvent("buy",PortfolioEventKind.Buy,day,symbol="SARI",units=10,price=9000))))
+        val table=parseCsv("date,symbol,side,quantity,price\n"+day.minusDays(1)+",NUSA,buy,2,6000")
+        val map=defaultPortfolioImportMap(table)
+        val preview=book.previewPortfolioImport("p",table,map)
+        val draft=PortfolioImportWizard(CsvStage.Review,table,map,preview,preview.recommended)
+        val reviewed=draft.copy(review=book.projectTrades("p",draft))
+        ui.runOnIdle{
+            model.update{copy(ledger=book,panel=Panel.PortfolioImport,portfolioId="p",english=false,dark=true,portfolioImport=reviewed)}
+            activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        val warning=ui.onNodeWithTag("trade-history").assertIsDisplayed()
+            .assertTextContains(day.toString(),substring=true).assertTextContains("SARI",substring=true)
+        val button=ui.onNodeWithTag("portfolio-import-commit").assertIsDisplayed().assertIsNotEnabled()
+        assertTrue(warning.fetchSemanticsNode().boundsInRoot.bottom<=button.fetchSemanticsNode().boundsInRoot.top)
+        capture("trade-history-150-id-320",dialog=true)
+        assertSame(book,model.state.value.ledger)
     }
 
     private fun openUnfundedSelection(large:Boolean=false):Ledger{

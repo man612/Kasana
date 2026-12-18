@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,7 +39,6 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     val wizard=session.csv
     val stage=wizard.stage
     val reduced=LocalReducedMotion.current
-    ImportPicker(session,model)
     @Composable fun Error(){
         wizard.issue?.let{issue->Label(when(issue){
             CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
@@ -67,8 +65,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             else s("Cocokkan kolom dan periksa duplikat sebelum menyimpan.","Match columns and check duplicates before saving."),14)
                         Label(s("Data contoh saja · Maks. 2 MB dan 2.000 baris","Sample data only · Up to 2 MB and 2,000 rows"),
                             12,color=s.muted,modifier=Modifier.padding(bottom=8.dp))
-                        Action(if(session.saving)s("Membaca file…","Reading file…")else s("Pilih file","Choose file"),
-                            Modifier.fillMaxWidth().testTag("csv-pick"),true,!session.saving){model.prepareImport(session.panel)}
+                        DocumentAction(session,model,s("Pilih file","Choose file"),"csv-pick",true)
                     }}
                     Error()
                 }
@@ -121,10 +118,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                             }
                             choice("note",s("Catatan","Note"),map.note,true){update(map.copy(note=it))}
                             if(map.requiresDateOrder(t)&&map.dateOrder==null)Label(s("Pilih urutan tanggal sebelum melanjutkan.","Choose the date order before continuing."),12,color=s.muted)
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                Action("DD/MM/TTTT".let{if(s.english)"DD/MM/YYYY"else it},Modifier.weight(1f).testTag("csv-date-day"),map.dateOrder==CsvDateOrder.DayFirst,!session.saving){update(map.copy(dateOrder=CsvDateOrder.DayFirst))}
-                                Action("MM/DD/TTTT".let{if(s.english)"MM/DD/YYYY"else it},Modifier.weight(1f).testTag("csv-date-month"),map.dateOrder==CsvDateOrder.MonthFirst,!session.saving){update(map.copy(dateOrder=CsvDateOrder.MonthFirst))}
-                            }
+                            ImportDateOrder(map.dateOrder,!session.saving,csv=true){update(map.copy(dateOrder=it))}
                             }
                         }}
                         RevealItem(2){Card{
@@ -338,16 +332,50 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
         modifier=Modifier.testTag("paste-too-long").semantics{liveRegion=LiveRegionMode.Polite})
 }
 
-@Composable internal fun ImportPicker(session:Session,model:LabModel){
-    val request=session.importRequest?:return
+@Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,change:(CsvDateOrder)->Unit){
+    val year=if(csv && !style.english)"TTTT" else "YYYY"
+    val day="DD/MM/"+year
+    val month="MM/DD/"+year
+    @Composable fun Order(order:CsvDateOrder,title:String,mod:Modifier){
+        val tag=if(!csv)"date-order-"+order.name else if(order==CsvDateOrder.DayFirst)"csv-date-day" else "csv-date-month"
+        Action(title,mod.testTag(tag).semantics{this.selected=choice==order},choice==order,enabled){change(order)}
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        if(fitsEntryRow(listOf(day,month),14,(maxWidth.value-8f)/2f-24f)){
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Order(CsvDateOrder.DayFirst,day,Modifier.weight(1f))
+                Order(CsvDateOrder.MonthFirst,month,Modifier.weight(1f))
+            }
+        }else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Order(CsvDateOrder.DayFirst,day,Modifier.fillMaxWidth())
+            Order(CsvDateOrder.MonthFirst,month,Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable internal fun DocumentAction(session:Session,model:LabModel,title:String,tag:String,
+                                        primary:Boolean,available:Boolean=true){
+    val s=style
+    val pending=session.readingImport
+    if(pending!=null && pending.panel==session.panel){
+        Label(s("Membaca file…","Reading file…"),13,color=s.muted,
+            modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        Action(s("Batalkan pembacaan","Cancel reading"),Modifier.fillMaxWidth().testTag("cancel-read")){
+            model.cancelDocumentRead(pending)
+        }
+    }else Action(title,Modifier.fillMaxWidth().testTag(tag),primary,!session.saving && available){
+        model.prepareImport(session.panel)
+    }
+}
+
+@Composable internal fun ImportPicker(request:ImportRequest?,model:LabModel){
+    if(request==null)return
     key(request.key){
-        var launched by rememberSaveable{mutableStateOf(false)}
         val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){
             model.completeImport(request,it)
         }
         LaunchedEffect(request.key){
-            if(!launched){
-                launched=true
+            if(model.state.value.importRequest===request && request.claimLaunch()){
                 try{picker.launch(request.types())}catch(e:Exception){
                     if(e is java.util.concurrent.CancellationException)throw e
                     model.completeImport(request,null,launchFailed=true)

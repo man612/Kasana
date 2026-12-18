@@ -23,11 +23,10 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
     PortfolioImportIssue.Price->invoke("Harga IDR tidak valid","Invalid IDR price")
     PortfolioImportIssue.Fee->invoke("Biaya IDR tidak valid","Invalid IDR fee")
     PortfolioImportIssue.Currency->invoke("Mata uang bukan IDR","Currency is not IDR")
-    PortfolioImportIssue.Duplicate->invoke("Identitas transaksi sudah tercatat","Transaction already identified")
+    PortfolioImportIssue.Duplicate->invoke("Dilewati karena detail sama. Cek apakah ada dua transaksi.","Matching details skipped. Check for separate trades.")
 }
 @Composable internal fun PortfolioImportPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style;val w=session.portfolioImport;val p=ledger.portfolio(session.portfolioId)?:return
-    ImportPicker(session,model)
     @Composable fun Error(){
         if(w.issue!=null)Label(when(w.issue){
             CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
@@ -44,9 +43,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 Card{
                     PanelHeading(LajurGlyph.List,p.name,s("CSV transaksi investasi","Investment trade CSV"))
                     Label(s("Beli/jual dalam IDR dengan unit bulat. Pilih file UTF-8 atau tempel CSV. Kas yang diperlukan harus sudah dicatat di portofolio.","IDR buys/sells with whole units. Select UTF-8 CSV or paste CSV. Required cash must already be recorded."),13,color=s.muted)
-                    Action(s("Pilih CSV","Choose CSV"),Modifier.fillMaxWidth().testTag("portfolio-file"),false,!session.saving){
-                        model.prepareImport(session.panel)
-                    }
+                    DocumentAction(session,model,s("Pilih CSV","Choose CSV"),"portfolio-file",false)
                 }
                 Label(s("Atau tempel CSV","Or paste CSV"),13,true)
                 MultilineField(pasted.text,"date,symbol,side,quantity,price,fee,currency","portfolio-csv-paste"){pasted=pasted.edit(it)}
@@ -82,10 +79,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 choice("currency",s("Mata uang (opsional)","Currency (optional)"),m.currency){update(m.copy(currency=it))}
                 if(m.requiresDateOrder(t)){
                     Label(s("Pilih urutan tanggal","Choose date order"),13,true)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Action("DD/MM/YYYY",Modifier.weight(1f),m.dateOrder==CsvDateOrder.DayFirst){update(m.copy(dateOrder=CsvDateOrder.DayFirst))}
-                        Action("MM/DD/YYYY",Modifier.weight(1f),m.dateOrder==CsvDateOrder.MonthFirst){update(m.copy(dateOrder=CsvDateOrder.MonthFirst))}
-                    }
+                    ImportDateOrder(m.dateOrder,!session.saving){update(m.copy(dateOrder=it))}
                 }
                 Error()
             },{
@@ -118,13 +112,22 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                     }
                     val where=when{
                         blocked!=null -> s("Baris ","Row ")+blocked.index+" · "+blocked.event?.symbol.orEmpty()
+                        review.existing!=null -> {
+                            val event=review.existing
+                            s("Tercatat","Recorded")+" · "+event.date+if(event.symbol.isBlank())"" else " · "+event.symbol
+                        }
                         problem!=TradeProblem.Limit -> s("Riwayat lama","Existing history")
                         else -> ""
                     }
                     if(where.isEmpty())cause else "$where\n$cause"
                 }
             }
+            // Keep long historical details scrollable at large type. The
+            // fixed action must remain reachable even for a 30-character symbol.
+            val longHistory=review?.existing!=null && density.fontScale>1.3f
             ScrollableFormWithPinnedAction(scroll,{
+                if(longHistory && warning!=null)Label(warning,13,true,s.red,
+                    Modifier.fillMaxWidth().testTag("trade-history").semantics{liveRegion=LiveRegionMode.Polite})
                 Card{
                     val projected=review?.after
                     PanelHeading(LajurGlyph.Chart,p.name,if(projected!=null)s("Kas setelah impor","Cash after import")
@@ -168,7 +171,9 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             },{
                 if(warning!=null){
                     val feedback=Modifier.fillMaxWidth().testTag("trade-feedback").semantics{liveRegion=LiveRegionMode.Polite}
-                    if(blocked!=null){
+                    if(longHistory){
+                        Label(s("Periksa riwayat di atas","Check history above"),13,true,s.red,feedback)
+                    }else if(blocked!=null){
                         val hint=s("Lihat baris ","Show row ")+blocked.index
                         Row(feedback.heightIn(min=48.dp).semantics{onClick(label=hint,action=null)}
                             .motionClick(enabled=!session.saving){

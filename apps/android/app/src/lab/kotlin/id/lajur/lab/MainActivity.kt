@@ -81,6 +81,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 internal fun LabApp(model: LabModel) {
     val session = model.state.collectAsStateWithLifecycle()
+    // Keep the registry and saved launch state independent of modal transitions.
+    val picker by remember(session){derivedStateOf { session.value.importRequest }}
+    ImportPicker(picker,model)
     val shell by remember(session) {
         derivedStateOf(structuralEqualityPolicy()) { session.value.shell() }
     }

@@ -59,9 +59,11 @@ class TransferJournalTest {
     // Synchronous test fixtures use the same two phases as the disconnected UI.
     private fun TransferDesk.authorize(actor:String,source:String,destinations:Set<String>,balance:Long)=
         begin(actor,source,destinations)?.let{accept(it,balance)}
+    private val authority=SyntheticGrantSource()
     private fun LinkedTransfers.open(book:String,from:String,to:String,link:BookLink,grants:BookGrants):Boolean {
+        authority.replace(grants)
         val request=begin(book,from,to,link)?:return false
-        return complete(request,grants)
+        return complete(request,authority.answer(request))
     }
     private fun TransferDesk.source()=requireNotNull(authorize("7",a,setOf(b),250000L))
 
@@ -187,10 +189,10 @@ class TransferJournalTest {
         fun uuid(i:Int)="00000000-0000-4000-8000-"+i.toString().padStart(12,'0')
         val link=BookLink("sample","7",mapOf("cash" to uuid(2),"bank" to uuid(3)))
         val grants=BookGrants("7",setOf(uuid(2),uuid(3)),250000L,"sample",mapOf("cash" to uuid(2),"bank" to uuid(3)),uuid(2))
-        val writer=LinkedTransfers(disk.desk())
+        val writer=LinkedTransfers(disk.desk(),authority)
         assertTrue(writer.open("sample","cash","bank",link,grants))
         assertNotNull(writer.prepare(uuid(1),12500L))
-        val reader=LinkedTransfers(disk.desk())
+        val reader=LinkedTransfers(disk.desk(),authority)
         assertTrue(reader.open("sample","cash","bank",link,grants))
         val ticket=reader.lookup()!!
         val reply=response(null).copy(body=raw)
@@ -203,19 +205,23 @@ class TransferJournalTest {
         val ids=mapOf("cash" to a,"bank" to b)
         val link=BookLink("book","7",ids)
         val grants=BookGrants("7",setOf(a,b),250000L,"book",ids,a)
-        val waiting=LinkedTransfers(disk.desk())
+        val delayed=SyntheticGrantSource().apply{replace(grants)}
+        val waiting=LinkedTransfers(disk.desk(),delayed)
         val old=waiting.begin("book","cash","bank",link)!!
-        val first=LinkedTransfers(disk.desk())
+        val late=delayed.answer(old)!!
+        val first=LinkedTransfers(disk.desk(),authority)
         assertTrue(first.open("book","cash","bank",link,grants))
         assertNotNull(first.prepare(key,12500L))
         assertEquals(ProofState.Verified,first.inspect(first.lookup()!!,response(receipt)))
         val before=disk.open().snapshot()!!
         assertTrue(before.single().confirmed)
-        assertFalse(waiting.complete(old,grants))
+        assertFalse(waiting.complete(old,late))
         assertNull(waiting.prepare(id(),12500L))
-        assertFalse(waiting.complete(old,grants.copy(sourceBalance=237500L)))
+        delayed.replace(grants.copy(sourceBalance=237500L))
+        assertFalse(waiting.complete(old,delayed.answer(old)))
         assertEquals(before,disk.open().snapshot())
-        assertTrue(waiting.open("book","cash","bank",link,grants.copy(sourceBalance=237500L)))
+        val retry=waiting.begin("book","cash","bank",link)!!
+        assertTrue(waiting.complete(retry,delayed.answer(retry)))
         assertNull(waiting.prepare(key,12500L))
         assertNotNull(waiting.prepare(id(),2000L))
     }
@@ -224,44 +230,96 @@ class TransferJournalTest {
         val ids=mutableMapOf("cash" to a,"bank" to b)
         val link=BookLink("book","7",ids)
         val grants=BookGrants("7",setOf(a,b),250000L,"book",ids,a)
-        val gate=LinkedTransfers(disk.desk())
+        val gate=LinkedTransfers(disk.desk(),authority)
+        authority.replace(grants)
         fun start()=gate.begin("book","cash","bank",link)!!
         val old=start()
         val fresh=start()
-        assertFalse(gate.complete(old,grants))
+        assertFalse(gate.complete(old,authority.answer(old)))
         assertNull(gate.prepare(key,12500L))
-        assertTrue(gate.complete(fresh,grants))
+        assertTrue(gate.complete(fresh,authority.answer(fresh)))
         assertFalse(gate.complete(fresh,null))
         assertNotNull(gate.prepare(key,12500L))
         val ticket=gate.lookup()!!
         val pending=start()
         assertEquals(ProofState.Stale,gate.inspect(ticket,response(receipt)))
         assertFalse(gate.complete(pending,null))
-        assertFalse(gate.complete(pending,grants))
+        assertFalse(gate.complete(pending,authority.answer(pending)))
         val closed=start()
         gate.close()
-        assertFalse(gate.complete(closed,grants))
+        assertFalse(gate.complete(closed,authority.answer(closed)))
         val replaced=start()
         assertNull(gate.begin("book","cash","cash",link))
-        assertFalse(gate.complete(replaced,grants))
+        assertFalse(gate.complete(replaced,authority.answer(replaced)))
+        val alternate=id()
+        authority.replace(grants.copy(bindings=ids+("bank" to alternate),ownedIdr=setOf(a,alternate)))
         val edited=start()
-        ids["bank"]=id()
-        assertFalse(gate.complete(edited,grants.copy(ownedIdr=ids.values.toSet())))
+        ids["bank"]=alternate
+        assertFalse(gate.complete(edited,authority.answer(edited)))
         assertNull(gate.lookup())
         assertFalse(disk.open().snapshot()!!.single().confirmed)
+    }
+
+    @Test fun staleGrantNewTokenOtherInstallationAndRevocationCannotAuthorizeOrConfirm()=temporary { disk ->
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        val grants=BookGrants("7",setOf(a,b),250000L,"book",ids,a)
+        val other=SyntheticGrantSource().apply{replace(grants)}
+        val gate=LinkedTransfers(disk.desk(),authority)
+        fun start()=gate.begin("book","cash","bank",link)!!
+        authority.replace(grants)
+        val held=start()
+        val old=authority.answer(held)!!
+        authority.replace(grants.copy(ownedIdr=setOf(a)))
+        assertFalse(gate.complete(held,old))
+        val denied=start()
+        assertFalse(gate.complete(denied,authority.answer(denied)))
+        authority.replace(grants)
+        val acrossSessions=start()
+        authority.replace(grants)
+        assertFalse(gate.complete(acrossSessions,authority.answer(acrossSessions)))
+        val fresh=start()
+        assertFalse(gate.complete(fresh,old))
+        assertFalse(gate.complete(fresh,authority.answer(fresh)))
+        val foreign=start()
+        assertFalse(gate.complete(foreign,other.answer(foreign)))
+        val current=start()
+        val replay=authority.answer(current)!!
+        assertFalse(gate.complete(start(),replay))
+        val ready=start()
+        assertTrue(gate.complete(ready,authority.answer(ready)))
+        authority.replace(null)
+        assertNull(gate.prepare(key,12500L))
+        assertTrue(disk.open().snapshot()!!.isEmpty())
+        assertTrue(gate.open("book","cash","bank",link,grants))
+        assertNotNull(gate.prepare(key,12500L))
+        val ticket=gate.lookup()!!
+        val bytes=disk.file.readBytes()
+        authority.replace(grants.copy(actor="8"))
+        authority.replace(grants)
+        assertEquals(ProofState.Stale,gate.inspect(ticket,response(receipt)))
+        assertArrayEquals(bytes,disk.file.readBytes())
+        assertFalse(disk.open().snapshot()!!.single().confirmed)
+        assertTrue(gate.open("book","cash","bank",link,grants))
+        assertNull(gate.prepare(id(),12500L))
+        assertEquals(ProofState.Verified,gate.inspect(gate.lookup()!!,response(receipt)))
+        authority.replace(null)
+        assertNull(gate.lookup())
+        assertEquals(pair,disk.open().snapshot()!!.single().pair)
     }
 
     @Test fun unavailableJournalAtGrantCompletionConsumesTheRequestEvenAfterRecovery()=temporary { disk ->
         val ids=mapOf("cash" to a,"bank" to b)
         val link=BookLink("book","7",ids)
         val grants=BookGrants("7",setOf(a,b),250000L,"book",ids,a)
-        val gate=LinkedTransfers(disk.desk())
+        val gate=LinkedTransfers(disk.desk(),authority)
+        authority.replace(grants)
         val request=gate.begin("book","cash","bank",link)!!
         val saved=disk.key
         disk.key=null
-        assertFalse(gate.complete(request,grants))
+        assertFalse(gate.complete(request,authority.answer(request)))
         disk.key=saved
-        assertFalse(gate.complete(request,grants))
+        assertFalse(gate.complete(request,authority.answer(request)))
         assertNull(gate.prepare(key,12500L))
         assertTrue(disk.open().snapshot()!!.isEmpty())
         assertTrue(gate.open("book","cash","bank",link,grants))
@@ -271,7 +329,7 @@ class TransferJournalTest {
     @Test fun aDifferentBookActorOrAccountCannotConsumeAnOutstandingLookup()=temporary { disk ->
         val link=BookLink("book","7",mapOf("cash" to a,"bank" to b))
         val grants=BookGrants("7",setOf(a,b),250000L,"book",mapOf("cash" to a,"bank" to b),a)
-        val gate=LinkedTransfers(disk.desk())
+        val gate=LinkedTransfers(disk.desk(),authority)
         fun open()=gate.open("book","cash","bank",link,grants)
         assertTrue(open())
         assertNotNull(gate.prepare(key,12500L))
@@ -345,6 +403,32 @@ class TransferJournalTest {
             assertNull(small.prepare(small.source(),key,b,12500L))
             assertTrue(second.open().snapshot()!!.isEmpty())
         }
+    }
+
+    @Test fun oversizedColdJournalPreservesBytesAndWitnessUntilAValidCopyReturns()=temporary { disk ->
+        val writer=disk.desk()
+        assertNotNull(writer.prepare(writer.source(),key,b,12500L))
+        val original=disk.file.readBytes()
+        val witness=File(disk.file.path+".witness")
+        val proof=witness.readBytes()
+        val guards=disk.guards.toMap()
+        val limit=4L*1024*1024
+        java.io.RandomAccessFile(disk.file,"rw").use{it.setLength(limit+1)}
+        val oversized=disk.file.readBytes()
+        assertNull(disk.open().snapshot())
+        assertNull(disk.desk().authorize("7",a,setOf(b),250000L))
+        assertTrue(runCatching{disk.open().enroll()}.isFailure)
+        assertArrayEquals(oversized,disk.file.readBytes())
+        assertArrayEquals(proof,witness.readBytes())
+        assertEquals(guards,disk.guards)
+        // Undo only the synthetic append, without enrolling a new journal.
+        java.io.RandomAccessFile(disk.file,"rw").use{it.setLength(original.size.toLong())}
+        assertArrayEquals(original,disk.file.readBytes())
+        val reopened=disk.desk()
+        val scope=reopened.source()
+        assertNull(reopened.prepare(scope,id(),b,12500L))
+        assertTrue(reopened.receive(reopened.lookup(scope)!!,receipt))
+        assertEquals(pair,disk.open().snapshot()!!.single().pair)
     }
 
     @Test fun interruptedPublicationNeverReturnsATicketOrSilentlyResets() {

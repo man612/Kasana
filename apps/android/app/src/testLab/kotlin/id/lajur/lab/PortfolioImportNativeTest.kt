@@ -86,6 +86,30 @@ class PortfolioImportNativeTest{
         blocked(l.asOf.toString()+",TEST,buy,4,5000,0\n"+l.asOf+",TEST,sell,4,6000,24001",TradeProblem.Fee,1L)
         blocked(l.asOf.toString()+",TEST,buy,1000000000,999999999999,0",TradeProblem.Limit,0L)
     }
+    @Test fun backdatedPurchasesAndSalesNameTheExistingEventThatWouldFail(){
+        val day=ledger.asOf
+        val buy=PortfolioEvent("buy",PortfolioEventKind.Buy,day.minusDays(3),symbol="SARI",units=10,price=9000)
+        val sale=PortfolioEvent("sale",PortfolioEventKind.Sell,day,symbol="SARI",units=9,price=9500)
+        val book=funded().savePortfolioEvent("p",buy).savePortfolioEvent("p",sale)
+        fun checkOld(line:String,event:PortfolioEvent,problem:TradeProblem,shortage:Long){
+            val w=book.draft(line)
+            val review=book.projectTrades("p",w)
+            assertNull(review.after)
+            assertNull(review.row)
+            assertEquals(event,review.existing)
+            assertEquals(problem,review.problem)
+            assertEquals(shortage,review.shortage)
+            assertTrue(runCatching{book.importPortfolioTrades("p",w.table!!,w.mapping!!,w.selected,"held",review)}.isFailure)
+            assertEquals(3,book.portfolio("p")!!.events.size)
+        }
+        checkOld(day.minusDays(4).toString()+",NUSA,buy,2,6000,0",buy,TradeProblem.Cash,2000L)
+        checkOld(day.minusDays(1).toString()+",SARI,sell,2,9200,0",sale,TradeProblem.Units,1L)
+        val same=day.toString()+",NUSA,buy,1,5000,0"
+        val double=book.draft(same+"\n"+same)
+        assertEquals(setOf(1),double.selected)
+        assertEquals(PortfolioImportIssue.Duplicate,double.preview!!.rows.last().issue)
+    }
+
     @Test fun changingAnImportedTradeIntoADepositStillOwnsItsOriginalReference(){
         val l=funded()
         val w=l.draft(l.asOf.toString()+",ABCD,buy,10,5000,100")

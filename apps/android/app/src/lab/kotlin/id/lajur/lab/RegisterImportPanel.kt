@@ -24,7 +24,6 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
 }
 @Composable internal fun RegisterImportPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style;val w=session.register
-    ImportPicker(session,model)
     @Composable fun Error(){
         if(w.issue!=null)Label(when(w.issue){
             CsvIssue.File->s("File tidak terbaca utuh. Pilih ulang file asli.","Could not read the complete file. Choose the original again.")
@@ -62,14 +61,11 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     Label(s("Rekening baru saja · IDR bulat · maksimal 2 MB / 2.000 baris · 12 periode lab.","New accounts only · whole IDR · up to 2 MB / 2,000 rows · 12 lab periods."),12,color=s.muted)
                     if(w.format==RegisterFormat.Ynab){
                         Label(s("Urutan tanggal pada CSV","CSV date order"),13,true)
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            Action("DD/MM/YYYY",Modifier.weight(1f),session.registerDateOrder==CsvDateOrder.DayFirst){model.update{copy(registerDateOrder=CsvDateOrder.DayFirst)}}
-                            Action("MM/DD/YYYY",Modifier.weight(1f),session.registerDateOrder==CsvDateOrder.MonthFirst){model.update{copy(registerDateOrder=CsvDateOrder.MonthFirst)}}
+                        ImportDateOrder(session.registerDateOrder,!session.saving){order->
+                            model.update{copy(registerDateOrder=order)}
                         }
                     }
-                    Action(s("Pilih file CSV","Choose CSV file"),Modifier.fillMaxWidth().testTag("register-file"),false,!session.saving){
-                        model.prepareImport(session.panel)
-                    }
+                    DocumentAction(session,model,s("Pilih file CSV","Choose CSV file"),"register-file",false)
                 }
                 Label(s("Atau tempel isi CSV","Or paste CSV"),14,true)
                 MultilineField(paste.text,if(w.format==RegisterFormat.Ynab)"Account,Date,Payee,Outflow,Inflow" else "account;date;type;amount;currency;category","register-paste"){paste=paste.edit(it)}
