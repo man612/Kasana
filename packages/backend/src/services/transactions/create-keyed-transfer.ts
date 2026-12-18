@@ -114,3 +114,57 @@ export const createKeyedTransfer = withTransaction(
     return data;
   },
 );
+
+// Receipt lookup never reserves a command, creates a posting or returns
+// historic account metadata. Absence is inconclusive during a concurrent POST.
+export const getTransferReceipt = withTransaction(async ({ actor, key }: { actor: number; key: string }) => {
+  if (!z.string().uuid().safeParse(key).success) throw new ValidationError({ message: 'Expected a command UUID.' });
+  const db = Transactions.sequelize;
+  if (!db) throw new Error('Transfer storage unavailable');
+  const [record] = await db.query<Command>(
+    'SELECT intent, debit, credit, receipt FROM "TransferCommands" WHERE actor = $actor AND command = $key',
+    { bind: { actor, key }, type: QueryTypes.SELECT },
+  );
+  if (!record) throw new NotFoundError({ message: 'Transfer receipt unavailable.' });
+  const { debit, credit, receipt } = record;
+  if (!debit || !credit || debit === credit || !receipt) throw conflict();
+
+  // Acquire accounts before postings, consistent with the keyed write path.
+  // Lock and read both legs again before emitting evidence.
+  const where = { id: [debit, credit], userId: actor };
+  const initial = await Transactions.findAll({ attributes: ['accountId'], where });
+  if (initial.length !== 2) throw conflict();
+  const accounts = await Accounts.findAll({
+    where: { id: initial.map((row) => row.accountId), userId: actor, currencyCode: 'IDR' },
+    order: [['id', 'ASC']],
+    lock: true,
+  });
+  if (accounts.length !== 2) throw new NotFoundError({ message: 'Transfer receipt unavailable.' });
+  const rows = await Transactions.findAll({ where, order: [['id', 'ASC']], lock: true });
+  const from = rows.find((row) => row.id === debit);
+  const to = rows.find((row) => row.id === credit);
+  if (
+    !from ||
+    !to ||
+    !from.transferId ||
+    from.transferId !== to.transferId ||
+    from.accountId === to.accountId ||
+    !rows.every((row) => accounts.some((account) => account.id === row.accountId)) ||
+    from.transactionType !== TRANSACTION_TYPES.expense ||
+    to.transactionType !== TRANSACTION_TYPES.income ||
+    from.amount.toCents() !== to.amount.toCents() ||
+    digest(serializeTransactionTuple([from, to])) !== receipt
+  ) {
+    throw conflict();
+  }
+  const amount = from.amount.toCents() / 100;
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999_999_999_999) throw conflict();
+  return {
+    actor: String(actor),
+    command: key.toLowerCase(),
+    legs: [
+      { row: from.id, account: from.accountId, signedRupiah: -amount, pair: from.transferId },
+      { row: to.id, account: to.accountId, signedRupiah: amount, pair: to.transferId },
+    ],
+  };
+});

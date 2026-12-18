@@ -652,3 +652,22 @@ Host run 50271018188 passed 368 app and 58 shared cases. Follow-up:
 surface save failure in the focused budget sheet, offer a user-triggered
 retry only for WriteFailed, and withhold it on an unverifiable revision.
 Exercise staged v2 ciphertext at five cut points and a competing session.
+
+### Lab only · inspect a pending transfer without a second POST
+
+GET /transactions/transfer-receipt accepts the original Idempotency-Key in
+a header under session authentication. Only the same actor and two current
+owned IDR accounts can return the verified posting IDs and signed amounts.
+The endpoint never reserves, retries or recreates a transfer. A missing
+receipt, changed evidence or loss of access does not authorize a resend.
+
+TransferJournal implements encrypted Android command storage separately
+from the book. Require explicit enrollment, the original key, cross-writer
+exclusion, readback and append/confirmation-only transitions. A missing or
+unreadable journal does not imply an empty one. Hardware Keystore, rollback
+of an entire valid old file and physical process interruption remain unproven.
+The device adapter is not enrolled by the offline app. The design lab uses
+only in-memory synthetic receipt data. No HTTP transport or credentials are
+active on Android. Transfer match review in the local editor requires
+explicit confirmation of a distinct second operation. No change to APK,
+network permission, distribution or public readiness.

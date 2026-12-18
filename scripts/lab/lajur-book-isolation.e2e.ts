@@ -18,6 +18,15 @@ function sendTransfer(payload: object, key: string) {
   });
 }
 
+function lookup(key: string) {
+  return h.makeRequest({
+    method: 'get',
+    url: '/transactions/transfer-receipt',
+    headers: { 'Idempotency-Key': key },
+    raw: false,
+  });
+}
+
 async function state(id: string) {
   const account = await Accounts.findByPk(id);
   if (!account) throw new Error('Synthetic account missing');
@@ -143,7 +152,9 @@ describe('Lajur lab first book', () => {
     expect(observed).toEqual([a.id, b.id]);
     expect(await state(a.id)).toEqual(empty);
     expect(await state(b.id)).toEqual(empty);
+    expect((await lookup(key)).statusCode).toBe(404);
     expect((await sendTransfer(payload, key)).statusCode).toBe(200);
+    expect((await lookup(key)).statusCode).toBe(200);
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
   });
@@ -183,6 +194,9 @@ describe('Lajur lab first book', () => {
     const key = randomUUID();
     const send = () => sendTransfer(single, key);
     expect((await h.withoutSession(send)).statusCode).toBe(401);
+    expect((await h.withoutSession(() => lookup(key))).statusCode).toBe(401);
+    expect([400, 422]).toContain((await lookup('bad-key')).statusCode);
+    expect((await lookup(key)).statusCode).toBe(404);
     expect([400, 422]).toContain((await sendTransfer(single, 'bad-key')).statusCode);
     expect([400, 422]).toContain((await sendTransfer({ ...single, destinationAmount: 1 }, key)).statusCode);
     expect(await state(source.id)).toEqual(empty);
@@ -193,6 +207,20 @@ describe('Lajur lab first book', () => {
     expect(right.statusCode).toBe(200);
     expect(left.body.response).toHaveLength(2);
     expect(right.body.response).toEqual(left.body.response);
+    const [debit, credit] = left.body.response;
+    const evidence = {
+      actor: String(debit.userId),
+      command: key,
+      legs: [
+        { row: debit.id, account: source.id, signedRupiah: -12500, pair: debit.transferId },
+        { row: credit.id, account: target.id, signedRupiah: 12500, pair: debit.transferId },
+      ],
+    };
+    const verified = await lookup(key);
+    expect(verified.statusCode).toBe(200);
+    expect(verified.body.response).toEqual(evidence);
+    expect((verified as unknown as { headers: Record<string, string> }).headers['cache-control']).toContain('no-store');
+    expect((await lookup(key.toUpperCase())).body.response).toEqual(evidence);
     const replay = await sendTransfer(Object.fromEntries(Object.entries(single).reverse()), key);
     expect(replay.statusCode).toBe(200);
     expect(replay.body.response).toEqual(left.body.response);
@@ -208,6 +236,7 @@ describe('Lajur lab first book', () => {
       cookies: other.cookies,
       fn: async () => {
         expect((await send()).statusCode).toBe(404);
+        expect((await lookup(key)).statusCode).toBe(404);
         const x = await h.createAccount({ raw: true });
         const y = await h.createAccount({ raw: true });
         const own = h.buildTransactionPayload({
@@ -220,12 +249,16 @@ describe('Lajur lab first book', () => {
         });
         const ownResult = await sendTransfer(own, key);
         expect(ownResult.statusCode).toBe(200);
+        const theirReceipt = (await lookup(key)).body.response;
+        expect(theirReceipt.actor).not.toEqual(evidence.actor);
+        expect(theirReceipt.legs.map((leg: { account: string }) => leg.account)).toEqual([x.id, y.id]);
         expect(await ids(x.id)).not.toEqual(await ids(source.id));
         expect(await state(x.id)).toEqual({ cents: -1250000, amounts: [1250000] });
         expect(await state(y.id)).toEqual({ cents: 1250000, amounts: [1250000] });
       },
     });
     expect((await send()).body.response).toEqual(left.body.response);
+    expect((await lookup(key)).body.response).toEqual(evidence);
     // A deliberate second intent with identical amounts remains independent.
     expect((await sendTransfer(single, randomUUID())).statusCode).toBe(200);
     expect(new Set(await ids(source.id)).size).toBe(2);
@@ -233,6 +266,7 @@ describe('Lajur lab first book', () => {
     expect(await state(target.id)).toEqual({ cents: 2500000, amounts: [1250000, 1250000] });
     // Simulate evidence changing under the original key. Never re-post.
     await Transactions.update({ note: 'Edited' }, { where: { id: left.body.response[0].id } });
+    expect((await lookup(key)).statusCode).toBe(409);
     expect((await send()).statusCode).toBe(409);
     expect(await ids(source.id)).toHaveLength(2);
     expect(await ids(target.id)).toHaveLength(2);

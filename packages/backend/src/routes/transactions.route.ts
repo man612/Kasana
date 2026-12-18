@@ -12,6 +12,7 @@ import deleteTransaction from '@controllers/transactions.controller/delete-trans
 import extractReceipt from '@controllers/transactions.controller/extract-receipt';
 import getPlannedSummary from '@controllers/transactions.controller/get-planned-summary';
 import getPortfolioLink from '@controllers/transactions.controller/get-portfolio-link';
+import getTransferReceipt from '@controllers/transactions.controller/get-transfer-receipt';
 import getTransactions from '@controllers/transactions.controller/get-transaction';
 import getTransactionsByIds from '@controllers/transactions.controller/get-transactions-by-ids';
 import getTransactionsSummary from '@controllers/transactions.controller/get-transactions-summary';
@@ -63,6 +64,7 @@ router.get('/refunds', getRefunds);
 router.get('/refund-recommendations', getRefundRecommendations);
 router.get('/planned-summary', getPlannedSummary);
 router.get('/summary', getTransactionsSummary);
+router.get('/transfer-receipt', getTransferReceipt);
 router.get('/transfer-recommendations', getTransferRecommendations);
 router.post('/transfer-recommendations/bulk-scan', checkBaseCurrencyLock, bulkScanTransferRecommendations);
 router.post('/transfer-recommendations/dismiss', checkBaseCurrencyLock, dismissTransferSuggestion);

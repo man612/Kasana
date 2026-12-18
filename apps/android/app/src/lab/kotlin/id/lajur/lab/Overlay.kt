@@ -226,13 +226,22 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val s = style
     val panel = requireNotNull(session.panel)
     val settings = session.tuning
-    val exit: () -> Unit = { if (!closing) model.update { if (this.panel == panel) back() else this } }
+    var exercise by remember(panel){mutableStateOf<TransferExercise?>(null)}
+    val activeExercise=exercise
+    val exit: () -> Unit = {
+        if (!closing) {
+            if(exercise!=null) exercise=null
+            else model.update { if (this.panel == panel) back() else this }
+        }
+    }
     val opaque = settings.solid || session.general.lightweight
     val source = LocalGlassSource.current.takeUnless { opaque }
     val alert = panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
     val directory = panel == Panel.Directory
     val review = session.similar.takeIf { panel == Panel.Editor }
     val title = when {
+        activeExercise!=null -> s("Simulasi transfer","Transfer exercise")
+        review?.draft?.kind==Kind.Transfer -> s("Transfer serupa","Similar transfer")
         review != null -> s("Transaksi serupa", "Similar entry")
         panel == Panel.MetadataEditor && session.metadata != null -> {
             val entity = if (session.metadata.kind == MetadataKind.Payee) s("penerima / pengirim", "payee") else s("tag", "tag")
@@ -395,7 +404,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
-                key(panel, review) {
+                key(panel, review,activeExercise) {
                     val scroll = when {
                         directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
@@ -474,7 +483,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                     Action(s("Catat pengeluaran","Record expense"),Modifier.fillMaxWidth().testTag("trial-apply"),true,valid,submit)
                                 })
                             }
-                            Panel.Editor -> if (review != null) SimilarEntryBody(review, ledger)
+                            Panel.Editor -> if (review!=null && review.draft.kind==Kind.Transfer) TransferMatch(review,ledger)
+                            else if (review != null) SimilarEntryBody(review, ledger)
                             else Editor(requireNotNull(session.draft), ledger, model, session.startedEmpty,
                                 session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
                                 session.receipt?.let(ledger::canDuplicateReceipt)==true, optionsOpen, { optionsOpen = it },
@@ -492,7 +502,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             Panel.Trend -> Explorer(ledger, session.offset, model)
                             Panel.Bills,Panel.BillDetail,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BillSkip,Panel.BillDelete -> BillPanel(session,ledger,model)
                             Panel.Receipt -> Receipt(requireNotNull(session.receipt), ledger, model, session)
-                            Panel.Lab -> Lab(settings, model)
+                            Panel.Lab -> if(activeExercise!=null)TransferExerciseContent(activeExercise,exit)
+                            else {
+                                Lab(settings,model)
+                                SheetRule()
+                                Action(s("Simulasi transfer","Transfer exercise"),Modifier.fillMaxWidth().testTag("lab-transfer-proof")) {
+                                    if(exercise==null) exercise=TransferExercise()
+                                }
+                            }
                             Panel.DatePicker -> CalendarPanel(requireNotNull(session.draft), ledger, model)
                             Panel.Payee -> PayeePicker(requireNotNull(session.draft), ledger, model)
                             Panel.Tags -> TagPicker(requireNotNull(session.draft), ledger, model)
@@ -567,7 +584,9 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 if (panel == Panel.Editor) {
                     Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }) {
-                        if (review != null) SimilarEntryActions(review, model, !session.saving && !closing, exit)
+                        if (review!=null && review.draft.kind==Kind.Transfer)
+                            TransferMatchActions(review,model,!session.saving&&!closing,exit)
+                        else if (review != null) SimilarEntryActions(review, model, !session.saving && !closing, exit)
                         else EntryFooter(session, ledger, model, closing, transferPending)
                     }
                 }

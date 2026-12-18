@@ -687,6 +687,104 @@ class LabRenderTest {
     }
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    private fun similarTransferFixture(large:Boolean=false):Ledger {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val from=book.manualAccounts().first()
+        val target=book.manualAccounts().first{it!=from}
+        val first=book.begin(from).copy(kind=Kind.Transfer,to=target,digits="12500",note="Tabungan",
+            time=java.time.LocalTime.of(8,10))
+        val prior=book.simulate(first)
+        val draft=first.copy(key=java.util.UUID.randomUUID().toString(),time=java.time.LocalTime.of(8,12))
+        assertNotNull(prior.similarEntry(draft))
+        assertNull(prior.similarEntry(draft.copy(from=target,to=from)))
+        val activity=ui.activity
+        ui.runOnIdle {
+            model.update { copy(ledger=prior,panel=Panel.Editor,draft=draft,original=draft,english=false,dark=true) }
+            if(large)activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("save").assertIsEnabled().performClick()
+        ui.onNodeWithTag("review-back").assertIsDisplayed()
+        ui.onNodeWithTag("review-continue").assertIsDisplayed()
+        ui.onNodeWithTag("save").assertDoesNotExist()
+        assertTrue(bounds("review-continue").bottom<=bounds("review-back").top)
+        assertSame(prior,model.state.value.ledger)
+        return prior
+    }
+
+    @Test fun transferMatchNeedsExplicitFreshConsentAndKeepsExactlyOneAdditionalPair() {
+        val prior=similarTransferFixture()
+        val model=ui.activity.model
+        val draft=model.state.value.draft!!
+        val old=model.state.value.similar!!
+        capture("transfer-match-id-390",dialog=true)
+        ui.onNodeWithTag("review-back").performClick()
+        assertSame(prior,model.state.value.ledger)
+        assertEquals(draft,model.state.value.draft)
+        ui.onNodeWithTag("save").performClick()
+        ui.runOnIdle {
+            model.confirmSimilar(old)
+            model.save()
+            assertFalse(model.state.value.saving)
+            assertSame(prior,model.state.value.ledger)
+            model.update { copy(dark=false,english=true) }
+        }
+        capture("transfer-match-light-en-390",dialog=true)
+        val live=model.state.value.similar!!
+        ui.onNodeWithTag("review-continue").assertIsEnabled().performClick()
+        ui.runOnIdle {model.confirmSimilar(live)}
+        ui.waitUntil(20000){ui.runOnIdle{!model.state.value.saving}}
+        assertTrue(model.state.value.saved)
+        val after=model.state.value.ledger!!
+        assertEquals(prior.entries.size+2,after.entries.size)
+        assertEquals(prior.balances.getValue(draft.from)-12500L,after.balances.getValue(draft.from))
+        assertEquals(prior.balances.getValue(draft.to!!)+12500L,after.balances.getValue(draft.to!!))
+        assertEquals(prior.balances.values.sum(),after.balances.values.sum())
+        assertSame(after,after.simulate(draft))
+        ui.onNodeWithTag("undo").performScrollTo().performClick()
+        assertEquals(prior.balances,model.state.value.ledger!!.balances)
+        assertEquals(prior.entries,model.state.value.ledger!!.entries)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun transferReviewLargeTextRetainsBothActionsAndTheDraft() {
+        val prior=similarTransferFixture(true)
+        val model=ui.activity.model
+        capture("transfer-match-large-id-320",dialog=true)
+        ui.onNodeWithText("Catat lagi hanya jika ini transfer yang berbeda.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("review-back").performClick()
+        assertNull(model.state.value.similar)
+        assertSame(prior,model.state.value.ledger)
+        assertEquals("12500",model.state.value.draft!!.digits)
+    }
+
+    @Test fun transferProofExerciseCanOnlyReadAndNeverChangesBookOrStorage() {
+        start()
+        val model=ui.activity.model
+        val prior=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(panel=Panel.Lab,dark=true,english=false) } }
+        ui.onNodeWithTag("lab-transfer-proof").performScrollTo().performClick()
+        ui.onNodeWithTag("proof-pending").assertIsDisplayed()
+        ui.onNodeWithTag("proof-check").performScrollTo().assertIsDisplayed()
+        capture("transfer-pending-id-390",dialog=true)
+        ui.onNodeWithTag("proof-check").performClick()
+        ui.onNodeWithTag("proof-matched").assertIsDisplayed()
+        ui.onNodeWithTag("proof-check").assertDoesNotExist()
+        capture("transfer-verified-id-390",dialog=true)
+        ui.runOnIdle { model.update { copy(dark=false) } }
+        capture("transfer-verified-light-id-390",dialog=true)
+        ui.onNodeWithTag("proof-close").performClick()
+        ui.onNodeWithTag("lab-transfer-proof").performScrollTo().performClick()
+        ui.onNodeWithTag("proof-pending").assertIsDisplayed()
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("proof-check").assertDoesNotExist()
+        assertSame(prior,model.state.value.ledger)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
     @Test fun newBookNeverOpensSampleAndTheFirstEntryReachesTheJournal() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
         ui.onNodeWithText("Rp101.288.000").assertDoesNotExist()

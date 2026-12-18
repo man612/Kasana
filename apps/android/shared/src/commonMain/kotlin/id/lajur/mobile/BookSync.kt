@@ -3,14 +3,14 @@ package id.lajur.mobile
 // Disconnected lab protocol. One serial owner per view. The repository
 // must scope storage to the installation, never to a transient screen.
 // A null snapshot denotes unavailable evidence, never an empty journal.
-internal interface CommandJournal {
+interface CommandJournal {
     fun snapshot(): List<BookCommand>?
     // Atomically compare the complete ordered snapshot, commit, then verify.
     // Even a false result may mean the write landed. Never retry on its own.
     fun replace(expected: List<BookCommand>, next: List<BookCommand>): Boolean
 }
 
-internal data class BookCommand(
+data class BookCommand(
     val actor: String, val account: String, val id: String,
     val to: String? = null, val rupiah: Long? = null,
     val confirmed: Boolean = false, val pair: String? = null
@@ -29,8 +29,8 @@ internal class MemoryJournal : CommandJournal {
 }
 
 // Tickets identify a particular authorized view, not credentials. Neither
-// transport nor real identity is enabled. Disk persistence is test-only.
-internal class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
+// transport nor real identity is enabled. Android supplies its own encrypted command store.
+class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
     class Scope internal constructor(val actor: String, val account: String, val writable: Boolean,
         destinations: Set<String>) {
         private val allowed = destinations.toSet()
