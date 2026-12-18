@@ -723,3 +723,26 @@ reported one failure among 389 app tests. The receipt action was visible
 but unfocused in touch mode. Scope keyboard mode to that host test and
 retain the focus assertion and actual Enter event on both buttons.
 Switching input devices and TalkBack on hardware still require observation.
+
+### 18 December 2026 WIB · Transfer generations and import consent
+
+Base e53ee74 passed Android run 50282467411 (389 app and 58 shared).
+The next source batch requires fresh verification in both jobs.
+
+- G-N5 checks actor, book, account mapping and the balance owner separately
+  against a synthetic grant. A failed new read invalidates an older ticket.
+  In the isolated server suite hold credit creation before commit, check
+  absence and balances, then exercise opposite directions plus a retry.
+  Reject a third active posting sharing the actor's pair on GET and replay.
+  This is a read-time check, not a new database uniqueness constraint.
+- G-N6 alternate two independent witness key aliases. Verify both files and
+  retire the old key before success. Restored file pairs fail against the
+  current key inventory. Missing, ambiguous or pre-rotation state blocks
+  use and requires external reconciliation. No automatic re-enrollment or
+  destruction of records. Host doubles do not test rollback of the keystore,
+  OS termination, hardware key deletion, storage exhaustion or device timing.
+- Require fresh affirmative review of selected similar rows, recomputing the
+  preview before import. Known OFX identities remain blocked. Test dismissal,
+  stale callbacks, repeated taps, 320 dp receipt details, date labels and
+  recovery from invalid calendar and clock input. No client network, device
+  enrollment, installation, signing, independent acceptance or release.

@@ -24,21 +24,40 @@ import kotlinx.serialization.json.Json
 
 // Synthetic Android lab only. No file is created on launch, in a temporary
 // book, or by the design exercise. Enrollment is explicit and off the UI thread.
+// The witness key lives outside the file set. Require exactly one live
+// generation on read. Two generations indicate an interrupted rotation.
+// Never guess which one to keep or recreate a missing key during recovery.
+internal interface JournalKeys {
+    fun load(slot:Int):SecretKey?
+    fun create(slot:Int):SecretKey
+    fun retire(slot:Int)
+}
+
 internal fun deviceTransferJournal(context:Context):TransferJournal {
     val alias="id.lajur.lab.transfer.v1"
-    return TransferJournal(File(context.noBackupFilesDir,"transfer-v1")) { enroll ->
-        val store=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        if(enroll) {
-            // A lost or inaccessible journal must never reset the retry barrier.
-            check(!store.containsAlias(alias))
-            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").run {
-                init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+    val keys=object:JournalKeys {
+        private fun store()=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        private fun name(slot:Int)=if(slot==-1)alias else "$alias.witness.$slot"
+        override fun load(slot:Int):SecretKey? {
+            val db=store()
+            if(!db.containsAlias(name(slot)))return null
+            return db.getKey(name(slot),null) as SecretKey
+        }
+        override fun retire(slot:Int) {
+            require(slot in 0..1)
+            store().deleteEntry(name(slot))
+        }
+        override fun create(slot:Int):SecretKey {
+            check(!store().containsAlias(name(slot)))
+            return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").run {
+                init(KeyGenParameterSpec.Builder(name(slot),KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
                 generateKey()
             }
-        } else store.getKey(alias,null) as SecretKey
+        }
     }
+    return TransferJournal(File(context.noBackupFilesDir,"transfer-v1"),keys)
 }
 
 @Serializable private data class StoredCommand(
@@ -59,9 +78,9 @@ internal enum class JournalPoint { Staged, Published, Witnessed }
 
 internal class TransferJournal(
     private val path:File,
+    private val keys:JournalKeys,
     private val capacity:Int=4*1024*1024,
     private val checkpoint:(JournalPoint)->Unit={},
-    private val secret:(Boolean)->SecretKey
 ):CommandJournal {
     init { require(capacity in 30..4*1024*1024) }
     private companion object {
@@ -70,8 +89,11 @@ internal class TransferJournal(
         val witnessLabel="Lajur/IDR/witness/1".encodeToByteArray()
     }
     private val file=AtomicFile(path)
-    // Separate authenticated witness detects rollback of the journal alone.
-    // A coordinated restore of BOTH files still needs a trusted external anchor.
+    private fun generations()=(0..1).mapNotNull { slot -> keys.load(slot)?.let{slot to it} }
+    private fun noBackups() {
+        // AtomicFile may silently replace even a valid base with a .bak.
+        for(base in listOf(path,marker.baseFile))check(!File(base.path+".bak").exists())
+    }
     private val marker=AtomicFile(File(path.path+".witness"))
     private fun witness(bytes:ByteArray,key:SecretKey,write:Boolean) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
@@ -111,18 +133,22 @@ internal class TransferJournal(
     fun enroll()=locked {
         for(base in listOf(path,marker.baseFile))
             require(listOf("",".bak",".new").none{File(base.path+it).exists()})
-        write(emptyList(),secret(true))
+        check(keys.load(-1)==null && generations().isEmpty())
+        write(emptyList(),keys.create(-1),null)
         check(read().isEmpty())
     }
-    private fun read():List<BookCommand> {
-        val bytes=file.openRead().use { input ->
+    private fun published():ByteArray {
+        noBackups()
+        return file.openRead().use { input ->
             val n=input.channel.size()
             require(n in 30L..capacity.toLong())
             ByteArray(n.toInt()).also { DataInputStream(input).readFully(it) }
         }
+    }
+    private fun read(key:SecretKey=requireNotNull(keys.load(-1)),generation:Pair<Int,SecretKey> = generations().single()):List<BookCommand> {
+        val bytes=published()
+        witness(bytes,generation.second,false)
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-        val key=secret(false)
-        witness(bytes,key,false)
         cipher.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes,0,12))
         cipher.updateAAD(label)
         val clear=cipher.doFinal(bytes,12,bytes.size-12)
@@ -132,7 +158,7 @@ internal class TransferJournal(
             }
         } finally { clear.fill(0) }
     }
-    private fun write(rows:List<BookCommand>,key:SecretKey) {
+    private fun write(rows:List<BookCommand>,key:SecretKey,previous:Int?) {
         val data=rows.map {
             it.checkTransfer()
             StoredCommand(it.actor,it.account,it.id,it.to!!,it.rupiah!!,it.confirmed,it.pair)
@@ -162,7 +188,14 @@ internal class TransferJournal(
         }
         checkpoint(JournalPoint.Published)
         // Interruption between publication and the witness fails closed.
-        witness(bytes,key,true)
+        check(published().contentEquals(bytes))
+        val next=if(previous==0)1 else 0
+        val guard=keys.create(next)
+        witness(bytes,guard,true)
+        witness(bytes,requireNotNull(keys.load(next)),false)
+        check(published().contentEquals(bytes))
+        if(previous!=null)keys.retire(previous)
+        check(generations().single().first==next)
         checkpoint(JournalPoint.Witnessed)
     }
     override fun snapshot():List<BookCommand>? = try { locked{ read() } } catch(e:Exception) {
@@ -170,7 +203,9 @@ internal class TransferJournal(
         null
     }
     override fun replace(expected:List<BookCommand>,next:List<BookCommand>)=locked {
-        val before=read()
+        val key=requireNotNull(keys.load(-1))
+        val generation=generations().single()
+        val before=read(key,generation)
         if(before!=expected) return@locked false
         val after=next.toList()
         // Only append one pending transfer or acknowledge precisely one.
@@ -186,7 +221,7 @@ internal class TransferJournal(
             else -> false
         }
         if(!valid) return@locked false
-        write(after,secret(false))
+        write(after,key,generation.first)
         read()==after
     }
 }
@@ -269,7 +304,8 @@ internal data class ReceiptReply(val code:Int,val contentType:String="",val cach
 // Inputs for a disconnected mapping exercise. Neither is a credential.
 // Only stable IDs are compared. No account names, tokens or balances on disk.
 internal data class BookLink(val book:String,val actor:String,val accounts:Map<String,String>)
-internal data class BookGrants(val actor:String,val ownedIdr:Set<String>,val sourceBalance:Long)
+internal data class BookGrants(val actor:String,val ownedIdr:Set<String>,val sourceBalance:Long,
+    val book:String,val bindings:Map<String,String>,val balanceAccount:String)
 
 internal class LinkedTransfers(private val desk:TransferDesk) {
     private var active:BookSync.Scope?=null
@@ -286,10 +322,13 @@ internal class LinkedTransfers(private val desk:TransferDesk) {
         if(book.isBlank() || book!=link.book || link.actor!=grants.actor ||
             from.isBlank() || to.isBlank() || from==to)return false
         val ids=link.accounts.toMap()
-        if(ids.values.toSet().size!=ids.size)return false
+        // Ownership alone is insufficient: two other owned accounts could
+        // silently replace the intended pair and bypass its pending lock.
+        if(book!=grants.book || ids!=grants.bindings || ids.keys.any{it.isBlank()} ||
+            ids.values.toSet().size!=ids.size || !ids.values.all(::canonical))return false
         val source=ids[from]?:return false
         val destination=ids[to]?:return false
-        if(source !in grants.ownedIdr || destination !in grants.ownedIdr)return false
+        if(source!=grants.balanceAccount || source !in grants.ownedIdr || destination !in grants.ownedIdr)return false
         active=desk.authorize(grants.actor,source,setOf(destination),grants.sourceBalance)?:return false
         target=destination
         return true
@@ -329,7 +368,11 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
         sync.finish(ticket,false)
         return ticket.operation
     }
-    fun lookup(scope:BookSync.Scope)=sync.review(scope)?.also { checking=it }
+    fun lookup(scope:BookSync.Scope):BookSync.Review? {
+        if(scope!==current)return null
+        checking=null
+        return sync.review(scope)?.also { checking=it }
+    }
 
     // A synthetic, already authenticated GET result only. Never issues a POST.
     fun inspect(ticket:BookSync.Review,reply:ReceiptReply?):ProofState {

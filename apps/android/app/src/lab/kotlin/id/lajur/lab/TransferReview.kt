@@ -26,6 +26,20 @@ import java.util.UUID
 
 @Composable private fun TransferPath(from:Account,to:Account,amount:Long) {
     val s=style
+    if(LocalDensity.current.fontScale>1.15f) {
+        Card {
+            FittedRollingMoney(amount,26,modifier=Modifier.testTag("proof-amount"))
+            SheetRule()
+            listOf(s("Dari","From") to from,s("Ke","To") to to).forEach { (label,account) ->
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=3.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Label(label,12,color=s.muted,modifier=Modifier.widthIn(min=52.dp))
+                    Label(account.name,14,true,modifier=Modifier.weight(1f))
+                }
+            }
+        }
+        return
+    }
     Card {
         Label(s("Nominal transfer","Transfer amount"),13,color=s.muted)
         FittedRollingMoney(amount,30)
@@ -142,7 +156,7 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     private val gate=LinkedTransfers(TransferDesk(BookSync<Long>()))
     private val link=BookLink("demo","7",mapOf("cash" to source.id,"savings" to target.id))
     private fun open()=gate.open("demo","cash","savings",link,
-        BookGrants("7",setOf(source.id,target.id),source.opening))
+        BookGrants("7",setOf(source.id,target.id),source.opening,"demo",mapOf("cash" to source.id,"savings" to target.id),source.id))
     private val posting=run {
         check(open())
         requireNotNull(gate.prepare(id(),12500L))
@@ -226,7 +240,7 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
         ProofState.SignedOut,ProofState.Stale -> s("Anda sudah keluar","Signed out") to
             s("Pemeriksaan berhenti. Detail transfer disembunyikan.","Check stopped. Transfer details are hidden.")
         ProofState.Unavailable -> s("Koneksi terputus","Connection lost") to
-            s("Periksa lagi saat terhubung. Transfer tidak dikirim ulang.","Check again when connected. No transfer was resent.")
+            s("Cek lagi saat tersambung. Jangan kirim ulang.","Check when online. Do not resend.")
         ProofState.Invalid -> s("Bukti tidak terbaca","Unreadable receipt") to
             s("Periksa mutasi di jurnal sebelum bertindak.","Check the journal before taking any action.")
         ProofState.Unconfirmed -> s("Bukti belum cocok","Receipt not verified") to

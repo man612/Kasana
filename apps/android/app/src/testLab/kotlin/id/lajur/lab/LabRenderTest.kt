@@ -841,6 +841,9 @@ class LabRenderTest {
         ui.onNodeWithTag("proof-check").assertIsDisplayed()
         ui.onNodeWithTag("proof-close").assertIsDisplayed()
         assertTrue(bounds("proof-check").bottom<=bounds("proof-close").top)
+        val target=ui.onNodeWithText("Tabungan",useUnmergedTree=true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(target.height>=20f && target.bottom+20f<=bounds("proof-check").top)
+        assertTrue(bounds("proof-amount").bottom<target.top)
         capture("proof-timeout-large-id-320",dialog=true)
         ui.onNodeWithText("Tabungan",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("proof-check").performClick()
@@ -2620,6 +2623,90 @@ class LabRenderTest {
         assertTrue(bounds("adjust-preview").bottom<=bounds("adjust-save").top)
         ui.onNodeWithTag("adjust-save").assertIsDisplayed()
         assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun similarImportNeedsFreshConsentAndOnlyCommitsOneBatch(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val table=parseCsv("date,amount,note\n"+book.asOf+",-32000,Makan siang\n"+book.asOf+",-32000,Makan siang")
+        val mapping=defaultCsvMap(table,book,GeneralPrefs(book.manualAccounts().first().id))
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=true,panel=Panel.CsvImport,csv=CsvWizard(CsvStage.Map,table,mapping))}
+            model.reviewCsv()
+        }
+        ui.waitUntil(20000){model.state.value.csv.stage==CsvStage.Review}
+        ui.onNodeWithTag("csv-row-2").assertIsOff().performClick().assertIsOn()
+        ui.onNodeWithTag("csv-commit").performClick()
+        ui.onNodeWithTag("csv-warning").assertIsDisplayed()
+        val old=requireNotNull(model.state.value.csv.consent)
+        assertSame(book,model.state.value.ledger)
+        assertTrue(bounds("csv-revise").bottom<bounds("csv-confirm").top)
+        capture("csv-similar-id-390",dialog=true)
+        ui.onNodeWithTag("csv-revise").performClick()
+        ui.onNodeWithTag("csv-row-2").assertIsOn()
+        ui.onNodeWithTag("csv-commit").performClick()
+        ui.runOnIdle{model.commitCsv(old);model.commitCsv()}
+        assertFalse(model.state.value.saving)
+        assertSame(book,model.state.value.ledger)
+        val current=requireNotNull(model.state.value.csv.consent)
+        assertNotSame(old,current)
+        ui.onNodeWithTag("csv-confirm").performClick()
+        ui.runOnIdle{model.commitCsv(current)}
+        ui.waitUntil(20000){model.state.value.csv.stage==CsvStage.Done}
+        assertEquals(2,model.state.value.csv.result!!.imported)
+        assertEquals(book.entries.size+2,model.state.value.ledger!!.entries.size)
+        assertEquals(book.catalog.csvBatches.size+1,model.state.value.ledger!!.catalog.csvBatches.size)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun dateErrorsAndAdaptiveCorrectionPickerNeverAuthorizeAnInvalidTime(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=true,panel=Panel.AccountAdjust,selectedAccountId=book.manualAccounts().first().id)}
+            activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        ui.onNodeWithTag("adjust-mode-1").performScrollTo().performClick()
+        ui.onNodeWithTag("adjust-amount").performScrollTo().performTextReplacement("10000")
+        ui.onNodeWithTag("adjust-save").assertIsEnabled()
+        ui.onNodeWithTag("adjust-clock").performScrollTo().performTextReplacement("25:70")
+        ui.onNodeWithTag("adjust-time-error").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("adjust-save").assertIsNotEnabled()
+        capture("adjust-clock-error-large-id-320",dialog=true)
+        ui.onNodeWithTag("adjust-date").performScrollTo().performClick()
+        val today="adjust-day-"+book.asOf
+        ui.onNodeWithTag(today).performScrollTo().assertIsDisplayed()
+        assertTrue(bounds(today).bottom<=bounds("adjust-save").top)
+        capture("adjust-calendar-large-id-320",dialog=true)
+        ui.onNodeWithTag(today).performClick()
+        ui.onNodeWithTag("adjust-clock").performScrollTo().performTextReplacement("00:00")
+        ui.onNodeWithTag("adjust-time-error").assertDoesNotExist()
+        ui.onNodeWithTag("adjust-save").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun exportDatesHaveDistinctLabelsAndStackAtDoubleTextSize(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=true,panel=Panel.DataExportConfigure)}
+            activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,2f)){LabApp(model)}}
+        }
+        ui.onNodeWithTag("export-month").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("export-from").assertContentDescriptionEquals("Mulai, TTTT-BB-HH")
+        ui.onNodeWithTag("export-to").performScrollTo().assertContentDescriptionEquals("Sampai, TTTT-BB-HH")
+        assertTrue(bounds("export-to").bottom<=bounds("export-save").top)
+        ui.onNodeWithTag("export-to").performTextReplacement("2026-02-29")
+        ui.onNodeWithTag("export-date-error").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("export-save").assertIsNotEnabled()
+        capture("export-invalid-double-id-320",dialog=true)
+        ui.onNodeWithTag("export-all-dates").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag("export-save").assertIsEnabled()
     }
 
     @Test fun csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault(){

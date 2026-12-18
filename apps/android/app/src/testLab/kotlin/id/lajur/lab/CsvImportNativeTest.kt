@@ -36,6 +36,22 @@ class CsvImportNativeTest{
         val map=defaultCsvMap(table,ledger,GeneralPrefs(a.id))
         assertTrue(ledger.previewCsv(table,map).rows.single().duplicate)
     }
+    @Test fun similarRowsRequireExactBookMappingAndSelectionEvenOutsideTheScreen(){
+        val table=parseCsv("date,amount,note\n"+ledger.asOf+",-12000,Roti\n"+ledger.asOf+",-12000,Roti")
+        val map=defaultCsvMap(table,ledger,GeneralPrefs(ledger.manualAccounts().first().id))
+        val preview=ledger.previewCsv(table,map)
+        val all=setOf(1,2)
+        val proof=CsvConsent(ledger,table,map,preview,all)
+        reject{ledger.importCsv(table,map,all,"silent")}
+        reject{ledger.importCsv(table,map,setOf(2),"changed",proof)}
+        reject{ledger.importCsv(table,map.copy(recalculate=!map.recalculate),all,"policy",proof)}
+        reject{ledger.copy().importCsv(table,map,all,"different",proof)}
+        reject{ledger.importCsv(table.copy(),map,all,"file",proof)}
+        val updated=ledger.importCsv(table,map,all,"accepted",proof,preview).first
+        assertEquals(ledger.entries.size+2,updated.entries.size)
+        reject{updated.importCsv(table,map,all,"again",proof)}
+        reject{updated.importCsv(table,map,setOf(1),"stale",reviewed=preview)}
+    }
     @Test fun balancePolicyPreservesCurrentBalanceOrMovesOnlyNewRows(){
         val a=ledger.manualAccounts().first()
         val boundary=ledger.entries.filter{it.account.id==a.id}.maxOf{it.date}

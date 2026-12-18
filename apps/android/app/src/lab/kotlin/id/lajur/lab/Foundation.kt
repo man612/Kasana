@@ -204,6 +204,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     transformation: VisualTransformation = VisualTransformation.None,
     leading: (@Composable () -> Unit)? = null,
+    fieldDescription: String = hint,
     change: (String) -> Unit) {
     val s = style
     val size = 15
@@ -211,7 +212,7 @@ internal fun TextEntry(value: String, hint: String, tag: String, lines: Int = 1,
     val target = if (focused) 1f else 0f
     val focus = if (LocalReducedMotion.current) rememberUpdatedState(target)
         else animateFloatAsState(target, spring(.9f, 600f), label="Field focus")
-    BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = hint }
+    BasicTextField(value, change, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = fieldDescription }
         .onFocusChanged { focused = it.isFocused }
         .heightIn(min = 52.dp).background(s.field, RoundedCornerShape(17.dp))
         .drawWithContent {

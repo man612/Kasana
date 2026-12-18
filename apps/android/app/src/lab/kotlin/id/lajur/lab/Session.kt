@@ -144,7 +144,8 @@ internal data class Session(
         panel==Panel.CsvImport -> when(csv.stage){
             CsvStage.Upload,CsvStage.Done->copy(panel=if(csvFromStatement)Panel.StatementImport else Panel.DataImport,csv=CsvWizard(),csvPickPending=false,csvFromStatement=false)
             CsvStage.Map->copy(csv=CsvWizard(format=csv.format),csvPickPending=false)
-            CsvStage.Review->copy(csv=csv.copy(stage=CsvStage.Map,issue=null))
+            CsvStage.Review->if(csv.consent!=null)copy(csv=csv.copy(consent=null))
+                else copy(csv=csv.copy(stage=CsvStage.Map,issue=null,preview=null,selected=emptySet()))
         }
         panel in setOf(Panel.StatementImport,Panel.MoneyImport) -> copy(panel=Panel.DataImport,sourceFiles=emptyList(),sourceIssue=null,sourcePickPending=false,csvFromStatement=false)
         panel==Panel.DataImport -> copy(panel=Panel.DataManagement,csv=CsvWizard(),csvPickPending=false,csvFromStatement=false)
@@ -804,19 +805,31 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                 onFailure={current.copy(saving=false,csv=current.csv.copy(issue=CsvIssue.Mapping))})
         }
     }
-    fun commitCsv(){
+    fun commitCsv(consent:CsvConsent?=null){
         val current=mutable.value
         val ledger=current.ledger?:return;val t=current.csv.table?:return;val map=current.csv.mapping?:return
         if(current.panel!=Panel.CsvImport||current.csv.stage!=CsvStage.Review||current.saving||current.csv.selected.isEmpty())return
+        val wizard=current.csv
+        val preview=wizard.preview?:return
+        if(consent!==wizard.consent)return
+        if(consent!=null && !consent.matches(ledger,wizard)){
+            mutable.value=current.copy(csv=wizard.copy(consent=null,issue=CsvIssue.Commit))
+            return
+        }
+        if(consent==null && preview.rows.any{it.duplicate && it.index in wizard.selected}){
+            mutable.value=current.copy(csv=wizard.copy(issue=null,
+                consent=CsvConsent(ledger,t,map,preview,wizard.selected.toSet())))
+            return
+        }
         val ticket=generation
         val batchId=java.util.UUID.randomUUID().toString()
         mutable.value=current.copy(saving=true,csv=current.csv.copy(issue=null))
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{ledger.importCsv(t,map,current.csv.selected,batchId)}}
+            val result=withContext(Dispatchers.Default){runCatching{ledger.importCsv(t,map,current.csv.selected,batchId,consent,preview)}}
             if(generation!=ticket||mutable.value.panel!=Panel.CsvImport)return@launch
             mutable.value=result.fold(onSuccess={(next,batch)->current.copy(ledger=next,saving=false,undoLedger=ledger,correctionUndoAccountId=null,
-                saved=true,csv=current.csv.copy(stage=CsvStage.Done,table=null,mapping=null,preview=null,selected=emptySet(),result=batch,issue=null))},
-                onFailure={current.copy(saving=false,csv=current.csv.copy(issue=CsvIssue.Commit))})
+                saved=true,csv=current.csv.copy(consent=null,stage=CsvStage.Done,table=null,mapping=null,preview=null,selected=emptySet(),result=batch,issue=null))},
+                onFailure={current.copy(saving=false,csv=current.csv.copy(consent=null,issue=CsvIssue.Commit))})
         }
     }
 

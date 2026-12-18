@@ -184,6 +184,41 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                         val account=ledger.accounts.single { it.id==mapping.accountId }
                         ledger.importImpact(account,mapping.recalculate,picked)
                     }.getOrNull() }
+                    val consent=wizard.consent
+                    val similar=remember(picked){picked.filter{it.duplicate}}
+                    if(consent!=null){
+                        val account=ledger.accounts.singleOrNull{it.id==mapping.accountId}
+                        FormWithPinnedAction(body={
+                            Card(Modifier.testTag("csv-warning").semantics{liveRegion=LiveRegionMode.Polite}){
+                                PanelHeading(LajurGlyph.Clock,s("Transaksi serupa","Similar entries"),
+                                    account?.name?:s("Rekening tidak tersedia","Account unavailable"))
+                                Label(similar.size.toString()+s(" dari "," of ")+picked.size+
+                                    s(" pilihan mirip catatan lain. Lanjutkan hanya jika transaksinya berbeda.",
+                                    " selections match other entries. Continue only for distinct transactions."),14)
+                                SheetRule()
+                                Label(s("Total bersih semua pilihan","Net flow of all selections"),12,color=s.muted)
+                                if(impact!=null){
+                                    FittedRollingMoney(impact.total,25,signed=true)
+                                    Label(if(impact.before==impact.after)s("Saldo tetap ","Balance unchanged ")+s.money(impact.after)
+                                        else s("Saldo akhir ","Final balance ")+s.money(impact.after),13,color=s.muted)
+                                }
+                            }
+                            CatalogGroup {
+                                PanelList(Modifier.fillMaxWidth().heightIn(max=260.dp)){
+                                    itemsIndexed(similar,key={_,r->r.index}){i,r->
+                                        if(i>0)SheetRule()
+                                        CatalogRow(r.note.ifBlank{s("Tanpa catatan","No note")},
+                                            s("Baris ","Row ")+r.index+" · "+r.date,r.amount,open=null)
+                                    }
+                                }
+                            }
+                        },footer={
+                            Action(s("Kembali ke pilihan","Review selection"),Modifier.fillMaxWidth().testTag("csv-revise"),
+                                true,!session.saving){model.update{if(csv.consent===consent)back() else this}}
+                            Action(s("Tetap impor ","Import all ")+picked.size,Modifier.fillMaxWidth().testTag("csv-confirm"),
+                                false,!session.saving&&impact!=null&&consent.matches(ledger,wizard)){model.commitCsv(consent)}
+                        })
+                    } else key("selection") {
                     FormWithPinnedAction(body={
                         RevealItem(0){Card{
                             val account=ledger.accounts.singleOrNull{it.id==mapping.accountId}
@@ -219,7 +254,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                     stats.forEach{(label,count,tone)->ValuePair(count.toString(),ink=tone){Label(label,13)}}
                                 }
                             }
-                            Label(if(wizard.format==ImportFormat.Ofx)s("Identitas OFX yang sudah tercatat diblokir. Kecocokan isi perlu diperiksa.","Known OFX identities are blocked. Similar content requires review.")else s("Periksa duplikat sebelum memilihnya.","Review duplicates before selecting them."),12,color=s.muted)
+                            Label(if(wizard.format==ImportFormat.Ofx)s("Identitas OFX yang sudah tercatat diblokir. Kecocokan isi perlu diperiksa.","Known OFX identities are blocked. Similar content requires review.")else s("Baris serupa tidak dipilih otomatis.","Similar rows are skipped by default."),12,color=s.muted)
                         }}
                         if(flagged.isNotEmpty()) Action(if(flaggedOnly) s("Tampilkan semua baris","Show all rows")
                             else s("Perlu diperiksa · ","Review flagged · ")+flagged.size,
@@ -250,9 +285,10 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                         }}
                         Error()
                     },footer={
-                        Action(if(session.saving)s("Mengimpor…","Importing…")else s("Impor ","Import ")+picked.size+s(" transaksi"," transactions"),
+                        Action(if(session.saving)s("Mengimpor…","Importing…")else if(similar.isNotEmpty())s("Periksa transaksi serupa","Review similar entries") else s("Impor ","Import ")+picked.size+s(" transaksi"," transactions"),
                             Modifier.fillMaxWidth().testTag("csv-commit"),true,impact!=null&&picked.isNotEmpty()&&!session.saving){model.commitCsv()}
                     })
+                    }
                 }
                 CsvStage.Done->{
                     val r=wizard.result?:return@CompositionLocalProvider

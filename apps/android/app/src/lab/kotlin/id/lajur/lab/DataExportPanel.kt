@@ -144,32 +144,45 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     val badDates=(from.isNotBlank()&&start==null)||(to.isNotBlank()&&end==null)
                     val reversed=start!=null&&end!=null&&start>end
                     Label(s("Periode","Period"),15,true)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Action(s("Semua tanggal","All dates"),Modifier.weight(1f).testTag("export-all-dates"),
-                            from.isBlank()&&to.isBlank(),!session.saving){from="";to=""}
-                        Action(s.month(month),Modifier.weight(1f).testTag("export-month"),
-                            start==month.atDay(1)&&end==month.atEndOfMonth(),!session.saving) {
+                    val all=s("Semua tanggal","All dates")
+                    val preset=s.month(month)
+                    val pattern=s("TTTT-BB-HH","YYYY-MM-DD")
+                    @Composable fun Period(label:String,tag:String,active:Boolean,mod:Modifier,select:()->Unit) {
+                        Box(mod.heightIn(min=48.dp).testTag(tag).clip(RoundedCornerShape(18.dp))
+                            .background(if(active)s.text else s.field).motionSelect(active,!session.saving){select()}
+                            .padding(horizontal=12.dp,vertical=10.dp),contentAlignment=Alignment.Center){
+                            Label(label,14,true,if(active)s.actionText else s.text,align=TextAlign.Center)
+                        }
+                    }
+                    @Composable fun Presets(mod:Modifier){
+                        Period(all,"export-all-dates",from.isBlank()&&to.isBlank(),mod){from="";to=""}
+                        Period(preset,"export-month",start==month.atDay(1)&&end==month.atEndOfMonth(),mod){
                             from=month.atDay(1).toString()
                             to=month.atEndOfMonth().toString()
                         }
                     }
-                    @Composable fun DateBox(label:String,value:String,tag:String,hint:String,mod:Modifier,change:(String)->Unit) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                        if(fitsEntryRow(listOf(all,preset),15,(maxWidth.value-8f)/2f-24f))
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.weight(1f))}
+                        else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Presets(Modifier.fillMaxWidth())}
+                    }
+                    @Composable fun DateBox(label:String,value:String,tag:String,mod:Modifier,change:(String)->Unit) {
                         Column(mod,verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Label(label,12,color=s.muted)
-                            Field(value,hint,tag){if(!session.saving)change(it)}
+                            TextEntry(value,pattern,tag,fieldDescription=label+", "+pattern){if(!session.saving)change(it)}
                         }
                     }
                     val first=s("Mulai","From")
                     val last=s("Sampai","To")
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top=4.dp)) {
-                        if(fitsEntryRow(listOf("2026-12-31"),16,(maxWidth.value-12f)/2f-32f))
+                        if(fitsEntryRow(listOf("2026-12-31",pattern),16,(maxWidth.value-12f)/2f-30f))
                             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                                DateBox(first,from,"export-from","2026-01-01",Modifier.weight(1f)){from=it}
-                                DateBox(last,to,"export-to","2026-12-15",Modifier.weight(1f)){to=it}
+                                DateBox(first,from,"export-from",Modifier.weight(1f)){from=it}
+                                DateBox(last,to,"export-to",Modifier.weight(1f)){to=it}
                             }
                         else Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                            DateBox(first,from,"export-from","2026-01-01",Modifier.fillMaxWidth()){from=it}
-                            DateBox(last,to,"export-to","2026-12-15",Modifier.fillMaxWidth()){to=it}
+                            DateBox(first,from,"export-from",Modifier.fillMaxWidth()){from=it}
+                            DateBox(last,to,"export-to",Modifier.fillMaxWidth()){to=it}
                         }
                     }
                     if(badDates||reversed)Label(if(reversed)s("Tanggal akhir mendahului tanggal mulai.","End date is before start date.")

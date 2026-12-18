@@ -154,10 +154,60 @@ describe('Lajur lab first book', () => {
     expect(await state(a.id)).toEqual(empty);
     expect(await state(b.id)).toEqual(empty);
     expect((await lookup(key)).statusCode).toBe(404);
+    // Hold the second insert open. A GET must neither expose an uncommitted
+    // receipt nor turn its absence into a durable negative result.
+    let release!: () => void;
+    let signal!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const inserted = new Promise<void>((resolve) => {
+      signal = resolve;
+    });
+    const timer = setTimeout(release, 8000);
+    Transactions.addHook('afterCreate', 'lab-hold-credit', async (row) => {
+      if (row.get('accountId') === b.id) {
+        signal();
+        await held;
+      }
+    });
+    const first = sendTransfer(payload, key);
+    try {
+      await Promise.race([
+        inserted,
+        first.then(() => {
+          throw new Error('Did not reach held credit');
+        }),
+      ]);
+      expect((await lookup(key)).statusCode).toBe(404);
+      expect(await state(a.id)).toEqual(empty);
+      expect(await state(b.id)).toEqual(empty);
+    } finally {
+      clearTimeout(timer);
+      release();
+      Transactions.removeHook('afterCreate', 'lab-hold-credit');
+    }
+    expect((await first).statusCode).toBe(200);
     expect((await sendTransfer(payload, key)).statusCode).toBe(200);
     expect((await lookup(key)).statusCode).toBe(200);
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
+
+    // Different keys, reversed account lock order in the requests.
+    const reverse = { ...payload, accountId: b.id, destinationAccountId: a.id };
+    const reverseKey = randomUUID();
+    const forwardKey = randomUUID();
+    const replies = await Promise.all([
+      sendTransfer(reverse, reverseKey),
+      sendTransfer(payload, forwardKey),
+      sendTransfer(reverse, reverseKey),
+    ]);
+    expect(replies.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    expect(replies[0].body.response).toEqual(replies[2].body.response);
+    expect((await lookup(reverseKey)).body.response.legs[0].account).toBe(b.id);
+    expect((await lookup(forwardKey)).body.response.legs[0].account).toBe(a.id);
+    expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000, 1250000, 1250000] });
+    expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000, 1250000, 1250000] });
   });
 
   it('contrasts legacy duplicates with atomic actor-scoped concurrent retries and lost replies', async () => {
@@ -299,6 +349,18 @@ describe('Lajur lab first book', () => {
       expect(await ids(target.id)).toHaveLength(2);
     } finally {
       await Accounts.update({ userId: debit.userId }, { where: { id: target.id } });
+    }
+    expect((await lookup(key)).body.response).toEqual(evidence);
+    // Corrupt a separate legacy pair in this fixture only. The two
+    // originally signed rows are unmodified and still have matching hashes.
+    const extra = await Transactions.findOne({ where: { accountId: a.id }, rejectOnEmpty: true });
+    const oldPair = extra.transferId;
+    try {
+      await Transactions.update({ transferId: debit.transferId }, { where: { id: extra.id } });
+      expect((await lookup(key)).statusCode).toBe(409);
+      expect((await send()).statusCode).toBe(409);
+    } finally {
+      await Transactions.update({ transferId: oldPair }, { where: { id: extra.id } });
     }
     expect((await lookup(key)).body.response).toEqual(evidence);
     // A planned leg cannot substantiate a posted transfer, even with a valid pair ID.

@@ -42,8 +42,16 @@ internal data class CsvBatch(val id:String,val accountId:String,val imported:Int
     val before:Long,val after:Long,val rowIds:Set<String>,val date:LocalDate,val openingOffset:Long,val format:ImportFormat=ImportFormat.Csv)
 internal enum class CsvStage{Upload,Map,Review,Done}
 internal enum class CsvIssue{File,Format,Mapping,Commit}
+// Identity is intentional. A callback from an earlier review cannot consent
+// to a new import, even if all visible values happen to match.
+internal class CsvConsent(val ledger:Ledger,val table:CsvTable,val mapping:CsvMap,
+    val preview:CsvPreview,val selected:Set<Int>) {
+    fun matches(book:Ledger,wizard:CsvWizard)=book===ledger && wizard.table===table &&
+        wizard.mapping==mapping && wizard.preview===preview && wizard.selected==selected
+}
 internal data class CsvWizard(val stage:CsvStage=CsvStage.Upload,val table:CsvTable?=null,val mapping:CsvMap?=null,
-    val preview:CsvPreview?=null,val selected:Set<Int> = emptySet(),val result:CsvBatch?=null,val issue:CsvIssue?=null,val format:ImportFormat=ImportFormat.Csv)
+    val preview:CsvPreview?=null,val selected:Set<Int> = emptySet(),val result:CsvBatch?=null,val issue:CsvIssue?=null,val format:ImportFormat=ImportFormat.Csv,
+    val consent:CsvConsent?=null)
 
 internal fun readCsv(input:InputStream):String{
     val b=ByteArrayOutputStream()
@@ -203,11 +211,17 @@ internal fun Ledger.importImpact(account:Account,recalculate:Boolean,rows:List<C
     return ImportImpact(balances.getValue(account),total,offset)
 }
 
-internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchId:String):Pair<Ledger,CsvBatch>{
+internal fun Ledger.importCsv(table:CsvTable,map:CsvMap,selected:Set<Int>,batchId:String,
+    consent:CsvConsent?=null,reviewed:CsvPreview?=null):Pair<Ledger,CsvBatch>{
     require(batchId.matches(Regex("[A-Za-z0-9-]{1,100}"))&&catalog.csvBatches.none{it.id==batchId})
     val preview=previewCsv(table,map)
+    require(reviewed==null || reviewed==preview)
     val accepted=preview.valid.filter{it.index in selected}
     require(accepted.isNotEmpty()&&accepted.size==selected.size)
+    if(accepted.any{it.duplicate}) {
+        require(consent!=null && consent.ledger===this && consent.table===table &&
+            consent.mapping==map && consent.selected==selected && consent.preview==preview)
+    }
     val a=manualAccounts().single{it.id==map.accountId}
     val category=categories.single{it.id==map.categoryId&&!it.protected}
     val impact=importImpact(a,map.recalculate,accepted)

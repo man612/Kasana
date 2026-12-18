@@ -24,6 +24,12 @@ const transferRead = (actor: number) => ({
 });
 const conflict = () => new ConflictError({ message: 'Transfer command or receipt has changed. Review the ledger.' });
 
+// Two valid IDs alone do not establish a pair. Reject a third active leg
+// even if it is hidden by the posted/common-transfer filters.
+async function requireOnlyPair(actor: number, transferId: Transactions['transferId']) {
+  if ((await Transactions.count({ where: { userId: actor, transferId } })) !== 2) throw conflict();
+}
+
 // An opt-in, narrow contract. Keys identify intent, never amount + time.
 // CLS joins createTransaction and its balance hooks to the reservation.
 export const createKeyedTransfer = withTransaction(
@@ -108,6 +114,7 @@ export const createKeyedTransfer = withTransaction(
     ) {
       throw conflict();
     }
+    await requireOnlyPair(actor, fromRow.transferId);
     const data = serializeTransactionTuple([fromRow, toRow]);
     const receipt = digest(data);
     if (inserted.length) {
@@ -166,6 +173,7 @@ export const getTransferReceipt = withTransaction(async ({ actor, key }: { actor
   ) {
     throw conflict();
   }
+  await requireOnlyPair(actor, from.transferId);
   const amount = from.amount.toCents() / 100;
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999_999_999_999) throw conflict();
   return {

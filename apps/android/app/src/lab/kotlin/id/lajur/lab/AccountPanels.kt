@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
@@ -282,12 +283,12 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
         } else SignedAccountAmount(s("Saldo tujuan","Target balance"),setAmount,setNegative,"adjust-target",enabled,
             update={setAmount=it},sign={setNegative=it})
     } }
-    RevealItem(1) { Card {
+    if(target!=null) RevealItem(1) { Card {
         val tone=when { delta==null || delta==0L -> s.muted; delta<0 -> s.red; else -> s.green }
         ValuePair(if(delta!=null)s.money(delta,true) else "",ink=tone,size=15) {
             Label(s("Saldo setelah koreksi","Corrected balance"),13,true)
         }
-        if(target!=null) FittedRollingMoney(target,26,modifier=Modifier.testTag("adjust-preview")) else Label("—",26,true)
+        FittedRollingMoney(target,26,modifier=Modifier.testTag("adjust-preview"))
         if(delta!=null) {
             if(delta==0L) Label(s("Saldo sudah sesuai.","Balance already matches."),12,color=s.muted)
         }
@@ -300,26 +301,45 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
         AnimatedVisibility(calendar) {
             Column(Modifier.fillMaxWidth().padding(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Action("‹",Modifier.width(48.dp),enabled=month.atDay(1)>earliest){month=month.minusMonths(1)}
+                    Action("‹",Modifier.width(48.dp).semantics{contentDescription=s("Bulan sebelumnya","Previous month")},enabled=month.atDay(1)>earliest){month=month.minusMonths(1)}
                     Label(s.month(month),15,true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-                    Action("›",Modifier.width(48.dp),enabled=month.atEndOfMonth()<ledger.asOf){month=month.plusMonths(1)}
+                    Action("›",Modifier.width(48.dp).semantics{contentDescription=s("Bulan berikutnya","Next month")},enabled=month.atEndOfMonth()<ledger.asOf){month=month.plusMonths(1)}
                 }
                 val locale=if(s.english)Locale.ENGLISH else Locale.forLanguageTag("id-ID")
-                Row { java.time.DayOfWeek.entries.forEach{weekday->Label(weekday.getDisplayName(java.time.format.TextStyle.SHORT,locale),11,
-                    color=s.muted,modifier=Modifier.weight(1f),align=TextAlign.Center)} }
-                val start=month.atDay(1).dayOfWeek.value-1
-                repeat((start+month.lengthOfMonth()+6)/7){week->
-                    Row{
-                        repeat(7){column->
-                            val n=week*7+column-start+1
-                            if(n !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(44.dp))
-                            else {
-                                val date=month.atDay(n);val allowed=date in earliest..ledger.asOf
-                                Box(Modifier.weight(1f).height(48.dp).testTag("adjust-day-"+date)
-                                    .motionSelect(day==date,enabled&&allowed){day=date;calendar=false}
-                                    .padding(2.dp).clip(CircleShape).background(if(day==date)s.text else androidx.compose.ui.graphics.Color.Transparent),
-                                    contentAlignment=Alignment.Center) {
-                                    Label(n.toString(),13,day==date,if(!allowed)s.muted.copy(.4f) else if(day==date)s.actionText else s.text)
+                BoxWithConstraints(Modifier.fillMaxWidth()){
+                    if(maxWidth<336.dp || !fitsEntryRow(listOf("Min","Wed"),12,maxWidth.value/7f-4f)){
+                        val first=maxOf(month.atDay(1),earliest)
+                        val last=minOf(month.atEndOfMonth(),ledger.asOf)
+                        val dates=remember(first,last){generateSequence(first){it.plusDays(1)}.takeWhile{it<=last}.toList()}
+                        val scroll=androidx.compose.foundation.lazy.rememberLazyListState()
+                        LaunchedEffect(month){scroll.scrollToItem(dates.indexOf(day).coerceAtLeast(0))}
+                        val fmt=DateTimeFormatter.ofPattern("EEEE, d MMM",locale)
+                        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max=240.dp)
+                            .selectableGroup(),state=scroll){
+                            items(dates.size,key={dates[it].toString()}) { i->
+                                val date=dates[i]
+                                CatalogRow(date.format(fmt),selected=day==date,modifier=Modifier.testTag("adjust-day-"+date),
+                                    open=if(enabled)({day=date;calendar=false})else null)
+                            }
+                        }
+                    } else Column {
+                        Row { java.time.DayOfWeek.entries.forEach{weekday->Label(weekday.getDisplayName(java.time.format.TextStyle.SHORT,locale),11,
+                            color=s.muted,modifier=Modifier.weight(1f),align=TextAlign.Center)} }
+                        val start=month.atDay(1).dayOfWeek.value-1
+                        repeat((start+month.lengthOfMonth()+6)/7){week->
+                            Row{
+                                repeat(7){column->
+                                    val n=week*7+column-start+1
+                                    if(n !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(44.dp))
+                                    else {
+                                        val date=month.atDay(n);val allowed=date in earliest..ledger.asOf
+                                        Box(Modifier.weight(1f).height(48.dp).testTag("adjust-day-"+date).semantics{contentDescription=date.toString()}
+                                            .motionSelect(day==date,enabled&&allowed){day=date;calendar=false}
+                                            .padding(2.dp).clip(CircleShape).background(if(day==date)s.text else androidx.compose.ui.graphics.Color.Transparent),
+                                            contentAlignment=Alignment.Center) {
+                                            Label(n.toString(),13,day==date,if(!allowed)s.muted.copy(.4f) else if(day==date)s.actionText else s.text)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -330,11 +350,18 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Label(s("Jam (HH:mm)","Time (HH:mm)"),13,true,s.muted)
             Field(clock,s("Jam","Time"),"adjust-clock"){if(enabled)clock=it.take(5)}
+            if(time==null || (day==ledger.asOf && time>ledger.asOfTime)){
+                val error=if(time==null)s("Gunakan jam 00:00–23:59.","Use 00:00–23:59.")
+                    else s("Pilih jam hingga ","Choose a time up to ")+ledger.asOfTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+                Label(error,12,color=s.red,modifier=Modifier.testTag("adjust-time-error").semantics{liveRegion=LiveRegionMode.Polite})
+            }
             Label(s("Catatan","Note"),13,true,s.muted)
             Field(note,s("Opsional","Optional"),"adjust-note"){if(enabled)note=it.take(1000)}
         }
     } }
     },footer={
+    if((if(byMode)adjustAmount else setAmount).isNotBlank() && (target==null || delta==null))
+        Label(s("Nominal melampaui batas.","Amount exceeds the limit."),13,color=s.red,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     if(session.saveFailed) Label(s("Koreksi gagal disimpan. Data tetap utuh.","Correction failed. Data is unchanged."),13,color=s.red)
     RevealItem(3) {
         Action(s("Simpan koreksi","Save correction"),Modifier.fillMaxWidth().testTag("adjust-save"),true,enabled&&valid) {
