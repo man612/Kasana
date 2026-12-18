@@ -549,3 +549,12 @@ APK via LAJUR_PROFILE_PREVIOUS_APK whenever the previous version is nonzero.
 Verify its signature and manifest independently of the candidate. The ELF64
 PT_LOAD check complements ZIP alignment. Neither proves process survival,
 Keystore continuity, execution on a 16 KiB device or a working upgrade.
+
+At 4f9a378, [HTTP](https://github.com/man612/Kasana/actions/runs/50248496940)
+passed 7/7. The [Android run](https://github.com/man612/Kasana/actions/runs/50248496937)
+rejected the new rollover fixture because it omitted the explicit refund
+amount required for a local reservation. Keep that rejection as a negative
+case. Use the real changeRefund operation for the IDR 2,500 credit and
+verify net December expense, January opening and the next bill after reopen.
+The HTTP duplicate test also tracks the first transfer ID across both legs
+before and after replay.

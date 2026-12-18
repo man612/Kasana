@@ -141,17 +141,21 @@ describe('Lajur lab first book', () => {
       destinationAmount: 12500,
       transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
     });
+    const ids = async (accountId: string) =>
+      (await Transactions.findAll({ where: { accountId }, paranoid: false })).map((r) => r.transferId).sort();
     // Simulate a client dropping the result after commit, not a TCP fault.
     // This is a negative witness: do NOT use blind retries in the lab client.
     await h.createTransaction({ payload, raw: false });
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
+    const original = await ids(a.id);
+    expect(original).toHaveLength(1);
+    expect(await ids(b.id)).toEqual(original);
     await h.createTransaction({ payload, raw: false });
     expect(await state(a.id)).toEqual({ cents: -2500000, amounts: [1250000, 1250000] });
     expect(await state(b.id)).toEqual({ cents: 2500000, amounts: [1250000, 1250000] });
-    const ids = async (accountId: string) =>
-      (await Transactions.findAll({ where: { accountId }, paranoid: false })).map((r) => r.transferId).sort();
     const pairs = await ids(a.id);
+    expect(pairs).toContain(original[0]);
     expect(new Set(pairs).size).toBe(2);
     expect(pairs.every(Boolean)).toBe(true);
     expect(await ids(b.id)).toEqual(pairs);
