@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 private fun Style.csvProblem(issue:CsvRowIssue)=when(issue){
@@ -62,8 +63,15 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                 CsvStage.Upload->Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RevealItem(0){Card{
-                        PanelHeading(LajurGlyph.List,s("Pilih berkas ","Select file · ")+wizard.format.title)
-                        Label(if(wizard.format==ImportFormat.Ofx)s("OFX sintetis UTF-8, satu rekening IDR, nominal bulat. Maksimum 2 MB dan 2.000 baris.","Synthetic UTF-8 OFX, one IDR account, whole amounts. Up to 2 MB and 2,000 rows.")else s("Gunakan CSV sintetis UTF-8; maksimum 2 MB dan 2.000 baris.","Use synthetic UTF-8 CSV; up to 2 MB and 2,000 rows."),13,color=s.muted)
+                        val ofx=wizard.format==ImportFormat.Ofx
+                        PanelHeading(if(ofx)LajurGlyph.Cards else LajurGlyph.List,
+                            if(ofx)s("Mutasi rekening","Account statement") else s("Daftar transaksi","Transaction list"),
+                            wizard.format.title+" · UTF-8")
+                        SheetRule()
+                        Label(if(ofx)s("Satu rekening IDR dengan nominal rupiah bulat.","One IDR account with whole rupiah amounts.")
+                            else s("Cocokkan kolom dan periksa duplikat sebelum menyimpan.","Match columns and check duplicates before saving."),14)
+                        Label(s("Data contoh saja · Maks. 2 MB dan 2.000 baris","Sample data only · Up to 2 MB and 2,000 rows"),
+                            12,color=s.muted,modifier=Modifier.padding(bottom=8.dp))
                         Action(if(session.saving)s("Membaca file…","Reading file…")else s("Pilih file","Choose file"),
                             Modifier.fillMaxWidth().testTag("csv-pick"),true,!session.saving){startFile()}
                     }}
@@ -178,13 +186,18 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                     }.getOrNull() }
                     FormWithPinnedAction(body={
                         RevealItem(0){Card{
-                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                ledger.accounts.find{it.id==mapping.accountId}?.let{AccountMark(it,34.dp)}
-                                Column(Modifier.weight(1f)) {
-                                    Label(ledger.accounts.find{it.id==mapping.accountId}?.name.orEmpty(),14,true)
-                                    Label(s("Total bersih pilihan","Selected net flow"),12,color=s.muted)
+                            val account=ledger.accounts.singleOrNull{it.id==mapping.accountId}
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                account?.let{AccountMark(it,38.dp)}
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                    Label(s("Rekening tujuan","Destination account"),12,color=s.muted)
+                                    Label(account?.name?:s("Tidak tersedia","Unavailable"),15,true)
                                 }
-                                if(impact!=null) FittedRollingMoney(impact.total,19,modifier=Modifier.weight(1f),signed=true,align=androidx.compose.ui.text.style.TextAlign.End)
+                            }
+                            if(impact!=null)Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=5.dp),
+                                verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Label(s("Total bersih pilihan","Selected net flow"),12,color=s.muted)
+                                FittedRollingMoney(impact.total,26,signed=true,modifier=Modifier.testTag("csv-net"))
                             }
                             if (impact==null) Label(s("Saldo melampaui batas. Kurangi pilihan.","Balance out of range. Reduce selection."),13,color=s.red)
                             else {
@@ -193,18 +206,31 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                     else s("Saldo ","Balance ")+s.money(impact.before)+" → "+s.money(impact.after),13,true,modifier=Modifier.testTag("csv-impact"))
                                 if(impact.openingOffset!=0L) Label(s("Penyesuaian saldo awal ","Opening balance adjustment ")+s.money(impact.openingOffset,true),12,color=s.muted)
                             }
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                val duplicates=preview.rows.count{it.duplicate||it.issue==CsvRowIssue.DuplicateRef}
-                                StatTile(s("Dipilih","Selected"),picked.size.toString(),s.green,Modifier.weight(1f))
-                                StatTile(s("Duplikat","Duplicates"),duplicates.toString(),symbolColor(LajurGlyph.Clock),Modifier.weight(1f))
-                                StatTile(s("Tak valid","Invalid"),preview.invalid.toString(),if(preview.invalid>0)s.red else s.muted,Modifier.weight(1f))
+                            val duplicates=remember(preview){preview.rows.count{it.duplicate||it.issue==CsvRowIssue.DuplicateRef}}
+                            val stats=listOf(Triple(s("Dipilih","Selected"),picked.size,s.green),
+                                Triple(s("Duplikat","Duplicates"),duplicates,symbolColor(LajurGlyph.Clock)),
+                                Triple(s("Tak valid","Invalid"),preview.invalid,if(preview.invalid>0)s.red else s.muted))
+                            BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical=4.dp)) {
+                                if(fitsEntryRow(stats.map{it.first},12,(maxWidth.value-16f)/3f-20f))
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                        stats.forEach{(label,count,tone)->StatTile(label,count.toString(),tone,Modifier.weight(1f))}
+                                    }
+                                else Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    stats.forEach{(label,count,tone)->ValuePair(count.toString(),ink=tone){Label(label,13)}}
+                                }
                             }
-                            Label(if(wizard.format==ImportFormat.Ofx)s("Identitas OFX yang sudah tercatat diblokir. Kecocokan isi perlu diperiksa.","Known OFX identities are blocked. Similar content requires review.")else s("Duplikat tidak dipilih otomatis; periksa sebelum menyertakannya.","Duplicates are not selected automatically; review before including them."),12,color=s.muted)
+                            Label(if(wizard.format==ImportFormat.Ofx)s("Identitas OFX yang sudah tercatat diblokir. Kecocokan isi perlu diperiksa.","Known OFX identities are blocked. Similar content requires review.")else s("Periksa duplikat sebelum memilihnya.","Review duplicates before selecting them."),12,color=s.muted)
                         }}
                         if(flagged.isNotEmpty()) Action(if(flaggedOnly) s("Tampilkan semua baris","Show all rows")
                             else s("Perlu diperiksa · ","Review flagged · ")+flagged.size,
                             Modifier.fillMaxWidth().testTag("csv-flagged"),flaggedOnly,!session.saving){flaggedOnly=!flaggedOnly}
-                        if(flaggedOnly) Label(s("Filter tampilan saja. Pilihan lain tetap akan diimpor.","Display filter only. Other selected rows will still be imported."),12,color=s.muted)
+                        if(flaggedOnly) {
+                            val hidden=picked.count{!it.duplicate}
+                            Label(if(hidden>0)hidden.toString()+s(" baris terpilih di luar tampilan ini tetap diimpor.",
+                                " selected rows outside this view will still be imported.")
+                                else s("Semua pilihan terlihat.","All selected rows are visible."),12,color=s.muted,
+                                modifier=Modifier.testTag("csv-hidden").semantics{liveRegion=LiveRegionMode.Polite})
+                        }
                         RevealItem(1){CatalogGroup{
                             PanelList(Modifier.fillMaxWidth().heightIn(max=290.dp).testTag("csv-preview-list")){
                                 itemsIndexed(rows,key={_,row->row.index}){i,row->

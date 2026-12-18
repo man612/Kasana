@@ -274,11 +274,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                             if(s.english) java.util.Locale.ENGLISH else java.util.Locale.forLanguageTag("id-ID"))
                         val dateLabel = if(date==ledger.asOf) s("Hari ini","Today")
                             else if(date==ledger.asOf.minusDays(1)) s("Kemarin","Yesterday") else dayName
-                        ValuePair(if(rows.size>1)amount else "",Modifier.tabItem(stream,groupIndex+1)
+                        ValuePair(if(rows.size>1 && filters.kind!=Kind.Transfer)amount else "",Modifier.tabItem(stream,groupIndex+1)
                             .padding(horizontal=6.dp).padding(top=LajurSpacing.inset,bottom=10.dp).testTag("journal-day-"+date)
                             .clearAndSetSemantics {
                                 heading()
-                                contentDescription=s.day(date)+" "+date.year+s(", arus bersih ",", net flow ")+amount
+                                contentDescription=s.day(date)+" "+date.year+if(filters.kind==Kind.Transfer)s(", transfer",", transfers") else s(", arus bersih ",", net flow ")+amount
                             },if(net>0)s.green else s.muted,12) {
                             Label(dateLabel+"  ·  "+s.day(date)+" "+date.year,13,true,
                                 if(date==ledger.asOf)s.blue else s.muted)

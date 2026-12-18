@@ -3,6 +3,11 @@ package id.lajur.lab
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -33,27 +38,33 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }}
         }
         Panel.DataImport->{
+            @Composable fun Section(title:String) {
+                Label(title,13,true,color=s.muted,modifier=Modifier.padding(start=6.dp,top=4.dp).semantics{heading()})
+            }
+            Section(s("Transaksi rekening","Account transactions"))
             RevealItem(0){CatalogGroup{
-                CatalogRow("CSV",s("Pemetaan kolom dan pemeriksaan duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
+                CatalogRow("CSV",s("Atur kolom dan cek duplikat","Column mapping and duplicate review"),glyph=LajurGlyph.List,
                     modifier=Modifier.testTag("import-csv"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=false)}})
                 SheetRule()
-                CatalogRow("OFX",s("Mutasi bank / kartu kredit (IDR)","Bank / credit card statement (IDR)"),glyph=LajurGlyph.List,
+                CatalogRow("OFX",s("Bank atau kartu kredit · IDR","Bank / credit card statement (IDR)"),glyph=LajurGlyph.Cards,
                     modifier=Modifier.testTag("import-ofx"),open={model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(format=ImportFormat.Ofx),csvFromStatement=false)}})
                 SheetRule()
-                CatalogRow("YNAB",s("Register.csv, rekening baru","Register.csv, new accounts"),glyph=LajurGlyph.List,modifier=Modifier.testTag("import-ynab"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Ynab),registerConfirm=false)}})
-                SheetRule()
-                CatalogRow("Wallet",s("BudgetBakers CSV, rekening baru","BudgetBakers CSV, new accounts"),glyph=LajurGlyph.List,modifier=Modifier.testTag("import-wallet"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Wallet),registerConfirm=false)}})
-                SheetRule()
-                CatalogRow(s("Mutasi / teks","Statement / text"),s("PDF, gambar, CSV dan TXT","PDF, image, CSV and TXT"),glyph=LajurGlyph.List,
+                CatalogRow(s("Berkas mutasi","Statement / text"),s("PDF, gambar, CSV dan TXT","PDF, image, CSV and TXT"),glyph=LajurGlyph.Scan,
                     modifier=Modifier.testTag("import-statement"),open={model.update{copy(panel=Panel.StatementImport,sourceFiles=emptyList(),sourceIssue=null)}})
+            }}
+            Section(s("Dari aplikasi lain","From other apps"))
+            RevealItem(1){CatalogGroup{
+                CatalogRow("YNAB",s("Register.csv · rekening baru","Register.csv, new accounts"),glyph=LajurGlyph.Layers,modifier=Modifier.testTag("import-ynab"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Ynab),registerConfirm=false)}})
                 SheetRule()
-                CatalogRow("Microsoft Money",s("Pemeriksaan awal file MNY","MNY file preflight"),glyph=LajurGlyph.List,
+                CatalogRow("Wallet",s("CSV BudgetBakers · rekening baru","BudgetBakers CSV, new accounts"),glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("import-wallet"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Wallet),registerConfirm=false)}})
+                SheetRule()
+                CatalogRow("Microsoft Money",s("Periksa berkas MNY","MNY file preflight"),glyph=LajurGlyph.Box,
                     modifier=Modifier.testTag("import-money"),open={model.update{copy(panel=Panel.MoneyImport,sourceFiles=emptyList(),sourceIssue=null)}})
-                SheetRule()
-                CatalogRow(s("Riwayat impor","Import history"),ledger.catalog.csvBatches.size.toString()+s(" batch"," batches"),glyph=LajurGlyph.Calendar,
+            }}
+            RevealItem(2){CatalogGroup{
+                CatalogRow(s("Riwayat impor","Import history"),if(ledger.catalog.csvBatches.isEmpty())s("Belum ada impor","No imports yet") else ledger.catalog.csvBatches.size.toString()+s(" impor"," imports"),glyph=LajurGlyph.Clock,
                     modifier=Modifier.testTag("import-history"),open={model.update{copy(panel=Panel.CsvHistory,selectedCsvBatchId=null,csvHistoryError=false)}})
             }}
-
         }
         Panel.DataExport->{
             RevealItem(0){Card{
@@ -90,12 +101,34 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
                     Label(s("Format file","File format"),16,true)
-                    Label(s("File tidak terenkripsi. Gunakan data contoh.", "Unencrypted file. Use sample data."),13,color=s.muted)
-                    CatalogGroup{ExportFormat.entries.forEachIndexed{i,f->
-                        if(i>0)SheetRule()
-                        CatalogRow(f.title,selected=format==f,modifier=Modifier.testTag("export-format-"+f.name),
-                            open={if(!session.saving)format=f})
-                    }}
+                    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                        val options=ExportFormat.entries
+                        val compact=fitsEntryRow(listOf("JSON","CSV","Excel"),13,(maxWidth.value-16f)/3f-12f)
+                        if(compact) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            options.forEach { item ->
+                                val chosen=item==format
+                                Box(Modifier.weight(1f).heightIn(min=50.dp).clip(RoundedCornerShape(16.dp))
+                                    .background(if(chosen)s.text else s.field)
+                                    .testTag("export-format-"+item.name)
+                                    .semantics{contentDescription=item.title}
+                                    .motionSelect(chosen,!session.saving){format=item}
+                                    .padding(6.dp),contentAlignment=Alignment.Center) {
+                                    Label(item.title.substringBefore(" "),13,true,if(chosen)s.actionText else s.text,align=TextAlign.Center)
+                                }
+                            }
+                        } else CatalogGroup {
+                            options.forEach { item ->
+                                CatalogRow(item.title,selected=format==item,modifier=Modifier.testTag("export-format-"+item.name),
+                                    open=if(session.saving)null else ({format=item}))
+                            }
+                        }
+                    }
+                    Label(when(format) {
+                        ExportFormat.Json -> s("JSON · Data terstruktur","JSON · Structured data")
+                        ExportFormat.Csv -> s("ZIP · Berkas CSV per kelompok","ZIP · CSV files by group")
+                        ExportFormat.Xlsx -> s("XLSX · Buku kerja Excel","XLSX · Excel workbook")
+                    },12,true,modifier=Modifier.padding(top=4.dp))
+                    Label(s("Tanpa enkripsi. Gunakan data contoh.","Unencrypted. Use sample data."),12,color=s.muted)
                 }}
                 if(result!=null) {
                     Card {
@@ -107,14 +140,41 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                     }
                 } else {
                 RevealItem(1){Card{
-                    Label(s("Periode (opsional)","Period (optional)"),15,true)
-                    Label(s("Mulai · TTTT-BB-HH","From · YYYY-MM-DD"),12,color=s.muted)
-                    Field(from,"2026-01-01","export-from"){if(!session.saving)from=it}
-                    Label(s("Sampai · TTTT-BB-HH","To · YYYY-MM-DD"),12,color=s.muted)
-                    Field(to,"2026-12-15","export-to"){if(!session.saving)to=it}
-                    if(from.isNotBlank()||to.isNotBlank())Action(s("Semua tanggal","All dates"),Modifier.fillMaxWidth(),enabled=!session.saving){from="";to=""}
-                    if((from.isNotBlank()&&start==null)||(to.isNotBlank()&&end==null)||(start!=null&&end!=null&&start>end))
-                        Label(s("Rentang tanggal tidak valid.","Invalid date range."),12,color=s.red)
+                    val month=ledger.months.getOrNull(session.offset)?.month?:java.time.YearMonth.from(ledger.asOf)
+                    val badDates=(from.isNotBlank()&&start==null)||(to.isNotBlank()&&end==null)
+                    val reversed=start!=null&&end!=null&&start>end
+                    Label(s("Periode","Period"),15,true)
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Action(s("Semua tanggal","All dates"),Modifier.weight(1f).testTag("export-all-dates"),
+                            from.isBlank()&&to.isBlank(),!session.saving){from="";to=""}
+                        Action(s.month(month),Modifier.weight(1f).testTag("export-month"),
+                            start==month.atDay(1)&&end==month.atEndOfMonth(),!session.saving) {
+                            from=month.atDay(1).toString()
+                            to=month.atEndOfMonth().toString()
+                        }
+                    }
+                    @Composable fun DateBox(label:String,value:String,tag:String,hint:String,mod:Modifier,change:(String)->Unit) {
+                        Column(mod,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                            Label(label,12,color=s.muted)
+                            Field(value,hint,tag){if(!session.saving)change(it)}
+                        }
+                    }
+                    val first=s("Mulai","From")
+                    val last=s("Sampai","To")
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top=4.dp)) {
+                        if(fitsEntryRow(listOf("2026-12-31"),16,(maxWidth.value-12f)/2f-32f))
+                            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                DateBox(first,from,"export-from","2026-01-01",Modifier.weight(1f)){from=it}
+                                DateBox(last,to,"export-to","2026-12-15",Modifier.weight(1f)){to=it}
+                            }
+                        else Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            DateBox(first,from,"export-from","2026-01-01",Modifier.fillMaxWidth()){from=it}
+                            DateBox(last,to,"export-to","2026-12-15",Modifier.fillMaxWidth()){to=it}
+                        }
+                    }
+                    if(badDates||reversed)Label(if(reversed)s("Tanggal akhir mendahului tanggal mulai.","End date is before start date.")
+                        else s("Gunakan format TTTT-BB-HH.","Use YYYY-MM-DD."),12,color=s.red,
+                        modifier=Modifier.testTag("export-date-error").semantics{liveRegion=LiveRegionMode.Polite})
                 }}
                 RevealItem(2){Card{
                     Label(s("Rekening","Accounts"),15,true)

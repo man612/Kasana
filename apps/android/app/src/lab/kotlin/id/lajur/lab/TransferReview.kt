@@ -17,7 +17,7 @@ import java.util.UUID
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=4.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
         AccountMark(account,36.dp)
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Label(label,12,color=style.muted)
             Label(account.name,15,true)
         }
@@ -93,9 +93,28 @@ import java.util.UUID
         TransferPath(draft.from,requireNotNull(draft.to),requireNotNull(draft.amount))
         Card {
             Label(day,14,true)
-            RecordMoment(s("Sudah dicatat","Already recorded"),row.time,row.note,false)
-            SheetRule()
-            RecordMoment(s("Draf ini","Current draft"),draft.time?:ledger.asOfTime,draft.note,true)
+            if(row.note==draft.note) {
+                Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                    @Composable fun Moment(label:String,time:LocalTime,ink:androidx.compose.ui.graphics.Color) {
+                        Column(Modifier.weight(1f).semantics(mergeDescendants=true){},
+                            verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            Label(label,12,true,ink)
+                            Label(time.format(DateTimeFormatter.ofPattern("HH:mm")),20,true)
+                        }
+                    }
+                    Moment(s("Tercatat","Recorded"),row.time,s.muted)
+                    Moment(s("Draf ini","Draft"),draft.time?:ledger.asOfTime,s.blue)
+                }
+                if(row.note.isNotBlank()) {
+                    SheetRule()
+                    Label(s("Catatan sama","Same note"),12,color=s.muted)
+                    Label(row.note,14,true)
+                }
+            } else {
+                RecordMoment(s("Sudah dicatat","Already recorded"),row.time,row.note,false)
+                SheetRule()
+                RecordMoment(s("Draf ini","Current draft"),draft.time?:ledger.asOfTime,draft.note,true)
+            }
         }
     }
     Label(s("Catat lagi hanya jika ini transfer yang berbeda.",

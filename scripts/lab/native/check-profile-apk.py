@@ -28,12 +28,20 @@ def check_update(previous, candidate):
         raise ValueError("update must advance the version")
 
 
+def standalone_version(root):
+    if root.tag != "manifest" or root.get(ANDROID + "versionCodeMajor", "0") != "0":
+        raise ValueError("unsupported manifest or extended version code")
+    if "split" in root.attrib or ANDROID + "sharedUserId" in root.attrib or root.findall("uses-split"):
+        raise ValueError("expected one independent lab package")
+    raw = root.get(ANDROID + "versionCode", "")
+    if not re.fullmatch("[1-9][0-9]{0,9}", raw) or int(raw) > 2_100_000_000:
+        raise ValueError("invalid version code")
+    return int(raw)
+
+
 def verify_pair(prior, candidate, expected_version, prior_cert, candidate_cert):
     def identity(root, certificate):
-        if root.tag != "manifest" or root.get(ANDROID + "versionCodeMajor", "0") != "0":
-            raise ValueError("unsupported manifest or extended version code")
-        return dict(package=root.get("package"), version=int(root.get(ANDROID + "versionCode", "0")),
-                    certificate=certificate)
+        return dict(package=root.get("package"), version=standalone_version(root), certificate=certificate)
 
     old = identity(prior, prior_cert)
     if old["version"] != expected_version:
@@ -44,7 +52,7 @@ def verify_pair(prior, candidate, expected_version, prior_cert, candidate_cert):
 def verify_manifest(root, track, code):
     if root.tag != "manifest" or root.get("package") != PACKAGE[track]:
         raise ValueError("wrong synthetic Profile package")
-    if root.get(ANDROID + "versionCode") != str(code) or root.get(ANDROID + "versionName") != f"0.1.{code}":
+    if standalone_version(root) != code or root.get(ANDROID + "versionName") != f"0.1.{code}":
         raise ValueError("APK version does not match the requested build version")
     sdk = root.findall("uses-sdk")
     if len(sdk) != 1 or sdk[0].get(ANDROID + "minSdkVersion") != "26" or sdk[0].get(ANDROID + "targetSdkVersion") != "36":

@@ -286,6 +286,21 @@ describe('Lajur lab first book', () => {
     expect(new Set(await ids(source.id)).size).toBe(2);
     expect(await state(source.id)).toEqual({ cents: -2500000, amounts: [1250000, 1250000] });
     expect(await state(target.id)).toEqual({ cents: 2500000, amounts: [1250000, 1250000] });
+    // Simulate a lost grant after commit in this isolated DB only. Conceal
+    // the receipt like a missing key and preserve both postings on replay.
+    const replacement = await h.findAppUserByEmail({ email: other.email });
+    await Accounts.update({ userId: replacement.id }, { where: { id: target.id } });
+    try {
+      const hidden = await lookup(key);
+      expect(hidden.statusCode).toBe(404);
+      expect(hidden.body.response).not.toEqual(evidence);
+      expect((await send()).statusCode).toBe(404);
+      expect(await ids(source.id)).toHaveLength(2);
+      expect(await ids(target.id)).toHaveLength(2);
+    } finally {
+      await Accounts.update({ userId: debit.userId }, { where: { id: target.id } });
+    }
+    expect((await lookup(key)).body.response).toEqual(evidence);
     // A planned leg cannot substantiate a posted transfer, even with a valid pair ID.
     await Transactions.update({ isPlanned: true }, { where: { id: debit.id } });
     expect((await lookup(key)).statusCode).toBe(409);

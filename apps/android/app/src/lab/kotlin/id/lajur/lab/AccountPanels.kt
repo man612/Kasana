@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -35,10 +36,23 @@ private fun AccountTwoChoice(left: String, right: String, selected: Boolean, tag
     val phase=animateFloatAsState(if(selected) 1f else 0f,
         if(reduced) snap() else spring(Motion.TravelDamping,Motion.TravelStiffness),label="Account mode")
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.field).padding(4.dp)) {
+        if(!fitsEntryRow(listOf(left,right),13,maxWidth.value/2f-14f)) {
+            Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                listOf(left,right).forEachIndexed { index,label ->
+                    val active=selected==(index==1)
+                    Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("$tag-$index")
+                        .clip(RoundedCornerShape(16.dp)).background(if(active)s.text else s.field)
+                        .motionSelect(active,enabled){choose(index==1)}.padding(10.dp),contentAlignment=Alignment.Center) {
+                        Label(label,13,true,if(active)s.actionText else s.muted,align=TextAlign.Center)
+                    }
+                }
+            }
+            return@BoxWithConstraints
+        }
         val half=maxWidth/2
         Box(Modifier.offset { IntOffset((half.toPx()*phase.value).roundToInt(),0) }
             .width(half).height(48.dp).clip(RoundedCornerShape(16.dp)).background(s.text))
-        Row {
+        Row(Modifier.selectableGroup()) {
             listOf(left,right).forEachIndexed { index,label ->
                 val active=selected==(index==1)
                 Box(Modifier.weight(1f).height(48.dp).testTag("$tag-$index")
@@ -181,12 +195,12 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     RevealItem(0) { Card {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountMark(account,54.dp, captioned = true)
-            Column(Modifier.weight(1f)) { Label(account.name,17,true);Label(account.withProvider(s.accountKind(info?.kind)+" · IDR"),12,color=s.muted) }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) { Label(account.name,17,true);Label(account.withProvider(s.accountKind(info?.kind)+" · IDR"),12,color=s.muted) }
             Action(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
         }
         Spacer(Modifier.height(8.dp))
         Label(s("Saldo aktual","Current balance"),12,color=s.muted)
-        RollingMoney(balance,30,modifier=Modifier.testTag("account-balance"))
+        FittedRollingMoney(balance,30,modifier=Modifier.testTag("account-balance"))
         if((info?.creditLimit ?: 0)>0) Label(s("Limit kredit ","Credit limit ")+s.money(info!!.creditLimit),12,color=s.muted)
         SheetRule()
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -252,14 +266,14 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
     val valid=delta!=null&&delta!=0L&&time!=null&&(day!=ledger.asOf||time<=ledger.asOfTime)
     FormWithPinnedAction(body={
     RevealItem(0) { Card {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            AccountMark(account,38.dp)
-            Column(Modifier.weight(1f)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            AccountMark(account,42.dp)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Label(account.name,15,true)
                 Label(s("Saldo saat ini","Current balance"),12,color=s.muted)
             }
-            FittedRollingMoney(current,17,modifier=Modifier.weight(1f),align=TextAlign.End)
         }
+        FittedRollingMoney(current,26,modifier=Modifier.testTag("adjust-before"))
         Spacer(Modifier.height(4.dp))
         AccountTwoChoice(s("Atur ke","Set to"),s("Ubah sebesar","Adjust by"),byMode,"adjust-mode",enabled){byMode=it}
         if(byMode) {
@@ -277,7 +291,7 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
         if(delta!=null) {
             if(delta==0L) Label(s("Saldo sudah sesuai.","Balance already matches."),12,color=s.muted)
         }
-        Label(s("Koreksi muncul di riwayat dan tidak memengaruhi arus kas.",
+        Label(s("Koreksi masuk riwayat tanpa mengubah arus kas.",
             "Corrections appear in history without counting as income or expense."),12,color=s.muted)
     } }
     RevealItem(2) { CatalogGroup {

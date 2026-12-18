@@ -697,3 +697,21 @@ after an interrupted publication. Never enroll over older state. Restoring
 both files together, hardware keys, OS death, physical storage exhaustion,
 TalkBack, IME, frame timing and an installed same-signer upgrade remain
 open. Verify both CI receipts before admission. No release decision.
+
+### G-N5–7 · scoped journal, import, export and account checks
+
+API run 50279917784 at 3c2270b passed all seven isolated groups, including
+the normalized wire fixture and planned-leg refusal. Android run 50279917702
+finished the Gradle build and tests but the preview archive exceeded its
+32,000,000-byte budget. Retain that cap, the original scenario list and
+pixel checks. Store a byte-identical optional motion frame once and resolve
+each scenario through the manifest file field. The new negative API probe
+removes ownership of a destination after posting in a disposable test only.
+
+Exercise keyboard activation, read-only timeouts, clustered transfer times,
+empty search vs internal transfer, filtered selection count, exact month
+boundaries and stacked choices. Standalone Profile metadata rejects split
+and shared-user packages. Metadata checks cannot prove installation.
+Monorepo lint passed with warnings. Backend types passed. Legacy Vue
+typecheck reports six diagnostics in immediate-section-transition and
+subscriptions-overview. The web client is outside this lab change.

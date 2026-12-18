@@ -42,6 +42,20 @@ class ProfileChecks(unittest.TestCase):
             with self.subTest(code=code, cert=cert), self.assertRaises(ValueError):
                 verify(ET.fromstring(xml), candidate, code, cert*64, "a"*64)
 
+    def test_update_refuses_split_shared_identity_and_ambiguous_versions(self):
+        old = VALID.replace(".profile.sample", ".profile")
+        new = old.replace('versionCode="17"', 'versionCode="18"')
+        verify = checks["verify_pair"]
+        for attr in ('split="config.en"', 'android:sharedUserId="other"'):
+            for previous, proposed in ((old.replace("<manifest ", f"<manifest {attr} "), new),
+                                       (old, new.replace("<manifest ", f"<manifest {attr} "))):
+                with self.subTest(attr=attr), self.assertRaises(ValueError):
+                    verify(ET.fromstring(previous), ET.fromstring(proposed), 17, "a"*64, "a"*64)
+        for code in ("+18", "018", " 18", "١٨", "2100000001"):
+            with self.subTest(code=code), self.assertRaises(ValueError):
+                verify(ET.fromstring(old), ET.fromstring(new.replace('versionCode="18"', f'versionCode="{code}"')),
+                       17, "a"*64, "a"*64)
+
     def test_sample_and_stable_separate_ids(self):
         manifest = checks["verify_manifest"]
         self.assertEqual(manifest(ET.fromstring(VALID), "sample", 17), checks["PACKAGE"]["sample"])

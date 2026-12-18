@@ -96,16 +96,30 @@ def main():
             digests.add(digest)
         records.append((file, {"file": f"png/{file.name}", "scenario": file.stem, "width_px": width,
                                "height_px": height, "bytes": len(data), "sha256": digest}))
-        figures.append(f'<figure><img src="png/{file.name}" alt="{file.stem}"><figcaption>{file.stem} · '
-                       f'{width} × {height} px</figcaption></figure>')
     missing = required - {file.name for file, _ in records}
     if missing:
         raise SystemExit(f"missing required screenshots: {sorted(missing)}")
-    if sum(row["bytes"] for _, row in records) > 32_000_000:
+    # A motion endpoint can be identical to the settled screen captured by
+    # another test. Keep every scenario and hash. Share the physical PNG only
+    # for byte-identical optional frames, never omit a required or static file.
+    stored = {}
+    by_digest = {}
+    for file, row in sorted(records, key=lambda item: item[0].name.startswith("motion-")):
+        prior = by_digest.get(row["sha256"])
+        if (prior and file.name.startswith("motion-") and file.name not in required
+                and prior.read_bytes() == file.read_bytes()):
+            row["file"] = f"png/{prior.name}"
+        else:
+            by_digest[row["sha256"]] = file
+            stored[file] = row["bytes"]
+    if sum(stored.values()) > 32_000_000:
         raise SystemExit("preview archive exceeds the allowed budget")
     (out / "png").mkdir(parents=True)
-    for file, _ in records:
+    for file in stored:
         shutil.copyfile(file, out / "png" / file.name)
+    for file, row in records:
+        figures.append(f'<figure><img src="{row["file"]}" alt="{file.stem}"><figcaption>{file.stem} · '
+                       f'{row["width_px"]} × {row["height_px"]} px</figcaption></figure>')
     manifest = {"source_sha": source, "tree_sha": git("rev-parse", "HEAD^{tree}"),
                 "run_id": os.environ.get("GITHUB_RUN_ID"), "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
                 "renderer": "Android Compose activity on Robolectric host", "dataset": "synthetic",
@@ -124,7 +138,7 @@ def main():
     hashes = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(out)}\n"
                      for p in sorted(out.rglob("*")) if p.is_file())
     (out / "sha256sums.txt").write_text(hashes, encoding="utf-8")
-    print(f"actual_compose_png_count={len(records)} source={source} installer=NOT_BUILT")
+    print(f"actual_compose_png_count={len(stored)} scenarios={len(records)} source={source} installer=NOT_BUILT")
 
 
 if __name__ == "__main__":

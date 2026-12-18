@@ -100,15 +100,28 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         Kind.Income -> s("Total masuk","Total income") to result.income
         Kind.Expense -> s("Total keluar","Total spending") to result.expense
         Kind.Transfer -> s("Arus bersih","Net cash flow") to result.net
-        else -> s("Selisih masuk dan keluar","Net cash flow") to result.net
+        else -> s("Arus kas bersih","Net cash flow") to result.net
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
         .resizeForContent().padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         @Composable fun Net(modifier:Modifier) {
+            if(result.count==0 || selectedKind==Kind.Transfer) {
+                Column(modifier.heightIn(min=52.dp).semantics(mergeDescendants=true){}.testTag("journal-context"),
+                    verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    if(result.count==0) {
+                        Label(s("Hasil jurnal","Journal results"),12,color=s.muted)
+                        Label(s("0 catatan","0 entries"),20,true)
+                    } else {
+                        Label(s("Antarrekening","Between accounts"),12,color=s.muted)
+                        Label(s("Transfer","Transfers"),20,true)
+                    }
+                }
+                return
+            }
             val more=if (showTotals) s("Ringkas","Collapse") else s("Rincian masuk dan keluar","Show income and spending")
             Column(modifier.heightIn(min=52.dp).testTag("journal-summary")
                 .semantics { onClick(more,null) }.motionClick { showTotals=!showTotals },
-                verticalArrangement=Arrangement.Center) {
+                verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                     Label(title,12,color=s.muted,modifier=Modifier.weight(1f,fill=false))
                     Box(Modifier.graphicsLayer { rotationZ=if(showTotals) -90f else 90f }) { ChoiceChevron() }
@@ -137,14 +150,21 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             Net(Modifier.weight(1f))
             Plans()
         }
-        if(showTotals) {
+        if(selectedKind==Kind.Transfer && result.count>0) {
+            Hairline()
+            Label(s("Transfer mengubah saldo rekening tanpa menambah pemasukan atau pengeluaran.",
+                "Transfers change account balances without counting as income or spending."),12,color=s.muted,
+                modifier=Modifier.testTag("journal-transfer-note"))
+        } else if(showTotals && result.count>0) {
             Hairline()
             @Composable fun Stat(label:String,amount:Long,ink:androidx.compose.ui.graphics.Color) {
                 ValuePair(s.money(amount),Modifier.fillMaxWidth(),ink) { Label(label,12,color=s.muted) }
             }
+            if(result.income>0L || result.expense>0L)RatioRail(listOf(result.income.toDouble() to s.green,result.expense.toDouble() to s.red))
             Stat(s("Masuk","Income"),result.income,s.green)
             Stat(s("Keluar","Spending"),result.expense,s.red)
             if(selectedKind!=null) Stat(s("Selisih","Difference"),result.net,s.text)
+            Label(s("Transfer dan koreksi saldo tidak dihitung.","Excludes transfers and balance adjustments."),12,color=s.muted)
         }
     }
     Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically,

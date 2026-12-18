@@ -420,6 +420,7 @@ class LabRenderTest {
         ui.onNodeWithTag("csv-row-3").assertIsNotEnabled()
         ui.onNodeWithText("Debit dan kredit terisi",substring=true,useUnmergedTree=true).assertExists()
         assertEquals(setOf(1,2),model.state.value.csv.selected)
+        ui.onNodeWithTag("csv-hidden").assertTextEquals("2 baris terpilih di luar tampilan ini tetap diimpor.")
         capture("statement-flagged-id-390")
         assertSame(l,model.state.value.ledger)
     }
@@ -2520,6 +2521,86 @@ class LabRenderTest {
         assertEquals(initial.balances,after.balances)
         assertEquals(initial.entries,after.entries)
         assertTrue(after.catalog.csvBatches.isEmpty())
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun keyboardCanCheckReceiptAndDismissWithoutMutatingLedger() {
+        val before=issueLab()
+        ui.onNodeWithTag("lab-transfer-proof").performScrollTo().performClick()
+        fun press(tag:String) {
+            val action=ui.onNodeWithTag(tag).assertIsDisplayed()
+            action.performSemanticsAction(SemanticsActions.RequestFocus)
+            action.assertIsFocused().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+        }
+        press("proof-check")
+        ui.onNodeWithTag("proof-matched").assertIsDisplayed()
+        press("proof-close")
+        ui.onNodeWithTag("proof-matched").assertDoesNotExist()
+        assertSame(before,ui.activity.model.state.value.ledger)
+    }
+
+    @Test fun journalTransferScopeCannotLookLikeAZeroBalance() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false,dark=true,tab=Tab.Journal) } }
+        ui.onNodeWithTag("journal-summary").performClick()
+        capture("journal-flow-id-390")
+        ui.onNodeWithTag("quick-Transfer").performClick()
+        ui.onNodeWithTag("journal-net",useUnmergedTree=true).assertDoesNotExist()
+        ui.onNodeWithTag("journal-transfer-note").assertIsDisplayed()
+        capture("journal-transfer-id-390")
+        ui.runOnIdle { model.update { copy(filter="nonexistent-synthetic-record") } }
+        ui.onNodeWithTag("journal-transfer-note").assertDoesNotExist()
+        ui.onNodeWithTag("journal-net",useUnmergedTree=true).assertDoesNotExist()
+        ui.onNodeWithTag("clear-query").performScrollTo().performClick()
+        assertEquals(Kind.Transfer,model.state.value.filters.kind)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun exportMonthAndInvalidRangeNeverSilentlyWidenSelection() {
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val month=book.months.first().month
+        ui.runOnIdle { model.update { copy(english=false,dark=true,panel=Panel.DataExportConfigure,offset=0) } }
+        ui.onNodeWithTag("export-format-Csv").performClick().assertIsSelected()
+        ui.onNodeWithTag("export-month").performClick()
+        ui.onNodeWithTag("export-from").assertTextContains(month.atDay(1).toString())
+        ui.onNodeWithTag("export-to").assertTextContains(month.atEndOfMonth().toString())
+        ui.onNodeWithTag("export-save").assertIsEnabled()
+        capture("export-month-id-390",dialog=true)
+        ui.onNodeWithTag("export-to").performTextReplacement(month.atDay(1).minusDays(1).toString())
+        ui.onNodeWithTag("export-date-error").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("export-save").assertIsNotEnabled()
+        capture("export-invalid-id-390",dialog=true)
+        ui.onNodeWithTag("export-all-dates").performScrollTo().performClick()
+        ui.onNodeWithTag("export-date-error").assertDoesNotExist()
+        ui.onNodeWithTag("export-save").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun largeAccountCorrectionKeepsChoiceLabelsAndSaveSeparated() {
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val book=model.state.value.ledger!!
+        val account=book.manualAccounts().first()
+        ui.runOnIdle {
+            model.update { copy(english=false,dark=true,panel=Panel.AccountAdjust,selectedAccountId=account.id) }
+            activity.setContent { CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) } }
+        }
+        ui.onNodeWithTag("adjust-before").assertTextEquals(Style(true,false).money(book.balances.getValue(account)))
+        ui.onNodeWithTag("adjust-mode-1").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("adjust-mode-0").bottom<=bounds("adjust-mode-1").top)
+        capture("account-adjust-large-id-320",dialog=true)
+        ui.onNodeWithTag("adjust-mode-1").performClick()
+        ui.onNodeWithTag("adjust-amount").performScrollTo().performTextReplacement("10000")
+        ui.onNodeWithTag("adjust-preview").performScrollTo().assertIsDisplayed()
+        assertTrue(bounds("adjust-preview").bottom<=bounds("adjust-save").top)
+        ui.onNodeWithTag("adjust-save").assertIsDisplayed()
+        assertSame(book,model.state.value.ledger)
     }
 
     @Test fun csvImportReviewAndCommitAreNativeAndKeepBalanceByDefault(){
