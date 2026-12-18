@@ -5,10 +5,11 @@ import id.lajur.mobile.checkedSum
 internal enum class BudgetIssue { Missing, Invalid, CategoryConflict }
 internal class BudgetFailure(val issue:BudgetIssue):IllegalArgumentException(issue.name)
 
-// Current fixture period only. This is not a recurrence or carry-forward engine.
+// One explicit period only. This is not a recurrence or carry-forward engine.
 internal sealed interface BudgetChange {
     data class Rename(val name:String):BudgetChange
-    data class SaveLine(val id:String,val name:String,val categories:Set<String>,val groupId:String?,val create:Boolean):BudgetChange
+    data class SaveLine(val id:String,val name:String,val categories:Set<String>,val groupId:String?,val create:Boolean,
+        val firstMonth:java.time.YearMonth?=null):BudgetChange
     data class Assign(val id:String,val amount:Long):BudgetChange
     data class DeleteLine(val id:String):BudgetChange
 }
@@ -37,8 +38,16 @@ internal fun Ledger.collapseBudgetCategories(ids:Set<String>):Set<String> =
     ids.filter{categoryAncestors(it).none{a->a in ids}}.toSet()
 
 private fun need(value:Boolean,issue:BudgetIssue=BudgetIssue.Invalid){if(!value)throw BudgetFailure(issue)}
+// Displaying the period and cancelling the editor must never create a plan.
+internal fun initialBudget(month:java.time.YearMonth) =
+    BudgetPlan("Anggaran",month.atDay(1),month.plusMonths(1).atDay(1),emptyList(),id="monthly-$month")
+
 internal fun Ledger.changeBudget(change:BudgetChange):Ledger{
-    val plan=catalog.budget?:throw BudgetFailure(BudgetIssue.Missing)
+    val first=(change as? BudgetChange.SaveLine)?.firstMonth
+    val plan=if(first!=null){
+        need(catalog.budget==null && change is BudgetChange.SaveLine && change.create && first==java.time.YearMonth.from(asOf))
+        initialBudget(first)
+    }else catalog.budget?:throw BudgetFailure(BudgetIssue.Missing)
     val next=when(change){
         is BudgetChange.Rename->{
             need(change.name.trim().length in 1..100)

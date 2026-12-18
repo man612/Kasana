@@ -44,7 +44,26 @@ private fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
     var issue by remember{mutableStateOf(false)}
     val now=System.currentTimeMillis()
     fun change(block:SharingLab.()->SharingLab?){
-        model.update{val result=sharingLab.block();issue=result==null;if(result==null)this else copy(sharingLab=result)}
+        model.update {
+            if (panel!=session.panel || sharingLab!==snapshot || identityLab!=null) this
+            else {
+                val result=sharingLab.block()
+                issue=result==null
+                if(result==null)this else copy(sharingLab=result)
+            }
+        }
+    }
+    val pending=snapshot.inbox.filter{it.statusAt(now)==ShareInvitationStatus.Pending}
+    if (pending.isEmpty() && snapshot.received.isEmpty()) {
+        EmptyPanel(LajurGlyph.Group,s("Belum ada akses bersama","Nothing shared yet"),
+            s("Undangan dan akses yang kamu terima akan muncul di sini. Simulasi ini tidak membuka buku orang lain.",
+              "Invitations and accepted access will appear here. This simulation cannot open another person's book."),
+            scene=BookScene.Mail) {
+            Action(s("Lihat rumah tangga uji","View test household"),Modifier.fillMaxWidth().testTag("sharing-household"),true) {
+                model.update { if (panel==Panel.SharedWithMe && sharingLab===snapshot) copy(panel=Panel.Household) else this }
+            }
+        }
+        return
     }
     Card{
         Label(s("Berbagi dengan saya · uji","Shared with me · test"),17,true)
@@ -52,7 +71,6 @@ private fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
     }
     if(issue)Label(s("Tindakan uji ditolak oleh aturan penerima, izin atau masa berlaku.","Test action refused by recipient, permission or expiry rules."),13,color=s.red)
     Label(s("Undangan masuk","Received invitations"),16,true)
-    val pending=snapshot.inbox.filter{it.statusAt(now)==ShareInvitationStatus.Pending}
     if(pending.isEmpty())Label(s("Tidak ada undangan menunggu.","No pending invitations."),13,color=s.muted)
     pending.forEach{invite->key(invite.id){Card{
         Label(invite.resourceName,16,true)
@@ -105,7 +123,14 @@ private fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
     var issue by remember{mutableStateOf(false)}
     val now=System.currentTimeMillis()
     fun change(block:SharingLab.()->SharingLab?){
-        model.update{val result=sharingLab.block();issue=result==null;if(result==null)this else copy(sharingLab=result)}
+        model.update {
+            if (panel!=session.panel || sharingLab!==snapshot || identityLab!=null) this
+            else {
+                val result=sharingLab.block()
+                issue=result==null
+                if(result==null)this else copy(sharingLab=result)
+            }
+        }
     }
     Card{
         PanelHeading(LajurGlyph.Home,SHARE_SAMPLE_EMAIL,s("Pemilik · rumah tangga uji","Owner · test household"))
@@ -118,7 +143,9 @@ private fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
     }
     if(issue)Label(s("Tindakan uji tidak valid atau batas undangan tercapai.","Invalid test action or invitation limit reached."),13,color=s.red)
     Label(s("Anggota","Members"),16,true)
-    if(snapshot.members.isEmpty())Label(s("Tidak ada anggota lain.","No other members."),13,color=s.muted)
+    if(snapshot.members.isEmpty()) EmptyPanel(LajurGlyph.Group,s("Belum ada anggota lain","No other members yet"),
+        s("Gunakan alamat contoh di bawah untuk mencoba izin baca atau tulis. Undangan hanya berlaku selama sesi ini.",
+          "Try read or write access with a sample address below. Invites last only for this session."))
     snapshot.members.forEach{member->key(member.id){Card{
         PanelHeading(LajurGlyph.Person,member.email,s.sharePermission(member.access))
         s.shareScope(member.access)?.let{Label(it,12,color=s.muted)}
@@ -150,8 +177,7 @@ private fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
         }
         Label(s("Berlaku 7 hari. Maksimal 10 undangan aktif. Tidak ada email atau tautan asli.","Expires in 7 days; up to 10 pending invitations per household. No real mail or link is created."),12,color=s.muted)
     }
-    Label(s("Undangan terkirim · uji","Sent invitations · test"),16,true)
-    if(snapshot.sent.isEmpty())Label(s("Belum ada undangan lokal.","No local invitations."),13,color=s.muted)
+    if(snapshot.sent.isNotEmpty()) Label(s("Undangan terkirim · uji","Sent invitations · test"),16,true)
     snapshot.sent.asReversed().forEach{invite->key(invite.id){Card{
         PanelHeading(LajurGlyph.Clock,invite.recipientEmail,s.inviteStatus(invite.statusAt(now)))
         ShareAccessLines(invite.access)

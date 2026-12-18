@@ -45,6 +45,8 @@ internal data class SharingLab(val received:List<SharedProjection>,val inbox:Lis
     }
     fun revokeMember(id:String):SharingLab?=if(members.any{it.id==id&&it.email!=SHARE_SAMPLE_EMAIL})copy(members=members.filterNot{it.id==id})else null
 }
+internal fun emptySharing() = SharingLab(emptyList(), emptyList(), emptyList(), emptyList())
+
 internal fun sampleSharing(now:Long=System.currentTimeMillis())=SharingLab(
     received=listOf(SharedProjection("share-account","sample-account","Tabungan keluarga uji","owner@example.invalid",ShareAccess.normalized(ShareKind.Account,SharePermission.Read)!!)),
     inbox=listOf(

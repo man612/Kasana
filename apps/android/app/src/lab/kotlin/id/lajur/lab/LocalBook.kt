@@ -111,6 +111,7 @@ internal data class LocalBook(
         val ledger = Ledger(asOf, accounts, categories, entries, planned, bills, catalog, applied,
             deleted, time, defaultCategory, refunds)
         return Session(ledger = ledger, startedEmpty = startedEmpty, templates = templates, general = general, widgets = widgets,
+            sharingLab = if (startedEmpty) emptySharing() else sampleSharing(),
             journalViews=journalViews, accountSort = sort, dark = dark, english = english, tuning = tuning)
     }
 }

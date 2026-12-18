@@ -1759,6 +1759,47 @@ class LabRenderTest {
         capture("ynab-register-done-id-390",dialog=true)
     }
 
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
+    fun newBookStartsWithPrivateSharingAndOnlyCreatesBudgetOnSave() {
+        val model=ui.activity.model
+        ui.waitUntil(20000){model.state.value.firstRun}
+        ui.runOnIdle { model.chooseBook(false);model.update{copy(panel=Panel.SharedWithMe,english=false)} }
+        val original=model.state.value.ledger!!
+        assertEquals(emptySharing(),model.state.value.sharingLab)
+        ui.onNodeWithTag("share-review-invite-house").assertDoesNotExist()
+        capture("private-inbox-id-390",dialog=true)
+        ui.onNodeWithTag("sharing-household").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("house-invite-email").assertExists()
+        capture("private-household-id-390",dialog=true)
+        ui.runOnIdle { model.update { copy(panel=Panel.Budget) } }
+        ui.onNodeWithTag("budget-create").assertIsDisplayed()
+        capture("monthly-start-id-390",dialog=true)
+        ui.onNodeWithTag("budget-create").performClick()
+        ui.onNodeWithTag("budget-category-food").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-line-save").assertIsEnabled()
+        capture("monthly-category-id-390",dialog=true)
+        ui.runOnIdle { model.update { back() } }
+        ui.onNodeWithTag("budget-create").assertIsDisplayed()
+        assertSame(original,model.state.value.ledger)
+        ui.onNodeWithTag("budget-create").performClick()
+        ui.onNodeWithTag("budget-category-food").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-line-save").performClick()
+        ui.waitUntil(20000){model.state.value.panel==Panel.BudgetLineDetail}
+        ui.onNodeWithTag("budget-assign").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("budget-assign-amount").performTextReplacement("250000")
+        ui.onNodeWithTag("budget-assign-save").performClick()
+        ui.waitUntil(20000){model.state.value.panel==Panel.BudgetLineDetail}
+        capture("monthly-limit-id-390",dialog=true)
+        ui.runOnIdle { model.update { back() } }
+        ui.onNodeWithTag("budget-compare").assertExists()
+        capture("monthly-summary-id-390",dialog=true)
+        val saved=model.state.value.ledger!!
+        assertEquals(250000L,saved.catalog.budget!!.lines.single().assigned)
+        assertTrue(saved.entries.isEmpty())
+        assertEquals(original.balances,saved.balances)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
     @Test fun manualPriceCompletesPositionWithoutTouchingAccountBalances() {
         start()
         val model=ui.activity.model
@@ -1773,6 +1814,12 @@ class LabRenderTest {
         ui.onNodeWithTag("portfolio-tab-1").performScrollTo().performClick()
         ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
         capture("portfolio-unpriced-id-390")
+        ui.onNodeWithTag("portfolio-search").performScrollTo().performTextInput("NONE")
+        ui.onNodeWithTag("portfolio-clear").performScrollTo().assertIsDisplayed()
+        capture("holding-filter-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-clear").performClick()
+        ui.onNodeWithTag("portfolio-mark-TEST").performScrollTo().assertIsDisplayed()
+        assertSame(lot,model.state.value.ledger)
         val valued=lot.savePortfolioEvent(id,PortfolioEvent("price",PortfolioEventKind.Price,day,symbol="TEST",price=16000))
         assertEquals(2597500L,valued.portfolio(id)!!.balance(day).total!!)
         ui.runOnIdle { model.update{copy(ledger=valued)} }
@@ -1844,7 +1891,10 @@ class LabRenderTest {
         capture("portfolio-edit-id-390",dialog=true)
         ui.onNodeWithTag("portfolio-save").assertIsDisplayed().performClick()
         ui.waitUntil(20000){ui.activity.model.state.value.panel==Panel.PortfolioDetail}
-        ui.onNodeWithTag("portfolio-add-event").performClick()
+        ui.onNodeWithTag("portfolio-tab-2").performScrollTo().performClick()
+        capture("holding-history-empty-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-tab-0").performScrollTo().performClick()
+        ui.onNodeWithTag("portfolio-add-event").performScrollTo().performClick()
         ui.onNodeWithTag("portfolio-event-amount").performScrollTo().performTextInput("250000")
         capture("portfolio-event-id-390",dialog=true)
         ui.onNodeWithTag("portfolio-event-save").assertIsDisplayed().performClick()

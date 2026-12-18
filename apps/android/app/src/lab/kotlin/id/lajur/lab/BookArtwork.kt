@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 
 // Original vector scenes. The card, receipt and envelope carry no sample
 // balances or account identifiers. Accessible labels belong to the content.
-internal enum class BookScene { Pocket, Storage, Journal, Pass, NewPass, Mail, Key, Confirm }
+internal enum class BookScene { Pocket, Storage, Journal, Pass, NewPass, Mail, Key, Confirm, Allocation, Holdings }
 
 private val ink = Color(0xff123d35)
 private val jade = Color(0xff53cda0)
@@ -141,6 +141,37 @@ internal fun BookArt(scene:BookScene, modifier:Modifier=Modifier) {
                 glint(260f,120f,6f,denim);drawCircle(denim,3f,Offset(42f,124f))
                 drawCircle(jade,3f,Offset(229f,22f))
                 when(scene) {
+                    BookScene.Allocation -> {
+                        rotate(-10f,Offset(140f,80f)){tile(74f,36f,154f,108f,18f,denim)}
+                        rotate(5f,Offset(150f,90f)){
+                            tile(78f,39f,146f,110f,18f,ink)
+                            tile(78f,35f,146f,110f,18f,ivory)
+                            tile(94f,50f,50f,7f,3.5f,ink)
+                            for (i in 0..2) {
+                                val y=70f+i*22f
+                                tile(94f,y,100f,10f,5f,ink.copy(.1f))
+                                tile(94f,y,when(i){0->78f;1->45f;else->62f},10f,5f,
+                                    when(i){0->jade;1->gold;else->denim})
+                            }
+                        }
+                        drawCircle(ink,25f,Offset(212f,124f))
+                        drawCircle(gold,21f,Offset(212f,124f))
+                        line(203f,124f,221f,124f,4f,ink);line(212f,115f,212f,133f,4f,ink)
+                    }
+                    BookScene.Holdings -> {
+                        rotate(-8f,Offset(152f,90f)){
+                            tile(77f,38f,147f,114f,19f,ink)
+                            tile(77f,33f,147f,114f,19f,mint)
+                            tile(97f,96f,21f,31f,6f,denim)
+                            tile(128f,78f,21f,49f,6f,jade)
+                            tile(159f,55f,21f,72f,6f,ink)
+                        }
+                        for(i in 0..2) {
+                            val y=140f-i*14f
+                            tile(180f,y,51f,16f,8f,ink)
+                            tile(180f,y-3f,51f,15f,7.5f,gold)
+                        }
+                    }
                     BookScene.Pocket -> pocket()
                     BookScene.Journal -> receipt()
                     BookScene.Mail -> post()

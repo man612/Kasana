@@ -339,6 +339,37 @@ class BookSafetyTest {
 
     private val now = java.time.LocalDateTime.of(2026,12,31,23,59)
 
+    @Test fun firstAllocationSurvivesEncryptedReopenWithoutTouchingMoneyOrImportingShares() {
+        val original=emptySession(now)
+        assertEquals(emptySharing(),original.sharingLab)
+        val book=original.ledger!!
+        val first=BudgetChange.SaveLine("groceries","Makan",setOf("food"),null,true,java.time.YearMonth.from(book.asOf))
+        assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(categories=setOf("transfer")))}
+        assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(firstMonth=first.firstMonth!!.plusMonths(1)))}
+        assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(create=false))}
+        assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(firstMonth=null))}
+        assertNull(book.catalog.budget)
+        val allocated=book.changeBudget(first).changeBudget(BudgetChange.Assign(first.id,250000L))
+        assertThrows(BudgetFailure::class.java){allocated.changeBudget(first.copy(id="stale",categories=setOf("other")))}
+        assertEquals(book.balances,allocated.balances)
+        val posted=allocated.simulate(allocated.begin().copy(category=allocated.categories.single{it.id=="food"},digits="12500"))
+        val secret=key()
+        val stored=original.copy(ledger=posted,sharingLab=sampleSharing()).committedBook()!!
+        val opened=BookCodec.open(BookCodec.seal(stored,secret),secret).session().atLocalTime(now.plusMinutes(1))
+        assertEquals(emptySharing(),opened.sharingLab)
+        assertTrue(sampleSharing().received.isNotEmpty())
+        val ledger=opened.ledger!!
+        val plan=ledger.catalog.budget!!
+        assertEquals(now.toLocalDate().withDayOfMonth(1),plan.start)
+        assertEquals(now.toLocalDate().plusDays(1),plan.end)
+        assertEquals(plan.end,ledger.asOf)
+        assertEquals(250000L,plan.lines.single().assigned)
+        val next=ledger.simulate(ledger.begin().copy(category=ledger.categories.single{it.id=="food"},digits="7000"))
+        assertEquals(-12500L,next.budgetNet(plan.lines.single(),plan))
+        assertEquals(-19500L,next.balances.values.single())
+        assertEquals(2,next.entries.size)
+    }
+
     @Test fun freshWalletIsIndependentAndReconcilesAfterReopen() {
         val fresh = emptySession(now)
         val l = requireNotNull(fresh.ledger)

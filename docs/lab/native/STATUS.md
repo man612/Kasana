@@ -523,7 +523,7 @@ still marks 87 partial and 9 structural-open.
   file. A corrected clock can rewind the observation date while preserving
   entries, undo and drafts. A conflict with existing history requires a
   date check. Model restarts and host IO faults are not OS process kills.
-- The shared BookSync contract is serial, memory-only and disconnected.
+- The shared BookSync contract is serial and disconnected. Its default journal lives in memory.
   It tests invalidation and ambiguous writes. It is not a durable outbox,
   a new authentication method or a multi-user file format. The HTTP lab
   deliberately characterizes the risk of resending an acknowledged transfer
@@ -583,3 +583,23 @@ storage row first, reduce spacing on compact screens and assert its clearance
 from the dock and the route before checking the existing sheet assertions.
 The host journey also covers empty planned entries, cash breakdown,
 contributions and the account-specific entry action.
+
+### First allocation and transfer evidence after ff7e2c7
+
+- A fresh book and its encrypted reopen start without sample invitations,
+  members or grants. Sharing remains a temporary exercise. Sample books
+  keep their fixture. A first allocation creates a single calendar period
+  only when the selected categories pass validation. Cancelling creates
+  nothing. Amounts do not post cash. There is no automatic renewal.
+- Portfolio search distinguishes empty holdings, disabled portfolios and
+  filtered results. Resetting the search must leave the ledger untouched.
+- The serial BookSync lab reserves the command before returning a ticket.
+  Transfer review needs current permissions on both accounts and exactly
+  two matching, opposite whole-IDR rows under the same pair ID. A status
+  code, missing evidence or a changed session cannot release the reservation.
+  A fresh read must follow confirmation. Never retry a transfer implicitly.
+- JournalReopenTest uses a temporary host file and synthetic IDs only. The
+  test adapter is neither a production persistence format nor an Android
+  process-death test. The default journal is volatile. No network, server
+  change, production key, durable queue or installed upgrade is included.
+  The duplicate POST witness on 643be10 remains open.

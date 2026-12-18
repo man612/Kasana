@@ -224,7 +224,7 @@ internal fun emptySession(now: java.time.LocalDateTime): Session {
         emptyList(), emptyList(), emptyList(),
         catalog = Catalog(accounts = mapOf(cash.id to AccountInfo("cash", 0L, "cash"))),
         asOfTime = now.toLocalTime().withSecond(0).withNano(0), defaultCategoryId = types.first().id),
-        startedEmpty = true)
+        startedEmpty = true, sharingLab = emptySharing())
 }
 
 // A cached observation date is not a posting. A corrected clock may move
@@ -907,10 +907,11 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         }
     }
 
-    fun applyBudget(change:BudgetChange){
+    fun applyBudget(change:BudgetChange, expectedBook:Ledger?=null){
         val current=mutable.value
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
+        if(current.clockConflict || current.identityLab!=null || (expectedBook!=null && ledger!==expectedBook))return
         val expected=when(change){
             is BudgetChange.Rename->Panel.BudgetRename
             is BudgetChange.SaveLine->if(change.create)Panel.BudgetLineCreate else Panel.BudgetLineEdit

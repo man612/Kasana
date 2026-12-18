@@ -26,8 +26,27 @@ private fun budgetAmount(digits:String):Long? =
 
 @Composable internal fun BudgetPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style
-    val budget=ledger.catalog.budget
-    if(budget==null){Label(s("Belum ada anggaran","No budget"),color=s.muted);return}
+    val firstMonth = if(ledger.catalog.budget==null) java.time.YearMonth.from(ledger.asOf) else null
+    if(firstMonth!=null && session.panel!=Panel.BudgetLineCreate) {
+        if(session.panel!=Panel.Budget) {
+            Label(s.budgetIssue(BudgetIssue.Missing),color=s.red)
+            return
+        }
+        EmptyPanel(LajurGlyph.Target,s("Anggaran pertamamu","Your first budget"),
+            s("Pilih kategori untuk ","Choose categories for ")+s.month(firstMonth)+
+                s(". Atur batas belanja tanpa mengubah saldo.",". Set a spending limit without changing your balance."),
+            scene=BookScene.Allocation) {
+            val expectedBook=ledger
+            Action(s("Tambah alokasi","Add allocation"),Modifier.fillMaxWidth().testTag("budget-create"),true) {
+                model.update {
+                    if(panel!=Panel.Budget || this.ledger!==expectedBook) this
+                    else copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=null,budgetIssue=null)
+                }
+            }
+        }
+        return
+    }
+    val budget=ledger.catalog.budget?:initialBudget(requireNotNull(firstMonth))
     val line=budget.lines.firstOrNull{it.id==session.selectedBudgetLineId}
     fun navigate(panel:Panel)=model.update{copy(panel=panel,budgetIssue=null)}
     @Composable fun Error(){session.budgetIssue?.let{Label(s.budgetIssue(it),13,color=s.red)}}
@@ -102,7 +121,10 @@ private fun budgetAmount(digits:String):Long? =
                     }
                 }
             }
-            if(budget.lines.isEmpty())RevealItem(4){Label(s("Belum ada alokasi kategori","No category allocations"),color=s.muted)}
+            if(budget.lines.isEmpty())RevealItem(4){
+                EmptyPanel(LajurGlyph.Target,s("Belum ada alokasi kategori","No category allocations"),
+                    s("Pilih Tambah alokasi untuk mengatur batas belanja per kategori.","Choose Add allocation to set limits by category."))
+            }
         }
         Panel.BudgetLineDetail->{
             if(line==null)return
@@ -136,7 +158,11 @@ private fun budgetAmount(digits:String):Long? =
             if (rows.isNotEmpty()) Action(s("Buka di jurnal","Open in journal"), Modifier.fillMaxWidth().testTag("budget-journal")) {
                 model.update { openJournal(JournalFilter(source=JournalSource.Budget(line.id))) }
             }
-            if(rows.isEmpty())RevealItem(4){Card{Label(s("Belum ada aktivitas periode ini","No activity this period"),13,color=s.muted)}}
+            if(rows.isEmpty())RevealItem(4){
+                EmptyPanel(LajurGlyph.Activity,s("Belum ada aktivitas","No activity yet"),
+                    s("Transaksi dalam kategori dan periode di atas akan muncul di sini.",
+                      "Entries in the categories and period above will appear here."))
+            }
             else CatalogGroup{
                 rows.forEachIndexed{i,(entry,contribution)->
                     if(i>0)SheetRule()
@@ -163,7 +189,7 @@ private fun budgetAmount(digits:String):Long? =
                     Field(name,s("Nama","Name"),"budget-line-name"){name=it.take(100)}
                     if(creating)Label(s("Atur nominal setelah menambahkan alokasi.","Set the amount after adding the allocation."),12,color=s.muted)
                 }}
-                RevealItem(1){CatalogGroup{
+                if(budget.groups.isNotEmpty() || groupId!=null) RevealItem(1){CatalogGroup{
                     CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
                         modifier=Modifier.testTag("budget-line-group"),open={groupsOpen=!groupsOpen})
                     AnimatedVisibility(groupsOpen){Column{
@@ -201,7 +227,7 @@ private fun budgetAmount(digits:String):Long? =
             },footer={
                 Action(s("Simpan alokasi","Save allocation"),Modifier.fillMaxWidth().testTag("budget-line-save"),true,
                     !session.saving&&name.isNotBlank()&&categories.isNotEmpty()){
-                    model.applyBudget(BudgetChange.SaveLine(id,name,categories,groupId,creating))
+                    model.applyBudget(BudgetChange.SaveLine(id,name,categories,groupId,creating,firstMonth),ledger)
                 }
             })
         }

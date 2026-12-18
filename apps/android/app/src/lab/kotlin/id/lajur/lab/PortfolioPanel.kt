@@ -58,20 +58,25 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         Panel.Investments->{
             val portfolios=ledger.catalog.portfolios
             val active=remember(ledger){portfolios.filter{it.enabled}.map{it.balance(ledger.asOf)}}
-            RevealItem(0){Card{
-                if(portfolios.isEmpty()) {
-                    PanelHeading(LajurGlyph.Chart,s("Portofolio pertamamu","Your first portfolio"),
-                        s("Catat setoran, lalu tambahkan aset yang kamu miliki.","Record a deposit, then add your holdings."))
-                } else {
+            @Composable fun CreatePortfolio() {
+                Action(s("Buat portofolio","Create portfolio"),Modifier.fillMaxWidth().testTag("portfolio-create"),true,portfolios.size<100) {
+                    model.update{copy(panel=Panel.PortfolioEditor,portfolioId=null,portfolioError=false)}
+                }
+            }
+            if(portfolios.isEmpty()) RevealItem(0) {
+                EmptyPanel(LajurGlyph.Chart,s("Portofolio pertamamu","Your first portfolio"),
+                    s("Catat setoran dan kepemilikan aset. Saldo rekening tetap terpisah.",
+                      "Track deposits and holdings separately from your account balances."),
+                    scene=BookScene.Holdings) { CreatePortfolio() }
+            } else RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Chart,s("Nilai portofolio aktif","Active portfolio value"),active.size.toString()+s(" portofolio"," portfolios"))
                 if(active.all{it.total!=null})FittedRollingMoney(active.sumOf{it.total?:0L},28)else Label("—",28,true)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Column(Modifier.weight(1f)){Label(s("Kas portofolio","Portfolio cash"),12,color=s.muted);FittedRollingMoney(active.sumOf{it.cash},19)}
                     Column(Modifier.weight(1f)){Label(s("Setoran bersih","Net contributions"),12,color=s.muted);FittedRollingMoney(active.sumOf{it.contributions},19)}
                 }
-                }
-                Action(s("Buat portofolio","Create portfolio"),Modifier.fillMaxWidth().testTag("portfolio-create"),true,portfolios.size<100){model.update{copy(panel=Panel.PortfolioEditor,portfolioId=null,portfolioError=false)}}
-                if(portfolios.isNotEmpty()) Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
+                CreatePortfolio()
+                Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
             }}
             if(portfolios.isEmpty()) CatalogGroup {
                 listOf(ReportKind.InvestmentCalculator,ReportKind.Fire).forEachIndexed { i,kind ->
@@ -117,12 +122,17 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     if(p.description.isNotBlank()){SheetRule();CatalogRow(p.description)}
                 }
                 1->{
-                    Field(search,s("Cari simbol","Search symbol"),"portfolio-search"){search=it.take(30)}
-                    val positions=balance.holdings.filter{it.symbol.contains(search,true)}
-                    if(positions.isEmpty())Card {
-                        if(search.isBlank())PanelHeading(LajurGlyph.Layers,s("Belum ada posisi","No holdings"),
-                            s("Pilih Catat lalu Beli untuk menambahkan aset.","Select Record and Buy to add a holding."))
-                        else PanelHeading(LajurGlyph.List,s("Simbol tidak ditemukan","No matching symbol"))
+                    if(balance.holdings.isNotEmpty()) Field(search,s("Cari simbol","Search symbol"),"portfolio-search"){search=it.take(30)}
+                    val positions=balance.holdings.filter{it.symbol.contains(search.trim(),true)}
+                    if(balance.holdings.isEmpty()) {
+                        EmptyPanel(LajurGlyph.Layers,s("Belum ada posisi","No holdings"),
+                            if(p.enabled)s("Pilih Catat, lalu Beli untuk menambahkan aset.","Select Record and Buy to add a holding.")
+                            else s("Aktifkan portofolio untuk mencatat pembelian.","Enable this portfolio to record purchases."))
+                    } else if(positions.isEmpty()) {
+                        EmptyPanel(LajurGlyph.List,s("Simbol tidak ditemukan","No matching symbol"),
+                            s("Coba simbol lain atau kembali ke semua posisi.","Try a different symbol or see all holdings.")) {
+                            Action(s("Tampilkan semua posisi","Show all holdings"),Modifier.fillMaxWidth().testTag("portfolio-clear")){search=""}
+                        }
                     }
                     PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(positions,key={it.symbol}){h->Card{
                         ValuePair(h.market?.let{s.money(it)}?:"—",size=16) {
@@ -139,7 +149,9 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     }}}
                 }
                 else->{
-                    if(p.events.isEmpty())Label(s("Belum ada aktivitas","No activity"),13,color=s.muted)
+                    if(p.events.isEmpty()) EmptyPanel(LajurGlyph.Activity,s("Belum ada aktivitas","No activity yet"),
+                        if(p.enabled)s("Mulai dengan Catat, lalu pilih Setor dana.","Choose Record, then Deposit to get started.")
+                        else s("Portofolio nonaktif. Riwayat yang sudah ada tetap tersedia.","This portfolio is disabled. Existing history remains available."))
                     val recent=remember(p){p.events.sortedByDescending{it.date}}
                     PanelList(Modifier.fillMaxWidth().heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(recent,key={it.id}){event->Card{
                         CatalogRow(s.eventKind(event.kind)+(if(event.symbol.isNotBlank())" · "+event.symbol else ""),

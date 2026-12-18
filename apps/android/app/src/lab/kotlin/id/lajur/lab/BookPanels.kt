@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun EmptyPanel(icon: LajurGlyph, title: String, detail: String, modifier: Modifier = Modifier,
-    actions: (@Composable ColumnScope.() -> Unit)? = null) {
+    scene: BookScene? = null, actions: (@Composable ColumnScope.() -> Unit)? = null) {
     val s = style
     val journal=icon==LajurGlyph.List && !LocalSheetContent.current
     val reveal = rememberReveal(icon, 300)
@@ -28,6 +28,7 @@ internal fun EmptyPanel(icon: LajurGlyph, title: String, detail: String, modifie
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.revealAt(reveal,0,7f)) {
             if(journal)BookArt(BookScene.Journal,Modifier.fillMaxWidth().height(if(compact)112.dp else 176.dp))
+            else if(scene!=null)BookArt(scene,Modifier.fillMaxWidth().height(if(compact)96.dp else 136.dp))
             else EmptyMark(icon)
         }
         Spacer(Modifier.height(20.dp))
