@@ -944,3 +944,28 @@ cases timed out while polling background completion without driving the
 paused main queue. Use the Compose idle barrier in those predicates. Keep
 the original deadlines, both close counts, admission checks, actual clicks,
 review state and unchanged-ledger assertions. Await the new revision's CI.
+
+## G-N5 and G-N6 · Permission changes during publication
+
+Parent 4d07a19 passed Android run 50354198214 with 450 application
+and 59 shared tests. This revision needs its own Android and isolated API
+results. The two jobs use the same receipt fixture with normalized IDs.
+They do not connect the Android app to a live server.
+
+- On the isolated HTTP path, pause the account owner query for a new
+  reservation, a replay and a receipt lookup. Change ownership in a second
+  transaction. Check both balances and postings, then exercise a burst of
+  six identical submissions and four receipt reads after restoration.
+- Recheck grants after disk waits and serialize local publication with
+  synthetic revocation. Refuse stale tickets even after a successful rename.
+  Preserve a committed intent for read-only review. Never infer permission
+  to send again. Hide the receipt and the background on a late response.
+- Keep journal reads observational. Compare staged data in 8 KiB chunks
+  and test both sides of the chunk boundary and the 4 MiB ceiling. No
+  device latency, system process termination or hardware keystore claim.
+- Distinguish import source and date selection. Show both date orders in
+  words and numbers. Group rejection reasons by row. Omit duplicate account
+  projections for a register that has already been imported.
+
+Real identity integration, physical accessibility and performance checks,
+installation, signing and distribution remain open.

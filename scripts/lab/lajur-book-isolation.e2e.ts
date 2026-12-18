@@ -368,6 +368,90 @@ describe('Lajur lab first book', () => {
       await Accounts.update({ userId: debit.userId }, { where: { id: target.id } });
     }
     expect((await lookup(key)).body.response).toEqual(evidence);
+    // Hold the actual HTTP handler after request validation, immediately
+    // before its ordered owner query. A second transaction changes ownership
+    // while it waits. Exercise new reservations, replay and receipt reads.
+    // Never use a wall-clock sleep as proof the handler reached the barrier.
+    const pendingKey = randomUUID();
+    const pendingBody = { ...single, amount: 3200, destinationAmount: 3200 };
+    const sourceBefore = await state(source.id);
+    const targetBefore = await state(target.id);
+    for (const [name, attempt] of [
+      ['lookup', () => lookup(key)],
+      ['replay', send],
+      ['reserve', () => sendTransfer(pendingBody, pendingKey)],
+    ] as const) {
+      let unblock!: () => void;
+      let reached!: () => void;
+      const barrier = new Promise<void>((resolve) => {
+        unblock = resolve;
+      });
+      const entered = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        unblock();
+      }, 8000);
+      const hook = 'lab-await-owner-' + name;
+      Accounts.addHook('beforeFind', hook, async (options) => {
+        const filter = options.where as { id?: unknown; userId?: number; currencyCode?: string };
+        if (!options.lock || filter?.userId !== debit.userId || filter.currencyCode !== 'IDR') return;
+        if (!Array.isArray(filter.id) || !filter.id.includes(source.id) || !filter.id.includes(target.id)) return;
+        reached();
+        await barrier;
+      });
+      const held = attempt();
+      try {
+        await Promise.race([
+          entered,
+          held.then(() => {
+            throw new Error('Owner query was not reached: ' + name);
+          }),
+        ]);
+        await Accounts.update({ userId: replacement.id }, { where: { id: target.id } });
+        unblock();
+        const denied = await held;
+        expect(timedOut).toBe(false);
+        expect(denied.statusCode).toBe(404);
+        expect(denied.body.response).not.toHaveProperty('legs');
+        expect(await state(source.id)).toEqual(sourceBefore);
+        expect(await state(target.id)).toEqual(targetBefore);
+      } finally {
+        unblock();
+        clearTimeout(timer);
+        Accounts.removeHook('beforeFind', hook);
+        await Promise.allSettled([held]);
+        await Accounts.update({ userId: debit.userId }, { where: { id: target.id } });
+      }
+      expect((await lookup(key)).body.response).toEqual(evidence);
+      expect((await lookup(pendingKey)).statusCode).toBe(404);
+    }
+    // A failed reservation must leave no command. A fresh explicit intent
+    // with a different amount under that unused key must not see a conflict.
+    const burstFrom = await h.createAccount({ raw: true });
+    const burstTo = await h.createAccount({ raw: true });
+    const freshBody = {
+      ...pendingBody,
+      accountId: burstFrom.id,
+      destinationAccountId: burstTo.id,
+      amount: 4200,
+      destinationAmount: 4200,
+    };
+    const parallel = await Promise.all(Array.from({ length: 6 }, () => sendTransfer(freshBody, pendingKey)));
+    for (const result of parallel) {
+      expect(result.statusCode).toBe(200);
+      expect(result.body.response).toEqual(parallel[0].body.response);
+    }
+    const reads = await Promise.all(Array.from({ length: 4 }, () => lookup(pendingKey)));
+    for (const read of reads) {
+      expect(read.statusCode).toBe(200);
+      expect(read.body.response.legs.map((leg: { signedRupiah: number }) => leg.signedRupiah)).toEqual([-4200, 4200]);
+      expect(read.body.response).toEqual(reads[0].body.response);
+    }
+    expect(await state(burstFrom.id)).toEqual({ cents: -420000, amounts: [420000] });
+    expect(await state(burstTo.id)).toEqual({ cents: 420000, amounts: [420000] });
     // Corrupt a separate legacy pair in this fixture only. The two
     // originally signed rows are unmodified and still have matching hashes.
     const extra = await Transactions.findOne({ where: { accountId: a.id }, rejectOnEmpty: true });

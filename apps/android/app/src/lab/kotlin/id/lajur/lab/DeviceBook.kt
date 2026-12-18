@@ -161,17 +161,7 @@ internal class AtomicBookStore(
         val base = file.baseFile
         val staged = File(base.path + ".new")
         val candidate = if (staged.exists()) staged else base
-        val buffer = ByteArray(8192)
-        candidate.inputStream().use { input ->
-            var offset = 0
-            while (offset < expected.size) {
-                val n = input.read(buffer, 0, minOf(buffer.size, expected.size - offset))
-                check(n > 0)
-                for (i in 0 until n) check(buffer[i] == expected[offset + i])
-                offset += n
-            }
-            check(input.read() == -1)
-        }
+        verifyExactBytes(candidate,expected)
     }
 
     // A surviving key is evidence of a previous attempt, not proof of a
@@ -217,5 +207,20 @@ internal class AtomicBookStore(
         check(bytes() == null)
         deleteKey()
         requireEmpty()
+    }
+}
+
+// Compare without allocating another copy of a multi-megabyte encrypted file.
+internal fun verifyExactBytes(candidate: File, expected: ByteArray) {
+    val buffer = ByteArray(8192)
+    candidate.inputStream().use { input ->
+        var offset = 0
+        while (offset < expected.size) {
+            val n = input.read(buffer, 0, minOf(buffer.size, expected.size - offset))
+            check(n > 0)
+            for (i in 0 until n) check(buffer[i] == expected[offset + i])
+            offset += n
+        }
+        check(input.read() == -1)
     }
 }

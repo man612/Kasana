@@ -200,7 +200,7 @@ import java.util.UUID
 
 // This exercise never reads a user's book, activates the network or enrolls
 // a device. It drives the same command/receipt verifier as the disk adapter.
-internal enum class ProofScenario { Match, Missing, Conflict, Expired, Revoked, SignedOut, Timeout, Damaged }
+internal enum class ProofScenario { Match, Missing, Conflict, Expired, Revoked, SignedOut, Timeout, Damaged, AccessChanged }
 
 internal class TransferExercise(private val scenario:ProofScenario=ProofScenario.Match) {
     private fun id()=UUID.randomUUID().toString()
@@ -246,6 +246,8 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
             ProofScenario.Timeout -> if(state==ProofState.Pending)null else success
             else -> success
         }
+        // A structurally correct reply is already in flight at revocation.
+        if(scenario==ProofScenario.AccessChanged)authority.replace(null)
         state=gate.inspect(ticket,reply)
     }
 }
@@ -269,6 +271,7 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
                     ProofScenario.Revoked -> s("Akses dicabut","Access revoked")
                     ProofScenario.SignedOut -> s("Keluar akun","Signed out")
                     ProofScenario.Timeout -> s("Koneksi terputus","Interrupted connection")
+                    ProofScenario.AccessChanged -> s("Izin berubah saat menunggu","Access changed while waiting")
                     ProofScenario.Damaged -> s("Bukti rusak","Invalid receipt")
                     else -> error("Unexpected scenario")
                 }
@@ -297,7 +300,10 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
             s("Masuk lagi dengan akun yang sama untuk memeriksa bukti.","Sign in with the same account to check the receipt.")
         ProofState.Revoked -> s("Akses dicabut","Access revoked") to
             s("Periksa izin rekening sebelum melihat bukti.","Check account access before viewing the receipt.")
-        ProofState.SignedOut,ProofState.Stale -> s("Anda sudah keluar","Signed out") to
+        ProofState.Stale -> s("Izin berubah","Access changed") to
+            s("Detail disembunyikan. Periksa akses rekening sebelum mencoba lagi.",
+                "Details hidden. Check account access before trying again.")
+        ProofState.SignedOut -> s("Anda sudah keluar","Signed out") to
             s("Pemeriksaan berhenti. Detail transfer disembunyikan.","Check stopped. Transfer details are hidden.")
         ProofState.Unavailable -> s("Koneksi terputus","Connection lost") to
             s("Cek lagi saat tersambung. Jangan kirim ulang.","Check when online. Do not resend.")

@@ -854,6 +854,21 @@ class LabRenderTest {
         ui.onNodeWithTag("proof-check").assertIsDisplayed().performClick()
     }
 
+    @Test fun lateValidReceiptIsRedactedWhenAccessChangesDuringReview(){
+        val prior=issueLab()
+        issue("AccessChanged")
+        ui.onNodeWithTag("proof-Stale").assertIsDisplayed()
+        ui.onNodeWithText("Izin berubah",useUnmergedTree=true).assertExists()
+        ui.onNodeWithTag("proof-check").assertDoesNotExist()
+        ui.onNodeWithTag("proof-matched").assertDoesNotExist()
+        for(label in listOf("Tunai","Tabungan","Rp12.500"))
+            ui.onNodeWithText(label,useUnmergedTree=true).assertDoesNotExist()
+        capture("proof-stale-id-390",dialog=true)
+        ui.onNodeWithTag("proof-close").assertIsDisplayed().performClick()
+        assertSame(prior,ui.activity.model.state.value.ledger)
+        assertEquals(DiskStatus.Off,ui.activity.model.storage.state.value)
+    }
+
     @Test fun transferDenialsHideAccountsAndNeverOfferAnotherPost() {
         val prior=issueLab()
         val model=ui.activity.model
@@ -1379,7 +1394,7 @@ class LabRenderTest {
         val colors = mutableSetOf<Int>()
         for (y in 0 until bitmap.height step 4) for (x in 0 until bitmap.width step 4) colors.add(bitmap.getPixel(x, y))
         assertTrue("Empty render: $name", colors.size >= 16)
-        if(name in setOf("proof-expired-id-390","proof-revoked-id-390","proof-signedout-id-390")){
+        if(name in setOf("proof-expired-id-390","proof-revoked-id-390","proof-signedout-id-390","proof-stale-id-390")){
             // Check real pixels over the dashboard, not just node visibility.
             val canvas=android.graphics.Color.rgb(8,8,9)
             for(y in 18 until 160 step 3)for(x in 18 until bitmap.width-18 step 3)
@@ -2573,6 +2588,9 @@ class LabRenderTest {
         val original=ui.activity.model.state.value.ledger!!
         ui.runOnIdle{ui.activity.model.update{copy(english=false,panel=Panel.DataImport)}}
         ui.onNodeWithTag("import-ynab").performClick()
+        ui.onNodeWithTag("date-order-DayFirst").assertIsSelected()
+        ui.onNodeWithText("Hari dulu",useUnmergedTree=true).assertIsDisplayed()
+        ui.onNodeWithText("12/31/2026",useUnmergedTree=true).assertIsDisplayed()
         capture("ynab-register-upload-id-390",dialog=true)
         ui.runOnIdle{ui.activity.model.pasteRegister("Account,Date,Payee,Outflow,Inflow\nUji (IDR),"+original.asOf.minusDays(1)+",Starting Balance,0,100000\nUji (IDR),"+original.asOf+",Warung,5000,0")}
         ui.waitUntil(20000){ui.activity.model.state.value.register.preview!=null}

@@ -7,6 +7,7 @@ import android.util.AtomicFile
 import id.lajur.mobile.BookCommand
 import id.lajur.mobile.BookSync
 import id.lajur.mobile.CommandJournal
+import id.lajur.mobile.PublicationGate
 import java.io.DataInputStream
 import java.io.File
 import java.io.RandomAccessFile
@@ -101,7 +102,7 @@ internal class TransferJournal(
             cipher.init(Cipher.ENCRYPT_MODE,key)
             check(cipher.iv.size==12)
             null
-        } else marker.openRead().use {
+        } else marker.baseFile.inputStream().use {
             check(it.channel.size()==28L)
             val raw=ByteArray(28)
             DataInputStream(it).readFully(raw)
@@ -139,7 +140,9 @@ internal class TransferJournal(
     }
     private fun published():ByteArray {
         noBackups()
-        return file.openRead().use { input ->
+        // A read must never clean up .new before the journal and witness
+        // authenticate. No implicit AtomicFile recovery on a read-only path.
+        return path.inputStream().use { input ->
             val n=input.channel.size()
             require(n in 30L..capacity.toLong())
             ByteArray(n.toInt()).also { DataInputStream(input).readFully(it) }
@@ -158,7 +161,7 @@ internal class TransferJournal(
             }
         } finally { clear.fill(0) }
     }
-    private fun write(rows:List<BookCommand>,key:SecretKey,previous:Int?) {
+    private fun write(rows:List<BookCommand>,key:SecretKey,previous:Int?,gate:PublicationGate?=null) {
         val data=rows.map {
             it.checkTransfer()
             StoredCommand(it.actor,it.account,it.id,it.to!!,it.rupiah!!,it.confirmed,it.pair)
@@ -179,11 +182,10 @@ internal class TransferJournal(
             check(stream.channel.size()==bytes.size.toLong())
             val staged=File(path.path+".new")
             val candidate=if(staged.exists()) staged else path
-            check(candidate.length()==bytes.size.toLong() && candidate.readBytes().contentEquals(bytes))
             checkpoint(JournalPoint.Staged)
             // Check the current key against the actual staged ciphertext.
             // Do not call file.openRead while the replacement is pending.
-            check(candidate.length()==bytes.size.toLong() && candidate.readBytes().contentEquals(bytes))
+            verifyExactBytes(candidate,bytes)
             val verifier=Cipher.getInstance("AES/GCM/NoPadding")
             verifier.init(Cipher.DECRYPT_MODE,requireNotNull(keys.load(-1)),GCMParameterSpec(128,bytes,0,12))
             verifier.updateAAD(label)
@@ -195,10 +197,18 @@ internal class TransferJournal(
                 // Newer Android stages to .new. Older AtomicFile moves the
                 // original to .bak before exposing the replacement as base.
                 val prior=if(staged.exists())path else File(path.path+".bak")
-                check(prior.length() in 30L..capacity.toLong())
-                witness(prior.readBytes(),owner.second,false)
+                val original=prior.inputStream().use { input ->
+                    val size=input.channel.size()
+                    require(size in 30L..capacity.toLong())
+                    ByteArray(size.toInt()).also { DataInputStream(input).readFully(it); check(input.read()==-1) }
+                }
+                witness(original,owner.second,false)
             }
-            file.finishWrite(stream)
+            // The permission may have changed while waiting for the OS
+            // lock, syncing bytes, or loading keys. Serialize only publication
+            // against revocation, never the entire staging operation.
+            if(gate==null)file.finishWrite(stream)
+            else check(gate.runIfCurrent { file.finishWrite(stream); true })
         } catch(e:Exception) {
             file.failWrite(stream)
             throw e
@@ -219,7 +229,10 @@ internal class TransferJournal(
         if(e is java.util.concurrent.CancellationException)throw e
         null
     }
-    override fun replace(expected:List<BookCommand>,next:List<BookCommand>)=locked {
+    override fun replace(expected:List<BookCommand>,next:List<BookCommand>)=commit(expected,next,null)
+    override fun replaceUnder(expected:List<BookCommand>,next:List<BookCommand>,gate:PublicationGate)=
+        commit(expected,next,gate)
+    private fun commit(expected:List<BookCommand>,next:List<BookCommand>,gate:PublicationGate?)=locked {
         val key=requireNotNull(keys.load(-1))
         val generation=generations().single()
         val before=read(key,generation)
@@ -238,7 +251,7 @@ internal class TransferJournal(
             else -> false
         }
         if(!valid) return@locked false
-        write(after,key,generation.first)
+        write(after,key,generation.first,gate)
         read()==after
     }
 }
@@ -337,13 +350,16 @@ internal class SyntheticGrantSource(
     private var revision=Any()
     private var facts:BookGrants?=null
     class Answer internal constructor(internal val request:LinkedTransfers.Request,internal val revision:Any)
-    fun replace(next:BookGrants?) {
+    @Synchronized fun replace(next:BookGrants?) {
         revision=Any()
         facts=next?.copy(ownedIdr=next.ownedIdr.toSet(),bindings=next.bindings.toMap())
     }
-    fun request()=LinkedTransfers.Request(revision,clockMillis())
-    fun answer(request:LinkedTransfers.Request)=facts?.let{Answer(request,revision)}
-    fun current(answer:Answer):BookGrants? {
+    @Synchronized fun request()=LinkedTransfers.Request(revision,clockMillis())
+    @Synchronized fun answer(request:LinkedTransfers.Request)=facts?.let{Answer(request,revision)}
+    fun publication(answer:Answer)=PublicationGate { publish ->
+        synchronized(this) { current(answer)!=null && publish() }
+    }
+    @Synchronized fun current(answer:Answer):BookGrants? {
         if(answer.revision!==revision || answer.request.revision!==revision)return null
         val now=clockMillis()
         val start=answer.request.startedAt
@@ -404,7 +420,7 @@ internal class LinkedTransfers(private val desk:TransferDesk,private val source:
         active=desk.accept(waiting.read,grants.sourceBalance)?:return false
         accepted=answer
         target=waiting.destination
-        return true
+        return authorized()!=null
     }
 
     private fun authorized():BookSync.Scope? {
@@ -417,12 +433,24 @@ internal class LinkedTransfers(private val desk:TransferDesk,private val source:
     }
     fun prepare(key:String,amount:Long):BookCommand? {
         val scope=authorized()?:return null
-        return desk.prepare(scope,key,target?:return null,amount)
+        val gate=source.publication(accepted?:return null)
+        val op=desk.prepare(scope,key,target?:return null,amount,gate)
+        // A change *after* publication cannot roll back a durable intent.
+        // Withhold the ticket and require a fresh, read-only reconciliation.
+        return if(authorized()===scope)op else null
     }
-    fun lookup()=authorized()?.let(desk::lookup)
+    fun lookup():BookSync.Review? {
+        val scope=authorized()?:return null
+        val ticket=desk.lookup(scope)
+        return if(authorized()===scope)ticket else null
+    }
     fun inspect(ticket:BookSync.Review,reply:ReceiptReply?):ProofState {
         if(ticket.scope!==authorized())return ProofState.Stale
-        return desk.inspect(ticket,reply)
+        val gate=source.publication(accepted?:return ProofState.Stale)
+        val result=desk.inspect(ticket,reply,gate)
+        if(authorized()!==ticket.scope)return ProofState.Stale
+        if(result!=ProofState.Stale)close()
+        return result
     }
 }
 
@@ -456,9 +484,9 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
         current=scope
         return scope
     }
-    fun prepare(scope:BookSync.Scope,key:String,to:String,amount:Long):BookCommand? {
+    fun prepare(scope:BookSync.Scope,key:String,to:String,amount:Long,gate:PublicationGate?=null):BookCommand? {
         if(scope!==current || !canonical(key) || !canonical(to))return null
-        val ticket=sync.transfer(scope,key,to,amount)?:return null
+        val ticket=sync.transfer(scope,key,to,amount,gate)?:return null
         // Never equate a successful transport with a verified receipt.
         sync.finish(ticket,false)
         return ticket.operation
@@ -470,7 +498,7 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
     }
 
     // A synthetic, already authenticated GET result only. Never issues a POST.
-    fun inspect(ticket:BookSync.Review,reply:ReceiptReply?):ProofState {
+    fun inspect(ticket:BookSync.Review,reply:ReceiptReply?,gate:PublicationGate?=null):ProofState {
         if(ticket!==checking || ticket.scope!==current)return ProofState.Stale
         checking=null
         fun stop(state:ProofState):ProofState {
@@ -492,7 +520,7 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
         val receipt=decodeReceipt(reply.body,true)?:return stop(ProofState.Invalid)
         val op=ticket.operation
         if(receipt.actor!=op.actor || receipt.command!=op.id)return stop(ProofState.Invalid)
-        return if(sync.reconcile(ticket,receipt))ProofState.Verified else stop(ProofState.Unconfirmed)
+        return if(sync.reconcile(ticket,receipt,gate))ProofState.Verified else stop(ProofState.Unconfirmed)
     }
 
     fun signOut(scope:BookSync.Scope) {

@@ -338,16 +338,12 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     ScrollableFormWithPinnedAction(rememberScrollState(),body,footer,fadeEdges=scale<=1.3f)
 }
 
-@Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,examples:Boolean=false,change:(CsvDateOrder)->Unit){
+@Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,change:(CsvDateOrder)->Unit){
     val year=if(csv && !style.english)"TTTT" else "YYYY"
-    val formats=listOf("DD/MM/"+year,"MM/DD/"+year)
-    val labels=if(examples)listOf("31/12/2026","12/31/2026")else formats
+    val labels=listOf("DD/MM/"+year,"MM/DD/"+year)
     val orders=listOf(CsvDateOrder.DayFirst,CsvDateOrder.MonthFirst)
     val tags=if(csv)listOf("csv-date-day","csv-date-month") else orders.map{"date-order-"+it.name}
-    ImportSelection(labels,tags,orders.indexOfFirst{it==choice},enabled,
-        if(examples)listOf(style("Hari, bulan, tahun","Day, month, year"),style("Bulan, hari, tahun","Month, day, year")) else labels){
-        change(orders[it])
-    }
+    ImportSelection(labels,tags,orders.indexOfFirst{it==choice},enabled){change(orders[it])}
 }
 
 @Composable internal fun DocumentAction(session:Session,model:LabModel,title:String,tag:String,

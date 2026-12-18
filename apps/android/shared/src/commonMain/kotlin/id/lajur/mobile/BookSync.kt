@@ -3,11 +3,21 @@ package id.lajur.mobile
 // Disconnected lab protocol. One serial owner per view. The repository
 // must scope storage to the installation, never to a transient screen.
 // A null snapshot denotes unavailable evidence, never an empty journal.
+fun interface PublicationGate {
+    // Synchronous only. A denied operation must never invoke publish.
+    fun runIfCurrent(publish: () -> Boolean): Boolean
+}
+
 interface CommandJournal {
     fun snapshot(): List<BookCommand>?
     // Atomically compare the complete ordered snapshot, commit, then verify.
     // Even a false result may mean the write landed. Never retry on its own.
     fun replace(expected: List<BookCommand>, next: List<BookCommand>): Boolean
+
+    // A durable adapter checks at the final publication boundary after staging.
+    // Simple in-memory stores can gate the whole synchronous replacement.
+    fun replaceUnder(expected: List<BookCommand>, next: List<BookCommand>, gate: PublicationGate) =
+        gate.runIfCurrent { replace(expected, next) }
 }
 
 data class BookCommand(
@@ -110,10 +120,12 @@ class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
         return all
     }
 
-    private fun persist(before: List<BookCommand>, next: List<BookCommand>): Boolean {
+    private fun persist(before: List<BookCommand>, next: List<BookCommand>, gate: PublicationGate?): Boolean {
         // A throwing writer can have committed. Observe even a failed
         // acknowledgement, but never hand out a transport ticket for it.
-        val acknowledged = try { journal.replace(before, next) } catch (e: Exception) {
+        val acknowledged = try {
+            if (gate == null) journal.replace(before, next) else journal.replaceUnder(before, next, gate)
+        } catch (e: Exception) {
             if (e is kotlin.coroutines.cancellation.CancellationException) throw e
             false
         }
@@ -158,12 +170,12 @@ class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
     fun submit(scope: Scope, command: String) =
         reserve(scope, BookCommand(scope.actor, scope.account, command))
 
-    fun transfer(scope: Scope, command: String, to: String, rupiah: Long): Write? {
+    fun transfer(scope: Scope, command: String, to: String, rupiah: Long, gate: PublicationGate? = null): Write? {
         if (!scope.permits(to) || rupiah !in 1L..999_999_999_999L) return null
-        return reserve(scope, BookCommand(scope.actor, scope.account, command, to, rupiah))
+        return reserve(scope, BookCommand(scope.actor, scope.account, command, to, rupiah), gate)
     }
 
-    private fun reserve(scope: Scope, op: BookCommand): Write? {
+    private fun reserve(scope: Scope, op: BookCommand, gate: PublicationGate? = null): Write? {
         if (scope !== active || !scope.writable || op.id.isBlank() || writing != null ||
             reviewing != null || cached == null) return null
         val before = observed ?: return null
@@ -171,15 +183,15 @@ class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
             (!it.confirmed && (it.touches(op.account) || (op.to != null && it.touches(op.to))))) }) return null
         forgetRead()
         val next = before + op
-        if (!persist(before, next)) return null
+        if (!persist(before, next, gate) || active !== scope) return null
         return Write(scope, op).also { writing = it }
     }
 
-    private fun confirm(op: BookCommand, pair: String?): Boolean {
+    private fun confirm(op: BookCommand, pair: String?, gate: PublicationGate? = null): Boolean {
         val before = rows() ?: return false
         if (op !in before || op.confirmed || (pair != null && before.any { it.actor == op.actor && it.pair == pair })) return false
         val next = before.map { if (it == op) op.copy(confirmed = true, pair = pair) else it }
-        return persist(before, next)
+        return persist(before, next, gate)
     }
 
     fun finish(ticket: Write, acknowledged: Boolean) {
@@ -203,7 +215,7 @@ class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
 
     // A trusted, freshly authorized lookup by command must return precisely
     // one reciprocal pair. Timeouts, missing evidence and denials cannot unlock.
-    fun reconcile(ticket: Review, receipt: Receipt?): Boolean {
+    fun reconcile(ticket: Review, receipt: Receipt?, gate: PublicationGate? = null): Boolean {
         if (active !== ticket.scope || reviewing !== ticket) return false
         reviewing = null
         forgetRead()
@@ -215,6 +227,6 @@ class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
         if (debit.row.isBlank() || credit.row.isBlank() || debit.row == credit.row ||
             debit.pair.isBlank() || debit.pair != credit.pair ||
             debit.signedRupiah != -requireNotNull(op.rupiah) || credit.signedRupiah != op.rupiah) return false
-        return confirm(op, debit.pair)
+        return confirm(op, debit.pair, gate) && active === ticket.scope
     }
 }

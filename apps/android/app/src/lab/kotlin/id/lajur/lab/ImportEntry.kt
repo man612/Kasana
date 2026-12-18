@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
     val s=style
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("import-notes")
+            .semantics { stateDescription=if(open)s("Terbuka","Expanded") else s("Tertutup","Collapsed") }
             .clickable(role=Role.Button){open=!open},verticalAlignment=Alignment.CenterVertically) {
             Label(if(open)s("Tutup panduan","Hide guide")else s("Panduan file","File guide"),13,true,
                 modifier=Modifier.weight(1f))
@@ -58,16 +59,20 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable internal fun ImportSelection(labels:List<String>,tags:List<String>,active:Int,enabled:Boolean,
-    spoken:List<String> = labels,select:(Int)->Unit) {
+    spoken:List<String> = labels,source:Boolean=false,select:(Int)->Unit) {
     val s=style
     @Composable fun Option(i:Int,modifier:Modifier){
         val checked=active==i
         Box(modifier.heightIn(min=48.dp).clip(RoundedCornerShape(12.dp))
-            .background(if(checked)s.text else androidx.compose.ui.graphics.Color.Transparent)
+            .background(when{
+                !checked->androidx.compose.ui.graphics.Color.Transparent
+                source->if(s.dark)androidx.compose.ui.graphics.Color(0xff404044) else s.card
+                else->s.text
+            })
             .testTag(tags[i]).selectable(checked,enabled,Role.RadioButton){select(i)}
             .semantics{if(spoken[i]!=labels[i])contentDescription=spoken[i]}
             .padding(horizontal=8.dp,vertical=8.dp),contentAlignment=Alignment.Center){
-            Label(labels[i],13,true,if(checked)s.actionText else s.text)
+            Label(labels[i],13,checked || !source,if(checked && !source)s.actionText else s.text)
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup().background(s.field,RoundedCornerShape(16.dp)).padding(4.dp)){
@@ -79,6 +84,32 @@ import androidx.compose.ui.unit.dp
         }else Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
             Option(0,Modifier.fillMaxWidth())
             Option(1,Modifier.fillMaxWidth())
+        }
+    }
+}
+
+// Dates stay comparable in a single list. Display the component order in
+// words next to the example, even when assistive technology is disabled.
+@Composable internal fun RegisterDateOptions(choice:CsvDateOrder?,enabled:Boolean,select:(CsvDateOrder)->Unit){
+    val s=style
+    val dates=listOf(CsvDateOrder.DayFirst to "31/12/2026",CsvDateOrder.MonthFirst to "12/31/2026")
+    Column(Modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(18.dp)).background(s.sheetCard)){
+        dates.forEachIndexed { index,(order,example)->
+            val selected=choice==order
+            if(index>0)Box(Modifier.padding(start=46.dp,end=14.dp).fillMaxWidth().height(1.dp).background(s.muted.copy(alpha=.16f)))
+            Row(Modifier.fillMaxWidth().heightIn(min=52.dp).testTag("date-order-"+order.name)
+                .selectable(selected,enabled,Role.RadioButton){select(order)}
+                .padding(horizontal=14.dp,vertical=9.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Canvas(Modifier.size(20.dp)){
+                    val unit=size.width/20f
+                    drawCircle(if(selected)s.green else s.muted,9f*unit,style=Stroke(1.6f*unit))
+                    if(selected)drawCircle(s.green,5.5f*unit)
+                }
+                ValuePair(example,Modifier.weight(1f),ink=if(selected)s.green else s.muted,size=14){
+                    Label(if(index==0)s("Hari dulu","Day first") else s("Bulan dulu","Month first"),14,selected)
+                }
+            }
         }
     }
 }
@@ -102,7 +133,7 @@ internal class ImportDraft {
         ImportDocument(title,detail)
         if(!reading){
             ImportSelection(listOf(s("Dari file","From file"),if(allowTsv)s("Tempel teks","Paste text")else s("Tempel CSV","Paste CSV")),
-                listOf("import-use-file","import-use-text"),if(manual)1 else 0,!session.saving){i->
+                listOf("import-use-file","import-use-text"),if(manual)1 else 0,!session.saving,source=true){i->
                 input.manual=i==1
                 model.update{
                     if(panel==Panel.RegisterImport)copy(register=register.copy(issue=null),documentBusy=false)

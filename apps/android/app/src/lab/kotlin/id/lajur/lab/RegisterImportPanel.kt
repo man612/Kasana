@@ -43,8 +43,8 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     FittedRollingMoney(result.total,27)
                     SheetRule()
                     ValuePair(result.accounts.toString()){Label(s("Rekening baru","New accounts"),13,color=s.muted)}
-                    ValuePair(result.transactions.toString()){Label(s("Transaksi biasa","Ordinary entries"),13,color=s.muted)}
-                    ValuePair(result.transfers.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
+                    ValuePair(result.transactions.toString()){Label(s("Transaksi","Transactions"),13,color=s.muted)}
+                    if(result.transfers>0)ValuePair(result.transfers.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
                 }
                 Action(s("Urungkan impor","Undo import"),Modifier.fillMaxWidth().testTag("register-undo")){
                     model.update{copy(panel=null,register=RegisterWizard(),registerConsent=null)}
@@ -56,8 +56,8 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
         }
         preview==null->{
             val ynab=w.format==RegisterFormat.Ynab
-            ImportEntry(session,model,if(ynab)"Register" else "Wallet CSV",
-                if(ynab)s("CSV atau TSV · Rupiah","CSV or TSV · IDR") else s("Rekening baru · Rupiah","New accounts · IDR"),
+            ImportEntry(session,model,if(ynab)s("Riwayat transaksi","Transaction history") else "Wallet CSV",
+                if(ynab)s("Register YNAB · CSV atau TSV","YNAB Register · CSV or TSV") else s("Rekening baru · Rupiah","New accounts · IDR"),
                 (if(ynab)s("Pilih file transaksi YNAB, bukan anggaran. Impor membuat rekening baru. Saldo awal dan pasangan transfer dipisahkan.",
                     "Use the YNAB transaction file, not the budget. Import creates new accounts. Opening balances and transfer pairs are separated.")
                 else s("Gunakan ekspor Wallet dengan pemisah titik koma.","Use a semicolon-separated Wallet export."))+
@@ -66,8 +66,8 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                 if(ynab)"Account,Date,Payee,Outflow,Inflow" else "account;date;type;amount;currency;category",
                 "register-file","register-paste","register-read",model::pasteRegister,allowTsv=ynab,draft=draft,options={
                     if(ynab){
-                        Label(s("Format tanggal","Date format"),13,true,modifier=Modifier.padding(top=6.dp))
-                        ImportDateOrder(session.registerDateOrder,!session.saving,examples=true){order->
+                        Label(s("Format tanggal di file","Date format in file"),13,true,modifier=Modifier.padding(top=6.dp))
+                        RegisterDateOptions(session.registerDateOrder,!session.saving){order->
                             model.update{copy(registerDateOrder=order,register=register.copy(issue=null))}
                         }
                     }
@@ -85,26 +85,41 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                 else->null
             }
             ImportChoiceForm({
-                if(blocked)Action(if(draft?.manual==true)s("Edit teks","Edit text")else s("Ganti file","Change file"),Modifier.fillMaxWidth().testTag("register-retry"),true,!session.saving){
-                    model.update{if(panel==Panel.RegisterImport && register.preview===preview)back() else this}
-                }
                 if(preview.problems.isNotEmpty()){
-                    Label(preview.problems.size.toString()+s(" masalah"," issues"),14,true,color=s.red)
-                    PanelList(Modifier.fillMaxWidth().heightIn(max=200.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        items(preview.problems){p->Label(s("Data ke-","Data row ")+p.index+" · "+s.registerIssue(p.issue),13,color=s.red)}
+                    Card(Modifier.testTag("register-issues")){
+                        Label(s("Perlu diperbaiki","Needs attention")+" · "+preview.problems.size,15,true,
+                            modifier=Modifier.semantics{heading()})
+                        PanelList(Modifier.fillMaxWidth().heightIn(max=200.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                            items(preview.problems){p->
+                                Column(Modifier.fillMaxWidth().semantics(mergeDescendants=true){},
+                                    verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                    Label(s("Data ke-","Data row ")+p.index,12,true,color=s.red)
+                                    Label(s.registerIssue(p.issue),14)
+                                }
+                            }
+                        }
                     }
                 }
-                if(preview.rows.isNotEmpty())Card{
-                    PanelHeading(LajurGlyph.Layers,w.format.title,if(blocked)s("Impor ditahan","Import on hold") else s("Saldo gabungan rekening baru","Combined balance of new accounts"))
+                if(blocked)Action(if(draft?.manual==true)s("Edit teks","Edit text")else s("Ganti file","Change file"),
+                    Modifier.fillMaxWidth().testTag("register-retry"),true,!session.saving){
+                    model.update{if(panel==Panel.RegisterImport && register.preview===preview)back() else this}
+                }
+                if(preview.rows.isNotEmpty() && !preview.replay)Card{
+                    PanelHeading(LajurGlyph.Layers,w.format.title,if(blocked)s("Impor ditahan","Import on hold") else s("Saldo setelah impor","Balance after import"))
                     if(!blocked)FittedRollingMoney(preview.total,27,modifier=Modifier.testTag("register-total"))
                     SheetRule()
                     ValuePair(preview.names.size.toString()){Label(s("Rekening baru","New accounts"),13,color=s.muted)}
-                    ValuePair(preview.ordinaryCount.toString()){Label(s("Transaksi biasa","Ordinary entries"),13,color=s.muted)}
-                    ValuePair(preview.transferCount.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
+                    ValuePair(preview.ordinaryCount.toString()){Label(s("Transaksi","Transactions"),13,color=s.muted)}
+                    if(preview.transferCount>0)ValuePair(preview.transferCount.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
                     if(!blocked && preview.unknownCurrency)Label(s("Mata uang belum diketahui. Pastikan semua rekening memakai IDR.","Unknown currency. Check that every account uses IDR."),13,color=symbolColor(LajurGlyph.Clock))
                 }
-                if(preview.names.isNotEmpty())Label(s("Rincian rekening","Account details"),14,true)
-                PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                if(preview.replay)Card{
+                    PanelHeading(LajurGlyph.Shield,w.format.title,s("Salinan terdeteksi","Duplicate detected"),s.blue)
+                    Label(s("Rekening dan transaksi yang sama tidak ditambahkan lagi.",
+                        "Matching accounts and entries were not added again."),14)
+                }
+                if(preview.names.isNotEmpty() && !preview.replay)Label(s("Rincian rekening","Account details"),14,true)
+                if(preview.names.isNotEmpty() && !preview.replay)PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     items(preview.names,key={it}){name->
                         val rows=preview.byAccount.getValue(name)
                         val net=rows.fold(0L){sum,r->checkedSum(sum,r.signed)}
@@ -121,7 +136,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     "Existing accounts stay unchanged. Unmatched categories use the default."),12,color=s.muted)
                 Error()
             },{
-                if(reason!=null)Label(reason,13,true,s.red,Modifier.testTag("register-blocked").semantics{liveRegion=LiveRegionMode.Polite})
+                if(reason!=null)Label(reason,13,true,if(preview.replay)s.muted else s.red,Modifier.testTag("register-blocked").semantics{liveRegion=LiveRegionMode.Polite})
                 else if(!blocked)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     val confirm=s("Buat rekening baru dalam IDR","Create new IDR accounts")

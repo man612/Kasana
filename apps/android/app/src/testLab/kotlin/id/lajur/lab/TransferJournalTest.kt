@@ -649,4 +649,152 @@ class TransferJournalTest {
         assertEquals(ProofState.Stale,desk.inspect(ticket,response(receipt)))
         assertFalse(disk.open().snapshot()!!.single().confirmed)
     }
+
+    private fun controlled(disk:Disk,src:SyntheticGrantSource,hook:(JournalPoint)->Unit):LinkedTransfers {
+        val desk=TransferDesk(BookSync(TransferJournal(disk.file,disk,checkpoint=hook)))
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        src.replace(BookGrants("7",setOf(a,b),250000L,"book",ids,a))
+        val gate=LinkedTransfers(desk,src)
+        val request=gate.begin("book","cash","bank",link)!!
+        assertTrue(gate.complete(request,src.answer(request)))
+        return gate
+    }
+
+    @Test fun stagedReservationRejectsRevocationFromAnIndependentWorker()=temporary { disk ->
+        val before=disk.file.readBytes()
+        val witness=File(disk.file.path+".witness")
+        val prior=witness.readBytes()
+        val pool=Executors.newSingleThreadExecutor()
+        try {
+            var reached=false
+            val gate=controlled(disk,authority){point->
+                if(point==JournalPoint.Staged){
+                    pool.submit { authority.replace(null) }.get(3,TimeUnit.SECONDS)
+                    reached=true
+                }
+            }
+            assertNull(gate.prepare(key,12500L))
+            assertTrue(reached)
+            assertArrayEquals(before,disk.file.readBytes())
+            assertArrayEquals(prior,witness.readBytes())
+            assertNull(gate.lookup())
+            assertTrue(disk.open().snapshot()!!.isEmpty())
+            assertNotNull(controlled(disk,authority){}.prepare(key,12500L))
+        } finally { pool.shutdownNow() }
+    }
+
+    @Test fun expiryAtPublicationPreservesPriorBytesForBothKindsOfWrite()=temporary { disk ->
+        var now=0L
+        val src=SyntheticGrantSource{now}
+        var hits=0
+        val slow:(JournalPoint)->Unit={if(it==JournalPoint.Staged){now+=60000;hits++}}
+        val empty=disk.file.readBytes()
+        assertNull(controlled(disk,src,slow).prepare(key,12500L))
+        assertArrayEquals(empty,disk.file.readBytes())
+        assertNotNull(controlled(disk,src){}.prepare(key,12500L))
+        val pending=disk.file.readBytes()
+        val gate=controlled(disk,src,slow)
+        val ticket=gate.lookup()!!
+        assertEquals(ProofState.Stale,gate.inspect(ticket,response(receipt)))
+        assertEquals(2,hits)
+        assertArrayEquals(pending,disk.file.readBytes())
+        assertFalse(disk.open().snapshot()!!.single().confirmed)
+        val again=controlled(disk,src){}
+        assertNull(again.prepare(id(),12500L))
+        assertEquals(ProofState.Verified,again.inspect(again.lookup()!!,response(receipt)))
+    }
+
+    @Test fun revocationAfterRenameWithholdsTicketWithoutDroppingPendingTransfer()=temporary { disk ->
+        val gate=controlled(disk,authority){if(it==JournalPoint.Published)authority.replace(null)}
+        assertNull(gate.prepare(key,12500L))
+        assertNull(gate.lookup())
+        assertEquals(key,disk.open().snapshot()!!.single().id)
+        val fresh=controlled(disk,authority){}
+        assertNull(fresh.prepare(id(),12500L))
+        val ticket=fresh.lookup()!!
+        assertEquals(ProofState.Missing,fresh.inspect(ticket,ReceiptReply(404)))
+        assertEquals(ProofState.Stale,fresh.inspect(ticket,response(receipt)))
+        val after=controlled(disk,authority){}
+        assertEquals(ProofState.Verified,after.inspect(after.lookup()!!,response(receipt)))
+        assertEquals(pair,disk.open().snapshot()!!.single().pair)
+    }
+
+    @Test fun lostAccessDuringReceiptPublicationNeverLeaksSuccessOrPostsAgain()=temporary { disk ->
+        assertNotNull(controlled(disk,authority){}.prepare(key,12500L))
+        for(point in listOf(JournalPoint.Staged,JournalPoint.Witnessed)){
+            val gate=controlled(disk,authority){if(it==point)authority.replace(null)}
+            val review=gate.lookup()!!
+            assertEquals(ProofState.Stale,gate.inspect(review,response(receipt)))
+            assertNull(gate.lookup())
+            assertEquals(point==JournalPoint.Witnessed,disk.open().snapshot()!!.single().confirmed)
+        }
+        val fresh=controlled(disk,authority){}
+        assertNull(fresh.lookup())
+        assertNull(fresh.prepare(key,12500L))
+        assertEquals(pair,disk.open().snapshot()!!.single().pair)
+    }
+
+    @Test fun blockedGrantCompletionAndLookupRecheckAfterDiskReturns()=temporary { disk ->
+        val pending=controlled(disk,authority){}
+        assertNotNull(pending.prepare(key,12500L))
+        var now=0L
+        val src=SyntheticGrantSource{now}
+        val ids=mapOf("cash" to a,"bank" to b)
+        src.replace(BookGrants("7",setOf(a,b),250000L,"book",ids,a))
+        var delay=false
+        val lag=object:JournalKeys by disk {
+            override fun load(slot:Int):SecretKey? {
+                if(delay){now+=60000;delay=false}
+                return disk.load(slot)
+            }
+        }
+        val gate=LinkedTransfers(TransferDesk(BookSync(TransferJournal(disk.file,lag))),src)
+        fun begin()=gate.begin("book","cash","bank",BookLink("book","7",ids))!!
+        val old=begin()
+        delay=true
+        assertFalse(gate.complete(old,src.answer(old)))
+        val fresh=begin()
+        assertTrue(gate.complete(fresh,src.answer(fresh)))
+        delay=true
+        assertNull(gate.lookup())
+        assertFalse(disk.open().snapshot()!!.single().confirmed)
+    }
+
+    @Test fun coldReadPreservesUnpublishedFilesEvenWhenCommittedPairIsInvalid()=temporary { disk ->
+        val witness=File(disk.file.path+".witness")
+        val stage=File(disk.file.path+".new")
+        val guard=File(witness.path+".new")
+        val prior=witness.readBytes()
+        stage.writeBytes(byteArrayOf(4,5,6))
+        guard.writeBytes(byteArrayOf(7,8,9))
+        witness.writeBytes(prior.copyOf(20))
+        assertNull(disk.open().snapshot())
+        witness.writeBytes(prior)
+        assertTrue(disk.open().snapshot()!!.isEmpty())
+        assertArrayEquals(byteArrayOf(4,5,6),stage.readBytes())
+        assertArrayEquals(byteArrayOf(7,8,9),guard.readBytes())
+    }
+
+    @Test fun boundedStagingComparisonChecksEveryChunkAndRejectsShortAndLongFiles() {
+        val path=Files.createTempFile("lab-buffer",".dat").toFile()
+        try {
+            val expected=ByteArray(4*1024*1024){(it%251).toByte()}
+            path.writeBytes(expected)
+            verifyExactBytes(path,expected)
+            java.io.RandomAccessFile(path,"rw").use { file->
+                for(index in listOf(0,8191,8192,8193,expected.lastIndex)){
+                    file.seek(index.toLong())
+                    file.write(expected[index].toInt() xor 1)
+                    assertTrue(runCatching { verifyExactBytes(path,expected) }.isFailure)
+                    file.seek(index.toLong())
+                    file.write(expected[index].toInt())
+                }
+                file.setLength(expected.size+1L)
+                assertTrue(runCatching { verifyExactBytes(path,expected) }.isFailure)
+                file.setLength(expected.size-1L)
+                assertTrue(runCatching { verifyExactBytes(path,expected) }.isFailure)
+            }
+        } finally { path.delete() }
+    }
 }

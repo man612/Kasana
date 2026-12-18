@@ -229,4 +229,29 @@ class TransferReviewTest {
             assertEquals(1,disk.snapshot().size)
         }
     }
+
+    @Test fun deniedPublicationConsumesTheReadWithoutCreatingTransportWork() {
+        val source = load()
+        var checks = 0
+        val denied = PublicationGate { checks++; false }
+        assertNull(sync.transfer(source, "move", "bank", 12500L, denied))
+        assertEquals(1, checks)
+        assertTrue(journal.snapshot().isEmpty())
+        assertNull(sync.visible(source))
+        assertNull(sync.transfer(source, "retry", "bank", 12500L))
+        val fresh = load()
+        assertNotNull(sync.transfer(fresh, "move", "bank", 12500L, PublicationGate { it() }))
+        assertEquals(1, journal.snapshot().size)
+    }
+
+    @Test fun deniedReceiptPublicationRequiresAFreshReviewOfTheSamePair() {
+        val scope = load()
+        sync.finish(sync.transfer(scope, "move", "bank", 12500L)!!, false)
+        val old = sync.review(scope)!!
+        assertFalse(sync.reconcile(old, receipt, PublicationGate { false }))
+        assertTrue(sync.needsReview(scope))
+        assertFalse(sync.reconcile(old, receipt))
+        assertTrue(sync.reconcile(sync.review(scope)!!, receipt, PublicationGate { it() }))
+        assertEquals("pair", journal.snapshot().single().pair)
+    }
 }
