@@ -128,17 +128,30 @@ internal class AtomicBookStore(
 
     private fun bytes(): ByteArray? {
         rejectOrphan()
+        // AtomicFile.openRead can delete .new or promote .bak. Authenticate
+        // the committed candidate before letting recovery touch either copy.
+        val base=file.baseFile
+        val backup=File(base.path+".bak")
+        val stage=File(base.path+".new")
+        if(backup.exists() || stage.exists()){
+            val committed=if(backup.exists())backup else base
+            val prior=committed.inputStream().use { readBounded(it) }
+            BookCodec.open(prior,key(false))
+        }
         val stream = try { file.openRead() } catch (e: FileNotFoundException) {
             if (hasCopy()) throw e
             return null
         }
-        return stream.use {
-            val length = it.channel.size()
-            require(length in 1L..BookCodec.limit.toLong())
-            val data = ByteArray(length.toInt())
-            java.io.DataInputStream(it).readFully(data)
-            data
-        }
+        return stream.use { readBounded(it) }
+    }
+
+    private fun readBounded(it: java.io.FileInputStream):ByteArray {
+        val length = it.channel.size()
+        require(length in 1L..BookCodec.limit.toLong())
+        val data = ByteArray(length.toInt())
+        java.io.DataInputStream(it).readFully(data)
+        check(it.read()==-1)
+        return data
     }
 
     // Do not call AtomicFile.openRead during startWrite: it can discard
@@ -177,7 +190,7 @@ internal class AtomicBookStore(
         // while an encrypted copy or an unfinished write is still present.
         rejectOrphan()
         val fresh=!hasCopy()
-        if(fresh)requireEmpty()
+        if(fresh)requireEmpty() else requireNotNull(read())
         val sealed = BookCodec.seal(book, key(fresh))
         val output = file.startWrite()
         try {
@@ -199,6 +212,7 @@ internal class AtomicBookStore(
     override fun remove() {
         rejectOrphan()
         if(!hasCopy()){requireEmpty();return}
+        requireNotNull(read())
         file.delete()
         check(bytes() == null)
         deleteKey()

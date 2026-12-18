@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.*
 import id.lajur.mobile.*
 
 // A result belongs to one book, one destination and one format, even if
@@ -135,16 +136,26 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
     val source=if(money)ImportSource.Money else ImportSource.Statement
     val cap=if(money)1 else STATEMENT_LAB_MAX_FILES
     var paste by remember{mutableStateOf(CsvPaste(STATEMENT_PASTE_LIMIT))}
-    Card{
-        Label(if(money)s("Microsoft Money","Microsoft Money")else s("Impor mutasi","Import statement"),19,true)
-        Label(if(money)s("Pemeriksaan nama dan ukuran .mny. Decoder database terenkripsi berada di backend.","Name and size check for .mny. The encrypted database decoder is server-side.")
-            else s("Periksa PDF, CSV, TXT, JPEG, PNG, atau WebP. Ekstraksi AI memerlukan server.","Check PDF, CSV, TXT, JPEG, PNG or WebP. AI extraction requires a server."),13,color=s.muted)
-        Label(if(money)s("Maksimum 50 MiB.","Maximum 50 MiB.")else s("Maksimum 10 MiB per file; 8 file contoh di lab.","Maximum 10 MiB per file; 8 sample files in lab."),12,color=s.muted)
-        Label(s("Gunakan hanya file sintetis. Tidak ada unggah, simpan file, atau koneksi akun.","Use synthetic files only. No upload, file retention or account connection."),12,color=s.muted)
-        DocumentAction(session,model,s("Pilih file contoh","Choose sample file"),"source-pick",true,session.sourceFiles.size<cap)
+    var manual by remember{mutableStateOf(false)}
+    val busy=session.readingImport!=null
+    if(!money && !busy)ImportSelection(listOf(s("Dari file","From file"),s("Tempel teks","Paste text")),
+        listOf("statement-file-mode","statement-text-mode"),if(manual)1 else 0,!session.saving){i->
+        manual=i==1
+        model.update{copy(sourceIssue=null,documentBusy=false)}
+    }
+    if(!manual || busy){
+        ImportDocument(if(money)"Microsoft Money" else s("Berkas mutasi","Statement files"),
+            if(money)"MNY · 50 MiB" else s("PDF, CSV, TXT, JPEG, PNG, WebP","PDF, CSV, TXT, JPEG, PNG, WebP"))
+        if(!busy){
+            Label(if(money)s("Hanya nama dan ukuran file yang diperiksa.","Only the file name and size are checked.")
+                else s("Pemeriksaan awal · 10 MiB per file · ","Preflight · 10 MiB per file · ")+session.sourceFiles.size+" / "+cap,13,color=s.muted)
+            Label(s("Gunakan data contoh. File tetap di perangkat.","Sample data only. Files stay on this device."),12,color=s.muted)
+        }
+        if(session.sourceFiles.size<cap || busy)DocumentAction(session,model,s("Pilih file contoh","Choose sample file"),"source-pick",true)
+        if(busy)return
     }
     session.sourceIssue?.let{Label(s.preflightIssue(it),13,color=s.red)}
-    session.sourceFiles.forEachIndexed{i,file->key(i,file){Card{
+    if(!manual)session.sourceFiles.forEachIndexed{i,file->key(i,file){Card{
         Label(file.name,15,true)
         Label(s.sourceKind(file.kind)+" · "+file.bytes.toString()+s(" byte"," bytes"),12,color=s.muted)
         Label(if(money||file.kind==PreflightKind.SignedPdfContainer)s("Perlu decoder server; belum terbaca.","Server decoder required; not parsed.")else s("Pemeriksaan awal lolos, belum diekstrak.","Initial check passed; not extracted."),13,color=s.blue)
@@ -153,27 +164,24 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
         }
     }}}
     if(money){
-        Card{
-            Label(s("Pemrosesan database","Database processing"),16,true)
-            Label(s("Pemetaan akun, kategori, transfer dan baris batal memerlukan hasil parse server yang masih berlaku. Tidak meminta sandi dalam lab.","Account, category, transfer and void mapping require a valid server parse result. No password is requested in the lab."),13,color=s.muted)
-            Action(s("Parser server belum terhubung","Server parser not connected"),Modifier.fillMaxWidth().testTag("money-parse"),primary=true,enabled=false){}
-        }
+        Label(s("Pembacaan transaksi memerlukan layanan server. Jangan masukkan kata sandi.",
+            "Reading transactions requires the server. Do not enter a password."),13,color=s.muted)
+        Action(s("Pembaca MNY belum tersedia","MNY reader unavailable"),Modifier.fillMaxWidth().testTag("money-parse"),enabled=false){}
+    }else if(manual){
+        Label(s("Tabel transaksi","Transaction table"),16,true)
+        Label(s("Sertakan tanggal dan nominal, atau kolom debit dan kredit.","Include a date with a signed amount or debit and credit columns."),13,color=s.muted)
+        MultilineField(paste.text,s("Tempel tabel CSV sintetis","Paste synthetic CSV table"),"statement-paste"){if(!session.saving)paste=paste.edit(it)}
+        CsvPasteProblem(paste)
+        Action(if(session.saving)s("Memetakan…","Mapping…")else s("Petakan teks CSV","Map CSV text"),Modifier.fillMaxWidth().testTag("statement-map"),primary=true,
+            enabled=paste.ready&&!session.saving){model.mapStatementText(paste.text)}
     }else{
-        Card{
-            Label(s("CSV atau teks terstruktur","CSV or structured text"),16,true)
-            Label(s("Gunakan tabel bertanggal dengan satu kolom nominal atau dua kolom debit dan kredit. Teks bebas tidak diproses.","Use dated rows with one signed amount or separate debit and credit columns. Free text is not parsed."),12,color=s.muted)
-            Action(s("Pilih CSV melalui pemilih file","Choose CSV via file picker"),Modifier.fillMaxWidth().testTag("statement-csv-file"),enabled=!session.saving){
-                model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=true,sourceFiles=emptyList(),sourceIssue=null)}
-            }
-            MultilineField(paste.text,s("Tempel tabel CSV sintetis","Paste synthetic CSV table"),"statement-paste"){paste=paste.edit(it)}
-            CsvPasteProblem(paste)
-            Action(if(session.saving)s("Memetakan…","Mapping…")else s("Petakan teks CSV","Map CSV text"),Modifier.fillMaxWidth().testTag("statement-map"),primary=true,
-                enabled=paste.ready&&!session.saving){model.mapStatementText(paste.text)}
+        SheetRule()
+        Label(s("Punya file CSV?","Have a CSV file?"),14,true)
+        Label(s("Pilih langsung untuk mencocokkan kolom dan meninjau transaksi.","Go straight to column mapping and review."),13,color=s.muted)
+        Action(s("Impor CSV","Import CSV"),Modifier.fillMaxWidth().testTag("statement-csv-file"),enabled=!session.saving){
+            model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=true,sourceFiles=emptyList(),sourceIssue=null)}
         }
-        Card{
-            Label(s("Ekstraksi AI","AI extraction"),16,true)
-            Label(s("Estimasi biaya, sandi dokumen, ekstraksi multiberkas dan pemeriksaan mata uang membutuhkan koneksi asli.","Cost estimate, document password, multi-file extraction and currency checks require a live connection."),13,color=s.muted)
-            Action(s("Layanan AI belum terhubung","AI service not connected"),Modifier.fillMaxWidth().testTag("statement-extract"),enabled=false){}
-        }
+        Label(s("Ekstraksi AI belum tersedia","AI extraction unavailable"),13,color=s.muted,
+            modifier=Modifier.testTag("statement-extract").semantics{disabled()})
     }
 }

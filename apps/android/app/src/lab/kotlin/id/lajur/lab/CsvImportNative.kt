@@ -92,7 +92,7 @@ internal fun parseCsv(text:String,delimiter:Char?=null):CsvTable{
     val raw=mutableListOf<List<String>>()
     val fields=mutableListOf<String>();val cell=StringBuilder()
     var quoted=false;var closed=false;var pos=0
-    fun finishField(){fields.add(cell.toString());cell.setLength(0);closed=false}
+    fun finishField(){require(fields.size<200);fields.add(cell.toString());cell.setLength(0);closed=false}
     fun finishRow(){
         finishField()
         if(fields.any{it.isNotBlank()})raw.add(fields.toList())

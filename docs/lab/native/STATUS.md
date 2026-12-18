@@ -912,3 +912,29 @@ shared tests. The next candidate needs independent build and PNG verification.
   This is a synthetic limit, not a live service contract.
 
 No device, signing, release or server integration evidence is implied.
+
+## Register correction, statement entry and interrupted storage
+
+- Accept UTF-8 comma or tab YNAB registers and keep transaction and replay
+  identity across delimiters. Retain the semicolon Wallet contract. Refuse
+  currency-only amounts, repeated currency prefixes, mixed date separators,
+  ambiguous transfer labels and a 201st CSV column. Keep rejected data rows
+  visible even when none qualify. A pasted register is editable on return
+  from review in the same composition. Consent must be renewed.
+- Use separate file and text modes for statements. Keep document preflight
+  distinct from local CSV mapping and disabled server processing. Align the
+  CSV, OFX and Money entry screens with register and portfolio workflows.
+- Authenticate the prior book before recovery can discard pending bytes or
+  promote a backup. Verify staged journal bytes, live key and prior witness
+  before finishing replacement. These checks cost extra reads and decryption.
+  They cannot guarantee atomicity across the file and platform keystore.
+- Exercise blocked imports, content correction, interrupted writes, key
+  replacement and permission expiry. Check the exact candidate run and all
+  prior captures before acceptance. Hardware, live transport, signed updates,
+  complete route coverage and independent release review remain open.
+
+Run 50351549408 at b13f983 failed two of 439 application tests. The fixed
+cancel action has no scroll ancestor. Assert its visibility directly. Two
+blocked opens also delayed admission of a third request. Reserve capacity
+before dispatch, releasing on job completion including pre-start cancellation.
+Keep both old providers blocked until the third request has been refused.

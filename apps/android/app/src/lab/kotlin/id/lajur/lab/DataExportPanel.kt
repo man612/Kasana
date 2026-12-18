@@ -54,7 +54,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             }}
             Section(s("Dari aplikasi lain","From other apps"))
             RevealItem(1){CatalogGroup{
-                CatalogRow("YNAB",s("Register.csv · rekening baru","Register.csv, new accounts"),glyph=LajurGlyph.Layers,modifier=Modifier.testTag("import-ynab"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Ynab),registerConsent=null)}})
+                CatalogRow("YNAB",s("CSV / TSV · rekening baru","CSV / TSV, new accounts"),glyph=LajurGlyph.Layers,modifier=Modifier.testTag("import-ynab"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Ynab),registerConsent=null)}})
                 SheetRule()
                 CatalogRow("Wallet",s("CSV BudgetBakers · rekening baru","BudgetBakers CSV, new accounts"),glyph=LajurGlyph.Wallet,modifier=Modifier.testTag("import-wallet"),open={model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(RegisterFormat.Wallet),registerConsent=null)}})
                 SheetRule()

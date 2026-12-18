@@ -181,6 +181,23 @@ internal class TransferJournal(
             val candidate=if(staged.exists()) staged else path
             check(candidate.length()==bytes.size.toLong() && candidate.readBytes().contentEquals(bytes))
             checkpoint(JournalPoint.Staged)
+            // Check the current key against the actual staged ciphertext.
+            // Do not call file.openRead while the replacement is pending.
+            check(candidate.length()==bytes.size.toLong() && candidate.readBytes().contentEquals(bytes))
+            val verifier=Cipher.getInstance("AES/GCM/NoPadding")
+            verifier.init(Cipher.DECRYPT_MODE,requireNotNull(keys.load(-1)),GCMParameterSpec(128,bytes,0,12))
+            verifier.updateAAD(label)
+            verifier.doFinal(bytes,12,bytes.size-12).fill(0)
+            val live=generations()
+            if(previous==null)check(live.isEmpty()) else {
+                val owner=live.single()
+                check(owner.first==previous)
+                // Newer Android stages to .new. Older AtomicFile moves the
+                // original to .bak before exposing the replacement as base.
+                val prior=if(staged.exists())path else File(path.path+".bak")
+                check(prior.length() in 30L..capacity.toLong())
+                witness(prior.readBytes(),owner.second,false)
+            }
             file.finishWrite(stream)
         } catch(e:Exception) {
             file.failWrite(stream)

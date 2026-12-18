@@ -83,4 +83,39 @@ class RegisterImportNativeTest{
         val r=full.previewRegister(header+row,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
         assertTrue(r.full);assertFalse(r.ready)
     }
+
+    @Test fun ynabTsvAndCsvShareTheSameIdentityIncludingQuotedTabs(){
+        val csv="Account,Date,Payee,Outflow,Inflow,Memo\nCash (IDR),$day,Bus,3500,0,\"x\ty\""
+        val tsv="\uFEFF"+csv.replace(',', '\t').replace("\n","\r\n")
+        val a=ledger.previewRegister(csv,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val b=ledger.previewRegister(tsv,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertTrue(b.ready)
+        assertEquals(a.fingerprint,b.fingerprint)
+        assertEquals("x\ty",b.rows.single().note)
+        val next=ledger.importRegister(b,true,"tsv").first
+        assertTrue(next.previewRegister(csv,RegisterFormat.Ynab,CsvDateOrder.DayFirst).replay)
+        assertEquals(-3500L,b.total)
+    }
+
+    @Test fun allRejectedRowsStillExplainHowToFixTheSource(){
+        val text="Account,Date,Payee,Outflow,Inflow\n"+
+            "Cash (IDR),$day,Bus,IDR,5000\nCash (IDR),$day,Bus,IDRRp300,0\n"+
+            "Cash (IDR),$day,Transfer : ,6000,0\nCash (IDR),$day,Transfer: Other,4000,0\n"+
+            "Cash (IDR),01/12-2026,Bus,500,0"
+        val p=ledger.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertTrue(p.rows.isEmpty())
+        assertEquals(listOf(RegisterIssue.Amount,RegisterIssue.Amount,RegisterIssue.Transfer,
+            RegisterIssue.Transfer,RegisterIssue.Date),p.problems.map{it.issue})
+        assertFalse(p.ready)
+        assertTrue(runCatching{ledger.importRegister(p,true,"blocked")}.isFailure)
+    }
+
+    @Test fun emptyAmountSideAndGroupedRupiahRemainValidAcrossDelimiters(){
+        val src="Account\tDate\tPayee\tOutflow\tInflow\nCash (IDR)\t$day\tBus\tRp1.250,00\t\n"+
+            "Cash (IDR)\t$day\tSalary\t\tIDR 2,500.00"
+        val p=ledger.previewRegister(src,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertTrue(p.ready)
+        assertEquals(1250L,p.total)
+        assertEquals(1250L,ledger.importRegister(p,false,"grouped").second.total)
+    }
 }

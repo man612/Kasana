@@ -102,4 +102,11 @@ class CsvImportNativeTest{
         assertFalse(trashed.canRemoveCsvBatch("move"))
         reject{trashed.removeCsvBatch("move")}
     }
+
+    @Test fun columnLimitIncludesLastEmptyCellOnEveryRow(){
+        val header=(1..200).joinToString(","){"column$it"}
+        val row="x"+",".repeat(199)
+        assertEquals(200,parseCsv(header+"\n"+row).rows.single().size)
+        for(end in listOf("","\r\n","\n"))reject{parseCsv(header+"\n"+row+","+end)}
+    }
 }

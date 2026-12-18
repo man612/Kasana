@@ -479,6 +479,47 @@ class TransferJournalTest {
         assertEquals(pair,disk.open().snapshot()!!.single().pair)
     }
 
+    @Test fun rotatingEitherKeyDuringStagingCannotReplaceThePendingJournal()=temporary { disk ->
+        val original=disk.key
+        val guards=disk.guards.toMap()
+        val before=disk.file.readBytes()
+        val marker=File(disk.file.path+".witness")
+        val proof=marker.readBytes()
+        for(mode in 0..3){
+            val store=TransferJournal(disk.file,disk,checkpoint={
+                if(it==JournalPoint.Staged)when(mode){
+                    0->disk.key=null
+                    1->disk.key=secret()
+                    2->disk.guards.clear()
+                    else->disk.guards[guards.keys.single()]=secret()
+                }
+            })
+            val desk=TransferDesk(BookSync(store))
+            assertNull(desk.prepare(desk.source(),key,b,12500L))
+            assertArrayEquals(before,disk.file.readBytes())
+            assertArrayEquals(proof,marker.readBytes())
+            disk.key=original
+            disk.guards.putAll(guards)
+            assertTrue(disk.open().snapshot()!!.isEmpty())
+        }
+    }
+
+    @Test fun changedStagedBytesAfterSyncCannotReceiveAWitness()=temporary { disk ->
+        val original=disk.file.readBytes()
+        val store=TransferJournal(disk.file,disk,checkpoint={
+            if(it==JournalPoint.Staged){
+                val stage=File(disk.file.path+".new").takeIf{f->f.exists()}?:disk.file
+                val bytes=stage.readBytes()
+                bytes[0]=(bytes[0].toInt() xor 1).toByte()
+                stage.writeBytes(bytes)
+            }
+        })
+        val desk=TransferDesk(BookSync(store))
+        assertNull(desk.prepare(desk.source(),key,b,12500L))
+        assertArrayEquals(original,disk.file.readBytes())
+        assertTrue(disk.open().snapshot()!!.isEmpty())
+    }
+
     @Test fun interruptedPublicationNeverReturnsATicketOrSilentlyResets() {
         for(point in JournalPoint.entries)temporary { disk ->
             var hit=false

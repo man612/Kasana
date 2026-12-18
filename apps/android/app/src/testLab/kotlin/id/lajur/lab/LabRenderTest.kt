@@ -1047,6 +1047,51 @@ class LabRenderTest {
         }finally{file.delete()}
     }
 
+    @Test @Config(sdk=[36])
+    fun unreadableBaseDoesNotDiscardPendingEvidenceOrAllowReplacement(){
+        val path=File(ui.activity.cacheDir,"recovery-"+java.util.UUID.randomUUID())
+        val stage=File(path.path+".new")
+        val file=android.util.AtomicFile(path)
+        val secret=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val book=emptySession(java.time.LocalDateTime.now()).committedBook()!!
+        val normal=AtomicBookStore(file,{secret},{error("keep alias")})
+        try{
+            normal.save(book)
+            val prior=path.readBytes()
+            val pending=BookCodec.seal(book.copy(english=book.english!=true),secret)
+            stage.writeBytes(pending)
+            val damaged=prior.copyOf().apply{this[lastIndex]=(last().toInt() xor 1).toByte()}
+            path.writeBytes(damaged)
+            assertTrue(runCatching{normal.read()}.isFailure)
+            assertTrue(runCatching{normal.save(book)}.isFailure)
+            assertTrue(runCatching{normal.remove()}.isFailure)
+            assertArrayEquals(damaged,path.readBytes())
+            assertArrayEquals(pending,stage.readBytes())
+            path.writeBytes(prior)
+            assertEquals(book,normal.read())
+        }finally{file.delete()}
+    }
+
+    @Test @Config(sdk=[36])
+    fun unavailableKeyCannotPromoteLegacyBackupOrDeleteItsContents(){
+        val path=File(ui.activity.cacheDir,"recovery-"+java.util.UUID.randomUUID())
+        val backup=File(path.path+".bak")
+        val file=android.util.AtomicFile(path)
+        val secret=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val book=emptySession(java.time.LocalDateTime.now()).committedBook()!!
+        val bytes=BookCodec.seal(book,secret)
+        try{
+            backup.writeBytes(bytes)
+            val locked=AtomicBookStore(file,{error("unavailable")},{error("keep alias")})
+            assertTrue(runCatching{locked.read()}.isFailure)
+            assertTrue(runCatching{locked.save(book)}.isFailure)
+            assertTrue(runCatching{locked.remove()}.isFailure)
+            assertFalse(path.exists())
+            assertArrayEquals(bytes,backup.readBytes())
+            assertEquals(book,AtomicBookStore(file,{secret},{}).read())
+        }finally{file.delete()}
+    }
+
     @Test fun changedCopyExplainsRecoveryWithoutOfferingUnsafeOperations(){
         val activity=ui.activity
         val initial=emptySession(java.time.LocalDateTime.now()).copy(dark=true,english=false).committedBook()!!
@@ -2113,6 +2158,63 @@ class LabRenderTest {
         capture("register-paste-light-id-390",dialog=true)
     }
 
+    @Test fun fixingPastedRegisterDoesNotRequireRepastingOrReusingConsent(){
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        val raw="Account,Date,Payee,Outflow,Inflow\nCash (USD),2026-12-01,Bus,4000,0"
+        ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=false)}}
+        ui.onNodeWithTag("import-use-text").performClick()
+        ui.onNodeWithTag("register-paste").performTextReplacement(raw)
+        ui.onNodeWithTag("register-read").performClick()
+        ui.waitUntil(20000){model.state.value.register.preview!=null}
+        ui.onNodeWithTag("register-retry").performClick()
+        ui.onNodeWithTag("register-paste").assertTextContains(raw).performTextReplacement(raw.replace("USD","IDR"))
+        ui.onNodeWithTag("register-read").performClick()
+        ui.waitUntil(20000){model.state.value.register.preview?.ready==true}
+        ui.onNodeWithTag("register-confirm").assertExists()
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        assertSame(ledger,model.state.value.ledger)
+    }
+
+    @Test fun statementModeSwitchKeepsTextAndRequiresExplicitMapping(){
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        val raw="date,amount,note\n2026-12-01,-7500,Bus"
+        ui.runOnIdle{model.update{copy(panel=Panel.StatementImport,english=false)}}
+        ui.onNodeWithTag("statement-text-mode").performClick()
+        ui.onNodeWithTag("statement-map").assertIsNotEnabled()
+        ui.onNodeWithTag("statement-paste").performTextReplacement(raw)
+        ui.onNodeWithTag("statement-file-mode").performClick()
+        ui.onNodeWithTag("statement-paste").assertDoesNotExist()
+        ui.onNodeWithTag("statement-text-mode").performClick()
+        ui.onNodeWithTag("statement-paste").assertTextContains(raw)
+        ui.onNodeWithTag("statement-map").performClick()
+        ui.waitUntil(20000){model.state.value.csv.stage==CsvStage.Map}
+        assertSame(ledger,model.state.value.ledger)
+    }
+
+    @Test fun rejectedRegisterNamesTheProblemAndReturnsToAnUnconfirmedSource(){
+        start()
+        val model=ui.activity.model
+        val ledger=model.state.value.ledger!!
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,english=false,dark=true)}
+            model.pasteRegister("Account,Date,Payee,Outflow,Inflow\nCash (USD),2026-12-01,Bus,4000,0")
+        }
+        ui.waitUntil(20000){model.state.value.register.preview!=null}
+        ui.onNodeWithTag("register-blocked").assertIsDisplayed()
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        ui.onNodeWithText("Mata uang",substring=true).assertIsDisplayed()
+        capture("register-rejected-id-390",dialog=true)
+        ui.onNodeWithTag("register-retry").performClick()
+        ui.onNodeWithTag("register-file").assertIsEnabled()
+        assertSame(ledger,model.state.value.ledger)
+        assertNull(model.state.value.registerConsent)
+        assertNull(model.state.value.register.preview)
+    }
+
     @Test fun walletUsesFixedDateOrderAndHasNoYnabDateControl(){
         start()
         val model=ui.activity.model
@@ -2159,7 +2261,7 @@ class LabRenderTest {
             ui.onNodeWithTag("document-busy").assertExists()
             assertEquals(0,opened.get())
         }finally{gate.countDown()}
-        ui.waitUntil(20000){closed.get()==2}
+        ui.waitUntil(20000){closed.get()==2 && model.idleDocumentReaders()}
         read(next)
         ui.waitUntil(20000){!model.state.value.saving}
         assertEquals(1,opened.get())
@@ -2335,7 +2437,7 @@ class LabRenderTest {
             }
             ui.waitUntil(20000){entered.get()}
             val old=requireNotNull(model.state.value.readingImport)
-            ui.onNodeWithTag("cancel-read").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("cancel-read").assertIsDisplayed()
             capture("register-reading-id-390",dialog=true)
             ui.onNodeWithTag("cancel-read").performClick()
             assertFalse(model.state.value.saving)

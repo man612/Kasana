@@ -55,19 +55,18 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                 // each stage in one scrolling layout, including upload errors.
                 CsvStage.Upload->Column(Modifier.fillMaxWidth().fadedScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RevealItem(0){Card{
-                        val ofx=wizard.format==ImportFormat.Ofx
-                        PanelHeading(if(ofx)LajurGlyph.Cards else LajurGlyph.List,
-                            if(ofx)s("Mutasi rekening","Account statement") else s("Daftar transaksi","Transaction list"),
-                            wizard.format.title+" · UTF-8")
-                        SheetRule()
-                        Label(if(ofx)s("Satu rekening IDR dengan nominal rupiah bulat.","One IDR account with whole rupiah amounts.")
+                    val ofx=wizard.format==ImportFormat.Ofx
+                    RevealItem(0){
+                        ImportDocument(if(ofx)s("Mutasi rekening","Account statement")else s("Daftar transaksi","Transaction list"),
+                            wizard.format.title+" · UTF-8 · 2 MiB")
+                    }
+                    if(session.readingImport==null){
+                        Label(if(ofx)s("Satu rekening dalam rupiah bulat. Periksa transaksi sebelum menyimpan.","One account in whole IDR. Review before saving.")
                             else s("Cocokkan kolom dan periksa duplikat sebelum menyimpan.","Match columns and check duplicates before saving."),14)
-                        Label(s("Data contoh saja · Maks. 2 MB dan 2.000 baris","Sample data only · Up to 2 MB and 2,000 rows"),
-                            12,color=s.muted,modifier=Modifier.padding(bottom=8.dp))
-                        DocumentAction(session,model,s("Pilih file","Choose file"),"csv-pick",true)
-                    }}
+                        Label(s("Data contoh saja · Maks. 2.000 baris","Sample data only · Up to 2,000 rows"),12,color=s.muted)
+                    }
                     Error()
+                    DocumentAction(session,model,if(ofx)s("Pilih file OFX","Choose OFX file")else s("Pilih file CSV","Choose CSV file"),"csv-pick",true)
                 }
                 CsvStage.Map->{
                     val t=wizard.table?:return@CompositionLocalProvider

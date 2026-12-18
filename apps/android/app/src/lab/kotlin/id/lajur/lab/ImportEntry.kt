@@ -83,21 +83,27 @@ import androidx.compose.ui.unit.dp
     }
 }
 
+internal class ImportDraft {
+    var manual by mutableStateOf(false)
+    var paste by mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))
+}
+
 // Never render a second, disabled submit button next to the file picker.
 // Pasted text only lives in this composition and survives a change of method.
 @Composable internal fun ImportEntry(session:Session,model:LabModel,title:String,detail:String,guide:String,
     hint:String,pickTag:String,pasteTag:String,readTag:String,review:(String)->Unit,
-    options:@Composable ()->Unit={},error:@Composable ()->Unit) {
+    allowTsv:Boolean=false,draft:ImportDraft?=null,options:@Composable ()->Unit={},error:@Composable ()->Unit) {
     val s=style
-    var manual by remember(title){mutableStateOf(false)}
-    var paste by remember(title){mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))}
+    val input=draft?:remember(title){ImportDraft()}
+    val manual=input.manual
+    val paste=input.paste
     val reading=session.readingImport!=null
     ImportChoiceForm({
         ImportDocument(title,detail)
         if(!reading){
-            ImportSelection(listOf(s("Dari file","From file"),s("Tempel CSV","Paste CSV")),
+            ImportSelection(listOf(s("Dari file","From file"),if(allowTsv)s("Tempel teks","Paste text")else s("Tempel CSV","Paste CSV")),
                 listOf("import-use-file","import-use-text"),if(manual)1 else 0,!session.saving){i->
-                manual=i==1
+                input.manual=i==1
                 model.update{
                     if(panel==Panel.RegisterImport)copy(register=register.copy(issue=null),documentBusy=false)
                     else copy(portfolioImport=portfolioImport.copy(issue=null),documentBusy=false)
@@ -105,7 +111,15 @@ import androidx.compose.ui.unit.dp
             }
             options()
             if(manual){
-                MultilineField(paste.text,hint,pasteTag){paste=paste.edit(it)}
+                MultilineField(paste.text,hint,pasteTag){next->
+                    if(!session.saving){
+                        input.paste=input.paste.edit(next)
+                        if(session.panel==Panel.RegisterImport && session.register.issue!=null)
+                            model.update{copy(register=register.copy(issue=null))}
+                        if(session.panel==Panel.PortfolioImport && session.portfolioImport.issue!=null)
+                            model.update{copy(portfolioImport=portfolioImport.copy(issue=null))}
+                    }
+                }
                 CsvPasteProblem(paste)
             }
             ImportNotes(guide)
@@ -113,8 +127,8 @@ import androidx.compose.ui.unit.dp
         }
     },{
         if(manual && !reading){
-            Action(s("Periksa CSV","Review CSV"),Modifier.fillMaxWidth().testTag(readTag),
+            Action(s("Periksa data","Review data"),Modifier.fillMaxWidth().testTag(readTag),
                 true,paste.ready&&!session.saving){review(paste.text)}
-        }else DocumentAction(session,model,s("Pilih file CSV","Choose CSV file"),pickTag,true)
+        }else DocumentAction(session,model,if(allowTsv)s("Pilih file transaksi","Choose transaction file")else s("Pilih file CSV","Choose CSV file"),pickTag,true)
     })
 }

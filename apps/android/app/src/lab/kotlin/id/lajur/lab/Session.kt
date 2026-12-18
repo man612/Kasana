@@ -789,6 +789,12 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(uri==null){mutable.value=base;return}
         val ticket=generation
         // Consume before dispatch. There is no URI in Session or saved state.
+        // Test capacity before dispatch. Even obtaining an IO worker may
+        // block behind two uncooperative providers on a constrained host.
+        if(!documentSlots.tryAcquire()){
+            mutable.value=base.copy(documentBusy=true)
+            return
+        }
         val processing=c.copy(importRequest=null,readingImport=request)
         mutable.value=processing
         val handle=DocumentStream()
@@ -796,9 +802,6 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         documentRead=viewModelScope.launch{
             val job=coroutineContext[kotlinx.coroutines.Job]!!
             val result=kotlinx.coroutines.runInterruptible(Dispatchers.IO){
-                // Hold the permit until actual provider exit, even if the Job
-                // was cancelled. Never queue a stale URI behind two hung reads.
-                if(!documentSlots.tryAcquire())return@runInterruptible base.copy(documentBusy=true)
                 try {
                     val app=getApplication<Application>()
                     val source=c.sourceType()
@@ -832,8 +835,6 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                     failure(if(e is java.io.IOException || e is SecurityException || e is InterruptedException ||
                         e is java.util.concurrent.CancellationException)
                         CsvIssue.File else CsvIssue.Format)
-                }finally{
-                    documentSlots.release()
                 }
             }
             if(ticket==generation && mutable.value===processing){
@@ -841,8 +842,14 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                 openDocument=null
                 mutable.value=result
             }
+        }.also{work->
+            // A cancelled job only finishes after the blocking operation exits.
+            // Completion also covers cancellation before the worker starts.
+            work.invokeOnCompletion{documentSlots.release()}
         }
     }
+
+    internal fun idleDocumentReaders()=documentSlots.availablePermits()==2
 
     fun mapStatementText(text:String){
         val c=mutable.value;val ledger=c.ledger?:return

@@ -29,7 +29,8 @@ internal class RegisterPreview(val book:Ledger,val order:CsvDateOrder,val format
     val rows=java.util.Collections.unmodifiableList(rows.toList())
     val problems=java.util.Collections.unmodifiableList(problems.toList())
     val pairs=java.util.Collections.unmodifiableMap(pairs.toMap())
-    val names=rows.map{it.account}.distinct()
+    val byAccount=this.rows.groupBy{it.account}
+    val names=byAccount.keys.toList()
     val unknownCurrency=rows.any{it.currencyUnknown}
     val ordinaryCount=rows.count{!it.opening&&!it.transfer}
     val transferCount=pairs.size/2
@@ -53,9 +54,14 @@ internal data class RegisterWizard(val format:RegisterFormat=RegisterFormat.Ynab
     val issue:CsvIssue?=null,val result:RegisterResult?=null)
 private fun registerHash(value:String)=MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
 private fun registerAmount(input:String):Long?{
-    val raw=input.trim().removePrefix("IDR").removePrefix("Rp").trim()
+    val value=input.trim()
+    if(value.isEmpty())return 0L
+    val raw=when{
+        value.startsWith("IDR")->value.removePrefix("IDR")
+        else->value.removePrefix("Rp")
+    }.trim()
     val plain=when{
-        raw.isEmpty()->"0"
+        raw.isEmpty()->return null
         raw.matches(Regex("[0-9]{1,12}(\\.0{1,8})?"))->raw
         raw.matches(Regex("[0-9]{1,3}(,[0-9]{3}){1,3}\\.0{1,8}"))->raw.replace(",","")
         raw.matches(Regex("[0-9]{1,3}(\\.[0-9]{3}){1,3},0{1,8}"))->raw.replace(".","").replace(',','.')
@@ -72,11 +78,14 @@ private fun registerDate(value:String,format:RegisterFormat,order:CsvDateOrder):
         return runCatching{LocalDateTime.parse(v,DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm").withResolverStyle(ResolverStyle.STRICT))}.getOrNull()
     }
     if(!v.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}")))return null
+    if(v.filter{it in "/.-"}.toSet().size!=1)return null
     val p=v.split('/','.','-').map{it.toInt()}
     return runCatching{(if(order==CsvDateOrder.DayFirst)LocalDate.of(p[2],p[1],p[0])else LocalDate.of(p[2],p[0],p[1])).atTime(12,0)}.getOrNull()
 }
 internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvDateOrder):RegisterPreview{
-    val t=parseCsv(text,if(format==RegisterFormat.Wallet)';' else ',')
+    val t=if(format==RegisterFormat.Wallet)parseCsv(text,';') else parseCsv(text).also {
+        require(it.delimiter==',' || it.delimiter=='\t')
+    }
     val cols=t.headers.withIndex().associate{it.value.lowercase(Locale.ROOT) to it.index}
     val required=if(format==RegisterFormat.Ynab)setOf("account","date","payee","outflow","inflow")else setOf("account","date","type","amount","currency","category")
     require(cols.keys.containsAll(required))
@@ -94,6 +103,10 @@ internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvD
         val stamp=registerDate(cell("date"),format,order)
         if(stamp==null||stamp.toLocalDate() !in earliest..asOf||(stamp.toLocalDate()==asOf&&stamp.toLocalTime()>asOfTime)){problem(RegisterIssue.Date);continue}
         val payee=cell("payee")
+        if(format==RegisterFormat.Ynab && payee.matches(Regex("(?i)Transfer\\s*:\\s*.*")) &&
+            (!payee.startsWith("Transfer : ",true) || payee.substringAfter(" : ").isBlank())){
+            problem(RegisterIssue.Transfer);continue
+        }
         val cat=if(format==RegisterFormat.Ynab)cell("category group/category").ifBlank{listOf(cell("category group"),cell("category")).filter{it.isNotBlank()}.joinToString(": ")} else cell("category")
         val opening=format==RegisterFormat.Ynab&&payee.equals("Starting Balance",true)
         val transfer=if(format==RegisterFormat.Ynab)payee.startsWith("Transfer : ",true)else cat.equals("Transfer, withdraw",true)
@@ -120,7 +133,8 @@ internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvD
         rows.add(RegisterRow(index,account,stamp,signed,opening,transfer,target,cat,payee,note,labels,
             if(rawPayment.equals("Cash",true))"cash" else "bankTransfer",cur.isEmpty(),rawPayment))
     }
-    require(rows.isNotEmpty())
+    // Keep row-level feedback even if every data row was rejected.
+    require(rows.isNotEmpty() || problems.isNotEmpty())
     // An opening row is unique per account and cannot post after earlier entries.
     rows.groupBy{it.account}.values.forEach{group->
         val openings=group.filter{it.opening}
