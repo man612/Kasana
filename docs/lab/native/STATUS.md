@@ -804,3 +804,17 @@ tests. That evidence applies to the parent only. See the push run for this tree.
 - The stream tests exercise synthetic providers. Rendered outcome examples
   use explicit UI states. No live picker, remote provider durability, physical
   device, real account or production readiness is implied.
+
+## Locating a blocked trade and checking export feedback
+
+Android run 50324632228 at 4844dbc passed 409 app and 58 shared tests.
+Inspection of the 320 dp / 150% capture showed the blocking row below the fold.
+The warning now names the security and links to the row without changing the
+selection. A blocked summary no longer labels a missing projection as cash
+after import. Follow-up tests navigate to the row and correct the selection.
+
+The export footer is scoped to the reviewed options. Its three examples now
+exercise the model through synthetic ContentResolver streams, including a
+duplicate document callback, a same-size change and a denied read. No external
+picker or physical provider is involved. See the corresponding push run for
+the result on this revision.

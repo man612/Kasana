@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -258,12 +259,17 @@ internal val LocalSheetDelta = staticCompositionLocalOf<() -> Int> { { 0 } }
 
 @Composable
 internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
+    ScrollableFormWithPinnedAction(rememberScrollState(),body,footer)
+}
+
+@Composable
+internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
     val delta = LocalSheetDelta.current
     var bodyHeight by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         Column(Modifier.weight(1f,fill=false).onSizeChanged { bodyHeight=it.height }.drawWithContent {
             clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
-        }.fadedScroll(rememberScrollState()).fillMaxWidth(),
+        }.fadedScroll(scroll).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.item),content=body)
         Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) },
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) { footer() }

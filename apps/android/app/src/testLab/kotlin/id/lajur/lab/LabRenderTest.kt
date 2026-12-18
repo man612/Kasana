@@ -2334,6 +2334,13 @@ class LabRenderTest {
         val action=ui.onNodeWithTag("portfolio-import-commit").assertIsDisplayed().assertIsNotEnabled().fetchSemanticsNode().boundsInRoot
         assertTrue(action.height>=47f && feedback.bottom<=action.top)
         capture("trade-shortfall-150-id-320",dialog=true)
+        ui.onNodeWithTag("trade-feedback").assertHasClickAction().performClick()
+        val current=ui.onNodeWithTag("portfolio-import-row-2").assertIsDisplayed().assertIsOn()
+        assertTrue(current.fetchSemanticsNode().boundsInRoot.bottom<=feedback.top)
+        capture("trade-located-150-id-320",dialog=true)
+        current.performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.review?.after==49900L}
+        ui.onNodeWithTag("portfolio-import-commit").assertIsEnabled()
     }
 
     @Test fun exportResultIsBoundToOneRequestAndInvalidDestinationsAreRejected(){
@@ -2355,13 +2362,56 @@ class LabRenderTest {
             assertFalse(model.state.value.saving)
             assertSame(book,model.state.value.ledger)
         }
-        ui.runOnIdle{model.update{copy(exportStatus=ExportStatus.Mismatch)}}
-        ui.onNodeWithTag("export-outcome").assertIsDisplayed().assertTextContains("berbeda",substring=true)
-        ui.onNodeWithTag("export-save").assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test fun documentReadBackDrivesTheActualExportFooter(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val book=model.state.value.ledger!!
+        val resolver=org.robolectric.Shadows.shadowOf(activity.application.contentResolver)
+        ui.runOnIdle{model.update{copy(english=false,dark=true,panel=Panel.DataExportConfigure)}}
+        fun export(expected:ExportStatus){
+            val uri=android.net.Uri.parse("content://lajur.test/document/"+expected.name)
+            val sink=java.io.ByteArrayOutputStream()
+            val reads=java.util.concurrent.atomic.AtomicInteger()
+            val writes=java.util.concurrent.atomic.AtomicInteger()
+            resolver.registerOutputStreamSupplier(uri){writes.incrementAndGet();sink}
+            resolver.registerInputStreamSupplier(uri){
+                reads.incrementAndGet()
+                if(expected==ExportStatus.Unverified)throw SecurityException()
+                val bytes=sink.toByteArray()
+                if(expected==ExportStatus.Mismatch)bytes[0]=(bytes[0].toInt() xor 1).toByte()
+                java.io.ByteArrayInputStream(bytes)
+            }
+            ui.runOnIdle{
+                assertTrue(model.prepareExport(ExportSpec()))
+                val request=requireNotNull(model.state.value.exportRequest)
+                model.completeExport(request,uri)
+                model.completeExport(request,uri)
+            }
+            ui.waitUntil(20000){!ui.activity.model.state.value.saving}
+            assertEquals(expected,model.state.value.exportStatus)
+            assertSame(book,model.state.value.ledger)
+            assertTrue(sink.size()>0)
+            assertEquals(1,writes.get());assertEquals(1,reads.get())
+            ui.onNodeWithTag("export-outcome").assertIsDisplayed()
+            ui.onNodeWithTag("export-save").assertIsDisplayed().assertIsEnabled()
+        }
+        export(ExportStatus.Mismatch)
+        ui.onNodeWithTag("export-outcome").assertTextContains("berbeda",substring=true)
         capture("export-mismatch-id-390",dialog=true)
-        ui.runOnIdle{model.update{copy(exportStatus=ExportStatus.Unverified)}}
-        ui.onNodeWithTag("export-outcome").assertIsDisplayed().assertTextContains("belum",substring=true)
+        export(ExportStatus.Unverified)
+        ui.onNodeWithTag("export-outcome").assertTextContains("belum",substring=true)
         capture("export-unverified-id-390",dialog=true)
+        export(ExportStatus.Saved)
+        ui.onNodeWithTag("export-outcome").assertTextContains("diverifikasi",substring=true)
+        capture("export-verified-id-390",dialog=true)
+        ui.onNodeWithTag("export-groups-all").performScrollTo().performClick()
+        ui.onNodeWithTag("export-outcome").assertDoesNotExist()
+        ui.onNodeWithTag("export-group-Transactions").performScrollTo().performClick()
+        ui.onNodeWithTag("export-save").assertIsEnabled()
+        ui.onNodeWithTag("export-outcome").assertDoesNotExist()
     }
 
     @Test fun portfolioImportMapsAndCommitsRealTrades(){

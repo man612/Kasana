@@ -55,7 +55,7 @@ internal data class Session(
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
     val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null,
-    val general:GeneralPrefs=GeneralPrefs(),val journalExport:Boolean=false,val exportRequest:ExportRequest?=null,val exportStatus:ExportStatus?=null,
+    val general:GeneralPrefs=GeneralPrefs(),val journalExport:Boolean=false,val exportRequest:ExportRequest?=null,val exportStatus:ExportStatus?=null,val lastExportSpec:ExportSpec?=null,
     val payeeModeDraft:PayeeCategoryMode=PayeeCategoryMode.Enforce,val payeeSettingsError:Boolean=false,
     val register:RegisterWizard=RegisterWizard(),val registerPickPending:Boolean=false,val registerDateOrder:CsvDateOrder=CsvDateOrder.DayFirst,val registerConfirm:Boolean=false,
     val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
@@ -149,9 +149,9 @@ internal data class Session(
         }
         panel in setOf(Panel.StatementImport,Panel.MoneyImport) -> copy(panel=Panel.DataImport,sourceFiles=emptyList(),sourceIssue=null,sourcePickPending=false,csvFromStatement=false)
         panel==Panel.DataImport -> copy(panel=Panel.DataManagement,csv=CsvWizard(),csvPickPending=false,csvFromStatement=false)
-        panel==Panel.DataExportConfigure && journalExport -> copy(panel=null,journalExport=false,exportRequest=null,exportStatus=null)
-        panel==Panel.DataExportConfigure -> copy(panel=Panel.DataExport,exportRequest=null,exportStatus=null)
-        panel==Panel.DataExport -> copy(panel=Panel.DataManagement,exportRequest=null,exportStatus=null)
+        panel==Panel.DataExportConfigure && journalExport -> copy(panel=null,journalExport=false,exportRequest=null,exportStatus=null,lastExportSpec=null)
+        panel==Panel.DataExportConfigure -> copy(panel=Panel.DataExport,exportRequest=null,exportStatus=null,lastExportSpec=null)
+        panel==Panel.DataExport -> copy(panel=Panel.DataManagement,exportRequest=null,exportStatus=null,lastExportSpec=null)
         panel in setOf(Panel.VehicleDetail,Panel.VehicleCreate) -> copy(panel=Panel.Inventory,selectedVehicleId=null,vehicleIssue=null)
         panel in setOf(Panel.VehicleEdit,Panel.VehicleOverride,Panel.VehicleDelete) -> copy(panel=Panel.VehicleDetail,vehicleIssue=null)
         panel in setOf(Panel.LoanDetail,Panel.LoanCreate) -> copy(panel=Panel.Loans,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)
@@ -863,7 +863,8 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(current.panel!=Panel.DataExportConfigure||current.saving||!spec.valid(ledger))return false
         if(current.journalExport != (spec.journal != null))return false
         if(current.journalExport && spec.journal != current.journalQuery(ledger))return false
-        mutable.value=current.copy(saving=true,exportRequest=ExportRequest(ledger,spec),exportStatus=null)
+        val request=ExportRequest(ledger,spec)
+        mutable.value=current.copy(saving=true,exportRequest=request,exportStatus=null,lastExportSpec=request.spec)
         return true
     }
     fun failExport(request:ExportRequest){

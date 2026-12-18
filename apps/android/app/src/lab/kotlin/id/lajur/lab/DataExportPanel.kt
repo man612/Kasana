@@ -306,7 +306,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         Label(summary, 12, color = if (valid) s.muted else s.red, modifier = Modifier.testTag(if(dateError!=null)"export-date-error" else "export-scope")
                             .semantics { liveRegion = LiveRegionMode.Polite })
                     }
-                    session.exportStatus?.let{status->
+                    session.exportStatus?.takeIf{valid && session.lastExportSpec==spec}?.let{status->
                         val text=when(status){
                             ExportStatus.Cancelled->s("Ekspor dibatalkan.","Export cancelled.")
                             ExportStatus.Failed->s("Ekspor gagal. File bisa tidak lengkap.","Export failed. The file may be incomplete.")

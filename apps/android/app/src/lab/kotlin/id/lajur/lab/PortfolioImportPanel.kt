@@ -3,6 +3,11 @@ package id.lajur.lab
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
@@ -95,6 +100,11 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             val valid=remember(preview){preview.recommended}
             val all=w.selected==valid
             val problem=review?.problem
+            val blocked=review?.row?.let{index->preview.rows.getOrNull(index-1)?.takeIf{it.index==index}}
+            val scroll=rememberScrollState()
+            val rows=rememberLazyListState()
+            val scope=rememberCoroutineScope()
+            val density=LocalDensity.current
             val warning=when {
                 w.issue!=null || (w.review!=null && review==null) -> s("Periksa ulang file dan pilihan.","Review the file and selection again.")
                 w.selected.isEmpty() -> s("Pilih transaksi untuk diimpor.","Select trades to import.")
@@ -109,17 +119,18 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                         TradeProblem.Limit -> s("Batas nominal atau riwayat terlampaui","Amount or history limit exceeded")
                     }
                     val where=when{
-                        review.row!=null -> s("Baris ","Row ")+review.row
+                        blocked!=null -> s("Baris ","Row ")+blocked.index+" · "+blocked.event?.symbol.orEmpty()
                         problem!=TradeProblem.Limit -> s("Riwayat lama","Existing history")
                         else -> ""
                     }
-                    if(where.isEmpty())cause else "$where · $cause"
+                    if(where.isEmpty())cause else "$where\n$cause"
                 }
             }
-            FormWithPinnedAction({
+            ScrollableFormWithPinnedAction(scroll,{
                 Card{
-                    PanelHeading(LajurGlyph.Chart,p.name,s("Kas setelah impor","Cash after import"))
                     val projected=review?.after
+                    PanelHeading(LajurGlyph.Chart,p.name,if(projected!=null)s("Kas setelah impor","Cash after import")
+                        else if(problem!=null)s("Perlu koreksi","Needs review") else null)
                     if(projected!=null){
                         FittedRollingMoney(projected,28,modifier=Modifier.testTag("trade-after"))
                         SheetRule()
@@ -137,7 +148,8 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                     model.selectTrades(w,if(all)emptySet() else valid)
                 }
                 CatalogGroup{
-                    PanelList(Modifier.fillMaxWidth().heightIn(max=340.dp)){
+                    val cap=if(density.fontScale>=1.3f)232.dp else 340.dp
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max=cap).softEdges(rows,s.popup),state=rows){
                         items(preview.rows,key={it.index}){r->
                             if(r.index>1)SheetRule()
                             val e=r.event
@@ -156,8 +168,24 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                     }
                 }
             },{
-                if(warning!=null)Label(warning,13,true,color=if(problem!=null || w.issue!=null)s.red else s.muted,
-                    modifier=Modifier.testTag("trade-feedback").semantics{liveRegion=LiveRegionMode.Polite})
+                if(warning!=null){
+                    val feedback=Modifier.fillMaxWidth().testTag("trade-feedback").semantics{liveRegion=LiveRegionMode.Polite}
+                    if(blocked!=null){
+                        val hint=s("Lihat baris ","Show row ")+blocked.index
+                        Row(feedback.heightIn(min=48.dp).semantics{onClick(label=hint,action=null)}
+                            .motionClick(enabled=!session.saving){
+                                scope.launch{
+                                    rows.scrollToItem(blocked.index-1,-with(density){14.dp.roundToPx()})
+                                    scroll.scrollTo(scroll.maxValue)
+                                }
+                            }.padding(horizontal=5.dp,vertical=4.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            Label(warning,13,true,s.red,Modifier.weight(1f))
+                            Label(s("Lihat","Show"),13,true,s.blue)
+                            ChoiceChevron()
+                        }
+                    }else Label(warning,13,true,color=if(problem!=null || w.issue!=null)s.red else s.muted,modifier=feedback)
+                }
                 Action(s("Impor ","Import ")+w.selected.size+s(" transaksi"," trades"),
                     Modifier.fillMaxWidth().testTag("portfolio-import-commit"),true,
                     review?.after!=null && warning==null && !session.saving){review?.let(model::commitPortfolioImport)}
