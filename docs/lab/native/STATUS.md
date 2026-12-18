@@ -463,3 +463,9 @@ The December scope oracle passed. Extend the host test dependency to
 Robolectric 4.16.1 to cover Android 16 as well as the existing API 35
 suite. Verify Back before committing a bill and the pinned export action
 at 320 dp with 150% text. No physical gesture or device timing claim.
+
+Run 50234294859 (de2a606) did not execute the render suite. The API 36
+sandbox requires Java 21. Use the installed Java 21 toolchain for app
+host tests only. JAVA_HOME_21_X64 exposes the runner installation. The
+Gradle daemon and Android bytecode remain on Java 17. Keep preview-only
+task graph protections and both SDK levels.

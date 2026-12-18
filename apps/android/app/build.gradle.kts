@@ -95,3 +95,11 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.compose.test)
 }
+
+// Android 16's Robolectric runtime needs a Java 21 VM. Only the host
+// test process changes. Android compilation and bytecode stay on 17.
+val hostTestLauncher = extensions.getByType<org.gradle.jvm.toolchain.JavaToolchainService>()
+    .launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    javaLauncher.set(hostTestLauncher)
+}
