@@ -777,3 +777,11 @@ backup collision tests passed. The new import case timed out waiting
 for review on a cached model. Use the ActivityScenario wait pattern of
 the passing CSV/OFX tests for both async boundaries and verify the initial
 selection as well as the two resulting transactions and single batch.
+
+09f3dfe passed Android run 50288819512. All 399 app and 58 shared cases
+passed without skips. All baseline scenarios remained, with 423 static
+screens and 194 motion samples. Pixel review found a faint time error at
+the scroll boundary and misleading format feedback for 2026-02-29. Pin
+each error outside the fade. Check an actual leap day, reversed range,
+whitespace and malformed dates. Only a genuinely empty field removes a
+bound. No change to the server suite or API since 12aab6b.

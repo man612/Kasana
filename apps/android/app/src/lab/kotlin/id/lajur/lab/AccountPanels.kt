@@ -327,11 +327,11 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
                         }
                         Column(Modifier.fillMaxWidth().bringIntoViewRequester(reveal).padding(bottom=24.dp)){
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                Action("−",Modifier.width(48.dp).testTag("adjust-earlier")
+                                Action("‹",Modifier.width(48.dp).testTag("adjust-earlier")
                                     .semantics{contentDescription=s("Tanggal sebelumnya","Earlier dates")},enabled=page>0){page--}
                                 Label(visible.first().dayOfMonth.toString()+"–"+visible.last().dayOfMonth,13,true,
                                     modifier=Modifier.weight(1f).semantics{liveRegion=LiveRegionMode.Polite},align=TextAlign.Center)
-                                Action("+",Modifier.width(48.dp).testTag("adjust-later")
+                                Action("›",Modifier.width(48.dp).testTag("adjust-later")
                                     .semantics{contentDescription=s("Tanggal berikutnya","Later dates")},
                                     enabled=firstIndex+pageSize<dates.size){page++}
                             }
@@ -370,16 +370,16 @@ internal fun AccountAdjustment(session:Session,ledger:Ledger,model:LabModel) {
         Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Label(s("Jam (HH:mm)","Time (HH:mm)"),13,true,s.muted)
             Field(clock,s("Jam","Time"),"adjust-clock"){if(enabled)clock=it.take(5)}
-            if(time==null || (day==ledger.asOf && time>ledger.asOfTime)){
-                val error=if(time==null)s("Gunakan jam 00:00–23:59.","Use 00:00–23:59.")
-                    else s("Pilih jam hingga ","Choose a time up to ")+ledger.asOfTime.format(DateTimeFormatter.ofPattern("HH:mm"))
-                Label(error,12,color=s.red,modifier=Modifier.testTag("adjust-time-error").semantics{liveRegion=LiveRegionMode.Polite})
-            }
             Label(s("Catatan","Note"),13,true,s.muted)
             Field(note,s("Opsional","Optional"),"adjust-note"){if(enabled)note=it.take(1000)}
         }
     } }
     },footer={
+    if(time==null || (day==ledger.asOf && time>ledger.asOfTime)){
+        val error=if(time==null)s("Gunakan jam 00:00–23:59.","Use 00:00–23:59.")
+            else s("Pilih jam hingga ","Choose a time up to ")+ledger.asOfTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+        Label(error,12,color=s.red,modifier=Modifier.testTag("adjust-time-error").semantics{liveRegion=LiveRegionMode.Polite})
+    }
     if((if(byMode)adjustAmount else setAmount).isNotBlank() && (target==null || delta==null))
         Label(s("Nominal melampaui batas.","Amount exceeds the limit."),13,color=s.red,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     if(session.saveFailed) Label(s("Koreksi gagal disimpan. Data tetap utuh.","Correction failed. Data is unchanged."),13,color=s.red)

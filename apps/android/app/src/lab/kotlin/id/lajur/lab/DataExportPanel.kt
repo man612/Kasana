@@ -86,15 +86,29 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
             val groups = choices.intersect(available)
             var accountQuery by remember { mutableStateOf("") }
             var accountOpen by remember{mutableStateOf(false)}
-            val start=runCatching{LocalDate.parse(from)}.getOrNull()
-            val end=runCatching{LocalDate.parse(to)}.getOrNull()
+            val dateShape=remember { Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}") }
+            fun parseBound(raw:String):LocalDate? {
+                if(!dateShape.matches(raw))return null
+                return runCatching{LocalDate.parse(raw)}.getOrNull()?.takeIf{it.year>0}
+            }
+            val start=remember(from){parseBound(from)}
+            val end=remember(to){parseBound(to)}
             val scope=if(session.journalExport) session.journalQuery(ledger) else null
             val result=remember(ledger,scope) { scope?.let(ledger::journalResult) }
             val spec=if (scope==null) ExportSpec(format,groups,start,end,accounts)
                 else ExportSpec(format,setOf(ExportGroup.Transactions),journal=scope)
             val emptyScope = scope == null && restricted && accounts.isEmpty() &&
                 (ExportGroup.Transactions in groups || ExportGroup.Subscriptions in groups)
-            val valid = !emptyScope && (result==null || result.count>0) && spec.valid(ledger)&&(from.isBlank()||start!=null)&&(to.isBlank()||end!=null)
+            val dateError=when {
+                scope!=null -> null
+                from.isNotEmpty() && !dateShape.matches(from) -> s("Tanggal mulai harus TTTT-BB-HH.","Enter start as YYYY-MM-DD.")
+                from.isNotEmpty() && start==null -> s("Tanggal mulai tidak valid.","Invalid start date.")
+                to.isNotEmpty() && !dateShape.matches(to) -> s("Tanggal akhir harus TTTT-BB-HH.","Enter end as YYYY-MM-DD.")
+                to.isNotEmpty() && end==null -> s("Tanggal akhir tidak valid.","Invalid end date.")
+                start!=null && end!=null && start>end -> s("Tanggal akhir mendahului tanggal mulai.","End date is before start date.")
+                else -> null
+            }
+            val valid = !emptyScope && (result==null || result.count>0) && spec.valid(ledger) && dateError==null
             val jsonLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Json.mime)){model.completeExport(it)}
             val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Csv.mime)){model.completeExport(it)}
             val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Xlsx.mime)){model.completeExport(it)}
@@ -141,8 +155,6 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 } else {
                 RevealItem(1){Card{
                     val month=ledger.months.getOrNull(session.offset)?.month?:java.time.YearMonth.from(ledger.asOf)
-                    val badDates=(from.isNotBlank()&&start==null)||(to.isNotBlank()&&end==null)
-                    val reversed=start!=null&&end!=null&&start>end
                     Label(s("Periode","Period"),15,true)
                     val all=s("Semua tanggal","All dates")
                     val preset=s.month(month)
@@ -155,7 +167,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         }
                     }
                     @Composable fun Presets(mod:Modifier){
-                        Period(all,"export-all-dates",from.isBlank()&&to.isBlank(),mod){from="";to=""}
+                        Period(all,"export-all-dates",from.isEmpty()&&to.isEmpty(),mod){from="";to=""}
                         Period(preset,"export-month",start==month.atDay(1)&&end==month.atEndOfMonth(),mod){
                             from=month.atDay(1).toString()
                             to=month.atEndOfMonth().toString()
@@ -185,9 +197,6 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             DateBox(last,to,"export-to",Modifier.fillMaxWidth()){to=it}
                         }
                     }
-                    if(badDates||reversed)Label(if(reversed)s("Tanggal akhir mendahului tanggal mulai.","End date is before start date.")
-                        else s("Gunakan format TTTT-BB-HH.","Use YYYY-MM-DD."),12,color=s.red,
-                        modifier=Modifier.testTag("export-date-error").semantics{liveRegion=LiveRegionMode.Polite})
                 }}
                 RevealItem(2){Card{
                     Label(s("Rekening","Accounts"),15,true)
@@ -268,6 +277,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (scope == null) {
                         val summary = when {
+                            dateError!=null -> dateError
                             groups.isEmpty() -> s("Pilih kelompok data.", "Select a data group.")
                             emptyScope -> s("Pilih rekening atau pilih Semua rekening.", "Select accounts or choose All accounts.")
                             !valid -> s("Periksa periode.", "Check the date range.")
@@ -283,7 +293,7 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                                     "$n accounts · ${counts.first} entries · ${counts.second} planned")
                             }
                         }
-                        Label(summary, 12, color = if (valid) s.muted else s.red, modifier = Modifier.testTag("export-scope")
+                        Label(summary, 12, color = if (valid) s.muted else s.red, modifier = Modifier.testTag(if(dateError!=null)"export-date-error" else "export-scope")
                             .semantics { liveRegion = LiveRegionMode.Polite })
                     }
                     Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan ${format.title}","Save ${format.title}"),
