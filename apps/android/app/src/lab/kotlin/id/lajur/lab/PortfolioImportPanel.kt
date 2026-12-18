@@ -58,7 +58,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             val t=w.table?:return;val m=w.mapping?:return
             var open by remember{mutableStateOf<String?>(null)}
             fun update(next:PortfolioImportMap){model.update{copy(portfolioImport=portfolioImport.copy(mapping=next,issue=null))}}
-            FormWithPinnedAction({
+            ImportChoiceForm({
                 PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"))
                 Label(s("Kolom sumber dapat diubah. Harga dan biaya bulat, sisi buy/beli atau sell/jual. Tanpa kolom mata uang, seluruh baris dianggap IDR.","Source columns can be changed. Whole prices/fees, buy or sell. Without a currency column all rows are treated as IDR."),12,color=s.muted)
                 @Composable fun choice(key:String,label:String,value:String?,change:(String?)->Unit){
@@ -114,7 +114,15 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                         blocked!=null -> s("Baris ","Row ")+blocked.index+" · "+blocked.event?.symbol.orEmpty()
                         review.existing!=null -> {
                             val event=review.existing
-                            s("Tercatat","Recorded")+" · "+event.date+if(event.symbol.isBlank())"" else " · "+event.symbol
+                            val kind=when(event.kind){
+                                PortfolioEventKind.Buy -> s("Beli","Buy")
+                                PortfolioEventKind.Sell -> s("Jual","Sell")
+                                PortfolioEventKind.Price -> s("Harga","Price")
+                                PortfolioEventKind.Withdraw -> s("Penarikan","Withdrawal")
+                                PortfolioEventKind.Fee -> s("Biaya","Fee")
+                                else -> s("Transaksi","Entry")
+                            }
+                            (kind+" "+event.symbol).trimEnd()+"\n"+s("Tercatat ","Recorded ")+event.date
                         }
                         problem!=TradeProblem.Limit -> s("Riwayat lama","Existing history")
                         else -> ""
@@ -125,6 +133,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
             // Keep long historical details scrollable at large type. The
             // fixed action must remain reachable even for a 30-character symbol.
             val longHistory=review?.existing!=null && density.fontScale>1.3f
+            val historyAbove by remember(scroll){derivedStateOf{scroll.canScrollBackward}}
             ScrollableFormWithPinnedAction(scroll,{
                 if(longHistory && warning!=null)Label(warning,13,true,s.red,
                     Modifier.fillMaxWidth().testTag("trade-history").semantics{liveRegion=LiveRegionMode.Polite})
@@ -172,7 +181,9 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                 if(warning!=null){
                     val feedback=Modifier.fillMaxWidth().testTag("trade-feedback").semantics{liveRegion=LiveRegionMode.Polite}
                     if(longHistory){
-                        Label(s("Periksa riwayat di atas","Check history above"),13,true,s.red,feedback)
+                        if(historyAbove)Action(s("Lihat kendala","Show problem"),feedback,enabled=!session.saving){
+                            scope.launch{scroll.scrollTo(0)}
+                        }
                     }else if(blocked!=null){
                         val hint=s("Lihat baris ","Show row ")+blocked.index
                         Row(feedback.heightIn(min=48.dp).semantics{onClick(label=hint,action=null)}

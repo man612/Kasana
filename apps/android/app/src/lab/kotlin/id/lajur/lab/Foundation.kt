@@ -263,13 +263,14 @@ internal fun FormWithPinnedAction(body:@Composable ColumnScope.()->Unit,footer:@
 }
 
 @Composable
-internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit) {
+internal fun ScrollableFormWithPinnedAction(scroll:ScrollState,body:@Composable ColumnScope.()->Unit,
+                                            footer:@Composable ()->Unit,fadeEdges:Boolean=true) {
     val delta = LocalSheetDelta.current
     var bodyHeight by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(LajurSpacing.item)) {
         Column(Modifier.weight(1f,fill=false).onSizeChanged { bodyHeight=it.height }.drawWithContent {
             clipRect(bottom=(size.height + delta()).coerceIn(0f,size.height)) { this@drawWithContent.drawContent() }
-        }.fadedScroll(scroll).fillMaxWidth(),
+        }.then(if(fadeEdges) Modifier.fadedScroll(scroll) else Modifier.verticalScroll(scroll)).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.item),content=body)
         Column(Modifier.fillMaxWidth().offset { IntOffset(0,delta().coerceAtLeast(-bodyHeight)) },
             verticalArrangement=Arrangement.spacedBy(LajurSpacing.related)) { footer() }

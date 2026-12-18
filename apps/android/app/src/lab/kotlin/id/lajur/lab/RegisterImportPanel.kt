@@ -54,7 +54,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
         }
         preview==null->{
             var paste by remember(w.format){mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))}
-            FormWithPinnedAction({
+            ImportChoiceForm({
                 Card{
                     Label(w.format.title,17,true)
                     Label(if(w.format==RegisterFormat.Ynab)s("Register.csv UTF-8. Saldo awal dan transfer timbal balik dipisahkan.","UTF-8 Register.csv. Opening balances and reciprocal transfers are separated.")else s("Ekspor Wallet CSV UTF-8 dengan pemisah titik koma. Income/Expense dan transfer dikenali dari format sumber.","UTF-8 semicolon Wallet CSV. Income/Expense and transfers are recognized from the source format."),13,color=s.muted)

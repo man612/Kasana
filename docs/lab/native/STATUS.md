@@ -888,3 +888,9 @@ PNGs used 31,448,412 of 32,000,000 bytes. This is the parent receipt only.
 
 Candidate verification requires its own host run. Device and isolated
 server evidence remain separate. No changes to transport or distribution.
+
+Run 50346085559 at b08d9d6 passed 434 app and 59 shared tests. Its 565 PNGs
+used 31,557,663 bytes. At 320 dp and double text size, the lower viewport
+fade crossed the selected date order. Keep the edge clear in large-type
+import choice forms. Group the existing trade with its symbol and provide
+a way back to the problem after scrolling. Recheck on the next host run.

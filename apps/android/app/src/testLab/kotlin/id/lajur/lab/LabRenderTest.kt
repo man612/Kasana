@@ -2082,6 +2082,8 @@ class LabRenderTest {
         assertTrue(first.height>=47f && first.bottom<=second.top && second.height>=47f)
         month.performClick()
         ui.waitForIdle()
+        month.assertIsSelected()
+        day.assertIsNotSelected()
         assertEquals(CsvDateOrder.MonthFirst,model.state.value.registerDateOrder)
         assertSame(book,model.state.value.ledger)
         capture("register-order-200-light-id-320",dialog=true)
@@ -2752,7 +2754,13 @@ class LabRenderTest {
             .assertTextContains(day.toString(),substring=true).assertTextContains("SARI",substring=true)
         val button=ui.onNodeWithTag("portfolio-import-commit").assertIsDisplayed().assertIsNotEnabled()
         assertTrue(warning.fetchSemanticsNode().boundsInRoot.bottom<=button.fetchSemanticsNode().boundsInRoot.top)
+        warning.assertTextContains("Beli SARI",substring=true)
         capture("trade-history-150-id-320",dialog=true)
+        ui.onNode(hasScrollAction() and hasAnyDescendant(hasTestTag("trade-history")))
+            .performSemanticsAction(SemanticsActions.ScrollBy){it(0f,240f)}
+        ui.onNodeWithTag("trade-feedback").assertIsDisplayed().performClick()
+        warning.assertIsDisplayed()
+        button.assertIsNotEnabled()
         assertSame(book,model.state.value.ledger)
     }
 

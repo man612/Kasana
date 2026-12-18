@@ -74,7 +74,7 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                     val map=wizard.mapping?:return@CompositionLocalProvider
                     var open by remember{mutableStateOf<String?>(null)}
                     fun update(next:CsvMap)=model.update{if(csv.stage==CsvStage.Map&&!saving)copy(csv=csv.copy(mapping=next,issue=null))else this}
-                    FormWithPinnedAction(body={
+                    ImportChoiceForm(body={
                         RevealItem(0){Card{
                             PanelHeading(LajurGlyph.Tiles,t.rows.size.toString()+s(" baris terdeteksi"," rows detected"))
                             Label(s("Pemisah","Delimiter")+" · "+when(t.delimiter){','->s("Koma","Comma");';'->s("Titik koma","Semicolon");else->"Tab"},12,color=s.muted)
@@ -330,6 +330,13 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     Label(s("Teks terlalu panjang. Tempelan ditolak utuh. Pilih file CSV atau tempel teks lebih pendek.",
         "Paste too long. Nothing was pasted. Choose a CSV file or paste less text."),13,color=s.red,
         modifier=Modifier.testTag("paste-too-long").semantics{liveRegion=LiveRegionMode.Polite})
+}
+
+// At large type a choice brought into view can land flush against the
+// viewport edge. Do not wash out the text or selected state there.
+@Composable internal fun ImportChoiceForm(body:@Composable ColumnScope.()->Unit,footer:@Composable ()->Unit){
+    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+    ScrollableFormWithPinnedAction(rememberScrollState(),body,footer,fadeEdges=scale<=1.3f)
 }
 
 @Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,change:(CsvDateOrder)->Unit){
