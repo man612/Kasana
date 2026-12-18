@@ -197,7 +197,11 @@ internal class AtomicBookStore(
             file.failWrite(output)
             throw e
         }
-        check(sealed.contentEquals(bytes()))
+        // Do not allocate a second encrypted book (up to 16 MiB) or
+        // let openRead silently remove a leftover stage after failed rename.
+        val published = file.baseFile
+        if (File(published.path + ".new").exists() || File(published.path + ".bak").exists()) throw StaleBook()
+        verifyExactBytes(published, sealed)
     }
     override fun remove() {
         rejectOrphan()

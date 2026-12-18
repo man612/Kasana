@@ -508,6 +508,88 @@ describe('Lajur lab first book', () => {
     }
     expect(await state(burstFrom.id)).toEqual({ cents: -420000, amounts: [420000] });
     expect(await state(burstTo.id)).toEqual({ cents: 420000, amounts: [420000] });
+    // This is a test-only capture for the disconnected Android host. Emit
+    // selected synthetic values only. Never serialize a request, user, cookie,
+    // arbitrary header, provider or error response. Keep the random IDs so a
+    // consumer cannot silently substitute the fixed normalized fixture.
+    const traceFrom = await h.createAccount({ raw: true });
+    const traceTo = await h.createAccount({ raw: true });
+    const traceKey = randomUUID();
+    const traceBody = {
+      ...single,
+      accountId: traceFrom.id,
+      destinationAccountId: traceTo.id,
+      amount: 31700,
+      destinationAmount: 31700,
+    };
+    const snapshot = async (balances: number[]) => {
+      const get = await h.makeRequest({ method: 'get', url: '/accounts', raw: false });
+      expect(get.statusCode).toBe(200);
+      expect(get.body.status).toBe('success');
+      const rows = get.body.response as {
+        id: string; userId: number; status: string; currencyCode: string;
+        currentBalance: number; share: { isOwner: boolean };
+      }[];
+      const selected = [traceFrom.id, traceTo.id].flatMap((id) =>
+        rows.filter((r) => r.id === id).map((r) => ({
+          id: r.id, userId: r.userId, status: r.status, currencyCode: r.currencyCode,
+          currentBalance: r.currentBalance, share: { isOwner: r.share.isOwner },
+        })),
+      );
+      expect(selected).toStrictEqual(balances.map((balance, i) => ({
+        id: [traceFrom.id, traceTo.id][i], userId: owner, status: 'active', currencyCode: 'IDR',
+        currentBalance: balance, share: { isOwner: true },
+      })));
+      return { status: get.body.status, response: selected };
+    };
+    const start = await snapshot([0, 0]);
+    const missing = (await lookup(traceKey)).statusCode;
+    const expired = (await h.withoutSession(() => lookup(traceKey))).statusCode;
+    expect([missing, expired]).toEqual([404, 401]);
+    const booked = await sendTransfer(traceBody, traceKey);
+    expect(booked.statusCode).toBe(200);
+    const after = await snapshot([-31700, 31700]);
+    const readBack = await lookup(traceKey);
+    expect(readBack.statusCode).toBe(200);
+    const [out, into] = booked.body.response;
+    const body = {
+      status: 'success',
+      response: {
+        actor: String(owner), command: traceKey,
+        legs: [
+          { row: out.id, account: traceFrom.id, signedRupiah: -31700, pair: out.transferId },
+          { row: into.id, account: traceTo.id, signedRupiah: 31700, pair: out.transferId },
+        ],
+      },
+    };
+    expect(readBack.body).toStrictEqual(body);
+    const received = readBack as unknown as { text: string; headers: Record<string, string> };
+    expect(received.text).toBe(JSON.stringify(body));
+    const contentType = received.headers['content-type'];
+    const cacheControl = received.headers['cache-control'];
+    expect(contentType).toMatch(/^application\/json(?:; charset=utf-8)?$/i);
+    expect(cacheControl).toBe('private, no-store');
+    const proof = { code: readBack.statusCode, contentType, cacheControl, body: received.text };
+    await Accounts.update({ userId: replacement.id }, { where: { id: traceTo.id } });
+    let removed;
+    try {
+      const limited = await snapshot([-31700]);
+      const concealed = await lookup(traceKey);
+      expect(concealed.statusCode).toBe(404);
+      expect(concealed.body.response).not.toHaveProperty('legs');
+      removed = { limited, code: concealed.statusCode };
+    } finally {
+      await Accounts.update({ userId: owner }, { where: { id: traceTo.id } });
+    }
+    const restored = await snapshot([-31700, 31700]);
+    expect((await lookup(traceKey)).body).toStrictEqual(body);
+    const conflict = (await sendTransfer({ ...traceBody, amount: 1, destinationAmount: 1 }, traceKey)).statusCode;
+    expect(conflict).toBe(409);
+    expect(await state(traceFrom.id)).toEqual({ cents: -3170000, amounts: [3170000] });
+    expect(await state(traceTo.id)).toEqual({ cents: 3170000, amounts: [3170000] });
+    const observation = { start, missing, expired, after, proof, removed, restored, conflict };
+    process.stdout.write('LAJUR_SYNTHETIC_V1 ' + JSON.stringify(observation) + '\n');
+
     // Corrupt a separate legacy pair in this fixture only. The two
     // originally signed rows are unmodified and still have matching hashes.
     const extra = await Transactions.findOne({ where: { accountId: a.id }, rejectOnEmpty: true });

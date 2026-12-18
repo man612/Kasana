@@ -131,6 +131,84 @@ class BookSafetyTest {
         }
     }
 
+    @Test fun twoThousandChangesDuringOneBlockedPublicationWriteOnlyTheFirstAndLatest() = runBlocking {
+        val started=CountDownLatch(1)
+        val release=CountDownLatch(1)
+        val memory=Memory(base)
+        val writes=java.util.concurrent.CopyOnWriteArrayList<LocalBook>()
+        val reads=java.util.concurrent.atomic.AtomicInteger()
+        val store=object:BookStore by memory {
+            override fun inspect():LocalBook? { reads.incrementAndGet();return memory.read() }
+            override fun save(book:LocalBook) {
+                writes.add(book)
+                if(writes.size==1){
+                    started.countDown()
+                    check(release.await(15,TimeUnit.SECONDS))
+                }
+                memory.save(book)
+            }
+        }
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        try {
+            val owner=BookPersistence(store)
+            val initial=owner.open()!!
+            val first=initial.copy(dark=initial.dark!=true)
+            val states=MutableStateFlow(first)
+            owner.start(scope,states)
+            owner.resumeRestored()
+            assertTrue(started.await(10,TimeUnit.SECONDS))
+            val last=initial.copy(english=initial.english!=true)
+            repeat(2000){states.value=if(it%2==0)initial else last}
+            assertFalse(owner.includes(last))
+            assertEquals(1,writes.size)
+            release.countDown()
+            withTimeout(15000){owner.state.first{it==DiskStatus.Saved && owner.includes(last)}}
+            assertEquals(listOf(first.committedBook(),last.committedBook()),writes.toList())
+            assertEquals(4,reads.get())
+            assertEquals(3L,owner.publication.value)
+            assertEquals(last.committedBook(),memory.read())
+            assertFalse(owner.includes(first))
+        } finally { release.countDown();scope.cancel() }
+    }
+
+    @Test fun writeFailureDuringBurstKeepsLatestUntilAnExplicitRetry() = runBlocking {
+        val started=CountDownLatch(1)
+        val release=CountDownLatch(1)
+        val memory=Memory(base)
+        val attempts=java.util.concurrent.atomic.AtomicInteger()
+        val store=object:BookStore by memory {
+            override fun save(book:LocalBook) {
+                if(attempts.incrementAndGet()==1){
+                    started.countDown()
+                    check(release.await(15,TimeUnit.SECONDS))
+                    throw java.io.IOException("interrupted before publish")
+                }
+                memory.save(book)
+            }
+        }
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        try {
+            val owner=BookPersistence(store)
+            val original=owner.open()!!
+            val states=MutableStateFlow(original.copy(dark=original.dark!=true))
+            owner.start(scope,states)
+            owner.resumeRestored()
+            assertTrue(started.await(10,TimeUnit.SECONDS))
+            val next=original.copy(english=original.english!=true)
+            states.value=next
+            release.countDown()
+            withTimeout(15000){owner.state.first{it==DiskStatus.WriteFailed}}
+            assertEquals(base,memory.read())
+            assertFalse(owner.includes(next))
+            assertEquals(1,attempts.get())
+            owner.enable()
+            withTimeout(15000){owner.state.first{it==DiskStatus.Saved && owner.includes(next)}}
+            assertEquals(2,attempts.get())
+            assertEquals(next.committedBook(),memory.read())
+            assertEquals(2L,owner.publication.value)
+        } finally {release.countDown();scope.cancel()}
+    }
+
     @Test fun removalOvertakesAQueuedWriteAndWaitsForOneInFlight() = runBlocking {
         val memory = Memory(null)
         val started = CountDownLatch(1)

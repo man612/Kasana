@@ -1018,3 +1018,23 @@ The expanded isolated API run 50403684568 passed all seven groups on
 
 Android run 50403684573 at 14e0b87 also passed. This result precedes the
 storage UI, persistence and large-text fixes above.
+
+## G-N5 and G-N6 · Captured isolated responses and storage pressure
+
+At 213ee5e, Android host run 50404848189 passed 473 app and 61 shared
+tests. Its 571 synthetic PNGs retain the earlier scenarios. The capture
+budget remaining was 197,479 bytes.
+
+The isolated PostgreSQL suite now exercises an independent IDR 31,700
+transfer and checks the projected account responses before posting, after
+posting, during owner loss and after restoration. Retain the synthetic
+IDs, exact receipt body, status codes and two allowlisted response headers
+for disconnected Android playback. Never copy a session, request, user
+record or arbitrary error body. This is a test bridge between independent
+jobs, with no live account or network permission in the Android app.
+
+Compare the final published ciphertext using the bounded 8 KiB reader
+and reject an unfinished replacement. Hold a writer across 2,000 state
+changes and check publication count, readbacks and the last revision on
+success and after failure. These measure work, not phone latency. Check
+the exact runs for this revision before using these results.
