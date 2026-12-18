@@ -1,0 +1,73 @@
+// Copied into the isolated backend runner only. Real HTTP handlers and
+// PostgreSQL, synthetic users and the repository's mocked auth provider.
+import { RESOURCE_TYPES, SHARE_PERMISSIONS, TRANSACTION_TRANSFER_NATURE } from '@bt/shared/types';
+import { Money } from '@common/types/money';
+import { describe, expect, it } from '@jest/globals';
+import Accounts from '@models/accounts.model';
+import Transactions from '@models/transactions.model';
+import * as h from '@tests/helpers';
+
+async function state(id: string) {
+  const account = await Accounts.findByPk(id);
+  if (!account) throw new Error('Synthetic account missing');
+  const rows = await Transactions.findAll({ where: { accountId: id }, paranoid: false });
+  return { cents: account.currentBalance.toCents(), amounts: rows.map((r) => r.amount.toCents()).sort((a,b) => a-b) };
+}
+
+const empty = { cents: 0, amounts: [] };
+
+describe('Lajur lab first book', () => {
+  it('starts empty and retains exactly one first expense after an anonymous denial', async () => {
+    const account = await h.createAccount({ raw: true });
+    const payload = h.buildTransactionPayload({ accountId: account.id, amount: 12500 });
+    expect(await state(account.id)).toEqual(empty);
+    const denied = await h.withoutSession(() => h.createTransaction({ payload, raw: false }));
+    expect(denied.statusCode).toBe(401);
+    expect(await state(account.id)).toEqual(empty);
+    const [row] = await h.createTransaction({ payload, raw: true });
+    expect(row.amount).toBe(12500);
+    expect(await state(account.id)).toEqual({ cents: -1250000, amounts: [1250000] });
+    expect(Money.fromDecimal('1.005').toCents()).toBe(101);
+  });
+
+  it('rejects an unshared account, prevents read-only writes and revokes reads', async () => {
+    const account = await h.createAccount({ raw: true });
+    const other = await h.provisionSecondUserWithBaseCurrency();
+    const reader = await h.findAppUserByEmail({ email: other.email });
+    const payload = h.buildTransactionPayload({ accountId: account.id, amount: 12500 });
+    const attempt = () => h.asUser({ cookies: other.cookies, fn: () => h.createTransaction({ payload, raw: false }) });
+    const read = () => h.asUser({ cookies: other.cookies, fn: () => h.getAccount({ id: account.id, raw: false }) });
+    expect([403,404]).toContain((await read()).statusCode);
+    expect([403,404]).toContain((await attempt()).statusCode);
+    expect(await state(account.id)).toEqual(empty);
+    const resource = { resourceType: RESOURCE_TYPES.account, resourceId: account.id };
+    const invite = await h.createShareInvitation({
+      ...resource, inviteeEmail: other.email, permission: SHARE_PERMISSIONS.read, raw: true,
+    });
+    await h.asUser({ cookies: other.cookies, fn: () => h.acceptShareInvitation({ token: invite.token, raw: true }) });
+    expect((await read()).statusCode).toBe(200);
+    expect([403,404]).toContain((await attempt()).statusCode);
+    expect(await state(account.id)).toEqual(empty);
+    await h.revokeShareMember({ ...resource, memberUserId: reader.id, raw: true });
+    expect([403,404]).toContain((await read()).statusCode);
+    expect(await state(account.id)).toEqual(empty);
+  });
+
+  it('rejects a foreign transfer destination without a partial leg and balances an owned pair', async () => {
+    const a = await h.createAccount({ raw: true });
+    const b = await h.createAccount({ raw: true });
+    const other = await h.provisionSecondUserWithBaseCurrency();
+    const foreign = await h.asUser({ cookies: other.cookies, fn: () => h.createAccount({ raw: true }) });
+    const payload = h.buildTransactionPayload({
+      accountId: a.id, amount: 12500, destinationAccountId: foreign.id, destinationAmount: 12500,
+      transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+    });
+    const denied = await h.createTransaction({ payload, raw: false });
+    expect([400,403,404,422]).toContain(denied.statusCode);
+    for (const account of [a,b,foreign]) expect(await state(account.id)).toEqual(empty);
+    await h.createTransaction({ payload: { ...payload, destinationAccountId: b.id }, raw: true });
+    expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
+    expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
+    expect(await state(foreign.id)).toEqual(empty);
+  });
+});

@@ -1,0 +1,50 @@
+name: Lajur isolated book contract
+on:
+  push:
+    branches: [lab/lajur-android-motion-integration-20261216]
+    paths:
+      - .github/workflows/lajur-lab-first-use.yml
+      - scripts/lab/lajur-book-isolation.e2e.ts
+permissions:
+  contents: read
+jobs:
+  lab-book:
+    if: github.repository == 'man612/Kasana' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-local-env
+      - name: Isolated synthetic PostgreSQL and Redis only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e .env.test
+          test ! -e packages/backend/src/tests/lajur-book-isolation.e2e.ts
+          cp scripts/lab/lajur-book-isolation.e2e.ts packages/backend/src/tests/
+          cat > .env.test <<'LAB'
+          APPLICATION_HOST=127.0.0.1
+          APPLICATION_PORT=8081
+          APPLICATION_JWT_SECRET=test-jwt
+          APPLICATION_DB_HOST=test-db
+          APPLICATION_DB_USERNAME=test
+          APPLICATION_DB_PASSWORD=test
+          APPLICATION_DB_DATABASE=budget-tracker_test
+          APPLICATION_DB_PORT=5432
+          APPLICATION_DB_DIALECT=postgres
+          APPLICATION_REDIS_HOST=test-redis
+          JEST_WORKERS_AMOUNT=1
+          SHOW_LOGS_IN_TESTS=false
+          POLYGON_API_KEY=test
+          ALPHA_VANTAGE_API_KEY=test
+          API_LAYER_API_KEYS=test,test
+          FMP_API_KEY=test
+          COINGECKO_API_KEY=test
+          LOGO_DEV_SECRET_KEY=test
+          ADMIN_USERS=test1
+          LAB
+          npm run test:e2e -w packages/backend -- --runTestsByPath packages/backend/src/tests/lajur-book-isolation.e2e.ts --verbose 2>&1 | tee "$RUNNER_TEMP/book.log"
+          # The shared Jest harness permits an empty selection. This lab does not.
+          sed -E 's/\x1B\[[0-9;]*[mK]//g' "$RUNNER_TEMP/book.log" | grep -E 'Tests: +3 passed, 3 total'
