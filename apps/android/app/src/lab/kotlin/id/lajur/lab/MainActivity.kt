@@ -33,6 +33,33 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : ComponentActivity() {
     internal val model: LabModel by viewModels()
+    private val clockEvents = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+            model.refreshClock()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val events = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_DATE_CHANGED)
+            addAction(android.content.Intent.ACTION_TIME_CHANGED)
+            addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, clockEvents, events,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        model.refreshClock()
+    }
+
+    override fun onStop() {
+        unregisterReceiver(clockEvents)
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -73,6 +100,18 @@ internal fun LabApp(model: LabModel) {
                 else if (session.value.firstRun) StartBook(model)
                 else if (shell.failed) BookUnavailable(model.storage.state.value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
+            } else if (shell.clockConflict) {
+                Column(Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(20.dp)) {
+                    EmptyPanel(LajurGlyph.Clock, theme("Periksa tanggal HP", "Check device date"),
+                        theme("Tanggal HP mendahului catatan di buku. Periksa tanggal dan zona waktu sebelum mencatat lagi. Riwayat tetap utuh.",
+                            "Your device date is earlier than a book record. Check the date and time zone before continuing. History is unchanged."),
+                        Modifier.testTag("clock-conflict").semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Action(theme("Periksa ulang", "Check again"), Modifier.fillMaxWidth().testTag("clock-recheck"), true) {
+                            model.refreshClock()
+                        }
+                    }
+                }
             } else {
                 val scrolls = Tab.entries.map { rememberLazyListState() }
 
@@ -136,11 +175,11 @@ internal fun LabApp(model: LabModel) {
 
 internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
-    val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false
+    val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false
 )
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight)
+    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {
@@ -168,7 +207,7 @@ private fun StorageNotice(model: LabModel) {
     val status by model.storage.state.collectAsStateWithLifecycle()
     val s = style
     val message = when (status) {
-        DiskStatus.Changed -> s("Salinan lokal berubah. Simpan otomatis dihentikan.", "Device copy changed. Autosave stopped.")
+        DiskStatus.Changed -> s("Salinan belum terverifikasi. Simpan otomatis berhenti.", "Device copy unverified. Autosave stopped.")
         DiskStatus.ReadFailed -> s("Salinan lokal tidak bisa dibuka. Sesi ini sementara.","Local copy unavailable. This session is temporary.")
         DiskStatus.WriteFailed -> s("Perubahan belum tersimpan di perangkat.","Changes are not saved to this device.")
         DiskStatus.DeleteFailed -> s("Salinan lokal mungkin masih ada.","Local copy may still exist.")

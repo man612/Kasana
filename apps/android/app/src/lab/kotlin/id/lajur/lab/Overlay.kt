@@ -475,7 +475,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                                 })
                             }
                             Panel.Editor -> if (review != null) SimilarEntryBody(review, ledger)
-                            else Editor(requireNotNull(session.draft), ledger, model,
+                            else Editor(requireNotNull(session.draft), ledger, model, session.startedEmpty,
                                 session.saving, reduced, returning,session.templates.firstOrNull{it.id==session.appliedTemplateId},
                                 session.receipt?.let(ledger::canDuplicateReceipt)==true, optionsOpen, { optionsOpen = it },
                                 transferPending, { transferPending = it }, templateFocus) { target ->

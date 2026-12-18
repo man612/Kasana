@@ -184,7 +184,10 @@ internal object BookCodec {
     }
 
     fun seal(book: LocalBook, key: SecretKey): ByteArray {
-        book.validate()
+        // Reconstruct the derived ledger before replacing the only copy.
+        // Net refunds and intermediate chart totals may fail even when the
+        // final balances and transfer sums are valid.
+        book.session()
         val cipher = Cipher.getInstance(algorithm)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val nonce = cipher.iv

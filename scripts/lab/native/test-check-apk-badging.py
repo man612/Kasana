@@ -6,9 +6,9 @@ import unittest
 
 check = runpy.run_path(str(Path(__file__).with_name("check-apk-badging.py")))["check_badging"]
 
-VALID = """package: name='id.lajur.lab' versionCode='1' versionName='0.1.1' compileSdkVersion='35'
+VALID = """package: name='id.lajur.lab' versionCode='1' versionName='0.1.1' compileSdkVersion='36'
 minSdkVersion:'26'
-targetSdkVersion:'35'
+targetSdkVersion:'36'
 uses-permission: name='id.lajur.lab.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 application-debuggable
 """
@@ -30,8 +30,8 @@ class BadgingTest(unittest.TestCase):
                 check(text)
 
     def test_wrong_target_sdk_rejected(self):
-        with self.assertRaisesRegex(ValueError, "targetSdkVersion=35"):
-            check(VALID.replace("targetSdkVersion:'35'", "targetSdkVersion:'34'"))
+        with self.assertRaisesRegex(ValueError, "targetSdkVersion=36"):
+            check(VALID.replace("targetSdkVersion:'36'", "targetSdkVersion:'35'"))
 
     def test_production_non_debug_or_bad_version_rejected(self):
         for text in (

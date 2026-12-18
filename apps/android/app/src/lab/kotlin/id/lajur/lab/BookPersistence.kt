@@ -15,6 +15,9 @@ internal class BookPersistence(private val store: BookStore) {
     private val status = MutableStateFlow(DiskStatus.Off)
     val state = status.asStateFlow()
     @Volatile private var lastWritten: LocalBook? = null
+    // The observation clock may advance on open without rewriting the file.
+    // Keep the actual disk snapshot distinct from that display projection.
+    private var onDisk: LocalBook? = null
     private enum class Mode { Off, Write, Remove }
     private data class Request(val mode: Mode, val revision: Long)
     private val requests = MutableStateFlow(Request(Mode.Off,0))
@@ -33,13 +36,14 @@ internal class BookPersistence(private val store: BookStore) {
             withContext(Dispatchers.IO) {
                 check(store.read() == null)
                 store.save(book)
-                check(store.read() == book)
+                check(store.inspect() == book)
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             status.value = DiskStatus.ReadFailed
             return false
         }
+        onDisk = book
         lastWritten = book
         status.value = DiskStatus.Saved
         return true
@@ -49,7 +53,10 @@ internal class BookPersistence(private val store: BookStore) {
         check(requests.value.mode == Mode.Off)
         confirmedEmpty = false
         val restored = try {
-            withContext(Dispatchers.IO) { store.read()?.session()?.atLocalTime(java.time.LocalDateTime.now()) }
+            withContext(Dispatchers.IO) {
+                onDisk = store.read()
+                onDisk?.session()?.atLocalTime(java.time.LocalDateTime.now())
+            }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             lastWritten = null
@@ -60,6 +67,38 @@ internal class BookPersistence(private val store: BookStore) {
         lastWritten = restored?.committedBook()
         status.value = if (restored == null) DiskStatus.Off else DiskStatus.Saved
         return restored
+    }
+
+    // Run on the single IO writer. Retry is safe only if the last known
+    // revision is still readable and unchanged. A successful rename with a
+    // lost acknowledgement is reconciled by reading the exact candidate.
+    private fun inspect(): LocalBook? = try {
+        store.inspect()
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        throw StaleBook()
+    }
+
+    private fun replace(next: LocalBook) {
+        if (inspect() != onDisk) throw StaleBook()
+        try {
+            store.save(next)
+        } catch (e: Exception) {
+            if (e is CancellationException || e is StaleBook) throw e
+            when (inspect()) {
+                next -> Unit
+                onDisk -> throw e
+                else -> throw StaleBook()
+            }
+            onDisk = next
+            return
+        }
+        val actual = inspect()
+        if (actual != next) {
+            if (actual != onDisk) throw StaleBook()
+            error("Unpublished local revision")
+        }
+        onDisk = next
     }
 
     fun start(scope: CoroutineScope, sessions: StateFlow<Session>) {
@@ -75,7 +114,12 @@ internal class BookPersistence(private val store: BookStore) {
                 status.value = if (removing) DiskStatus.Removing else DiskStatus.Saving
                 val failure = withContext(Dispatchers.IO) {
                     try {
-                        if (removing) store.remove() else store.save(requireNotNull(book))
+                        if (removing) {
+                            if (inspect() != onDisk) throw StaleBook()
+                            store.remove()
+                            check(inspect() == null)
+                            onDisk = null
+                        } else replace(requireNotNull(book))
                         null
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
@@ -84,11 +128,18 @@ internal class BookPersistence(private val store: BookStore) {
                     }
                 }
                 lastWritten = if (failure == null && !removing) book else null
+                if (failure == DiskStatus.Changed) {
+                    // Even a queued removal must not act on an unknown copy.
+                    request(Mode.Off)
+                    status.value = failure
+                    return@collect
+                }
                 if (intent != requests.value) return@collect
                 if (removing || failure != null) {
                     // Don't retry on unrelated focus, theme or draft changes.
                     // Retry explicitly writes the latest committed snapshot.
                     request(Mode.Off)
+                    if (removing && failure == null) confirmedEmpty = true
                     status.value = failure ?: DiskStatus.Off
                 } else if (book == sessions.value.committedBook()) status.value = DiskStatus.Saved
             }
@@ -104,13 +155,14 @@ internal class BookPersistence(private val store: BookStore) {
 
     fun enable() {
         if (status.value !in setOf(DiskStatus.Off,DiskStatus.WriteFailed)) return
+        if (status.value == DiskStatus.Off && !confirmedEmpty) return
         confirmedEmpty = false
         status.value = DiskStatus.Saving
         request(Mode.Write)
     }
 
     fun remove() {
-        if (status.value in setOf(DiskStatus.Off, DiskStatus.Removing, DiskStatus.Changed)) return
+        if (status.value in setOf(DiskStatus.Off, DiskStatus.Removing, DiskStatus.Changed, DiskStatus.ReadFailed, DiskStatus.WriteFailed)) return
         status.value = DiskStatus.Removing
         request(Mode.Remove)
     }

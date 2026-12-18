@@ -709,6 +709,10 @@ class LabRenderTest {
         capture("start-journal-id-390")
         ui.onNodeWithTag("empty-add").performClick()
         ui.onNodeWithTag("amount").performTextInput("12500")
+        ui.onNodeWithText("−Rp12.500", useUnmergedTree = true).assertIsDisplayed()
+        ui.onNodeWithText("Catat pengeluaran", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(bounds("save").height >= 47f)
+        assertTrue(bounds("save").bottom + 10f <= bounds("sheet").bottom)
         capture("start-expense-id-390", dialog = true)
         ui.onNodeWithTag("save").assertIsEnabled().performClick()
         ui.waitUntil(20_000) { ui.activity.model.state.value.saved }
@@ -782,6 +786,79 @@ class LabRenderTest {
             reopen().save(second)
             assertEquals(second, reopen().read())
         } finally { file.delete() }
+    }
+
+    @Test @Config(sdk = [36])
+    fun interruptedFirstWriteRemainsUntouchedEvenWithACompleteCiphertext() {
+        val path = File(ui.activity.cacheDir, "orphan-" + java.util.UUID.randomUUID())
+        val file = android.util.AtomicFile(path)
+        val pending = File(path.path + ".new")
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val first = emptySession(java.time.LocalDateTime.now()).committedBook()!!
+        val bytes = BookCodec.seal(first, key)
+        val store = AtomicBookStore(file, { error("Must not request a key") }, { error("No removal") })
+        try {
+            for (n in listOf(1, bytes.size / 2, bytes.size)) {
+                pending.writeBytes(bytes.copyOf(n))
+                assertTrue(runCatching { store.read() }.isFailure)
+                assertTrue(runCatching { store.save(first) }.isFailure)
+                assertTrue(runCatching { store.remove() }.isFailure)
+                assertFalse(path.exists())
+                assertArrayEquals(bytes.copyOf(n), pending.readBytes())
+            }
+        } finally { file.delete() }
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun largeTextShowsProjectedBalanceAndKeepsTheDraftOnClockChange() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        val model = ui.activity.model
+        ui.runOnIdle {
+            model.chooseBook(false)
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("first-storage").performScrollTo().performClick()
+        ui.onNodeWithTag("storage-choice").performScrollTo().assertIsDisplayed()
+        capture("fresh-settings-large-id-320", dialog = true)
+        ui.onNodeWithTag("close").performClick()
+        ui.onNodeWithTag("first-entry").performScrollTo().performClick()
+        ui.onNodeWithTag("amount").performTextInput("12500")
+        val draft = requireNotNull(model.state.value.draft)
+        ui.runOnIdle { model.refreshClock(java.time.LocalDateTime.now().plusDays(1)) }
+        assertSame(draft, model.state.value.draft)
+        ui.onNodeWithTag("entry-balance").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("save").assertIsDisplayed().assertIsEnabled()
+        assertTrue(bounds("save").height >= 47f)
+        assertTrue(bounds("entry-balance").bottom <= bounds("save").top)
+        capture("fresh-expense-large-id-320", dialog = true)
+        ui.runOnIdle { model.save(); model.save() }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.saved }
+        assertEquals(-12500L, model.state.value.ledger!!.entries.single().signed)
+        ui.runOnIdle { model.refreshClock(java.time.LocalDateTime.now().minusDays(2)) }
+        ui.onNodeWithTag("clock-conflict").assertIsDisplayed()
+        ui.onNodeWithTag("save").assertDoesNotExist()
+        capture("clock-conflict-large-id-320")
+        ui.onNodeWithTag("clock-recheck").performScrollTo().performClick()
+        ui.onNodeWithTag("clock-conflict").assertDoesNotExist()
+        assertEquals(-12500L, model.state.value.ledger!!.balances.values.single())
+    }
+
+    @Test @Config(qualifiers = "in-rID-w600dp-h960dp-port-notnight-mdpi")
+    fun wideLightBookUsesTheSamePreviewAndRollsOverWhileOpen() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        val model = ui.activity.model
+        ui.runOnIdle {
+            model.chooseBook(false)
+            model.refreshClock(java.time.LocalDateTime.of(2026, 12, 31, 23, 59))
+            model.refreshClock(java.time.LocalDateTime.of(2027, 1, 1, 0, 0))
+        }
+        assertEquals(java.time.LocalDate.of(2027, 1, 1), model.state.value.ledger!!.asOf)
+        ui.onNodeWithTag("first-entry").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("amount").performTextInput("999999999999")
+        ui.onNodeWithText("−Rp999.999.999.999", useUnmergedTree = true).assertIsDisplayed()
+        capture("fresh-expense-light-id-600", dialog = true)
     }
 
     @Test fun leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState() {
@@ -3806,6 +3883,8 @@ class LabRenderTest {
         ui.onNodeWithTag("empty-add").assertIsDisplayed()
         ui.onNodeWithTag("journal-planned").assertIsDisplayed()
         assertTrue(bounds("empty-add").bottom + 13f <= bounds("journal-planned").top)
+        assertTrue(bounds("empty-title").bottom + 15f <= bounds("empty-detail").top)
+        assertTrue(bounds("empty-detail").bottom + 23f <= bounds("empty-add").top)
         capture("journal-first-large-id-320")
         ui.onNodeWithTag("empty-add").performClick()
         ui.onNodeWithTag("save").assertIsNotEnabled()

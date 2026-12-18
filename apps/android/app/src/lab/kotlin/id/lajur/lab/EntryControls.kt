@@ -59,6 +59,17 @@ internal fun TemplateShortcut(focus: FocusRequester, enabled: Boolean, open: () 
     }
 }
 
+// A new posting changes only the indicated source by this signed magnitude.
+// Edits also reverse the original legs, so they never use this shortcut.
+internal fun Ledger.balanceAfterEntry(draft: Draft): Long? {
+    if (draft.editingId != null || draft.isPlanned) return null
+    val amount = draft.amount ?: return null
+    val before = balances[draft.from] ?: return null
+    return try {
+        Math.addExact(before, if (draft.kind == Kind.Income) amount else -amount)
+    } catch (_: ArithmeticException) { null }
+}
+
 @Composable
 internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, closing: Boolean, transferPending: Boolean) {
     val s = style
@@ -76,7 +87,11 @@ internal fun EntryFooter(session: Session, ledger: Ledger, model: LabModel, clos
     val title = when {
         session.saving -> s("Menyimpan…", "Saving…")
         retry -> s("Coba lagi", "Retry")
-        else -> s("Simpan simulasi", "Save simulation")
+        draft.editingId != null -> s("Simpan perubahan", "Save changes")
+        draft.isPlanned -> s("Jadwalkan", "Schedule")
+        draft.kind == Kind.Transfer -> s("Catat transfer", "Record transfer")
+        draft.kind == Kind.Income -> s("Catat pemasukan", "Record income")
+        else -> s("Catat pengeluaran", "Record expense")
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {

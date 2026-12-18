@@ -29,10 +29,10 @@ internal fun EmptyPanel(icon: LajurGlyph, title: String, detail: String, modifie
             LajurIcon(icon, tone, Modifier.size(28.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Label(title, 17, true, align = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(12.dp))
+        Label(title, 17, true, align = TextAlign.Center, modifier = Modifier.testTag("empty-title").semantics { heading() })
+        Spacer(Modifier.height(16.dp))
         Label(detail, 13, color = s.muted, align = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 300.dp).padding(horizontal = 6.dp))
+            modifier = Modifier.testTag("empty-detail").widthIn(max = 300.dp).padding(horizontal = 6.dp))
         if (actions != null) {
             Spacer(Modifier.height(24.dp))
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp), content = actions)
@@ -194,7 +194,7 @@ internal fun CreationInterrupted(retry: () -> Unit) {
 @Composable
 internal fun FirstSteps(account: Account, model: LabModel) {
     val s = style
-    val status by model.storage.state.collectAsState()
+    val status = rememberCommitStatus(model)
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("first-steps")) {
         Column(Modifier.fillMaxWidth().background(s.card, RoundedCornerShape(26.dp)).padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,17 +217,18 @@ internal fun FirstSteps(account: Account, model: LabModel) {
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Action(s("Tambah rekening", "Add account"), Modifier.fillMaxWidth().testTag("first-account")) {
-            model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
-        }
-        if (status == DiskStatus.Off) {
-            Spacer(Modifier.height(26.dp))
-            Label(s("Sesi sementara", "Temporary session"), 15, true, modifier = Modifier.padding(horizontal = 12.dp))
-            Spacer(Modifier.height(8.dp))
-            Label(s("Catatan hilang saat sesi berakhir. Penyimpanan bisa diaktifkan di Pengaturan umum.",
-                "Entries disappear when this session ends. Enable storage in General settings."),
-                13, color = s.muted, modifier = Modifier.padding(horizontal = 12.dp))
+        Spacer(Modifier.height(12.dp))
+        CatalogGroup {
+            CatalogRow(s("Tambah rekening", "Add account"), s("Bank atau dompet digital", "Bank or digital wallet"),
+                glyph = LajurGlyph.Cards, modifier = Modifier.testTag("first-account"), open = {
+                    model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
+                })
+            SheetRule()
+            CatalogRow(if (status == DiskStatus.Off) s("Sesi sementara", "Temporary session")
+                else s("Penyimpanan", "Storage"),
+                if (status == DiskStatus.Off) s("Catatan hilang saat sesi berakhir.", "Entries disappear when the session ends.")
+                else s.commitMessage(status), glyph = if (status == DiskStatus.Off) LajurGlyph.Clock else LajurGlyph.Shield,
+                modifier = Modifier.testTag("first-storage"), open = { model.update { copy(panel = Panel.General) } })
         }
     }
 }

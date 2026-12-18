@@ -221,7 +221,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     val detail = when {
                         first && ledger.planned.isNotEmpty() -> s("Transaksi terencana belum mengubah saldo.",
                             "Planned transactions do not affect your balance yet.")
-                        first -> s("Catat pemasukan atau pengeluaran pertamamu.",
+                        first -> s("Catat uang masuk atau keluar.",
                             "Record your first income or expense.")
                         filters.active && filter.isNotBlank() -> s("Coba kata lain atau ubah filter.", "Try a different search or edit filters.")
                         filters.active -> s("Periksa periode dan filter yang dipilih.", "Check the period and filters.")
@@ -233,7 +233,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         if (first) {
                             Action(s("Catat transaksi", "Record a transaction"),
                                 Modifier.fillMaxWidth().testTag("empty-add"), primary = true, onClick = model::openEditor)
-                            Action(s("Transaksi terencana", "Planned transactions"), Modifier.fillMaxWidth().testTag("journal-planned")) {
+                            Action(s("Lihat rencana", "View plans"), Modifier.fillMaxWidth().testTag("journal-planned")) {
                                 model.update { copy(panel = Panel.Planned) }
                             }
                         }

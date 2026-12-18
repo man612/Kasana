@@ -77,13 +77,13 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             modifier=Modifier.padding(start=4.dp,end=4.dp,bottom=8.dp))
     }}
     RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Label(s("Tampilan jurnal","Journal view"),13,true,s.muted)
+        Label(s("Tampilan","Display"),13,true,s.muted)
         CatalogGroup{
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Badge(LajurGlyph.Calendar,symbolColor(LajurGlyph.Calendar))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Label(s("Transaksi mendatang","Upcoming transactions"),14,true)
-                    Label(s("Tampilkan ringkasan terencana di jurnal.","Show the planned summary in the journal."),12,color=s.muted)
+                    Label(s("Tampilkan rencana di Jurnal.","Show the planned summary in the journal."),12,color=s.muted)
                 }
                 SmallToggle(prefs.showUpcoming,true,"general-upcoming"){model.update{copy(general=general.copy(showUpcoming=!general.showUpcoming))}}
             }
@@ -95,7 +95,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             Badge(LajurGlyph.Spark,symbolColor(LajurGlyph.Spark))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 Label(s("Mode ringan","Lightweight mode"),14,true)
-                Label(s("Kurangi gerakan dan gunakan panel solid tanpa efek kaca.",
+                Label(s("Kurangi gerakan dan efek kaca.",
                     "Reduce motion and use solid panels without glass effects."),12,color=s.muted)
             }
             SmallToggle(prefs.lightweight,true,"general-lightweight") {
@@ -152,10 +152,10 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
                 else -> null
             })
         Label(when(status) {
-            DiskStatus.Off -> s("Data uji hilang saat proses aplikasi berakhir. Aktifkan penyimpanan agar tetap ada di ponsel.",
+            DiskStatus.Off -> s("Catatan hilang saat sesi berakhir. Aktifkan simpan otomatis untuk menyimpannya di HP ini.",
                 "Test data is lost when the app process ends. Enable saving to keep it on this device.")
-            DiskStatus.Changed -> s("Salinan di perangkat berubah di sesi lain. Buka ulang aplikasi untuk melihat versi terakhir. Perubahan sesi ini belum disimpan.",
-                "Another session changed the device copy. Reopen the app for the latest version. Session changes are unsaved.")
+            DiskStatus.Changed -> s("Salinan berubah atau gagal diverifikasi. Simpan otomatis berhenti. Buka ulang untuk memeriksa buku.",
+                "The device copy changed or could not be verified. Autosave stopped. Reopen to check the book.")
             DiskStatus.Saving -> s("Menyimpan di perangkat…", "Saving on device…")
             DiskStatus.Saved -> s("Tersimpan di perangkat ini. Tidak disinkronkan ke server.",
                 "Saved on this device. No server sync.")
@@ -166,20 +166,17 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
             DiskStatus.DeleteFailed -> s("Penghapusan belum terverifikasi. Coba lagi.", "Deletion unverified. Retry.")
         }, 13, color=if(status.name.endsWith("Failed")) s.red else s.muted,
             modifier=Modifier.testTag("storage-status").semantics { liveRegion = LiveRegionMode.Polite })
-        if (status == DiskStatus.Changed) return@Column
+        if (status == DiskStatus.Changed || status == DiskStatus.ReadFailed) return@Column
         if (status == DiskStatus.WriteFailed) Action(s("Coba simpan lagi","Retry save"),
             Modifier.fillMaxWidth(),onClick=storage::enable)
-        if (!busy && !confirming) {
-            Action(if (off) s("Aktifkan penyimpanan lokal","Enable local storage")
+        if (!busy && !confirming && status != DiskStatus.WriteFailed) {
+            Action(if (off) s("Aktifkan simpan otomatis","Enable local storage")
                 else s("Hapus salinan lokal","Remove device copy"),
                 Modifier.fillMaxWidth().testTag("storage-choice")) { confirming=true }
         } else if (confirming) {
             Hairline()
             Label(if(off) s("Simpan transaksi, impor, template, sampah, dan pengaturan secara terenkripsi. Draf tidak disimpan. Gunakan data contoh saja.",
                 "Encrypt transactions, imports, templates, trash and settings on this device. Drafts are excluded. Use sample data only.")
-                else if (status == DiskStatus.ReadFailed)
-                    s("Hapus permanen buku yang gagal dibuka? Data contoh tidak dapat menggantikannya.",
-                        "Permanently delete the unreadable book? Sample data cannot restore it.")
                 else s("Hapus data tersimpan dan matikan simpan otomatis? Sesi saat ini tetap terbuka.",
                     "Delete stored data and turn off autosave? The current session stays open."),14)
             val request = remember { BringIntoViewRequester() }

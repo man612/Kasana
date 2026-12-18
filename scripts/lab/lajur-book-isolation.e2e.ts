@@ -11,7 +11,10 @@ async function state(id: string) {
   const account = await Accounts.findByPk(id);
   if (!account) throw new Error('Synthetic account missing');
   const rows = await Transactions.findAll({ where: { accountId: id }, paranoid: false });
-  return { cents: account.currentBalance.toCents(), amounts: rows.map((r) => r.amount.toCents()).sort((a, b) => a - b) };
+  return {
+    cents: account.currentBalance.toCents(),
+    amounts: rows.map((r) => r.amount.toCents()).sort((a, b) => a - b),
+  };
 }
 
 const empty = { cents: 0, amounts: [] };
@@ -62,7 +65,10 @@ describe('Lajur lab first book', () => {
     expect(await state(account.id)).toEqual(empty);
     const resource = { resourceType: RESOURCE_TYPES.account, resourceId: account.id };
     const invite = await h.createShareInvitation({
-      ...resource, inviteeEmail: other.email, permission: SHARE_PERMISSIONS.read, raw: true,
+      ...resource,
+      inviteeEmail: other.email,
+      permission: SHARE_PERMISSIONS.read,
+      raw: true,
     });
     await h.asUser({ cookies: other.cookies, fn: () => h.acceptShareInvitation({ token: invite.token, raw: true }) });
     await verifyAccess(true);
@@ -80,7 +86,10 @@ describe('Lajur lab first book', () => {
     const other = await h.provisionSecondUserWithBaseCurrency();
     const foreign = await h.asUser({ cookies: other.cookies, fn: () => h.createAccount({ raw: true }) });
     const payload = h.buildTransactionPayload({
-      accountId: a.id, amount: 12500, destinationAccountId: foreign.id, destinationAmount: 12500,
+      accountId: a.id,
+      amount: 12500,
+      destinationAccountId: foreign.id,
+      destinationAmount: 12500,
       transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
     });
     const denied = await h.createTransaction({ payload, raw: false });
@@ -120,5 +129,75 @@ describe('Lajur lab first book', () => {
     await h.createTransaction({ payload, raw: true });
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
+  });
+
+  it('characterizes duplicate POST after a discarded transfer acknowledgement', async () => {
+    const a = await h.createAccount({ raw: true });
+    const b = await h.createAccount({ raw: true });
+    const payload = h.buildTransactionPayload({
+      accountId: a.id,
+      destinationAccountId: b.id,
+      amount: 12500,
+      destinationAmount: 12500,
+      transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+    });
+    // Simulate a client dropping the result after commit, not a TCP fault.
+    // This is a negative witness: do NOT use blind retries in the lab client.
+    await h.createTransaction({ payload, raw: false });
+    expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
+    expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
+    await h.createTransaction({ payload, raw: false });
+    expect(await state(a.id)).toEqual({ cents: -2500000, amounts: [1250000, 1250000] });
+    expect(await state(b.id)).toEqual({ cents: 2500000, amounts: [1250000, 1250000] });
+    const ids = async (accountId: string) =>
+      (await Transactions.findAll({ where: { accountId }, paranoid: false })).map((r) => r.transferId).sort();
+    const pairs = await ids(a.id);
+    expect(new Set(pairs).size).toBe(2);
+    expect(pairs.every(Boolean)).toBe(true);
+    expect(await ids(b.id)).toEqual(pairs);
+  });
+
+  it('preserves both independent expenses submitted concurrently on one IDR account', async () => {
+    const account = await h.createAccount({ raw: true });
+    const sends = [12500, 37500].map((amount) =>
+      h.createTransaction({ payload: h.buildTransactionPayload({ accountId: account.id, amount }), raw: true }),
+    );
+    const [[left], [right]] = await Promise.all(sends);
+    expect(left.id).not.toEqual(right.id);
+    expect(await state(account.id)).toEqual({ cents: -5000000, amounts: [1250000, 3750000] });
+  });
+
+  it('removes transaction visibility on revocation and rejects a missing session', async () => {
+    const account = await h.createAccount({ raw: true });
+    const other = await h.provisionSecondUserWithBaseCurrency();
+    const reader = await h.findAppUserByEmail({ email: other.email });
+    const payload = h.buildTransactionPayload({ accountId: account.id, amount: 12500 });
+    const [row] = await h.createTransaction({ payload, raw: true });
+    const resource = { resourceType: RESOURCE_TYPES.account, resourceId: account.id };
+    const invite = await h.createShareInvitation({
+      ...resource,
+      inviteeEmail: other.email,
+      permission: SHARE_PERMISSIONS.read,
+      raw: true,
+    });
+    const read = () => h.getTransactionById({ id: row.id, raw: false });
+    const visible = await h.asUser({
+      cookies: other.cookies,
+      fn: async () => {
+        await h.acceptShareInvitation({ token: invite.token, raw: true });
+        return read();
+      },
+    });
+    expect(visible.statusCode).toBe(200);
+    expect(visible.body.response?.id).toBe(row.id);
+    expect(visible.body.response?.canEdit).toBe(false);
+    await h.revokeShareMember({ ...resource, memberUserId: reader.id, raw: true });
+    const denied = await h.asUser({ cookies: other.cookies, fn: read });
+    expect(denied.statusCode).toBe(200);
+    expect(denied.body.response).toBeNull();
+    const absent = await h.withoutSession(read);
+    expect(absent.statusCode).toBe(401);
+    expect(absent.body.response).toBeFalsy();
+    expect(await state(account.id)).toEqual({ cents: -1250000, amounts: [1250000] });
   });
 });

@@ -107,7 +107,7 @@ internal fun SimilarEntryActions(review: SimilarEntry, model: LabModel, enabled:
 }
 
 internal fun Style.commitMessage(status: DiskStatus) = when (status) {
-    DiskStatus.Changed -> invoke("Salinan berubah di sesi lain", "Changed in another session")
+    DiskStatus.Changed -> invoke("Salinan belum terverifikasi", "Device copy unverified")
     DiskStatus.Off -> invoke("Hanya di sesi ini", "This session only")
     DiskStatus.Saving -> invoke("Menyimpan ke perangkat…", "Saving to device…")
     DiskStatus.Saved -> invoke("Tersimpan di perangkat", "Saved on device")
@@ -120,8 +120,9 @@ internal fun Style.commitMessage(status: DiskStatus) = when (status) {
 @Composable
 internal fun rememberCommitStatus(model: LabModel): DiskStatus {
     val status by model.storage.state.collectAsStateWithLifecycle()
+    val current by model.state.collectAsStateWithLifecycle()
     // The previous write can still show Saved before the collector sees a new ledger.
-    return if (status == DiskStatus.Saved && !model.storage.includes(model.state.value)) DiskStatus.Saving else status
+    return if (status == DiskStatus.Saved && !model.storage.includes(current)) DiskStatus.Saving else status
 }
 
 @Composable

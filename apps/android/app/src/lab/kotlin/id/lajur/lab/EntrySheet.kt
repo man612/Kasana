@@ -40,7 +40,7 @@ import id.lajur.mobile.AmountInput
 // UI-only state lives at the sheet boundary. The draft and validation still belong to Session.
 @Composable
 internal fun Editor(
-    draft: Draft, ledger: Ledger, model: LabModel, saving: Boolean, reduced: Boolean,
+    draft: Draft, ledger: Ledger, model: LabModel, freshBook: Boolean, saving: Boolean, reduced: Boolean,
     returningFrom: Panel?, appliedTemplate:TransactionTemplate?, duplicateEligible:Boolean,
     more: Boolean, showOptions: (Boolean) -> Unit,
     confirmTransfer: Boolean, askTransfer: (Boolean) -> Unit, templateFocus: FocusRequester, open: (Panel) -> Unit
@@ -175,6 +175,26 @@ internal fun Editor(
             Detail(Modifier.fillMaxWidth(), stacked = true)
         }
     } }
+    if (freshBook && transfer && ledger.accounts.size == 1) {
+        Label(s("Tambahkan rekening kedua di menu Rekening untuk melakukan transfer.",
+            "Add a second account in Accounts to transfer money."), 12, color = s.muted,
+            modifier = Modifier.testTag("transfer-needs-account"))
+    } else if (freshBook && draft.editingId == null && draft.amount != null) {
+        if (draft.isPlanned) {
+            Label(s("Rencana belum mengubah saldo.", "Plans do not change the balance yet."),
+                12, color = s.muted, modifier = Modifier.testTag("planned-balance"))
+        } else if (ledger.accepts(draft)) {
+            val after = ledger.balanceAfterEntry(draft)
+            if (after != null) {
+                val tone = if (after < 0L) s.red else s.text
+                ValuePair(s.money(after), Modifier.fillMaxWidth().testTag("entry-balance")
+                    .semantics(mergeDescendants = true) { }.padding(horizontal = 8.dp), tone) {
+                    Label(if (transfer) s("Sisa di rekening asal", "Source balance after transfer")
+                        else s("Saldo setelah dicatat", "Balance after posting"), 12, color = s.muted)
+                }
+            }
+        }
+    }
     if (transfer && draft.to != null) {
         val reversed = ledger.reverseTransfer(draft)
         if (reversed != null) {

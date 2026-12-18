@@ -12,6 +12,8 @@ import javax.crypto.SecretKey
 
 internal interface BookStore {
     fun read(): LocalBook?
+    // Unlike opening a session, inspection cannot acquire a newer owner's lease.
+    fun inspect(): LocalBook? = read()
     fun save(book: LocalBook)
     fun remove()
 }
@@ -33,8 +35,13 @@ internal class BookGate {
             target.read().also { readable = true }
         }
 
+        override fun inspect(): LocalBook? = synchronized(this@BookGate) {
+            if (seen != revision || !readable) throw StaleBook()
+            target.read()
+        }
+
         private fun change(action: () -> Unit) = synchronized(this@BookGate) {
-            if (seen != revision) throw StaleBook()
+            if (seen != revision || !readable) throw StaleBook()
             // A failed readback can follow a successful rename. Invalidate
             // competing owners even if this writer doesn't report success.
             revision += 1
@@ -43,7 +50,6 @@ internal class BookGate {
         }
 
         override fun save(book: LocalBook) = change {
-            check(readable)
             target.save(book)
         }
 
@@ -93,7 +99,15 @@ internal class AtomicBookStore(
         return base.exists() || File(base.path + ".bak").exists() || File(base.path + ".new").exists()
     }
 
+    // An interrupted first write has no committed base. Even a complete
+    // ciphertext in .new is not a published revision. Keep it untouched.
+    private fun rejectOrphan() {
+        val base = file.baseFile
+        check(base.exists() || File(base.path + ".bak").exists() || !File(base.path + ".new").exists())
+    }
+
     private fun bytes(): ByteArray? {
+        rejectOrphan()
         val stream = try { file.openRead() } catch (e: FileNotFoundException) {
             if (hasCopy()) throw e
             return null
@@ -131,6 +145,7 @@ internal class AtomicBookStore(
     override fun save(book: LocalBook) {
         // A missing alias may be temporary. Never generate a replacement
         // while an encrypted copy or an unfinished write is still present.
+        rejectOrphan()
         val sealed = BookCodec.seal(book, key(!hasCopy()))
         val output = file.startWrite()
         try {
@@ -147,6 +162,7 @@ internal class AtomicBookStore(
         check(sealed.contentEquals(bytes()))
     }
     override fun remove() {
+        rejectOrphan()
         file.delete()
         check(bytes() == null)
         deleteKey()

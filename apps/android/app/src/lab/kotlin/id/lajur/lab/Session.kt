@@ -80,7 +80,7 @@ internal data class Session(
     val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null,
     val similar: SimilarEntry? = null,
     val firstRun: Boolean = false, val startedEmpty: Boolean = false,
-    val creationFailed: Boolean = false
+    val creationFailed: Boolean = false, val clockConflict: Boolean = false
 ) {
     fun back(): Session = when {
         saving -> this
@@ -227,15 +227,26 @@ internal fun emptySession(now: java.time.LocalDateTime): Session {
         startedEmpty = true)
 }
 
-// Sample clocks are intentionally frozen. Never move committed entries into
-// the future when the device clock goes backwards, or retime a draft.
+// A cached observation date is not a posting. A corrected clock may move
+// it back, but never strand an opening, posting or restorable row in the future.
+private fun Ledger.canObserve(day: java.time.LocalDate): Boolean = day >= asOf ||
+    (accounts.none { it.openingDate?.isAfter(day) == true } &&
+        postedByDay.keys.none { it > day } &&
+        deleted.none { batch -> !batch.planned && batch.entries.any { it.date > day } })
+
 internal fun Session.atLocalTime(now: java.time.LocalDateTime): Session {
     val book = ledger ?: return this
     if (!startedEmpty || saving || panel != null || draft != null) return this
-    val date = maxOf(book.asOf, now.toLocalDate())
+    val date = now.toLocalDate()
     val time = now.toLocalTime().withSecond(0).withNano(0)
-    if (book.asOf == date && book.asOfTime == time) return this
-    return copy(ledger = book.copy(asOf = date, asOfTime = time))
+    if (!book.canObserve(date) || undoLedger?.canObserve(date) == false)
+        return copy(clockConflict = true)
+    if (book.asOf == date && book.asOfTime == time && !clockConflict) return this
+    val months = java.time.temporal.ChronoUnit.MONTHS.between(
+        java.time.YearMonth.from(book.asOf), java.time.YearMonth.from(date))
+    val position = if (offset == 0) 0 else (offset + months).coerceIn(0L, 11L).toInt()
+    return copy(ledger = book.copy(asOf = date, asOfTime = time),
+        undoLedger = undoLedger?.copy(asOf = date, asOfTime = time), offset = position, clockConflict = false)
 }
 
 // Only committed synthetic data may leave memory after explicit local opt-in.
@@ -249,8 +260,23 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
 
     init {
         storage.start(viewModelScope, state)
+        viewModelScope.launch {
+            state.collect { session ->
+                if (pendingClock && !session.saving && session.draft == null && session.panel == null)
+                    refreshClock()
+            }
+        }
         load()
     }
+    private var pendingClock = false
+
+    fun refreshClock(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) {
+        val current = mutable.value
+        if (!current.startedEmpty) return
+        pendingClock = current.saving || current.draft != null || current.panel != null
+        if (!pendingClock) mutable.value = current.atLocalTime(now)
+    }
+
     fun load() {
         if (mutable.value.ledger != null || (generation > 0 && !mutable.value.failed)) return
         val ticket = ++generation
@@ -1074,6 +1100,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
     fun openEditor() = update {
         if (panel != null || ledger == null) return@update this
         val live = atLocalTime(java.time.LocalDateTime.now())
+        if (live.clockConflict) return@update live
         val new = general.draft(requireNotNull(live.ledger))
         live.copy(panel = Panel.Editor, draft = new, original = new, saved = false, saveFailed = false, createMore = false, appliedTemplateId=null)
     }

@@ -4,15 +4,15 @@
 Android source batch; use the Git history and Actions run for the exact
 integrated SHA. No result below claims full native acceptance.
 
-| Gate | Witness or limitation |
-| --- | --- |
-| G-N0 recovery | Exact base/tree and isolated writer assignment in [START-HERE](START-HERE.md). |
-| G-N1 private cloud | Reusable Only me draft and JDK test present; standalone environment lacks an accepted Android SDK; publish/new-task reuse not demonstrated. Use the independent pre-provisioned runner for first build. |
-| G-N2 Android evidence | Local Gradle configuration and host Kotlin/Compose diagnostics executed; 8 focused ledger tests passed in the host harness. Lab APK, lint, host Compose PNG and exact hosted check not yet observed at this checkpoint. |
-| G-N3/4 | Source contains the four Android destinations, chart, Add editor, nested pickers, and local Design Lab. The frozen real web fixture generator projects 572 records, 6 accounts, 11 categories and 4 recurring entries. The fixture does not establish server-side writes, full route parity or physical visual quality. |
-| G-N5–G-N8 | Isolated HTTP/persisted parity, physical performance, in-place update and owner acceptance remain open. No publication or cutover. |
-| I-R0 | Latest [iOS addendum readback](IOS-ADDENDUM-READBACK.md) amends this checkpoint in place. Android-only code compiles on Android/JVM paths; that is not iOS evidence. |
-| I-R1–5 | Actual shared app and simulator witness pending. No physical iPhone/signing, no distribution approval; App Store and license review open. |
+| Gate                  | Witness or limitation                                                                                                                                                                                                                                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G-N0 recovery         | Exact base/tree and isolated writer assignment in [START-HERE](START-HERE.md).                                                                                                                                                                                                                                          |
+| G-N1 private cloud    | Reusable Only me draft and JDK test present; standalone environment lacks an accepted Android SDK; publish/new-task reuse not demonstrated. Use the independent pre-provisioned runner for first build.                                                                                                                 |
+| G-N2 Android evidence | Local Gradle configuration and host Kotlin/Compose diagnostics executed; 8 focused ledger tests passed in the host harness. Lab APK, lint, host Compose PNG and exact hosted check not yet observed at this checkpoint.                                                                                                 |
+| G-N3/4                | Source contains the four Android destinations, chart, Add editor, nested pickers, and local Design Lab. The frozen real web fixture generator projects 572 records, 6 accounts, 11 categories and 4 recurring entries. The fixture does not establish server-side writes, full route parity or physical visual quality. |
+| G-N5–G-N8             | Isolated HTTP/persisted parity, physical performance, in-place update and owner acceptance remain open. No publication or cutover.                                                                                                                                                                                      |
+| I-R0                  | Latest [iOS addendum readback](IOS-ADDENDUM-READBACK.md) amends this checkpoint in place. Android-only code compiles on Android/JVM paths; that is not iOS evidence.                                                                                                                                                    |
+| I-R1–5                | Actual shared app and simulator witness pending. No physical iPhone/signing, no distribution approval; App Store and license review open.                                                                                                                                                                               |
 
 Prior checks: official pinned wrapper and JDK/SDK command-line archive digests
 verified. Bash syntax and actionlint passed; public identity and maintained
@@ -507,3 +507,29 @@ denial, member read and revocation, denied transfer and an injected failure
 after the destination insert. The existing auth mock, real API handlers and
 isolated PostgreSQL do not constitute an Android session or a live login.
 Required repository checks and release settings are unchanged.
+
+### Local continuity and isolation · 18 December 2026 WIB
+
+Baseline d5ac768 (preview 50241718992, lab book 50241718788). Candidate
+evidence must come from fresh runs on the new tree. The 96 route inventory
+still marks 87 partial and 9 structural-open.
+
+- G-N3/4: new-book entry shows source balance before posting. Temporary
+  storage and settings are reachable from the initial wallet. Recheck the
+  empty journal, negative balance, large text and clock conflict renders.
+- G-N5: compare the disk revision before autosave and inspect after writing.
+  A mismatched or unreadable revision suspends replacement and deletion.
+  Reconstruct the ledger before sealing. Never promote an orphan staging
+  file. A corrected clock can rewind the observation date while preserving
+  entries, undo and drafts. A conflict with existing history requires a
+  date check. Model restarts and host IO faults are not OS process kills.
+- The shared BookSync contract is serial, memory-only and disconnected.
+  It tests invalidation and ambiguous writes. It is not a durable outbox,
+  a new authentication method or a multi-user file format. The HTTP lab
+  deliberately characterizes the risk of resending an acknowledged transfer
+  after discarding the response. Do not silently retry a POST. A reviewed
+  server command identity and reconciliation protocol are still required.
+- G-N6 physical performance and G-N7 installed update remain open. Align
+  packaging checks to SDK 36 and reject incompatible stable identity or
+  version metadata. Sample signing creates a disposable key each run.
+  Metadata tests do not verify an APK. G-N8 still requires owner review.

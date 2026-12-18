@@ -21,7 +21,7 @@ if [[ -x "$isolated_root/jdk-17/bin/javac" && -x "$isolated_root/jdk-17/bin/jlin
 fi
 isolated_sdk="$isolated_root/android-sdk"
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-"$isolated_sdk"}}
-if [[ -s "$sdk/platforms/android-35/android.jar" && -x "$sdk/build-tools/35.0.0/aapt2" && -x "$sdk/build-tools/35.0.0/apksigner" ]]; then
+if [[ -s "$sdk/platforms/android-36/android.jar" && -x "$sdk/build-tools/35.0.0/aapt2" && -x "$sdk/build-tools/35.0.0/apksigner" ]]; then
   export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
   "$here/preflight.sh" --require-sdk
   exit 0
@@ -64,7 +64,7 @@ if [[ ! -s "$sdk/licenses/android-sdk-license" ]]; then
   exit 4
 fi
 # Fail instead of silently accepting any new terms; no extra packages/emulator.
-"$tools/bin/sdkmanager" --sdk_root="$sdk" --install 'platforms;android-35' 'build-tools;35.0.0' < /dev/null
+"$tools/bin/sdkmanager" --sdk_root="$sdk" --install 'platforms;android-36' 'build-tools;35.0.0' < /dev/null
 export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
 "$here/preflight.sh" --require-sdk
 printf 'export ANDROID_HOME=%q ANDROID_SDK_ROOT=%q\n' "$ANDROID_HOME" "$ANDROID_SDK_ROOT"

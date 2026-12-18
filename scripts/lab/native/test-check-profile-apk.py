@@ -10,7 +10,7 @@ checks = runpy.run_path(str(Path(__file__).with_name("check-profile-apk.py")))
 
 VALID = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 package="id.lajur.lab.profile.sample" android:versionCode="17" android:versionName="0.1.17">
-  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <uses-permission android:name="id.lajur.lab.profile.sample.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
   <application android:debuggable="false" android:allowBackup="false" android:usesCleartextTraffic="false">
     <profileable android:shell="true" />
@@ -19,6 +19,19 @@ package="id.lajur.lab.profile.sample" android:versionCode="17" android:versionNa
 
 
 class ProfileChecks(unittest.TestCase):
+    def test_update_requires_a_stable_identity_and_strictly_higher_code(self):
+        old = dict(package=checks["PACKAGE"]["stable"], version=20261217, certificate="a" * 64)
+        new = dict(old, version=20261218)
+        check = checks["check_update"]
+        check(old, new)
+        for change in (dict(version=20261217), dict(version=20261216), dict(version=2100000001),
+                       dict(version=True), dict(certificate="b" * 64), dict(certificate=""),
+                       dict(package=checks["PACKAGE"]["sample"])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(old, dict(new, **change))
+        with self.assertRaises(ValueError):
+            check(dict(old, package=checks["PACKAGE"]["sample"]), new)
+
     def test_sample_and_stable_separate_ids(self):
         manifest = checks["verify_manifest"]
         self.assertEqual(manifest(ET.fromstring(VALID), "sample", 17), checks["PACKAGE"]["sample"])
@@ -42,6 +55,7 @@ class ProfileChecks(unittest.TestCase):
             VALID.replace(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", ".INTERNET"),
             VALID.replace("<uses-sdk", '<uses-permission-sdk-23 android:name="android.permission.INTERNET" /><uses-sdk'),
             VALID.replace('android:shell="true"', 'android:shell="false"'),
+            VALID.replace('android:targetSdkVersion="36"', 'android:targetSdkVersion="35"'),
             VALID.replace('android:minSdkVersion="26"', 'android:minSdkVersion="25"'),
             VALID.replace('android:versionCode="17"', 'android:versionCode="18"'),
         ):

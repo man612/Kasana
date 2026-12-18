@@ -34,7 +34,7 @@ def check_badging(badging):
             raise ValueError(f"expected exactly one {label}={value} record")
 
     expect_sdk("minSdkVersion", {"sdkVersion", "minSdkVersion"}, 26)
-    expect_sdk("targetSdkVersion", {"targetSdkVersion"}, 35)
+    expect_sdk("targetSdkVersion", {"targetSdkVersion"}, 36)
     if lines.count("application-debuggable") != 1:
         raise ValueError("expected exactly one debuggable application marker")
 
@@ -56,4 +56,4 @@ if __name__ == "__main__":
         code, name = check_badging(Path(sys.argv[1]).read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise SystemExit(f"APK badging verification failed: {error}") from error
-    print(f"APK badging verified: lab, versionCode={code}, minSdk=26, targetSdk=35, debuggable")
+    print(f"APK badging verified: lab, versionCode={code}, minSdk=26, targetSdk=36, debuggable")

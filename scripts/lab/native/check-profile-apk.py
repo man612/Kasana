@@ -9,13 +9,32 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 PACKAGE = {"sample": "id.lajur.lab.profile.sample", "stable": "id.lajur.lab.profile"}
 
 
+def check_update(previous, candidate):
+    """Compare independently verified metadata, never substitute for apksigner.
+
+    Conservative same-certificate lab track. Key rotation needs separate review.
+    A sample uses a disposable signer and is never an update channel.
+    """
+    for data in (previous, candidate):
+        if data["package"] != PACKAGE["stable"]:
+            raise ValueError("not the stable lab package")
+        if type(data["version"]) is not int or not 1 <= data["version"] <= 2_100_000_000:
+            raise ValueError("invalid build version")
+        if not re.fullmatch("[a-f0-9]{64}", data["certificate"]):
+            raise ValueError("invalid certificate digest")
+    if previous["certificate"] != candidate["certificate"]:
+        raise ValueError("incompatible certificate")
+    if previous["version"] >= candidate["version"]:
+        raise ValueError("update must advance the version")
+
+
 def verify_manifest(root, track, code):
     if root.tag != "manifest" or root.get("package") != PACKAGE[track]:
         raise ValueError("wrong synthetic Profile package")
     if root.get(ANDROID + "versionCode") != str(code) or root.get(ANDROID + "versionName") != f"0.1.{code}":
         raise ValueError("APK version does not match the requested build version")
     sdk = root.findall("uses-sdk")
-    if len(sdk) != 1 or sdk[0].get(ANDROID + "minSdkVersion") != "26" or sdk[0].get(ANDROID + "targetSdkVersion") != "35":
+    if len(sdk) != 1 or sdk[0].get(ANDROID + "minSdkVersion") != "26" or sdk[0].get(ANDROID + "targetSdkVersion") != "36":
         raise ValueError("APK does not carry the admitted min/target SDKs")
     expected_private = PACKAGE[track] + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
     for permission in root:

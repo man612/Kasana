@@ -90,6 +90,20 @@ actual_fingerprint=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest: /{print $
 "$analyzer" manifest print "$debug" > "$tmp/debug-manifest.xml"
 python3 "$repo/scripts/lab/native/check-profile-apk.py" "$track" "$version" "$tmp/profile-manifest.xml" "$tmp/debug-manifest.xml" "$mapping" > "$tmp/profile.txt"
 
+# Compare the actual verified output to the declared previous stable lab
+# identity. A first install has no predecessor. Sample keys are disposable.
+if [[ "$track" = stable && "$previous" != 0 ]]; then
+  python3 - "$repo/scripts/lab/native/check-profile-apk.py" "$tmp/profile-manifest.xml" "$previous" "$fingerprint" "$actual_fingerprint" <<'PYTHON'
+import runpy, sys, xml.etree.ElementTree as ET
+script, manifest, previous, expected, actual = sys.argv[1:]
+checks = runpy.run_path(script)
+root = ET.parse(manifest).getroot()
+checks["check_update"](
+    dict(package=checks["PACKAGE"]["stable"], version=int(previous), certificate=expected),
+    dict(package=root.get("package"), version=int(root.get(checks["ANDROID"] + "versionCode")), certificate=actual),
+)
+PYTHON
+fi
 entries=$(unzip -Z1 "$signed")
 if grep -Eiq '(^|/)([.]env[^/]*|[^/]+[.](pem|key|jks|p12|keystore))$' <<< "$entries"; then
   echo 'Unexpected credential-shaped entry in Profile APK.' >&2; exit 1
