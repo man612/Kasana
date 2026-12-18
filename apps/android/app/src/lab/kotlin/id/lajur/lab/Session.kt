@@ -55,7 +55,7 @@ internal data class Session(
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
     val selectedVehicleId:String?=null,val vehicleIssue:VehicleIssue?=null,
-    val general:GeneralPrefs=GeneralPrefs(),val journalExport:Boolean=false,val exportRequest:ExportSpec?=null,val exportStatus:ExportStatus?=null,
+    val general:GeneralPrefs=GeneralPrefs(),val journalExport:Boolean=false,val exportRequest:ExportRequest?=null,val exportStatus:ExportStatus?=null,
     val payeeModeDraft:PayeeCategoryMode=PayeeCategoryMode.Enforce,val payeeSettingsError:Boolean=false,
     val register:RegisterWizard=RegisterWizard(),val registerPickPending:Boolean=false,val registerDateOrder:CsvDateOrder=CsvDateOrder.DayFirst,val registerConfirm:Boolean=false,
     val csv:CsvWizard=CsvWizard(),val csvPickPending:Boolean=false,val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
@@ -116,7 +116,7 @@ internal data class Session(
         panel==Panel.PortfolioImport -> when(portfolioImport.stage){
             CsvStage.Upload,CsvStage.Done->copy(panel=Panel.PortfolioDetail,portfolioImport=PortfolioImportWizard(),portfolioPickPending=false)
             CsvStage.Map->copy(portfolioImport=PortfolioImportWizard(),portfolioPickPending=false)
-            CsvStage.Review->copy(portfolioImport=portfolioImport.copy(stage=CsvStage.Map,preview=null,selected=emptySet(),issue=null))
+            CsvStage.Review->copy(portfolioImport=portfolioImport.copy(stage=CsvStage.Map,preview=null,selected=emptySet(),issue=null,review=null))
         }
         panel==Panel.PortfolioDetail -> copy(panel=Panel.Investments,portfolioId=null,portfolioEventId=null,portfolioError=false)
         panel==Panel.PortfolioEditor -> copy(panel=if(portfolioId==null)Panel.Investments else Panel.PortfolioDetail,portfolioError=false)
@@ -422,7 +422,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(c.panel!=Panel.RegisterImport||c.saving||c.register.preview!=null||c.register.result!=null)return
         val ticket=generation;mutable.value=c.copy(saving=true,register=c.register.copy(issue=null))
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{ledger.previewRegister(text,c.register.format,c.registerDateOrder)}}
+            val result=withContext(Dispatchers.Default){runCatching{require(text.length<=TRADE_PASTE_LIMIT);ledger.previewRegister(text,c.register.format,c.registerDateOrder)}}
             if(ticket!=generation||mutable.value.panel!=Panel.RegisterImport)return@launch
             mutable.value=result.fold(onSuccess={p->c.copy(saving=false,register=c.register.copy(preview=p))},onFailure={c.copy(saving=false,register=c.register.copy(issue=CsvIssue.Format))})
         }
@@ -468,7 +468,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(c.panel!=Panel.PortfolioImport||c.portfolioImport.stage!=CsvStage.Upload||c.saving)return
         val ticket=generation;mutable.value=c.copy(saving=true,portfolioImport=c.portfolioImport.copy(issue=null))
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{parseCsv(text)}}
+            val result=withContext(Dispatchers.Default){runCatching{require(text.length<=TRADE_PASTE_LIMIT);parseCsv(text)}}
             if(ticket!=generation||mutable.value.panel!=Panel.PortfolioImport)return@launch
             mutable.value=result.fold(onSuccess={t->c.copy(saving=false,portfolioImport=PortfolioImportWizard(CsvStage.Map,t,defaultPortfolioImportMap(t)))},
                 onFailure={c.copy(saving=false,portfolioImport=PortfolioImportWizard(issue=CsvIssue.Format))})
@@ -480,19 +480,43 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(c.panel!=Panel.PortfolioImport||c.saving||c.portfolioImport.stage!=CsvStage.Map||!m.valid(t))return
         val ticket=generation;mutable.value=c.copy(saving=true,portfolioImport=c.portfolioImport.copy(issue=null))
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{ledger.previewPortfolioImport(id,t,m)}}
+            val result=withContext(Dispatchers.Default){runCatching{
+                val preview=ledger.previewPortfolioImport(id,t,m)
+                val w=c.portfolioImport.copy(stage=CsvStage.Review,preview=preview,selected=preview.recommended,issue=null)
+                w.copy(review=ledger.projectTrades(id,w))
+            }}
             if(ticket!=generation||mutable.value.panel!=Panel.PortfolioImport)return@launch
-            mutable.value=result.fold(onSuccess={p->c.copy(saving=false,portfolioImport=c.portfolioImport.copy(stage=CsvStage.Review,preview=p,selected=p.recommended,issue=null))},
+            mutable.value=result.fold(onSuccess={w->c.copy(saving=false,portfolioImport=w)},
                 onFailure={c.copy(saving=false,portfolioImport=c.portfolioImport.copy(issue=CsvIssue.Mapping))})
         }
     }
-    fun commitPortfolioImport(){
+    private var projectionJob:kotlinx.coroutines.Job?=null
+    fun selectTrades(expected:PortfolioImportWizard,selection:Set<Int>){
+        val c=mutable.value
+        val ledger=c.ledger?:return
+        val id=c.portfolioId?:return
+        val preview=expected.preview?:return
+        if(c.saving||c.panel!=Panel.PortfolioImport||expected!==c.portfolioImport||
+            expected.stage!=CsvStage.Review||selection==expected.selected||!preview.recommended.containsAll(selection))return
+        val next=expected.copy(selected=selection.toSet(),issue=null,review=null)
+        projectionJob?.cancel()
+        mutable.value=c.copy(portfolioImport=next)
+        projectionJob=viewModelScope.launch{
+            val review=withContext(Dispatchers.Default){runCatching{ledger.projectTrades(id,next)}.getOrNull()}
+            val live=mutable.value
+            if(live.panel!=Panel.PortfolioImport||live.portfolioImport!==next||live.ledger!==ledger||live.portfolioId!=id)return@launch
+            mutable.value=live.copy(portfolioImport=next.copy(review=review,issue=if(review==null)CsvIssue.Commit else null))
+        }
+    }
+
+    fun commitPortfolioImport(review:TradeReview){
         val c=mutable.value;val ledger=c.ledger?:return;val id=c.portfolioId?:return
         val t=c.portfolioImport.table?:return;val m=c.portfolioImport.mapping?:return
         if(c.panel!=Panel.PortfolioImport||c.saving||c.portfolioImport.stage!=CsvStage.Review||c.portfolioImport.selected.isEmpty())return
+        if(c.portfolioImport.review!==review||review.after==null||!review.matches(ledger,id,c.portfolioImport))return
         val ticket=generation;mutable.value=c.copy(saving=true,portfolioImport=c.portfolioImport.copy(issue=null))
         viewModelScope.launch{
-            val result=withContext(Dispatchers.Default){runCatching{ledger.importPortfolioTrades(id,t,m,c.portfolioImport.selected,java.util.UUID.randomUUID().toString())}}
+            val result=withContext(Dispatchers.Default){runCatching{ledger.importPortfolioTrades(id,t,m,c.portfolioImport.selected,java.util.UUID.randomUUID().toString(),review)}}
             if(ticket!=generation||mutable.value.panel!=Panel.PortfolioImport)return@launch
             mutable.value=result.fold(onSuccess={(next,r)->c.copy(ledger=next,saving=false,undoLedger=null,saved=false,
                 portfolioImport=PortfolioImportWizard(stage=CsvStage.Done,result=r))},
@@ -751,7 +775,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
     }
     fun mapStatementText(text:String){
         val c=mutable.value;val ledger=c.ledger?:return
-        if(c.panel!=Panel.StatementImport||c.saving||text.isBlank()||text.length>100000)return
+        if(c.panel!=Panel.StatementImport||c.saving||text.isBlank()||text.length>STATEMENT_PASTE_LIMIT)return
         val ticket=generation
         mutable.value=c.copy(saving=true,sourceIssue=null)
         viewModelScope.launch{
@@ -839,32 +863,44 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         if(current.panel!=Panel.DataExportConfigure||current.saving||!spec.valid(ledger))return false
         if(current.journalExport != (spec.journal != null))return false
         if(current.journalExport && spec.journal != current.journalQuery(ledger))return false
-        mutable.value=current.copy(saving=true,exportRequest=spec,exportStatus=null)
+        mutable.value=current.copy(saving=true,exportRequest=ExportRequest(ledger,spec),exportStatus=null)
         return true
     }
-    fun failExport(){
+    fun failExport(request:ExportRequest){
         val current=mutable.value
-        if(current.panel==Panel.DataExportConfigure&&current.exportRequest!=null)
+        if(current.panel==Panel.DataExportConfigure && current.exportRequest===request)
             mutable.value=current.copy(saving=false,exportRequest=null,exportStatus=ExportStatus.Failed)
     }
-    fun completeExport(uri:android.net.Uri?){
+    fun completeExport(request:ExportRequest,uri:android.net.Uri?){
         val current=mutable.value
-        val request=current.exportRequest?:return
-        val ledger=current.ledger?:return
-        if(current.panel!=Panel.DataExportConfigure||!current.saving)return
-        // A duplicate ActivityResult cannot run a second write.
+        if(current.panel!=Panel.DataExportConfigure || !current.saving || current.exportRequest!==request)return
+        if(uri==null){
+            mutable.value=current.copy(exportRequest=null,saving=false,exportStatus=ExportStatus.Cancelled)
+            return
+        }
+        val spec=request.spec
+        val ledger=request.book
+        if(uri.scheme!="content" || uri.authority.isNullOrBlank() || current.ledger!==ledger ||
+            current.journalExport!=(spec.journal!=null) || (spec.journal!=null && spec.journal!=current.journalQuery(ledger))){
+            failExport(request)
+            return
+        }
+        // Consume exactly once before dispatch, including on a slow provider.
         mutable.value=current.copy(exportRequest=null)
-        if(uri==null){mutable.value=current.copy(exportRequest=null,saving=false,exportStatus=ExportStatus.Cancelled);return}
         val ticket=generation
         viewModelScope.launch{
-            val result=withContext(Dispatchers.IO){runCatching{
-                val bundle=ledger.exportBundle(request)
-                val output=getApplication<Application>().contentResolver.openOutputStream(uri,"wt")
-                    ?:error("Document output is unavailable")
-                output.use{writeExport(bundle,request.format,it)}
-            }}
-            if(generation!=ticket||mutable.value.panel!=Panel.DataExportConfigure)return@launch
-            mutable.value=mutable.value.copy(saving=false,exportRequest=null,exportStatus=if(result.isSuccess)ExportStatus.Saved else ExportStatus.Failed)
+            val status=withContext(Dispatchers.IO){
+                try{
+                    val bundle=ledger.exportBundle(spec)
+                    val resolver=getApplication<Application>().contentResolver
+                    verifiedExport(bundle,spec.format,{resolver.openOutputStream(uri,"wt")},{resolver.openInputStream(uri)})
+                }catch(e:Exception){
+                    if(e is java.util.concurrent.CancellationException)throw e
+                    ExportStatus.Failed
+                }
+            }
+            if(generation!=ticket || mutable.value.panel!=Panel.DataExportConfigure || mutable.value.ledger!==ledger)return@launch
+            mutable.value=mutable.value.copy(saving=false,exportRequest=null,exportStatus=status)
         }
     }
 

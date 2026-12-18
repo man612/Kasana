@@ -60,7 +60,7 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
     val money=session.panel==Panel.MoneyImport
     val source=if(money)ImportSource.Money else ImportSource.Statement
     val cap=if(money)1 else STATEMENT_LAB_MAX_FILES
-    var paste by remember{mutableStateOf("")}
+    var paste by remember{mutableStateOf(CsvPaste(STATEMENT_PASTE_LIMIT))}
     val launch=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){model.completeSourceSelection(it)}
     Card{
         Label(if(money)s("Microsoft Money","Microsoft Money")else s("Impor mutasi","Import statement"),19,true)
@@ -95,9 +95,10 @@ private fun Style.sourceKind(kind:PreflightKind)=when(kind){
             Action(s("Pilih CSV melalui pemilih file","Choose CSV via file picker"),Modifier.fillMaxWidth().testTag("statement-csv-file"),enabled=!session.saving){
                 model.update{copy(panel=Panel.CsvImport,csv=CsvWizard(),csvFromStatement=true,sourceFiles=emptyList(),sourceIssue=null)}
             }
-            MultilineField(paste,s("Tempel tabel CSV sintetis","Paste synthetic CSV table"),"statement-paste"){paste=it.take(100000)}
+            MultilineField(paste.text,s("Tempel tabel CSV sintetis","Paste synthetic CSV table"),"statement-paste"){paste=paste.edit(it)}
+            CsvPasteProblem(paste)
             Action(if(session.saving)s("Memetakan…","Mapping…")else s("Petakan teks CSV","Map CSV text"),Modifier.fillMaxWidth().testTag("statement-map"),primary=true,
-                enabled=paste.isNotBlank()&&!session.saving){model.mapStatementText(paste)}
+                enabled=paste.ready&&!session.saving){model.mapStatementText(paste.text)}
         }
         Card{
             Label(s("Ekstraksi AI","AI extraction"),16,true)

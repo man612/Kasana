@@ -109,9 +109,24 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                 else -> null
             }
             val valid = !emptyScope && (result==null || result.count>0) && spec.valid(ledger) && dateError==null
-            val jsonLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Json.mime)){model.completeExport(it)}
-            val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Csv.mime)){model.completeExport(it)}
-            val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ExportFormat.Xlsx.mime)){model.completeExport(it)}
+            // One registry key per attempt. A late callback can never write
+            // the next selection, even when both formats are the same.
+            session.exportRequest?.let{request->key(request.key){
+                var launched by rememberSaveable { mutableStateOf(false) }
+                val launcher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(request.spec.format.mime)){
+                    model.completeExport(request,it)
+                }
+                LaunchedEffect(request.key){
+                    if(!launched){
+                        launched=true
+                        try{launcher.launch(request.spec.filename(request.book.asOf))}
+                        catch(e:Exception){
+                            if(e is java.util.concurrent.CancellationException)throw e
+                            model.failExport(request)
+                        }
+                    }
+                }
+            }}
             FormWithPinnedAction(body={
                 RevealItem(0){Card{
                     Label(s("Format file","File format"),16,true)
@@ -265,11 +280,6 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             "Account balances, vehicle values and unrelated contacts are excluded."),13,color=s.muted)
                 }}
                 }
-                session.exportStatus?.let{status->Label(when(status){
-                    ExportStatus.Cancelled->s("Penyimpanan dibatalkan.","Save cancelled.")
-                    ExportStatus.Failed->s("Ekspor gagal. File mungkin tidak lengkap. Simpan ulang ke file baru.","Export failed. The file may be incomplete. Save again to a new file.")
-                    ExportStatus.Saved->s("File simulasi berhasil disimpan.","Simulation file saved.")
-                },13,color=if(status==ExportStatus.Failed)s.red else if(status==ExportStatus.Saved)s.green else s.muted)}
                 if (format == ExportFormat.Xlsx) Label(
                     s("Nominal di atas 15 digit disimpan sebagai teks agar tetap utuh.",
                         "Amounts longer than 15 digits are stored as text to keep them exact."), 12, color = s.muted)
@@ -296,15 +306,25 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         Label(summary, 12, color = if (valid) s.muted else s.red, modifier = Modifier.testTag(if(dateError!=null)"export-date-error" else "export-scope")
                             .semantics { liveRegion = LiveRegionMode.Polite })
                     }
+                    session.exportStatus?.let{status->
+                        val text=when(status){
+                            ExportStatus.Cancelled->s("Ekspor dibatalkan.","Export cancelled.")
+                            ExportStatus.Failed->s("Ekspor gagal. File bisa tidak lengkap.","Export failed. The file may be incomplete.")
+                            ExportStatus.Unverified->s("File ditulis. Isi belum bisa diperiksa.","File written. Contents could not be verified.")
+                            ExportStatus.Mismatch->s("Isi file berbeda. Simpan ke file baru.","File contents differ. Save to a new file.")
+                            ExportStatus.Saved->s("Isi file terakhir sudah diverifikasi.","Last file verified.")
+                        }
+                        val color=when(status){
+                            ExportStatus.Saved->s.green
+                            ExportStatus.Cancelled->s.muted
+                            ExportStatus.Unverified->symbolColor(LajurGlyph.Clock)
+                            else->s.red
+                        }
+                        Label(text,13,true,color,Modifier.testTag("export-outcome").semantics{liveRegion=LiveRegionMode.Polite})
+                    }
                     Action(if(session.saving)s("Menyimpan…","Saving…")else s("Simpan ${format.title}","Save ${format.title}"),
                         Modifier.fillMaxWidth().testTag("export-save"),true,valid&&!session.saving){
-                        if(valid && model.prepareExport(spec)){
-                            try{when(format){
-                                ExportFormat.Json->jsonLauncher.launch(spec.filename(ledger.asOf))
-                                ExportFormat.Csv->csvLauncher.launch(spec.filename(ledger.asOf))
-                                ExportFormat.Xlsx->xlsxLauncher.launch(spec.filename(ledger.asOf))
-                            }}catch(_:Exception){model.failExport()}
-                        }
+                        if(valid)model.prepareExport(spec)
                     }
                 }
             })

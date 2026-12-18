@@ -31,7 +31,7 @@ internal data class PortfolioImportPreview(val rows:List<PortfolioImportRow>){
 }
 internal data class PortfolioImportResult(val count:Int,val skipped:Int,val beforeCash:Long,val afterCash:Long)
 internal data class PortfolioImportWizard(val stage:CsvStage=CsvStage.Upload,val table:CsvTable?=null,val mapping:PortfolioImportMap?=null,
-    val preview:PortfolioImportPreview?=null,val selected:Set<Int> = emptySet(),val issue:CsvIssue?=null,val result:PortfolioImportResult?=null)
+    val preview:PortfolioImportPreview?=null,val selected:Set<Int> = emptySet(),val issue:CsvIssue?=null,val result:PortfolioImportResult?=null,val review:TradeReview?=null)
 
 private fun tradeDate(text:String,order:CsvDateOrder?):LocalDate?{
     if(text.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))return runCatching{LocalDate.parse(text)}.getOrNull()
@@ -49,7 +49,10 @@ private fun ref(key:String)=MessageDigest.getInstance("SHA-256").digest(key.toBy
 internal fun Ledger.previewPortfolioImport(portfolioId:String,t:CsvTable,m:PortfolioImportMap):PortfolioImportPreview{
     require(m.valid(t)&&t.format==ImportFormat.Csv)
     val p=requireNotNull(portfolio(portfolioId));require(p.enabled)
-    val refs=p.events.filter{it.kind in setOf(PortfolioEventKind.Buy,PortfolioEventKind.Sell)}.flatMap{listOfNotNull(ref(it.tradeKey()),it.sourceRef)}.toMutableSet()
+    // An edited imported event still owns its original fingerprint even
+    // when the operator changes the event kind to a cash movement.
+    val refs=p.events.mapNotNullTo(mutableSetOf()){it.sourceRef}
+    for(e in p.events)if(e.kind==PortfolioEventKind.Buy||e.kind==PortfolioEventKind.Sell)refs.add(ref(e.tradeKey()))
     val cols=t.headers.withIndex().associate{it.value to it.index}
     val rows=t.rows.mapIndexed{i,row->
         fun bad(issue:PortfolioImportIssue)=PortfolioImportRow(i+1,null,issue)
@@ -74,10 +77,50 @@ internal fun Ledger.previewPortfolioImport(portfolioId:String,t:CsvTable,m:Portf
     }
     return PortfolioImportPreview(rows)
 }
-internal fun Ledger.importPortfolioTrades(portfolioId:String,t:CsvTable,m:PortfolioImportMap,selected:Set<Int>,batch:String):Pair<Ledger,PortfolioImportResult>{
+// Reuse the full chronological ledger fold. Checking only the final cash
+// would allow an unfunded purchase followed by a later sale or deposit.
+internal class TradeReview(
+    val book:Ledger,val portfolioId:String,val table:CsvTable,val mapping:PortfolioImportMap,
+    val preview:PortfolioImportPreview,val selected:Set<Int>,val before:Long,val after:Long?,
+    val fees:Long,val problem:TradeProblem?=null,val row:Int?=null,val shortage:Long=0L
+){
+    fun matches(ledger:Ledger,id:String,w:PortfolioImportWizard)=book===ledger && portfolioId==id &&
+        table===w.table && mapping==w.mapping && preview===w.preview && selected==w.selected
+}
+
+internal fun Ledger.projectTrades(id:String,w:PortfolioImportWizard):TradeReview {
+    val fund=requireNotNull(portfolio(id))
+    val preview=requireNotNull(w.preview)
+    val selected=w.selected.toSet()
+    val chosen=preview.rows.filter{it.index in selected && it.issue==null && it.event!=null}
+    require(fund.enabled && chosen.size==selected.size)
+    val before=fund.balance(asOf).cash
+    val fees=chosen.sumOf{requireNotNull(it.event).fee}
+    fun result(after:Long?,problem:TradeProblem?=null,index:Int?=null,shortage:Long=0L)=
+        TradeReview(this,id,requireNotNull(w.table),requireNotNull(w.mapping),preview,selected,before,after,fees,problem,index,shortage)
+    if(selected.isEmpty())return result(null)
+    if(fund.events.size+chosen.size>2000)return result(null,TradeProblem.Limit)
+    val batch=java.util.UUID.randomUUID().toString()
+    val pending=chosen.associate{row->"trade-"+batch+"-"+row.index to row.index}
+    val events=chosen.map{row->requireNotNull(row.event).copy(id="trade-"+batch+"-"+row.index)}
+    return try {
+        result(fund.copy(events=fund.events+events).balance(asOf).cash)
+    } catch(e:TradeRejected) {
+        result(null,e.problem,pending[e.eventId],e.shortage)
+    } catch(_:ArithmeticException) {
+        result(null,TradeProblem.Limit)
+    } catch(_:IllegalArgumentException) {
+        result(null,TradeProblem.Limit)
+    }
+}
+
+internal fun Ledger.importPortfolioTrades(portfolioId:String,t:CsvTable,m:PortfolioImportMap,selected:Set<Int>,batch:String,
+    review:TradeReview?=null):Pair<Ledger,PortfolioImportResult>{
     require(batch.matches(Regex("[A-Za-z0-9-]{1,100}")))
     val p=requireNotNull(portfolio(portfolioId));require(p.enabled)
     val preview=previewPortfolioImport(portfolioId,t,m)
+    if(review!=null)require(review.book===this && review.portfolioId==portfolioId && review.table===t &&
+        review.mapping==m && review.preview==preview && review.selected==selected && review.after!=null)
     val rows=preview.rows.filter{it.index in selected&&it.issue==null&&it.event!=null}
     require(rows.isNotEmpty()&&rows.size==selected.size)
     val events=rows.map{r->r.event!!.copy(id="trade-"+batch+"-"+r.index)}
@@ -85,5 +128,6 @@ internal fun Ledger.importPortfolioTrades(portfolioId:String,t:CsvTable,m:Portfo
     val before=p.balance(asOf)
     val next=savePortfolio(p.copy(events=p.events+events))
     val after=next.portfolio(portfolioId)!!.balance(asOf)
+    if(review!=null)require(review.before==before.cash && review.after==after.cash)
     return next to PortfolioImportResult(events.size,preview.rows.size-events.size,before.cash,after.cash)
 }

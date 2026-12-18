@@ -44,4 +44,65 @@ class PortfolioImportNativeTest{
         val m=defaultPortfolioImportMap(t)
         assertFalse(m.valid(t));assertTrue(m.copy(dateOrder=CsvDateOrder.DayFirst).valid(t))
     }
+
+    private fun Ledger.draft(rows:String):PortfolioImportWizard{
+        val table=parseCsv("date,symbol,side,quantity,price,fee\n"+rows)
+        val mapping=defaultPortfolioImportMap(table)
+        val preview=previewPortfolioImport("p",table,mapping)
+        return PortfolioImportWizard(CsvStage.Review,table,mapping,preview,preview.recommended)
+    }
+    @Test fun projectionIsBoundToBookMappingSelectionAndReplay(){
+        val l=funded()
+        val w=l.draft(l.asOf.toString()+",ABCD,buy,10,5000,100\n"+l.asOf+",ABCD,sell,4,6000,50")
+        val t=w.table!!;val m=w.mapping!!
+        val review=l.projectTrades("p",w)
+        assertEquals(100000L,review.before)
+        assertEquals(73850L,review.after!!)
+        assertEquals(150L,review.fees)
+        val sale=l.projectTrades("p",w.copy(selected=setOf(2)))
+        assertEquals(TradeProblem.Units,sale.problem)
+        assertEquals(2,sale.row!!);assertEquals(4L,sale.shortage);assertNull(sale.after)
+        assertFalse(review.matches(l,"elsewhere",w))
+        assertFalse(review.matches(l,"p",w.copy(mapping=m.copy(fee=null))))
+        assertTrue(runCatching{l.copy().importPortfolioTrades("p",t,m,w.selected,"a",review)}.isFailure)
+        assertTrue(runCatching{l.importPortfolioTrades("p",t.copy(),m,w.selected,"b",review)}.isFailure)
+        assertTrue(runCatching{l.importPortfolioTrades("p",t,m,setOf(1),"c",review)}.isFailure)
+        val (next,result)=l.importPortfolioTrades("p",t,m,w.selected,"d",review)
+        assertEquals(review.after,result.afterCash)
+        assertEquals(6L,next.portfolio("p")!!.balance(l.asOf).holdings.single().units)
+        assertEquals(l.balances,next.balances)
+    }
+    @Test fun insufficientEarlierCashOversizedFeesAndArithmeticFailWithoutPosting(){
+        val l=funded()
+        fun blocked(rows:String,problem:TradeProblem,shortage:Long){
+            val w=l.draft(rows)
+            val r=l.projectTrades("p",w)
+            assertEquals(problem,r.problem);assertNull(r.after);assertEquals(shortage,r.shortage)
+            assertTrue(runCatching{l.importPortfolioTrades("p",w.table!!,w.mapping!!,w.selected,"bad",r)}.isFailure)
+            assertEquals(1,l.portfolio("p")!!.events.size)
+        }
+        blocked(l.asOf.toString()+",TEST,buy,2,60000,100",TradeProblem.Cash,20100L)
+        blocked(l.asOf.minusDays(6).toString()+",TEST,buy,2,100,0",TradeProblem.Cash,200L)
+        blocked(l.asOf.toString()+",TEST,buy,4,5000,0\n"+l.asOf+",TEST,sell,4,6000,24001",TradeProblem.Fee,1L)
+        blocked(l.asOf.toString()+",TEST,buy,1000000000,999999999999,0",TradeProblem.Limit,0L)
+    }
+    @Test fun changingAnImportedTradeIntoADepositStillOwnsItsOriginalReference(){
+        val l=funded()
+        val w=l.draft(l.asOf.toString()+",ABCD,buy,10,5000,100")
+        val next=l.importPortfolioTrades("p",w.table!!,w.mapping!!,w.selected,"first",l.projectTrades("p",w)).first
+        val event=next.portfolio("p")!!.events.first{it.kind==PortfolioEventKind.Buy}
+        val edited=next.savePortfolioEvent("p",PortfolioEvent(event.id,PortfolioEventKind.Deposit,l.asOf,100L))
+        assertTrue(edited.previewPortfolioImport("p",w.table!!,w.mapping!!).recommended.isEmpty())
+    }
+    @Test fun refusingALongPasteCannotTurnThePrefixIntoASmallerAmount(){
+        for(limit in listOf(TRADE_PASTE_LIMIT,STATEMENT_PASTE_LIMIT)){
+            val exact="x".repeat(limit-3)+",10"
+            val input=CsvPaste(limit).edit(exact)
+            assertTrue(input.ready)
+            val rejected=input.edit(exact+"000")
+            assertEquals(exact,rejected.text);assertFalse(rejected.ready);assertTrue(rejected.refused)
+            assertTrue(rejected.edit("short,10000").ready)
+            assertFalse(CsvPaste(limit).edit(exact+"000").ready)
+        }
+    }
 }

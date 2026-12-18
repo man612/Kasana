@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
@@ -35,7 +36,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
     StageIndicator(w.stage.ordinal,4,s.csvStage(w.stage))
     when(w.stage){
         CsvStage.Upload->{
-            var pasted by remember{mutableStateOf("")}
+            var pasted by remember{mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))}
             FormWithPinnedAction({
                 Card{
                     PanelHeading(LajurGlyph.List,p.name,s("CSV transaksi investasi","Investment trade CSV"))
@@ -45,11 +46,12 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
                     }
                 }
                 Label(s("Atau tempel CSV","Or paste CSV"),13,true)
-                MultilineField(pasted,"date,symbol,side,quantity,price,fee,currency","portfolio-csv-paste"){pasted=it.take(200_000)}
+                MultilineField(pasted.text,"date,symbol,side,quantity,price,fee,currency","portfolio-csv-paste"){pasted=pasted.edit(it)}
+                CsvPasteProblem(pasted)
                 Label(s("Kolom akan dipetakan sebelum transaksi ditinjau.","Columns are mapped before trades are reviewed."),12,color=s.muted)
                 Error()
             },{
-                Action(s("Baca CSV","Read CSV"),Modifier.fillMaxWidth().testTag("portfolio-csv-read"),true,pasted.isNotBlank()&&!session.saving){model.pastePortfolioCsv(pasted)}
+                Action(s("Baca CSV","Read CSV"),Modifier.fillMaxWidth().testTag("portfolio-csv-read"),true,pasted.ready&&!session.saving){model.pastePortfolioCsv(pasted.text)}
             })
         }
         CsvStage.Map->{
@@ -89,45 +91,96 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
         }
         CsvStage.Review->{
             val preview=w.preview?:return
+            val review=w.review?.takeIf{it.matches(ledger,p.id,w)}
+            val valid=remember(preview){preview.recommended}
+            val all=w.selected==valid
+            val problem=review?.problem
+            val warning=when {
+                w.issue!=null || (w.review!=null && review==null) -> s("Periksa ulang file dan pilihan.","Review the file and selection again.")
+                w.selected.isEmpty() -> s("Pilih transaksi untuk diimpor.","Select trades to import.")
+                review==null -> s("Menghitung kas…","Calculating cash…")
+                problem==null -> null
+                else -> {
+                    val cause=when(problem){
+                        TradeProblem.Cash -> s("Kas kurang ","Cash short by ")+s.money(review.shortage)
+                        TradeProblem.Units -> s("Kurang ","Short by ")+review.shortage+s(" unit"," units")
+                        TradeProblem.Fee -> s("Biaya melebihi hasil jual","Fee exceeds sale proceeds")
+                        TradeProblem.PriceHistory -> s("Harga tanpa kepemilikan","Price without a holding")
+                        TradeProblem.Limit -> s("Batas nominal atau riwayat terlampaui","Amount or history limit exceeded")
+                    }
+                    val where=when{
+                        review.row!=null -> s("Baris ","Row ")+review.row
+                        problem!=TradeProblem.Limit -> s("Riwayat lama","Existing history")
+                        else -> ""
+                    }
+                    if(where.isEmpty())cause else "$where · $cause"
+                }
+            }
             FormWithPinnedAction({
                 Card{
-                    PanelHeading(LajurGlyph.Chart,p.name,s("Tinjau transaksi","Review trades"))
-                    Label(w.selected.size.toString()+s(" dipilih · "," selected · ")+preview.rows.count{it.issue!=null}+s(" ditolak"," rejected"),14)
-                    Label(s("Kas tersedia","Available cash"),12,color=s.muted)
-                    FittedRollingMoney(p.balance(ledger.asOf).cash,27)
-                    Label(s("Kas dan unit akan diperiksa ulang saat impor. Duplikat identik diblokir; tidak ada pendanaan otomatis.","Cash and holdings are revalidated on import. Identical duplicates are blocked; there is no automatic funding."),12,color=s.muted)
+                    PanelHeading(LajurGlyph.Chart,p.name,s("Kas setelah impor","Cash after import"))
+                    val projected=review?.after
+                    if(projected!=null){
+                        FittedRollingMoney(projected,28,modifier=Modifier.testTag("trade-after"))
+                        SheetRule()
+                    }
+                    if(review!=null){
+                        ValuePair(s.money(review.before)){Label(s("Kas awal","Starting cash"),13,color=s.muted)}
+                        ValuePair(s.money(review.fees)){Label(s("Total biaya","Total fees"),13,color=s.muted)}
+                    }
                 }
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Action(s("Pilih semua valid","Select all valid"),Modifier.weight(1f)){model.update{copy(portfolioImport=portfolioImport.copy(selected=preview.recommended))}}
-                    Action(s("Hapus pilihan","Clear"),Modifier.weight(1f)){model.update{copy(portfolioImport=portfolioImport.copy(selected=emptySet()))}}
+                ValuePair(w.selected.size.toString()+" / "+preview.rows.size,modifier=Modifier.padding(horizontal=6.dp)){
+                    Label(s("Transaksi dipilih","Selected trades"),14,true)
                 }
-                PanelList(Modifier.fillMaxWidth().heightIn(max=380.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                    items(preview.rows,key={it.index}){r->
-                        Card{
+                if(valid.isNotEmpty())Action(if(all)s("Hapus pilihan","Clear selection")else s("Pilih semua yang valid","Select all valid"),
+                    Modifier.fillMaxWidth().testTag("trade-all"),enabled=!session.saving){
+                    model.selectTrades(w,if(all)emptySet() else valid)
+                }
+                CatalogGroup{
+                    PanelList(Modifier.fillMaxWidth().heightIn(max=340.dp)){
+                        items(preview.rows,key={it.index}){r->
+                            if(r.index>1)SheetRule()
                             val e=r.event
+                            val row=s("Baris ","Row ")+r.index
                             if(e!=null){
-                                CatalogRow(e.symbol+" · "+(if(e.kind==PortfolioEventKind.Buy)s("Beli","Buy")else s("Jual","Sell")),
-                                    s.day(e.date)+" · "+e.units+" × "+s.money(e.price),selected=r.index in w.selected,
-                                    modifier=Modifier.testTag("portfolio-import-row-"+r.index),open={model.update{copy(portfolioImport=portfolioImport.copy(selected=if(r.index in portfolioImport.selected)portfolioImport.selected-r.index else portfolioImport.selected+r.index,issue=null))}})
-                                Label(s("Biaya: ","Fee: ")+s.money(e.fee),12,color=s.muted)
-                            }else Label(s("Baris ","Row ")+r.index+" · "+s.importIssue(r.issue!!),13,color=s.red)
+                                val side=if(e.kind==PortfolioEventKind.Buy)s("Beli","Buy")else s("Jual","Sell")
+                                val details=row+" · "+s.day(e.date)+" "+e.date.year+"\n"+e.units+" × "+s.money(e.price)+
+                                    if(e.fee==0L)"" else s(" · Biaya "," · Fee ")+s.money(e.fee)
+                                CatalogRow(e.symbol+" · "+side,details,selected=r.index in w.selected,multiple=true,
+                                    captionColor=if(review?.row==r.index)s.red else s.muted,
+                                    modifier=Modifier.testTag("portfolio-import-row-"+r.index),
+                                    open=if(session.saving)null else ({model.selectTrades(w,if(r.index in w.selected)w.selected-r.index else w.selected+r.index)}))
+                            }else CatalogRow(row,s.importIssue(requireNotNull(r.issue)),captionColor=s.red,
+                                modifier=Modifier.testTag("trade-invalid-"+r.index))
                         }
                     }
                 }
-                Error()
             },{
-                Action(s("Impor ","Import ")+w.selected.size+s(" transaksi"," trades"),Modifier.fillMaxWidth().testTag("portfolio-import-commit"),true,w.selected.isNotEmpty()&&!session.saving){model.commitPortfolioImport()}
+                if(warning!=null)Label(warning,13,true,color=if(problem!=null || w.issue!=null)s.red else s.muted,
+                    modifier=Modifier.testTag("trade-feedback").semantics{liveRegion=LiveRegionMode.Polite})
+                Action(s("Impor ","Import ")+w.selected.size+s(" transaksi"," trades"),
+                    Modifier.fillMaxWidth().testTag("portfolio-import-commit"),true,
+                    review?.after!=null && warning==null && !session.saving){review?.let(model::commitPortfolioImport)}
             })
         }
         CsvStage.Done->{
             val r=w.result?:return
-            Card{
-                PanelHeading(LajurGlyph.Shield,s("Impor selesai","Import complete"),p.name)
-                Label(r.count.toString()+s(" transaksi diimpor · "," trades imported · ")+r.skipped+s(" dilewati"," skipped"),14)
-                Label(s("Kas sebelum","Cash before"),12,color=s.muted);FittedRollingMoney(r.beforeCash,20)
-                Label(s("Kas sesudah","Cash after"),12,color=s.muted);FittedRollingMoney(r.afterCash,26)
-            }
-            Action(s("Kembali ke portofolio","Back to portfolio"),Modifier.fillMaxWidth().testTag("portfolio-import-done"),true){model.update{back()}}
+            FormWithPinnedAction({
+                Card{
+                    PanelHeading(LajurGlyph.Shield,s("Impor selesai","Import complete"),p.name,tone=s.green)
+                    Label(s("Kas setelah impor","Cash after import"),13,color=s.muted,modifier=Modifier.padding(top=6.dp))
+                    FittedRollingMoney(r.afterCash,27)
+                    SheetRule()
+                    ValuePair(s.money(r.beforeCash)){Label(s("Kas awal","Starting cash"),13,color=s.muted)}
+                    ValuePair(s.money(r.afterCash-r.beforeCash,true)){Label(s("Perubahan","Change"),13,color=s.muted)}
+                }
+                Card{
+                    ValuePair(r.count.toString(),ink=s.green){Label(s("Diimpor","Imported"),14)}
+                    ValuePair(r.skipped.toString()){Label(s("Dilewati","Skipped"),14)}
+                }
+            },{
+                Action(s("Kembali ke portofolio","Back to portfolio"),Modifier.fillMaxWidth().testTag("portfolio-import-done"),true){model.update{back()}}
+            })
         }
     }
 }

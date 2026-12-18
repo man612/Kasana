@@ -245,4 +245,47 @@ class DataExportNativeTest{
         assertTrue(empty.tables.filter { it.name in setOf("transactions","payees","accounts","tags","categories") }
             .all { it.rows.isEmpty() })
     }
+
+    private fun sample(text:String)=ExportBundle(ledger.asOf,listOf(ExportTable("test",listOf("note"),listOf(listOf(text)))))
+    @Test fun verificationRequiresEveryByteIncludingEofAcrossAllFormats(){
+        val packet=sample("data".repeat(5000))
+        for(format in ExportFormat.entries){
+            fun result(transform:(ByteArray)->ByteArray):ExportStatus{
+                var closes=0
+                val out=object:ByteArrayOutputStream(){override fun close(){closes++;super.close()}}
+                val status=verifiedExport(packet,format,{out},{
+                    assertEquals(1,closes)
+                    ByteArrayInputStream(transform(out.toByteArray()))
+                })
+                assertEquals(1,closes)
+                return status
+            }
+            assertEquals(ExportStatus.Saved,result{it})
+            assertEquals(ExportStatus.Mismatch,result{it.copyOf(it.size-1)})
+            assertEquals(ExportStatus.Mismatch,result{it+byteArrayOf(0)})
+            assertEquals(ExportStatus.Mismatch,result{it[0]=(it[0].toInt() xor 1).toByte();it})
+        }
+    }
+    @Test fun unavailableReaderCloseFailureAndCancellationNeverReportVerified(){
+        val p=sample("data")
+        val f=ExportFormat.Json
+        assertEquals(ExportStatus.Failed,verifiedExport(p,f,{null},{error("unexpected read")}))
+        var reads=0
+        val broken=object:ByteArrayOutputStream(){override fun close(){throw java.io.IOException()}}
+        assertEquals(ExportStatus.Failed,verifiedExport(p,f,{broken},{reads++;null}))
+        assertEquals(0,reads)
+        assertEquals(ExportStatus.Unverified,verifiedExport(p,f,{ByteArrayOutputStream()},{null}))
+        assertEquals(ExportStatus.Unverified,verifiedExport(p,f,{ByteArrayOutputStream()},{throw SecurityException()}))
+        val stalled=object:ByteArrayInputStream(byteArrayOf(1)){override fun read(b:ByteArray,off:Int,len:Int)=0}
+        assertEquals(ExportStatus.Unverified,verifiedExport(p,f,{ByteArrayOutputStream()},{stalled}))
+        val cancelled=runCatching{verifiedExport(p,f,{ByteArrayOutputStream()},{throw java.util.concurrent.CancellationException()})}
+        assertTrue(cancelled.exceptionOrNull() is java.util.concurrent.CancellationException)
+    }
+    @Test fun workbookProtectsLiteralEscapeSequencesAndRejectsCellTruncation(){
+        val text="=A1 _x0041_"+13.toChar()+"é & <b>"
+        val xml=zip(bytes(sample(text),ExportFormat.Xlsx)).getValue("xl/worksheets/sheet1.xml")
+        assertTrue(xml.contains("_x005F_x0041__x000D_é &amp; &lt;b&gt;"))
+        assertFalse(xml.contains("<f>"))
+        assertTrue(runCatching{bytes(sample("a".repeat(32768)),ExportFormat.Xlsx)}.isFailure)
+    }
 }

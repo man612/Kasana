@@ -13,6 +13,14 @@ import java.util.UUID
 
 private const val CSV_MAX_BYTES=2*1024*1024
 private const val CSV_MAX_ROWS=2000
+internal const val TRADE_PASTE_LIMIT=200_000
+internal const val STATEMENT_PASTE_LIMIT=100_000
+
+// Never parse a prefix. A cut can turn a valid final amount into a different one.
+internal data class CsvPaste(val limit:Int,val text:String="",val refused:Boolean=false) {
+    val ready get()=!refused && text.isNotBlank() && text.length<=limit
+    fun edit(next:String)=if(next.length>limit)copy(refused=true) else copy(text=next,refused=false)
+}
 internal enum class ImportFormat(val title:String){Csv("CSV"),Ofx("OFX")}
 internal data class CsvTable(val headers:List<String>,val rows:List<List<String>>,val delimiter:Char,
     val format:ImportFormat=ImportFormat.Csv,val sourceRefs:List<String> = emptyList()){

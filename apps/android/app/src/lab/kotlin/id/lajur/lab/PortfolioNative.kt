@@ -39,6 +39,9 @@ private fun PortfolioEvent.valid(asOf:LocalDate):Boolean{
         else->amount>0&&symbol.isEmpty()&&units==0L&&price==0L&&fee==0L
     }
 }
+internal enum class TradeProblem { Cash,Units,Fee,PriceHistory,Limit }
+internal class TradeRejected(val problem:TradeProblem,val eventId:String,val shortage:Long=0L):IllegalArgumentException()
+
 internal fun Portfolio.balance(asOf:LocalDate):PortfolioBalance{
     require(events.size<=2000&&events.map{it.id}.distinct().size==events.size&&events.all{it.valid(asOf)})
     var cash=0L;var contrib=0L;var realized=0L;var dividends=0L;var fees=0L
@@ -56,9 +59,9 @@ internal fun Portfolio.balance(asOf:LocalDate):PortfolioBalance{
                 positions[e.symbol]=old.copy(units=portfolioSum(old.units,e.units).also{require(it<=1_000_000_000)},basis=portfolioSum(old.basis,cost))
             }
             PortfolioEventKind.Sell->{
-                require(e.units<=old.units&&old.units>0)
+                if(e.units>old.units)throw TradeRejected(TradeProblem.Units,e.id,e.units-old.units)
                 val net=portfolioSum(portfolioExact(e.units,e.price),-e.fee)
-                require(net>=0)
+                if(net<0)throw TradeRejected(TradeProblem.Fee,e.id,-net)
                 // Allocate remaining cost basis proportionally in whole IDR, assigning any
                 // rounding residual to the final disposal. Never invent market prices.
                 val basis=if(e.units==old.units)old.basis else BigDecimal.valueOf(old.basis)
@@ -66,9 +69,9 @@ internal fun Portfolio.balance(asOf:LocalDate):PortfolioBalance{
                 cash=portfolioSum(cash,net);fees=portfolioSum(fees,e.fee);realized=portfolioSum(realized,portfolioSum(net,-basis))
                 if(e.units==old.units)positions.remove(e.symbol)else positions[e.symbol]=old.copy(units=old.units-e.units,basis=old.basis-basis)
             }
-            PortfolioEventKind.Price->{require(old.units>0);positions[e.symbol]=old.copy(price=e.price)}
+            PortfolioEventKind.Price->{if(old.units<=0)throw TradeRejected(TradeProblem.PriceHistory,e.id);positions[e.symbol]=old.copy(price=e.price)}
         }
-        require(cash>=0)
+        if(cash<0)throw TradeRejected(TradeProblem.Cash,e.id,-cash)
     }
     val balance=PortfolioBalance(cash,positions.values.sortedBy{it.symbol},contrib,realized,dividends,fees)
     // Refuse unrepresentable marks/totals before any commit.

@@ -2287,6 +2287,83 @@ class LabRenderTest {
         assertEquals(original.balances,model.state.value.ledger!!.balances)
     }
 
+    private fun openUnfundedSelection(large:Boolean=false):Ledger{
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val original=model.state.value.ledger!!
+        val l=original.savePortfolio(Portfolio("demo-p","Investasi")).savePortfolioEvent("demo-p",
+            PortfolioEvent("dep",PortfolioEventKind.Deposit,original.asOf.minusDays(1),100000))
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=true,ledger=l,panel=Panel.PortfolioImport,portfolioId="demo-p")}
+            if(large)activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+            model.pastePortfolioCsv("date,symbol,side,quantity,price,fee,currency\n"+
+                l.asOf+",NUSA,buy,10,5000,100,IDR\n"+l.asOf+",SARI,buy,10,6000,200,IDR")
+        }
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.stage==CsvStage.Map}
+        ui.onNodeWithTag("portfolio-import-review").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.stage==CsvStage.Review}
+        return l
+    }
+    @Test fun deselectUnaffordableBuyAndRejectStaleReviewWhenRestored(){
+        val l=openUnfundedSelection()
+        val model=ui.activity.model
+        ui.onNodeWithTag("trade-feedback").assertIsDisplayed().assertTextContains("Baris 2",substring=true)
+        assertEquals(10300L,model.state.value.portfolioImport.review!!.shortage)
+        ui.onNodeWithTag("portfolio-import-commit").assertIsNotEnabled()
+        capture("trade-shortfall-id-390",dialog=true)
+        ui.onNodeWithTag("portfolio-import-row-2").assertIsOn().performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.review?.after==49900L}
+        ui.onNodeWithTag("portfolio-import-commit").assertIsEnabled()
+        ui.onNodeWithTag("trade-after").assertTextEquals(Style(true,false).money(49900L))
+        ui.onNodeWithTag("portfolio-import-row-2").assertIsOff()
+        capture("trade-ready-id-390",dialog=true)
+        val stale=model.state.value.portfolioImport.review!!
+        ui.onNodeWithTag("trade-all").performClick()
+        ui.waitUntil(20000){ui.activity.model.state.value.portfolioImport.review?.problem==TradeProblem.Cash}
+        ui.runOnIdle{model.commitPortfolioImport(stale)}
+        ui.onNodeWithTag("portfolio-import-commit").assertIsNotEnabled()
+        assertSame(l,model.state.value.ledger)
+        assertFalse(model.state.value.saving)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun shortfallKeepsTheActionAndExplanationSeparateAtLargeType(){
+        openUnfundedSelection(true)
+        val feedback=ui.onNodeWithTag("trade-feedback").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val action=ui.onNodeWithTag("portfolio-import-commit").assertIsDisplayed().assertIsNotEnabled().fetchSemanticsNode().boundsInRoot
+        assertTrue(action.height>=47f && feedback.bottom<=action.top)
+        capture("trade-shortfall-150-id-320",dialog=true)
+    }
+
+    @Test fun exportResultIsBoundToOneRequestAndInvalidDestinationsAreRejected(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{
+            model.update{copy(english=false,dark=true,panel=Panel.DataExportConfigure)}
+            assertTrue(model.prepareExport(ExportSpec()))
+            val old=requireNotNull(model.state.value.exportRequest)
+            model.completeExport(old,null)
+            assertTrue(model.prepareExport(ExportSpec()))
+            val current=requireNotNull(model.state.value.exportRequest)
+            model.completeExport(old,android.net.Uri.parse("content://example/late"))
+            model.failExport(old)
+            assertSame(current,model.state.value.exportRequest)
+            model.completeExport(current,android.net.Uri.parse("file:///invalid"))
+            assertEquals(ExportStatus.Failed,model.state.value.exportStatus)
+            assertFalse(model.state.value.saving)
+            assertSame(book,model.state.value.ledger)
+        }
+        ui.runOnIdle{model.update{copy(exportStatus=ExportStatus.Mismatch)}}
+        ui.onNodeWithTag("export-outcome").assertIsDisplayed().assertTextContains("berbeda",substring=true)
+        ui.onNodeWithTag("export-save").assertIsDisplayed().assertIsEnabled()
+        capture("export-mismatch-id-390",dialog=true)
+        ui.runOnIdle{model.update{copy(exportStatus=ExportStatus.Unverified)}}
+        ui.onNodeWithTag("export-outcome").assertIsDisplayed().assertTextContains("belum",substring=true)
+        capture("export-unverified-id-390",dialog=true)
+    }
+
     @Test fun portfolioImportMapsAndCommitsRealTrades(){
         start()
         val original=ui.activity.model.state.value.ledger!!
@@ -2834,7 +2911,7 @@ class LabRenderTest {
         ui.runOnIdle{
             assertTrue(ui.activity.model.prepareExport(ExportSpec(ExportFormat.Xlsx,setOf(ExportGroup.Transactions),
                 initial.asOf.withDayOfMonth(1),initial.asOf,setOf(a.id))))
-            ui.activity.model.completeExport(null)
+            ui.activity.model.completeExport(requireNotNull(ui.activity.model.state.value.exportRequest),null)
         }
         ui.waitUntil(20000){ui.activity.model.state.value.exportStatus==ExportStatus.Cancelled}
         assertFalse(ui.activity.model.state.value.saving)

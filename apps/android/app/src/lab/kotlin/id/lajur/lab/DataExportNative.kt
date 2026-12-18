@@ -31,7 +31,68 @@ internal data class ExportBundle(val date:LocalDate,val tables:List<ExportTable>
     val rowCount=tables.sumOf{it.rows.size}
     init{require(rowCount<=250_000&&tables.map{it.name}.distinct().size==tables.size)}
 }
-internal enum class ExportStatus{Cancelled,Failed,Saved}
+internal enum class ExportStatus{Cancelled,Failed,Unverified,Mismatch,Saved}
+internal class ExportRequest(val book:Ledger,spec:ExportSpec){
+    val key=java.util.UUID.randomUUID().toString()
+    val spec=spec.copy(groups=spec.groups.toSet(),accounts=spec.accounts.toSet())
+}
+
+// Verification is a point-in-time read of the selected document only. No
+// permanent grants, cached documents, retry or provider deletion on failure.
+internal fun verifiedExport(bundle:ExportBundle,format:ExportFormat,
+    openOutput:()->OutputStream?,openInput:()->java.io.InputStream?):ExportStatus {
+    val expected=java.security.MessageDigest.getInstance("SHA-256")
+    var size=0L
+    try {
+        val output=openOutput()?:return ExportStatus.Failed
+        output.use{destination->
+            // The ZIP encoder closes its wrapper. Only the owner closes the
+            // actual provider stream, including failures during finalization.
+            val sink=object:OutputStream(){
+                override fun write(b:Int){
+                    expected.update(b.toByte())
+                    destination.write(b)
+                    size++
+                }
+                override fun write(b:ByteArray,off:Int,len:Int){
+                    expected.update(b,off,len)
+                    destination.write(b,off,len)
+                    size+=len
+                }
+                override fun flush()=destination.flush()
+            }
+            writeExport(bundle,format,sink)
+            sink.flush()
+        }
+    } catch(e:Exception) {
+        if(e is java.util.concurrent.CancellationException)throw e
+        return ExportStatus.Failed
+    }
+    if(size<=0L)return ExportStatus.Failed
+    return try{
+        val actual=java.security.MessageDigest.getInstance("SHA-256")
+        val input=openInput()?:return ExportStatus.Unverified
+        input.use{stream->
+            val buffer=ByteArray(16384)
+            try{
+                var remaining=size
+                while(remaining>0){
+                    val n=stream.read(buffer,0,minOf(remaining,buffer.size.toLong()).toInt())
+                    if(n<0)return ExportStatus.Mismatch
+                    if(n==0)return ExportStatus.Unverified
+                    actual.update(buffer,0,n)
+                    remaining-=n.toLong()
+                }
+                if(stream.read()!=-1 || !java.security.MessageDigest.isEqual(expected.digest(),actual.digest()))
+                    ExportStatus.Mismatch else ExportStatus.Saved
+            }finally{buffer.fill(0)}
+        }
+    }catch(e:Exception){
+        if(e is java.util.concurrent.CancellationException)throw e
+        ExportStatus.Unverified
+    }
+}
+
 internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
     require(spec.valid(this))
     spec.journal?.let { query ->
@@ -186,8 +247,27 @@ private fun csvCell(v:Any?):String{
     val safe = if (first != null && first in "=+-@＝＋－＠") "'"+original else original
     return "\""+safe.replace("\"","\"\"")+"\""
 }
-private fun xml(v:Any?):String=(v?.toString().orEmpty()).filter{it=='\t'||it=='\n'||it=='\r'||(it.code>=32&&it.code!=0xfffe&&it.code!=0xffff)}
-    .replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;")
+// Excel decodes _xHHHH_ sequences even inside inline strings. Protect
+// literal prefixes before emitting control escapes, especially CR in CRLF.
+private val escapedCellPrefix=Regex("_[xX][0-9a-fA-F]{4}_")
+private fun xml(v:Any?):String {
+    val raw=v?.toString().orEmpty()
+    require(raw.length<=32767)
+    return buildString(raw.length){
+        raw.forEachIndexed{i,c->
+            when {
+                c=='_' && escapedCellPrefix.matchesAt(raw,i)->append("_x005F_")
+                c=='&'->append("&amp;")
+                c=='<'->append("&lt;")
+                c=='>'->append("&gt;")
+                c=='"'->append("&quot;")
+                (c.code<32 && c!='\t' && c!='\n') || c.code in 65534..65535 ->
+                    append("_x").append(c.code.toString(16).uppercase().padStart(4,'0')).append('_')
+                else->append(c)
+            }
+        }
+    }
+}
 private fun col(index:Int):String{
     var n=index+1;var s=""
     while(n>0){n--;s=('A'+n%26)+s;n/=26}

@@ -785,3 +785,22 @@ the scroll boundary and misleading format feedback for 2026-02-29. Pin
 each error outside the fade. Check an actual leap day, reversed range,
 whitespace and malformed dates. Only a genuinely empty field removes a
 bound. No change to the server suite or API since 12aab6b.
+
+## Portfolio review and export read-back
+
+Parent cbb3839 passed Android run 50290161690 with 399 app tests and 58 shared
+tests. That evidence applies to the parent only. See the push run for this tree.
+
+- Rehearse the selected trades against the dated portfolio history. Show fees
+  and remaining cash or a blocking cause. Invalidate the projection on every
+  selection change and check it again before posting. Edited events retain
+  their incoming identity even across a change of event kind.
+- Reject an oversized paste as a whole in the statement, register and portfolio
+  flows. The previous field stays visible and cannot be submitted until edited.
+- Bind the document result to one outstanding request. Close the destination,
+  then compare its length and SHA-256 with the bytes written. Distinguish
+  mismatch, inaccessible read-back, cancellation and write failure. Never
+  silently retry, delete the document or persist a permission.
+- The stream tests exercise synthetic providers. Rendered outcome examples
+  use explicit UI states. No live picker, remote provider durability, physical
+  device, real account or production readiness is implied.

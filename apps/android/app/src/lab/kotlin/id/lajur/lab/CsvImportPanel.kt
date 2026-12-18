@@ -334,3 +334,11 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     if(reduced)key(stage){StepContent(stage)}
     else AnimatedContent(stage,label="CSV import step"){StepContent(it)}
 }
+
+@Composable internal fun CsvPasteProblem(value:CsvPaste){
+    if(!value.refused)return
+    val s=style
+    Label(s("Teks terlalu panjang. Tempelan ditolak utuh. Pilih file CSV atau tempel teks lebih pendek.",
+        "Paste too long. Nothing was pasted. Choose a CSV file or paste less text."),13,color=s.red,
+        modifier=Modifier.testTag("paste-too-long").semantics{liveRegion=LiveRegionMode.Polite})
+}

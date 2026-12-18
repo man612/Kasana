@@ -55,7 +55,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
             }
         }
         preview==null->{
-            var paste by remember(w.format){mutableStateOf("")}
+            var paste by remember(w.format){mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))}
             FormWithPinnedAction({
                 Card{
                     Label(w.format.title,17,true)
@@ -73,10 +73,11 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     }
                 }
                 Label(s("Atau tempel isi CSV","Or paste CSV"),14,true)
-                MultilineField(paste,if(w.format==RegisterFormat.Ynab)"Account,Date,Payee,Outflow,Inflow" else "account;date;type;amount;currency;category","register-paste"){paste=it.take(200_000)}
+                MultilineField(paste.text,if(w.format==RegisterFormat.Ynab)"Account,Date,Payee,Outflow,Inflow" else "account;date;type;amount;currency;category","register-paste"){paste=paste.edit(it)}
+                CsvPasteProblem(paste)
                 Error()
             },{
-                Action(s("Periksa isi CSV","Review CSV"),Modifier.fillMaxWidth().testTag("register-read"),true,paste.isNotBlank()&&!session.saving){model.pasteRegister(paste)}
+                Action(s("Periksa isi CSV","Review CSV"),Modifier.fillMaxWidth().testTag("register-read"),true,paste.ready&&!session.saving){model.pasteRegister(paste.text)}
             })
         }
         else->{
