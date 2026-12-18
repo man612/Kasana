@@ -57,6 +57,18 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
         Panel.Inventory->{
             val list=ledger.catalog.vehicles
             val total=list.fold(0L){sum,v->checkedSum(sum,ledger.vehicleBalance(v.id))}
+            @Composable fun Create() {
+                Action(s("Tambah kendaraan","Add vehicle"),Modifier.fillMaxWidth().testTag("vehicle-create"),true){
+                    model.update{copy(panel=Panel.VehicleCreate,selectedVehicleId=null,vehicleIssue=null,groupReturnId=null)}
+                }
+            }
+            if(list.isEmpty()) {
+                RevealItem(0) {
+                    EmptyPanel(LajurGlyph.Vehicle,s("Belum ada kendaraan","No vehicles yet"),
+                        s("Catat harga beli untuk mengikuti perubahan nilai kendaraan.","Record the purchase price to track the value of a vehicle.")) { Create() }
+                }
+                return
+            }
             RevealItem(0){Card{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f)){
@@ -66,14 +78,9 @@ private fun Style.vehicleError(e:VehicleIssue)=when(e){
                     LajurIcon(LajurGlyph.Vehicle,s.blue,Modifier.size(30.dp))
                 }
                 Label(list.size.toString()+s(" kendaraan tercatat"," recorded vehicles"),12,color=s.muted)
-                Action(s("Tambah kendaraan","Add vehicle"),Modifier.fillMaxWidth().testTag("vehicle-create"),true){
-                    model.update{copy(panel=Panel.VehicleCreate,selectedVehicleId=null,vehicleIssue=null,groupReturnId=null)}
-                }
+                Create()
             }}
-            if(list.isEmpty())RevealItem(1){Card{
-                Label(s("Belum ada kendaraan","No vehicles yet"),16,true)
-                Label(s("Catat harga perolehan dan pantau estimasi nilai kendaraan sebagai aset.","Record acquisition cost and track estimated vehicle value as an asset."),13,color=s.muted)
-            }}else RevealItem(1){CatalogGroup{
+            RevealItem(1){CatalogGroup{
                 list.forEachIndexed{i,v->
                     if(i>0)SheetRule()
                     CatalogRow(ledger.vehicleAccount(v.id).name,v.make+" "+v.model+" · "+v.year,ledger.vehicleBalance(v.id),

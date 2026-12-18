@@ -19,17 +19,19 @@ import kotlinx.coroutines.withContext
 internal fun EmptyPanel(icon: LajurGlyph, title: String, detail: String, modifier: Modifier = Modifier,
     actions: (@Composable ColumnScope.() -> Unit)? = null) {
     val s = style
-    val tone = symbolColor(icon)
-    val reveal = rememberReveal(icon, 280)
-    Column(modifier.fillMaxWidth().background(if (LocalSheetContent.current) s.sheetCard else s.card,
-        RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 28.dp),
+    val journal=icon==LajurGlyph.List && !LocalSheetContent.current
+    val reveal = rememberReveal(icon, 300)
+    val compact=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
+    val background=if(journal)Modifier else Modifier.background(if(LocalSheetContent.current)s.sheetCard else s.card,RoundedCornerShape(24.dp))
+    Column(modifier.fillMaxWidth().then(background)
+        .padding(horizontal=if(journal)16.dp else 20.dp, vertical=if(journal && !compact)44.dp else 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.revealAt(reveal, 0, 5f).size(56.dp)
-            .background(tone.copy(.13f), RoundedCornerShape(19.dp)), contentAlignment = Alignment.Center) {
-            LajurIcon(icon, tone, Modifier.size(28.dp))
+        Box(Modifier.revealAt(reveal,0,7f)) {
+            if(journal)BookArt(BookScene.Journal,Modifier.fillMaxWidth().height(if(compact)112.dp else 176.dp))
+            else EmptyMark(icon)
         }
         Spacer(Modifier.height(20.dp))
-        Label(title, 17, true, align = TextAlign.Center, modifier = Modifier.testTag("empty-title").semantics { heading() })
+        Label(title, if(journal)23 else 18, true, align = TextAlign.Center, modifier = Modifier.testTag("empty-title").semantics { heading() })
         Spacer(Modifier.height(16.dp))
         Label(detail, 13, color = s.muted, align = TextAlign.Center,
             modifier = Modifier.testTag("empty-detail").widthIn(max = 300.dp).padding(horizontal = 6.dp))
@@ -120,60 +122,83 @@ private fun BookMark(icon: LajurGlyph) {
 }
 
 @Composable
+internal fun BrandName() {
+    val s=style
+    Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(30.dp).background(s.green.copy(.15f),RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center) {
+            LajurIcon(LajurGlyph.Wallet,s.green,Modifier.size(19.dp))
+        }
+        Label("Lajur.",21,true)
+    }
+}
+
+@Composable
 internal fun StartBook(model: LabModel) {
     val s = style
     var options by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(options) { options = false }
     key(options) {
-        Column(Modifier.safeDrawingPadding().widthIn(max = 460.dp).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 28.dp)
-            .testTag("book-start")) {
-            Label("Lajur.", 22, true, s.green)
-            Spacer(Modifier.height(24.dp))
-            Label(if (options) s("Simpan di mana?", "Where to save?")
-                else s("Mulai dari nol", "Start from zero"), 29, true, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(10.dp))
-            Label(if (options) s("Buku ini hanya tersedia di HP ini.", "This book stays on this device.")
-                else s("Versi uji. Gunakan data rekaan saja.", "Test version. Use made-up data only."), 14, color = s.muted)
-            Spacer(Modifier.height(26.dp))
-            Column(Modifier.fillMaxWidth().background(s.card, RoundedCornerShape(26.dp)).padding(20.dp)) {
-                if (options) {
-                    BookMark(LajurGlyph.Shield)
+        val show=rememberReveal(options,320)
+        BoxWithConstraints(Modifier.safeDrawingPadding().widthIn(max=480.dp).fillMaxSize()) {
+            val tight=maxWidth<355.dp || maxHeight<720.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f
+            val minHeight=maxHeight
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min=minHeight)
+                .padding(horizontal=if(tight)16.dp else 24.dp, vertical=16.dp).testTag("book-start"),
+                verticalArrangement=Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.SpaceBetween) {
+                    BrandName()
+                    if (!options) Action(s("Masuk", "Sign in"),Modifier.testTag("start-identity")) {
+                        model.update {
+                            if(firstRun && ledger==null && identityLab==null)copy(identityLab=id.lajur.mobile.IdentityFlow()) else this
+                        }
+                    } else Label(s("Buku baru", "New book"),13,true,s.muted)
+                }
+                Column(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    BookArt(if(options)BookScene.Storage else BookScene.Pocket,
+                        Modifier.fillMaxWidth().height(if(tight)112.dp else if(options)158.dp else 190.dp).revealAt(show,0))
                     Spacer(Modifier.height(18.dp))
-                    Label(s("Simpan otomatis", "Autosave"), 19, true)
-                    Spacer(Modifier.height(10.dp))
-                    Label(s("Buku dienkripsi di perangkat. Jika aplikasi dihapus atau HP hilang, buku tidak bisa dipulihkan.",
-                        "The book is encrypted locally. Uninstalling the app or losing this device loses the book."), 14, color = s.muted)
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BookMark(LajurGlyph.Wallet)
-                        Label(s("Tunai", "Cash"), 16, true, modifier = Modifier.padding(start = 14.dp))
+                    Column(Modifier.fillMaxWidth().revealAt(show,1),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Label(if(options)s("Simpan di mana?", "Where to save?") else s("Mulai dari nol", "Start from zero"),
+                            if(tight)25 else 30,true,modifier=Modifier.semantics { heading() },align=TextAlign.Center)
+                        Spacer(Modifier.height(10.dp))
+                        Label(if(options)s("Buku ini hanya tersedia di HP ini.", "Your book stays on this device.")
+                            else s("Mulai dengan satu dompet. Tambahkan rekening lain kapan saja.",
+                                "Start with one wallet. Add other accounts anytime."),15,color=s.muted,
+                            modifier=Modifier.widthIn(max=310.dp),align=TextAlign.Center)
                     }
-                    Spacer(Modifier.height(22.dp))
-                    Label(s.money(0L), 34, true)
-                    Spacer(Modifier.height(8.dp))
-                    Label(s("Satu dompet kosong. Tambahkan rekening lain kapan saja.",
-                        "One empty wallet. Add more accounts anytime."), 14, color = s.muted)
+                    Spacer(Modifier.height(24.dp))
+                    Column(Modifier.fillMaxWidth().revealAt(show,2).background(s.card,RoundedCornerShape(24.dp)).padding(18.dp),
+                        verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            BookMark(if(options)LajurGlyph.Shield else LajurGlyph.Wallet)
+                            Column(Modifier.weight(1f)) {
+                                Label(if(options)s("Simpan otomatis","Autosave")else s("Tunai","Cash"),16,true)
+                                if(!options) Label(s("Saldo awal","Opening balance"),13,color=s.muted)
+                            }
+                            if(!options)Label(s.money(0L),23,true)
+                        }
+                        if(options) Label(s("Buku dienkripsi. Jika HP hilang atau aplikasi dihapus, buku tidak bisa dipulihkan.",
+                            "Your book is encrypted. Losing the device or uninstalling the app loses the book."),13,color=s.muted)
+                    }
                 }
-                Spacer(Modifier.height(24.dp))
-                if (options) Action(s("Simpan di HP ini", "Save on this device"),
-                    Modifier.fillMaxWidth().testTag("start-save"), primary = true) { model.chooseBook(true) }
-                else Action(s("Buat buku kosong", "Create empty book"),
-                    Modifier.fillMaxWidth().testTag("start-empty"), primary = true) { options = true }
+                Column(Modifier.fillMaxWidth().revealAt(show,3).padding(bottom=8.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    if(options) {
+                        Action(s("Simpan di HP ini","Save on this device"),Modifier.fillMaxWidth().testTag("start-save"),true){model.chooseBook(true)}
+                        Action(s("Gunakan sementara","Use temporarily"),Modifier.fillMaxWidth().testTag("start-once")){model.chooseBook(false)}
+                        Label(s("Catatan sementara hilang saat sesi berakhir.","Temporary entries disappear when the session ends."),
+                            13,color=s.muted,align=TextAlign.Center)
+                        Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("start-back").motionClick{options=false},contentAlignment=Alignment.Center) {
+                            Label(s("Kembali","Back"),14,true)
+                        }
+                    } else {
+                        Action(s("Buat buku kosong","Create empty book"),Modifier.fillMaxWidth().testTag("start-empty"),true){options=true}
+                        Action(s("Jelajahi data contoh","Explore sample data"),Modifier.fillMaxWidth().testTag("start-demo"),onClick=model::exploreSample)
+                        Label(s("Versi uji · Gunakan data rekaan saja","Test version · Use sample data only"),12,color=s.muted,align=TextAlign.Center)
+                    }
+                }
             }
-            Spacer(Modifier.height(22.dp))
-            Label(if (options) s("Tanpa penyimpanan, catatan hilang saat sesi berakhir.", "Unsaved entries disappear when this session ends.")
-                else s("Ingin melihat laporan yang sudah terisi?", "Want to see reports with sample entries?"),
-                13, color = s.muted, modifier = Modifier.padding(horizontal = 6.dp))
-            Spacer(Modifier.height(14.dp))
-            if (options) {
-                Action(s("Gunakan sementara", "Use temporarily"), Modifier.fillMaxWidth().testTag("start-once")) {
-                    model.chooseBook(false)
-                }
-                Spacer(Modifier.height(12.dp))
-                Action(s("Kembali", "Back"), Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("start-back")) { options = false }
-            } else Action(s("Jelajahi data contoh", "Explore sample data"),
-                Modifier.fillMaxWidth().testTag("start-demo"), onClick = model::exploreSample)
         }
     }
 }
@@ -196,12 +221,17 @@ internal fun FirstSteps(account: Account, model: LabModel) {
     val s = style
     val status = rememberCommitStatus(model)
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("first-steps")) {
-        Column(Modifier.fillMaxWidth().background(s.card, RoundedCornerShape(26.dp)).padding(22.dp)) {
+        val enter=rememberReveal(account.id,320)
+        Box(Modifier.fillMaxWidth().revealAt(enter,0)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal=23.dp).height(60.dp).background(s.green.copy(.23f),RoundedCornerShape(24.dp)))
+        Box(Modifier.fillMaxWidth().padding(top=8.dp,start=11.dp,end=11.dp).height(60.dp).background(if(s.dark)androidx.compose.ui.graphics.Color(0xff285747) else androidx.compose.ui.graphics.Color(0xffa0d8bf),RoundedCornerShape(24.dp)))
+        Column(Modifier.fillMaxWidth().padding(top=17.dp).background(s.card, RoundedCornerShape(26.dp)).padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BookMark(LajurGlyph.Wallet)
-                Label(account.name, 16, true, modifier = Modifier.padding(start = 14.dp))
+                Label(account.name, 16, true, modifier = Modifier.padding(start = 14.dp).weight(1f))
+                Label("IDR",13,true,s.muted)
             }
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(22.dp))
             Label(s("Saldo saat ini", "Current balance"), 13, color = s.muted)
             Spacer(Modifier.height(6.dp))
             Label(s.money(0L), 36, true, modifier = Modifier.testTag("first-zero"))
@@ -217,7 +247,9 @@ internal fun FirstSteps(account: Account, model: LabModel) {
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Label(s("Pengaturan buku","Book settings"),14,true,s.muted,Modifier.padding(start=8.dp,bottom=10.dp))
         CatalogGroup {
             CatalogRow(s("Tambah rekening", "Add account"), s("Bank atau dompet digital", "Bank or digital wallet"),
                 glyph = LajurGlyph.Cards, modifier = Modifier.testTag("first-account"), open = {

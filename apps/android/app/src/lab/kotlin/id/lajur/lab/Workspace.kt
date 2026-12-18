@@ -87,8 +87,11 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
                 val rows=dashboardRows(session.widgets,paired)
                 if (rows.isEmpty()) item("no-widgets") {
-                    Action(s("Tambahkan widget", "Add widgets"), Modifier.fillMaxWidth()) {
-                        model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) }
+                    EmptyPanel(LajurGlyph.Tiles,s("Susun dasbormu","Arrange your dashboard"),
+                        s("Pilih ringkasan saldo, pengeluaran atau tagihan yang ingin kamu lihat.","Choose balances, spending or bills to display.")) {
+                        Action(s("Tambahkan widget", "Add widgets"), Modifier.fillMaxWidth(),true) {
+                            model.update { copy(panel = Panel.WidgetLayout, widgetDraft = widgets) }
+                        }
                     }
                 }
                 rows.forEachIndexed { index,row ->
@@ -283,7 +286,17 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                 }
             }
             Tab.Analysis -> {
-                item("cashflow") { Box(Modifier.tabItem(reveal, 1)) { CashFlow(month,ledger,model) } }
+                item("cashflow") {
+                    Box(Modifier.tabItem(reveal, 1)) {
+                        if(session.startedEmpty && ledger.entries.isEmpty() && session.offset==0)
+                            EmptyPanel(LajurGlyph.Chart,s("Belum ada arus kas","No cash flow yet"),
+                                s("Setelah kamu mencatat transaksi, bandingkan pemasukan dan pengeluaran di sini.",
+                                    "Record transactions to compare your income and spending here.")) {
+                                Action(s("Catat transaksi","Record a transaction"),Modifier.fillMaxWidth().testTag("analysis-first-entry"),true,onClick=model::openEditor)
+                            }
+                        else CashFlow(month,ledger,model)
+                    }
+                }
                 item("analysis-reports") {
                     Column(Modifier.tabItem(reveal, 2)) {
                         Section(s("Laporan keuangan", "Financial reports"), Modifier.padding(top = LajurSpacing.section, bottom = LajurSpacing.item))

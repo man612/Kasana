@@ -84,10 +84,8 @@ private fun scopeIcon(value:String)=when(value) {
         Label(s("Izin hanya berlaku dalam simulasi. Tidak ada koneksi MCP atau token aktif.","Local simulation only. No active MCP connection or token."),12,color=s.muted)
         Action(s("Uji pemberian izin","Test consent"),Modifier.fillMaxWidth().testTag("consent-open"),primary=true){model.update{copy(panel=Panel.OAuthConsent)}}
     }
-    if(session.sampleApps.isEmpty())Card{
-        PanelHeading(LajurGlyph.Tiles,s("Belum ada aplikasi uji","No test apps"))
-        Label(s("Selesaikan alur persetujuan untuk melihat izinnya di sini.","Complete the consent flow to see the scopes here."),13,color=s.muted)
-    }
+    if(session.sampleApps.isEmpty())EmptyPanel(LajurGlyph.Link,s("Belum ada aplikasi uji","No test apps"),
+        s("Izin setiap aplikasi muncul di sini setelah kamu menyetujuinya.","App permissions appear here after consent."))
     session.sampleApps.forEach{app->key(app.clientId){Card{
         PanelHeading(LajurGlyph.Tiles,app.name,app.host)
         Hairline()

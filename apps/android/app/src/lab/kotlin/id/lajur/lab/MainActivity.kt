@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
             // A capture-enabled demo build must not keep that allowance after
             // a saved book is opened. Keep it secure for this activity lifetime.
             val current = model.state.collectAsStateWithLifecycle()
-            val blankOrigin by remember(current) { derivedStateOf { current.value.startedEmpty } }
+            val blankOrigin by remember(current) { derivedStateOf { current.value.startedEmpty || current.value.identityLab != null } }
             if (storage != DiskStatus.Off || blankOrigin) SideEffect {
                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }

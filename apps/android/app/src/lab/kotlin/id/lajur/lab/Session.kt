@@ -299,7 +299,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
     }
 
     fun chooseBook(saveOnDevice: Boolean) {
-        if (!mutable.value.firstRun || storage.state.value != DiskStatus.Off) return
+        if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
         val ticket = ++generation
         mutable.value = Session()
         val initial = emptySession(java.time.LocalDateTime.now())
@@ -318,7 +318,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
     }
 
     fun exploreSample() {
-        if (!mutable.value.firstRun || storage.state.value != DiskStatus.Off) return
+        if (!mutable.value.firstRun || mutable.value.identityLab != null || storage.state.value != DiskStatus.Off) return
         val ticket = ++generation
         mutable.value = Session()
         viewModelScope.launch { loadSample(ticket) }

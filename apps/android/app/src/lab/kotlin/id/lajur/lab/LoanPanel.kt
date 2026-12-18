@@ -56,19 +56,24 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             val tracked=all.filterNot{it.archived}
             val total=tracked.fold(0L){sum,p->checkedSum(sum,ledger.outstanding(p.id))}
             var archivedOpen by remember{mutableStateOf(false)}
+            @Composable fun Create() {
+                Action(s("Tambah pinjaman","Add loan"),Modifier.fillMaxWidth().testTag("loan-create"),true){
+                    model.update{copy(panel=Panel.LoanCreate,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)}
+                }
+            }
+            if(all.isEmpty()) {
+                RevealItem(0) {
+                    EmptyPanel(LajurGlyph.Loan,s("Belum ada pinjaman","No loans yet"),
+                        s("Pantau cicilan dan sisa pokok sejak pembayaran pertama.","Track payments and remaining principal from day one.")) { Create() }
+                }
+                return
+            }
             RevealItem(0){Card{
                 Label(s("Sisa pokok tercatat","Recorded outstanding"),13,color=s.muted)
                 FittedRollingMoney(total,30)
                 Label(s("Pinjaman aktif","Active loans")+" · "+tracked.count{ledger.outstanding(it.id)>0},13,color=s.muted)
-                Action(s("Tambah pinjaman","Add loan"),Modifier.fillMaxWidth().testTag("loan-create"),true){
-                    model.update{copy(panel=Panel.LoanCreate,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)}
-                }
+                Create()
             }}
-            if(all.isEmpty()) RevealItem(1) {
-                EmptyPanel(LajurGlyph.Loan, s("Belum ada pinjaman","No loans yet"),
-                    s("Tambahkan pinjaman untuk memantau cicilan dan sisa pokoknya.",
-                        "Add a loan to track payments and outstanding principal."))
-            }
             @Composable fun Rows(rows:List<LoanProfile>,label:String,index:Int){
                 if(rows.isNotEmpty())RevealItem(index){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
                     Label(label,13,true,s.muted)

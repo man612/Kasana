@@ -15,8 +15,10 @@ import androidx.compose.ui.unit.dp
     when(session.panel){
         Panel.CsvHistory->{
             val batches=ledger.catalog.csvBatches.asReversed()
-            if(batches.isEmpty())RevealItem(0){Card{
-                Label(s("Belum ada riwayat impor","No import history"),16,true)
+            if(batches.isEmpty())RevealItem(0){EmptyPanel(LajurGlyph.Layers,
+                s("Belum ada riwayat impor","No import history"),
+                s("Pilih berkas CSV lalu periksa transaksi sebelum memasukkannya ke buku.",
+                    "Choose a CSV file and review the entries before importing.")){
                 Action(s("Impor CSV","Import CSV"),Modifier.fillMaxWidth().testTag("csv-history-import"),true){model.update{copy(panel=Panel.CsvImport,csv=CsvWizard())}}
             }}else RevealItem(0){CatalogGroup{
                 batches.forEachIndexed{i,batch->

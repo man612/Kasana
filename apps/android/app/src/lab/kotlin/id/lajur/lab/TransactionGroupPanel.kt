@@ -49,7 +49,9 @@ internal fun TransactionGroupPanel(session:Session,ledger:Ledger,model:LabModel)
                     SheetRule();CatalogRow(label,if(i==order)s("Dipilih","Selected") else null,open={order=i;ordering=false})
                 }}}
             } }
-            if(sorted.isEmpty()) RevealItem(2){Card{Label(s("Tidak ada grup transaksi","No transaction groups"),14,color=s.muted)}}
+            if(sorted.isEmpty()) RevealItem(2){EmptyPanel(LajurGlyph.Layers,s("Tidak ada grup transaksi","No transaction groups"),
+        if(query.isNotBlank())s("Coba kata lain atau periksa pilihan tampilan.","Try another search or check the selected view.")
+        else s("Satukan transaksi yang berkaitan agar mudah ditinjau.","Bring related transactions together for review."))}
             sorted.forEachIndexed{i,g->
                 val rows=remember(ledger,g){ledger.groupRows(g)}
                 RevealItem(i+2) {

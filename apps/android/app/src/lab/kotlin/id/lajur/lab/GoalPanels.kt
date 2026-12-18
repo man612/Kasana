@@ -54,7 +54,9 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
             Label(s.goalStatus(goal.status)+" · "+ledger.goalDateLabel(goal,s),12,color=s.muted,modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
         }}
     }
-    if(list.isEmpty()) RevealItem(2){Card{Label(s("Tidak ada tujuan","No goals"),14,color=s.muted)}}
+    if(list.isEmpty()) RevealItem(2){EmptyPanel(LajurGlyph.Target,s("Tidak ada tujuan","No goals"),
+        if(query.isNotBlank() || archived)s("Coba kata lain atau periksa pilihan tampilan.","Try another search or check the selected view.")
+        else s("Tetapkan nominal dan tanggal untuk memantau tabunganmu.","Set a target amount and date to track your savings."))}
 }
 
 @Composable internal fun GoalActions(goal:Goal,session:Session,model:LabModel){

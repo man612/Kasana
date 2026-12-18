@@ -18,8 +18,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -86,21 +91,108 @@ private fun Style.identityTitle(page:IdentityPage)=when(page){
     IdentityPage.Forgot->invoke("Lupa kata sandi","Forgot password")
     IdentityPage.Reset->invoke("Atur ulang kata sandi","Reset password")
     IdentityPage.Welcome->invoke("Siapkan akun","Set up account")
-    IdentityPage.Complete->invoke("Alur uji selesai","Test flow complete")
+    IdentityPage.Complete->invoke("Akun uji siap","Test flow complete")
     IdentityPage.NotFound->invoke("Halaman tidak ditemukan","Page not found")
+}
+
+@Composable
+private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, last:Boolean, enabled:Boolean,
+    issue:String?, submit:()->Unit, change:(String)->Unit) {
+    val s=style
+    val focus=LocalFocusManager.current
+    var active by remember { mutableStateOf(false) }
+    val shape=RoundedCornerShape(18.dp)
+    val accent=when { issue!=null -> s.red; active -> s.green; else -> Color.Transparent }
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        BasicTextField(value,{ change(it.take(if(secret)128 else 254)) },
+            Modifier.fillMaxWidth().testTag(tag).semantics{
+                contentDescription=hint
+                if(secret)password()
+                if(issue!=null)error(issue)
+            }.onFocusChanged { active=it.isFocused }.heightIn(min=58.dp)
+                .background(s.card,shape).border(1.dp,accent,shape).padding(horizontal=15.dp,vertical=12.dp),
+            singleLine=true,enabled=enabled,textStyle=TextStyle(color=s.text,fontSize=16.sp),
+            cursorBrush=SolidColor(s.green),
+            keyboardOptions=KeyboardOptions(keyboardType=if(secret)KeyboardType.Password else KeyboardType.Email,
+                imeAction=if(last)ImeAction.Done else ImeAction.Next,autoCorrectEnabled=false),
+            keyboardActions=KeyboardActions(onNext={focus.moveFocus(FocusDirection.Next)},onDone={if(last && enabled)submit()}),
+            visualTransformation=if(secret)PasswordVisualTransformation() else VisualTransformation.None,
+            decorationBox={ editor ->
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    LajurIcon(if(secret)LajurGlyph.Shield else LajurGlyph.Person,if(active)s.green else s.muted,Modifier.size(20.dp))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        if(value.isNotEmpty())Label(hint,12,color=s.muted,modifier=Modifier.clearAndSetSemantics{})
+                        Box(contentAlignment=Alignment.CenterStart) {
+                            if(value.isEmpty()) Label(hint,15,color=s.muted,modifier=Modifier.clearAndSetSemantics{})
+                            editor()
+                        }
+                    }
+                }
+            })
+        if(issue!=null)AccessError(issue)
+    }
+}
+
+@Composable private fun AccessError(message:String) {
+    Label(message,13,color=style.red,modifier=Modifier.testTag("identity-error")
+        .semantics{ liveRegion=LiveRegionMode.Polite })
+}
+
+@Composable private fun AccessLink(text:String,tag:String,action:()->Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag(tag).motionClick(onClick=action),
+        contentAlignment=Alignment.Center) { Label(text,14,true,style.blue,align=TextAlign.Center) }
+}
+
+@Composable private fun AccessHeader(page:IdentityPage, tight:Boolean) {
+    val s=style
+    val (scene,detail)=when(page) {
+        IdentityPage.SignIn -> BookScene.Pass to s("Gunakan data contoh. Jangan masukkan email atau kata sandi asli.",
+            "Use sample details. Never enter a real email or password.")
+        IdentityPage.SignUp -> BookScene.NewPass to s("Buat akun latihan dengan data rekaan saja.",
+            "Use made-up details for this practice account.")
+        IdentityPage.Forgot -> BookScene.Mail to s("Buat tautan pemulihan lokal. Tidak ada email yang dikirim.",
+            "Create a local recovery link. No email will be sent.")
+        IdentityPage.Reset -> BookScene.Key to s("Gunakan 8–128 karakter. Hindari kata sandi asli.",
+            "Use 8–128 characters. Never use a real password.")
+        IdentityPage.Verify -> BookScene.Mail to s("Periksa alamat di bawah lalu lanjutkan simulasi. Tidak ada email yang dikirim.",
+            "Check the address and continue the simulation. No email is sent.")
+        IdentityPage.Welcome -> BookScene.Pocket to s("Mata uang dasar untuk latihan ini adalah rupiah.",
+            "This exercise uses Indonesian rupiah.")
+        IdentityPage.Complete -> BookScene.Confirm to s("Simulasi selesai. Tidak ada akses ke rekening atau perubahan pada bukumu.",
+            "Simulation complete. No account access was granted or book changed.")
+        IdentityPage.NotFound -> BookScene.Key to s("Tautan ini tidak dikenali.","This link is unknown.")
+    }
+    val steps=listOf(IdentityPage.SignUp,IdentityPage.Verify,IdentityPage.Welcome)
+    val step=steps.indexOf(page)
+    val reveal=rememberReveal(page,280)
+    Column(Modifier.fillMaxWidth().revealAt(reveal,0,8f),horizontalAlignment=Alignment.CenterHorizontally) {
+        BookArt(scene,Modifier.fillMaxWidth().height(if(tight)90.dp else if(step==0)120.dp else 146.dp))
+        if(step>=0) {
+            val progress=s("Langkah ${step+1} dari 3","Step ${step+1} of 3")
+            Row(Modifier.padding(vertical=12.dp).semantics{contentDescription=progress},horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                repeat(3){i->Box(Modifier.size(if(i==step)26.dp else 12.dp,5.dp)
+                    .background(if(i<=step)s.green else s.muted.copy(.35f),RoundedCornerShape(3.dp)))}
+            }
+        } else Spacer(Modifier.height(14.dp))
+        Label(s.identityTitle(page),if(tight)24 else 28,true,align=TextAlign.Center,
+            modifier=Modifier.testTag("identity-title").semantics{heading()})
+        Spacer(Modifier.height(8.dp))
+        Label(detail,14,color=s.muted,align=TextAlign.Center,modifier=Modifier.widthIn(max=320.dp))
+    }
 }
 
 @Composable internal fun IdentityScreen(flow:IdentityFlow,model:LabModel){
     val s=style
     val focus=LocalFocusManager.current
-    // Passwords live only in the current composable; no SavedStateHandle,
-    // ViewModel, fixture, log, disk, network or persistent clipboard content.
-    var address by remember(flow.page){mutableStateOf("")}
-    var password by remember(flow.page){mutableStateOf("")}
-    var confirmation by remember(flow.page){mutableStateOf("")}
+    val page=flow.page
+    // One page, one transient set of fields. Never save credentials to a
+    // bundle, the session model, disk, logger or a clipboard.
+    var address by remember(page){mutableStateOf("")}
+    var secret by remember(page){mutableStateOf("")}
+    var confirmation by remember(page){mutableStateOf("")}
     var now by remember{mutableLongStateOf(SystemClock.elapsedRealtime())}
-    val deadline=if(flow.page==IdentityPage.Verify)flow.verificationCooldownUntil else flow.resetCooldownUntil
-    LaunchedEffect(deadline){
+    val deadline=if(page==IdentityPage.Verify)flow.verificationCooldownUntil else flow.resetCooldownUntil
+    LaunchedEffect(page,deadline){
         now=SystemClock.elapsedRealtime()
         while(flow.cooldownSeconds(now)>0){
             delay(1000);now=SystemClock.elapsedRealtime()
@@ -108,136 +200,132 @@ private fun Style.identityTitle(page:IdentityPage)=when(page){
     }
     val waiting=flow.pending!=null
     val cooldown=flow.cooldownSeconds(now)
-    fun edit(change:IdentityFlow.()->IdentityFlow)=model.update{copy(identityLab=identityLab?.change())}
-    fun clear(){edit{clearError()}}
-    fun go(page:IdentityPage){focus.clearFocus();edit{navigate(page)}}
-    fun close(){focus.clearFocus();model.update{copy(identityLab=null,panel=Panel.Security)}}
-    fun back(){
-        when(flow.page){
-            IdentityPage.SignIn,IdentityPage.Complete->close()
-            else->go(IdentityPage.SignIn)
-        }
+    fun edit(change:IdentityFlow.()->IdentityFlow)=model.update{
+        // A stale callback cannot drive a later page or reopen a closed flow.
+        if(identityLab!==flow)this else copy(identityLab=flow.change())
+    }
+    fun clear(){if(flow.issue!=null)edit{clearError()}}
+    fun go(target:IdentityPage){focus.clearFocus();edit{navigate(target)}}
+    fun close(){
+        focus.clearFocus()
+        model.update{if(identityLab!==flow)this else copy(identityLab=null,panel=if(firstRun)null else Panel.Security)}
     }
     fun submit(op:IdentityOperation){
+        if(waiting)return
         focus.clearFocus()
-        edit{sampleRequest(op,address,password,confirmation,SystemClock.elapsedRealtime())}
+        edit{sampleRequest(op,address,secret,confirmation,SystemClock.elapsedRealtime())}
         if(op in setOf(IdentityOperation.SignIn,IdentityOperation.SignUp,IdentityOperation.ResetPassword)){
-            password="";confirmation=""
+            secret="";confirmation=""
         }
         now=SystemClock.elapsedRealtime()
     }
-    @Composable fun LinkAction(text:String,modifier:Modifier=Modifier,action:()->Unit) {
-        Box(modifier.heightIn(min=48.dp).motionClick(onClick=action).padding(horizontal=6.dp),contentAlignment=Alignment.Center) {
-            Label(text,14,true,s.blue)
-        }
+    val creating=page==IdentityPage.SignUp
+    val forgot=page==IdentityPage.Forgot
+    val reset=page==IdentityPage.Reset
+    val operation=when(page){
+        IdentityPage.SignUp->IdentityOperation.SignUp
+        IdentityPage.Forgot->IdentityOperation.RequestReset
+        IdentityPage.Reset->IdentityOperation.ResetPassword
+        else->IdentityOperation.SignIn
     }
-    BackHandler{back()}
-    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().testTag("identity-screen"),contentAlignment=Alignment.TopCenter){
-        Column(Modifier.widthIn(max=480.dp).fillMaxSize().padding(horizontal=20.dp,vertical=12.dp)
-            .fadedScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Label("Lajur.",21,true)
-                Spacer(Modifier.weight(1f))
-                Action(s("Keluar uji","Exit test"),Modifier.testTag("identity-exit")){close()}
-            }
-            val icon=when(flow.page) {
-                IdentityPage.SignIn,IdentityPage.SignUp -> LajurGlyph.Person
-                IdentityPage.Verify,IdentityPage.Forgot -> LajurGlyph.Link
-                IdentityPage.Welcome -> LajurGlyph.Globe
-                else -> LajurGlyph.Shield
-            }
-            val reveal=rememberReveal(flow.page,290)
-            Row(Modifier.revealAt(reveal,0).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Badge(icon,symbolColor(icon))
-                Label(s.identityTitle(flow.page),24,true,modifier=Modifier.testTag("identity-title"))
-            }
-            Column(Modifier.fillMaxWidth().background(s.blue.copy(.09f),RoundedCornerShape(16.dp)).padding(13.dp)) {
-                Label(s("Simulasi lokal","Local simulation"),13,true,color=s.blue)
-                Label(s("Gunakan data uji. Jangan masukkan email atau kata sandi asli.","Use sample data. Never enter real email addresses or passwords."),12,color=s.muted)
-            }
-            Column(Modifier.fillMaxWidth().revealAt(reveal,1),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                when(flow.page){
-                    IdentityPage.SignIn,IdentityPage.SignUp->{
-                        val creating=flow.page==IdentityPage.SignUp
-                        Field(address,s("Email uji","Test email"),"identity-email"){address=it.take(254);clear()}
-                        IdentityPasswordField(password,s("Kata sandi uji","Test password"),"identity-password"){password=it;clear()}
-                        if(creating)IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"identity-confirm"){confirmation=it;clear()}
-                        flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                        LinkAction(s("Isi data uji","Fill test data"),Modifier.align(Alignment.End).testTag("identity-fill")){
-                            address=if(creating)"new@example.invalid" else "demo@example.invalid";password="sample-only";confirmation=password;clear()
-                        }
-                        Action(if(creating)s("Daftar uji","Test sign up")else s("Masuk uji","Test sign in"),
-                            Modifier.fillMaxWidth().testTag("identity-submit"),primary=true,enabled=!waiting){
-                            submit(if(creating)IdentityOperation.SignUp else IdentityOperation.SignIn)
-                        }
-                        if(creating)Action(s("Sudah punya akun uji","Already have a test account"),Modifier.fillMaxWidth().testTag("identity-sign-in")){go(IdentityPage.SignIn)}
-                        else{
-                            Action(s("Buat akun uji","Create test account"),Modifier.fillMaxWidth().testTag("identity-sign-up")){go(IdentityPage.SignUp)}
-                            LinkAction(s("Lupa kata sandi","Forgot password"),Modifier.fillMaxWidth().testTag("identity-forgot")){go(IdentityPage.Forgot)}
-                        }
-                        Label(s("Google, Apple, OIDC dan kunci sandi belum tersedia dalam simulasi.","Google, Apple, OIDC and passkeys require server configuration. Not connected."),12,color=s.muted)
-                    }
-                    IdentityPage.Verify->{
-                        Card{
-                            PanelHeading(LajurGlyph.Shield,s("Periksa alamat uji","Review test address"))
-                            Label(flow.email.orEmpty(),14,color=s.muted)
-                            Label(s("Tidak ada email yang dikirim. Gunakan tombol verifikasi di bawah.","No email is sent. Use the synthetic verification to test the next step."),12,color=s.muted)
-                        }
-                        flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                        Action(s("Simulasikan verifikasi","Simulate verification"),Modifier.fillMaxWidth().testTag("identity-check"),primary=true,enabled=!waiting){submit(IdentityOperation.CheckVerification)}
-                        Action(if(cooldown>0)s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")else s("Kirim ulang uji","Test resend"),
-                            Modifier.fillMaxWidth().testTag("identity-resend"),enabled=!waiting&&cooldown==0L){submit(IdentityOperation.ResendVerification)}
-                        LinkAction(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
-                    }
-                    IdentityPage.Forgot->{
-                        Field(address,s("Email uji","Test email"),"identity-reset-email"){address=it.take(254);clear()}
-                        LinkAction(s("Isi data uji","Fill test data"),Modifier.align(Alignment.End).testTag("identity-fill")){address="demo@example.invalid";clear()}
-                        flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                        Action(if(cooldown>0)s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")else s("Minta tautan uji","Request test link"),
-                            Modifier.fillMaxWidth().testTag("identity-request-reset"),primary=true,enabled=!waiting&&cooldown==0L){submit(IdentityOperation.RequestReset)}
-                        if(flow.resetDispatched){
-                            Card{Label(s("Jika akun tersedia, tautan akan dikirim. Pada lingkungan ini tidak ada email nyata.","If the account exists a link will be sent. No real email is sent in this environment."),13)}
-                            Action(s("Buka tautan uji","Open synthetic link"),Modifier.fillMaxWidth().testTag("identity-open-reset")){
-                                edit{if(resetDispatched)trustedResetEntry()else this}
+    BackHandler{
+        if(page in setOf(IdentityPage.SignIn,IdentityPage.Complete,IdentityPage.Welcome))close()
+        else go(IdentityPage.SignIn)
+    }
+    val large=LocalDensity.current.fontScale>1.2f
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().testTag("identity-screen"),
+        contentAlignment=Alignment.TopCenter) {
+        val tight=large || maxWidth<355.dp || maxHeight<740.dp
+        val minHeight=maxHeight
+        key(page) {
+            val reveal=rememberReveal(page,300)
+            Column(Modifier.widthIn(max=460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .heightIn(min=minHeight).padding(horizontal=if(tight)16.dp else 24.dp,vertical=16.dp),
+                verticalArrangement=Arrangement.SpaceBetween){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                    BrandName()
+                    Action(s("Keluar uji","Exit test"),Modifier.testTag("identity-exit")){close()}
+                }
+                Spacer(Modifier.height(10.dp))
+                AccessHeader(page,tight)
+                Spacer(Modifier.height(16.dp))
+                Column(Modifier.fillMaxWidth().revealAt(reveal,1,8f),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    val issue=flow.issue
+                    val message=issue?.let{s.identityIssue(it)}
+                    val notice=s("Simulasi lokal","Local simulation")
+                    if(waiting) Label(s("Memeriksa…","Checking…"),14,color=s.muted,
+                        modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                    if(issue!=null && issue !in listOf(IdentityIssue.InvalidEmail,IdentityIssue.InvalidPassword,IdentityIssue.Mismatch))
+                        AccessError(requireNotNull(message))
+                    when(page) {
+                        IdentityPage.SignIn,IdentityPage.SignUp,IdentityPage.Forgot,IdentityPage.Reset -> {
+                            if(reset && !flow.resetAuthorized) {
+                                if(issue==null)AccessError(s.identityIssue(IdentityIssue.InvalidLink))
+                                Action(s("Minta tautan baru","Request a new link"),Modifier.fillMaxWidth().testTag("identity-new-link"),true){go(IdentityPage.Forgot)}
+                            } else {
+                                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Label(notice,13,true,s.muted,Modifier.weight(1f))
+                                    Row(Modifier.heightIn(min=48.dp).testTag("identity-fill").motionClick(!waiting){
+                                        focus.clearFocus()
+                                        address=if(creating)"new@example.invalid" else "demo@example.invalid"
+                                        if(!forgot){secret=if(reset)"sample-new" else "sample-only";confirmation=secret}
+                                        clear()
+                                    }.padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                        LajurIcon(LajurGlyph.Spark,s.blue,Modifier.size(16.dp))
+                                        Label(s("Isi contoh","Fill sample"),14,true,s.blue)
+                                    }
+                                }
+                                if(!reset) AccessInput(address,s("Email uji","Test email"),if(forgot)"identity-reset-email" else "identity-email",
+                                    false,forgot,!waiting,message.takeIf{issue==IdentityIssue.InvalidEmail},
+                                    {if(!forgot || cooldown==0L)submit(operation)}){address=it;clear()}
+                                if(!forgot)AccessInput(secret,if(reset)s("Kata sandi baru","New password") else s("Kata sandi uji","Test password"),
+                                    if(reset)"identity-new-password" else "identity-password",true,!creating&&!reset,!waiting,
+                                    message.takeIf{issue==IdentityIssue.InvalidPassword},{submit(operation)}){secret=it;clear()}
+                                if(creating||reset)AccessInput(confirmation,s("Konfirmasi kata sandi","Confirm password"),"identity-confirm",true,true,!waiting,
+                                    message.takeIf{issue==IdentityIssue.Mismatch},{submit(operation)}){confirmation=it;clear()}
+                                if(forgot&&flow.resetDispatched){
+                                    Label(s("Tautan uji siap di perangkat ini.","The test link is ready on this device."),13,true,s.green,
+                                        Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                                    Action(s("Buka tautan uji","Open test link"),Modifier.fillMaxWidth().testTag("identity-open-reset"),true,!waiting){
+                                        edit{if(resetDispatched)trustedResetEntry()else this}
+                                    }
+                                }
+                                val action=when{
+                                    creating->s("Buat akun uji","Create test account")
+                                    reset->s("Atur ulang kata sandi","Reset password")
+                                    forgot&&cooldown>0->s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")
+                                    forgot->s("Minta tautan uji","Request test link")
+                                    else->s("Masuk","Sign in")
+                                }
+                                val tag=when{forgot->"identity-request-reset";reset->"identity-reset-submit";else->"identity-submit"}
+                                Action(action,Modifier.fillMaxWidth().testTag(tag),!forgot||!flow.resetDispatched,!waiting&&(!forgot||cooldown==0L)){submit(operation)}
+                                if(page==IdentityPage.SignIn){
+                                    AccessLink(s("Lupa kata sandi?","Forgot password?"),"identity-forgot"){go(IdentityPage.Forgot)}
+                                    Hairline()
+                                    Action(s("Buat akun","Create account"),Modifier.fillMaxWidth().testTag("identity-sign-up")){go(IdentityPage.SignUp)}
+                                }else AccessLink(if(creating)s("Sudah punya akun? Masuk","Have an account? Sign in")
+                                    else s("Kembali ke masuk","Back to sign in"),"identity-sign-in"){go(IdentityPage.SignIn)}
                             }
                         }
-                        LinkAction(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
-                    }
-                    IdentityPage.Reset->{
-                        if(flow.resetAuthorized){
-                            IdentityPasswordField(password,s("Kata sandi baru uji","New test password"),"identity-new-password"){password=it;clear()}
-                            IdentityPasswordField(confirmation,s("Konfirmasi kata sandi","Confirm password"),"identity-confirm"){confirmation=it;clear()}
-                            flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                            LinkAction(s("Isi data uji","Fill test data"),Modifier.align(Alignment.End).testTag("identity-fill")){password="sample-new";confirmation=password;clear()}
-                            Action(s("Atur ulang uji","Test reset"),Modifier.fillMaxWidth().testTag("identity-reset-submit"),primary=true,enabled=!waiting){submit(IdentityOperation.ResetPassword)}
-                        }else{
-                            Label(s.identityIssue(IdentityIssue.InvalidLink),14,color=s.red)
-                            Action(s("Minta tautan baru","Request a new link"),Modifier.fillMaxWidth()){go(IdentityPage.Forgot)}
+                        IdentityPage.Verify->{
+                            Card{CatalogRow(s("Email uji","Test email"),flow.email.orEmpty(),glyph=LajurGlyph.Person)}
+                            Action(s("Simulasikan verifikasi","Simulate verification"),Modifier.fillMaxWidth().testTag("identity-check"),true,!waiting){submit(IdentityOperation.CheckVerification)}
+                            Action(if(cooldown>0)s("Kirim ulang · ${cooldown} dtk","Resend · ${cooldown}s")else s("Kirim ulang uji","Test resend"),
+                                Modifier.fillMaxWidth().testTag("identity-resend"),enabled=!waiting&&cooldown==0L){submit(IdentityOperation.ResendVerification)}
+                            AccessLink(s("Kembali ke masuk","Return to sign in"),"identity-sign-in"){go(IdentityPage.SignIn)}
                         }
-                    }
-                    IdentityPage.Welcome->{
-                        Card{
-                            Label(s("Mata uang dasar","Base currency"),14,color=s.muted)
-                            CatalogRow("IDR",s("Rupiah Indonesia","Indonesian Rupiah"))
-                            Label(s("Pilihan ini tidak mengubah saldo contoh.","Follows the Indonesia-first configuration. Fixture balances are unchanged."),12,color=s.muted)
+                        IdentityPage.Welcome->{
+                            Card{CatalogRow("IDR",s("Rupiah Indonesia","Indonesian rupiah"),glyph=LajurGlyph.Globe,selected=true)}
+                            Action(s("Gunakan rupiah","Use rupiah"),Modifier.fillMaxWidth().testTag("identity-currency"),true,!waiting){submit(IdentityOperation.SetCurrency)}
                         }
-                        flow.issue?.let{Label(s.identityIssue(it),13,color=s.red)}
-                        Action(s("Simpan mata uang uji","Save test currency"),Modifier.fillMaxWidth().testTag("identity-currency"),primary=true,enabled=!waiting){submit(IdentityOperation.SetCurrency)}
-                    }
-                    IdentityPage.Complete->{
-                        Card{
-                            Label(s("Identitas sintetis siap","Synthetic identity ready"),20,true,color=s.green)
-                            Label(flow.email.orEmpty(),13,color=s.muted)
-                            Label(s("Ini hanya bukti alur lokal; bukan sesi autentikasi nyata dan tidak memberikan akses ke rekening.","This proves the local flow only; it is not an authenticated session or account access."),13,color=s.muted)
+                        IdentityPage.Complete->{
+                            Card{CatalogRow(s("Akun uji","Test account"),flow.email.orEmpty(),glyph=LajurGlyph.Shield)}
+                            Action(s("Selesai","Done"),Modifier.fillMaxWidth().testTag("identity-complete"),true,flow.canComplete){close()}
                         }
-                        Action(s("Selesai uji","Finish test"),Modifier.fillMaxWidth().testTag("identity-complete"),primary=true,enabled=flow.canComplete){close()}
-                    }
-                    IdentityPage.NotFound->{
-                        Label(s("Rute uji tidak dikenali.","Unknown test route."),14,color=s.muted)
-                        LinkAction(s("Kembali ke masuk","Return to sign in"),Modifier.fillMaxWidth()){go(IdentityPage.SignIn)}
+                        IdentityPage.NotFound->AccessLink(s("Kembali ke masuk","Return to sign in"),"identity-sign-in"){go(IdentityPage.SignIn)}
                     }
                 }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

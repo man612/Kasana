@@ -56,7 +56,9 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted,modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
         }}
     }
-    if(visible.isEmpty())RevealItem(2){Card{Label(s("Tidak ada pelacak","No trackers"),14,color=s.muted)}}
+    if(visible.isEmpty())RevealItem(2){EmptyPanel(LajurGlyph.Activity,s("Tidak ada pelacak","No trackers"),
+        if(query.isNotBlank() || archived)s("Coba kata lain atau periksa pilihan tampilan.","Try another search or check the selected view.")
+        else s("Kelompokkan transaksi untuk memantau satu kegiatan.","Follow the transactions for a specific activity."))}
 }
 
 @Composable internal fun TrackerPanel(session:Session,ledger:Ledger,model:LabModel){

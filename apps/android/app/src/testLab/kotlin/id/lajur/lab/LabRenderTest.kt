@@ -1555,6 +1555,118 @@ class LabRenderTest {
         assertEquals(sampleSecurity(),ui.activity.model.state.value.securityLab)
     }
 
+    @Test @Config(sdk=[36], qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
+    fun firstRunCanTryIdentityButCannotStartOrWriteABookUntilExit() {
+        val model=ui.activity.model
+        ui.waitUntil(20000){model.state.value.firstRun}
+        ui.onNodeWithTag("start-identity").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("identity-screen").assertIsDisplayed()
+        ui.onNodeWithTag("book-start").assertDoesNotExist()
+        ui.onNodeWithTag("main").assertDoesNotExist()
+        ui.runOnIdle {
+            model.chooseBook(true)
+            model.chooseBook(false)
+            model.exploreSample()
+        }
+        assertNull(model.state.value.ledger)
+        assertTrue(model.state.value.firstRun)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+        ui.onNodeWithTag("identity-submit").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-error").assertIsDisplayed()
+        capture("identity-invalid-id-390")
+        ui.onNodeWithTag("identity-fill").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-error").assertDoesNotExist()
+        ui.onNodeWithTag("identity-password").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
+        ui.onNodeWithTag("identity-submit").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-complete").assertIsEnabled()
+        assertNull(model.state.value.ledger)
+        capture("identity-ready-id-390")
+        ui.onNodeWithTag("identity-complete").performScrollTo().performClick()
+        ui.onNodeWithTag("start-empty").assertIsDisplayed()
+        assertNull(model.state.value.identityLab)
+        assertNull(model.state.value.panel)
+        assertNull(model.state.value.ledger)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
+    @Test @Config(sdk=[36], qualifiers="in-rID-w320dp-h740dp-port-night-mdpi")
+    fun narrowIdentityRejectsMismatchAndClearsFieldsBetweenPages() {
+        val model=ui.activity.model
+        ui.waitUntil(20000){model.state.value.firstRun}
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("start-identity").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-title").assertIsDisplayed()
+        capture("identity-signin-large-id-320")
+        ui.onNodeWithTag("identity-sign-up").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-title").assertIsDisplayed()
+        ui.onNodeWithTag("identity-fill").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-confirm").performScrollTo().performTextReplacement("not-a-match")
+        ui.onNodeWithTag("identity-submit").performScrollTo().performClick()
+        assertEquals(id.lajur.mobile.IdentityIssue.Mismatch,model.state.value.identityLab!!.issue)
+        ui.onNodeWithTag("identity-error").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("identity-submit").performScrollTo().assertIsEnabled()
+        assertTrue(bounds("identity-submit").height>=47f)
+        capture("identity-mismatch-large-id-320")
+        ui.onNodeWithTag("identity-sign-in").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-title").assertIsDisplayed()
+        ui.onNodeWithTag("identity-confirm").assertDoesNotExist()
+        ui.onNodeWithTag("identity-error").assertDoesNotExist()
+        ui.onNodeWithTag("identity-submit").performScrollTo().performClick()
+        assertEquals(id.lajur.mobile.IdentityIssue.InvalidEmail,model.state.value.identityLab!!.issue)
+        assertNull(model.state.value.ledger)
+    }
+
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-notnight-mdpi")
+    fun lightIdentityAndDeniedLinkOfferRecoveryWithoutOpeningTheLedger() {
+        val model=ui.activity.model
+        ui.waitUntil(20000){model.state.value.firstRun}
+        ui.onNodeWithTag("start-identity").performClick()
+        capture("identity-signin-light-id-390")
+        ui.onNodeWithTag("identity-sign-up").performScrollTo().performClick()
+        capture("identity-signup-light-id-390")
+        ui.runOnIdle {
+            model.update{ copy(identityLab=identityLab!!.navigate(id.lajur.mobile.IdentityPage.Reset)) }
+        }
+        ui.onNodeWithTag("identity-reset-submit").assertDoesNotExist()
+        ui.onNodeWithTag("identity-error").assertIsDisplayed()
+        capture("identity-denied-light-id-390")
+        ui.onNodeWithTag("identity-new-link").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-open-reset").assertDoesNotExist()
+        ui.onNodeWithTag("identity-reset-email").assertIsDisplayed()
+        capture("identity-request-light-id-390")
+        assertNull(model.state.value.ledger)
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
+    @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")
+    fun emptyCollectionsNeverSupplyFakeFiguresOrPostDuringNavigation() {
+        val model=ui.activity.model
+        ui.waitUntil(20000){model.state.value.firstRun}
+        ui.runOnIdle { model.chooseBook(false) }
+        val book=requireNotNull(model.state.value.ledger)
+        ui.onNodeWithTag("Analysis").performClick()
+        ui.onNodeWithTag("analysis-first-entry").assertIsDisplayed()
+        capture("fresh-analysis-id-390")
+        ui.onNodeWithTag("analysis-first-entry").performClick()
+        ui.onNodeWithTag("amount").assertIsDisplayed()
+        ui.onNodeWithTag("close").performClick()
+        for((panel,name) in listOf(Panel.Bills to "bills",Panel.CsvHistory to "imports",
+            Panel.Trackers to "trackers",Panel.Goals to "goals",Panel.Groups to "groups")){
+            ui.runOnIdle{model.update{copy(panel=panel)}}
+            ui.onNodeWithTag("empty-title").assertExists()
+            capture("fresh-"+name+"-id-390",dialog=true)
+            ui.onNodeWithTag("close").performClick()
+            assertSame(book,model.state.value.ledger)
+        }
+        assertTrue(book.entries.isEmpty())
+        assertEquals(0L,book.balances.values.single())
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
     @Test fun sampleIdentitySignupVerificationAndCurrencyNeverExposeOrMutateLedger(){
         start()
         val original=ui.activity.model.state.value.ledger!!

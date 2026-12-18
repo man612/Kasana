@@ -75,10 +75,8 @@ private fun Style.resolutionName(result:AiResolution):String=when(result){
         }
         Action(s("Batal","Cancel"),Modifier.fillMaxWidth()){editing=false;issue=false}
     }
-    if(config.profiles.isEmpty()&&!editing)Card{
-        Label(s("Belum ada profil","No profiles"),16,true)
-        Label(s("Buat profil uji untuk memeriksa prioritas dan pilihan fitur.","Create a test profile to inspect priority and feature choices."),13,color=s.muted)
-    }
+    if(config.profiles.isEmpty()&&!editing)EmptyPanel(LajurGlyph.Spark,s("Belum ada profil","No profiles"),
+        s("Buat profil uji untuk memilih model dan urutan prioritas.","Create a test profile to choose a model and its priority."))
     config.profiles.forEachIndexed{i,profile->key(profile.id){Card{
         Label(profile.name,17,true)
         Label(profile.provider.displayName()+" · "+profile.model,12,color=s.muted)

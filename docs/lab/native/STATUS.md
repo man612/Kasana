@@ -558,3 +558,21 @@ case. Use the real changeRefund operation for the IDR 2,500 credit and
 verify net December expense, January opening and the next bill after reopen.
 The HTTP duplicate test also tracks the first transfer ID across both legs
 before and after replay.
+
+### First use and account screens · 18 December 2026 WIB
+
+Baseline 643be10. G-N3/4 now covers illustrated first use, storage choice,
+empty wallet, Jurnal and Analisis, empty collections, and identity screens.
+The entry point on the first screen is strictly an offline exercise. Never
+attach it to a restored book, enable network permission or send credentials.
+Returning from this exercise must leave the ledger absent, the disk mode
+off and the original first-run choices available. Keep the synthetic security
+panel path separate. Verify 320 dp at 150%, 390 dp in both themes, error
+recovery, keyboard traversal and the two ways of leaving the account flow.
+
+The existing G-N5 negative transfer witness remains a blocker. The latest
+independent HTTP results at the baseline are
+[run 50249502745](https://github.com/man612/Kasana/actions/runs/50249502745).
+This visual batch does not edit the API suite or the backend. G-N6 device
+performance, G-N7 updates and G-N8 owner review remain open. Use actual
+host captures for comparison, never as device or real authentication proof.

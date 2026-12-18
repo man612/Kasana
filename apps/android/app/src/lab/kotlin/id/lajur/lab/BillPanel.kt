@@ -45,6 +45,18 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
             var activeOnly by remember{mutableStateOf(true)}
             var type by remember{mutableStateOf<BillType?>(null)}
             var typesOpen by remember{mutableStateOf(false)}
+            @Composable fun Create() {
+                Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
+                    model.update{copy(panel=Panel.BillCreate,selectedBillId=null,billIssue=null)}
+                }
+            }
+            if(ledger.bills.isEmpty()) {
+                RevealItem(0) {
+                    EmptyPanel(LajurGlyph.Calendar,s("Belum ada jadwal","No schedules yet"),
+                        s("Atur tanggal tagihan rutin agar mudah melihat jatuh temponya.","Set up a recurring bill to see when it falls due.")) { Create() }
+                }
+                return
+            }
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Repeat,s("Tagihan rutin","Recurring bills"),s("Rata-rata per bulan","Monthly average"))
                 val expenses=ledger.activeBills().filter { it.direction==Kind.Expense && !it.completed }
@@ -60,9 +72,7 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                     Label(s("Tagihan tanpa nominal belum dihitung.","Bills without an amount are excluded."),12,color=s.muted)
                 }
                 if(ledger.bills.monthly(Kind.Income)>0)Label(s("Pemasukan bulanan ","Monthly income ")+s.money(ledger.bills.monthly(Kind.Income)),13,color=s.green)
-                Action(s("Tambah jadwal","Add schedule"),Modifier.fillMaxWidth().testTag("bill-create"),true){
-                    model.update{copy(panel=Panel.BillCreate,selectedBillId=null,billIssue=null)}
-                }
+                Create()
             }}
             RevealItem(1){SearchEntry(query,s("Cari jadwal","Search schedules"),"bill-search"){query=it.take(100)}}
             RevealItem(2){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
