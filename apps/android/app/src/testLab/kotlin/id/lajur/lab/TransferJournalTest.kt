@@ -116,6 +116,22 @@ class TransferJournalTest {
         assertFalse(disk.file.exists())
     }
 
+    @Test fun malformedSessionSwitchInvalidatesAnOutstandingReceiptEvenForTheSameActor()=temporary { disk ->
+        val desk=disk.desk()
+        val prior=desk.source()
+        assertNotNull(desk.prepare(prior,key,b,12500L))
+        val late=desk.lookup(prior)!!
+        val bytes=disk.file.readBytes()
+        assertNull(desk.authorize("7",a,setOf("invalid"),250000L))
+        assertFalse(desk.receive(late,receipt))
+        assertNull(desk.lookup(prior))
+        assertArrayEquals(bytes,disk.file.readBytes())
+        val fresh=desk.source()
+        desk.signOut(prior)
+        assertTrue(desk.receive(desk.lookup(fresh)!!,receipt))
+        assertEquals(pair,disk.open().snapshot()!!.single().pair)
+    }
+
     @Test fun twoWritersRaceForOneReservationAndCannotEraseIt()=temporary { disk ->
         val left=disk.desk()
         val right=disk.desk()

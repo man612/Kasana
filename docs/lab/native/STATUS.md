@@ -671,3 +671,9 @@ only in-memory synthetic receipt data. No HTTP transport or credentials are
 active on Android. Transfer match review in the local editor requires
 explicit confirmation of a distinct second operation. No change to APK,
 network permission, distribution or public readiness.
+
+The dc3828f API run 50275566021 and Android run 50275565880 passed
+independently. The latter showed the second timestamp below the initial
+fold at 320 dp and 150% font. Check both timestamps before scroll, then
+check access to notes and both controls. Discard pending lookup authority
+even on a malformed session transition.

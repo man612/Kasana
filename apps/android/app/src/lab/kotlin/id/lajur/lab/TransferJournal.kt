@@ -196,11 +196,18 @@ internal fun decodeReceipt(payload:String?):BookSync.Receipt? {
 // A caller must obtain a fresh balance and grants before each prepare. All
 // durable work runs on the caller's IO worker, never on the main thread.
 internal class TransferDesk(private val sync:BookSync<Long>) {
+    private var current:BookSync.Scope?=null
     fun authorize(actor:String,source:String,destinations:Set<String>,balance:Long):BookSync.Scope? {
-        require(actorId(actor) && canonical(source) && destinations.all(::canonical))
+        // Discard the previous capability even if the next identity payload
+        // cannot be parsed. No late lookup may act across that boundary.
+        current?.let(sync::invalidate)
+        current=null
+        if(!actorId(actor) || !canonical(source) || !destinations.all(::canonical))return null
         val scope=sync.enter(actor,source,true,destinations)
         val read=sync.request(scope)?:return null
-        return scope.takeIf { sync.receive(read,actor,source,balance) }
+        if(!sync.receive(read,actor,source,balance))return null
+        current=scope
+        return scope
     }
     fun prepare(scope:BookSync.Scope,key:String,to:String,amount:Long):BookCommand? {
         if(!canonical(key) || !canonical(to))return null
@@ -211,5 +218,8 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
     }
     fun lookup(scope:BookSync.Scope)=sync.review(scope)
     fun receive(ticket:BookSync.Review,response:String?)=sync.reconcile(ticket,decodeReceipt(response))
-    fun signOut(scope:BookSync.Scope)=sync.invalidate(scope)
+    fun signOut(scope:BookSync.Scope) {
+        sync.invalidate(scope)
+        if(current===scope)current=null
+    }
 }

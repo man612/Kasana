@@ -753,8 +753,11 @@ class LabRenderTest {
     fun transferReviewLargeTextRetainsBothActionsAndTheDraft() {
         val prior=similarTransferFixture(true)
         val model=ui.activity.model
+        ui.onNodeWithText("08:10",useUnmergedTree=true).assertIsDisplayed()
+        ui.onNodeWithText("08:12",useUnmergedTree=true).assertIsDisplayed()
         capture("transfer-match-large-id-320",dialog=true)
         ui.onNodeWithText("Catat lagi hanya jika ini transfer yang berbeda.").performScrollTo().assertIsDisplayed()
+        capture("transfer-match-details-id-320",dialog=true)
         ui.onNodeWithTag("review-back").performClick()
         assertNull(model.state.value.similar)
         assertSame(prior,model.state.value.ledger)

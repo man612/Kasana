@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -53,12 +54,49 @@ import java.util.UUID
     val s=style
     val draft=review.draft
     val row=review.existing
-    TransferPath(draft.from,requireNotNull(draft.to),requireNotNull(draft.amount))
-    Card {
-        Label(s.day(row.date)+" "+row.date.year,14,true)
-        RecordMoment(s("Sudah dicatat","Already recorded"),row.time,row.note,false)
-        SheetRule()
-        RecordMoment(s("Draf ini","Current draft"),draft.time?:ledger.asOfTime,draft.note,true)
+    val day=s.day(row.date)+" "+row.date.year
+    if(LocalDensity.current.fontScale>1.15f) {
+        // Make both timestamps visible before the fixed confirmation footer.
+        Card {
+            Label(day,13,true,color=s.muted)
+            FittedRollingMoney(requireNotNull(draft.amount),27)
+            SheetRule()
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                @Composable fun Moment(label:String,time:LocalTime,active:Boolean) {
+                    Column(Modifier.weight(1f).semantics(mergeDescendants=true){}) {
+                        Label(label,12,true,color=if(active)s.blue else s.muted)
+                        Label(time.format(DateTimeFormatter.ofPattern("HH:mm")),17,true)
+                    }
+                }
+                Moment(s("Tercatat","Recorded"),row.time,false)
+                Moment(s("Draf ini","Draft"),draft.time?:ledger.asOfTime,true)
+            }
+        }
+        Card {
+            TransferSide(s("Dari","From"),draft.from)
+            SheetRule()
+            TransferSide(s("Ke","To"),requireNotNull(draft.to))
+        }
+        if(row.note!=draft.note || row.note.isNotBlank())Card {
+            if(row.note==draft.note) {
+                Label(s("Catatan sama","Same note"),13,color=s.muted)
+                Label(row.note,14,true)
+            } else {
+                Label(s("Tercatat","Recorded"),13,color=s.muted)
+                Label(row.note.ifBlank{"—"},14)
+                SheetRule()
+                Label(s("Draf ini","Draft"),13,color=s.muted)
+                Label(draft.note.ifBlank{"—"},14)
+            }
+        }
+    } else {
+        TransferPath(draft.from,requireNotNull(draft.to),requireNotNull(draft.amount))
+        Card {
+            Label(day,14,true)
+            RecordMoment(s("Sudah dicatat","Already recorded"),row.time,row.note,false)
+            SheetRule()
+            RecordMoment(s("Draf ini","Current draft"),draft.time?:ledger.asOfTime,draft.note,true)
+        }
     }
     Label(s("Catat lagi hanya jika ini transfer yang berbeda.",
         "Record again only if this is a separate transfer."),13,color=s.muted,
