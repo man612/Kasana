@@ -677,3 +677,23 @@ independently. The latter showed the second timestamp below the initial
 fold at 320 dp and 150% font. Check both timestamps before scroll, then
 check access to notes and both controls. Discard pending lookup authority
 even on a malformed session transition.
+
+### G-N5/6 · receipt envelope and interrupted journal publication
+
+Baseline 60c0275 passed Android run 50277193188 (377 app and 58 shared).
+The isolated API suite now compares the HTTP success envelope against
+the Android host fixture after replacing only generated IDs. Recheck
+creator, direct transfer nature, posted status, non-adjustment rows and
+both owned IDR accounts. This is a contract test across two jobs with
+mock session auth. No Android transport, credential or automatic resend.
+
+The design lab maps synthetic book and account IDs to a synthetic grant.
+It distinguishes missing evidence (also possible when access is hidden),
+changed records, expiry, explicit denial, sign-out and a lost response.
+Only an explicit read checks again. The ledger stays isolated.
+The encrypted adapter now reserves confirmation bytes and checks an
+authenticated witness. Missing or mismatched files block use, including
+after an interrupted publication. Never enroll over older state. Restoring
+both files together, hardware keys, OS death, physical storage exhaustion,
+TalkBack, IME, frame timing and an installed same-signer upgrade remain
+open. Verify both CI receipts before admission. No release decision.

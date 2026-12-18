@@ -11,6 +11,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -54,31 +55,75 @@ private fun BookCommand.checkTransfer(){
 
 // A single installation-wide journal. AtomicFile provides publication only.
 // Hold the process monitor AND a separate OS lock over the complete CAS.
-internal class TransferJournal(private val path:File,private val secret:(Boolean)->SecretKey):CommandJournal {
+internal enum class JournalPoint { Staged, Published, Witnessed }
+
+internal class TransferJournal(
+    private val path:File,
+    private val capacity:Int=4*1024*1024,
+    private val checkpoint:(JournalPoint)->Unit={},
+    private val secret:(Boolean)->SecretKey
+):CommandJournal {
+    init { require(capacity in 30..4*1024*1024) }
     private companion object {
         val monitor=Any()
         val label="Lajur/IDR/transfer/1".encodeToByteArray()
-        const val limit=4*1024*1024
+        val witnessLabel="Lajur/IDR/witness/1".encodeToByteArray()
     }
     private val file=AtomicFile(path)
+    // Separate authenticated witness detects rollback of the journal alone.
+    // A coordinated restore of BOTH files still needs a trusted external anchor.
+    private val marker=AtomicFile(File(path.path+".witness"))
+    private fun witness(bytes:ByteArray,key:SecretKey,write:Boolean) {
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+        val proof=if(write) {
+            cipher.init(Cipher.ENCRYPT_MODE,key)
+            check(cipher.iv.size==12)
+            null
+        } else marker.openRead().use {
+            check(it.channel.size()==28L)
+            val raw=ByteArray(28)
+            DataInputStream(it).readFully(raw)
+            cipher.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,raw,0,12))
+            raw
+        }
+        cipher.updateAAD(witnessLabel)
+        cipher.updateAAD(MessageDigest.getInstance("SHA-256").digest(bytes))
+        if(proof!=null) {
+            check(cipher.doFinal(proof,12,16).isEmpty())
+            return
+        }
+        val tag=cipher.iv+cipher.doFinal()
+        val out=marker.startWrite()
+        try {
+            out.write(tag)
+            out.fd.sync()
+            marker.finishWrite(out)
+        } catch(e:Exception) {
+            marker.failWrite(out)
+            throw e
+        }
+    }
     private fun <T> locked(action:()->T):T=synchronized(monitor){
         RandomAccessFile(File(path.path+".lock"),"rw").use { lock ->
             lock.channel.lock().use { action() }
         }
     }
     fun enroll()=locked {
-        require(listOf("",".bak",".new").none{File(path.path+it).exists()})
+        for(base in listOf(path,marker.baseFile))
+            require(listOf("",".bak",".new").none{File(base.path+it).exists()})
         write(emptyList(),secret(true))
         check(read().isEmpty())
     }
     private fun read():List<BookCommand> {
         val bytes=file.openRead().use { input ->
             val n=input.channel.size()
-            require(n in 30L..limit.toLong())
+            require(n in 30L..capacity.toLong())
             ByteArray(n.toInt()).also { DataInputStream(input).readFully(it) }
         }
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE,secret(false),GCMParameterSpec(128,bytes,0,12))
+        val key=secret(false)
+        witness(bytes,key,false)
+        cipher.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes,0,12))
         cipher.updateAAD(label)
         val clear=cipher.doFinal(bytes,12,bytes.size-12)
         return try {
@@ -98,7 +143,9 @@ internal class TransferJournal(private val path:File,private val secret:(Boolean
         cipher.updateAAD(label)
         val clear=Json.encodeToString(data).encodeToByteArray()
         val bytes=try { cipher.iv+cipher.doFinal(clear) } finally { clear.fill(0) }
-        require(bytes.size<=limit)
+        // JSON null -> quoted 36-char UUID (+34), false -> true (-1).
+        // Reserve the full confirmation cost for every outstanding intent.
+        require(bytes.size.toLong()+33L*rows.count{!it.confirmed}<=capacity)
         val stream=file.startWrite()
         try {
             stream.write(bytes)
@@ -107,11 +154,16 @@ internal class TransferJournal(private val path:File,private val secret:(Boolean
             val staged=File(path.path+".new")
             val candidate=if(staged.exists()) staged else path
             check(candidate.length()==bytes.size.toLong() && candidate.readBytes().contentEquals(bytes))
+            checkpoint(JournalPoint.Staged)
             file.finishWrite(stream)
         } catch(e:Exception) {
             file.failWrite(stream)
             throw e
         }
+        checkpoint(JournalPoint.Published)
+        // Interruption between publication and the witness fails closed.
+        witness(bytes,key,true)
+        checkpoint(JournalPoint.Witnessed)
     }
     override fun snapshot():List<BookCommand>? = try { locked{ read() } } catch(e:Exception) {
         if(e is java.util.concurrent.CancellationException)throw e
@@ -141,7 +193,7 @@ internal class TransferJournal(private val path:File,private val secret:(Boolean
 
 // Only the response object of an authorized GET can reach this decoder.
 // Reject duplicate fields, type coercion, trailing content and ambiguous legs.
-internal fun decodeReceipt(payload:String?):BookSync.Receipt? {
+internal fun decodeReceipt(payload:String?,envelope:Boolean=false):BookSync.Receipt? {
     if(payload==null || payload.length !in 1..4096)return null
     return runCatching {
         android.util.JsonReader(payload.reader()).use { reader ->
@@ -170,26 +222,85 @@ internal fun decodeReceipt(payload:String?):BookSync.Receipt? {
                 reader.endObject()
                 return BookSync.Leg(requireNotNull(row),requireNotNull(account),requireNotNull(value),requireNotNull(pair))
             }
-            var actor:String?=null
-            var command:String?=null
-            var legs:List<BookSync.Leg>?=null
-            reader.beginObject()
-            while(reader.hasNext()) when(reader.nextName()){
-                "actor" -> {require(actor==null);actor=string().also{require(actorId(it))}}
-                "command" -> {require(command==null);command=uuid()}
-                "legs" -> {
-                    require(legs==null)
-                    reader.beginArray()
-                    legs=listOf(leg(),leg())
-                    reader.endArray()
+            fun body():BookSync.Receipt {
+                var actor:String?=null
+                var command:String?=null
+                var legs:List<BookSync.Leg>?=null
+                reader.beginObject()
+                while(reader.hasNext()) when(reader.nextName()){
+                    "actor" -> {require(actor==null);actor=string().also{require(actorId(it))}}
+                    "command" -> {require(command==null);command=uuid()}
+                    "legs" -> {
+                        require(legs==null)
+                        reader.beginArray()
+                        legs=listOf(leg(),leg())
+                        reader.endArray()
+                    }
+                    else -> error("Unknown receipt field")
                 }
-                else -> error("Unknown receipt field")
+                reader.endObject()
+                return BookSync.Receipt(requireNotNull(actor),requireNotNull(command),requireNotNull(legs))
             }
-            reader.endObject()
+            val result=if(!envelope) body() else {
+                var status=false
+                var response:BookSync.Receipt?=null
+                reader.beginObject()
+                while(reader.hasNext()) when(reader.nextName()) {
+                    "status" -> { require(!status && string()=="success"); status=true }
+                    "response" -> { require(response==null); response=body() }
+                    else -> error("Unknown envelope field")
+                }
+                reader.endObject()
+                require(status)
+                requireNotNull(response)
+            }
             require(reader.peek()==android.util.JsonToken.END_DOCUMENT)
-            BookSync.Receipt(requireNotNull(actor),requireNotNull(command),requireNotNull(legs))
+            result
         }
     }.getOrNull()
+}
+
+internal enum class ProofState {
+    Pending, Verified, Missing, Conflict, Expired, Revoked, SignedOut, Unavailable, Invalid, Unconfirmed, Stale
+}
+
+internal data class ReceiptReply(val code:Int,val contentType:String="",val cacheControl:String="",val body:String?=null)
+
+// Inputs for a disconnected mapping exercise. Neither is a credential.
+// Only stable IDs are compared. No account names, tokens or balances on disk.
+internal data class BookLink(val book:String,val actor:String,val accounts:Map<String,String>)
+internal data class BookGrants(val actor:String,val ownedIdr:Set<String>,val sourceBalance:Long)
+
+internal class LinkedTransfers(private val desk:TransferDesk) {
+    private var active:BookSync.Scope?=null
+    private var target:String?=null
+
+    fun close() {
+        active?.let(desk::signOut)
+        active=null
+        target=null
+    }
+
+    fun open(book:String,from:String,to:String,link:BookLink,grants:BookGrants):Boolean {
+        close()
+        if(book.isBlank() || book!=link.book || link.actor!=grants.actor ||
+            from.isBlank() || to.isBlank() || from==to)return false
+        val ids=link.accounts.toMap()
+        if(ids.values.toSet().size!=ids.size)return false
+        val source=ids[from]?:return false
+        val destination=ids[to]?:return false
+        if(source !in grants.ownedIdr || destination !in grants.ownedIdr)return false
+        active=desk.authorize(grants.actor,source,setOf(destination),grants.sourceBalance)?:return false
+        target=destination
+        return true
+    }
+
+    fun prepare(key:String,amount:Long):BookCommand? {
+        val scope=active?:return null
+        return desk.prepare(scope,key,target?:return null,amount)
+    }
+    fun lookup()=active?.let(desk::lookup)
+    fun inspect(ticket:BookSync.Review,reply:ReceiptReply?)=desk.inspect(ticket,reply)
 }
 
 // One serial owner per authenticated scope. The transport remains disconnected.
@@ -197,11 +308,13 @@ internal fun decodeReceipt(payload:String?):BookSync.Receipt? {
 // durable work runs on the caller's IO worker, never on the main thread.
 internal class TransferDesk(private val sync:BookSync<Long>) {
     private var current:BookSync.Scope?=null
+    private var checking:BookSync.Review?=null
     fun authorize(actor:String,source:String,destinations:Set<String>,balance:Long):BookSync.Scope? {
         // Discard the previous capability even if the next identity payload
         // cannot be parsed. No late lookup may act across that boundary.
         current?.let(sync::invalidate)
         current=null
+        checking=null
         if(!actorId(actor) || !canonical(source) || !destinations.all(::canonical))return null
         val scope=sync.enter(actor,source,true,destinations)
         val read=sync.request(scope)?:return null
@@ -216,10 +329,36 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
         sync.finish(ticket,false)
         return ticket.operation
     }
-    fun lookup(scope:BookSync.Scope)=sync.review(scope)
-    fun receive(ticket:BookSync.Review,response:String?)=sync.reconcile(ticket,decodeReceipt(response))
+    fun lookup(scope:BookSync.Scope)=sync.review(scope)?.also { checking=it }
+
+    // A synthetic, already authenticated GET result only. Never issues a POST.
+    fun inspect(ticket:BookSync.Review,reply:ReceiptReply?):ProofState {
+        if(ticket!==checking || ticket.scope!==current)return ProofState.Stale
+        checking=null
+        fun stop(state:ProofState):ProofState {
+            signOut(ticket.scope)
+            return state
+        }
+        if(reply==null)return stop(ProofState.Unavailable)
+        when(reply.code) {
+            401 -> return stop(ProofState.Expired)
+            403 -> return stop(ProofState.Revoked)
+            404 -> return stop(ProofState.Missing)
+            409 -> return stop(ProofState.Conflict)
+            200 -> Unit
+            else -> return stop(ProofState.Unavailable)
+        }
+        if(!reply.contentType.substringBefore(';').trim().equals("application/json",true) ||
+            reply.cacheControl.split(',').none{it.trim().equals("no-store",true)})
+            return stop(ProofState.Invalid)
+        val receipt=decodeReceipt(reply.body,true)?:return stop(ProofState.Invalid)
+        val op=ticket.operation
+        if(receipt.actor!=op.actor || receipt.command!=op.id)return stop(ProofState.Invalid)
+        return if(sync.reconcile(ticket,receipt))ProofState.Verified else stop(ProofState.Unconfirmed)
+    }
+
     fun signOut(scope:BookSync.Scope) {
         sync.invalidate(scope)
-        if(current===scope)current=null
+        if(current===scope){current=null;checking=null}
     }
 }

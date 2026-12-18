@@ -114,42 +114,128 @@ import java.util.UUID
 
 // This exercise never reads a user's book, activates the network or enrolls
 // a device. It drives the same command/receipt verifier as the disk adapter.
-internal class TransferExercise {
+internal enum class ProofScenario { Match, Missing, Conflict, Expired, Revoked, SignedOut, Timeout, Damaged }
+
+internal class TransferExercise(private val scenario:ProofScenario=ProofScenario.Match) {
     private fun id()=UUID.randomUUID().toString()
     val source=Account(id(),"Tunai","#277359","TN",250000L)
     val target=Account(id(),"Tabungan","#426bb9","TB",0L)
-    private val desk=TransferDesk(BookSync<Long>())
-    private val scope=requireNotNull(desk.authorize("7",source.id,setOf(target.id),source.opening))
-    private val posting=requireNotNull(desk.prepare(scope,id(),target.id,12500L))
+    private val gate=LinkedTransfers(TransferDesk(BookSync<Long>()))
+    private val link=BookLink("demo","7",mapOf("cash" to source.id,"savings" to target.id))
+    private fun open()=gate.open("demo","cash","savings",link,
+        BookGrants("7",setOf(source.id,target.id),source.opening))
+    private val posting=run {
+        check(open())
+        requireNotNull(gate.prepare(id(),12500L))
+    }
     private val pair=id()
     private val debit=id()
     private val credit=id()
-    var verified by mutableStateOf(false)
+    var state by mutableStateOf(ProofState.Pending)
         private set
     fun checkReceipt() {
-        if(verified)return
-        val ticket=desk.lookup(scope)?:return
-        val evidence="""{"actor":"7","command":"${posting.id}","legs":[{"row":"$debit","account":"${source.id}","signedRupiah":-12500,"pair":"$pair"},{"row":"$credit","account":"${target.id}","signedRupiah":12500,"pair":"$pair"}]}"""
-        verified=desk.receive(ticket,evidence)
+        if(state!=ProofState.Pending && state!=ProofState.Unavailable && state!=ProofState.Missing)return
+        if(!open()) { state=ProofState.Revoked; return }
+        val ticket=gate.lookup()?:run { state=ProofState.Unconfirmed; return }
+        if(scenario==ProofScenario.SignedOut) {
+            gate.close()
+            state=ProofState.SignedOut
+            return
+        }
+        val evidence="""{"status":"success","response":{"actor":"7","command":"${posting.id}","legs":[{"row":"$debit","account":"${source.id}","signedRupiah":-12500,"pair":"$pair"},{"row":"$credit","account":"${target.id}","signedRupiah":12500,"pair":"$pair"}]}}"""
+        val success=ReceiptReply(200,"application/json","private, no-store",evidence)
+        val reply=when(scenario) {
+            ProofScenario.Missing -> ReceiptReply(404)
+            ProofScenario.Conflict -> ReceiptReply(409)
+            ProofScenario.Expired -> ReceiptReply(401)
+            ProofScenario.Revoked -> ReceiptReply(403)
+            ProofScenario.Damaged -> success.copy(body=evidence.dropLast(1))
+            ProofScenario.Timeout -> if(state==ProofState.Pending)null else success
+            else -> success
+        }
+        state=gate.inspect(ticket,reply)
+    }
+}
+
+@Composable internal fun ExerciseMenu(start:(ProofScenario)->Unit) {
+    val s=style
+    var expanded by remember { mutableStateOf(false) }
+    Action(s("Simulasi transfer","Transfer exercise"),Modifier.fillMaxWidth().testTag("lab-transfer-proof")) {
+        start(ProofScenario.Match)
+    }
+    CatalogGroup {
+        CatalogRow(s("Uji kendala transfer","Transfer issues"),glyph=LajurGlyph.Shield,
+            modifier=Modifier.testTag("proof-options"),open={expanded=!expanded})
+        if(expanded) {
+            for(case in ProofScenario.entries.drop(1)) {
+                SheetRule()
+                val name=when(case) {
+                    ProofScenario.Missing -> s("Bukti belum ada","No receipt yet")
+                    ProofScenario.Conflict -> s("Catatan berubah","Record changed")
+                    ProofScenario.Expired -> s("Sesi berakhir","Session expired")
+                    ProofScenario.Revoked -> s("Akses dicabut","Access revoked")
+                    ProofScenario.SignedOut -> s("Keluar akun","Signed out")
+                    ProofScenario.Timeout -> s("Koneksi terputus","Interrupted connection")
+                    ProofScenario.Damaged -> s("Bukti rusak","Invalid receipt")
+                    else -> error("Unexpected scenario")
+                }
+                CatalogRow(name,modifier=Modifier.testTag("scenario-"+case.name),open={start(case)})
+            }
+        }
     }
 }
 
 @Composable internal fun TransferExerciseContent(exercise:TransferExercise,exit:()->Unit) {
     val s=style
-    val verified=exercise.verified
-    Card(Modifier.testTag(if(verified)"proof-matched" else "proof-pending").semantics{liveRegion=LiveRegionMode.Polite}) {
-        PanelHeading(if(verified)LajurGlyph.Shield else LajurGlyph.Clock,
-            if(verified)s("Transfer tercatat","Transfer recorded") else s("Status belum pasti","Status unknown"),
-            if(verified)s("Nominal dan kedua rekening cocok.","The amount and both accounts match.")
-            else s("Respons terputus. Periksa bukti sebelum mencatat lagi.",
-                "The response was lost. Check the receipt before recording again."))
+    val state=exercise.state
+    val verified=state==ProofState.Verified
+    val privateState=state in setOf(ProofState.Expired,ProofState.Revoked,ProofState.SignedOut,ProofState.Stale)
+    val canRead=state in setOf(ProofState.Pending,ProofState.Missing,ProofState.Unavailable)
+    val (title,detail)=when(state) {
+        ProofState.Pending -> s("Status belum pasti","Status unknown") to
+            s("Periksa bukti tanpa mengirim ulang transfer.","Check the receipt without sending again.")
+        ProofState.Verified -> s("Transfer tercatat","Transfer recorded") to
+            s("Nominal dan kedua rekening cocok.","Amount and both accounts match.")
+        ProofState.Missing -> s("Bukti belum tersedia","No receipt yet") to
+            s("Transfer mungkin sudah tercatat. Periksa lagi nanti.","The transfer may already be recorded. Check later.")
+        ProofState.Conflict -> s("Catatan berubah","Record changed") to
+            s("Cocokkan kedua mutasi di jurnal. Jangan transfer lagi.","Review both journal entries. Do not send again.")
+        ProofState.Expired -> s("Sesi berakhir","Session expired") to
+            s("Masuk lagi dengan akun yang sama untuk memeriksa bukti.","Sign in with the same account to check the receipt.")
+        ProofState.Revoked -> s("Akses dicabut","Access revoked") to
+            s("Periksa izin rekening sebelum melihat bukti.","Check account access before viewing the receipt.")
+        ProofState.SignedOut,ProofState.Stale -> s("Anda sudah keluar","Signed out") to
+            s("Pemeriksaan berhenti. Detail transfer disembunyikan.","Check stopped. Transfer details are hidden.")
+        ProofState.Unavailable -> s("Koneksi terputus","Connection lost") to
+            s("Periksa lagi saat terhubung. Transfer tidak dikirim ulang.","Check again when connected. No transfer was resent.")
+        ProofState.Invalid -> s("Bukti tidak terbaca","Unreadable receipt") to
+            s("Periksa mutasi di jurnal sebelum bertindak.","Check the journal before taking any action.")
+        ProofState.Unconfirmed -> s("Bukti belum cocok","Receipt not verified") to
+            s("Periksa catatan kedua rekening. Jangan transfer lagi.","Check both accounts. Do not send again.")
     }
-    TransferPath(exercise.source,exercise.target,12500L)
-    Label(s("Simulasi lokal · Saldo buku tetap","Local exercise · Book balance unchanged"),13,
-        color=s.muted,modifier=Modifier.padding(horizontal=5.dp))
-    if(!verified)Action(s("Periksa bukti","Check receipt"),Modifier.fillMaxWidth().testTag("proof-check"),true) {
-        exercise.checkReceipt()
+    val tag=when(state) {
+        ProofState.Verified -> "proof-matched"
+        ProofState.Pending -> "proof-pending"
+        else -> "proof-"+state.name
     }
-    Action(if(verified)s("Selesai","Done") else s("Kembali","Back"),
-        Modifier.fillMaxWidth().testTag("proof-close"),verified,onClick=exit)
+    key(state) {
+        FormWithPinnedAction(body={
+            Card(Modifier.testTag(tag).semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite}) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    val icon=if(verified || privateState)LajurGlyph.Shield else if(canRead)LajurGlyph.Clock else LajurGlyph.Activity
+                    Badge(icon,if(verified)s.green else if(canRead)symbolColor(icon) else s.red)
+                    Label(title,17,true,modifier=Modifier.weight(1f).semantics{heading()})
+                }
+                Label(detail,13,color=s.muted,modifier=Modifier.padding(top=3.dp))
+            }
+            if(!privateState)TransferPath(exercise.source,exercise.target,12500L)
+            Label(s("Simulasi lokal · Saldo buku tetap","Offline exercise · Balance unchanged"),12,
+                color=s.muted,modifier=Modifier.padding(horizontal=6.dp,vertical=4.dp))
+        },footer={
+            if(canRead)Action(if(state==ProofState.Pending)s("Periksa bukti","Check receipt") else s("Periksa lagi","Check again"),
+                Modifier.fillMaxWidth().testTag("proof-check"),true,onClick=exercise::checkReceipt)
+            Action(if(verified)s("Selesai","Done") else s("Kembali","Back"),
+                Modifier.fillMaxWidth().testTag("proof-close"),!canRead,onClick=exit)
+        })
+    }
 }

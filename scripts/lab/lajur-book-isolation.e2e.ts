@@ -5,6 +5,7 @@ import { Money } from '@common/types/money';
 import { beforeAll, describe, expect, it } from '@jest/globals';
 import Accounts from '@models/accounts.model';
 import Transactions from '@models/transactions.model';
+import contract from '@tests/fixtures/lajur-transfer.json';
 import * as h from '@tests/helpers';
 import { randomUUID } from 'crypto';
 
@@ -220,6 +221,27 @@ describe('Lajur lab first book', () => {
     expect(verified.statusCode).toBe(200);
     expect(verified.body.response).toEqual(evidence);
     expect((verified as unknown as { headers: Record<string, string> }).headers['cache-control']).toContain('no-store');
+    // Compare the full HTTP body with the Android host input. Substitute only
+    // per-run IDs, preserving the exact JSON types, signs and envelope.
+    const wire = verified as unknown as { text: string; headers: Record<string, string> };
+    expect(wire.headers['content-type']).toMatch(/^application\/json\b/i);
+    const [outgoing, incoming] = contract.response.legs;
+    let normalized = wire.text;
+    for (const [actual, stable] of [
+      [String(debit.userId), contract.response.actor],
+      [key, contract.response.command],
+      [debit.id, outgoing.row],
+      [credit.id, incoming.row],
+      [source.id, outgoing.account],
+      [target.id, incoming.account],
+      [debit.transferId, outgoing.pair],
+    ]) {
+      normalized = normalized.replaceAll(JSON.stringify(actual), JSON.stringify(stable));
+    }
+    expect(normalized).toBe(JSON.stringify(contract));
+    // Even an authorized receipt read cannot change a balance or add a posting.
+    expect(await state(source.id)).toEqual({ cents: -1250000, amounts: [1250000] });
+    expect(await state(target.id)).toEqual({ cents: 1250000, amounts: [1250000] });
     expect((await lookup(key.toUpperCase())).body.response).toEqual(evidence);
     const replay = await sendTransfer(Object.fromEntries(Object.entries(single).reverse()), key);
     expect(replay.statusCode).toBe(200);
@@ -264,6 +286,11 @@ describe('Lajur lab first book', () => {
     expect(new Set(await ids(source.id)).size).toBe(2);
     expect(await state(source.id)).toEqual({ cents: -2500000, amounts: [1250000, 1250000] });
     expect(await state(target.id)).toEqual({ cents: 2500000, amounts: [1250000, 1250000] });
+    // A planned leg cannot substantiate a posted transfer, even with a valid pair ID.
+    await Transactions.update({ isPlanned: true }, { where: { id: debit.id } });
+    expect((await lookup(key)).statusCode).toBe(409);
+    expect((await send()).statusCode).toBe(409);
+    await Transactions.update({ isPlanned: false }, { where: { id: debit.id } });
     // Simulate evidence changing under the original key. Never re-post.
     await Transactions.update({ note: 'Edited' }, { where: { id: left.body.response[0].id } });
     expect((await lookup(key)).statusCode).toBe(409);

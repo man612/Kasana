@@ -1,6 +1,7 @@
 import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
 import { ConflictError, NotFoundError, ValidationError } from '@js/errors';
 import Accounts from '@models/accounts.model';
+import { findTransactions } from '@models/transactions-query';
 import Transactions from '@models/transactions.model';
 import { deserializeCreateTransaction, serializeTransactionTuple } from '@root/serializers';
 import { withTransaction } from '@services/common/with-transaction';
@@ -14,6 +15,13 @@ type Body = Parameters<typeof deserializeCreateTransaction>[0];
 type Command = { intent: string; debit: string | null; credit: string | null; receipt: string | null };
 
 const digest = (data: unknown) => createHash('sha256').update(JSON.stringify(data)).digest('hex');
+const transferRead = (actor: number) => ({
+  access: { creator: actor },
+  planned: 'exclude' as const,
+  balanceAdjustments: 'exclude' as const,
+  transfers: { natures: [TRANSACTION_TRANSFER_NATURE.common_transfer] },
+  completeness: 'all' as const,
+});
 const conflict = () => new ConflictError({ message: 'Transfer command or receipt has changed. Review the ledger.' });
 
 // An opt-in, narrow contract. Keys identify intent, never amount + time.
@@ -78,8 +86,9 @@ export const createKeyedTransfer = withTransaction(
       credit = second.id;
     }
     if (!debit || !credit || debit === credit) throw conflict();
-    const legs = await Transactions.findAll({
-      where: { userId: actor, id: [debit, credit] },
+    const legs = await findTransactions({
+      ...transferRead(actor),
+      where: { id: [debit, credit] },
       order: [['id', 'ASC']],
       lock: true,
     });
@@ -131,8 +140,8 @@ export const getTransferReceipt = withTransaction(async ({ actor, key }: { actor
 
   // Acquire accounts before postings, consistent with the keyed write path.
   // Lock and read both legs again before emitting evidence.
-  const where = { id: [debit, credit], userId: actor };
-  const initial = await Transactions.findAll({ attributes: ['accountId'], where });
+  const where = { id: [debit, credit] };
+  const initial = await findTransactions({ ...transferRead(actor), attributes: ['accountId'], where });
   if (initial.length !== 2) throw conflict();
   const accounts = await Accounts.findAll({
     where: { id: initial.map((row) => row.accountId), userId: actor, currencyCode: 'IDR' },
@@ -140,7 +149,7 @@ export const getTransferReceipt = withTransaction(async ({ actor, key }: { actor
     lock: true,
   });
   if (accounts.length !== 2) throw new NotFoundError({ message: 'Transfer receipt unavailable.' });
-  const rows = await Transactions.findAll({ where, order: [['id', 'ASC']], lock: true });
+  const rows = await findTransactions({ ...transferRead(actor), where, order: [['id', 'ASC']], lock: true });
   const from = rows.find((row) => row.id === debit);
   const to = rows.find((row) => row.id === credit);
   if (

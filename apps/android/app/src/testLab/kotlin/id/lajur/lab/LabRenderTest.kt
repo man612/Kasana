@@ -771,7 +771,7 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(panel=Panel.Lab,dark=true,english=false) } }
         ui.onNodeWithTag("lab-transfer-proof").performScrollTo().performClick()
         ui.onNodeWithTag("proof-pending").assertIsDisplayed()
-        ui.onNodeWithTag("proof-check").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("proof-check").assertIsDisplayed()
         capture("transfer-pending-id-390",dialog=true)
         ui.onNodeWithTag("proof-check").performClick()
         ui.onNodeWithTag("proof-matched").assertIsDisplayed()
@@ -786,6 +786,64 @@ class LabRenderTest {
         ui.onNodeWithTag("proof-check").assertDoesNotExist()
         assertSame(prior,model.state.value.ledger)
         assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
+    private fun issueLab(large:Boolean=false):Ledger {
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        ui.runOnIdle {
+            model.update { copy(panel=Panel.Lab,dark=true,english=false) }
+            if(large)activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        return model.state.value.ledger!!
+    }
+
+    private fun issue(case:String) {
+        ui.onNodeWithTag("proof-options").performScrollTo().performClick()
+        ui.onNodeWithTag("scenario-"+case).performScrollTo().performClick()
+        ui.onNodeWithTag("proof-pending").assertIsDisplayed()
+        ui.onNodeWithTag("proof-check").assertIsDisplayed().performClick()
+    }
+
+    @Test fun transferDenialsHideAccountsAndNeverOfferAnotherPost() {
+        val prior=issueLab()
+        val model=ui.activity.model
+        for(case in listOf("Expired","Revoked","SignedOut","Missing","Conflict","Damaged")) {
+            issue(case)
+            val status=if(case=="Damaged")"Invalid" else case
+            ui.onNodeWithTag("proof-"+status).assertIsDisplayed()
+            if(case in listOf("Expired","Revoked","SignedOut")) {
+                ui.onNodeWithText("Tunai",useUnmergedTree=true).assertDoesNotExist()
+                ui.onNodeWithText("Tabungan",useUnmergedTree=true).assertDoesNotExist()
+            }
+            if(case!="Missing")ui.onNodeWithTag("proof-check").assertDoesNotExist()
+            else ui.onNodeWithTag("proof-check").assertIsDisplayed()
+            ui.onNodeWithTag("save").assertDoesNotExist()
+            capture("proof-"+status.lowercase()+"-id-390",dialog=true)
+            ui.onNodeWithTag("proof-close").assertIsDisplayed().performClick()
+            assertSame(prior,model.state.value.ledger)
+            assertEquals(DiskStatus.Off,model.storage.state.value)
+        }
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun receiptTimeoutKeepsReadOnlyRetryVisibleAtLargeType() {
+        val prior=issueLab(true)
+        issue("Timeout")
+        ui.onNodeWithTag("proof-Unavailable").assertIsDisplayed()
+        ui.onNodeWithTag("proof-check").assertIsDisplayed()
+        ui.onNodeWithTag("proof-close").assertIsDisplayed()
+        assertTrue(bounds("proof-check").bottom<=bounds("proof-close").top)
+        capture("proof-timeout-large-id-320",dialog=true)
+        ui.onNodeWithText("Tabungan",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("proof-check").performClick()
+        ui.onNodeWithTag("proof-matched").assertIsDisplayed()
+        ui.onNodeWithTag("proof-check").assertDoesNotExist()
+        capture("proof-recovered-large-id-320",dialog=true)
+        assertSame(prior,ui.activity.model.state.value.ledger)
     }
 
     @Test fun newBookNeverOpensSampleAndTheFirstEntryReachesTheJournal() {

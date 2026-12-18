@@ -10,6 +10,7 @@ require(labVersion in 1..2_100_000_000)
 val profileTrack = providers.gradleProperty("labProfileTrack").orElse("sample").get()
 require(profileTrack in setOf("sample", "stable"))
 val ledgerAssets = layout.buildDirectory.dir("generated/fixtures/lab")
+val transferContract = rootProject.file("../../packages/backend/src/tests/fixtures/lajur-transfer.json")
 val previews = layout.buildDirectory.dir("previews")
 
 android {
@@ -51,6 +52,8 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
+            it.inputs.file(transferContract)
+            it.systemProperty("lajur.transferContract", transferContract.absolutePath)
             it.systemProperty("lajur.previews", previews.get().asFile.absolutePath)
             it.systemProperty("lajur.fixture", ledgerAssets.get().file("ledger.json").asFile.absolutePath)
             it.systemProperty("robolectric.dependency.repo.url",

@@ -160,4 +160,140 @@ class TransferJournalTest {
             assertNull(decodeReceipt(bad))
         }
     }
+
+    private fun response(body:String?)=ReceiptReply(200,"application/json; charset=utf-8","private, no-store",
+        body?.let { """{"status":"success","response":$it}""" })
+    private fun TransferDesk.receive(ticket:BookSync.Review,payload:String?)=
+        inspect(ticket,response(payload))==ProofState.Verified
+
+    @Test fun isolatedHttpEnvelopeSurvivesMappingAndEncryptedReopen()=temporary { disk ->
+        val raw=File(requireNotNull(System.getProperty("lajur.transferContract"))).readText()
+        fun uuid(i:Int)="00000000-0000-4000-8000-"+i.toString().padStart(12,'0')
+        val link=BookLink("sample","7",mapOf("cash" to uuid(2),"bank" to uuid(3)))
+        val grants=BookGrants("7",link.accounts.values.toSet(),250000L)
+        val writer=LinkedTransfers(disk.desk())
+        assertTrue(writer.open("sample","cash","bank",link,grants))
+        assertNotNull(writer.prepare(uuid(1),12500L))
+        val reader=LinkedTransfers(disk.desk())
+        assertTrue(reader.open("sample","cash","bank",link,grants))
+        val ticket=reader.lookup()!!
+        val reply=response(null).copy(body=raw)
+        assertEquals(ProofState.Verified,reader.inspect(ticket,reply))
+        assertEquals(ProofState.Stale,reader.inspect(ticket,reply))
+        assertEquals(uuid(6),disk.open().snapshot()!!.single().pair)
+    }
+
+    @Test fun aDifferentBookActorOrAccountCannotConsumeAnOutstandingLookup()=temporary { disk ->
+        val link=BookLink("book","7",mapOf("cash" to a,"bank" to b))
+        val grants=BookGrants("7",setOf(a,b),250000L)
+        val gate=LinkedTransfers(disk.desk())
+        fun open()=gate.open("book","cash","bank",link,grants)
+        assertTrue(open())
+        assertNotNull(gate.prepare(key,12500L))
+        for(bad in listOf(
+            link.copy(book="another") to grants,
+            link to grants.copy(actor="8"),
+            link to grants.copy(ownedIdr=setOf(a)),
+            link.copy(accounts=link.accounts+("alias" to a)) to grants,
+            link.copy(accounts=mapOf("cash" to a)) to grants
+        )){
+            assertTrue(open())
+            val old=gate.lookup()!!
+            assertFalse(gate.open("book","cash","bank",bad.first,bad.second))
+            assertNull(gate.lookup())
+            assertNull(gate.prepare(id(),12500L))
+            assertEquals(ProofState.Stale,gate.inspect(old,response(receipt)))
+            assertFalse(disk.open().snapshot()!!.single().confirmed)
+        }
+    }
+
+    @Test fun onlyFreshPrivateJsonCanConfirmAndOldDenialsCannotLogOutTheNewSession()=temporary { disk ->
+        val desk=disk.desk()
+        val scope=desk.source()
+        assertNotNull(desk.prepare(scope,key,b,12500L))
+        val bytes=disk.file.readBytes()
+        val ok=response(receipt)
+        val body=requireNotNull(ok.body)
+        val cases=listOf(
+            null to ProofState.Unavailable, ReceiptReply(401) to ProofState.Expired,
+            ReceiptReply(403) to ProofState.Revoked, ReceiptReply(404) to ProofState.Missing,
+            ReceiptReply(409) to ProofState.Conflict, ok.copy(code=503) to ProofState.Unavailable,
+            ok.copy(contentType="text/html") to ProofState.Invalid, ok.copy(cacheControl="x-no-store") to ProofState.Invalid,
+            ok.copy(body=receipt) to ProofState.Invalid,
+            ok.copy(body=body.replace("success","error")) to ProofState.Invalid,
+            ok.copy(body=body.replaceFirst("{","""{"status":"success",""")) to ProofState.Invalid,
+            ok.copy(body=body.replaceFirst("{","""{"response":$receipt,""")) to ProofState.Invalid,
+            ok.copy(body=body+"{}") to ProofState.Invalid,
+            response(receipt.replace(credit,debit)) to ProofState.Unconfirmed
+        )
+        for((reply,state) in cases) {
+            val fresh=desk.source()
+            val ticket=desk.lookup(fresh)!!
+            assertEquals(state,desk.inspect(ticket,reply))
+            assertNull(desk.lookup(fresh))
+            assertEquals(ProofState.Stale,desk.inspect(ticket,ok))
+            assertArrayEquals(bytes,disk.file.readBytes())
+        }
+        val fresh=desk.source()
+        val old=desk.lookup(fresh)!!
+        val current=desk.lookup(fresh)!!
+        assertEquals(ProofState.Stale,desk.inspect(old,ReceiptReply(401)))
+        assertEquals(ProofState.Verified,desk.inspect(current,ok))
+    }
+
+    @Test fun capacityAlwaysReservesRoomToConfirmAndNeverEvictsHistory()=temporary { disk ->
+        val desk=disk.desk()
+        assertNotNull(desk.prepare(desk.source(),key,b,12500L))
+        val full=disk.file.length().toInt()+33
+        val atLimit=TransferDesk(BookSync(TransferJournal(disk.file,full){disk.key!!}))
+        assertTrue(atLimit.receive(atLimit.lookup(atLimit.source())!!,receipt))
+        assertEquals(full.toLong(),disk.file.length())
+        val before=disk.file.readBytes()
+        assertNull(atLimit.prepare(atLimit.source(),id(),b,1L))
+        assertArrayEquals(before,disk.file.readBytes())
+        assertTrue(disk.open().snapshot()!!.single().confirmed)
+        temporary { second ->
+            val small=TransferDesk(BookSync(TransferJournal(second.file,full-1){second.key!!}))
+            assertNull(small.prepare(small.source(),key,b,12500L))
+            assertTrue(second.open().snapshot()!!.isEmpty())
+        }
+    }
+
+    @Test fun interruptedPublicationNeverReturnsATicketOrSilentlyResets() {
+        for(point in JournalPoint.entries)temporary { disk ->
+            var hit=false
+            val storage=TransferJournal(disk.file,checkpoint={
+                if(it==point){hit=true;throw java.io.IOException("synthetic disk interruption")}
+            }){disk.key!!}
+            val desk=TransferDesk(BookSync(storage))
+            assertNull(desk.prepare(desk.source(),key,b,12500L))
+            assertTrue(hit)
+            val rows=disk.open().snapshot()
+            when(point){
+                JournalPoint.Staged -> assertTrue(rows!!.isEmpty())
+                JournalPoint.Published -> assertNull(rows)
+                JournalPoint.Witnessed -> assertEquals(key,rows!!.single().id)
+            }
+            assertTrue(runCatching{disk.open().enroll()}.isFailure)
+        }
+    }
+
+    @Test fun coldReaderRejectsAValidOlderJournalOrMissingWitness()=temporary { disk ->
+        val empty=disk.file.readBytes()
+        val writer=disk.desk()
+        assertNotNull(writer.prepare(writer.source(),key,b,12500L))
+        val pending=disk.file.readBytes()
+        assertTrue(writer.receive(writer.lookup(writer.source())!!,receipt))
+        val confirmed=disk.file.readBytes()
+        for(older in listOf(empty,pending)) {
+            disk.file.writeBytes(older)
+            assertNull(disk.open().snapshot())
+            assertNull(disk.desk().authorize("7",a,setOf(b),250000L))
+        }
+        disk.file.writeBytes(confirmed)
+        assertTrue(disk.open().snapshot()!!.single().confirmed)
+        assertTrue(File(disk.file.path+".witness").delete())
+        assertNull(disk.open().snapshot())
+        assertTrue(runCatching{disk.open().enroll()}.isFailure)
+    }
 }

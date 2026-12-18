@@ -269,7 +269,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     // are platform-owned; visual clocks are read inside layer/draw callbacks.
     val reveal = remember { Animatable(if (reduced) 1f else 0f) }
     val recoil = remember(panel) { Animatable(0f) }
-    var drag by remember(panel) { mutableFloatStateOf(0f) }
+    var drag by remember(panel,activeExercise) { mutableFloatStateOf(0f) }
     // Editor fields, template actions and Save share the sheet travel. Do
     // not run a second stagger over an already moving input surface.
     val contentReveal = if (panel == Panel.Editor || alert) null else rememberReveal(panel, if (internalPicker) 155 else 290)
@@ -289,7 +289,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     }
     // Restrict dismissal to the header. A list scroll, slider scrub or text selection
     // must never move the window. Cancellation springs home, not through a dirty guard.
-    val handle = Modifier.testTag("sheet-handle").pointerInput(panel, session.saving, reduced, closing) {
+    val handle = Modifier.testTag("sheet-handle").pointerInput(panel, activeExercise, session.saving, reduced, closing) {
         if (session.saving || closing) return@pointerInput
         coroutineScope {
             fun restore() {
@@ -406,7 +406,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
                 key(panel, review,activeExercise) {
                     val scroll = when {
-                        directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
+                        activeExercise!=null || directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
                         // caret cannot scroll flush against the save target.
                         panel == Panel.Editor -> Modifier.padding(bottom=12.dp).drawWithContent {
@@ -506,8 +506,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                             else {
                                 Lab(settings,model)
                                 SheetRule()
-                                Action(s("Simulasi transfer","Transfer exercise"),Modifier.fillMaxWidth().testTag("lab-transfer-proof")) {
-                                    if(exercise==null) exercise=TransferExercise()
+                                ExerciseMenu { choice ->
+                                    if(exercise==null) exercise=TransferExercise(choice)
                                 }
                             }
                             Panel.DatePicker -> CalendarPanel(requireNotNull(session.draft), ledger, model)
