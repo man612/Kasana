@@ -2,6 +2,12 @@ package id.lajur.lab
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,7 +120,9 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
     var confirming by remember(status) { mutableStateOf(false) }
     val off = status == DiskStatus.Off
     val busy = status == DiskStatus.Saving || status == DiskStatus.Removing
-    Column(Modifier.fillMaxWidth().resizeForContent(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    // Measure the full disclosure before the sheet scrolls its actions into view.
+    val panel = Modifier.fillMaxWidth()
+    Column(if (confirming) panel else panel.resizeForContent(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PanelHeading(LajurGlyph.Box,s("Penyimpanan perangkat", "Device storage"),
             when(status) {
                 DiskStatus.Off -> s("Sesi sementara", "Temporary session")
@@ -152,7 +160,17 @@ internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = 
                         "Permanently delete the unreadable book? Sample data cannot restore it.")
                 else s("Hapus data tersimpan dan matikan simpan otomatis? Sesi saat ini tetap terbuka.",
                     "Delete stored data and turn off autosave? The current session stays open."),14)
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val request = remember { BringIntoViewRequester() }
+            var actions by remember { mutableStateOf(IntSize.Zero) }
+            val gutter = with(LocalDensity.current) { 32.dp.toPx() }
+            LaunchedEffect(actions, gutter) {
+                if (actions.height > 0) {
+                    // Include the sheet's bottom fade without changing the hit boxes.
+                    request.bringIntoView(Rect(0f, 0f, actions.width.toFloat(), actions.height + gutter))
+                }
+            }
+            Column(Modifier.fillMaxWidth().bringIntoViewRequester(request).onSizeChanged { actions = it },
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("storage-cancel")) { confirming=false }
                 IntentAction(if (off) s("Aktifkan","Enable") else s("Hapus salinan lokal","Delete local copy"),
                     Modifier.fillMaxWidth().testTag("storage-confirm"),

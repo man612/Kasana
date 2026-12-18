@@ -509,7 +509,8 @@ class LabRenderTest {
         val model=ui.activity.model
         ui.runOnIdle { model.update { copy(english=false,panel=Panel.General) } }
         ui.onNodeWithTag("storage-choice").performScrollTo().performClick()
-        ui.onNodeWithTag("storage-confirm").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("storage-confirm").assertIsDisplayed()
+        assertTrue(bounds("storage-confirm").bottom + 30f <= bounds("sheet").bottom)
         assertTrue(bounds("storage-cancel").bottom + 11f <= bounds("storage-confirm").top)
         capture("storage-opt-in-id-390")
         ui.onNodeWithTag("storage-cancel").performClick()
@@ -3737,5 +3738,27 @@ class LabRenderTest {
         assertSame(before, after.ledger)
         assertSame(draft, after.draft)
         assertEquals(Panel.Editor, after.panel)
+    }
+
+    @Test @Config(qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun expandedStorageActionsClearTheSheetFadeWithLargeType() {
+        start()
+        val model = ui.activity.model
+        ui.runOnIdle {
+            model.update { copy(english = false, dark = true, panel = Panel.General) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("storage-choice").performScrollTo().performClick()
+        ui.onNodeWithTag("storage-confirm").assertIsDisplayed()
+        ui.onNodeWithTag("storage-cancel").assertIsDisplayed()
+        assertTrue(bounds("storage-confirm").height >= 47f)
+        assertTrue(bounds("storage-confirm").bottom + 30f <= bounds("sheet").bottom)
+        assertTrue(bounds("storage-cancel").bottom + 11f <= bounds("storage-confirm").top)
+        capture("storage-opt-in-large-id-320")
+        ui.onNodeWithTag("storage-cancel").performClick()
+        ui.onNodeWithTag("storage-confirm").assertDoesNotExist()
+        assertEquals(DiskStatus.Off, model.storage.state.value)
     }
 }
