@@ -819,7 +819,11 @@ class LabRenderTest {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { LabApp(model) }
             }
         }
+        ui.onNodeWithTag("first-storage").assertIsDisplayed()
+        assertTrue(bounds("first-storage").bottom + 10f <= bounds("add").top)
+        capture("fresh-wallet-large-id-320")
         ui.onNodeWithTag("first-storage").performScrollTo().performClick()
+        assertEquals(Panel.General,model.state.value.panel)
         ui.onNodeWithTag("storage-choice").assertIsDisplayed()
         assertTrue(bounds("storage-choice").bottom + 30f <= bounds("sheet").bottom)
         capture("fresh-settings-large-id-320", dialog = true)
@@ -1654,7 +1658,7 @@ class LabRenderTest {
         ui.onNodeWithTag("analysis-first-entry").performClick()
         ui.onNodeWithTag("amount").assertIsDisplayed()
         ui.onNodeWithTag("close").performClick()
-        for((panel,name) in listOf(Panel.Bills to "bills",Panel.CsvHistory to "imports",
+        for((panel,name) in listOf(Panel.Planned to "plans",Panel.Bills to "bills",Panel.CsvHistory to "imports",
             Panel.Trackers to "trackers",Panel.Goals to "goals",Panel.Groups to "groups")){
             ui.runOnIdle{model.update{copy(panel=panel)}}
             ui.onNodeWithTag("empty-title").assertExists()
@@ -1662,6 +1666,18 @@ class LabRenderTest {
             ui.onNodeWithTag("close").performClick()
             assertSame(book,model.state.value.ledger)
         }
+        for ((kind,name) in listOf(ReportKind.Pivot to "pivot",ReportKind.Contributions to "contributions")) {
+            ui.runOnIdle { model.update{ copy(panel=Panel.Report,report=kind) } }
+            ui.onNodeWithTag("empty-title").assertExists()
+            capture("fresh-"+name+"-id-390",dialog=true)
+            ui.onNodeWithTag("close").performClick()
+        }
+        ui.runOnIdle { model.update { copy(panel=Panel.AccountDetail,selectedAccountId=book.accounts.single().id) } }
+        ui.onNodeWithTag("account-record").assertIsDisplayed()
+        capture("fresh-account-id-390",dialog=true)
+        ui.onNodeWithTag("account-record").performClick()
+        assertEquals(book.accounts.single(),model.state.value.draft!!.from)
+        assertSame(book,model.state.value.ledger)
         assertTrue(book.entries.isEmpty())
         assertEquals(0L,book.balances.values.single())
         assertEquals(DiskStatus.Off,model.storage.state.value)

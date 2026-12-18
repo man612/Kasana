@@ -220,47 +220,49 @@ internal fun CreationInterrupted(retry: () -> Unit) {
 internal fun FirstSteps(account: Account, model: LabModel) {
     val s = style
     val status = rememberCommitStatus(model)
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("first-steps")) {
+    val compact=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.2f ||
+        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp<355
+    Column(Modifier.fillMaxWidth().padding(top = if(compact)2.dp else 10.dp).testTag("first-steps")) {
         val enter=rememberReveal(account.id,320)
         Box(Modifier.fillMaxWidth().revealAt(enter,0)) {
-        Box(Modifier.fillMaxWidth().padding(horizontal=23.dp).height(60.dp).background(s.green.copy(.23f),RoundedCornerShape(24.dp)))
-        Box(Modifier.fillMaxWidth().padding(top=8.dp,start=11.dp,end=11.dp).height(60.dp).background(if(s.dark)androidx.compose.ui.graphics.Color(0xff285747) else androidx.compose.ui.graphics.Color(0xffa0d8bf),RoundedCornerShape(24.dp)))
-        Column(Modifier.fillMaxWidth().padding(top=17.dp).background(s.card, RoundedCornerShape(26.dp)).padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BookMark(LajurGlyph.Wallet)
-                Label(account.name, 16, true, modifier = Modifier.padding(start = 14.dp).weight(1f))
-                Label("IDR",13,true,s.muted)
-            }
-            Spacer(Modifier.height(22.dp))
-            Label(s("Saldo saat ini", "Current balance"), 13, color = s.muted)
-            Spacer(Modifier.height(6.dp))
-            Label(s.money(0L), 36, true, modifier = Modifier.testTag("first-zero"))
-            Spacer(Modifier.height(24.dp))
-            Action(s("Catat transaksi pertama", "Record first transaction"), Modifier.fillMaxWidth().testTag("first-entry"),
-                primary = true, onClick = model::openEditor)
-            Spacer(Modifier.height(12.dp))
-            Action(s("Atur saldo tunai", "Set cash balance"), Modifier.fillMaxWidth().testTag("first-balance")) {
-                model.update {
-                    if (panel != null || !startedEmpty || ledger == null || ledger.accounts.singleOrNull() != account ||
-                        ledger.entries.isNotEmpty()) this
-                    else copy(panel = Panel.AccountAdjust, selectedAccountId = account.id, saveFailed = false)
+            Box(Modifier.fillMaxWidth().padding(horizontal=23.dp).height(60.dp).background(s.green.copy(.23f),RoundedCornerShape(24.dp)))
+            Box(Modifier.fillMaxWidth().padding(top=8.dp,start=11.dp,end=11.dp).height(60.dp).background(if(s.dark)androidx.compose.ui.graphics.Color(0xff285747) else androidx.compose.ui.graphics.Color(0xffa0d8bf),RoundedCornerShape(24.dp)))
+            Column(Modifier.fillMaxWidth().padding(top=17.dp).background(s.card, RoundedCornerShape(26.dp)).padding(if(compact)16.dp else 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BookMark(LajurGlyph.Wallet)
+                    Label(account.name, 16, true, modifier = Modifier.padding(start = 14.dp).weight(1f))
+                    Label("IDR",13,true,s.muted)
+                }
+                Spacer(Modifier.height(if(compact)12.dp else 22.dp))
+                Label(s("Saldo saat ini", "Current balance"), 13, color = s.muted)
+                Spacer(Modifier.height(6.dp))
+                Label(s.money(0L), 36, true, modifier = Modifier.testTag("first-zero"))
+                Spacer(Modifier.height(if(compact)16.dp else 24.dp))
+                Action(if(compact)s("Catat transaksi","Record entry")else s("Catat transaksi pertama", "Record first transaction"), Modifier.fillMaxWidth().testTag("first-entry"),
+                    primary = true, onClick = model::openEditor)
+                Spacer(Modifier.height(12.dp))
+                Action(s("Atur saldo tunai", "Set cash balance"), Modifier.fillMaxWidth().testTag("first-balance")) {
+                    model.update {
+                        if (panel != null || !startedEmpty || ledger == null || ledger.accounts.singleOrNull() != account ||
+                            ledger.entries.isNotEmpty()) this
+                        else copy(panel = Panel.AccountAdjust, selectedAccountId = account.id, saveFailed = false)
+                    }
                 }
             }
         }
-        }
-        Spacer(Modifier.height(20.dp))
-        Label(s("Pengaturan buku","Book settings"),14,true,s.muted,Modifier.padding(start=8.dp,bottom=10.dp))
+        Spacer(Modifier.height(if(compact)12.dp else 20.dp))
+        if(!compact)Label(s("Pengaturan buku","Book settings"),14,true,s.muted,Modifier.padding(start=8.dp,bottom=10.dp))
         CatalogGroup {
-            CatalogRow(s("Tambah rekening", "Add account"), s("Bank atau dompet digital", "Bank or digital wallet"),
-                glyph = LajurGlyph.Cards, modifier = Modifier.testTag("first-account"), open = {
-                    model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
-                })
-            SheetRule()
             CatalogRow(if (status == DiskStatus.Off) s("Sesi sementara", "Temporary session")
                 else s("Penyimpanan", "Storage"),
                 if (status == DiskStatus.Off) s("Catatan hilang saat sesi berakhir.", "Entries disappear when the session ends.")
                 else s.commitMessage(status), glyph = if (status == DiskStatus.Off) LajurGlyph.Clock else LajurGlyph.Shield,
                 modifier = Modifier.testTag("first-storage"), open = { model.update { copy(panel = Panel.General) } })
+            SheetRule()
+            CatalogRow(s("Tambah rekening", "Add account"), s("Bank atau dompet digital", "Bank or digital wallet"),
+                glyph = LajurGlyph.Cards, modifier = Modifier.testTag("first-account"), open = {
+                    model.update { copy(panel = Panel.AccountCreate, saveFailed = false) }
+                })
         }
     }
 }

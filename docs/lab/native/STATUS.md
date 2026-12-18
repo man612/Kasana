@@ -576,3 +576,10 @@ independent HTTP results at the baseline are
 This visual batch does not edit the API suite or the backend. G-N6 device
 performance, G-N7 updates and G-N8 owner review remain open. Use actual
 host captures for comparison, never as device or real authentication proof.
+
+[Run 50253779672](https://github.com/man612/Kasana/actions/runs/50253779672)
+exposed a regression opening storage at 320 dp and 150% type. Put the
+storage row first, reduce spacing on compact screens and assert its clearance
+from the dock and the route before checking the existing sheet assertions.
+The host journey also covers empty planned entries, cash breakdown,
+contributions and the account-specific entry action.

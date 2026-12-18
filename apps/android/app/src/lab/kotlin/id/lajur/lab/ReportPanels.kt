@@ -141,8 +141,13 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
             PivotAxis.Payment -> emptyMap()
         }
     }
+    if(rows.isEmpty()) {
+        EmptyPanel(LajurGlyph.Chart,s("Belum ada arus kas","No cash flow yet"),
+            s("Coba pilih bulan lain. Transfer antar rekening tidak dihitung sebagai pemasukan atau pengeluaran.",
+                "Try another month. Transfers between accounts do not count as income or spending."))
+        return
+    }
     CashSummary(month)
-    if(rows.isEmpty()) Label(s("Belum ada arus kas.","No cash flow yet."),color=s.muted)
     CatalogGroup {
         rows.take(shown).forEachIndexed { i,line ->
             if(i>0) SheetRule()

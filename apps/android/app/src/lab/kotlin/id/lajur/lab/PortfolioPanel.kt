@@ -260,7 +260,9 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
     var ids by remember{mutableStateOf(emptySet<String>())}
     val portfolios=ledger.catalog.portfolios.filter{it.enabled}
     if(portfolios.isEmpty()){
-        Card{Label(s("Belum ada portofolio aktif","No active portfolios"),16,true)
+        EmptyPanel(LajurGlyph.Chart,s("Belum ada portofolio aktif","No active portfolios"),
+            s("Tambahkan atau aktifkan portofolio untuk melihat setoran dan penarikan.",
+                "Add or enable a portfolio to review deposits and withdrawals.")) {
             Action(s("Buka investasi","Open investments"),Modifier.fillMaxWidth().testTag("contrib-investments"),true){model.update{copy(panel=Panel.Investments)}}
         };return
     }

@@ -210,7 +210,11 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     } }
     RevealItem(2) { Label(s("Riwayat transaksi","Transaction history"),13,true,s.muted) }
     val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
-    if(rows.isEmpty()) RevealItem(3) { Card { Label(s("Belum ada transaksi","No transactions yet"),14,color=s.muted) } }
+    if(rows.isEmpty()) RevealItem(3) {
+        EmptyPanel(LajurGlyph.Wallet,s("Belum ada transaksi","No transactions yet"),
+            s("Pilih Catat untuk menambahkan transaksi di rekening ini.",
+                "Choose Record to add an entry to this account."))
+    }
     else RevealItem(3) { CatalogGroup {
         rows.forEachIndexed{i,e->
             if(i>0) SheetRule()

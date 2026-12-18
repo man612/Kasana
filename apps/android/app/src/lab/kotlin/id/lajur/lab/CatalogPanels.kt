@@ -59,6 +59,19 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
             val schedule=remember(ledger) {
                 ledger.planned.sortedWith(compareBy<Entry> { it.date }.thenBy { it.time }).groupBy { it.date }
             }
+            @Composable fun ScheduleEntry() {
+                Action(s("Jadwalkan transaksi","Schedule transaction"),Modifier.fillMaxWidth().testTag("plan-record"),true) {
+                    model.update { contextEntry(ledger, Panel.Planned) }
+                }
+            }
+            if(schedule.isEmpty()) {
+                RevealItem(0) {
+                    EmptyPanel(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"),
+                        s("Jadwalkan pemasukan atau pengeluaran. Saldo baru berubah saat transaksi dicatat.",
+                            "Schedule income or spending. Your balance changes only when you post it.")) { ScheduleEntry() }
+                }
+                return
+            }
             RevealItem(0) { Card {
                 val totals = remember(ledger) { ledger.planned.planTotals() }
                 val incoming = totals.income
@@ -86,9 +99,7 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 }
                 Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
             } }
-            Action(s("Jadwalkan transaksi", "Schedule transaction"), Modifier.fillMaxWidth().testTag("plan-record"), true) {
-                model.update { contextEntry(ledger, Panel.Planned) }
-            }
+            ScheduleEntry()
             schedule.entries.forEachIndexed { index,(date,rows) ->
                 RevealItem(index+1) { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Label(s.day(date)+" "+date.year,13,true,s.muted,Modifier.padding(start=5.dp))
@@ -101,9 +112,6 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                         }
                     }
                 } }
-            }
-            if(schedule.isEmpty()) Card {
-                PanelHeading(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"))
             }
         }
         Panel.Goals -> GoalDirectory(ledger,model)
