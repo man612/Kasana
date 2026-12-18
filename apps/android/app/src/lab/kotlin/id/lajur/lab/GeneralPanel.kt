@@ -104,6 +104,28 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         }
     } }
     RevealItem(3) { Card { LocalStoragePanel(model.storage, rememberCommitStatus(model)) } }
+    if (!session.startedEmpty && rememberCommitStatus(model) == DiskStatus.Off) {
+        var leaving by remember(ledger) { mutableStateOf(false) }
+        Card {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label(s("Buku contoh", "Sample book"), 17, true, modifier = Modifier.semantics { heading() })
+                Label(if (leaving) s("Perubahan pada contoh akan hilang. Lanjutkan ke halaman awal?",
+                    "Your sample edits will be lost. Return to the start screen?")
+                    else s("Saldo dan riwayat contoh terpisah dari buku baru.",
+                        "Sample balances and history stay separate from a new book."), 14, color = s.muted)
+                if (leaving) {
+                    Action(s("Tetap di contoh", "Keep exploring"), Modifier.fillMaxWidth().testTag("demo-stay")) {
+                        leaving = false
+                    }
+                    IntentAction(s("Akhiri sesi contoh", "End sample session"),
+                        Modifier.fillMaxWidth().testTag("demo-end"), ActionIntent.Destructive, true) {
+                        model.leaveTemporarySample(ledger)
+                    }
+                } else Action(s("Kembali ke awal", "Return to start"),
+                    Modifier.fillMaxWidth().testTag("demo-leave")) { leaving = true }
+            }
+        }
+    }
     RevealItem(4) {
         Column {
             BalanceCheckPanel(ledger)

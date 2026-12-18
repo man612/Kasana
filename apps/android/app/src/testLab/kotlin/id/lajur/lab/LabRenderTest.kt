@@ -782,6 +782,35 @@ class LabRenderTest {
         } finally { file.delete() }
     }
 
+    @Test fun leavingSampleRequiresConfirmationAndCannotCarryOverAccountOrUndoState() {
+        start()
+        val model = ui.activity.model
+        val previous = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(english = false, filter = "old", undoLedger = previous,
+                selectedAccountId = previous.accounts.first().id, panel = Panel.General) }
+        }
+        ui.onNodeWithTag("demo-leave").performScrollTo().performClick()
+        ui.onNodeWithTag("demo-stay").performScrollTo().performClick()
+        assertSame(previous, model.state.value.ledger)
+        ui.onNodeWithTag("demo-leave").performScrollTo().performClick()
+        ui.onNodeWithTag("demo-end").performScrollTo().assertIsDisplayed()
+        capture("start-leave-id-390", dialog = true)
+        ui.onNodeWithTag("demo-end").performClick()
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.onNodeWithTag("start-empty").performClick()
+        ui.onNodeWithTag("start-once").performClick()
+        ui.runOnIdle { model.leaveTemporarySample(previous) }
+        val fresh = model.state.value
+        assertTrue(fresh.startedEmpty)
+        assertNull(fresh.selectedAccountId)
+        assertNull(fresh.undoLedger)
+        assertEquals("", fresh.filter)
+        assertEquals(0L, fresh.ledger!!.balances.values.single())
+        assertTrue(fresh.ledger!!.entries.isEmpty())
+        assertTrue(fresh.ledger!!.accounts.none { it in previous.accounts })
+    }
+
     private fun start() {
         ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
         ui.runOnIdle { ui.activity.model.exploreSample() }

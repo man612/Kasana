@@ -297,6 +297,16 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { loadSample(ticket) }
     }
 
+    fun leaveTemporarySample(expected: Ledger) {
+        val current = mutable.value
+        if (current.panel != Panel.General || current.ledger !== expected || current.startedEmpty ||
+            current.saving || storage.state.value != DiskStatus.Off) return
+        // Re-read under BookGate: another owner may have saved in the meantime.
+        // Drop search, draft, account picks, undo and identity together.
+        mutable.value = Session(failed = true)
+        load()
+    }
+
     fun temporarySample() {
         if (!mutable.value.failed || mutable.value.ledger != null || storage.state.value != DiskStatus.ReadFailed) return
         val ticket = ++generation

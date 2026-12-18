@@ -31,8 +31,14 @@ class PreviewNarrowTest {
 
     private fun bounds(tag: String) = ui.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
+    private fun openSample() {
+        ui.waitUntil(20_000) { ui.activity.model.state.value.firstRun }
+        ui.runOnIdle { ui.activity.model.exploreSample() }
+        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+    }
+
     @Test fun narrowPortfolioSeparatesEqualPositiveAndNegativeSubtotals() {
-        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger!=null }
+        openSample()
         val book=ui.activity.model.state.value.ledger!!
         val sample=book.copy(entries=emptyList(),planned=emptyList(),bills=emptyList(),accounts=listOf(
             book.accounts[0].copy(name="BCA · Cadangan operasional",opening=123456789012L),
@@ -63,7 +69,7 @@ class PreviewNarrowTest {
     }
 
     @Test fun compactMenuAndClockKeepDistinctTouchTargets() {
-        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger!=null }
+        openSample()
         val model=ui.activity.model
         val today=model.state.value.ledger!!.asOf
         ui.onNodeWithTag("directory").performClick()
@@ -84,7 +90,7 @@ class PreviewNarrowTest {
     }
 
     @Test fun longRowsStackBeforeSqueezingNamesOrLosingDigits() {
-        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        openSample()
         val model = ui.activity.model
         val row = model.state.value.ledger!!.entries.first { it.isCashFlow }
         val note = "Pembayaran biaya pemeliharaan kendaraan operasional untuk bulan Desember"
@@ -112,7 +118,7 @@ class PreviewNarrowTest {
     }
 
     @Test fun enlargedTextKeepsEditorChoicesAndFooterSeparate() {
-        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        openSample()
         ui.runOnIdle {
             val model = ui.activity.model
             ui.activity.setContent {
@@ -140,7 +146,7 @@ class PreviewNarrowTest {
     }
 
     @Test fun narrowLocalizedShellKeepsEachDestinationAndDirectAdd() {
-        ui.waitUntil(20_000) { ui.activity.model.state.value.ledger != null }
+        openSample()
         ui.onNodeWithTag("balance").assertIsDisplayed()
         ui.onNodeWithText("Rp101.288.000").assertExists()
         ui.onNodeWithTag("Dashboard").assertIsSelected()

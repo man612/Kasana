@@ -11,7 +11,7 @@ async function state(id: string) {
   const account = await Accounts.findByPk(id);
   if (!account) throw new Error('Synthetic account missing');
   const rows = await Transactions.findAll({ where: { accountId: id }, paranoid: false });
-  return { cents: account.currentBalance.toCents(), amounts: rows.map((r) => r.amount.toCents()).sort((a,b) => a-b) };
+  return { cents: account.currentBalance.toCents(), amounts: rows.map((r) => r.amount.toCents()).sort((a, b) => a - b) };
 }
 
 const empty = { cents: 0, amounts: [] };
@@ -36,20 +36,34 @@ describe('Lajur lab first book', () => {
     const reader = await h.findAppUserByEmail({ email: other.email });
     const payload = h.buildTransactionPayload({ accountId: account.id, amount: 12500 });
     const attempt = () => h.asUser({ cookies: other.cookies, fn: () => h.createTransaction({ payload, raw: false }) });
-    const read = () => h.asUser({ cookies: other.cookies, fn: () => h.getAccount({ id: account.id, raw: false }) });
-    expect([403,404]).toContain((await read()).statusCode);
-    expect([403,404]).toContain((await attempt()).statusCode);
+    // Account detail explicitly returns null on no access. Check both the
+    // payload and the collection, including after an accepted share is revoked.
+    const verifyAccess = async (allowed: boolean) => {
+      await h.asUser({
+        cookies: other.cookies,
+        fn: async () => {
+          const detail = await h.getAccount({ id: account.id, raw: true });
+          if (allowed) expect(detail.id).toBe(account.id);
+          else expect(detail).toBeNull();
+          const list = await h.getAccounts();
+          expect(list.some((item) => item.id === account.id)).toBe(allowed);
+        },
+      });
+    };
+    await verifyAccess(false);
+    expect([403, 404]).toContain((await attempt()).statusCode);
     expect(await state(account.id)).toEqual(empty);
     const resource = { resourceType: RESOURCE_TYPES.account, resourceId: account.id };
     const invite = await h.createShareInvitation({
       ...resource, inviteeEmail: other.email, permission: SHARE_PERMISSIONS.read, raw: true,
     });
     await h.asUser({ cookies: other.cookies, fn: () => h.acceptShareInvitation({ token: invite.token, raw: true }) });
-    expect((await read()).statusCode).toBe(200);
-    expect([403,404]).toContain((await attempt()).statusCode);
+    await verifyAccess(true);
+    expect([403, 404]).toContain((await attempt()).statusCode);
     expect(await state(account.id)).toEqual(empty);
     await h.revokeShareMember({ ...resource, memberUserId: reader.id, raw: true });
-    expect([403,404]).toContain((await read()).statusCode);
+    await verifyAccess(false);
+    expect([403, 404]).toContain((await attempt()).statusCode);
     expect(await state(account.id)).toEqual(empty);
   });
 
@@ -63,8 +77,8 @@ describe('Lajur lab first book', () => {
       transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
     });
     const denied = await h.createTransaction({ payload, raw: false });
-    expect([400,403,404,422]).toContain(denied.statusCode);
-    for (const account of [a,b,foreign]) expect(await state(account.id)).toEqual(empty);
+    expect([400, 403, 404, 422]).toContain(denied.statusCode);
+    for (const account of [a, b, foreign]) expect(await state(account.id)).toEqual(empty);
     await h.createTransaction({ payload: { ...payload, destinationAccountId: b.id }, raw: true });
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });

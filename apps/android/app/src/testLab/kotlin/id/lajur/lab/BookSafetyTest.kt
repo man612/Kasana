@@ -408,6 +408,43 @@ class BookSafetyTest {
         }
     }
 
+    @Test fun firstAutosaveSurvivesWriterLossAndColdReconstruction() = runBlocking {
+        val k = key()
+        val disk = object : BookStore {
+            @Volatile var data: ByteArray? = null
+            override fun read() = data?.let { BookCodec.open(it, k) }
+            override fun save(book: LocalBook) { data = BookCodec.seal(book, k) }
+            override fun remove() { error("Unexpected delete") }
+        }
+        val storage = BookPersistence(BookGate().connect(disk))
+        val states = MutableStateFlow(Session())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val fresh = emptySession(java.time.LocalDateTime.now())
+        val l = fresh.ledger!!
+        val draft = l.begin().copy(digits = "12500", note = "synthetic")
+        val updated = fresh.copy(ledger = l.simulate(draft), undoLedger = l, filter = "volatile")
+        try {
+            storage.start(scope, states)
+            assertNull(storage.open())
+            assertTrue(storage.create(fresh))
+            states.value = fresh
+            storage.resumeRestored()
+            states.value = updated
+            withTimeout(8000L) { while (!storage.includes(updated)) delay(10L) }
+        } finally { scope.cancel() }
+        val sealed = disk.data!!.copyOf()
+        val restored = BookPersistence(BookGate().connect(disk)).open()!!
+        assertArrayEquals(sealed, disk.data)
+        assertEquals("", restored.filter)
+        assertNull(restored.undoLedger)
+        assertTrue(restored.startedEmpty)
+        val book = restored.ledger!!
+        assertEquals(l.accounts,book.accounts)
+        assertEquals(draft.key,book.entries.single().id)
+        assertEquals(-12500L,book.balances.values.single())
+        assertSame(book,book.simulate(draft))
+    }
+
     @Test fun bothPreviousEnvelopesOpenWithoutARewriteOrAnOriginChange() = runBlocking {
         val json = kotlinx.serialization.json.Json { encodeDefaults = true }
         val raw = json.encodeToString(LocalBook.serializer(),base).encodeToByteArray()
