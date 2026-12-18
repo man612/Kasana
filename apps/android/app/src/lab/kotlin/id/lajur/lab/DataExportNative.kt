@@ -125,7 +125,12 @@ private fun exportJson(bundle:ExportBundle):String{
 }
 private fun csvCell(v:Any?):String{
     val original=v?.toString().orEmpty()
-    val safe=if(v is String&&original.trimStart().firstOrNull() in listOf('=','+','-','@'))"'"+original else original
+    // Keep numeric cells numeric. Ignore invisible prefixes when checking
+    // user-entered text, including a BOM or directional formatting marks.
+    val first = if (v is String) original.firstOrNull {
+        !it.isWhitespace() && !it.isISOControl() && it.category != CharCategory.FORMAT
+    } else null
+    val safe = if (first != null && first in "=+-@＝＋－＠") "'"+original else original
     return "\""+safe.replace("\"","\"\"")+"\""
 }
 private fun xml(v:Any?):String=(v?.toString().orEmpty()).filter{it=='\t'||it=='\n'||it=='\r'||(it.code>=32&&it.code!=0xfffe&&it.code!=0xffff)}

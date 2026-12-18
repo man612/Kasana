@@ -37,7 +37,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (!BuildConfig.LAB_CAPTURE_ALLOWED) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        setContent { LabApp(model) }
+        setContent {
+            val storage by model.storage.state.collectAsStateWithLifecycle()
+            // A capture-enabled demo build must not keep that allowance after
+            // a saved book is opened. Keep it secure for this activity lifetime.
+            if (storage != DiskStatus.Off) SideEffect {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            LabApp(model)
+        }
     }
 }
 
@@ -59,7 +67,7 @@ internal fun LabApp(model: LabModel) {
             val activeIdentity=identity
             if(activeIdentity!=null) IdentityScreen(activeIdentity,model)
             else if (ledger == null) {
-                if (shell.failed) Action(theme("Gagal memuat. Coba lagi", "Could not load. Retry"), onClick = model::load)
+                if (shell.failed) BookUnavailable(model.storage.state.value == DiskStatus.ReadFailed, model::load, model::temporarySample)
                 else CircularProgressIndicator(color = theme.text)
             } else {
                 val scrolls = Tab.entries.map { rememberLazyListState() }
@@ -156,6 +164,7 @@ private fun StorageNotice(model: LabModel) {
     val status by model.storage.state.collectAsStateWithLifecycle()
     val s = style
     val message = when (status) {
+        DiskStatus.Changed -> s("Salinan lokal berubah. Simpan otomatis dihentikan.", "Device copy changed. Autosave stopped.")
         DiskStatus.ReadFailed -> s("Salinan lokal tidak bisa dibuka. Sesi ini sementara.","Local copy unavailable. This session is temporary.")
         DiskStatus.WriteFailed -> s("Perubahan belum tersimpan di perangkat.","Changes are not saved to this device.")
         DiskStatus.DeleteFailed -> s("Salinan lokal mungkin masih ada.","Local copy may still exist.")

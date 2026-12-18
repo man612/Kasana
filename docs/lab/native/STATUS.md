@@ -383,3 +383,17 @@ Exercise failed writes, retry and removal on an in-memory fake, plus undo,
 stale confirmation, long notes, empty journals and no search matches. Inspect
 the run for this exact source. Physical Keystore, process death, keyboard,
 TalkBack and frame times remain unverified. Use synthetic data only.
+
+## 18 December 2026 WIB · Device book and reconciliation
+
+The synthetic lab now serializes access to its device copy in one process,
+rejects stale writers and requires a choice when opening fails. Reconciliation
+in General settings independently sums posted amounts and checks transfer
+pairs, allocations and report totals without modifying the book. Journal,
+directory and collection empty states share spacing and recovery actions.
+
+Check the matching workflow for compile, lint, tests and host screenshots.
+The new 500 / 10,000 / 50,000 row scenarios test correctness, not device
+latency. The interrupted write test rolls back a partial AtomicFile write
+using a host key. Process death, hardware Keystore recovery, physical frame
+times, TalkBack, restore after upgrade and G-N5 through G-N8 remain open.

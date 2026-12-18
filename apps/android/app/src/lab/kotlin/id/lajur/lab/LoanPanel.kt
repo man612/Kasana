@@ -64,11 +64,11 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     model.update{copy(panel=Panel.LoanCreate,selectedLoanId=null,selectedLoanPaymentId=null,loanIssue=null)}
                 }
             }}
-            if(all.isEmpty())RevealItem(1){Card{
-                LajurIcon(LajurGlyph.Wallet,s.blue,Modifier.size(30.dp))
-                PanelHeading(LajurGlyph.Loan,s("Belum ada pinjaman","No loans yet"))
-                Label(s("Catat pinjaman yang sudah ada, lalu kelola cicilan dan sisa pokoknya.","Track an existing loan, its payments and outstanding principal."),13,color=s.muted)
-            }}
+            if(all.isEmpty()) RevealItem(1) {
+                EmptyPanel(LajurGlyph.Loan, s("Belum ada pinjaman","No loans yet"),
+                    s("Tambahkan pinjaman untuk memantau cicilan dan sisa pokoknya.",
+                        "Add a loan to track payments and outstanding principal."))
+            }
             @Composable fun Rows(rows:List<LoanProfile>,label:String,index:Int){
                 if(rows.isNotEmpty())RevealItem(index){Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
                     Label(label,13,true,s.muted)

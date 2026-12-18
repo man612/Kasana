@@ -133,8 +133,8 @@ private fun Style.noteMode(a:AutoNoteMode)=when(a){
                 Label(s("Diterapkan: ","Applied: ")+applied+" · "+s("Dilewati: ","Skipped: ")+skipped,13,color=s.muted)
                 if(session.undoLedger!=null)Action(s("Urungkan","Undo"),Modifier.fillMaxWidth().testTag("auto-undo")){model.undoAutomationHistory()}
             }}
-            if(ledger.catalog.automations.isEmpty()) Card {
-                PanelHeading(LajurGlyph.Spark,s("Belum ada aturan","No rules yet"),
+            if(ledger.catalog.automations.isEmpty()) {
+                EmptyPanel(LajurGlyph.Spark,s("Belum ada aturan","No rules yet"),
                     s("Contoh aturan untuk catatan berisi “kopi” bisa memilih kategori Makan & minum.",
                         "A rule for notes containing “coffee” could assign Food & drinks."))
             }

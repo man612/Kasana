@@ -154,11 +154,14 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
         val columns = if (maxWidth >= 306.dp && LocalDensity.current.fontScale <= 1.12f) 2 else 1
         val reveal = LocalReveal.current
         LazyColumn(Modifier.fillMaxSize().softEdges(list,style.popup).testTag("menu-list"),state=list,
-            verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
+            verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=LajurSpacing.inset)) {
             item("status") {
                 val count=groups.sumOf { it.second.size } + results.size
-                Label(if (query.isBlank()) s("Data simulasi · offline","Synthetic data · offline")
-                    else if (count==0) s("Tidak ada hasil. Coba kata lain.","No results. Try another word.")
+                if (count == 0) EmptyPanel(LajurGlyph.Tiles, s("Menu tidak ditemukan","No matching menu"),
+                    s("Coba nama rekening, laporan, atau menu lain.","Try another account, report or menu name."),
+                    Modifier.testTag("menu-count").semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Action(s("Hapus pencarian","Clear search"), Modifier.fillMaxWidth().testTag("menu-clear-empty")) { change("") }
+                } else Label(if (query.isBlank()) s("Data simulasi · offline","Synthetic data · offline")
                     else s("$count hasil","$count results"),12,color=s.muted,
                     modifier=Modifier.testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
             }

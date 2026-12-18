@@ -86,7 +86,7 @@ internal fun Modifier.softEdges(state:ScrollableState, surface:Color, bottom:Boo
     Row(modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(11.dp)) {
         Badge(icon,tone)
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Label(title,15,true)
             if(detail!=null) Label(detail,12,color=style.muted)
         }

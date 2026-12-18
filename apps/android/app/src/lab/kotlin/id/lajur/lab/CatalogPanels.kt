@@ -60,22 +60,27 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 ledger.planned.sortedWith(compareBy<Entry> { it.date }.thenBy { it.time }).groupBy { it.date }
             }
             RevealItem(0) { Card {
-                val incoming=ledger.planned.filter { it.signed>0 }.sumOf { it.signed }
-                val outgoing=ledger.planned.filter { it.signed<0 }.sumOf { -it.signed }
+                val totals = remember(ledger) { ledger.planned.planTotals() }
+                val incoming = totals.income
+                val outgoing = totals.expense
+                @Composable fun Money(value:java.math.BigInteger,size:Int,ink:Color,signed:Boolean=false) {
+                    if (value.abs().bitLength() <= 63) FittedRollingMoney(value.toLong(),size,ink,signed=signed)
+                    else Label((if(signed && value.signum()>0) "+" else "") + s.grossMoney(value),14,true,ink)
+                }
                 ValuePair(ledger.planned.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
                     Label(s("Selisih terencana","Planned net flow"),13,color=s.muted)
                 }
-                RollingMoney(incoming-outgoing,26,signed=true)
+                Money(totals.net,26,s.text,signed=true)
                 if(schedule.isNotEmpty()) {
                     RatioRail(listOf(incoming.toDouble() to s.green,outgoing.toDouble() to s.red))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                             Label(s("Masuk","In"),12,color=s.muted)
-                            FittedRollingMoney(incoming,16,s.green)
+                            Money(incoming,16,s.green)
                         }
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
                             Label(s("Keluar","Out"),12,color=s.muted)
-                            FittedRollingMoney(outgoing,16,s.red)
+                            Money(outgoing,16,s.red)
                         }
                     }
                 }

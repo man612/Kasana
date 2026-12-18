@@ -2,28 +2,31 @@ package id.lajur.lab
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal enum class DiskStatus { Off, Saving, Saved, ReadFailed, WriteFailed, Removing, DeleteFailed }
+internal enum class DiskStatus { Off, Saving, Saved, ReadFailed, WriteFailed, Removing, DeleteFailed, Changed }
 
-// One collector serializes disk work. A slow writer conflates intermediate
-// UI events, then takes the newest committed state. Draft edits never enqueue IO.
+// All requests arrive on the model owner thread. One worker performs disk operations
+// in order. Only completed, verified writes can advance lastWritten.
 internal class BookPersistence(private val store: BookStore) {
     private val status = MutableStateFlow(DiskStatus.Off)
     val state = status.asStateFlow()
-    private var lastWritten: LocalBook? = null
+    @Volatile private var lastWritten: LocalBook? = null
     private enum class Mode { Off, Write, Remove }
     private data class Request(val mode: Mode, val revision: Long)
     private val requests = MutableStateFlow(Request(Mode.Off,0))
     private fun request(mode: Mode) { requests.value = Request(mode,requests.value.revision+1) }
 
     suspend fun open(): Session? {
+        check(requests.value.mode == Mode.Off)
         val restored = try {
             withContext(Dispatchers.IO) { store.read()?.session() }
         } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is CancellationException) throw e
+            lastWritten = null
             status.value = DiskStatus.ReadFailed
             return null
         }
@@ -34,30 +37,33 @@ internal class BookPersistence(private val store: BookStore) {
 
     fun start(scope: CoroutineScope, sessions: StateFlow<Session>) {
         scope.launch {
-            requests.combine(sessions) { request, session ->
-                request to if (request.mode == Mode.Write) session.committedBook() else null
-            }.distinctUntilChanged().collect { (intent, book) ->
-                if (intent != requests.value || intent.mode == Mode.Off) return@collect
+            // Signals only. Read the latest pair when the writer is free, so an
+            // obsolete revision queued during a slow write never reaches disk.
+            requests.combine(sessions) { _, _ -> Unit }.conflate().collect {
+                val intent = requests.value
+                if (intent.mode == Mode.Off) return@collect
                 val removing = intent.mode == Mode.Remove
-                if (!removing && book == null) return@collect
-                if (!removing && status.value == DiskStatus.Saved && lastWritten == book) return@collect
+                val book = if (removing) null else (sessions.value.committedBook() ?: return@collect)
+                if (!removing && lastWritten == book && status.value == DiskStatus.Saved) return@collect
                 status.value = if (removing) DiskStatus.Removing else DiskStatus.Saving
-                val ok = withContext(Dispatchers.IO) {
+                val failure = withContext(Dispatchers.IO) {
                     try {
                         if (removing) store.remove() else store.save(requireNotNull(book))
-                        true
+                        null
                     } catch (e: Exception) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
-                        false
+                        if (e is CancellationException) throw e
+                        if (e is StaleBook) DiskStatus.Changed
+                        else if (removing) DiskStatus.DeleteFailed else DiskStatus.WriteFailed
                     }
                 }
-                lastWritten = if (ok && !removing) book else null
+                lastWritten = if (failure == null && !removing) book else null
                 if (intent != requests.value) return@collect
-                if (removing) {
+                if (removing || failure != null) {
+                    // Don't retry on unrelated focus, theme or draft changes.
+                    // Retry explicitly writes the latest committed snapshot.
                     request(Mode.Off)
-                    status.value = if (ok) DiskStatus.Off else DiskStatus.DeleteFailed
-                } else if (!ok) status.value = DiskStatus.WriteFailed
-                else if (book == sessions.value.committedBook()) status.value = DiskStatus.Saved
+                    status.value = failure ?: DiskStatus.Off
+                } else if (book == sessions.value.committedBook()) status.value = DiskStatus.Saved
             }
         }
     }
@@ -76,7 +82,7 @@ internal class BookPersistence(private val store: BookStore) {
     }
 
     fun remove() {
-        if (status.value in setOf(DiskStatus.Off,DiskStatus.Removing)) return
+        if (status.value in setOf(DiskStatus.Off, DiskStatus.Removing, DiskStatus.Changed)) return
         status.value = DiskStatus.Removing
         request(Mode.Remove)
     }

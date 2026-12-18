@@ -48,7 +48,7 @@ private fun Style.methodKind(method:LoginMethod)=when(method.kind){
         CatalogRow(s("Zona berbahaya","Danger zone"),s("Validasi konfirmasi saja","Confirmation validation only"),glyph=LajurGlyph.Trash,modifier=Modifier.testTag("security-danger"),open={open(Panel.SecurityDanger)})
     }
     Card {
-        LocalStoragePanel(model.storage)
+        LocalStoragePanel(model.storage, rememberCommitStatus(model))
         Label(s("Proteksi lokal mencakup salinan aplikasi. File ekspor tetap bisa dibuka tanpa kunci.",
             "Local protection covers the app copy. Export files can be opened without the device key."),12,color=s.muted)
     }

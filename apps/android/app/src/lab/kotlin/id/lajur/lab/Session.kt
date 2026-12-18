@@ -222,6 +222,7 @@ internal class LabModel(application: Application) : AndroidViewModel(application
         load()
     }
     fun load() {
+        if (mutable.value.ledger != null || (generation > 0 && !mutable.value.failed)) return
         val ticket = ++generation
         mutable.value = Session()
         viewModelScope.launch {
@@ -232,13 +233,29 @@ internal class LabModel(application: Application) : AndroidViewModel(application
                 storage.resumeRestored()
                 return@launch
             }
-            val ledger = withContext(Dispatchers.IO) {
-                runCatching {
-                    getApplication<Application>().assets.open("ledger.json").bufferedReader().use { parseLedger(it.readText()) }
-                }.getOrNull()
+            if (storage.state.value == DiskStatus.ReadFailed) {
+                // Never silently substitute sample balances for an unreadable book.
+                mutable.value = Session(failed = true)
+                return@launch
             }
-            if (ticket == generation) mutable.value = Session(ledger, failed = ledger == null)
+            loadSample(ticket)
         }
+    }
+
+    fun temporarySample() {
+        if (!mutable.value.failed || mutable.value.ledger != null || storage.state.value != DiskStatus.ReadFailed) return
+        val ticket = ++generation
+        mutable.value = Session()
+        viewModelScope.launch { loadSample(ticket) }
+    }
+
+    private suspend fun loadSample(ticket: Int) {
+        val ledger = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().assets.open("ledger.json").bufferedReader().use { parseLedger(it.readText()) }
+            }.getOrNull()
+        }
+        if (ticket == generation) mutable.value = Session(ledger, failed = ledger == null)
     }
     fun update(block: Session.() -> Session) {
         val current = mutable.value

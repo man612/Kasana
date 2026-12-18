@@ -51,11 +51,10 @@ private fun TemplatesList(session:Session,ledger:Ledger,model:LabModel){
     val canSave=session.draft?.hasTemplateInput()==true
     val applied=session.templates.firstOrNull{it.id==session.appliedTemplateId}
     FormWithPinnedAction(body={
-        if(session.templates.isEmpty())Card{
-            PanelHeading(LajurGlyph.Layers,s("Belum ada template","No templates yet"))
-            Label(s("Isi transaksi seperti biasa, lalu simpan rincian yang sering dipakai.",
-                "Fill in a transaction, then save details you use often."),13,color=s.muted)
-        } else {
+        if(session.templates.isEmpty()) EmptyPanel(LajurGlyph.Layers, s("Belum ada template","No templates yet"),
+            s("Simpan rincian yang sering dipakai agar tidak perlu mengetik ulang.",
+                "Save details you use often so you don't need to retype them."))
+        else {
             SearchEntry(search,s("Cari template","Find template"),"template-search"){search=it.take(100)}
             if(rows.isEmpty())Label(s("Tidak ada hasil","No matches"),13,color=s.muted)
             rows.forEach{template->

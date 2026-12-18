@@ -121,6 +121,9 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
     val unfiltered=!f.active && term.isEmpty()
     val selected=linkedMapOf<LocalDate,List<Entry>>()
     for ((day,rows) in all) {
+        // Discard whole days before running per-entry search and split allocation.
+        if (f.from != null && day < f.from || f.until != null && day > f.until ||
+            f.monthOnly && YearMonth.from(day) != query.month) continue
         val visible=if (unfiltered) null else mutableListOf<Entry>()
         for (row in rows) {
             if (!unfiltered && ((ids!=null && row.id !in ids) || (f.refundsOnly && !refundIndex.linked(row.id)) ||

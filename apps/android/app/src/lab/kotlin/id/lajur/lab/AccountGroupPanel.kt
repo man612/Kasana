@@ -62,11 +62,11 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     }}
                 }
             }
-            if(groups.isEmpty())RevealItem(1){Card{
-                LajurIcon(LajurGlyph.Group,s.blue,Modifier.size(30.dp))
-                Label(s("Belum ada grup","No groups yet"),16,true)
-                Label(s("Kelompokkan rekening pribadi dan usaha tanpa memindahkan uang.","Organize personal and business accounts without moving money."),13,color=s.muted)
-            }}else RevealItem(1){CatalogGroup{ledger.childAccountGroups(null).forEachIndexed{i,g->if(i>0)SheetRule();Branch(g,0)}}}
+            if(groups.isEmpty()) RevealItem(1) {
+                EmptyPanel(LajurGlyph.Group, s("Belum ada grup","No groups yet"),
+                    s("Pisahkan rekening pribadi dan usaha tanpa memindahkan uang.",
+                        "Organize personal and business accounts without moving money."))
+            } else RevealItem(1){CatalogGroup{ledger.childAccountGroups(null).forEachIndexed{i,g->if(i>0)SheetRule();Branch(g,0)}}}
         }
         Panel.AccountGroupDetail->{
             if(group==null)return

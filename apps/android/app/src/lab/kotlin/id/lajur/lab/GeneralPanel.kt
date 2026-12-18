@@ -7,6 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.*
 
 // Settings remain scoped to the disposable lab; only preferences with an actual
 // consumer in native are selectable. Per-account default payment takes precedence.
@@ -32,7 +33,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     var paymentsOpen by remember{mutableStateOf(false)}
     val reduced=LocalReducedMotion.current
     val source=ledger.manualAccounts().firstOrNull{it.id==prefs.defaultAccountId}
-    RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+    RevealItem(0){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         Label(s("Pilihan transaksi","Transaction defaults"),13,true,s.muted)
         CatalogGroup{
             CatalogRow(s("Rekening bawaan","Default account"),source?.name?:s("Otomatis","Automatic"),account=source,glyph=LajurGlyph.Wallet,
@@ -68,12 +69,12 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         }
         Label(s("Metode yang diatur di rekening tetap diutamakan.","An account-specific payment setting takes precedence."),12,color=s.muted,modifier=Modifier.padding(horizontal=4.dp))
     }}
-    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         Label(s("Tampilan jurnal","Journal view"),13,true,s.muted)
         CatalogGroup{
-            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Badge(LajurGlyph.Calendar,symbolColor(LajurGlyph.Calendar))
-                Column(Modifier.weight(1f)){
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Label(s("Transaksi mendatang","Upcoming transactions"),14,true)
                     Label(s("Tampilkan ringkasan terencana di jurnal.","Show the planned summary in the journal."),12,color=s.muted)
                 }
@@ -82,10 +83,10 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
         }
     }}
     RevealItem(2) { CatalogGroup {
-        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Badge(LajurGlyph.Spark,symbolColor(LajurGlyph.Spark))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 Label(s("Mode ringan","Lightweight mode"),14,true)
                 Label(s("Kurangi gerakan dan gunakan panel solid tanpa efek kaca.",
                     "Reduce motion and use solid panels without glass effects."),12,color=s.muted)
@@ -95,21 +96,30 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
             }
         }
     } }
-    RevealItem(3) { Card { LocalStoragePanel(model.storage) } }
+    RevealItem(3) { Card { LocalStoragePanel(model.storage, rememberCommitStatus(model)) } }
+    RevealItem(4) { BalanceCheckPanel(ledger) }
 }
 
 @Composable
-internal fun LocalStoragePanel(storage: BookPersistence) {
+internal fun LocalStoragePanel(storage: BookPersistence, current: DiskStatus? = null) {
     val s = style
-    val status by storage.state.collectAsState()
+    val actual by storage.state.collectAsState()
+    val status = current ?: actual
     var confirming by remember(status) { mutableStateOf(false) }
     val off = status == DiskStatus.Off
     val busy = status == DiskStatus.Saving || status == DiskStatus.Removing
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PanelHeading(LajurGlyph.Box,s("Penyimpanan perangkat", "Device storage"))
+    Column(Modifier.fillMaxWidth().resizeForContent(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PanelHeading(LajurGlyph.Box,s("Penyimpanan perangkat", "Device storage"),
+            when(status) {
+                DiskStatus.Off -> s("Sesi sementara", "Temporary session")
+                DiskStatus.Saved -> s("Salinan lokal aktif", "On-device saving enabled")
+                else -> null
+            })
         Label(when(status) {
-            DiskStatus.Off -> s("Sesi sementara. Data uji hilang saat proses aplikasi berakhir.",
-                "Temporary session. Test data is lost when the app process ends.")
+            DiskStatus.Off -> s("Data uji hilang saat proses aplikasi berakhir. Aktifkan penyimpanan agar tetap ada di ponsel.",
+                "Test data is lost when the app process ends. Enable saving to keep it on this device.")
+            DiskStatus.Changed -> s("Salinan di perangkat berubah di sesi lain. Buka ulang aplikasi untuk melihat versi terakhir. Perubahan sesi ini belum disimpan.",
+                "Another session changed the device copy. Reopen the app for the latest version. Session changes are unsaved.")
             DiskStatus.Saving -> s("Menyimpan di perangkat…", "Saving on device…")
             DiskStatus.Saved -> s("Tersimpan di perangkat ini. Tidak disinkronkan ke server.",
                 "Saved on this device. No server sync.")
@@ -119,7 +129,8 @@ internal fun LocalStoragePanel(storage: BookPersistence) {
             DiskStatus.Removing -> s("Menghapus salinan lokal…", "Removing device copy…")
             DiskStatus.DeleteFailed -> s("Penghapusan belum terverifikasi. Coba lagi.", "Deletion unverified. Retry.")
         }, 13, color=if(status.name.endsWith("Failed")) s.red else s.muted,
-            modifier=Modifier.testTag("storage-status"))
+            modifier=Modifier.testTag("storage-status").semantics { liveRegion = LiveRegionMode.Polite })
+        if (status == DiskStatus.Changed) return@Column
         if (status == DiskStatus.WriteFailed) Action(s("Coba simpan lagi","Retry save"),
             Modifier.fillMaxWidth(),onClick=storage::enable)
         if (!busy && !confirming) {
@@ -127,11 +138,12 @@ internal fun LocalStoragePanel(storage: BookPersistence) {
                 else s("Hapus salinan lokal","Remove device copy"),
                 Modifier.fillMaxWidth().testTag("storage-choice")) { confirming=true }
         } else if (confirming) {
-            Label(if(off) s("Simpan otomatis data uji, termasuk transaksi impor, template, sampah, dan pengaturan. Gunakan data sintetis saja. Draf tidak disimpan.",
-                "Autosave test data including imported transactions, templates, trash and settings. Use synthetic data only. Drafts are excluded.")
+            Hairline()
+            Label(if(off) s("Simpan transaksi, impor, template, sampah, dan pengaturan secara terenkripsi. Draf tidak disimpan. Gunakan data contoh saja.",
+                "Encrypt transactions, imports, templates, trash and settings on this device. Drafts are excluded. Use sample data only.")
                 else s("Hapus data tersimpan dan matikan simpan otomatis? Sesi saat ini tetap terbuka.",
                     "Delete stored data and turn off autosave? The current session stays open."),14)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Action(s("Batal","Cancel"),Modifier.weight(1f).testTag("storage-cancel")) { confirming=false }
                 IntentAction(if (off) s("Aktifkan","Enable") else s("Hapus","Delete"),
                     Modifier.weight(1f).testTag("storage-confirm"),

@@ -174,7 +174,13 @@ class LabRenderTest {
         search.performTextReplacement("mutasi")
         ui.onNodeWithTag("feature-ImportExport").assertIsDisplayed()
         search.performTextReplacement("not-in-the-catalog")
-        ui.onNodeWithTag("menu-count").assertTextEquals("Tidak ada hasil. Coba kata lain.")
+        ui.onNodeWithTag("menu-count").assertIsDisplayed()
+        ui.onNodeWithText("Menu tidak ditemukan").assertIsDisplayed()
+        ui.onNodeWithTag("menu-clear-empty").assertIsDisplayed()
+        capture("directory-empty-id-390")
+        ui.onNodeWithTag("menu-clear-empty").performClick()
+        ui.onNodeWithTag("menu-clear-empty").assertDoesNotExist()
+        search.performTextReplacement("uji")
         ui.onNodeWithTag("menu-search-clear").performClick()
         search.performTextReplacement("investasi")
         capture("directory-search-id-390")
@@ -3508,6 +3514,7 @@ class LabRenderTest {
         assertEquals("", model.state.value.filter)
         ui.runOnIdle { model.update { copy(ledger = book.copy(entries = emptyList(), planned = emptyList(), bills = emptyList())) } }
         ui.onNodeWithTag("empty-add").assertIsDisplayed()
+        assertTrue(bounds("empty-add").bottom + 11f <= bounds("journal-planned").top)
         capture("journal-first-id-390")
         ui.onNodeWithTag("empty-add").performClick()
         ui.onNodeWithTag("amount").assertIsDisplayed()
@@ -3543,5 +3550,83 @@ class LabRenderTest {
         ui.onNodeWithTag("review-back").performClick()
         assertSame(ledger, model.state.value.ledger)
         assertEquals(draft, model.state.value.draft)
+    }
+
+    @Test fun balanceInspectionIsReadOnly() {
+        start()
+        val model = ui.activity.model
+        val before = model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english = false, dark = true, panel = Panel.General) } }
+        ui.onNodeWithTag("check-start").performScrollTo().assertIsDisplayed()
+        capture("check-start-id-390")
+        ui.onNodeWithTag("check-start").performClick()
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("check-result").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("check-hide").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("check-result").assertIsDisplayed()
+        capture("check-result-id-390")
+        ui.onNodeWithTag("check-hide").performClick()
+        ui.onNodeWithTag("check-result").assertDoesNotExist()
+        assertSame(before, model.state.value.ledger)
+        assertEquals(DiskStatus.Off, model.storage.state.value)
+    }
+
+    @Test @Config(qualifiers = "in-rID-w320dp-h740dp-port-night-mdpi")
+    fun firstJournalEntryAtLargeType() {
+        start()
+        val model = ui.activity.model
+        val book = requireNotNull(model.state.value.ledger)
+        ui.runOnIdle {
+            model.update { copy(english = false, dark = true, tab = Tab.Journal,
+                ledger = book.copy(entries = emptyList(), planned = emptyList(), bills = emptyList())) }
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("workspace").performScrollToNode(hasTestTag("empty-add"))
+        ui.onNodeWithTag("empty-add").assertIsDisplayed()
+        capture("journal-first-large-id-320")
+        ui.onNodeWithTag("empty-add").performClick()
+        ui.onNodeWithTag("save").assertIsNotEnabled()
+    }
+
+    @Test fun recoveryRequiresAnExplicitChoice() {
+        start()
+        var retried = 0
+        var opened = 0
+        ui.runOnIdle {
+            ui.activity.setContent {
+                CompositionLocalProvider(LocalStyle provides Style(true,false), LocalReducedMotion provides true) {
+                    Box(Modifier.fillMaxSize().background(Color(0xff080809)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        BookUnavailable(true, { retried++ }, { opened++ })
+                    }
+                }
+            }
+        }
+        ui.onNodeWithTag("book-retry").assertIsDisplayed()
+        ui.onNodeWithTag("book-example").assertIsDisplayed()
+        assertEquals(0, opened)
+        capture("book-recovery-id-390")
+        ui.onNodeWithTag("book-retry").performClick()
+        assertEquals(1, retried)
+        assertEquals(0, opened)
+        ui.onNodeWithTag("book-example").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun interruptedEncryptedWriteKeepsPreviousBook() {
+        start()
+        val book = requireNotNull(ui.activity.model.state.value.committedBook())
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val cipher = BookCodec.seal(book, key)
+        val file = android.util.AtomicFile(File.createTempFile("book", ".test", ui.activity.cacheDir))
+        try {
+            val out = file.startWrite()
+            out.write(cipher)
+            file.finishWrite(out)
+            val incomplete = file.startWrite()
+            incomplete.write(cipher, 0, cipher.size / 2)
+            file.failWrite(incomplete)
+            assertEquals(book, BookCodec.open(file.readFully(), key))
+        } finally { file.delete() }
     }
 }

@@ -190,9 +190,10 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 } else item("journal-filters") {
                     Column(Modifier.tabItem(reveal, 0)) {
-                    JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
+                    if (records.isNotEmpty() || filters.active || filter.isNotBlank())
+                        JournalHeader(filter,filters,ledger,summary,model,session.showUpcoming)
                     if (session.saved || session.canUndo) JournalChange(model, session.saved, session.canUndo)
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    if (records.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top=4.dp),verticalAlignment=Alignment.CenterVertically) {
                         val allMonths = !filters.active && filter.isBlank()
                         val label = if(allMonths) s(" catatan · semua bulan"," entries · all months") else s(" catatan"," entries")
                         Label(summary.count.toString()+label,12,color=s.muted,
@@ -209,19 +210,24 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 if (records.isEmpty() && activityDay==null) item("empty") {
-                    Card {
-                        if (filter.isBlank() && !filters.active) {
-                            PanelHeading(LajurGlyph.List, s("Jurnal masih kosong", "No entries yet"),
-                                s("Transaksi yang kamu catat akan muncul di sini.", "Your recorded transactions will appear here."))
+                    val first = filter.isBlank() && !filters.active
+                    val detail = when {
+                        first -> s("Mulai dari satu pemasukan atau pengeluaran. Riwayatnya akan muncul di sini.",
+                            "Record your first income or expense to start your history.")
+                        filters.active && filter.isNotBlank() -> s("Coba kata lain atau ubah filter.", "Try a different search or edit filters.")
+                        filters.active -> s("Periksa periode dan filter yang dipilih.", "Check the period and filters.")
+                        else -> s("Coba kata lain atau hapus pencarian.", "Try another term or clear the search.")
+                    }
+                    EmptyPanel(if (first) LajurGlyph.List else LajurGlyph.Sliders,
+                        if (first) s("Jurnal masih kosong", "No entries yet") else s("Tidak ada transaksi yang cocok", "No matching transactions"),
+                        detail, Modifier.padding(top = if (first && !session.canUndo) 12.dp else 20.dp).testTag("journal-empty")) {
+                        if (first) {
                             Action(s("Catat transaksi", "Record a transaction"),
                                 Modifier.fillMaxWidth().testTag("empty-add"), primary = true, onClick = model::openEditor)
-                        } else PanelHeading(LajurGlyph.Sliders,
-                            s("Tidak ada transaksi yang cocok", "No matching transactions"),
-                            when {
-                                filters.active && filter.isNotBlank() -> s("Coba kata lain atau ubah filter.", "Try a different search or edit filters.")
-                                filters.active -> s("Periksa periode dan filter yang dipilih.", "Check the period and filters.")
-                                else -> s("Coba kata lain atau hapus pencarian.", "Try another term or clear the search.")
-                            })
+                            Action(s("Transaksi terencana", "Planned transactions"), Modifier.fillMaxWidth().testTag("journal-planned")) {
+                                model.update { copy(panel = Panel.Planned) }
+                            }
+                        }
                         if (filter.isNotBlank()) Action(s("Hapus pencarian", "Clear search"),
                             Modifier.fillMaxWidth().testTag("clear-query")) { model.update { copy(filter = "") } }
                         if (filters.active) Action(s("Ubah filter", "Edit filters"),

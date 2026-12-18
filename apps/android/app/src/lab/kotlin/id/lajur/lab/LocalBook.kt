@@ -45,19 +45,29 @@ internal data class LocalBook(
         val kinds = categories.associateBy { it.id }
         require(accounts.all { validAccountMark(it.logoKey) && validCardStyle(it.cardStyle) })
         require(owners.size == accounts.size && kinds.size == categories.size)
+        require(owners.keys.none { it.isBlank() } && kinds.keys.none { it.isBlank() })
+        val seenTransfers = hashSetOf<String>()
         val ids = hashSetOf<String>()
         fun verify(row: Entry, future: Boolean) {
-            require(ids.add(row.id) && row.isPlanned == future)
+            require(row.id.isNotBlank() && ids.add(row.id) && row.isPlanned == future)
             require(owners[row.account.id] == row.account && kinds[row.category.id] == row.category)
             require(row.signed != Long.MIN_VALUE && row.splits.all { it.amount > 0 && kinds[it.category.id] == it.category })
-            row.categoryAllocations()
+            if (row.splits.isNotEmpty()) {
+                require(row.isCashFlow)
+                val magnitude = kotlin.math.abs(row.signed)
+                val assigned = row.splits.fold(0L) { sum, split -> Math.addExact(sum, split.amount) }
+                require(assigned <= magnitude)
+                require(row.categoryAllocations().fold(0L) { sum, part -> Math.addExact(sum, part.second) } == row.signed)
+            }
         }
         entries.forEach { verify(it, false) }
         planned.forEach { verify(it, true) }
         deleted.forEach { batch -> batch.entries.forEach { verify(it, batch.planned) } }
         for (rows in listOf(entries,planned) + deleted.map { it.entries }) {
-            rows.filter { it.transfer != null }.groupBy { it.transfer }.values.forEach { legs ->
+            rows.filter { it.transfer != null }.groupBy { requireNotNull(it.transfer) }.forEach { (key, legs) ->
+                require(key.isNotBlank() && seenTransfers.add(key))
                 require(legs.size == 2 && legs[0].account.id != legs[1].account.id && legs[0].signed == -legs[1].signed)
+                require(legs.none { it.balanceAdjustment || it.signed == 0L })
             }
         }
         require(widgets.distinctBy { it.id }.size == widgets.size)

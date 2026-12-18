@@ -103,7 +103,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         else -> s("Selisih masuk dan keluar","Net cash flow") to result.net
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
-        .resizeForContent().padding(horizontal=14.dp,vertical=9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        .resizeForContent().padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         @Composable fun Net(modifier:Modifier) {
             val more=if (showTotals) s("Ringkas","Collapse") else s("Rincian masuk dan keluar","Show income and spending")
             Column(modifier.heightIn(min=52.dp).testTag("journal-summary")
@@ -124,7 +124,7 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
                 .padding(horizontal=11.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 LajurIcon(LajurGlyph.Calendar,s.muted,Modifier.size(17.dp))
-                Column {
+                Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     Label(s("Rencana","Planned"),12,true)
                     if(next!=null) Label("${upcoming.size} · ${s.day(next.date)}",11,color=s.muted)
                 }
@@ -147,8 +147,8 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
             if(selectedKind!=null) Stat(s("Selisih","Difference"),result.net,s.text)
         }
     }
-    Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) {
             TextEntry(query,s("Cari transaksi","Search transactions"),"search",leading={
                 Canvas(Modifier.size(17.dp)) {
@@ -171,14 +171,14 @@ internal fun JournalHeader(query:String,f:JournalFilter,book:Ledger,result:Journ
         }
     }
     if (summary.isNotEmpty()) AppliedFilters(summary,model)
-    Box(Modifier.fillMaxWidth().padding(top=6.dp)) {
+    Box(Modifier.fillMaxWidth().padding(top=if (summary.isEmpty()) 10.dp else 4.dp)) {
         KindTrack(f.kind, includeAll=true) { type ->
             model.update { copy(filters=filters.copy(kind=type, cashOnly=filters.cashOnly && type!=Kind.Transfer)) }
         }
     }
     if(book.refunds.isNotEmpty() || f.refundsOnly) Action(
         if(f.refundsOnly)s("Lepas filter pengembalian","Clear refund filter") else s("Hanya pengembalian","Refunds only"),
-        Modifier.testTag("journal-refunds").semantics { selected=f.refundsOnly },f.refundsOnly) {
+        Modifier.padding(top=10.dp).testTag("journal-refunds").semantics { selected=f.refundsOnly },f.refundsOnly) {
         model.update { copy(filters=filters.copy(refundsOnly=!filters.refundsOnly)) }
     }
 }

@@ -107,6 +107,7 @@ internal fun SimilarEntryActions(review: SimilarEntry, model: LabModel, enabled:
 }
 
 internal fun Style.commitMessage(status: DiskStatus) = when (status) {
+    DiskStatus.Changed -> invoke("Salinan berubah di sesi lain", "Changed in another session")
     DiskStatus.Off -> invoke("Hanya di sesi ini", "This session only")
     DiskStatus.Saving -> invoke("Menyimpan ke perangkat…", "Saving to device…")
     DiskStatus.Saved -> invoke("Tersimpan di perangkat", "Saved on device")
@@ -129,7 +130,7 @@ internal fun JournalChange(model: LabModel, saved: Boolean, canUndo: Boolean) {
     val status = rememberCommitStatus(model)
     val tone = when (status) {
         DiskStatus.Saved -> s.green
-        DiskStatus.ReadFailed, DiskStatus.WriteFailed, DiskStatus.DeleteFailed -> s.red
+        DiskStatus.ReadFailed, DiskStatus.WriteFailed, DiskStatus.DeleteFailed, DiskStatus.Changed -> s.red
         else -> s.blue
     }
     Row(Modifier.fillMaxWidth().padding(top = LajurSpacing.item)

@@ -67,10 +67,17 @@ internal data class MonthView(
 ) {
     private val flows = reportRows.filter { it.isCashFlow }
     val income = flows.filter { it.signed > 0 }.signedSum()
-    val expense = -flows.filter { it.signed < 0 }.signedSum()
-    val spending = flows.filter { it.signed < 0 }.flatMap { it.categoryAllocations() }.groupBy { it.first }
-        .map { (category, group) -> category to -group.fold(0L) { sum, row -> checkedSum(sum, row.second) } }
-        .sortedByDescending { it.second }
+    val expense = Math.negateExact(flows.filter { it.signed < 0 }.signedSum())
+    val spending: List<Pair<Category, Long>> = run {
+        // Keep first-seen order on ties without materializing a list per category.
+        val totals = linkedMapOf<Category, Long>()
+        for (row in flows) if (row.signed < 0) {
+            for ((category, value) in row.categoryAllocations()) {
+                totals[category] = checkedSum(totals[category] ?: 0L, value)
+            }
+        }
+        totals.map { (category, value) -> category to Math.negateExact(value) }.sortedByDescending { it.second }
+    }
     val closing get() = points.last().value
 }
 @kotlinx.serialization.Serializable
@@ -87,7 +94,7 @@ internal data class Ledger(
     val journal = JournalIndex(entries)
     // Share the same day buckets between the chart and manual-entry checks.
     // No per-keystroke scan of a full journal on the UI thread.
-    internal val postedByDay = entries.groupBy { it.date }
+    internal val postedByDay = journal.groups("")
     internal val plannedByDay = planned.groupBy { it.date }
     val allJournalRows by lazy { collectJournal(JournalQuery("",JournalFilter(),YearMonth.from(asOf))) }
     // Derived only on demand. A ledger copy always owns a new index.
@@ -176,7 +183,10 @@ internal data class Ledger(
 
     // Both transfer legs are published together, or neither. A replay of the same draft is a no-op.
     fun simulate(draft: Draft): Ledger {
-        if (draft.key in appliedDrafts || (entries+planned+deleted.flatMap{it.entries}).any { it.id == draft.key || it.id == draft.key+":in" }) return this
+        val incomingId = draft.key + ":in"
+        fun usesKey(row: Entry) = row.id == draft.key || row.id == incomingId
+        if (draft.key in appliedDrafts || entries.any(::usesKey) || planned.any(::usesKey) ||
+            deleted.any { batch -> batch.entries.any(::usesKey) }) return this
         require(accepts(draft))
         val prior = draft.editingId?.let { id -> (entries + planned).single { it.id == id } }
         val base = prior?.let { erase(it.id) } ?: this
