@@ -859,3 +859,8 @@ waiting for first-run state in host renders. The new empty-book discovery
 requires an alias check even before opt-in. Robolectric now explicitly
 supplies test-only AES keys while still using the actual gate, AtomicFile
 and codec. Platform keystore errors on device remain fatal to discovery.
+
+Run 50339517652 on 3d8879d passed 423 of 424 app tests. The comparison
+test queried the child tag inside a merged live region. Check the accessible
+text on the merged parent and the warning visibility on the unmerged child,
+including disappearance and restoration while navigating candidates.
