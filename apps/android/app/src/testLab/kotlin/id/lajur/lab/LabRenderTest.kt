@@ -3478,8 +3478,12 @@ class LabRenderTest {
         ui.runOnIdle { model.confirmSimilar(previous) }
         assertFalse(model.state.value.saving)
         assertSame(ledger, model.state.value.ledger)
-        ui.onNodeWithTag("review-continue").performClick()
-        ui.waitUntil(20_000) { model.state.value.saved }
+        ui.onNodeWithTag("review-continue").assertIsEnabled().performClick()
+        // Synchronize with the Robolectric main looper like awaitRefundWrite.
+        // A cached StateFlow alone does not run the posted save continuation.
+        ui.waitUntil(20_000) { !ui.activity.model.state.value.saving }
+        assertFalse("Confirmed entry rejected", model.state.value.saveFailed)
+        assertTrue("Explicit confirmation must commit", model.state.value.saved)
         assertNull(model.state.value.similar)
         assertEquals(ledger.entries.size + 1, model.state.value.ledger!!.entries.size)
         assertEquals(ledger.balances.values.sum() - 34500L, model.state.value.ledger!!.balances.values.sum())
