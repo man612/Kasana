@@ -715,3 +715,11 @@ and shared-user packages. Metadata checks cannot prove installation.
 Monorepo lint passed with warnings. Backend types passed. Legacy Vue
 typecheck reports six diagnostics in immediate-section-transition and
 subscriptions-overview. The web client is outside this lab change.
+
+At b71dac0, API run 50281018110 passed all seven groups, including
+post-commit destination ownership loss. All 3,997 backend unit cases
+passed with the sample databases present. Android run 50281018185
+reported one failure among 389 app tests. The receipt action was visible
+but unfocused in touch mode. Scope keyboard mode to that host test and
+retain the focus assertion and actual Enter event on both buttons.
+Switching input devices and TalkBack on hardware still require observation.

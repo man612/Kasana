@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import android.graphics.Bitmap
@@ -2525,7 +2528,23 @@ class LabRenderTest {
 
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test fun keyboardCanCheckReceiptAndDismissWithoutMutatingLedger() {
-        val before=issueLab()
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val before=requireNotNull(model.state.value.ledger)
+        // Robolectric starts in touch mode. Set only the input mode for this
+        // composition. The real focus request, key dispatch and button action
+        // must still succeed without a touch fallback.
+        val keyboard=object:InputModeManager {
+            override val inputMode=InputMode.Keyboard
+            override fun requestInputMode(inputMode:InputMode)=inputMode==InputMode.Keyboard
+        }
+        ui.runOnIdle {
+            model.update { copy(panel=Panel.Lab,dark=true,english=false) }
+            activity.setContent {
+                CompositionLocalProvider(LocalInputModeManager provides keyboard) { LabApp(model) }
+            }
+        }
         ui.onNodeWithTag("lab-transfer-proof").performScrollTo().performClick()
         fun press(tag:String) {
             val action=ui.onNodeWithTag(tag).assertIsDisplayed()
