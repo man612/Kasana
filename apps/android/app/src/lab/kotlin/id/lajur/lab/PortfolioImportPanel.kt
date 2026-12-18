@@ -198,6 +198,7 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
         CsvStage.Done->{
             val r=w.result?:return
             FormWithPinnedAction({
+                ImportStorageNotice(session,model)
                 Card{
                     PanelHeading(LajurGlyph.Shield,s("Impor selesai","Import complete"),p.name,tone=s.green)
                     Label(s("Kas setelah impor","Cash after import"),13,color=s.muted,modifier=Modifier.padding(top=6.dp))

@@ -2146,6 +2146,9 @@ class LabRenderTest {
         day.assertIsNotSelected()
         assertEquals(CsvDateOrder.MonthFirst,model.state.value.registerDateOrder)
         assertSame(book,model.state.value.ledger)
+        val heading=ui.onNodeWithTag("register-compact-source").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(heading.height>=28f && heading.bottom<=bounds("import-use-file").top)
+        assertTrue(bounds("date-order-MonthFirst").bottom<=bounds("register-file").top)
         capture("register-order-200-light-id-320",dialog=true)
     }
 
@@ -2581,6 +2584,134 @@ class LabRenderTest {
         assertTrue(note.fetchSemanticsNode().boundsInRoot.bottom<=action.fetchSemanticsNode().boundsInRoot.top)
         capture("register-replay-150-id-320",dialog=true)
         assertSame(next,model.state.value.ledger)
+    }
+
+    @Test fun registerRetryAfterShortWriteSavesOneCopyAndUndoSurvivesColdRead(){
+        val activity=ui.activity
+        val path=File(activity.cacheDir,"import-write-"+java.util.UUID.randomUUID())
+        val secret=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        fun disk()=AtomicBookStore(android.util.AtomicFile(path),{secret},{error("never erase")})
+        val before=emptySession(java.time.LocalDateTime.now()).copy(english=false,dark=false).committedBook()!!
+        val writes=java.util.concurrent.atomic.AtomicInteger()
+        val broken=object:BookStore by disk(){
+            override fun save(book:LocalBook){
+                when(writes.incrementAndGet()){
+                    1->AtomicBookStore(android.util.AtomicFile(path),{secret},{}) { out,bytes ->
+                        out.write(bytes,0,bytes.size/2)
+                        throw java.io.IOException("synthetic short write")
+                    }.save(book)
+                    2->{disk().save(book);throw java.io.IOException("synthetic lost acknowledgement")}
+                    else->disk().save(book)
+                }
+            }
+        }
+        disk().save(before)
+        val bytes=path.readBytes()
+        val model=ui.runOnIdle{
+            LabModel(activity.application,BookGate().connect(broken)).also { owner->
+                activity.setContent { androidx.compose.runtime.key(owner) { LabApp(owner) } }
+            }
+        }
+        try {
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.includes(model.state.value)}}
+            val original=model.state.value.ledger!!
+            val text="Account,Date,Payee,Outflow,Inflow\nDana (IDR),"+original.asOf.minusDays(1)+",Bus,12000,0"
+            ui.runOnIdle{
+                model.update{copy(panel=Panel.RegisterImport)}
+                model.pasteRegister(text)
+            }
+            ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview?.ready==true}}
+            ui.onNodeWithTag("register-confirm").performClick()
+            ui.onNodeWithTag("register-commit").performClick()
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.state.value==DiskStatus.WriteFailed}}
+            ui.onNodeWithTag("import-storage-warning").assertIsDisplayed()
+            ui.onNodeWithTag("import-stored").assertDoesNotExist()
+            assertArrayEquals(bytes,path.readBytes())
+            assertEquals(before,disk().read())
+            assertEquals(1,model.state.value.ledger!!.entries.size)
+            capture("register-storage-retry-light-id-390",dialog=true)
+            ui.onNodeWithTag("import-storage-retry").performClick()
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.includes(model.state.value)}}
+            ui.onNodeWithTag("import-stored").assertIsDisplayed()
+            ui.onNodeWithTag("import-storage-retry").assertDoesNotExist()
+            assertEquals(2,writes.get())
+            val reopened=disk().read()!!.session().ledger!!
+            assertEquals(-12000L,reopened.entries.single().signed)
+            assertTrue(reopened.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst).replay)
+            ui.onNodeWithTag("register-undo").performScrollTo().performClick()
+            ui.waitUntil(20000){ui.runOnIdle{model.state.value.panel==null && model.storage.includes(model.state.value)}}
+            val restored=disk().read()!!.session().ledger!!
+            assertEquals(original.balances,restored.balances)
+            assertTrue(restored.entries.isEmpty())
+            assertTrue(restored.catalog.registerFingerprints.isEmpty())
+            assertTrue(restored.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst).ready)
+            assertEquals(3,writes.get())
+        } finally {
+            ui.runOnIdle { model.viewModelScope.cancel() }
+            android.util.AtomicFile(path).delete()
+        }
+    }
+
+    @Test fun importConflictCannotOfferRetryAgainstAReplacedCopy(){
+        val activity=ui.activity
+        val before=emptySession(java.time.LocalDateTime.now()).copy(english=false,dark=true).committedBook()!!
+        val changed=before.copy(english=true)
+        val writes=java.util.concurrent.atomic.AtomicInteger(0)
+        val current=java.util.concurrent.atomic.AtomicReference(before)
+        val store=object:BookStore {
+            override fun read()=current.get()
+            override fun save(book:LocalBook){writes.incrementAndGet();current.set(book)}
+            override fun remove(){error("unexpected removal")}
+        }
+        val model=ui.runOnIdle{
+            LabModel(activity.application,BookGate().connect(store)).also{owner->
+                activity.setContent { androidx.compose.runtime.key(owner){LabApp(owner)} }
+            }
+        }
+        try {
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.includes(model.state.value)}}
+            val book=model.state.value.ledger!!
+            val text="Account,Date,Payee,Outflow,Inflow\nCash (IDR),"+book.asOf.minusDays(1)+",Bus,4000,0"
+            val preview=book.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+            ui.runOnIdle{
+                model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(preview=preview))}
+                model.confirmRegister(preview,null)
+                current.set(changed)
+                model.commitRegister(model.state.value.registerConsent!!)
+            }
+            ui.waitUntil(20000){ui.runOnIdle{model.storage.state.value==DiskStatus.Changed}}
+            ui.onNodeWithTag("import-storage-warning").assertIsDisplayed()
+            ui.onNodeWithTag("import-storage-retry").assertDoesNotExist()
+            ui.onNodeWithTag("import-stored").assertDoesNotExist()
+            ui.runOnIdle { model.storage.enable();model.storage.remove() }
+            assertEquals(DiskStatus.Changed,model.storage.state.value)
+            assertEquals(0,writes.get())
+            assertSame(changed,current.get())
+            assertEquals(-4000L,model.state.value.ledger!!.entries.single().signed)
+        } finally { ui.runOnIdle { model.viewModelScope.cancel() } }
+    }
+
+    @Test fun temporaryRegisterNeverPromisesDeviceStorage(){
+        val model=ui.activity.model
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.firstRun}}
+        ui.runOnIdle{model.chooseBook(false)}
+        val initial=model.state.value.ledger!!
+        val text="Account,Date,Payee,Outflow,Inflow\nCash,"+initial.asOf.minusDays(1)+",Bus,4000,0"
+        val preview=initial.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,register=RegisterWizard(preview=preview),english=false)}
+        }
+        ui.onNodeWithText("Semua nominal",substring=true,useUnmergedTree=true).assertIsDisplayed()
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        ui.onNodeWithTag("register-confirm").performClick()
+        ui.onNodeWithTag("register-commit").performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.result!=null}}
+        ui.onNodeWithTag("import-temporary").assertIsDisplayed()
+        ui.onNodeWithTag("import-stored").assertDoesNotExist()
+        ui.onNodeWithTag("import-storage-retry").assertDoesNotExist()
+        assertEquals(DiskStatus.Off,model.storage.state.value)
+        ui.onNodeWithTag("register-undo").performScrollTo().performClick()
+        assertSame(initial,model.state.value.ledger)
     }
 
     @Test fun registerCompletionCannotUndoAnotherBookOrCloseTheWrongScreen(){

@@ -40,6 +40,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
     when{
         result!=null->{
             ImportChoiceForm({
+                ImportStorageNotice(session,model)
                 Card{
                     PanelHeading(LajurGlyph.Wallet,w.format.title,s("Saldo rekening baru","New account balance"),s.green)
                     FittedRollingMoney(result.total,27)
@@ -80,9 +81,9 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
             val reason=when{
                 !preview.applies(session)->s("Buku berubah. Periksa ulang file.","Book changed. Review the file again.")
                 preview.replay->s("File ini sudah diimpor. Tidak ada perubahan.","Already imported. Nothing changed.")
+                preview.problems.isNotEmpty() || preview.rows.isEmpty()->s("Perbaiki data untuk melanjutkan.","Correct the data to continue.")
                 preview.full->s("Batas 100 rekening per file atau 100 migrasi tercapai.","Limit of 100 accounts per file or 100 migrations reached.")
                 preview.conflict->s("Nama rekening sudah dipakai. Periksa daftar rekening.","Account name in use. Check the account list.")
-                preview.problems.isNotEmpty() || preview.rows.isEmpty()->s("Perbaiki file sebelum melanjutkan.","Correct the file before continuing.")
                 else->null
             }
             ImportChoiceForm({
@@ -100,10 +101,6 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                             }
                         }
                     }
-                }
-                if(blocked)Action(if(draft?.manual==true)s("Edit teks","Edit text")else s("Ganti file","Change file"),
-                    Modifier.fillMaxWidth().testTag("register-retry"),true,!session.saving){
-                    model.update{if(panel==Panel.RegisterImport && register.preview===preview)back() else this}
                 }
                 if(preview.rows.isNotEmpty() && !preview.replay)Card{
                     PanelHeading(LajurGlyph.Layers,w.format.title,if(blocked)s("Impor ditahan","Import on hold") else s("Saldo setelah impor","Balance after import"))
@@ -126,6 +123,10 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     Label(s("Rekening dan transaksi yang sama tidak ditambahkan lagi.",
                         "Matching accounts and entries were not added again."),14)
                 }
+                if(blocked)Action(if(draft?.manual==true)s("Edit teks","Edit text")else s("Ganti file","Change file"),
+                    Modifier.fillMaxWidth().testTag("register-retry"),true,!session.saving){
+                    model.update{if(panel==Panel.RegisterImport && register.preview===preview)back() else this}
+                }
                 if(preview.names.isNotEmpty() && !preview.replay)Label(s("Rincian rekening","Account details"),14,true)
                 if(preview.names.isNotEmpty() && !preview.replay)PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     items(preview.names,key={it}){name->
@@ -147,7 +148,8 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                 if(reason!=null)Label(reason,13,true,if(preview.replay)s.muted else s.red,Modifier.testTag("register-blocked").semantics{liveRegion=LiveRegionMode.Polite})
                 else if(!blocked)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    val confirm=s("Buat rekening baru dalam IDR","Create new IDR accounts")
+                    val confirm=if(preview.unknownCurrency)s("Semua nominal dalam rupiah. Buat rekening baru.",
+                        "All amounts are in IDR. Create new accounts.")else s("Buat rekening baru dalam IDR","Create new IDR accounts")
                     Label(confirm,13,true,modifier=Modifier.weight(1f))
                     SmallToggle(consent!=null,!session.saving,"register-confirm",confirm){
                         model.confirmRegister(preview,consent)

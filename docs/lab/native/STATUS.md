@@ -992,3 +992,29 @@ Require fresh results for the expanded tests here.
   Compare all 63 nonempty subsets of six Wallet postings to a direct scan.
   Check both 2,000 ambiguous postings and 1,000 distinct pairs at the limit.
   These are correctness cases, not a phone performance measurement.
+
+## G-N6 · Import storage visibility and large text
+
+Android run 50402716480 at abfa71c passed 458 app and 61 shared
+tests. Its 569 PNGs retained the earlier 440 static and 194 motion
+scenarios and added the obscured late receipt. The 320 dp register
+header was partly scrolled off the top at 200% after selecting the
+second date order. Use a compact format line and shorter input labels
+with full spoken names. Assert header and pinned action clearance.
+
+The expanded isolated API run 50403684568 passed all seven groups on
+14e0b87. Its server source and isolation tests are unchanged here.
+
+- Distinguish session changes from successful device publication on
+  register, statement CSV/OFX and portfolio result panels. Observe a
+  publication counter so rapid storage state changes cannot leave the
+  last save mislabeled. Only retry a known failed write and only from
+  its current session. Do not resubmit an import.
+- Exercise interrupted replacement, lost acknowledgement, verified
+  readback, undo, conflicting copies and temporary sessions. Check the
+  encrypted round trip of 1,000 paired transfers and reordered replay.
+- Use the run for this tree for actual results. No physical device,
+  live integration or release acceptance follows from these host tests.
+
+Android run 50403684573 at 14e0b87 also passed. This result precedes the
+storage UI, persistence and large-text fixes above.

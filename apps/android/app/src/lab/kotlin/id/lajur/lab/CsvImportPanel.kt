@@ -282,10 +282,11 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                     val r=wizard.result?:return@CompositionLocalProvider
                     val target = ledger.accounts.firstOrNull { it.id == r.accountId }
                     FormWithPinnedAction(body = {
+                        ImportStorageNotice(session,model)
                         RevealItem(0) {
                             Card(Modifier.testTag("csv-summary")) {
                                 PanelHeading(LajurGlyph.Shield,s("Impor selesai","Import complete"))
-                                Label(r.imported.toString()+s(" transaksi disimpan"," transactions saved"),16,true)
+                                Label(r.imported.toString()+s(" transaksi ditambahkan"," transactions added"),16,true)
                                 Label(r.skipped.toString()+s(" dilewati · "," skipped · ")+r.invalid+s(" tidak valid"," invalid"),12,color=s.muted)
                             }
                         }

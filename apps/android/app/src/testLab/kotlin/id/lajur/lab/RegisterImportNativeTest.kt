@@ -187,6 +187,12 @@ class RegisterImportNativeTest{
         assertTrue(p.ready)
         assertEquals(1000,p.transferCount)
         val (next,result)=ledger.importRegister(p,true,"dense")
+        val disk=Session(ledger=next).committedBook()!!
+        val secret=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val restored=BookCodec.open(BookCodec.seal(disk,secret),secret).session().ledger!!
+        assertEquals(next.balances,restored.balances)
+        assertEquals(next.entries,restored.entries)
+        assertTrue(restored.previewRegister(header+rows.reversed().joinToString("\n"),RegisterFormat.Ynab,CsvDateOrder.DayFirst).replay)
         assertEquals(0L,result.total)
         assertEquals(-500500L,next.balances.getValue(next.accounts.single{it.name=="YNAB · A (IDR)"}))
         assertEquals(500500L,next.balances.getValue(next.accounts.single{it.name=="YNAB · B (IDR)"}))

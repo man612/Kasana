@@ -14,7 +14,15 @@ internal enum class DiskStatus { Off, Saving, Saved, ReadFailed, WriteFailed, Re
 internal class BookPersistence(private val store: BookStore) {
     private val status = MutableStateFlow(DiskStatus.Off)
     val state = status.asStateFlow()
+    // A fast Saved -> Saving -> Saved cycle can coalesce in a UI frame.
+    // Observe successful publication separately without exposing the book.
+    private val publications=MutableStateFlow(0L)
+    val publication=publications.asStateFlow()
     @Volatile private var lastWritten: LocalBook? = null
+        set(value) {
+            field=value
+            if(value!=null)publications.value=publications.value+1
+        }
     // The observation clock may advance on open without rewriting the file.
     // Keep the actual disk snapshot distinct from that display projection.
     private var onDisk: LocalBook? = null

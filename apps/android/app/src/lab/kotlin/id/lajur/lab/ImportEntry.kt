@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
@@ -106,9 +108,12 @@ import androidx.compose.ui.unit.dp
                     drawCircle(if(selected)s.green else s.muted,9f*unit,style=Stroke(1.6f*unit))
                     if(selected)drawCircle(s.green,5.5f*unit)
                 }
-                ValuePair(example,Modifier.weight(1f),ink=if(selected)s.green else s.muted,size=14){
-                    Label(if(index==0)s("Hari dulu","Day first") else s("Bulan dulu","Month first"),14,selected)
-                }
+                val title=if(index==0)s("Hari dulu","Day first") else s("Bulan dulu","Month first")
+                val ink=if(selected)s.green else s.muted
+                if(LocalDensity.current.fontScale>=1.5f)Column(Modifier.weight(1f)){
+                    Label(title,14,selected)
+                    Label(example,13,true,ink)
+                } else ValuePair(example,Modifier.weight(1f),ink=ink,size=14){Label(title,14,selected)}
             }
         }
     }
@@ -129,11 +134,15 @@ internal class ImportDraft {
     val manual=input.manual
     val paste=input.paste
     val reading=session.readingImport!=null
+    val compact=allowTsv && LocalDensity.current.fontScale>=1.5f
     ImportChoiceForm({
-        ImportDocument(title,detail)
+        if(compact)Label("Register · CSV / TSV",12,true,color=s.muted,
+            modifier=Modifier.testTag("register-compact-source").semantics{heading()})
+        else ImportDocument(title,detail)
         if(!reading){
-            ImportSelection(listOf(s("Dari file","From file"),if(allowTsv)s("Tempel teks","Paste text")else s("Tempel CSV","Paste CSV")),
-                listOf("import-use-file","import-use-text"),if(manual)1 else 0,!session.saving,source=true){i->
+            val full=listOf(s("Dari file","From file"),if(allowTsv)s("Tempel teks","Paste text")else s("Tempel CSV","Paste CSV"))
+            ImportSelection(if(compact)listOf("File",s("Tempel","Paste"))else full,
+                listOf("import-use-file","import-use-text"),if(manual)1 else 0,!session.saving,spoken=full,source=true){i->
                 input.manual=i==1
                 model.update{
                     if(panel==Panel.RegisterImport)copy(register=register.copy(issue=null),documentBusy=false)
@@ -162,4 +171,41 @@ internal class ImportDraft {
                 true,paste.ready&&!session.saving){review(paste.text)}
         }else DocumentAction(session,model,if(allowTsv)s("Pilih file transaksi","Choose transaction file")else s("Pilih file CSV","Choose CSV file"),pickTag,true)
     })
+}
+
+// Importing into the current session and publishing the encrypted copy
+// are separate operations. The dashboard is inaccessible behind a modal.
+@Composable internal fun ImportStorageNotice(session:Session,model:LabModel) {
+    val disk by model.storage.state.collectAsStateWithLifecycle()
+    if(disk==DiskStatus.Off && !session.startedEmpty)return
+    val s=style
+    if(disk==DiskStatus.Off){
+        Label(s("Sesi sementara · Tidak disimpan di HP","Temporary session · Not saved on device"),
+            13,color=s.muted,modifier=Modifier.testTag("import-temporary"))
+        return
+    }
+    val publication by model.storage.publication.collectAsStateWithLifecycle()
+    val verified=remember(disk,publication,session,model){
+        disk==DiskStatus.Saved && model.storage.includes(session)
+    }
+    val retry=disk==DiskStatus.WriteFailed
+    val saving=disk==DiskStatus.Saving || (disk==DiskStatus.Saved && !verified)
+    if(verified || saving){
+        Label(if(verified)s("Tersimpan di HP","Saved on this device")else s("Menyimpan di HP…","Saving on device…"),
+            13,true,color=if(verified)s.green else s.muted,
+            modifier=Modifier.testTag(if(verified)"import-stored" else "import-storing")
+                .semantics{liveRegion=LiveRegionMode.Polite})
+        return
+    }
+    Card(Modifier.testTag("import-storage-warning").semantics{liveRegion=LiveRegionMode.Polite}){
+        Label(if(retry)s("Belum tersimpan di HP","Not saved on this device")else
+            s("Penyimpanan terhenti","Saving paused"),15,true)
+        Label(if(retry)s("Data sudah masuk ke sesi ini. Coba simpan lagi tanpa mengimpor ulang.",
+            "Entries are in this session. Retry saving without importing again.")else
+            s("Salinan di HP belum bisa dipastikan. Perubahan tetap di sesi ini.",
+                "Device copy unverified. Changes remain in this session."),13,color=s.muted)
+        if(retry)Action(s("Coba simpan lagi","Retry save"),Modifier.fillMaxWidth().testTag("import-storage-retry")){
+            if(model.state.value===session && model.storage.state.value==DiskStatus.WriteFailed)model.storage.enable()
+        }
+    }
 }
