@@ -1715,7 +1715,9 @@ class LabRenderTest {
         ui.onNodeWithTag("export-account-"+a.id).performScrollTo().performClick().assertIsOn()
         ui.onNodeWithTag("export-group-Budgets").assertDoesNotExist()
         ui.onNodeWithTag("export-group-Investments").assertDoesNotExist()
-        ui.onNodeWithTag("export-limited").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("export-groups-all").performScrollTo()
+        ui.onNodeWithTag("export-limited").assertIsDisplayed()
+        assertTrue(bounds("export-limited").bottom + 32f <= bounds("export-scope").top)
         capture("export-account-limited-id-390")
         val check = ExportSpec(from = initial.asOf.withDayOfMonth(1), to = initial.asOf, accounts = setOf(a.id))
         val rows = initial.exportBundle(check).tables.single { it.name == "transactions" }.rows
@@ -3851,7 +3853,10 @@ class LabRenderTest {
         val tag = "export-account-"+before.accounts.first().id
         ui.onNodeWithTag(tag).performScrollTo().performClick().assertIsOn()
         ui.onNodeWithTag("export-group-Investments").assertDoesNotExist()
-        ui.onNodeWithTag("export-limited").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("export-groups-all").performScrollTo()
+        ui.onNodeWithTag("export-limited").assertIsDisplayed()
+        assertTrue(bounds("export-limited").bottom + 32f <= bounds("export-scope").top)
+        ui.onNodeWithText("Operasional",useUnmergedTree=true).assertExists()
         val action = ui.onNodeWithTag("export-save")
         action.assertIsDisplayed().assertIsEnabled()
         assertTrue(bounds("export-save").height >= 47f)

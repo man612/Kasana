@@ -8,6 +8,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.*
 import java.time.LocalDate
@@ -127,10 +129,18 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             val matches = ledger.accounts.filter { it.matchesAccount(accountQuery) }
                             if (matches.isEmpty()) Label(s("Tidak ada rekening yang cocok", "No matching account"), 13,
                                 color = s.muted, modifier = Modifier.padding(12.dp))
+                            val stackedName = LocalDensity.current.fontScale > 1.15f ||
+                                LocalConfiguration.current.screenWidthDp <= 340
                             matches.forEach{a->
                                 SheetRule()
                                 val chosen=a.id in accounts
-                                CatalogRow(a.name,selected=chosen,multiple=true,account=a,modifier=Modifier.testTag("export-account-"+a.id),
+                                // Keep the bank visible and allow the purpose to wrap
+                                // separately at large font or narrow viewport widths.
+                                val split = stackedName && a.name.substringBefore(" - ").isNotBlank() &&
+                                    a.name.substringAfter(" - ", "").isNotBlank()
+                                CatalogRow(if (split) a.name.substringBefore(" - ") else a.name,
+                                    if (split) a.name.substringAfter(" - ") else null,
+                                    selected=chosen,multiple=true,account=a,modifier=Modifier.testTag("export-account-"+a.id),
                                     open={if(!session.saving) {
                                         restricted=true
                                         selected=ArrayList(if(chosen)accounts-a.id else accounts+a.id)
@@ -138,8 +148,9 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                             }
                         }}
                     }
-                    if (restricted) Label(s("Anggaran dan investasi hanya tersedia untuk Semua rekening.",
-                        "Budgets and investments require All accounts."), 13, color=s.muted, modifier=Modifier.testTag("export-limited"))
+                    if (restricted) Label(s("Tanpa anggaran dan investasi.",
+                        "Budgets and investments excluded."), 13, color=s.muted,
+                        modifier=Modifier.padding(horizontal=4.dp,vertical=6.dp).testTag("export-limited"))
                 }}
                 RevealItem(3){Card{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){

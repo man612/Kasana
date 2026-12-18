@@ -469,3 +469,11 @@ sandbox requires Java 21. Use the installed Java 21 toolchain for app
 host tests only. JAVA_HOME_21_X64 exposes the runner installation. The
 Gradle daemon and Android bytecode remain on Java 17. Keep preview-only
 task graph protections and both SDK levels.
+
+Run 50234969621 passed 332 app tests and 44 shared tests for 11d2947.
+All 485 preview PNGs matched the manifest. Visual review still found an
+orphan letter in the 320 dp account list and a disclosure near the fade.
+Split institution and purpose for narrow or enlarged account labels.
+Check the disclosure above the footer while the group selector is visible.
+Require fresh evidence for this revision. The API 36 host examples cover
+a programmatic Back event and a narrow view, not physical gestures.
