@@ -2158,6 +2158,8 @@ class LabRenderTest {
         capture("register-paste-light-id-390",dialog=true)
     }
 
+    // Drain the paused host main queue while waiting for background parse
+    // results and completion handlers. Reading StateFlow alone cannot do it.
     @Test fun fixingPastedRegisterDoesNotRequireRepastingOrReusingConsent(){
         start()
         val model=ui.activity.model
@@ -2166,12 +2168,12 @@ class LabRenderTest {
         ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=false)}}
         ui.onNodeWithTag("import-use-text").performClick()
         ui.onNodeWithTag("register-paste").performTextReplacement(raw)
-        ui.onNodeWithTag("register-read").performClick()
-        ui.waitUntil(20000){model.state.value.register.preview!=null}
+        ui.onNodeWithTag("register-read").assertIsEnabled().assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview!=null}}
         ui.onNodeWithTag("register-retry").performClick()
         ui.onNodeWithTag("register-paste").assertTextContains(raw).performTextReplacement(raw.replace("USD","IDR"))
-        ui.onNodeWithTag("register-read").performClick()
-        ui.waitUntil(20000){model.state.value.register.preview?.ready==true}
+        ui.onNodeWithTag("register-read").assertIsEnabled().assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview?.ready==true}}
         ui.onNodeWithTag("register-confirm").assertExists()
         ui.onNodeWithTag("register-commit").assertIsNotEnabled()
         assertSame(ledger,model.state.value.ledger)
@@ -2190,8 +2192,8 @@ class LabRenderTest {
         ui.onNodeWithTag("statement-paste").assertDoesNotExist()
         ui.onNodeWithTag("statement-text-mode").performClick()
         ui.onNodeWithTag("statement-paste").assertTextContains(raw)
-        ui.onNodeWithTag("statement-map").performClick()
-        ui.waitUntil(20000){model.state.value.csv.stage==CsvStage.Map}
+        ui.onNodeWithTag("statement-map").performScrollTo().assertIsEnabled().assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.csv.stage==CsvStage.Map}}
         assertSame(ledger,model.state.value.ledger)
     }
 
@@ -2203,7 +2205,7 @@ class LabRenderTest {
             model.update{copy(panel=Panel.RegisterImport,english=false,dark=true)}
             model.pasteRegister("Account,Date,Payee,Outflow,Inflow\nCash (USD),2026-12-01,Bus,4000,0")
         }
-        ui.waitUntil(20000){model.state.value.register.preview!=null}
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview!=null}}
         ui.onNodeWithTag("register-blocked").assertIsDisplayed()
         ui.onNodeWithTag("register-commit").assertIsNotEnabled()
         ui.onNodeWithText("Mata uang",substring=true).assertIsDisplayed()
@@ -2257,13 +2259,13 @@ class LabRenderTest {
                 ui.runOnIdle{model.cancelDocumentRead(model.state.value.readingImport!!)}
             }
             read(next)
-            ui.waitUntil(20000){!model.state.value.saving}
+            ui.waitUntil(20000){ui.runOnIdle{!model.state.value.saving}}
             ui.onNodeWithTag("document-busy").assertExists()
             assertEquals(0,opened.get())
         }finally{gate.countDown()}
-        ui.waitUntil(20000){closed.get()==2 && model.idleDocumentReaders()}
+        ui.waitUntil(20000){ui.runOnIdle{closed.get()==2 && model.idleDocumentReaders()}}
         read(next)
-        ui.waitUntil(20000){!model.state.value.saving}
+        ui.waitUntil(20000){ui.runOnIdle{!model.state.value.saving}}
         assertEquals(1,opened.get())
         assertFalse(model.state.value.documentBusy)
         assertEquals(CsvIssue.File,model.state.value.register.issue)

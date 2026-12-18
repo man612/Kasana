@@ -938,3 +938,9 @@ cancel action has no scroll ancestor. Assert its visibility directly. Two
 blocked opens also delayed admission of a third request. Reserve capacity
 before dispatch, releasing on job completion including pre-start cancellation.
 Keep both old providers blocked until the third request has been refused.
+
+Run 50352823634 at 6ca38d4 passed 446 of 450 app tests. Four new host
+cases timed out while polling background completion without driving the
+paused main queue. Use the Compose idle barrier in those predicates. Keep
+the original deadlines, both close counts, admission checks, actual clicks,
+review state and unchanged-ledger assertions. Await the new revision's CI.
