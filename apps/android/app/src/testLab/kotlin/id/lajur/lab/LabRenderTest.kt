@@ -962,7 +962,7 @@ class LabRenderTest {
         val key=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
         val store=AtomicBookStore(file,{key},{error("Must keep key")})
         val prior=emptySession(java.time.LocalDateTime.now()).committedBook()!!
-        val current=prior.copy(dark=!prior.dark)
+        val current=prior.copy(dark=prior.dark!=true)
         try {
             store.save(current)
             val published=path.readBytes()
