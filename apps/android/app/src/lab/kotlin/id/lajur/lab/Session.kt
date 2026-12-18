@@ -924,7 +924,9 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
             is BudgetChange.DeleteLine->change.id
             is BudgetChange.Rename->null
         }
-        if(current.panel!=expected||(expected!=Panel.BudgetRename&&expected!=Panel.BudgetLineCreate&&current.selectedBudgetLineId!=lineId))return
+        // A cancelled allocation and the next editor can share the very same ledger.
+        // Require the live editor ID as well as the period and source book.
+        if(current.panel!=expected || (expected!=Panel.BudgetRename && current.selectedBudgetLineId!=lineId))return
         val ticket=generation
         mutable.value=current.copy(saving=true,budgetIssue=null)
         viewModelScope.launch {

@@ -40,7 +40,7 @@ private fun budgetAmount(digits:String):Long? =
             Action(s("Tambah alokasi","Add allocation"),Modifier.fillMaxWidth().testTag("budget-create"),true) {
                 model.update {
                     if(panel!=Panel.Budget || this.ledger!==expectedBook) this
-                    else copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=null,budgetIssue=null)
+                    else copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=UUID.randomUUID().toString(),budgetIssue=null)
                 }
             }
         }
@@ -83,7 +83,7 @@ private fun budgetAmount(digits:String):Long? =
             RevealItem(2) {
                 @Composable fun Add(mod:Modifier) {
                     Action(s("Tambah alokasi","Add allocation"),mod.testTag("budget-create"),true) {
-                        model.update { copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=null,budgetIssue=null) }
+                        model.update { copy(panel=Panel.BudgetLineCreate,selectedBudgetLineId=UUID.randomUUID().toString(),budgetIssue=null) }
                     }
                 }
                 @Composable fun Compare(mod:Modifier) {
@@ -177,7 +177,9 @@ private fun budgetAmount(digits:String):Long? =
         Panel.BudgetLineCreate,Panel.BudgetLineEdit->{
             val creating=session.panel==Panel.BudgetLineCreate
             if(!creating&&line==null)return
-            val id=remember{line?.id?:UUID.randomUUID().toString()}
+            val id=session.selectedBudgetLineId?:return
+            var initialDigits by remember(id){mutableStateOf("")}
+            val initialAmount=if(initialDigits.isEmpty())0L else budgetAmount(initialDigits)
             var name by remember{mutableStateOf(line?.name.orEmpty())}
             var categories by remember{mutableStateOf(line?.categoryIds.orEmpty())}
             var groupId by remember{mutableStateOf(line?.groupId)}
@@ -187,7 +189,11 @@ private fun budgetAmount(digits:String):Long? =
                 RevealItem(0){Card{
                     Label(s("Nama alokasi","Allocation name"),12,true,s.muted)
                     Field(name,s("Nama","Name"),"budget-line-name"){name=it.take(100)}
-                    if(creating)Label(s("Atur nominal setelah menambahkan alokasi.","Set the amount after adding the allocation."),12,color=s.muted)
+                    if(firstMonth!=null) {
+                        Label(s("Batas belanja · ","Spending limit · ")+s.month(firstMonth),12,true,s.muted)
+                        Field(initialDigits,s("Rp0","Rp0"),"budget-first-amount",true,23){initialDigits=it}
+                        Label(s("Bisa diubah nanti. Saldo rekening tetap sama.","You can edit it later. Account balances stay the same."),12,color=s.muted)
+                    } else if(creating)Label(s("Atur nominal setelah menambahkan alokasi.","Set the amount after adding the allocation."),12,color=s.muted)
                 }}
                 if(budget.groups.isNotEmpty() || groupId!=null) RevealItem(1){CatalogGroup{
                     CatalogRow(s("Grup","Group"),budget.groups.firstOrNull{it.id==groupId}?.name?:s("Tanpa grup","Ungrouped"),
@@ -225,9 +231,10 @@ private fun budgetAmount(digits:String):Long? =
                 }
                 Error()
             },footer={
+                val selection = BudgetChange.SaveLine(id,name.trim(),categories,groupId,creating,firstMonth,initialAmount?:0L)
                 Action(s("Simpan alokasi","Save allocation"),Modifier.fillMaxWidth().testTag("budget-line-save"),true,
-                    !session.saving&&name.isNotBlank()&&categories.isNotEmpty()){
-                    model.applyBudget(BudgetChange.SaveLine(id,name,categories,groupId,creating,firstMonth),ledger)
+                    !session.saving && selection.name.isNotBlank() && selection.categories.isNotEmpty() && initialAmount!=null){
+                    model.applyBudget(selection,ledger)
                 }
             })
         }
@@ -240,7 +247,7 @@ private fun budgetAmount(digits:String):Long? =
                 Label(s.day(budget.start)+" – "+s.day(budget.end.minusDays(1)),13,color=s.muted)
                 Label(s("Nominal alokasi","Allocation amount"),12,true,s.muted)
                 Field(digits,s("Nominal","Amount"),"budget-assign-amount",true,26){digits=it}
-                Label(s("Berlaku pada periode ini di sesi simulasi; saldo akun tidak berubah.","Applies to this period in the simulation; account balances do not change."),12,color=s.muted)
+                Label(s("Berlaku untuk periode ini. Saldo rekening tetap sama.","Applies to this period. Account balances stay the same."),12,color=s.muted)
             }}
             Error()
             RevealItem(1){Action(s("Simpan nominal","Save amount"),Modifier.fillMaxWidth().testTag("budget-assign-save"),true,!session.saving&&parsed!=null){

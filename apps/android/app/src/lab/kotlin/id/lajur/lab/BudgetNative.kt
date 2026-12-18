@@ -9,7 +9,7 @@ internal class BudgetFailure(val issue:BudgetIssue):IllegalArgumentException(iss
 internal sealed interface BudgetChange {
     data class Rename(val name:String):BudgetChange
     data class SaveLine(val id:String,val name:String,val categories:Set<String>,val groupId:String?,val create:Boolean,
-        val firstMonth:java.time.YearMonth?=null):BudgetChange
+        val firstMonth:java.time.YearMonth?=null, val initialAmount:Long=0L):BudgetChange
     data class Assign(val id:String,val amount:Long):BudgetChange
     data class DeleteLine(val id:String):BudgetChange
 }
@@ -63,7 +63,8 @@ internal fun Ledger.changeBudget(change:BudgetChange):Ledger{
             // Preserve pre-existing legacy hierarchy assignments on a rename;
             // new overlapping ownership is forbidden by the web picker.
             need(ids.all{it in old?.categoryIds.orEmpty()||budgetConflict(plan,it,change.id)==null},BudgetIssue.CategoryConflict)
-            val line=BudgetLine(change.id,change.name.trim(),ids,old?.assigned?:0,change.groupId)
+            need(change.initialAmount in 0L..999_999_999_999L && (first!=null || change.initialAmount==0L))
+            val line=BudgetLine(change.id,change.name.trim(),ids,old?.assigned?:change.initialAmount,change.groupId)
             plan.copy(lines=if(old==null)plan.lines+line else plan.lines.map{if(it.id==line.id)line else it})
         }
         is BudgetChange.Assign->{

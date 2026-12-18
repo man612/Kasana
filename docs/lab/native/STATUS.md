@@ -603,3 +603,11 @@ contributions and the account-specific entry action.
   process-death test. The default journal is volatile. No network, server
   change, production key, durable queue or installed upgrade is included.
   The duplicate POST witness on 643be10 remains open.
+
+[Run 50261379899](https://github.com/man612/Kasana/actions/runs/50261379899)
+timed out waiting for the detail view after cancelling and reopening the
+first allocation. Give each editor its own ID before composing it. Reject
+callbacks from a cancelled editor even if the ledger is unchanged. Capture
+the first limit and categories in a single command. Check the selected
+category, enabled action, persisted model amount and later adjustment
+separately. Retain the encrypted reopen and calendar boundary checks.

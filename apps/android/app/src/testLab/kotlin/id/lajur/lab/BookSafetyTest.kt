@@ -347,6 +347,8 @@ class BookSafetyTest {
         assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(categories=setOf("transfer")))}
         assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(firstMonth=first.firstMonth!!.plusMonths(1)))}
         assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(create=false))}
+        assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(initialAmount=-1L))}
+        assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(initialAmount=1_000_000_000_000L))}
         assertThrows(BudgetFailure::class.java){book.changeBudget(first.copy(firstMonth=null))}
         assertNull(book.catalog.budget)
         val allocated=book.changeBudget(first).changeBudget(BudgetChange.Assign(first.id,250000L))

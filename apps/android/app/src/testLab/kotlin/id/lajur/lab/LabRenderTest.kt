@@ -1775,20 +1775,43 @@ class LabRenderTest {
         ui.onNodeWithTag("budget-create").assertIsDisplayed()
         capture("monthly-start-id-390",dialog=true)
         ui.onNodeWithTag("budget-create").performClick()
+        ui.onNodeWithTag("budget-line-save").assertIsNotEnabled()
+        val cancelled=requireNotNull(model.state.value.selectedBudgetLineId)
         ui.onNodeWithTag("budget-category-food").performScrollTo().performClick()
-        ui.onNodeWithTag("budget-line-save").assertIsEnabled()
-        capture("monthly-category-id-390",dialog=true)
+        ui.onNodeWithTag("budget-category-food").assertIsSelected()
+        ui.onNodeWithTag("budget-line-save").assertIsDisplayed().assertIsEnabled()
         ui.runOnIdle { model.update { back() } }
         ui.onNodeWithTag("budget-create").assertIsDisplayed()
         assertSame(original,model.state.value.ledger)
         ui.onNodeWithTag("budget-create").performClick()
-        ui.onNodeWithTag("budget-category-food").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-line-save").assertIsNotEnabled()
+        val live=requireNotNull(model.state.value.selectedBudgetLineId)
+        assertNotEquals(cancelled,live)
+        ui.runOnIdle {
+            model.applyBudget(BudgetChange.SaveLine(cancelled,"Cancelled",setOf("food"),null,true,
+                java.time.YearMonth.from(original.asOf)),original)
+            assertFalse(model.state.value.saving)
+            assertSame(original,model.state.value.ledger)
+        }
+        ui.onNodeWithTag("budget-first-amount").performScrollTo().performTextReplacement("200000")
+        ui.onNodeWithTag("budget-category-food").performScrollTo().assertIsNotSelected().performClick()
+        ui.onNodeWithTag("budget-category-food").assertIsSelected()
+        ui.onNodeWithTag("budget-line-save").assertIsEnabled().assertIsDisplayed()
+        capture("monthly-category-id-390",dialog=true)
         ui.onNodeWithTag("budget-line-save").performClick()
-        ui.waitUntil(20000){model.state.value.panel==Panel.BudgetLineDetail}
+        fun awaitDetail() {
+            ui.waitForIdle()
+            ui.waitUntil(20000) { !model.state.value.saving }
+            val state=model.state.value
+            assertEquals("budget issue ${state.budgetIssue}, clock ${state.clockConflict}", Panel.BudgetLineDetail,state.panel)
+            assertEquals(live,state.selectedBudgetLineId)
+        }
+        awaitDetail()
+        assertEquals(200000L,model.state.value.ledger!!.catalog.budget!!.lines.single().assigned)
         ui.onNodeWithTag("budget-assign").assertIsDisplayed().performClick()
         ui.onNodeWithTag("budget-assign-amount").performTextReplacement("250000")
-        ui.onNodeWithTag("budget-assign-save").performClick()
-        ui.waitUntil(20000){model.state.value.panel==Panel.BudgetLineDetail}
+        ui.onNodeWithTag("budget-assign-save").assertIsDisplayed().assertIsEnabled().performClick()
+        awaitDetail()
         capture("monthly-limit-id-390",dialog=true)
         ui.runOnIdle { model.update { back() } }
         ui.onNodeWithTag("budget-compare").assertExists()
