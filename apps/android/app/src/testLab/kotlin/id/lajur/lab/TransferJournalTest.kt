@@ -56,6 +56,13 @@ class TransferJournalTest {
             block(disk)
         } finally { dir.deleteRecursively() }
     }
+    // Synchronous test fixtures use the same two phases as the disconnected UI.
+    private fun TransferDesk.authorize(actor:String,source:String,destinations:Set<String>,balance:Long)=
+        begin(actor,source,destinations)?.let{accept(it,balance)}
+    private fun LinkedTransfers.open(book:String,from:String,to:String,link:BookLink,grants:BookGrants):Boolean {
+        val request=begin(book,from,to,link)?:return false
+        return complete(request,grants)
+    }
     private fun TransferDesk.source()=requireNotNull(authorize("7",a,setOf(b),250000L))
 
     @Test fun encryptedColdReopenBindsBothSidesAndRejectsLostAuthority()=temporary { disk ->
@@ -190,6 +197,75 @@ class TransferJournalTest {
         assertEquals(ProofState.Verified,reader.inspect(ticket,reply))
         assertEquals(ProofState.Stale,reader.inspect(ticket,reply))
         assertEquals(uuid(6),disk.open().snapshot()!!.single().pair)
+    }
+
+    @Test fun lateGrantCannotPrepareASecondDebitAfterAnotherWriterHasAlreadySettled()=temporary { disk ->
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        val grants=BookGrants("7",setOf(a,b),250000L,"book",ids,a)
+        val waiting=LinkedTransfers(disk.desk())
+        val old=waiting.begin("book","cash","bank",link)!!
+        val first=LinkedTransfers(disk.desk())
+        assertTrue(first.open("book","cash","bank",link,grants))
+        assertNotNull(first.prepare(key,12500L))
+        assertEquals(ProofState.Verified,first.inspect(first.lookup()!!,response(receipt)))
+        val before=disk.open().snapshot()!!
+        assertTrue(before.single().confirmed)
+        assertFalse(waiting.complete(old,grants))
+        assertNull(waiting.prepare(id(),12500L))
+        assertFalse(waiting.complete(old,grants.copy(sourceBalance=237500L)))
+        assertEquals(before,disk.open().snapshot())
+        assertTrue(waiting.open("book","cash","bank",link,grants.copy(sourceBalance=237500L)))
+        assertNull(waiting.prepare(key,12500L))
+        assertNotNull(waiting.prepare(id(),2000L))
+    }
+
+    @Test fun authorizationResponseIsSingleUseAndCannotReopenAClosedOrReplacedView()=temporary { disk ->
+        val ids=mutableMapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        val grants=BookGrants("7",setOf(a,b),250000L,"book",ids,a)
+        val gate=LinkedTransfers(disk.desk())
+        fun start()=gate.begin("book","cash","bank",link)!!
+        val old=start()
+        val fresh=start()
+        assertFalse(gate.complete(old,grants))
+        assertNull(gate.prepare(key,12500L))
+        assertTrue(gate.complete(fresh,grants))
+        assertFalse(gate.complete(fresh,null))
+        assertNotNull(gate.prepare(key,12500L))
+        val ticket=gate.lookup()!!
+        val pending=start()
+        assertEquals(ProofState.Stale,gate.inspect(ticket,response(receipt)))
+        assertFalse(gate.complete(pending,null))
+        assertFalse(gate.complete(pending,grants))
+        val closed=start()
+        gate.close()
+        assertFalse(gate.complete(closed,grants))
+        val replaced=start()
+        assertNull(gate.begin("book","cash","cash",link))
+        assertFalse(gate.complete(replaced,grants))
+        val edited=start()
+        ids["bank"]=id()
+        assertFalse(gate.complete(edited,grants.copy(ownedIdr=ids.values.toSet())))
+        assertNull(gate.lookup())
+        assertFalse(disk.open().snapshot()!!.single().confirmed)
+    }
+
+    @Test fun unavailableJournalAtGrantCompletionConsumesTheRequestEvenAfterRecovery()=temporary { disk ->
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        val grants=BookGrants("7",setOf(a,b),250000L,"book",ids,a)
+        val gate=LinkedTransfers(disk.desk())
+        val request=gate.begin("book","cash","bank",link)!!
+        val saved=disk.key
+        disk.key=null
+        assertFalse(gate.complete(request,grants))
+        disk.key=saved
+        assertFalse(gate.complete(request,grants))
+        assertNull(gate.prepare(key,12500L))
+        assertTrue(disk.open().snapshot()!!.isEmpty())
+        assertTrue(gate.open("book","cash","bank",link,grants))
+        assertNotNull(gate.prepare(key,12500L))
     }
 
     @Test fun aDifferentBookActorOrAccountCannotConsumeAnOutstandingLookup()=temporary { disk ->

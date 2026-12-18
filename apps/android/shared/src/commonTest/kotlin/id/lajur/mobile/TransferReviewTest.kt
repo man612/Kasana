@@ -16,6 +16,27 @@ class TransferReviewTest {
     private val credit = BookSync.Leg("in","bank",12500L,"pair")
     private val receipt = BookSync.Receipt("A","move",listOf(credit,debit))
 
+    @Test fun unavailableReplacementCannotReviveOldProofWhenTheJournalReturns() {
+        var readable = true
+        val view = BookSync<Long>(object : CommandJournal {
+            override fun snapshot() = if (readable) journal.snapshot() else null
+            override fun replace(expected: List<BookCommand>, next: List<BookCommand>) =
+                journal.replace(expected, next)
+        })
+        val scope = load(view)
+        val ticket = view.transfer(scope, "move", "bank", 12500L)!!
+        view.finish(ticket, false)
+        val old = view.review(scope)!!
+        readable = false
+        assertNull(view.review(scope))
+        readable = true
+        assertFalse(view.reconcile(old, receipt))
+        assertTrue(view.needsReview(scope))
+        assertNull(view.transfer(scope, "other", "bank", 12500L))
+        assertTrue(view.reconcile(view.review(scope)!!, receipt))
+        assertFalse(view.needsReview(scope))
+    }
+
     @Test fun authorizationCoversBothAccountsAndWholeRupiah() {
         val allowed = mutableSetOf("bank")
         val a = load(destinations=allowed)

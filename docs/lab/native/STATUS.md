@@ -818,3 +818,14 @@ exercise the model through synthetic ContentResolver streams, including a
 duplicate document callback, a same-size change and a denied read. No external
 picker or physical provider is involved. See the corresponding push run for
 the result on this revision.
+
+## Transfer authorization timing
+
+Parent 9114702 passed Android run 50326393248 with 410 app and 58 shared
+tests. Check the new push run separately. The lab now snapshots the journal
+and account mapping before requesting synthetic grants. A single-use response
+must match the active request, account pair, book and actor. A changed journal
+requires a fresh read even if another writer has already confirmed both legs.
+A new receipt lookup also invalidates the prior proof in shared code before
+reading storage. These tests do not establish real server authority or prevent
+an intentional new transfer with a different key after fresh authorization.

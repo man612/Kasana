@@ -155,8 +155,11 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     val target=Account(id(),"Tabungan","#426bb9","TB",0L)
     private val gate=LinkedTransfers(TransferDesk(BookSync<Long>()))
     private val link=BookLink("demo","7",mapOf("cash" to source.id,"savings" to target.id))
-    private fun open()=gate.open("demo","cash","savings",link,
-        BookGrants("7",setOf(source.id,target.id),source.opening,"demo",mapOf("cash" to source.id,"savings" to target.id),source.id))
+    private fun open():Boolean {
+        val request=gate.begin("demo","cash","savings",link)?:return false
+        return gate.complete(request,BookGrants("7",setOf(source.id,target.id),source.opening,
+            "demo",mapOf("cash" to source.id,"savings" to target.id),source.id))
+    }
     private val posting=run {
         check(open())
         requireNotNull(gate.prepare(id(),12500L))

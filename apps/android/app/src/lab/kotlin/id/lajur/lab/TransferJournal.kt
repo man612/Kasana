@@ -311,26 +311,50 @@ internal class LinkedTransfers(private val desk:TransferDesk) {
     private var active:BookSync.Scope?=null
     private var target:String?=null
 
+    // Process-local identity only. Never put the mapping or a balance in a ticket.
+    class Request internal constructor()
+    private class Pending(val token:Request,val read:BookSync.Read,val book:String,
+        val ids:Map<String,String>,val destination:String)
+    private var pending:Pending?=null
+
     fun close() {
+        pending?.let{desk.signOut(it.read.scope)}
+        pending=null
         active?.let(desk::signOut)
         active=null
         target=null
     }
 
-    fun open(book:String,from:String,to:String,link:BookLink,grants:BookGrants):Boolean {
+    // Start BEFORE fetching grants. Even a malformed replacement invalidates
+    // the previous request, prepared scope and any receipt in flight.
+    fun begin(book:String,from:String,to:String,link:BookLink):Request? {
         close()
-        if(book.isBlank() || book!=link.book || link.actor!=grants.actor ||
-            from.isBlank() || to.isBlank() || from==to)return false
+        if(book.isBlank() || book!=link.book || from.isBlank() || to.isBlank() || from==to)return null
         val ids=link.accounts.toMap()
-        // Ownership alone is insufficient: two other owned accounts could
-        // silently replace the intended pair and bypass its pending lock.
-        if(book!=grants.book || ids!=grants.bindings || ids.keys.any{it.isBlank()} ||
-            ids.values.toSet().size!=ids.size || !ids.values.all(::canonical))return false
-        val source=ids[from]?:return false
-        val destination=ids[to]?:return false
-        if(source!=grants.balanceAccount || source !in grants.ownedIdr || destination !in grants.ownedIdr)return false
-        active=desk.authorize(grants.actor,source,setOf(destination),grants.sourceBalance)?:return false
-        target=destination
+        if(ids.keys.any{it.isBlank()} || ids.values.toSet().size!=ids.size || !ids.values.all(::canonical))return null
+        val source=ids[from]?:return null
+        val destination=ids[to]?:return null
+        val read=desk.begin(link.actor,source,setOf(destination))?:return null
+        val token=Request()
+        pending=Pending(token,read,book,ids,destination)
+        return token
+    }
+
+    // Consume exactly once, including denial. The bound read compares the
+    // journal before and after waiting for this particular grant response.
+    fun complete(token:Request,grants:BookGrants?):Boolean {
+        val waiting=pending?:return false
+        if(waiting.token!==token)return false
+        pending=null
+        val scope=waiting.read.scope
+        if(grants==null || grants.actor!=scope.actor || grants.book!=waiting.book ||
+            grants.bindings!=waiting.ids || grants.balanceAccount!=scope.account ||
+            scope.account !in grants.ownedIdr || waiting.destination !in grants.ownedIdr){
+            desk.signOut(scope)
+            return false
+        }
+        active=desk.accept(waiting.read,grants.sourceBalance)?:return false
+        target=waiting.destination
         return true
     }
 
@@ -348,21 +372,32 @@ internal class LinkedTransfers(private val desk:TransferDesk) {
 internal class TransferDesk(private val sync:BookSync<Long>) {
     private var current:BookSync.Scope?=null
     private var checking:BookSync.Review?=null
-    fun authorize(actor:String,source:String,destinations:Set<String>,balance:Long):BookSync.Scope? {
-        // Discard the previous capability even if the next identity payload
-        // cannot be parsed. No late lookup may act across that boundary.
+    private var awaiting:BookSync.Read?=null
+    fun begin(actor:String,source:String,destinations:Set<String>):BookSync.Read? {
         current?.let(sync::invalidate)
+        awaiting?.let{sync.invalidate(it.scope)}
         current=null
         checking=null
+        awaiting=null
         if(!actorId(actor) || !canonical(source) || !destinations.all(::canonical))return null
         val scope=sync.enter(actor,source,true,destinations)
-        val read=sync.request(scope)?:return null
-        if(!sync.receive(read,actor,source,balance))return null
+        val read=sync.request(scope)?:run{sync.invalidate(scope);return null}
+        awaiting=read
+        return read
+    }
+    fun accept(read:BookSync.Read,balance:Long):BookSync.Scope? {
+        if(read!==awaiting)return null
+        awaiting=null
+        val scope=read.scope
+        if(!sync.receive(read,scope.actor,scope.account,balance)){
+            sync.invalidate(scope)
+            return null
+        }
         current=scope
         return scope
     }
     fun prepare(scope:BookSync.Scope,key:String,to:String,amount:Long):BookCommand? {
-        if(!canonical(key) || !canonical(to))return null
+        if(scope!==current || !canonical(key) || !canonical(to))return null
         val ticket=sync.transfer(scope,key,to,amount)?:return null
         // Never equate a successful transport with a verified receipt.
         sync.finish(ticket,false)
@@ -402,6 +437,7 @@ internal class TransferDesk(private val sync:BookSync<Long>) {
 
     fun signOut(scope:BookSync.Scope) {
         sync.invalidate(scope)
+        if(awaiting?.scope===scope)awaiting=null
         if(current===scope){current=null;checking=null}
     }
 }

@@ -192,6 +192,9 @@ class BookSync<T : Any>(private val journal: CommandJournal = MemoryJournal()) {
 
     fun review(scope: Scope): Review? {
         if (active !== scope || writing != null || !scope.writable) return null
+        // Starting a replacement lookup retires the previous proof even if
+        // the journal becomes unreadable before a new ticket can be issued.
+        reviewing = null
         val op = rows()?.singleOrNull { !it.confirmed && it.actor == scope.actor && it.account == scope.account } ?: return null
         if (!scope.permits(op.to ?: return null)) return null
         forgetRead()
