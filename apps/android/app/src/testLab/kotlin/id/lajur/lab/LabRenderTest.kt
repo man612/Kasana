@@ -1879,6 +1879,40 @@ class LabRenderTest {
     }
 
 
+    @Test @Config(sdk=[36])
+    fun unpublishedFirstArchiveNeverReplacesV1EvenWithACompleteCiphertext() {
+        val path=File(ui.activity.cacheDir,"unpublished-"+java.util.UUID.randomUUID())
+        val file=android.util.AtomicFile(path)
+        val secret=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        fun reopen()=AtomicBookStore(android.util.AtomicFile(path),{secret},{})
+        val whenSaved=java.time.LocalDateTime.of(2026,12,31,23,59)
+        val start=emptySession(whenSaved)
+        val plan=start.ledger!!.changeBudget(BudgetChange.SaveLine("old","Food",setOf("food"),null,true,
+            java.time.YearMonth.from(whenSaved),250000L))
+        val previous=start.copy(ledger=plan)
+        val v1=previous.committedBook()!!
+        val january=previous.atLocalTime(whenSaved.plusMinutes(1))
+        val next=january.ledger!!.changeBudget(BudgetChange.NextMonth("monthly-2026-12",java.time.YearMonth.of(2027,1)))
+        val v2=january.copy(ledger=next).committedBook()!!
+        try {
+            reopen().save(v1)
+            val original=path.readBytes()
+            val candidate=BookCodec.seal(v2,secret)
+            for(length in listOf(0,1,candidate.size/2,candidate.size-1,candidate.size)) {
+                file.startWrite().use { it.write(candidate,0,length);it.fd.sync() }
+                assertEquals(v1,reopen().read())
+                assertArrayEquals(original,path.readBytes())
+            }
+            val out=file.startWrite()
+            out.write(candidate)
+            out.fd.sync()
+            file.finishWrite(out)
+            assertEquals(v2,reopen().read())
+            assertEquals(plan.catalog.budget,reopen().read()!!.catalog.budgetHistory.single())
+            assertArrayEquals(candidate,path.readBytes())
+        } finally { file.delete() }
+    }
+
     @Test @Config(sdk=[36],qualifiers="in-rID-w390dp-h844dp-port-notnight-mdpi")
     fun savedPeriodSurvivesShortWriteRetryLostAcknowledgementAndColdOpen() {
         val path=File(ui.activity.cacheDir,"first-archive-"+java.util.UUID.randomUUID())
@@ -1905,8 +1939,8 @@ class LabRenderTest {
         }
         val activity=ui.activity
         val models=mutableListOf<LabModel>()
-        fun mount(store:BookStore)=ui.runOnIdle {
-            val model=LabModel(activity.application,BookGate().connect(store))
+        fun mount(store:BookStore,gate:BookGate=BookGate())=ui.runOnIdle {
+            val model=LabModel(activity.application,gate.connect(store))
             models.add(model)
             activity.setContent { androidx.compose.runtime.key(model) { LabApp(model) } }
             model
@@ -1932,8 +1966,12 @@ class LabRenderTest {
             assertArrayEquals(bytes,path.readBytes())
             assertFalse(model.storage.includes(model.state.value))
             assertEquals(1,model.state.value.ledger!!.catalog.budgetHistory.size)
-            ui.runOnIdle { model.storage.enable() }
+            ui.onNodeWithTag("budget-disk-error").assertIsDisplayed()
+            ui.onNodeWithTag("budget-next-confirm").assertDoesNotExist()
+            capture("period-retry-id-390",dialog=true)
+            ui.onNodeWithTag("budget-disk-retry").performScrollTo().assertIsEnabled().performClick()
             ui.waitUntil(20000){ui.runOnIdle { model.storage.includes(model.state.value) }}
+            ui.onNodeWithTag("budget-disk-error").assertDoesNotExist()
             val published=path.readBytes()
             assertEquals(2,writes.get())
             assertEquals(2,disk().read()!!.version)
@@ -1946,7 +1984,8 @@ class LabRenderTest {
             ui.onNodeWithTag("start-empty").assertDoesNotExist()
             assertArrayEquals(published,path.readBytes())
             ui.runOnIdle { locked.viewModelScope.cancel() }
-            val next=mount(disk())
+            val nextGate=BookGate()
+            val next=mount(disk(),nextGate)
             ui.waitUntil(20000){ui.runOnIdle { next.storage.includes(next.state.value) }}
             val saved=next.state.value.ledger!!
             assertEquals(plan.catalog.budget,saved.catalog.budgetHistory.single())
@@ -1955,6 +1994,20 @@ class LabRenderTest {
             assertArrayEquals(published,path.readBytes())
             ui.onNodeWithTag("first-budget").performScrollTo().performClick()
             ui.onNodeWithTag("budget-next").assertDoesNotExist()
+            // Simulate a replacement session winning the same file. The stale
+            // session must not be offered a retry even if its changes are valid.
+            val peer=nextGate.connect(disk())
+            val newer=peer.read()!!.copy(dark=true)
+            peer.save(newer)
+            val newerBytes=path.readBytes()
+            ui.runOnIdle { next.update { copy(english=true) } }
+            ui.waitUntil(20000){ui.runOnIdle { next.storage.state.value==DiskStatus.Changed }}
+            ui.onNodeWithTag("budget-disk-error").assertIsDisplayed()
+            ui.onNodeWithTag("budget-disk-retry").assertDoesNotExist()
+            ui.onNodeWithTag("budget-create").assertDoesNotExist()
+            capture("period-blocked-en-390",dialog=true)
+            assertEquals(newer,disk().read())
+            assertArrayEquals(newerBytes,path.readBytes())
         } finally {
             ui.runOnIdle { models.forEach { it.viewModelScope.cancel() } }
             android.util.AtomicFile(path).delete()

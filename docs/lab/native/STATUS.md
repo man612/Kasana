@@ -647,3 +647,8 @@ the first encrypted archive before and after publication, unavailable keys,
 calendar changes during review, linked refunds and large text on a short
 screen. A host test cannot establish OS kill safety, real Keystore behavior,
 upgrade continuity or release approval. G-N5 through G-N8 remain open.
+
+Host run 50271018188 passed 368 app and 58 shared cases. Follow-up:
+surface save failure in the focused budget sheet, offer a user-triggered
+retry only for WriteFailed, and withhold it on an unverifiable revision.
+Exercise staged v2 ciphertext at five cut points and a competing session.

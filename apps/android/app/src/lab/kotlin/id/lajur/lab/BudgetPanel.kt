@@ -8,6 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.checkedSum
@@ -53,7 +56,7 @@ private fun budgetAmount(digits:String):Long? =
             else -> s("$n alokasi","$n allocations")
         }
         Label(detail,14,true)
-        if(n>0) Label(s("Mengikuti batas ","Limits from ")+source,13,color=s.muted)
+        if(n>0) Label(s("Sama seperti ","Limits from ")+source,13,color=s.muted)
     }
     Card {
         ReviewFact(source,s("Masuk riwayat","Archived"))
@@ -74,6 +77,28 @@ private fun budgetAmount(digits:String):Long? =
 
 @Composable internal fun BudgetPanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style
+    // The dashboard notice is behind the modal and has no accessible
+    // semantics while the sheet owns focus. Report the failure here too.
+    val disk by model.storage.state.collectAsStateWithLifecycle()
+    if(session.panel==Panel.Budget && (disk==DiskStatus.WriteFailed || disk==DiskStatus.Changed)) {
+        val retryable=disk==DiskStatus.WriteFailed
+        Card(Modifier.testTag("budget-disk-error").semantics { liveRegion=LiveRegionMode.Polite }) {
+            PanelHeading(LajurGlyph.Shield,
+                if(retryable)s("Belum tersimpan di HP","Not saved on this device")
+                else s("Simpan otomatis berhenti","Autosave paused"),
+                if(retryable)s("Perubahan masih di sesi ini. Coba lagi sebelum menutup aplikasi.",
+                    "Changes are still in this session. Retry before closing the app.")
+                else s("Salinan di HP belum bisa dipastikan. Buku ini tidak akan menimpanya.",
+                    "The device copy could not be verified. This session will not overwrite it."))
+            if(retryable) {
+                Spacer(Modifier.height(4.dp))
+                Action(s("Coba simpan lagi","Retry save"),Modifier.fillMaxWidth().testTag("budget-disk-retry"),true) {
+                    if(model.storage.state.value==DiskStatus.WriteFailed) model.storage.enable()
+                }
+            }
+        }
+        return
+    }
     val firstMonth = if(ledger.catalog.budget==null) java.time.YearMonth.from(ledger.asOf) else null
     if(firstMonth!=null && session.panel!=Panel.BudgetLineCreate) {
         if(session.panel!=Panel.Budget) {
@@ -393,7 +418,7 @@ private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
                 old.lines.forEach { line ->
                     SheetRule()
                     val net=remember(book,old,line){book.budgetNet(line,old)}
-                    CatalogRow(line.name,s("Alokasi ","Assigned ")+s.money(line.assigned)+s(" · Sisa"," · Left"),
+                    CatalogRow(line.name,s("Sisa dari ","Left of ")+s.money(line.assigned),
                         checkedSum(line.assigned,net),modifier=Modifier.testTag("history-line-"+line.id),open={
                             model.update {
                                 if(panel!=Panel.Budget || ledger!==book) this
