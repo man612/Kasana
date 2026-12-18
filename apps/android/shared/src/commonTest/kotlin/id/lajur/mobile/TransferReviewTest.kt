@@ -134,4 +134,78 @@ class TransferReviewTest {
             assertNull(view.transfer(a,"fresh","bank",12500L))
         }
     }
+
+    @Test fun aRewoundOrReplacedSnapshotCannotUnlockAnObservedTransfer() {
+        var snapshot = emptyList<BookCommand>()
+        val disk = object : CommandJournal {
+            override fun snapshot() = snapshot
+            override fun replace(expected:List<BookCommand>,next:List<BookCommand>):Boolean {
+                if (expected != snapshot) return false
+                snapshot = next
+                return true
+            }
+        }
+        val view=BookSync<Long>(disk)
+        val a=load(view)
+        view.finish(view.transfer(a,"move","bank",12500L)!!,false)
+        val pending=snapshot.single()
+        for(bad in listOf(emptyList(),listOf(pending.copy(id="new")),listOf(pending.copy(to="other")))){
+            snapshot=bad
+            assertNull(view.request(a))
+            assertTrue(view.needsReview(a))
+            assertNull(view.transfer(a,"replacement","bank",12500L))
+        }
+        snapshot=listOf(pending)
+        assertTrue(view.reconcile(view.review(a)!!,receipt))
+        val confirmed=snapshot
+        snapshot=listOf(pending)
+        assertNull(view.request(a))
+        snapshot=listOf(confirmed.single().copy(pair="different"))
+        assertNull(view.request(a))
+        snapshot=confirmed
+        assertNotNull(view.request(a))
+    }
+
+    @Test fun thrownWritesBeforeAndAfterCommitAndReadFailuresNeverAuthorizeResend() {
+        for(commit in listOf(false,true)){
+            val disk=MemoryJournal()
+            var failRead=false
+            var failWrite=true
+            val adapter=object : CommandJournal {
+                override fun snapshot():List<BookCommand> {
+                    if(failRead) error("read")
+                    return disk.snapshot()
+                }
+                override fun replace(expected:List<BookCommand>,next:List<BookCommand>):Boolean {
+                    if(failWrite && !commit) error("before")
+                    val result=disk.replace(expected,next)
+                    if(failWrite) error("after")
+                    return result
+                }
+            }
+            val view=BookSync<Long>(adapter)
+            val a=load(view)
+            assertNull(view.transfer(a,"move","bank",12500L))
+            assertNull(view.visible(a))
+            assertEquals(commit,view.needsReview(a))
+            failWrite=false
+            if(!commit) {
+                val fresh=load(view)
+                view.finish(view.transfer(fresh,"move","bank",12500L)!!,false)
+            }
+            val active=load(view)
+            failRead=true
+            assertNull(view.visible(active))
+            assertTrue(view.needsReview(active))
+            assertNull(view.request(active))
+            failRead=false
+            failWrite=true
+            assertFalse(view.reconcile(view.review(active)!!,receipt))
+            assertNull(view.visible(active))
+            assertEquals(!commit,view.needsReview(active))
+            val next=load(view)
+            assertNull(view.transfer(next,"move","bank",12500L))
+            assertEquals(1,disk.snapshot().size)
+        }
+    }
 }

@@ -339,6 +339,111 @@ class BookSafetyTest {
 
     private val now = java.time.LocalDateTime.of(2026,12,31,23,59)
 
+    @Test fun partialRefundAcrossNewYearCannotDuplicateCashOrMoveTheOriginalPosting() {
+        val initial=emptySession(now)
+        val december=java.time.YearMonth.from(now)
+        val old=initial.ledger!!.changeBudget(BudgetChange.SaveLine("old","Food",setOf("food"),null,true,december,250000L))
+        val food=old.categories.single{it.id=="food"}
+        val purchase=old.simulate(old.begin().copy(digits="12500",category=food))
+        val next=initial.copy(ledger=purchase).atLocalTime(now.plusMinutes(1)).ledger!!
+            .changeBudget(BudgetChange.NextMonth("monthly-$december",december.plusMonths(1)))
+        val credit=next.simulate(next.begin().copy(kind=Kind.Income,digits="5000",category=food))
+        val source=purchase.entries.single()
+        val returned=credit.entries.single{it.signed>0}
+        val share=RefundShare(returned.id,source.id,5000L)
+        val linked=credit.changeRefund(share,false)
+        val key=key()
+        val copy=BookCodec.open(BookCodec.seal(initial.copy(ledger=linked).committedBook()!!,key),key).session().ledger!!
+        assertEquals(listOf(share),copy.refunds)
+        assertEquals(credit.balances,copy.balances)
+        assertEquals(-7500L,copy.balances.values.single())
+        assertEquals(credit.entries,copy.entries)
+        val previous=copy.catalog.budgetHistory.single()
+        val current=copy.catalog.budget!!
+        assertEquals(previous,copy.catalog.planAt(source.date))
+        assertEquals(current,copy.catalog.planAt(returned.date))
+        assertEquals(-12500L,copy.budgetNet(previous.lines.single(),previous))
+        assertEquals(5000L,copy.budgetNet(current.lines.single(),current))
+        assertFalse(copy.accepts(copy.edit(source).copy(digits="1000")))
+        copy.verifyBalances()
+    }
+
+    @Test fun leapDayChildSpendingEditsAndLastLineRemovalKeepTheOriginalPeriod() {
+        val start=java.time.LocalDateTime.of(2028,2,29,23,59)
+        val base=emptySession(start)
+        val feb=java.time.YearMonth.from(start)
+        val add=CategoryChange.Save("snack","Camilan","#dd8646","food-20-filled","food",emptySet(),false,true)
+        val plan=base.ledger!!.changeCategory(add)
+            .changeBudget(BudgetChange.SaveLine("feb","Food",setOf("food"),null,true,feb,999_999_999_999L))
+        val spent=plan.simulate(plan.begin().copy(category=plan.categories.single{it.id=="snack"},digits="12500"))
+        val march=base.copy(ledger=spent).atLocalTime(start.plusMinutes(1)).ledger!!
+            .changeBudget(BudgetChange.NextMonth("monthly-$feb",feb.plusMonths(1)))
+        val old=march.catalog.budgetHistory.single()
+        val active=march.catalog.budget!!.lines.single()
+        assertEquals(999_999_999_999L,active.assigned)
+        assertEquals(old,march.catalog.planAt(start.toLocalDate()))
+        assertEquals(-12500L,march.budgetNet(old.lines.single(),old))
+        assertThrows(BudgetFailure::class.java){march.changeBudget(BudgetChange.Assign(active.id,1_000_000_000_000L))}
+        assertThrows(CategoryFailure::class.java){march.changeCategory(add.copy(parentId=null,create=false))}
+        assertThrows(CategoryFailure::class.java){march.changeCategory(CategoryChange.Delete("snack","other"))}
+        val edited=march.simulate(march.edit(march.entries.single()).copy(digits="15000"))
+        assertEquals(-15000L,edited.budgetNet(old.lines.single(),old))
+        assertEquals(0L,edited.budgetNet(active,edited.catalog.budget!!))
+        val empty=edited.changeBudget(BudgetChange.DeleteLine(active.id))
+        val april=base.copy(ledger=empty).atLocalTime(start.plusMinutes(1).plusMonths(1)).ledger!!
+            .changeBudget(BudgetChange.NextMonth("monthly-2028-03",feb.plusMonths(2)))
+        val k=key()
+        val reopened=BookCodec.open(BookCodec.seal(base.copy(ledger=april).committedBook()!!,k),k).session().ledger!!
+        assertEquals(2,reopened.catalog.budgetHistory.size)
+        assertTrue(reopened.catalog.budgetHistory.last().lines.isEmpty())
+        assertTrue(reopened.catalog.budget!!.lines.isEmpty())
+        assertEquals(old,reopened.catalog.budgetHistory.first())
+        assertEquals(-15000L,reopened.balances.values.single())
+        assertEquals(mapOf("feb" to -15000L),reopened.receiptBudgetAmounts(reopened.entries.single()))
+    }
+
+    @Test fun unreadablePublicationOfFirstArchiveCannotBeRetriedOrDeleted() = runBlocking {
+        val before=emptySession(now)
+        val plan=before.ledger!!.changeBudget(BudgetChange.SaveLine("old","Food",setOf("food"),null,true,
+            java.time.YearMonth.from(now),250000L))
+        val initial=before.copy(ledger=plan).committedBook()!!
+        val key=key()
+        val disk=object : BookStore {
+            @Volatile var payload=BookCodec.seal(initial,key)
+            @Volatile var blocked=false
+            @Volatile var saves=0
+            override fun read():LocalBook { check(!blocked);return BookCodec.open(payload,key) }
+            override fun save(book:LocalBook) {
+                saves++
+                payload=BookCodec.seal(book,key)
+                blocked=true
+                throw java.io.IOException("no readback")
+            }
+            override fun remove() { error("unsafe delete") }
+        }
+        val owner=BookPersistence(BookGate().connect(disk))
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        try {
+            val opened=owner.open()!!
+            val january=before.copy(ledger=plan).atLocalTime(now.plusMinutes(1))
+            val next=january.copy(ledger=january.ledger!!.changeBudget(
+                BudgetChange.NextMonth("monthly-2026-12",java.time.YearMonth.of(2027,1))))
+            val states=MutableStateFlow(opened)
+            owner.start(scope,states)
+            owner.resumeRestored()
+            states.value=next
+            withTimeout(8000L){ owner.state.first{it==DiskStatus.Changed} }
+            disk.blocked=false
+            owner.enable()
+            owner.remove()
+            assertEquals(DiskStatus.Changed,owner.state.value)
+            assertFalse(owner.includes(next))
+            assertEquals(1,disk.saves)
+            assertEquals(next.committedBook(),disk.read())
+            assertEquals(plan.catalog.budget,disk.read().catalog.budgetHistory.single())
+        } finally { scope.cancel() }
+    }
+
     @Test fun firstAllocationSurvivesEncryptedReopenWithoutTouchingMoneyOrImportingShares() {
         val original=emptySession(now)
         assertEquals(emptySharing(),original.sharingLab)

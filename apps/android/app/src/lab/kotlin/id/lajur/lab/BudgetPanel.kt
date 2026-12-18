@@ -7,6 +7,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.checkedSum
 import id.lajur.mobile.parseLabAmount
@@ -22,6 +24,52 @@ private fun budgetAmount(digits:String):Long? =
 
 @Composable private fun BudgetMetric(title:String,value:Long,tone:androidx.compose.ui.graphics.Color,modifier:Modifier=Modifier){
     Card(modifier){Label(title,12,color=style.muted);FittedRollingMoney(value,22,tone)}
+}
+
+@Composable private fun ReviewFact(name:String, result:String) {
+    val s=style
+    val row=Modifier.fillMaxWidth().semantics(mergeDescendants=true){}.padding(vertical=6.dp)
+    if(LocalDensity.current.fontScale>1.15f) {
+        Column(row,verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Label(name,13,color=s.muted)
+            Label(result,14,true)
+        }
+    } else Row(row,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        Label(name,13,color=s.muted,modifier=Modifier.weight(1f))
+        Label(result,14,true,modifier=Modifier.weight(1f),align=TextAlign.End)
+    }
+}
+
+@Composable private fun MonthReview(source:String, target:String, total:Long, plan:BudgetPlan, firstArchive:Boolean) {
+    val s=style
+    Card(Modifier.testTag("budget-review-amount")) {
+        PanelHeading(LajurGlyph.Calendar,target,s("Batas belanja","Spending limit"))
+        FittedRollingMoney(total,32)
+        SheetRule()
+        val n=plan.lines.size
+        val detail=when(n){
+            0 -> s("Belum ada alokasi","No allocations yet")
+            1 -> plan.lines.single().name
+            else -> s("$n alokasi","$n allocations")
+        }
+        Label(detail,14,true)
+        if(n>0) Label(s("Mengikuti batas ","Limits from ")+source,13,color=s.muted)
+    }
+    Card {
+        ReviewFact(source,s("Masuk riwayat","Archived"))
+        SheetRule()
+        ReviewFact(s("Sisa anggaran","Unused budget"),s("Tidak dibawa","Not carried over"))
+        SheetRule()
+        ReviewFact(s("Saldo rekening","Account balance"),s("Tetap","Unchanged"))
+    }
+    if(firstArchive) {
+        Row(Modifier.fillMaxWidth().testTag("budget-format-warning").semantics(mergeDescendants=true){}
+            .padding(horizontal=6.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Label("ⓘ",16,true,s.blue)
+            Label(s("Setelah ini, buku tidak bisa dibuka di versi lama.",
+                "Older versions will no longer open this book."),13,modifier=Modifier.weight(1f))
+        }
+    }
 }
 
 @Composable internal fun BudgetPanel(session:Session,ledger:Ledger,model:LabModel){
@@ -58,28 +106,35 @@ private fun budgetAmount(digits:String):Long? =
             val remaining=checkedSum(assigned,net)
             if(session.startedEmpty && budget.monthly() && ledger.asOf>=budget.end) {
                 val target=java.time.YearMonth.from(ledger.asOf)
-                var review by remember(budget.id,target){mutableStateOf(false)}
+                val source=s.month(java.time.YearMonth.from(budget.start))
+                val next=s.month(target)
+                var review by remember(budget,target,session.clockConflict){mutableStateOf(false)}
+                androidx.activity.compose.BackHandler(review) { if(!session.saving)review=false }
+                if(session.clockConflict) {
+                    Label(s("Periksa tanggal HP sebelum memulai bulan baru.",
+                        "Check the device date before starting a month."),color=s.red)
+                    return
+                }
+                if(review) {
+                    MonthReview(source,next,assigned,budget,ledger.catalog.budgetHistory.isEmpty())
+                    Error()
+                    Action(s("Mulai ","Start ")+next,Modifier.fillMaxWidth().testTag("budget-next-confirm"),true,!session.saving) {
+                        model.applyBudget(BudgetChange.NextMonth(budget.id,target),ledger)
+                    }
+                    Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("budget-next-cancel"),enabled=!session.saving){review=false}
+                    return
+                }
                 Card {
-                    PanelHeading(LajurGlyph.Calendar,s("Mulai ","Start ")+s.month(target),
-                        s("Salin kategori dan batas alokasi dari ","Copy categories and limits from ")+
-                            s.month(java.time.YearMonth.from(budget.start))+".")
-                    if(review) {
-                        Label(s("Total alokasi baru","New allocation total"),13,color=s.muted)
-                        FittedRollingMoney(assigned,25)
-                        Label(s("Riwayat tetap ada. Sisa anggaran tidak dibawa. Saldo rekening tidak berubah.",
-                            "History is preserved. Leftover funds are excluded. Account balances stay unchanged."),13,color=s.muted)
-                        Label(s("Buku dengan riwayat anggaran memerlukan versi aplikasi ini atau yang lebih baru.",
-                            "Budget history requires this version or later."),12,color=s.muted)
-                        Error()
-                        Action(s("Mulai bulan ini","Start this month"),Modifier.fillMaxWidth().testTag("budget-next-confirm"),true,!session.saving) {
-                            model.applyBudget(BudgetChange.NextMonth(budget.id,target),ledger)
-                        }
-                        Action(s("Batal","Cancel"),Modifier.fillMaxWidth().testTag("budget-next-cancel"),enabled=!session.saving){review=false}
-                    } else Action(s("Tinjau alokasi","Review limits"),Modifier.fillMaxWidth().testTag("budget-next"),true){review=true}
+                    PanelHeading(LajurGlyph.Calendar,s("Anggaran ","Budget for ")+next,
+                        if(budget.lines.isEmpty())s("Mulai tanpa alokasi.","Start without allocations.")
+                        else s("Gunakan batas belanja dari ","Reuse spending limits from ")+source+"?")
+                    Spacer(Modifier.height(4.dp))
+                    Action(s("Tinjau anggaran","Review budget"),Modifier.fillMaxWidth().testTag("budget-next"),true,!session.saving){review=true}
                 }
             } else if (session.startedEmpty && ledger.asOf<budget.start) {
                 Label(s("Anggaran ini dimulai setelah tanggal HP. Periksa tanggal sebelum mengubahnya.",
                     "This plan starts after the current device date. Check the date before editing."),13,color=s.muted)
+                return
             }
             RevealItem(0){Card{
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -90,7 +145,7 @@ private fun budgetAmount(digits:String):Long? =
                     Action(s("Ubah nama","Rename"),Modifier.testTag("budget-rename")){navigate(Panel.BudgetRename)}
                 }
                 Spacer(Modifier.height(3.dp))
-                Label(s("Tersedia","Available"),13,color=s.muted)
+                Label(s("Sisa anggaran","Budget remaining"),13,color=s.muted)
                 FittedRollingMoney(remaining,30,if(remaining<0)s.red else s.text)
                 Meter((-net).coerceAtLeast(0),assigned,if(remaining<0)s.red else s.green)
             }}
@@ -160,7 +215,7 @@ private fun budgetAmount(digits:String):Long? =
             RevealItem(0){Card{
                 Label(line.name,22,true)
                 Label(s.day(budget.start)+" – "+s.day(budget.end.minusDays(1)),13,color=s.muted)
-                Label(s("Tersedia","Available"),12,color=s.muted)
+                Label(s("Sisa anggaran","Budget remaining"),12,color=s.muted)
                 FittedRollingMoney(remaining,30,if(remaining<0)s.red else s.text)
                 Meter((-net).coerceAtLeast(0),line.assigned,if(remaining<0)s.red else s.green)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){

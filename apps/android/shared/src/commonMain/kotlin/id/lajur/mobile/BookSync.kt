@@ -75,8 +75,20 @@ internal class BookSync<T : Any>(private val journal: CommandJournal = MemoryJou
         forgetRead()
     }
 
+    // A live owner may see an append or a pending -> confirmed transition.
+    // A shorter, reordered or rewritten log is not a fresh installation.
+    private var witnessed = emptyList<BookCommand>()
     private fun rows(): List<BookCommand>? {
-        val all = journal.snapshot() ?: return null
+        val all = try { journal.snapshot()?.toList() } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            null
+        } ?: return null
+        if (all.size < witnessed.size) return null
+        witnessed.forEachIndexed { index, prior ->
+            val row = all[index]
+            if (prior != row && (prior.confirmed || !row.confirmed ||
+                row.copy(confirmed=false,pair=null) != prior)) return null
+        }
         val ids = mutableSetOf<Pair<String,String>>()
         val pairs = mutableSetOf<Pair<String,String>>()
         val locked = mutableSetOf<Pair<String,String>>()
@@ -94,7 +106,19 @@ internal class BookSync<T : Any>(private val journal: CommandJournal = MemoryJou
                 if (op.to != null && !locked.add(op.actor to op.to)) return null
             }
         }
+        witnessed = all
         return all
+    }
+
+    private fun persist(before: List<BookCommand>, next: List<BookCommand>): Boolean {
+        // A throwing writer can have committed. Observe even a failed
+        // acknowledgement, but never hand out a transport ticket for it.
+        val acknowledged = try { journal.replace(before, next) } catch (e: Exception) {
+            if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+            false
+        }
+        val after = rows()
+        return acknowledged && after == next
     }
 
     fun visible(scope: Scope): T? {
@@ -147,7 +171,7 @@ internal class BookSync<T : Any>(private val journal: CommandJournal = MemoryJou
             (!it.confirmed && (it.touches(op.account) || (op.to != null && it.touches(op.to))))) }) return null
         forgetRead()
         val next = before + op
-        if (!journal.replace(before, next) || rows() != next) return null
+        if (!persist(before, next)) return null
         return Write(scope, op).also { writing = it }
     }
 
@@ -155,7 +179,7 @@ internal class BookSync<T : Any>(private val journal: CommandJournal = MemoryJou
         val before = rows() ?: return false
         if (op !in before || op.confirmed || (pair != null && before.any { it.actor == op.actor && it.pair == pair })) return false
         val next = before.map { if (it == op) op.copy(confirmed = true, pair = pair) else it }
-        return journal.replace(before, next) && rows() == next
+        return persist(before, next)
     }
 
     fun finish(ticket: Write, acknowledged: Boolean) {

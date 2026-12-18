@@ -273,6 +273,15 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
     fun refreshClock(now: java.time.LocalDateTime = java.time.LocalDateTime.now()) {
         val current = mutable.value
         if (!current.startedEmpty) return
+        // This read-only panel can cross midnight. Invalidate a stale review
+        // before its old confirmation can archive the wrong period. Do not
+        // advance the clock underneath an allocation editor or a pending save.
+        if (current.panel == Panel.Budget && !current.saving && current.draft == null &&
+            (current.ledger?.asOf != now.toLocalDate() || current.clockConflict)) {
+            pendingClock = false
+            mutable.value = current.copy(panel=null).atLocalTime(now).copy(panel=Panel.Budget,budgetIssue=null)
+            return
+        }
         pendingClock = current.saving || current.draft != null || current.panel != null
         if (!pendingClock) mutable.value = current.atLocalTime(now)
     }
@@ -912,6 +921,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         val ledger=current.ledger?:return
         if(current.saving||current.draft!=null)return
         if(current.clockConflict || current.identityLab!=null || (expectedBook!=null && ledger!==expectedBook))return
+        if (current.startedEmpty && ledger.catalog.budget?.start?.isAfter(ledger.asOf)==true) return
         val expected=when(change){
             is BudgetChange.NextMonth->{
                 if (!current.startedEmpty || expectedBook==null) return

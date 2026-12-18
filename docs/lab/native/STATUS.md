@@ -628,3 +628,22 @@ encrypted envelope is unchanged. Old readers cannot open v2. This is a
 synthetic host migration exercise, not an installed upgrade, rollback
 guarantee or release approval. Historical net activity is recalculated from
 the ledger and can change if earlier transactions are edited.
+
+### Lab only · transfer commands and first archive
+
+The isolated PostgreSQL run 50270162282 on 1c119bf exercised the optional
+Idempotency-Key header on POST /transactions. Use one UUID per confirmed
+intent and the same payload for retries. Only direct whole-rupiah expenses
+between two owned IDR accounts are covered. No automatic resend. The legacy
+route without the header still creates distinct pairs. Changed evidence or
+intent requires review. The reservation and both postings share a transaction.
+The database retains the key, intent hash, row IDs and receipt hash until
+account owner deletion. Downgrade refuses a nonempty command table.
+
+The Android lab remains offline. BookSync rejects journal regression in a
+live owner and treats read or write exceptions as missing authorization.
+An independent fresh process still needs trusted durable evidence. Exercise
+the first encrypted archive before and after publication, unavailable keys,
+calendar changes during review, linked refunds and large text on a short
+screen. A host test cannot establish OS kill safety, real Keystore behavior,
+upgrade continuity or release approval. G-N5 through G-N8 remain open.

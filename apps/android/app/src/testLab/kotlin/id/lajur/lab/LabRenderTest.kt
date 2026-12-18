@@ -1853,6 +1853,12 @@ class LabRenderTest {
         assertTrue(model.state.value.ledger!!.catalog.budgetHistory.isEmpty())
         ui.onNodeWithTag("budget-next").performClick()
         capture("period-review-id-390",dialog=true)
+        ui.onNodeWithTag("budget-rename").assertDoesNotExist()
+        ui.runOnIdle { model.update { copy(dark=false) } }
+        capture("period-light-id-390",dialog=true)
+        ui.runOnIdle { model.update { copy(english=true) } }
+        capture("period-light-en-390",dialog=true)
+        ui.runOnIdle { model.update { copy(english=false,dark=true) } }
         ui.onNodeWithTag("budget-next-confirm").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitForIdle()
         ui.waitUntil(20000){ !model.state.value.saving }
@@ -1870,6 +1876,132 @@ class LabRenderTest {
         assertEquals(original.balances,result.balances)
         assertTrue(result.entries.isEmpty())
         assertEquals(DiskStatus.Off,model.storage.state.value)
+    }
+
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w390dp-h844dp-port-notnight-mdpi")
+    fun savedPeriodSurvivesShortWriteRetryLostAcknowledgementAndColdOpen() {
+        val path=File(ui.activity.cacheDir,"first-archive-"+java.util.UUID.randomUUID())
+        val secret=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        fun disk()=AtomicBookStore(android.util.AtomicFile(path),{secret},{})
+        val prior=java.time.LocalDateTime.now().minusMonths(1).withDayOfMonth(1)
+        val first=emptySession(prior)
+        val plan=first.ledger!!.changeBudget(BudgetChange.SaveLine("saved","Makan & minum",setOf("food"),
+            null,true,java.time.YearMonth.from(prior),250000L))
+        val book=first.copy(ledger=plan,english=false,dark=false).committedBook()!!
+        val writes=java.util.concurrent.atomic.AtomicInteger()
+        val broken=object : BookStore by disk() {
+            override fun save(book:LocalBook) {
+                if(writes.incrementAndGet()==1){
+                    AtomicBookStore(android.util.AtomicFile(path),{secret},{}) { out,bytes ->
+                        out.write(bytes,0,bytes.size/2)
+                        throw java.io.IOException("synthetic full disk")
+                    }.save(book)
+                } else {
+                    disk().save(book)
+                    throw java.io.IOException("synthetic acknowledgement loss after rename")
+                }
+            }
+        }
+        val activity=ui.activity
+        val models=mutableListOf<LabModel>()
+        fun mount(store:BookStore)=ui.runOnIdle {
+            val model=LabModel(activity.application,BookGate().connect(store))
+            models.add(model)
+            activity.setContent { androidx.compose.runtime.key(model) { LabApp(model) } }
+            model
+        }
+        try {
+            disk().save(book)
+            val bytes=path.readBytes()
+            assertEquals(1,book.version)
+            val model=mount(broken)
+            ui.waitUntil(20000){ui.runOnIdle { model.storage.includes(model.state.value) }}
+            ui.onNodeWithTag("first-budget").performScrollTo().performClick()
+            repeat(2) {
+                ui.onNodeWithTag("budget-next").performScrollTo().performClick()
+                ui.onNodeWithTag("budget-next-cancel").performScrollTo().performClick()
+            }
+            assertEquals(0,writes.get())
+            assertArrayEquals(bytes,path.readBytes())
+            ui.onNodeWithTag("budget-next").performScrollTo().performClick()
+            ui.onNodeWithTag("budget-format-warning").assertIsDisplayed()
+            ui.onNodeWithTag("budget-next-confirm").performScrollTo().performClick()
+            ui.waitUntil(20000){ui.runOnIdle { model.storage.state.value==DiskStatus.WriteFailed }}
+            assertEquals(book,disk().read())
+            assertArrayEquals(bytes,path.readBytes())
+            assertFalse(model.storage.includes(model.state.value))
+            assertEquals(1,model.state.value.ledger!!.catalog.budgetHistory.size)
+            ui.runOnIdle { model.storage.enable() }
+            ui.waitUntil(20000){ui.runOnIdle { model.storage.includes(model.state.value) }}
+            val published=path.readBytes()
+            assertEquals(2,writes.get())
+            assertEquals(2,disk().read()!!.version)
+            assertEquals(model.state.value.committedBook(),disk().read())
+            ui.runOnIdle { model.viewModelScope.cancel() }
+            val unavailable=AtomicBookStore(android.util.AtomicFile(path),{error("key locked")},{})
+            val locked=mount(unavailable)
+            ui.waitUntil(20000){ui.runOnIdle { locked.storage.state.value==DiskStatus.ReadFailed }}
+            assertNull(locked.state.value.ledger)
+            ui.onNodeWithTag("start-empty").assertDoesNotExist()
+            assertArrayEquals(published,path.readBytes())
+            ui.runOnIdle { locked.viewModelScope.cancel() }
+            val next=mount(disk())
+            ui.waitUntil(20000){ui.runOnIdle { next.storage.includes(next.state.value) }}
+            val saved=next.state.value.ledger!!
+            assertEquals(plan.catalog.budget,saved.catalog.budgetHistory.single())
+            assertEquals(plan.balances,saved.balances)
+            assertEquals(plan.entries,saved.entries)
+            assertArrayEquals(published,path.readBytes())
+            ui.onNodeWithTag("first-budget").performScrollTo().performClick()
+            ui.onNodeWithTag("budget-next").assertDoesNotExist()
+        } finally {
+            ui.runOnIdle { models.forEach { it.viewModelScope.cancel() } }
+            android.util.AtomicFile(path).delete()
+        }
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun largePeriodReviewCanScrollAndRejectsThePreviousMonthAfterMidnight() {
+        val model=ui.activity.model
+        ui.waitUntil(20000){model.state.value.firstRun}
+        val start=java.time.LocalDateTime.of(2027,1,31,23,59)
+        val first=emptySession(start.minusMonths(1))
+        val original=first.ledger!!.changeBudget(BudgetChange.SaveLine("before","Makan & minum",setOf("food"),
+            null,true,java.time.YearMonth.from(start.minusMonths(1)),250000L))
+        val atMidnight=first.copy(ledger=original).atLocalTime(start)
+        val activity=ui.activity
+        ui.runOnIdle {
+            model.chooseBook(false)
+            model.update { atMidnight.copy(panel=Panel.Budget,english=false,dark=true) }
+            activity.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)) { LabApp(model) }
+            }
+        }
+        ui.onNodeWithTag("budget-next").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-review-amount").performScrollTo().assertIsDisplayed()
+        capture("period-large-top-id-320",dialog=true)
+        ui.onNodeWithTag("budget-next-cancel").performScrollTo().assertIsDisplayed()
+        capture("period-large-actions-id-320",dialog=true)
+        ui.runOnIdle {
+            model.refreshClock(start.plusMinutes(1))
+            model.applyBudget(BudgetChange.NextMonth("monthly-2026-12",java.time.YearMonth.from(start)),atMidnight.ledger)
+        }
+        assertFalse(model.state.value.saving)
+        assertTrue(model.state.value.ledger!!.catalog.budgetHistory.isEmpty())
+        ui.onNodeWithTag("budget-next-confirm").assertDoesNotExist()
+        ui.onNodeWithTag("budget-next").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-next-confirm").performScrollTo().assertIsDisplayed().performClick()
+        ui.waitUntil(20000){ui.runOnIdle { !model.state.value.saving }}
+        assertEquals(java.time.LocalDate.of(2027,2,1),model.state.value.ledger!!.catalog.budget!!.start)
+        ui.onNodeWithTag("history-monthly-2026-12").performScrollTo().performClick()
+        ui.onNodeWithTag("history-line-before").performScrollTo().assertIsDisplayed()
+        capture("period-large-history-id-320",dialog=true)
+        ui.runOnIdle { model.refreshClock(start.plusMonths(2)) }
+        ui.onNodeWithTag("budget-next").performScrollTo().performClick()
+        ui.onNodeWithTag("budget-format-warning").assertDoesNotExist()
+        ui.onNodeWithTag("budget-next-cancel").performScrollTo().performClick()
+        assertEquals(1,model.state.value.ledger!!.catalog.budgetHistory.size)
     }
 
     @Test fun manualPriceCompletesPositionWithoutTouchingAccountBalances() {
