@@ -36,44 +36,41 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
     val preview=w.preview
     when{
         result!=null->{
-            Card{
-                Label(s("Migrasi selesai","Migration complete"),17,true)
-                FittedRollingMoney(result.total,27)
-                Label(s("Saldo seluruh rekening baru","Total balance of new accounts"),12,color=s.muted)
-                CatalogGroup{
-                    CatalogRow(s("Rekening dibuat","Accounts created"),result.accounts.toString());SheetRule()
-                    CatalogRow(s("Transaksi biasa","Ordinary transactions"),result.transactions.toString());SheetRule()
-                    CatalogRow(s("Transfer berpasangan","Paired transfers"),result.transfers.toString())
-                }
-            }
-            Action(s("Lihat rekening","View accounts"),Modifier.fillMaxWidth().testTag("register-done"),true){model.update{copy(tab=Tab.Accounts,panel=null,register=RegisterWizard(),registerConsent=null)}}
-            Action(s("Batal seluruh migrasi","Undo entire migration"),Modifier.fillMaxWidth().testTag("register-undo")){
-                model.update{copy(panel=null,register=RegisterWizard(),registerConsent=null)}
-                model.undo()
-            }
-        }
-        preview==null->{
-            var paste by remember(w.format){mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))}
             ImportChoiceForm({
                 Card{
-                    Label(w.format.title,17,true)
-                    Label(if(w.format==RegisterFormat.Ynab)s("Register.csv UTF-8. Saldo awal dan transfer timbal balik dipisahkan.","UTF-8 Register.csv. Opening balances and reciprocal transfers are separated.")else s("Ekspor Wallet CSV UTF-8 dengan pemisah titik koma. Income/Expense dan transfer dikenali dari format sumber.","UTF-8 semicolon Wallet CSV. Income/Expense and transfers are recognized from the source format."),13,color=s.muted)
-                    Label(s("Rekening baru saja · IDR bulat · maksimal 2 MB / 2.000 baris · 12 periode lab.","New accounts only · whole IDR · up to 2 MB / 2,000 rows · 12 lab periods."),12,color=s.muted)
-                    if(w.format==RegisterFormat.Ynab){
-                        Label(s("Urutan tanggal pada CSV","CSV date order"),13,true)
-                        ImportDateOrder(session.registerDateOrder,!session.saving){order->
-                            model.update{copy(registerDateOrder=order)}
+                    PanelHeading(LajurGlyph.Wallet,w.format.title,s("Saldo rekening baru","New account balance"),s.green)
+                    FittedRollingMoney(result.total,27)
+                    SheetRule()
+                    ValuePair(result.accounts.toString()){Label(s("Rekening baru","New accounts"),13,color=s.muted)}
+                    ValuePair(result.transactions.toString()){Label(s("Transaksi biasa","Ordinary entries"),13,color=s.muted)}
+                    ValuePair(result.transfers.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
+                }
+                Action(s("Urungkan impor","Undo import"),Modifier.fillMaxWidth().testTag("register-undo")){
+                    model.update{copy(panel=null,register=RegisterWizard(),registerConsent=null)}
+                    model.undo()
+                }
+            },{
+                Action(s("Lihat rekening","View accounts"),Modifier.fillMaxWidth().testTag("register-done"),true){model.update{copy(tab=Tab.Accounts,panel=null,register=RegisterWizard(),registerConsent=null)}}
+            })
+        }
+        preview==null->{
+            val ynab=w.format==RegisterFormat.Ynab
+            ImportEntry(session,model,if(ynab)"Register.csv" else "Wallet CSV",
+                s("Rekening baru · Rupiah","New accounts · IDR"),
+                (if(ynab)s("Ekspor Register.csv dari YNAB. Saldo awal dan pasangan transfer dipisahkan.",
+                    "Export Register.csv from YNAB. Opening balances and transfer pairs are separated.")
+                else s("Gunakan ekspor Wallet dengan pemisah titik koma.","Use a semicolon-separated Wallet export."))+
+                    s(" Gunakan data contoh UTF-8, rupiah bulat, hingga 2 MiB dan 2.000 baris dalam 12 periode.",
+                        " Use sample UTF-8 data, whole IDR, up to 2 MiB and 2,000 rows in 12 periods."),
+                if(ynab)"Account,Date,Payee,Outflow,Inflow" else "account;date;type;amount;currency;category",
+                "register-file","register-paste","register-read",model::pasteRegister,options={
+                    if(ynab){
+                        Label(s("Format tanggal","Date format"),13,true,modifier=Modifier.padding(top=6.dp))
+                        ImportDateOrder(session.registerDateOrder,!session.saving,examples=true){order->
+                            model.update{copy(registerDateOrder=order,register=register.copy(issue=null))}
                         }
                     }
-                    DocumentAction(session,model,s("Pilih file CSV","Choose CSV file"),"register-file",false)
-                }
-                Label(s("Atau tempel isi CSV","Or paste CSV"),14,true)
-                MultilineField(paste.text,if(w.format==RegisterFormat.Ynab)"Account,Date,Payee,Outflow,Inflow" else "account;date;type;amount;currency;category","register-paste"){paste=paste.edit(it)}
-                CsvPasteProblem(paste)
-                Error()
-            },{
-                Action(s("Periksa isi CSV","Review CSV"),Modifier.fillMaxWidth().testTag("register-read"),true,paste.ready&&!session.saving){model.pasteRegister(paste.text)}
-            })
+                }){Error()}
         }
         else->{
             val blocked=!preview.ready || !preview.applies(session)
@@ -86,9 +83,12 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                 preview.problems.isNotEmpty() || preview.rows.isEmpty()->s("Perbaiki file sebelum melanjutkan.","Correct the file before continuing.")
                 else->null
             }
-            FormWithPinnedAction({
+            ImportChoiceForm({
+                if(blocked)Action(s("Pilih sumber lain","Change source"),Modifier.fillMaxWidth().testTag("register-retry"),true,!session.saving){
+                    model.update{back()}
+                }
                 Card{
-                    PanelHeading(LajurGlyph.Layers,w.format.title,if(blocked)s("Migrasi ditahan","Migration on hold") else s("Saldo gabungan rekening baru","Combined balance of new accounts"))
+                    PanelHeading(LajurGlyph.Layers,w.format.title,if(blocked)s("Impor ditahan","Import on hold") else s("Saldo gabungan rekening baru","Combined balance of new accounts"))
                     if(!blocked)FittedRollingMoney(preview.total,27,modifier=Modifier.testTag("register-total"))
                     SheetRule()
                     ValuePair(preview.names.size.toString()){Label(s("Rekening baru","New accounts"),13,color=s.muted)}
@@ -96,7 +96,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     ValuePair(preview.transferCount.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
                     if(preview.unknownCurrency)Label(s("Mata uang belum diketahui. Pastikan semua rekening memakai IDR.","Unknown currency. Check that every account uses IDR."),13,color=symbolColor(LajurGlyph.Clock))
                 }
-                Label(s("Rekening yang akan dibuat","Accounts to create"),14,true)
+                Label(if(blocked)s("Rekening dalam file","Accounts in file")else s("Rekening baru","New accounts"),14,true)
                 PanelList(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     items(preview.names,key={it}){name->
                         val rows=preview.rows.filter{it.account==name}
@@ -116,7 +116,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                         items(preview.problems){p->Label(s("Baris ","Row ")+p.index+" · "+s.registerIssue(p.issue),13,color=s.red)}
                     }
                 }
-                Label(s("Rekening lama tetap. Kategori yang tidak cocok masuk ke kategori bawaan.",
+                if(!blocked)Label(s("Rekening lama tetap. Kategori yang tidak cocok masuk ke kategori bawaan.",
                     "Existing accounts stay unchanged. Unmatched categories use the default."),12,color=s.muted)
                 Error()
             },{
@@ -129,7 +129,7 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                         model.confirmRegister(preview,consent)
                     }
                 }
-                Action(s("Buat rekening dan impor","Create accounts and import"),Modifier.fillMaxWidth().testTag("register-commit"),
+                Action(s("Konfirmasi impor","Confirm import"),Modifier.fillMaxWidth().testTag("register-commit"),
                     true,!blocked&&consent!=null&&!session.saving){consent?.let(model::commitRegister)}
             })
         }

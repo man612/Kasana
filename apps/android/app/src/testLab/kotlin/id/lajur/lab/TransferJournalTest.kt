@@ -260,6 +260,54 @@ class TransferJournalTest {
         assertFalse(disk.open().snapshot()!!.single().confirmed)
     }
 
+    @Test fun expiryIncludesWaitingTimeAndCannotBeRenewedByReanswering()=temporary { disk ->
+        var now=100L
+        val src=SyntheticGrantSource{now}
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        src.replace(BookGrants("7",setOf(a,b),250000L,"book",ids,a))
+        val gate=LinkedTransfers(disk.desk(),src)
+        fun request()=gate.begin("book","cash","bank",link)!!
+        val wait=request()
+        now+=60000
+        assertFalse(gate.complete(wait,src.answer(wait)))
+        val backwards=request()
+        now--
+        assertFalse(gate.complete(backwards,src.answer(backwards)))
+        val valid=request()
+        now+=59999
+        assertTrue(gate.complete(valid,src.answer(valid)))
+        now++
+        assertNull(gate.prepare(key,12500L))
+        assertTrue(disk.open().snapshot()!!.isEmpty())
+    }
+
+    @Test fun receiptExpiryKeepsPendingBytesAndRequiresANewLookup()=temporary { disk ->
+        var now=0L
+        val src=SyntheticGrantSource{now}
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        src.replace(BookGrants("7",setOf(a,b),250000L,"book",ids,a))
+        val gate=LinkedTransfers(disk.desk(),src)
+        fun refresh(){
+            val r=gate.begin("book","cash","bank",link)!!
+            assertTrue(gate.complete(r,src.answer(r)))
+        }
+        refresh()
+        assertNotNull(gate.prepare(key,12500L))
+        val ticket=gate.lookup()!!
+        val before=disk.file.readBytes()
+        now=60000
+        assertEquals(ProofState.Stale,gate.inspect(ticket,response(receipt)))
+        assertArrayEquals(before,disk.file.readBytes())
+        assertNull(gate.lookup())
+        refresh()
+        val fresh=gate.lookup()!!
+        assertEquals(ProofState.Stale,gate.inspect(ticket,response(receipt)))
+        gate.inspect(fresh,response(receipt))
+        assertTrue(disk.open().snapshot()!!.single().confirmed)
+    }
+
     @Test fun staleGrantNewTokenOtherInstallationAndRevocationCannotAuthorizeOrConfirm()=temporary { disk ->
         val ids=mapOf("cash" to a,"bank" to b)
         val link=BookLink("book","7",ids)

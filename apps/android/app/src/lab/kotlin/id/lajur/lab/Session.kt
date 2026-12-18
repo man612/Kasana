@@ -62,6 +62,7 @@ internal data class Session(
     val register:RegisterWizard=RegisterWizard(),val registerDateOrder:CsvDateOrder=CsvDateOrder.DayFirst,val registerConsent:RegisterConsent?=null,
     val importRequest:ImportRequest?=null,
     val readingImport:ImportRequest?=null,
+    val documentBusy:Boolean=false,
     val csv:CsvWizard=CsvWizard(),val selectedCsvBatchId:String?=null,val csvHistoryError:Boolean=false,
     val autoDraft:AutoRule?=null,val autoOriginal:AutoRule?=null,val autoId:String?=null,
     val autoPreview:AutoPreview?=null,val autoSelected:Set<String> = emptySet(),val autoResult:Pair<Int,Int>?=null,val autoError:Boolean=false, val fireDraft:FireDraft?=null,
@@ -366,7 +367,8 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
     fun update(block: Session.() -> Session) {
         val current = mutable.value
         if (!current.saving) {
-            val proposal = current.block()
+            val changed = current.block()
+            val proposal = if(current.documentBusy && changed.panel!=current.panel)changed.copy(documentBusy=false) else changed
             val next = if (current.similar != null && (proposal.panel != Panel.Editor ||
                 proposal.draft !== current.draft || proposal.ledger !== current.ledger)) proposal.copy(similar = null)
                 else proposal
@@ -709,8 +711,9 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
     }
     // A provider can swallow interrupt indefinitely. Bound those workers
     // across model replacements while allowing another selection to proceed.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private companion object {
-        val documentWorkers=Dispatchers.IO.limitedParallelism(2)
+        val documentSlots=java.util.concurrent.Semaphore(2)
         // Do not queue a close behind the very reads it needs to unblock.
         val documentClosers=Dispatchers.IO.limitedParallelism(2).asExecutor()
     }
@@ -764,7 +767,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
             }
             else->return false
         }
-        mutable.value=next.copy(saving=true,importRequest=ImportRequest(panel,book,c))
+        mutable.value=next.copy(saving=true,documentBusy=false,importRequest=ImportRequest(panel,book,c))
         return true
     }
 
@@ -792,7 +795,10 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
         openDocument=handle
         documentRead=viewModelScope.launch{
             val job=coroutineContext[kotlinx.coroutines.Job]!!
-            val result=kotlinx.coroutines.runInterruptible(documentWorkers){
+            val result=kotlinx.coroutines.runInterruptible(Dispatchers.IO){
+                // Hold the permit until actual provider exit, even if the Job
+                // was cancelled. Never queue a stale URI behind two hung reads.
+                if(!documentSlots.tryAcquire())return@runInterruptible base.copy(documentBusy=true)
                 try {
                     val app=getApplication<Application>()
                     val source=c.sourceType()
@@ -803,7 +809,7 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                         }
                     }else{
                         val resolver=app.contentResolver
-                        val size=resolver.documentSize(uri)
+                        val size=resolver.documentSize(uri,handle.signal)
                         job.ensureActive()
                         val stream=resolver.openInputStream(uri)?:throw java.io.IOException()
                         val text=handle.consume(stream){readCsv(it,size){job.ensureActive()}}
@@ -826,6 +832,8 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
                     failure(if(e is java.io.IOException || e is SecurityException || e is InterruptedException ||
                         e is java.util.concurrent.CancellationException)
                         CsvIssue.File else CsvIssue.Format)
+                }finally{
+                    documentSlots.release()
                 }
             }
             if(ticket==generation && mutable.value===processing){

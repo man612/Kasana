@@ -2089,6 +2089,86 @@ class LabRenderTest {
         capture("register-order-200-light-id-320",dialog=true)
     }
 
+    @Test fun registerSourceSwitchKeepsDraftWithoutSubmittingOrOpeningPicker(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=false,dark=false)}}
+        ui.onNodeWithTag("register-file").assertIsEnabled()
+        ui.onNodeWithTag("register-paste").assertDoesNotExist()
+        ui.onNodeWithTag("import-notes").performClick()
+        ui.onNodeWithTag("import-guide").assertExists()
+        ui.onNodeWithTag("import-notes").performClick()
+        ui.onNodeWithTag("import-use-text").performClick().assertIsSelected()
+        ui.onNodeWithTag("register-read").assertIsNotEnabled()
+        ui.onNodeWithTag("register-file").assertDoesNotExist()
+        ui.onNodeWithTag("register-paste").performTextInput("Account,Date,Payee,Outflow,Inflow")
+        ui.onNodeWithTag("import-use-file").performClick()
+        ui.onNodeWithTag("register-paste").assertDoesNotExist()
+        ui.onNodeWithTag("import-use-text").performClick()
+        ui.onNodeWithTag("register-paste").assertTextContains("Account,Date,Payee,Outflow,Inflow")
+        ui.onNodeWithTag("register-read").assertIsEnabled()
+        assertSame(book,model.state.value.ledger)
+        assertNull(model.state.value.importRequest)
+        capture("register-paste-light-id-390",dialog=true)
+    }
+
+    @Test fun walletUsesFixedDateOrderAndHasNoYnabDateControl(){
+        start()
+        val model=ui.activity.model
+        ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=true,dark=false,register=RegisterWizard(RegisterFormat.Wallet))}}
+        ui.onNodeWithTag("date-order-DayFirst").assertDoesNotExist()
+        ui.onNodeWithTag("register-file").assertIsDisplayed().assertIsEnabled()
+        capture("wallet-source-light-en-390",dialog=true)
+    }
+
+    @Test fun twoBlockedOpensRejectAdditionalReadsAndReleaseSlotsOnExit(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val resolver=org.robolectric.Shadows.shadowOf(ui.activity.application.contentResolver)
+        val gate=java.util.concurrent.CountDownLatch(1)
+        val entered=java.util.concurrent.atomic.AtomicInteger()
+        val closed=java.util.concurrent.atomic.AtomicInteger()
+        val opened=java.util.concurrent.atomic.AtomicInteger()
+        val uri=android.net.Uri.parse("content://lajur.test/document/stuck")
+        val next=android.net.Uri.parse("content://lajur.test/document/next")
+        resolver.registerInputStreamSupplier(uri){
+            entered.incrementAndGet()
+            while(gate.count>0){
+                try{gate.await(40,java.util.concurrent.TimeUnit.SECONDS);break}catch(_:InterruptedException){}
+            }
+            object:java.io.ByteArrayInputStream(byteArrayOf()){
+                override fun close(){closed.incrementAndGet()}
+            }
+        }
+        resolver.registerInputStreamSupplier(next){opened.incrementAndGet();throw SecurityException("access withdrawn")}
+        fun read(u:android.net.Uri)=ui.runOnIdle{
+            assertTrue(model.prepareImport(Panel.RegisterImport))
+            model.completeImport(model.state.value.importRequest!!,u)
+        }
+        try{
+            ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport)}}
+            for(i in 1..2){
+                read(uri)
+                ui.waitUntil(20000){entered.get()==i}
+                ui.runOnIdle{model.cancelDocumentRead(model.state.value.readingImport!!)}
+            }
+            read(next)
+            ui.waitUntil(20000){!model.state.value.saving}
+            ui.onNodeWithTag("document-busy").assertExists()
+            assertEquals(0,opened.get())
+        }finally{gate.countDown()}
+        ui.waitUntil(20000){closed.get()==2}
+        read(next)
+        ui.waitUntil(20000){!model.state.value.saving}
+        assertEquals(1,opened.get())
+        assertFalse(model.state.value.documentBusy)
+        assertEquals(CsvIssue.File,model.state.value.register.issue)
+        assertSame(book,model.state.value.ledger)
+        assertNull(model.state.value.register.preview)
+    }
+
     @Test fun coldModelDoesNotResumeAnImportOrAcceptThePriorModelsCallback(){
         start()
         val owner=ui.activity.model
@@ -2137,7 +2217,7 @@ class LabRenderTest {
         val model=before.model
         val book=model.state.value.ledger!!
         ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=false,dark=true)}}
-        ui.onNodeWithTag("register-file").performScrollTo().performClick()
+        ui.onNodeWithTag("register-file").assertIsDisplayed().performClick()
         ui.waitForIdle()
         val opened=requireNotNull(org.robolectric.Shadows.shadowOf(before).nextStartedActivityForResult)
         assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT,opened.intent.action)

@@ -1,0 +1,120 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+
+// The document is illustrative. Its format and limits are always real text.
+@Composable internal fun ImportDocument(title:String,detail:String) {
+    val s=style
+    Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(14.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Canvas(Modifier.size(52.dp).background(s.green.copy(alpha=.11f),RoundedCornerShape(16.dp)).padding(10.dp)) {
+            val u=size.width/32
+            val page=Path().apply {
+                moveTo(5*u,5*u);quadraticTo(5*u,2*u,8*u,2*u);lineTo(19*u,2*u)
+                lineTo(27*u,10*u);lineTo(27*u,27*u);quadraticTo(27*u,30*u,24*u,30*u)
+                lineTo(8*u,30*u);quadraticTo(5*u,30*u,5*u,27*u);close()
+            }
+            drawPath(page,s.green,style=Stroke(1.7f*u))
+            fun line(x:Int,y:Int,toX:Int,toY:Int)=drawLine(s.green,Offset(x*u,y*u),Offset(toX*u,toY*u),1.65f*u,StrokeCap.Round)
+            line(19,3,19,10);line(19,10,26,10)
+            for(y in listOf(15,20,25)){line(10,y,12,y);line(16,y,22,y)}
+        }
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Label(title,17,true)
+            Label(detail,12,color=s.muted)
+        }
+    }
+}
+
+@Composable internal fun ImportNotes(text:String) {
+    var open by remember(text){mutableStateOf(false)}
+    val s=style
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("import-notes")
+            .clickable(role=Role.Button){open=!open},verticalAlignment=Alignment.CenterVertically) {
+            Label(if(open)s("Tutup panduan","Hide guide")else s("Panduan file","File guide"),13,true,
+                modifier=Modifier.weight(1f))
+            Label(if(open)"−" else "+",19,color=s.muted,modifier=Modifier.padding(horizontal=10.dp).clearAndSetSemantics{})
+        }
+        if(open)Label(text,13,color=s.muted,modifier=Modifier.testTag("import-guide"))
+    }
+}
+
+@Composable internal fun ImportSelection(labels:List<String>,tags:List<String>,active:Int,enabled:Boolean,
+    spoken:List<String> = labels,select:(Int)->Unit) {
+    val s=style
+    @Composable fun Option(i:Int,modifier:Modifier){
+        val checked=active==i
+        Box(modifier.heightIn(min=48.dp).clip(RoundedCornerShape(12.dp))
+            .background(if(checked)s.text else androidx.compose.ui.graphics.Color.Transparent)
+            .testTag(tags[i]).selectable(checked,enabled,Role.RadioButton){select(i)}
+            .semantics{if(spoken[i]!=labels[i])contentDescription=spoken[i]}
+            .padding(horizontal=8.dp,vertical=8.dp),contentAlignment=Alignment.Center){
+            Label(labels[i],13,true,if(checked)s.actionText else s.text)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup().background(s.field,RoundedCornerShape(16.dp)).padding(4.dp)){
+        if(fitsEntryRow(labels,13,(maxWidth.value-4)/2-16)){
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                Option(0,Modifier.weight(1f))
+                Option(1,Modifier.weight(1f))
+            }
+        }else Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Option(0,Modifier.fillMaxWidth())
+            Option(1,Modifier.fillMaxWidth())
+        }
+    }
+}
+
+// Never render a second, disabled submit button next to the file picker.
+// Pasted text only lives in this composition and survives a change of method.
+@Composable internal fun ImportEntry(session:Session,model:LabModel,title:String,detail:String,guide:String,
+    hint:String,pickTag:String,pasteTag:String,readTag:String,review:(String)->Unit,
+    options:@Composable ()->Unit={},error:@Composable ()->Unit) {
+    val s=style
+    var manual by remember(title){mutableStateOf(false)}
+    var paste by remember(title){mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))}
+    val reading=session.readingImport!=null
+    ImportChoiceForm({
+        ImportDocument(title,detail)
+        if(!reading){
+            ImportSelection(listOf(s("Dari file","From file"),s("Tempel CSV","Paste CSV")),
+                listOf("import-use-file","import-use-text"),if(manual)1 else 0,!session.saving){i->
+                manual=i==1
+                model.update{
+                    if(panel==Panel.RegisterImport)copy(register=register.copy(issue=null),documentBusy=false)
+                    else copy(portfolioImport=portfolioImport.copy(issue=null),documentBusy=false)
+                }
+            }
+            options()
+            if(manual){
+                MultilineField(paste.text,hint,pasteTag){paste=paste.edit(it)}
+                CsvPasteProblem(paste)
+            }
+            ImportNotes(guide)
+            error()
+        }
+    },{
+        if(manual && !reading){
+            Action(s("Periksa CSV","Review CSV"),Modifier.fillMaxWidth().testTag(readTag),
+                true,paste.ready&&!session.saving){review(paste.text)}
+        }else DocumentAction(session,model,s("Pilih file CSV","Choose CSV file"),pickTag,true)
+    })
+}

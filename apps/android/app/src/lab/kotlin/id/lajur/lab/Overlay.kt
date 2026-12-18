@@ -250,6 +250,12 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
             val entity = if (session.metadata.kind == MetadataKind.Payee) s("penerima / pengirim", "payee") else s("tag", "tag")
             (if (session.metadata.id == null) s("Tambah ", "Add ") else s("Ubah ", "Edit ")) + entity
         }
+        panel==Panel.RegisterImport -> when {
+            session.register.result!=null -> s("Impor selesai","Import complete")
+            session.register.preview!=null -> s("Tinjau impor","Review import")
+            session.register.format==RegisterFormat.Ynab -> s("Impor dari YNAB","Import from YNAB")
+            else -> s("Impor dari Wallet","Import from Wallet")
+        }
         panel==Panel.CsvImport&&session.csv.format==ImportFormat.Ofx -> s("Impor OFX","Import OFX")
         panel == Panel.Report -> s.reportName(session.report)
         panel == Panel.Editor && session.draft?.editingId != null -> s("Ubah transaksi", "Edit transaction")

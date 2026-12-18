@@ -894,3 +894,21 @@ used 31,557,663 bytes. At 320 dp and double text size, the lower viewport
 fade crossed the selected date order. Keep the edge clear in large-type
 import choice forms. Group the existing trade with its symbol and provide
 a way back to the problem after scrolling. Recheck on the next host run.
+
+## Register entry and bounded import work
+
+Parent fb63f1f passed Android run 50347717238 with 434 app tests and 59
+shared tests. The next candidate needs independent build and PNG verification.
+
+- File and paste are exclusive entry methods. The draft stays in the current
+  composition only. Show date examples, a collapsible guide, one active
+  submission path and a distinct reading state. Retain explicit review and
+  consent. A blocked review can return to source selection without a write.
+- Hold at most two blocking document slots across model replacements. Reject
+  a third read promptly instead of retaining a queued URI. Metadata queries
+  accept a cancellation signal. Actual provider exit releases the slot.
+- The isolated authority has a 60 second request budget including wait time.
+  Reject stale grants at acceptance, reservation, lookup and receipt handling.
+  This is a synthetic limit, not a live service contract.
+
+No device, signing, release or server integration evidence is implied.

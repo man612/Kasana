@@ -42,8 +42,8 @@ internal class ImportRequest(val panel:Panel,val book:Ledger,c:Session){
 internal fun Uri.documentUri()=scheme=="content" && !authority.isNullOrBlank() && !path.isNullOrBlank()
 
 // SIZE is optional and never used to allocate. Count the actual stream too.
-internal fun android.content.ContentResolver.documentSize(uri:Uri):Long?{
-    val cursor=try{query(uri,arrayOf(OpenableColumns.SIZE),null,null,null)}
+internal fun android.content.ContentResolver.documentSize(uri:Uri,signal:android.os.CancellationSignal?=null):Long?{
+    val cursor=try{query(uri,arrayOf(OpenableColumns.SIZE),null,null,null,signal)}
         catch(_:UnsupportedOperationException){null}
         catch(_:IllegalArgumentException){null}
     return cursor?.use{
@@ -56,6 +56,7 @@ internal fun android.content.ContentResolver.documentSize(uri:Uri):Long?{
 // If openInputStream returns after cancellation, the first activity check
 // inside consume throws and the reader closes the late stream itself.
 internal class DocumentStream {
+    val signal=android.os.CancellationSignal()
     private val active=java.util.concurrent.atomic.AtomicReference<java.io.InputStream?>()
     fun <T> consume(input:java.io.InputStream,read:(java.io.InputStream)->T):T {
         check(active.compareAndSet(null,input))
@@ -66,7 +67,11 @@ internal class DocumentStream {
         }
     }
     fun closeAsync(executor:java.util.concurrent.Executor){
-        val stream=active.getAndSet(null)?:return
+        val stream=active.getAndSet(null)
+        if(stream==null){
+            executor.execute { try { signal.cancel() } catch(_:Exception) { } }
+            return
+        }
         executor.execute {
             // The result is already retired. Never publish on close failure.
             try { stream.close() } catch(_:Exception) { }
@@ -77,9 +82,9 @@ internal class DocumentStream {
 internal fun readSourcePreflight(context:Context,uri:Uri,source:ImportSource,handle:DocumentStream,checkActive:()->Unit):PreflightResult{
     if(!uri.documentUri())return PreflightResult.Rejected(PreflightIssue.Unreadable)
     val resolver=context.contentResolver
-    val size=resolver.documentSize(uri)
+    val size=resolver.documentSize(uri,handle.signal)
     checkActive()
-    val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{cursor->
+    val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null,handle.signal)?.use{cursor->
         if(cursor.moveToFirst())cursor.getString(0)else null
     }?:return PreflightResult.Rejected(PreflightIssue.Extension)
     // Read a bounded stream only. Retain no document bytes/URI or stored grant.

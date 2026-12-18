@@ -206,7 +206,7 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     private fun id()=UUID.randomUUID().toString()
     val source=Account(id(),"Tunai","#277359","TN",250000L)
     val target=Account(id(),"Tabungan","#426bb9","TB",0L)
-    private val authority=SyntheticGrantSource().apply {
+    private val authority=SyntheticGrantSource { android.os.SystemClock.elapsedRealtime() }.apply {
         replace(BookGrants("7",setOf(source.id,target.id),source.opening,
             "demo",mapOf("cash" to source.id,"savings" to target.id),source.id))
     }

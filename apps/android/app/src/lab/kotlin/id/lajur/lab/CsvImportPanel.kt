@@ -339,24 +339,15 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
     ScrollableFormWithPinnedAction(rememberScrollState(),body,footer,fadeEdges=scale<=1.3f)
 }
 
-@Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,change:(CsvDateOrder)->Unit){
+@Composable internal fun ImportDateOrder(choice:CsvDateOrder?,enabled:Boolean,csv:Boolean=false,examples:Boolean=false,change:(CsvDateOrder)->Unit){
     val year=if(csv && !style.english)"TTTT" else "YYYY"
-    val day="DD/MM/"+year
-    val month="MM/DD/"+year
-    @Composable fun Order(order:CsvDateOrder,title:String,mod:Modifier){
-        val tag=if(!csv)"date-order-"+order.name else if(order==CsvDateOrder.DayFirst)"csv-date-day" else "csv-date-month"
-        Action(title,mod.testTag(tag).semantics{this.selected=choice==order},choice==order,enabled){change(order)}
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()){
-        if(fitsEntryRow(listOf(day,month),14,(maxWidth.value-8f)/2f-24f)){
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Order(CsvDateOrder.DayFirst,day,Modifier.weight(1f))
-                Order(CsvDateOrder.MonthFirst,month,Modifier.weight(1f))
-            }
-        }else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Order(CsvDateOrder.DayFirst,day,Modifier.fillMaxWidth())
-            Order(CsvDateOrder.MonthFirst,month,Modifier.fillMaxWidth())
-        }
+    val formats=listOf("DD/MM/"+year,"MM/DD/"+year)
+    val labels=if(examples)listOf("31/12/2026","12/31/2026")else formats
+    val orders=listOf(CsvDateOrder.DayFirst,CsvDateOrder.MonthFirst)
+    val tags=if(csv)listOf("csv-date-day","csv-date-month") else orders.map{"date-order-"+it.name}
+    ImportSelection(labels,tags,orders.indexOfFirst{it==choice},enabled,
+        if(examples)listOf(style("Hari, bulan, tahun","Day, month, year"),style("Bulan, hari, tahun","Month, day, year")) else labels){
+        change(orders[it])
     }
 }
 
@@ -364,10 +355,13 @@ internal fun Style.csvStage(stage:CsvStage)=when(stage){
                                         primary:Boolean,available:Boolean=true){
     val s=style
     val pending=session.readingImport
+    if(session.documentBusy)Label(s("Dua file masih tertahan. Tunggu sebentar lalu pilih ulang.",
+        "Two reads are still blocked. Wait, then choose again."),13,true,s.red,
+        Modifier.testTag("document-busy").semantics{liveRegion=LiveRegionMode.Polite})
     if(pending!=null && pending.panel==session.panel){
-        Label(s("Membaca file…","Reading file…"),13,color=s.muted,
+        PanelHeading(LajurGlyph.Clock,s("Membaca file…","Reading file…"),s("Belum ada data yang disimpan.","No data saved yet."),
             modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-        Action(s("Batalkan pembacaan","Cancel reading"),Modifier.fillMaxWidth().testTag("cancel-read")){
+        Action(s("Batalkan pembacaan","Cancel reading"),Modifier.fillMaxWidth().testTag("cancel-read"),true){
             model.cancelDocumentRead(pending)
         }
     }else Action(title,Modifier.fillMaxWidth().testTag(tag),primary,!session.saving && available){

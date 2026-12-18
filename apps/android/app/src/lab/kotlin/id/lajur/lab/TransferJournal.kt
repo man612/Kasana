@@ -311,7 +311,12 @@ internal data class BookGrants(val actor:String,val ownedIdr:Set<String>,val sou
 // Each installation owns its own source. Replacing a session (even with
 // identical facts) or revoking it retires every answer from that revision.
 // Never construct these facts from the link being checked.
-internal class SyntheticGrantSource {
+internal class SyntheticGrantSource(
+    private val clockMillis:()->Long={System.nanoTime()/1_000_000L}
+) {
+    // Lab-only request lifetime, including time spent waiting for the answer.
+    // Never refresh the deadline by answering the same request again.
+    private val lifetimeMillis=60_000L
     private var revision=Any()
     private var facts:BookGrants?=null
     class Answer internal constructor(internal val request:LinkedTransfers.Request,internal val revision:Any)
@@ -319,9 +324,15 @@ internal class SyntheticGrantSource {
         revision=Any()
         facts=next?.copy(ownedIdr=next.ownedIdr.toSet(),bindings=next.bindings.toMap())
     }
-    fun request()=LinkedTransfers.Request(revision)
+    fun request()=LinkedTransfers.Request(revision,clockMillis())
     fun answer(request:LinkedTransfers.Request)=facts?.let{Answer(request,revision)}
-    fun current(answer:Answer):BookGrants?=if(answer.revision===revision && answer.request.revision===revision)facts else null
+    fun current(answer:Answer):BookGrants? {
+        if(answer.revision!==revision || answer.request.revision!==revision)return null
+        val now=clockMillis()
+        val start=answer.request.startedAt
+        if(now<start || now-start !in 0L until lifetimeMillis)return null
+        return facts
+    }
 }
 
 internal class LinkedTransfers(private val desk:TransferDesk,private val source: SyntheticGrantSource) {
@@ -330,7 +341,7 @@ internal class LinkedTransfers(private val desk:TransferDesk,private val source:
     private var target:String?=null
 
     // Process-local identity only. Never put the mapping or a balance in a ticket.
-    class Request internal constructor(internal val revision:Any)
+    class Request internal constructor(internal val revision:Any,internal val startedAt:Long)
     private class Pending(val token:Request,val read:BookSync.Read,val book:String,
         val ids:Map<String,String>,val destination:String)
     private var pending:Pending?=null

@@ -38,21 +38,11 @@ private fun Style.importIssue(i:PortfolioImportIssue)=when(i){
     StageIndicator(w.stage.ordinal,4,s.csvStage(w.stage))
     when(w.stage){
         CsvStage.Upload->{
-            var pasted by remember{mutableStateOf(CsvPaste(TRADE_PASTE_LIMIT))}
-            FormWithPinnedAction({
-                Card{
-                    PanelHeading(LajurGlyph.List,p.name,s("CSV transaksi investasi","Investment trade CSV"))
-                    Label(s("Beli/jual dalam IDR dengan unit bulat. Pilih file UTF-8 atau tempel CSV. Kas yang diperlukan harus sudah dicatat di portofolio.","IDR buys/sells with whole units. Select UTF-8 CSV or paste CSV. Required cash must already be recorded."),13,color=s.muted)
-                    DocumentAction(session,model,s("Pilih CSV","Choose CSV"),"portfolio-file",false)
-                }
-                Label(s("Atau tempel CSV","Or paste CSV"),13,true)
-                MultilineField(pasted.text,"date,symbol,side,quantity,price,fee,currency","portfolio-csv-paste"){pasted=pasted.edit(it)}
-                CsvPasteProblem(pasted)
-                Label(s("Kolom akan dipetakan sebelum transaksi ditinjau.","Columns are mapped before trades are reviewed."),12,color=s.muted)
-                Error()
-            },{
-                Action(s("Baca CSV","Read CSV"),Modifier.fillMaxWidth().testTag("portfolio-csv-read"),true,pasted.ready&&!session.saving){model.pastePortfolioCsv(pasted.text)}
-            })
+            ImportEntry(session,model,p.name,s("Beli dan jual · Rupiah","Buy and sell · IDR"),
+                s("Gunakan CSV contoh UTF-8 dengan unit bulat. Catat kas di portofolio sebelum membeli. Periksa kolom sebelum menyimpan.",
+                    "Use sample UTF-8 CSV with whole units. Record cash before buying. Check columns before saving."),
+                "date,symbol,side,quantity,price,fee,currency","portfolio-file","portfolio-csv-paste",
+                "portfolio-csv-read",model::pastePortfolioCsv){Error()}
         }
         CsvStage.Map->{
             val t=w.table?:return;val m=w.mapping?:return
