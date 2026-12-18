@@ -1,0 +1,177 @@
+package id.lajur.lab
+
+import id.lajur.mobile.*
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Test
+
+// Exercise the checked-in inventory against the live lab reducer. A route
+// count is not a product equivalence claim or a substitute for device tests.
+class RouteCoverageTest {
+    private val sample by lazy { parseLedger(File(requireNotNull(System.getProperty("lajur.fixture"))).readText()) }
+    private val book by lazy {
+        val l=sample.changeLoan(LoanChange.Save("loan","Pinjaman uji",LoanKind.Personal,12_000_000,10_000_000,12.0,24,
+            sample.asOf.minusMonths(2),900_000,1_000_000,31,"Pemberi uji","123",true))
+            .changeVehicle(VehicleChange.Save("vehicle","Kendaraan uji","Honda","Scooter","",2024,"AB 1234 CD",12000,
+                100_000_000,sample.asOf.minusYears(1),VehicleMethod(VehicleType.Scooter,VehiclePreset.Default),true))
+            .savePortfolio(Portfolio("portfolio","Saham"))
+            .saveVentureDeal(VentureDeal("deal","Uji venture",sample.asOf.minusDays(10),principal=100_000L))
+        l.copy(catalog=l.catalog.copy(automations=listOf(AutoRule("rule","Test"))))
+    }
+    private val session get()=Session(ledger=book,panel=Panel.RouteCheck,tab=Tab.Journal)
+    private val inventory by lazy {
+        val fixture=File(requireNotNull(System.getProperty("lajur.transferContract"))).canonicalFile
+        val path=generateSequence(fixture.parentFile){it.parentFile}
+            .map{it.resolve("docs/lab/native/route-reconstruction.json")}.first{it.isFile}
+        Regex(""""path":\s*"([^"]+)"""").findAll(path.readText()).map{it.groupValues[1]}.toList()
+    }
+    private fun concrete(path:String):String {
+        val id=when(path){
+            "/account/:id"->book.manualAccounts().first().id
+            "/accounts/vehicles/:id"->"vehicle"
+            "/accounts/integrations/:connectionId"->"sample-bank"
+            "/loans/:id"->"loan"
+            "/portfolios/:portfolioId","/portfolios/:portfolioId/import-transactions"->"portfolio"
+            "/venture/deals/:dealId"->"deal"
+            "/budget/:planId"->book.catalog.budget!!.id
+            "/planned/subscriptions/:id","/planned/recurring-payments/:id"->book.bills.first().id
+            "/planned/trackers/:id"->book.catalog.trackers.last().id
+            "/goals/:goalId"->book.catalog.goals.last().id
+            "/transactions/automations/:id"->"rule"
+            "/settings/payees/:id"->book.catalog.payees.last().id
+            "RESET_PASSWORD_PATH"->return "/reset-password"
+            "/:pathMatch(.*)*"->return "/not-registered"
+            else->return path
+        }
+        return path.replace(Regex(":[A-Za-z]+"),id)
+    }
+    private fun Session.key():String = when {
+        identityLab!=null -> "Identity-"+identityLab.page.name
+        panel==null -> "Tab-"+tab.name
+        panel==Panel.Report -> report.name
+        panel==Panel.CsvImport -> csv.format.name
+        panel==Panel.RegisterImport -> register.format.name
+        else -> panel.name
+    }
+
+    @Test fun everyRouterRecordSelectsTheExpectedDestinationAndPreservesTheBook(){
+        val targets="""
+            Tab-Dashboard Tab-Dashboard Tab-Accounts AccountDetail Inventory VehicleDetail Tab-Accounts BankConnectionDetail
+            Loans LoanDetail Investments PortfolioDetail PortfolioImport Venture VenturePlatforms VentureDealDetail
+            Tab-Analysis Trends CashFlow NetWorth Fire Drivers Contributions Pivot InvestmentCalculator
+            Budget Budget Bills Bills BillDetail Trackers TrackerDetail Goals GoalDetail Bills BillDetail
+            Tab-Journal Trash Groups Optimizations TransferScan AiCategorization Reconciliation Automations AutomationEditor AutomationEditor
+            Directory Categories Billing TagDirectory PayeeDirectory PayeeDirectory PayeeSettings PayeeDetail Currencies AccountGroups
+            DataImport DataImport DataExport DataExportConfigure Csv StatementImport Ynab Wallet MoneyImport Ofx CsvHistory
+            Appearance Language General Administration AiFeatures AiFeatures AiModels AiConnectedApps AiModels AiModels
+            SecurityMethods SecurityMethods SecuritySessions SecurityPassword SecurityDanger AiConnectedApps SharedWithMe Household
+            Identity-SignIn Identity-SignIn Identity-SignUp Identity-SignUp Identity-Forgot Identity-Reset Identity-SignIn
+            OAuthCallbackLab OAuthConsent Tab-Dashboard NotFound
+        """.trim().split(Regex("\\s+"))
+        assertEquals(96,inventory.size)
+        assertEquals(96,targets.size)
+        for((i,path) in inventory.withIndex()){
+            val next=session.openInternalPath(concrete(path))
+            assertEquals(path,targets[i],next.key())
+            assertSame(path,book,next.ledger)
+            assertNull(path,next.draft)
+            assertFalse(path,next.saving)
+            assertNull(path,next.importRequest)
+            assertNull(path,next.exportRequest)
+            assertFalse(path,next.identityLab?.resetAuthorized==true)
+        }
+    }
+
+    @Test fun allRecordIdentifiersResolveOrReturnToPathCheckWithoutRetainingStaleSelection(){
+        val dynamic=inventory.filter{it.contains("/:") && !it.contains("*")}
+        assertEquals(14,dynamic.size)
+        for(pattern in dynamic){
+            val path=concrete(pattern)
+            val destination=session.openInternalPath(path)
+            val id=when(destination.panel){
+                Panel.AccountDetail->destination.selectedAccountId
+                Panel.LoanDetail->destination.selectedLoanId
+                Panel.VehicleDetail->destination.selectedVehicleId
+                Panel.BankConnectionDetail->destination.bankConnectionId
+                Panel.PortfolioDetail,Panel.PortfolioImport->destination.portfolioId
+                Panel.VentureDealDetail->destination.ventureDealId
+                Panel.Budget->destination.ledger?.catalog?.budget?.id
+                Panel.BillDetail->destination.selectedBillId
+                Panel.AutomationEditor->destination.autoDraft?.id
+                else->destination.selectedEntityId
+            }
+            assertEquals(pattern,path,pattern.replace(Regex(":[A-Za-z]+"),requireNotNull(id)))
+            for(bad in listOf("missing", "x/y", ".", "..", "a?b", "a#b","x%2fy", "x".repeat(129))){
+                val attempt=destination.copy(panel=Panel.RouteCheck).openInternalPath(pattern.replace(Regex(":[A-Za-z]+"),bad))
+                assertEquals(pattern,Panel.NotFound,attempt.panel)
+                assertNull(attempt.selectedEntityId)
+                assertNull(attempt.selectedBillId)
+                assertNull(attempt.autoDraft)
+                assertEquals(Panel.RouteCheck,attempt.back().panel)
+            }
+        }
+    }
+
+    @Test fun aliasesMatchCanonicalDestinationsIncludingBackAndMissingTargets(){
+        val aliases=mapOf(0 to 1,6 to 2,34 to 28,35 to 29,75 to 73,76 to 73,82 to 74,85 to 86,94 to 1,
+            27 to 28,50 to 51,56 to 57,71 to 72,77 to 78)
+        val initial=session
+        for((a,b) in aliases){
+            val x=initial.openInternalPath(concrete(inventory[a]))
+            val y=initial.openInternalPath(concrete(inventory[b]))
+            assertEquals(inventory[a],x,y)
+            assertEquals(inventory[a],x.back(),y.back())
+        }
+        assertEquals(Panel.Bills,initial.openInternalPath(concrete(inventory[35])).back().panel)
+        assertEquals(Panel.AiSettings,initial.openInternalPath("/settings/ai/keys").back().panel)
+        assertEquals(Panel.NotFound,initial.openInternalPath("/planned/subscriptions/gone").panel)
+    }
+
+    @Test fun suspendedWorkAndReplacedBooksCannotBeDisplacedByAnyRoute(){
+        val original=session
+        val locked=listOf(original.copy(saving=true),original.copy(clockConflict=true),original.copy(identityLab=IdentityFlow()),
+            original.copy(draft=book.begin()),original.copy(panel=Panel.AutomationEditor),original.copy(panel=Panel.AccountEdit))
+        val stale=book.copy()
+        for(path in inventory.map(::concrete)){
+            for(state in locked)assertSame(path,state,state.openInternalPath(path))
+            assertSame(path,original,original.openInternalPath(path,stale))
+        }
+    }
+
+    @Test fun detailsPreferTypedBooksAndReservedChildrenOverDynamicIds(){
+        assertEquals(Panel.VehicleDetail,session.openInternalPath("/account/vehicle").panel)
+        assertEquals(Panel.LoanDetail,session.openInternalPath("/account/loan").panel)
+        assertEquals(Panel.NotFound,session.openInternalPath("/loans/vehicle").panel)
+        assertEquals(Panel.NotFound,session.openInternalPath("/accounts/vehicles/loan").panel)
+        assertEquals(Panel.PayeeSettings,session.openInternalPath("/settings/payees/settings").panel)
+        val created=session.openInternalPath("/transactions/automations/new")
+        assertNotEquals("rule",created.autoDraft!!.id)
+        assertEquals(Panel.Automations,created.back().panel)
+        assertEquals(Panel.NotFound,session.openInternalPath("/portfolios/portfolio/import-transactions/extra").panel)
+    }
+
+    @Test fun archivedBudgetIsReadOnlyAndBackReturnsToCurrentPlan(){
+        val old=sample.catalog.budget!!.copy(id="archive",lines=emptyList())
+        val l=sample.copy(catalog=sample.catalog.copy(budgetHistory=listOf(old)))
+        val archive=Session(ledger=l).openInternalPath("/budget/archive")
+        assertEquals("archive",archive.historyPlanId)
+        assertEquals(Panel.Budget,archive.panel)
+        assertNull(archive.back().historyPlanId)
+        assertSame(l,archive.back().ledger)
+        assertNull(archive.back().back().panel)
+    }
+
+    @Test fun firstUseNeverExposesWorkspaceOrCreatesAnIdentityGrant(){
+        val initial=Session(firstRun=true)
+        for(path in inventory.take(85).map(::concrete)+"/"){
+            val next=initial.openInternalPath(path)
+            assertEquals(path,IdentityPage.SignIn,next.identityLab?.page)
+            assertNull(next.ledger)
+            assertNull(next.panel)
+        }
+        val reset=initial.openInternalPath("/reset-password").identityLab!!
+        assertEquals(IdentityIssue.InvalidLink,reset.issue)
+        assertFalse(reset.resetAuthorized)
+        assertSame(initial,initial.openInternalPath("/reset-password?token=invalid"))
+    }
+}

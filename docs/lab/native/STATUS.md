@@ -1106,3 +1106,24 @@ Run 50410686793 on dffe4f6 had one failure out of 559. The compact
 type picker merged the live count into its button semantics. Surface
 that count independently and keep the same merged-tree test. The new
 run must verify both the search text and the result after filtering.
+
+## G-N2 / G-N4 · Route reconstruction against the frozen web router
+
+Baseline 86a47ef passed 498 app and 61 shared tests. The router still
+matches bff4764c6403540bafcf903acb06f3f8c698ed0c. RouteCoverageTest reads
+the 96 records in order and asserts their destination, book identity and
+the absence of document requests. It includes 14 parameterized records,
+missing targets, stale books, aliases, archive navigation and first use.
+RouteGuardTest applies synthetic access conditions after redirect resolution.
+Explicit sign-in demonstrations in a local book have their own guest state.
+No route grants real access or accepts reset credentials or external links.
+
+Search also exposes ten nested shortcuts with return to the directory.
+Previous budget links open a read-only period with journal drill-down.
+The structural cases include actual Compose input and destination checks.
+This change does not certify the business logic of all 87 component pages.
+Keep production auth, device acceptance and the release gate open.
+
+References include [Vue redirect guards](https://router.vuejs.org/guide/essentials/redirect-and-alias.html),
+[Android conditional navigation](https://developer.android.com/guide/navigation/use-graph/conditional)
+and [Compose navigation tests](https://developer.android.com/guide/navigation/testing/compose).

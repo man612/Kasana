@@ -97,6 +97,42 @@ private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Desti
     return listOf("" to shortcuts) + features + listOf(s("Laporan","Reports") to reports, s("Laboratorium","Lab") to tools)
 }
 
+// These shortcuts share the same guarded, book-scoped dispatch as the
+// compatibility tests. Search terms are never interpreted as routes.
+private fun nestedDestinations(s:Style,model:LabModel,book:Ledger):List<Destination> {
+    fun item(tag:String,label:String,feature:FeatureRoute,path:String,terms:String,simulation:Boolean=false)=
+        Destination("jump-"+tag,label,feature.glyph(),terms,if(simulation)s("Simulasi lokal","Local demo")else null){
+            model.update{
+                if(panel!=Panel.Directory)this else {
+                    val next=openInternalPath(path,book)
+                    if(next===this || next.panel==Panel.NotFound)this else next.copy(directoryReturn=next.panel)
+                }
+            }
+        }
+    return listOf(
+        item("reconcile",s("Periksa transaksi ganda","Review duplicates"),FeatureRoute.Optimizations,
+            "/transactions/optimizations/reconciliation","rekonsiliasi duplikat reconciliation duplicate"),
+        item("transfer",s("Cari pasangan transfer","Find transfer pairs"),FeatureRoute.Optimizations,
+            "/transactions/optimizations/transfers","deteksi transfer antar rekening match"),
+        item("new-rule",s("Buat aturan otomatis","Create automation"),FeatureRoute.Automations,
+            "/transactions/automations/new","otomasi aturan baru new rule"),
+        item("payee",s("Aturan penerima","Payee settings"),FeatureRoute.Payees,
+            "/settings/payees/settings","pengaturan penerima pengirim payee detection"),
+        item("export",s("Atur ekspor","Configure export"),FeatureRoute.ImportExport,
+            "/settings/data-management/export/configure","unduh data export transaksi"),
+        item("platforms",s("Platform venture","Venture platforms"),FeatureRoute.Venture,
+            "/venture/platforms","platform pendanaan venture"),
+        item("sessions",s("Sesi aktif","Active sessions"),FeatureRoute.Security,
+            "/settings/security/sessions","perangkat masuk sesi devices sessions",true),
+        item("methods",s("Metode masuk","Login methods"),FeatureRoute.Security,
+            "/settings/security/login-methods","login autentikasi kunci akses",true),
+        item("connected",s("Aplikasi terhubung","Connected apps"),FeatureRoute.Ai,
+            "/settings/ai/connected-apps","izin aplikasi terhubung permissions",true),
+        item("models",s("Profil model AI","AI profiles"),FeatureRoute.Ai,
+            "/settings/ai/models","penyedia model profil",true)
+    )
+}
+
 @Composable
 internal fun SearchEntry(value: String, hint: String, tag: String, change: (String) -> Unit) {
     val s = style
@@ -136,9 +172,12 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
             .sortedBy { if (it.title.startsWith(term, true)) 0 else 1 }
     }
     val catalog = remember(s,model) { destinations(s,model) }
-    val groups = remember(query,catalog) {
+    val nested=remember(s,model,book){nestedDestinations(s,model,book)}
+    val groups = remember(query,catalog,nested) {
         val tokens = query.trim().split(' ').filter { it.isNotBlank() }
-        catalog.mapNotNull { (group, rows) ->
+        val sections=if(query.trim().length<2)catalog else
+            listOf(s("Pintasan","Shortcuts") to nested)+catalog
+        sections.mapNotNull { (group, rows) ->
             val hits = rows.filter { row ->
                 val terms = "$group ${row.title} ${row.terms}"
                 tokens.all { terms.contains(it,ignoreCase=true) }

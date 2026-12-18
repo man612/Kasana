@@ -99,6 +99,21 @@ private fun budgetAmount(digits:String):Long? =
         }
         return
     }
+    if(session.panel==Panel.Budget && session.historyPlanId!=null){
+        val prior=ledger.catalog.budgetHistory.singleOrNull{it.id==session.historyPlanId}
+        if(prior!=null){
+            Card{
+                PanelHeading(LajurGlyph.Calendar,s.month(java.time.YearMonth.from(prior.start)),s("Arsip anggaran","Budget archive"))
+                FittedRollingMoney(prior.lines.fold(0L){sum,line->checkedSum(sum,line.assigned)},26)
+                Label(s("Total alokasi","Total assigned"),13,color=s.muted)
+            }
+            ArchivedLines(ledger,prior,model)
+        }else Label(s("Periode tidak ditemukan","Period unavailable"),14)
+        Action(s("Anggaran saat ini","Current budget"),Modifier.fillMaxWidth().testTag("budget-current")){
+            model.update{if(panel==Panel.Budget && ledger===session.ledger)copy(historyPlanId=null)else this}
+        }
+        return
+    }
     val firstMonth = if(ledger.catalog.budget==null) java.time.YearMonth.from(ledger.asOf) else null
     if(firstMonth!=null && session.panel!=Panel.BudgetLineCreate) {
         if(session.panel!=Panel.Budget) {
@@ -414,19 +429,24 @@ private fun CompareBudget(ledger:Ledger, plan:BudgetPlan) {
                 glyph=LajurGlyph.Calendar,modifier=Modifier.testTag("history-"+old.id),
                 open={open=if(open==old.id)null else old.id})
             if(open==old.id) {
-                if(old.lines.isEmpty()) Label(s("Tanpa alokasi","No allocations"),13,color=s.muted,modifier=Modifier.padding(14.dp))
-                old.lines.forEach { line ->
-                    SheetRule()
-                    val net=remember(book,old,line){book.budgetNet(line,old)}
-                    CatalogRow(line.name,s("Sisa dari ","Left of ")+s.money(line.assigned),
-                        checkedSum(line.assigned,net),modifier=Modifier.testTag("history-line-"+line.id),open={
-                            model.update {
-                                if(panel!=Panel.Budget || ledger!==book) this
-                                else openJournal(JournalFilter(source=JournalSource.Budget(line.id))).copy(directoryReturn=null)
-                            }
-                        })
-                }
+                ArchivedLines(book,old,model)
             }
         }
+    }
+}
+
+@Composable private fun ArchivedLines(book:Ledger,old:BudgetPlan,model:LabModel){
+    val s=style
+    if(old.lines.isEmpty()) Label(s("Tanpa alokasi","No allocations"),13,color=s.muted,modifier=Modifier.padding(14.dp))
+    old.lines.forEach { line ->
+        SheetRule()
+        val net=remember(book,old,line){book.budgetNet(line,old)}
+        CatalogRow(line.name,s("Sisa dari ","Left of ")+s.money(line.assigned),
+            checkedSum(line.assigned,net),modifier=Modifier.testTag("history-line-"+line.id),open={
+                model.update {
+                    if(panel!=Panel.Budget || ledger!==book) this
+                    else openJournal(JournalFilter(source=JournalSource.Budget(line.id))).copy(directoryReturn=null,historyPlanId=null)
+                }
+            })
     }
 }

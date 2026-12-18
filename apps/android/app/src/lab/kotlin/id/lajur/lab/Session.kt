@@ -53,6 +53,7 @@ internal data class Session(
     val walletMode: Boolean = false, val walletHidden: Boolean = false, val accountSort: AccountSort = AccountSort.Auto, val correctionUndoAccountId: String? = null,
     val selectedGroupId: String? = null, val selectedGroupMemberId: String? = null, val groupIssue: GroupIssue? = null,
     val categoryIssue: CategoryIssue? = null, val categoryParentId:String?=null, val categoryOrigin:Panel?=null, val goalIssue:GoalIssue?=null, val trackerIssue:TrackerIssue?=null, val selectedTrackerRow:String?=null, val selectedTrashId:String?=null, val trashFailed:Boolean=false, val selectedBillId:String?=null, val billIssue:BillIssue?=null,
+    val historyPlanId:String?=null,
     val selectedBudgetLineId:String?=null,val budgetIssue:BudgetIssue?=null,
     val selectedLoanId:String?=null,val selectedLoanPaymentId:String?=null,val loanIssue:LoanIssue?=null,
     val selectedAccountGroupId:String?=null,val accountGroupParentId:String?=null,val selectedAccountGroupMember:String?=null,val accountGroupIssue:AccountGroupIssue?=null,val groupReturnId:String?=null,
@@ -90,7 +91,10 @@ internal data class Session(
     fun back(): Session = when {
         saving -> this
         panel != null && panel == directoryReturn && panel != Panel.AutomationEditor && draft == null ->
-            copy(panel = Panel.Directory, directoryReturn = null, feature = null)
+            copy(panel = Panel.Directory, directoryReturn = null, feature = null,
+                journalExport=false,exportStatus=null,lastExportSpec=null,exportRequest=null,
+                optimizeSelection=emptySet(),optimizeScan=null,optimizeQuery="",optimizeKeep=null,optimizeEvent=null,
+                optimizeMerge=false,optimizeError=false,optimizeTab=0,payeeSettingsError=false)
         panel in setOf(Panel.Split, Panel.Tags) && pickerBaseline != null && pickerBaseline.key == draft?.key ->
             copy(panel = Panel.Editor, draft = pickerBaseline, pickerBaseline = null)
         panel==Panel.Duplicate -> copy(panel=duplicateOrigin?:Panel.Receipt,duplicateOrigin=null)
@@ -101,6 +105,7 @@ internal data class Session(
         panel==Panel.TemplateApply -> copy(panel=Panel.Templates,pendingTemplateId=null)
         panel==Panel.Templates -> copy(panel=Panel.Editor)
         panel==Panel.BankConnectionDetail -> copy(panel=Panel.BankConnections,bankConnectionId=null)
+        panel==Panel.Budget && historyPlanId!=null -> copy(historyPlanId=null)
         panel==Panel.RouteCheck -> copy(panel=Panel.Directory)
         panel==Panel.NotFound -> copy(panel=if(notFoundFromCheck)Panel.RouteCheck else null,notFoundFromCheck=false)
         panel==Panel.OAuthConsent -> copy(panel=Panel.AiConnectedApps)

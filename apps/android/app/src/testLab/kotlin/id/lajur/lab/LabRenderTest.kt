@@ -1699,6 +1699,70 @@ class LabRenderTest {
         assertEquals(original,ui.activity.model.state.value.ledger)
     }
 
+    @Test fun structuralRedirectsReachTheActualSurfacesThroughTextInput(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        fun open(path:String){
+            ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck,identityLab=null,tab=Tab.Journal,english=false)}}
+            ui.onNodeWithTag("route-check-value").performTextReplacement(path)
+            ui.onNodeWithTag("route-check-open").performScrollTo().performClick()
+            ui.waitForIdle()
+            assertSame(book,model.state.value.ledger)
+        }
+        for(path in listOf("/","/app")){
+            open(path)
+            ui.onNodeWithTag("balance").assertIsDisplayed()
+            assertEquals(Tab.Dashboard,model.state.value.tab)
+            assertNull(model.state.value.panel)
+        }
+        open("/accounts/integrations")
+        assertEquals(Tab.Accounts,model.state.value.tab)
+        ui.onNodeWithTag("portfolio-summary").assertExists()
+        open("/planned/subscriptions")
+        ui.onNodeWithTag("bill-create").performScrollTo().assertIsDisplayed()
+        val billId=book.bills.first().id
+        open("/planned/subscriptions/"+billId)
+        ui.onNodeWithTag("bill-edit").performScrollTo().assertIsDisplayed()
+        assertEquals(billId,model.state.value.selectedBillId)
+        ui.runOnIdle{model.update{back()}}
+        ui.onNodeWithTag("bill-create").performScrollTo().assertIsDisplayed()
+        open("/planned/subscriptions/gone")
+        ui.onNodeWithTag("route-notfound-back").performScrollTo().performClick()
+        assertNull(model.state.value.selectedBillId)
+        for(path in listOf("/settings/ai/keys","/settings/ai/endpoints")){
+            open(path)
+            ui.onNodeWithTag("ai-profile-add").performScrollTo().assertIsDisplayed()
+        }
+        open("/settings/ai-integrations")
+        ui.onNodeWithTag("consent-open").performScrollTo().assertIsDisplayed()
+        open("/auth")
+        ui.onNodeWithTag("identity-screen").assertIsDisplayed()
+        ui.onNodeWithTag("balance").assertDoesNotExist()
+        assertNull(model.state.value.identityLab!!.pending)
+        assertEquals(id.lajur.mobile.IdentityPage.SignIn,model.state.value.identityLab!!.page)
+    }
+
+    @Test fun searchNestedActionsAndReturnWithoutChangingAnySession(){
+        start()
+        val model=ui.activity.model
+        val state=model.state.value
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-search").performTextReplacement("devices")
+        ui.onNodeWithTag("jump-sessions").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("security-revoke-all").performScrollTo().assertIsDisplayed()
+        ui.runOnIdle{model.update{back()}}
+        ui.onNodeWithTag("menu-search").assertExists()
+        ui.onNodeWithTag("menu-search").performTextReplacement("new rule")
+        ui.onNodeWithTag("jump-new-rule").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.AutomationEditor,model.state.value.panel)
+        ui.runOnIdle{model.update{back()}}
+        assertEquals(Panel.Directory,model.state.value.panel)
+        assertSame(state.ledger,model.state.value.ledger)
+        assertSame(state.securityLab,model.state.value.securityLab)
+    }
+
     @Test fun internalLegacyPathsAndUnknownRecoveryNeverExposeExternalUrl(){
         start()
         val current=ui.activity.model.state.value
