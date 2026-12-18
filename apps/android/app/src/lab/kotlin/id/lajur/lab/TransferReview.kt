@@ -207,8 +207,9 @@ internal class TransferExercise(private val scenario:ProofScenario=ProofScenario
     val source=Account(id(),"Tunai","#277359","TN",250000L)
     val target=Account(id(),"Tabungan","#426bb9","TB",0L)
     private val authority=SyntheticGrantSource { android.os.SystemClock.elapsedRealtime() }.apply {
-        replace(BookGrants("7",setOf(source.id,target.id),source.opening,
-            "demo",mapOf("cash" to source.id,"savings" to target.id),source.id))
+        connect(GrantBinding("7","demo",mapOf("cash" to source.id,"savings" to target.id),"cash")){
+            listOf(source,target).map{GrantAccount(it.id,7,"IDR",it.opening,"active",GrantRole(true))}
+        }
     }
     private val gate=LinkedTransfers(TransferDesk(BookSync<Long>()),authority)
     private val link=BookLink("demo","7",mapOf("cash" to source.id,"savings" to target.id))

@@ -337,6 +337,25 @@ internal data class BookLink(val book:String,val actor:String,val accounts:Map<S
 internal data class BookGrants(val actor:String,val ownedIdr:Set<String>,val sourceBalance:Long,
     val book:String,val bindings:Map<String,String>,val balanceAccount:String)
 
+// Only these projected fields from the two synthetic /accounts rows
+// are needed. A shared row may be visible without granting ownership.
+@Serializable internal data class GrantRole(val isOwner:Boolean)
+@Serializable internal data class GrantAccount(val id:String,val userId:Int,val currencyCode:String,
+    val currentBalance:Long,val status:String,val share:GrantRole?)
+internal class GrantBinding(val actor:String,val book:String,bindings:Map<String,String>,val from:String) {
+    private val ids=bindings.toMap()
+    fun project(rows:List<GrantAccount>):BookGrants? {
+        val account=ids[from]?:return null
+        if(!actorId(actor) || book.isBlank() || ids.size!=2 || ids.keys.any{it.isBlank()} ||
+            ids.values.toSet().size!=2 || !ids.values.all(::canonical) || rows.size!=2)return null
+        val byId=rows.associateBy{it.id}
+        if(byId.keys!=ids.values.toSet() || rows.any{
+                it.userId.toString()!=actor || it.currencyCode!="IDR" || it.status!="active" || it.share?.isOwner!=true
+            })return null
+        return BookGrants(actor,byId.keys.toSet(),byId.getValue(account).currentBalance,book,ids,account)
+    }
+}
+
 // An independent, serial, in-memory authority for the disconnected lab.
 // Each installation owns its own source. Replacing a session (even with
 // identical facts) or revoking it retires every answer from that revision.
@@ -348,23 +367,52 @@ internal class SyntheticGrantSource(
     // Never refresh the deadline by answering the same request again.
     private val lifetimeMillis=60_000L
     private var revision=Any()
-    private var facts:BookGrants?=null
-    class Answer internal constructor(internal val request:LinkedTransfers.Request,internal val revision:Any)
-    @Synchronized fun replace(next:BookGrants?) {
+    private var lookup:(()->BookGrants?)?=null
+    private var latest:LinkedTransfers.Request?=null
+    private var answered=false
+    class Answer internal constructor(internal val request:LinkedTransfers.Request,
+        internal val revision:Any,internal val snapshot:BookGrants)
+    @Synchronized private fun reset(read:(()->BookGrants?)?) {
         revision=Any()
-        facts=next?.copy(ownedIdr=next.ownedIdr.toSet(),bindings=next.bindings.toMap())
+        latest=null
+        lookup=read
     }
-    @Synchronized fun request()=LinkedTransfers.Request(revision,clockMillis())
-    @Synchronized fun answer(request:LinkedTransfers.Request)=facts?.let{Answer(request,revision)}
+    fun replace(next:BookGrants?) {
+        val copy=next?.copy(ownedIdr=next.ownedIdr.toSet(),bindings=next.bindings.toMap())
+        reset { copy }
+    }
+    fun connect(binding:GrantBinding,read:()->List<GrantAccount>?) {
+        reset { read()?.let(binding::project) }
+    }
+    @Synchronized fun request():LinkedTransfers.Request {
+        answered=false
+        return LinkedTransfers.Request(revision,clockMillis()).also{latest=it}
+    }
+    fun answer(request:LinkedTransfers.Request):Answer? {
+        val read=synchronized(this){
+            if(latest!==request || answered || request.revision!==revision)return null
+            answered=true
+            lookup?:return null
+        }
+        // Fetch only after the initial journal observation. A blocked reader
+        // must not prevent a separate worker from revoking the session.
+        val snapshot=try { read() } catch(e:Exception) {
+            if(e is java.util.concurrent.CancellationException)throw e
+            null
+        }?:return null
+        return synchronized(this){
+            if(request!==latest || request.revision!==revision)null else Answer(request,revision,snapshot)
+        }
+    }
     fun publication(answer:Answer)=PublicationGate { publish ->
         synchronized(this) { current(answer)!=null && publish() }
     }
     @Synchronized fun current(answer:Answer):BookGrants? {
-        if(answer.revision!==revision || answer.request.revision!==revision)return null
+        if(answer.request!==latest || answer.revision!==revision || answer.request.revision!==revision)return null
         val now=clockMillis()
         val start=answer.request.startedAt
         if(now<start || now-start !in 0L until lifetimeMillis)return null
-        return facts
+        return answer.snapshot
     }
 }
 

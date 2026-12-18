@@ -424,8 +424,18 @@ internal class LabModel(application: Application, device: BookStore) : AndroidVi
             val result=withContext(Dispatchers.Default){runCatching{ledger.importRegister(p,true,java.util.UUID.randomUUID().toString())}}
             if(ticket!=generation||mutable.value.panel!=Panel.RegisterImport)return@launch
             mutable.value=result.fold(onSuccess={(next,r)->c.copy(ledger=next,saving=false,undoLedger=ledger,saved=true,correctionUndoAccountId=null,
-                register=RegisterWizard(format=c.register.format,result=r))},onFailure={c.copy(saving=false,register=c.register.copy(issue=CsvIssue.Commit))})
+                register=RegisterWizard(format=c.register.format,result=r,undo=RegisterUndo(ledger,next)))},onFailure={c.copy(saving=false,register=c.register.copy(issue=CsvIssue.Commit))})
         }
+    }
+    // One state transition. A delayed tap from a prior result cannot
+    // close another panel or undo an unrelated edit.
+    fun finishRegister(expected:RegisterWizard,undoImport:Boolean)=update {
+        if(panel!=Panel.RegisterImport || register!==expected || expected.result==null)return@update this
+        val change=expected.undo?:return@update this
+        if(ledger!==change.after || undoLedger!==change.before)return@update this
+        val closed=copy(panel=null,register=RegisterWizard(),registerConsent=null)
+        if(undoImport)closed.copy(ledger=change.before,undoLedger=null,correctionUndoAccountId=null,saved=false)
+        else closed.copy(tab=Tab.Accounts)
     }
     fun pastePortfolioCsv(text:String){
         val c=mutable.value

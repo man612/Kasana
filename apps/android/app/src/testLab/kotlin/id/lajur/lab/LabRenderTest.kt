@@ -2583,6 +2583,62 @@ class LabRenderTest {
         assertSame(next,model.state.value.ledger)
     }
 
+    @Test fun registerCompletionCannotUndoAnotherBookOrCloseTheWrongScreen(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value.ledger!!
+        val text="Account,Date,Payee,Outflow,Inflow\nDana (IDR),"+before.asOf.minusDays(1)+",Bus,12000,0"
+        val preview=before.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val (after,result)=before.importRegister(preview,true,"undo")
+        val wizard=RegisterWizard(result=result,undo=RegisterUndo(before,after))
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.RegisterImport,register=wizard,ledger=after,undoLedger=before,saved=true)}
+            model.finishRegister(wizard.copy(),true)
+            assertSame(after,model.state.value.ledger)
+            val replacement=after.copy(asOfTime=after.asOfTime.minusMinutes(1))
+            model.update{copy(ledger=replacement)}
+            model.finishRegister(wizard,true)
+            assertSame(replacement,model.state.value.ledger)
+            model.update{copy(ledger=after,panel=Panel.DataImport)}
+            model.finishRegister(wizard,false)
+            assertEquals(Panel.DataImport,model.state.value.panel)
+            model.update{copy(panel=Panel.RegisterImport)}
+        }
+        ui.onNodeWithTag("register-undo").performScrollTo().performClick()
+        assertSame(before,model.state.value.ledger)
+        assertNull(model.state.value.undoLedger)
+        assertNull(model.state.value.panel)
+        ui.runOnIdle{
+            model.update{copy(ledger=after,undoLedger=before,saved=true)}
+            model.finishRegister(wizard,true)
+            assertSame(after,model.state.value.ledger)
+            assertSame(before,model.state.value.undoLedger)
+        }
+    }
+
+    @Test fun ambiguousRegisterExplainsHowToCorrectTheExactPastedRow(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val text="Account,Date,Payee,Outflow,Inflow\nDana (IDR),"+book.asOf.minusDays(1)+",Bus,12.000,0"
+        ui.runOnIdle{model.update{copy(panel=Panel.RegisterImport,english=false,dark=false)}}
+        ui.onNodeWithTag("import-use-text").performClick()
+        ui.onNodeWithTag("register-paste").performTextReplacement(text)
+        ui.onNodeWithTag("register-read").performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview!=null}}
+        ui.onNodeWithText("Pemisah angka",substring=true,useUnmergedTree=true).assertIsDisplayed()
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        capture("register-amount-light-id-390",dialog=true)
+        ui.onNodeWithTag("register-retry").performClick()
+        ui.onNodeWithTag("register-paste").assertTextContains(text).performTextReplacement(text.replace("12.000","12000"))
+        ui.onNodeWithTag("register-read").performClick()
+        ui.waitUntil(20000){ui.runOnIdle{model.state.value.register.preview?.ready==true}}
+        ui.onNodeWithTag("register-period").assertExists()
+        assertEquals(-12000L,model.state.value.register.preview!!.total)
+        ui.onNodeWithTag("register-commit").assertIsNotEnabled()
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun ynabRegisterCreatesNewAccountAndKeepsExistingBalances(){
         start()
         val original=ui.activity.model.state.value.ledger!!
@@ -2602,6 +2658,10 @@ class LabRenderTest {
         val a=l.accounts.single{it.name=="YNAB · Uji (IDR)"}
         assertEquals(95000L,l.balances.getValue(a));assertTrue(original.accounts.all{l.balances[it]==original.balances[it]})
         capture("ynab-register-done-id-390",dialog=true)
+        ui.onNodeWithTag("register-done").performClick()
+        assertEquals(Tab.Accounts,ui.activity.model.state.value.tab)
+        assertNull(ui.activity.model.state.value.panel)
+        assertSame(l,ui.activity.model.state.value.ledger)
     }
 
     @Test @Config(qualifiers="in-rID-w390dp-h844dp-port-night-mdpi")

@@ -797,4 +797,113 @@ class TransferJournalTest {
             }
         } finally { path.delete() }
     }
+
+    @Test fun accountProjectionBeforeAndAfterPostingMatchesHttpContractOnColdReopen()=temporary { disk ->
+        val raw=File(requireNotNull(System.getProperty("lajur.transferContract"))).readText()
+        val evidence=decodeReceipt(raw,true)!!
+        val ids=mapOf("cash" to evidence.legs[0].account,"bank" to evidence.legs[1].account)
+        val source=GrantBinding("7","demo",ids,"cash")
+        val link=BookLink("demo","7",ids)
+        // Exact fields projected by the isolated GET /accounts test.
+        fun projected(posted:Boolean):List<GrantAccount> {
+            val wire=evidence.legs.joinToString(",",prefix="[",postfix="]"){leg->
+                val balance=if(posted)leg.signedRupiah else 0L
+                """{"id":"${leg.account}","userId":7,"currencyCode":"IDR","currentBalance":$balance,"status":"active","share":{"isOwner":true}}"""
+            }
+            return kotlinx.serialization.json.Json.decodeFromString<List<GrantAccount>>(wire)
+        }
+        var rows=projected(false)
+        var calls=0
+        authority.connect(source){calls++;rows.toList()}
+        fun fresh():LinkedTransfers {
+            val gate=LinkedTransfers(disk.desk(),authority)
+            val count=calls
+            val request=gate.begin("demo","cash","bank",link)!!
+            assertEquals(count,calls)
+            val answer=authority.answer(request)
+            assertNull(authority.answer(request))
+            assertEquals(count+1,calls)
+            assertTrue(gate.complete(request,answer))
+            return gate
+        }
+        val writer=fresh()
+        val op=writer.prepare(evidence.command,12500L)!!
+        assertEquals(ids["cash"],op.account)
+        assertEquals(ids["bank"],op.to)
+        rows=projected(true).reversed()
+        assertEquals(-12500L,source.project(rows)!!.sourceBalance)
+        val reader=fresh()
+        val ticket=reader.lookup()!!
+        assertEquals(ProofState.Verified,reader.inspect(ticket,response(null).copy(body=raw)))
+        assertNull(fresh().prepare(evidence.command,12500L))
+        assertEquals(evidence.legs.first().pair,disk.open().snapshot()!!.single().pair)
+    }
+
+    @Test fun visibleSharedArchivedAndIncompleteAccountsNeverAuthorizeAReservation()=temporary { disk ->
+        val ids=mapOf("cash" to a,"bank" to b)
+        val binding=GrantBinding("7","book",ids,"cash")
+        val link=BookLink("book","7",ids)
+        val source=GrantAccount(a,7,"IDR",12500L,"active",GrantRole(true))
+        val target=source.copy(id=b,currentBalance=0L)
+        val gate=LinkedTransfers(disk.desk(),authority)
+        val invalid=listOf(listOf(source),listOf(source,source),listOf(source,target,target),
+            listOf(source,target.copy(userId=8)),listOf(source,target.copy(share=GrantRole(false))),
+            listOf(source.copy(share=null),target),listOf(source.copy(status="archived"),target),
+            listOf(source,target.copy(currencyCode="USD")),listOf(source,target.copy(id=id())))
+        for(rows in invalid){
+            authority.connect(binding){rows}
+            val check=gate.begin("book","cash","bank",link)!!
+            assertFalse(gate.complete(check,authority.answer(check)))
+            assertNull(gate.prepare(key,12500L))
+        }
+        assertTrue(disk.open().snapshot()!!.isEmpty())
+    }
+
+    @Test fun newReadInvalidatesAnOlderAnswerAcrossTwoViewsEvenOnReadFailure()=temporary { disk ->
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        var available=true
+        authority.connect(GrantBinding("7","book",ids,"cash")){
+            if(!available)throw java.io.IOException("synthetic read unavailable")
+            ids.values.map{GrantAccount(it,7,"IDR",0L,"active",GrantRole(true))}
+        }
+        val first=LinkedTransfers(disk.desk(),authority)
+        val waiting=first.begin("book","cash","bank",link)!!
+        assertTrue(first.complete(waiting,authority.answer(waiting)))
+        available=false
+        val second=LinkedTransfers(disk.desk(),authority)
+        val newer=second.begin("book","cash","bank",link)!!
+        assertFalse(second.complete(newer,authority.answer(newer)))
+        assertNull(first.prepare(key,12500L))
+        assertTrue(disk.open().snapshot()!!.isEmpty())
+    }
+
+    @Test fun replacingSessionWhileAccountLookupIsBlockedDiscardsTheLateResult()=temporary { disk ->
+        val ids=mapOf("cash" to a,"bank" to b)
+        val link=BookLink("book","7",ids)
+        val entered=java.util.concurrent.CountDownLatch(1)
+        val release=java.util.concurrent.CountDownLatch(1)
+        val pool=Executors.newSingleThreadExecutor()
+        val completed=java.util.concurrent.atomic.AtomicBoolean(false)
+        authority.connect(GrantBinding("7","book",ids,"cash")){
+            entered.countDown()
+            check(release.await(5,TimeUnit.SECONDS))
+            completed.set(true)
+            ids.values.map{GrantAccount(it,7,"IDR",0L,"active",GrantRole(true))}
+        }
+        try {
+            val gate=LinkedTransfers(disk.desk(),authority)
+            val wait=gate.begin("book","cash","bank",link)!!
+            val future=pool.submit<SyntheticGrantSource.Answer?> { authority.answer(wait) }
+            assertTrue(entered.await(3,TimeUnit.SECONDS))
+            authority.replace(null)
+            release.countDown()
+            val answer=future.get(3,TimeUnit.SECONDS)
+            assertTrue(completed.get())
+            assertNull(answer)
+            assertFalse(gate.complete(wait,answer))
+            assertNull(gate.prepare(key,12500L))
+            assertTrue(disk.open().snapshot()!!.isEmpty())
+        } finally { release.countDown();pool.shutdownNow() }
+    }
 }

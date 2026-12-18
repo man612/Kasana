@@ -9,7 +9,7 @@ import java.security.MessageDigest
 import java.util.Locale
 
 internal enum class RegisterFormat(val title:String){Ynab("YNAB"),Wallet("Wallet (BudgetBakers)")}
-internal enum class RegisterIssue{Width,Account,Currency,Date,Amount,Direction,Metadata,Opening,Transfer}
+internal enum class RegisterIssue{Width,Account,Currency,Date,Amount,AmbiguousAmount,Direction,Metadata,Opening,Transfer}
 internal data class RegisterRow(val index:Int,val account:String,val stamp:LocalDateTime,val signed:Long,
     val opening:Boolean=false,val transfer:Boolean=false,val target:String?=null,val category:String="",val payee:String="",
     val note:String="",val labels:String="",val payment:String="bankTransfer",val currencyUnknown:Boolean=false,val rawPayment:String="")
@@ -31,6 +31,8 @@ internal class RegisterPreview(val book:Ledger,val order:CsvDateOrder,val format
     val pairs=java.util.Collections.unmodifiableMap(pairs.toMap())
     val byAccount=this.rows.groupBy{it.account}
     val names=byAccount.keys.toList()
+    val firstDate=rows.minOfOrNull{it.stamp.toLocalDate()}
+    val lastDate=rows.maxOfOrNull{it.stamp.toLocalDate()}
     val unknownCurrency=rows.any{it.currencyUnknown}
     val ordinaryCount=rows.count{!it.opening&&!it.transfer}
     val transferCount=pairs.size/2
@@ -38,7 +40,10 @@ internal class RegisterPreview(val book:Ledger,val order:CsvDateOrder,val format
     val fingerprint=registerHash("register-v2\n"+format.name+"\n"+rows.map{it.recordKey()}.sorted().joinToString(""))
     // Old books only contain the old hash. No raw source exists to re-key them.
     val legacyFingerprint=registerHash(format.name+"\n"+rows.sortedBy{it.index}.joinToString("\n"){it.toString()})
-    val replay=fingerprint in book.catalog.registerFingerprints || legacyFingerprint in book.catalog.registerFingerprints
+    // Invalid rows never participate in a fingerprint. A valid subset
+    // matching an earlier file does not make the entire file a replay.
+    val replay=problems.isEmpty() && (fingerprint in book.catalog.registerFingerprints ||
+        legacyFingerprint in book.catalog.registerFingerprints)
     val full=names.size>100 || book.catalog.registerFingerprints.size>=100
     val conflict=names.map(::accountName).let{incoming->
         incoming.map{it.lowercase(Locale.ROOT)}.distinct().size!=incoming.size ||
@@ -50,34 +55,48 @@ internal class RegisterPreview(val book:Ledger,val order:CsvDateOrder,val format
     fun accountName(source:String)=format.title+" · "+source
 }
 internal data class RegisterResult(val accounts:Int,val transactions:Int,val transfers:Int,val total:Long)
+internal class RegisterUndo(val before:Ledger,val after:Ledger)
 internal data class RegisterWizard(val format:RegisterFormat=RegisterFormat.Ynab,val preview:RegisterPreview?=null,
-    val issue:CsvIssue?=null,val result:RegisterResult?=null)
+    val issue:CsvIssue?=null,val result:RegisterResult?=null,val undo:RegisterUndo?=null)
 private fun registerHash(value:String)=MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it)}
+// Compile once per process, not once per amount in a 2,000-row file.
+private val decimalIdr=Regex("[0-9]{1,12}(\\.0{1,8})?")
+private val groupedEnglish=Regex("[0-9]{1,3}(,[0-9]{3}){1,3}\\.0{1,8}")
+private val groupedIndonesian=Regex("[0-9]{1,3}(\\.[0-9]{3}){1,3},0{1,8}")
+private val ambiguousIdr=Regex("[0-9]{1,3}[.,]000")
+private val isoDay=Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+private val shortDay=Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}")
+private val currencySuffix=Regex("\\(([A-Za-z]{3})\\)\\s*$")
+private val transferLabel=Regex("(?i)Transfer\\s*:[\\s\\S]*")
+private val walletDay=DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm",Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
+
+private fun amountDigits(value:String)=when{
+    value.startsWith("IDR")->value.removePrefix("IDR")
+    else->value.removePrefix("Rp")
+}.trim()
+private fun ambiguousAmount(raw:String)=ambiguousIdr.matches(raw) && raw.any{it in '1'..'9'}
 private fun registerAmount(input:String):Long?{
-    val value=input.trim()
-    if(value.isEmpty())return 0L
-    val raw=when{
-        value.startsWith("IDR")->value.removePrefix("IDR")
-        else->value.removePrefix("Rp")
-    }.trim()
+    if(input.isEmpty())return 0L
+    val raw=amountDigits(input)
+    // "12.000" can mean 12 or 12000. Never silently choose either.
     val plain=when{
-        raw.isEmpty()->return null
-        raw.matches(Regex("[0-9]{1,12}(\\.0{1,8})?"))->raw
-        raw.matches(Regex("[0-9]{1,3}(,[0-9]{3}){1,3}\\.0{1,8}"))->raw.replace(",","")
-        raw.matches(Regex("[0-9]{1,3}(\\.[0-9]{3}){1,3},0{1,8}"))->raw.replace(".","").replace(',','.')
+        raw.isEmpty() || ambiguousAmount(raw)->return null
+        raw.matches(decimalIdr)->raw
+        raw.matches(groupedEnglish)->raw.replace(",","")
+        raw.matches(groupedIndonesian)->raw.replace(".","").replace(',','.')
         else->return null
     }
     return runCatching{BigDecimal(plain).longValueExact()}.getOrNull()?.takeIf{it in 0..ACCOUNT_INPUT_LIMIT}
 }
 private fun registerDate(value:String,format:RegisterFormat,order:CsvDateOrder):LocalDateTime?{
     val v=value.trim()
-    if(v.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))return runCatching{LocalDate.parse(v).atTime(12,0)}.getOrNull()
+    if(v.matches(isoDay))return runCatching{LocalDate.parse(v).atTime(12,0)}.getOrNull()
     if(format==RegisterFormat.Wallet){
         val iso=runCatching{OffsetDateTime.parse(v).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime()}.getOrNull()
         if(iso!=null)return iso
-        return runCatching{LocalDateTime.parse(v,DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm").withResolverStyle(ResolverStyle.STRICT))}.getOrNull()
+        return runCatching{LocalDateTime.parse(v,walletDay)}.getOrNull()
     }
-    if(!v.matches(Regex("[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}")))return null
+    if(!v.matches(shortDay))return null
     if(v.filter{it in "/.-"}.toSet().size!=1)return null
     val p=v.split('/','.','-').map{it.toInt()}
     return runCatching{(if(order==CsvDateOrder.DayFirst)LocalDate.of(p[2],p[1],p[0])else LocalDate.of(p[2],p[0],p[1])).atTime(12,0)}.getOrNull()
@@ -98,12 +117,12 @@ internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvD
         fun cell(key:String)=cols[key]?.let{raw[it].trim()}.orEmpty()
         val account=cell("account")
         if(account.isBlank()||account.length+format.title.length+3>120){problem(RegisterIssue.Account);continue}
-        val cur=if(format==RegisterFormat.Wallet)cell("currency").uppercase(Locale.ROOT)else Regex("\\(([A-Za-z]{3})\\)\\s*$").find(account)?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
+        val cur=if(format==RegisterFormat.Wallet)cell("currency").uppercase(Locale.ROOT)else currencySuffix.find(account)?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
         if((cur.isBlank()&&format==RegisterFormat.Wallet)||(cur.isNotEmpty()&&cur!="IDR")){problem(RegisterIssue.Currency);continue}
         val stamp=registerDate(cell("date"),format,order)
         if(stamp==null||stamp.toLocalDate() !in earliest..asOf||(stamp.toLocalDate()==asOf&&stamp.toLocalTime()>asOfTime)){problem(RegisterIssue.Date);continue}
         val payee=cell("payee")
-        if(format==RegisterFormat.Ynab && payee.matches(Regex("(?i)Transfer\\s*:\\s*.*")) &&
+        if(format==RegisterFormat.Ynab && payee.matches(transferLabel) &&
             (!payee.startsWith("Transfer : ",true) || payee.substringAfter(" : ").isBlank())){
             problem(RegisterIssue.Transfer);continue
         }
@@ -111,13 +130,15 @@ internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvD
         val opening=format==RegisterFormat.Ynab&&payee.equals("Starting Balance",true)
         val transfer=if(format==RegisterFormat.Ynab)payee.startsWith("Transfer : ",true)else cat.equals("Transfer, withdraw",true)
         val target=if(format==RegisterFormat.Ynab&&transfer)payee.substringAfter(" : ").trim()else null
+        fun amountIssue(vararg cells:String)=if(cells.any{ambiguousAmount(amountDigits(it))})
+            RegisterIssue.AmbiguousAmount else RegisterIssue.Amount
         val signed=if(format==RegisterFormat.Ynab){
             val out=registerAmount(cell("outflow"));val incoming=registerAmount(cell("inflow"))
-            if(out==null||incoming==null||(out>0&&incoming>0)){problem(RegisterIssue.Amount);continue}
+            if(out==null||incoming==null||(out>0&&incoming>0)){problem(amountIssue(cell("outflow"),cell("inflow")));continue}
             incoming-out
         }else{
             val amount=registerAmount(cell("amount"))
-            if(amount==null){problem(RegisterIssue.Amount);continue}
+            if(amount==null){problem(amountIssue(cell("amount")));continue}
             when(cell("type").lowercase(Locale.ROOT)){
                 "income"->amount
                 "expense"->-amount
@@ -143,16 +164,25 @@ internal fun Ledger.previewRegister(text:String,format:RegisterFormat,order:CsvD
     }
     val pairs=mutableMapOf<Int,Int>()
     val transfers=rows.filter{it.transfer}
-    val grouped=transfers.groupBy{it.stamp to kotlin.math.abs(it.signed)}
-    for(group in grouped.values){
-        fun candidates(r:RegisterRow)=group.filter{q->q.index!=r.index&&q.signed== -r.signed&&q.account!=r.account&&
-            (format==RegisterFormat.Wallet||(r.target==q.account&&q.target==r.account))}
-        for(r in group){
-            val possible=candidates(r)
-            val q=possible.singleOrNull()
-            if(q==null||candidates(q).singleOrNull()?.index!=r.index)problems.add(RegisterProblem(r.index,RegisterIssue.Transfer))
-            else pairs[r.index]=q.index
+    // Look up only opposite postings. Wallet has no explicit destination,
+    // so stop at a second distinct eligible account instead of building
+    // every possible pair. Confirm uniqueness in both directions.
+    val indexed=transfers.groupBy{it.stamp to it.signed}.mapValues{(_,group)->
+        group.groupBy{it.account to it.target}
+    }
+    fun opposite(r:RegisterRow):RegisterRow? {
+        val accounts=indexed[r.stamp to -r.signed]?:return null
+        if(format==RegisterFormat.Ynab){
+            val target=r.target?:return null
+            if(target==r.account)return null
+            return accounts[target to r.account]?.singleOrNull()
         }
+        return accounts.asSequence().filter{it.key.first!=r.account}.singleOrNull()?.value?.singleOrNull()
+    }
+    for(r in transfers){
+        val q=opposite(r)
+        if(q==null || opposite(q)?.index!=r.index)problems.add(RegisterProblem(r.index,RegisterIssue.Transfer))
+        else pairs[r.index]=q.index
     }
     return RegisterPreview(this,order,format,rows,problems.distinct(),pairs)
 }
@@ -166,7 +196,8 @@ internal fun Ledger.importRegister(preview:RegisterPreview,confirmUnknown:Boolea
         (r.opening||r.signed!=0L)&&(!r.transfer||!r.opening)})
     require(preview.pairs.keys==preview.rows.filter{it.transfer}.map{it.index}.toSet()&&preview.pairs.all{(a,b)->
         val left=byIndex[a];val right=byIndex[b]
-        left!=null&&right!=null&&a!=b&&preview.pairs[b]==a&&left.signed== -right.signed&&left.account!=right.account&&left.stamp==right.stamp
+        left!=null&&right!=null&&a!=b&&preview.pairs[b]==a&&left.signed== -right.signed&&left.account!=right.account&&left.stamp==right.stamp &&
+            (preview.format==RegisterFormat.Wallet || (left.target==right.account && right.target==left.account))
     })
     require(batchId.matches(Regex("[A-Za-z0-9-]{1,100}")))
     val names=preview.names.associateWith{preview.accountName(it)}
@@ -183,11 +214,24 @@ internal fun Ledger.importRegister(preview:RegisterPreview,confirmUnknown:Boolea
     val byName=preview.names.zip(newAccounts).toMap()
     val transferCategory=categories.single{it.icon=="arrow-swap-20-filled"}
     val existingIds=(entries+planned+deleted.flatMap{it.entries}).map{it.id}.toSet()
+    // Build lookup tables once. If two categories or payees claim the
+    // same label, preserve the existing single-match-only fallback.
+    val categoryIndex=java.util.TreeMap<String,MutableSet<Category>>(String.CASE_INSENSITIVE_ORDER)
+    for(category in categories.filterNot{it.protected}){
+        for(label in listOf(category.name,categoryPath(category.id)))
+            categoryIndex.getOrPut(label){mutableSetOf()}.add(category)
+    }
+    val payeeIndex=mutableMapOf<String,MutableSet<Payee>>()
+    for(payee in catalog.payees)for(alias in payee.aliases+payee.name){
+        val label=normalizePayeeName(alias)
+        if(label.isNotBlank() && label !in catalog.payeeDetection.ignored)
+            payeeIndex.getOrPut(label){mutableSetOf()}.add(payee)
+    }
     val entriesNew=preview.rows.filterNot{it.opening}.map{r->
         val id="register-"+batchId+"-row-"+r.index
         require(id !in existingIds)
-        val matchingCategory=categories.filter{!it.protected&&(it.name.equals(r.category,true)||categoryPath(it.id).equals(r.category,true))}.singleOrNull()
-        val matchingPayee=detectExistingPayee(r.payee)
+        val matchingCategory=categoryIndex[r.category]?.singleOrNull()
+        val matchingPayee=payeeIndex[normalizePayeeName(r.payee)]?.singleOrNull()
         val note=listOf(r.note,r.payee.takeIf{it.isNotBlank()}?.let{"Payee: "+it},r.category.takeIf{it.isNotBlank()}?.let{"Kategori: "+it},r.labels.takeIf{it.isNotBlank()}?.let{"Label: "+it},r.rawPayment.takeIf{it.isNotBlank()}?.let{"Pembayaran: "+it}).filterNotNull().filter{it.isNotBlank()}.joinToString(" · ")
         require(note.length<=1000)
         val pair=preview.pairs[r.index]

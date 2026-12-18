@@ -77,6 +77,14 @@ describe('Lajur lab first book', () => {
           if (allowed) expect(detail.id).toBe(account.id);
           else expect(detail).toBeNull();
           const list = await h.getAccounts();
+          if (allowed) {
+            const visible = list.find((row) => row.id === account.id) as unknown as {
+              userId: number;
+              share: { isOwner: boolean };
+            };
+            expect(visible.userId).not.toBe(reader.id);
+            expect(visible.share.isOwner).toBe(false);
+          }
           expect(list.some((item) => item.id === account.id)).toBe(allowed);
         },
       });
@@ -270,6 +278,45 @@ describe('Lajur lab first book', () => {
     expect(await state(source.id)).toEqual(empty);
     expect(await state(target.id)).toEqual(empty);
 
+    // Minimal owner projection also consumed by the Android contract test.
+    // Only normalize the actor and UUIDs. Preserve balances, currency,
+    // owner flags and status exactly as served by GET /accounts.
+    const owner = (await Accounts.findByPk(source.id, { rejectOnEmpty: true })).userId;
+    const projection = async () => {
+      const reply = await h.makeRequest({ method: 'get', url: '/accounts', raw: false });
+      expect(reply.statusCode).toBe(200);
+      type Item = {
+        id: string;
+        userId: number;
+        currencyCode: string;
+        currentBalance: number;
+        status: string;
+        share?: { isOwner: boolean };
+      };
+      const accounts = reply.body.response as Item[];
+      return [source.id, target.id].flatMap((id, index) =>
+        accounts.filter((row) => row.id === id).map((row) => {
+          expect(row.userId).toBe(owner);
+          return {
+            id: contract.response.legs[index].account,
+            userId: Number(contract.response.actor),
+            currencyCode: row.currencyCode,
+            currentBalance: row.currentBalance,
+            status: row.status,
+            share: { isOwner: row.share?.isOwner },
+          };
+        }),
+      );
+    };
+    const beforeTransfer = contract.response.legs.map((leg) => ({
+      id: leg.account,
+      userId: 7,
+      currencyCode: 'IDR',
+      currentBalance: 0,
+      status: 'active',
+      share: { isOwner: true },
+    }));
+    expect(await projection()).toStrictEqual(beforeTransfer);
     const [left, right] = await Promise.all([send(), send()]);
     expect(left.statusCode).toBe(200);
     expect(right.statusCode).toBe(200);
@@ -284,6 +331,10 @@ describe('Lajur lab first book', () => {
         { row: credit.id, account: target.id, signedRupiah: 12500, pair: debit.transferId },
       ],
     };
+    expect(await projection()).toStrictEqual(beforeTransfer.map((row, i) => ({
+      ...row,
+      currentBalance: contract.response.legs[i].signedRupiah,
+    })));
     const verified = await lookup(key);
     expect(verified.statusCode).toBe(200);
     expect(verified.body.response).toEqual(evidence);
@@ -358,6 +409,7 @@ describe('Lajur lab first book', () => {
     const replacement = await h.findAppUserByEmail({ email: other.email });
     await Accounts.update({ userId: replacement.id }, { where: { id: target.id } });
     try {
+      expect(await projection()).toStrictEqual([{ ...beforeTransfer[0], currentBalance: -25000 }]);
       const hidden = await lookup(key);
       expect(hidden.statusCode).toBe(404);
       expect(hidden.body.response).not.toEqual(evidence);
@@ -368,6 +420,10 @@ describe('Lajur lab first book', () => {
       await Accounts.update({ userId: debit.userId }, { where: { id: target.id } });
     }
     expect((await lookup(key)).body.response).toEqual(evidence);
+    expect(await projection()).toStrictEqual(beforeTransfer.map((row, i) => ({
+      ...row,
+      currentBalance: contract.response.legs[i].signedRupiah * 2,
+    })));
     // Hold the actual HTTP handler after request validation, immediately
     // before its ordered owner query. A second transaction changes ownership
     // while it waits. Exercise new reservations, replay and receipt reads.

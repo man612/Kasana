@@ -118,4 +118,96 @@ class RegisterImportNativeTest{
         assertEquals(1250L,p.total)
         assertEquals(1250L,ledger.importRegister(p,false,"grouped").second.total)
     }
+
+    @Test fun ambiguousGroupingNeverTurnsThousandsIntoSingleRupiah(){
+        val header="Account\tDate\tPayee\tOutflow\tInflow\n"
+        val amounts=listOf("12.000","Rp1.000","IDR 125,000","9,000","23.00","12000","12.000,00","12,000.00")
+        val rows=amounts.joinToString("\n"){"Cash (IDR)\t$day\tBus\t$it\t0"}
+        val preview=ledger.previewRegister(header+rows,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertEquals((1..4).toList(),preview.problems.map{it.index})
+        assertTrue(preview.problems.all{it.issue==RegisterIssue.AmbiguousAmount})
+        assertEquals(listOf(-23L,-12000L,-12000L,-12000L),preview.rows.map{it.signed})
+        assertFalse(preview.ready)
+        val wallet=ledger.previewRegister("account;date;type;amount;currency;category\n"+
+            "Cash;$day;Expense;12.000;IDR;Bus",RegisterFormat.Wallet,CsvDateOrder.DayFirst)
+        assertEquals(RegisterIssue.AmbiguousAmount,wallet.problems.single().issue)
+    }
+
+    @Test fun rejectedExtraRowCannotMasqueradeAsAnAlreadyImportedRegister(){
+        val text="Account,Date,Payee,Outflow,Inflow\nDana (IDR),$day,Bus,1700,0"
+        val valid=ledger.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val next=ledger.importRegister(valid,true,"first").first
+        val mixed=next.previewRegister(text+"\nDana (IDR),$day,Bus,12.000,0",RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertEquals(valid.fingerprint,mixed.fingerprint)
+        assertFalse(mixed.replay)
+        assertFalse(mixed.ready)
+        assertEquals(2,mixed.problems.single().index)
+        assertTrue(next.previewRegister(text,RegisterFormat.Ynab,CsvDateOrder.DayFirst).replay)
+    }
+
+    @Test fun denseSameDayTransfersRequireExactlyOneReciprocalCounterpart(){
+        val head="Account,Date,Payee,Outflow,Inflow\n"
+        val rows=(0 until 1000).flatMap { _->
+            listOf("A (IDR),$day,Transfer : B (IDR),1,0",
+                "B (IDR),$day,Transfer : A (IDR),0,1")
+        }
+        val p=ledger.previewRegister(head+rows.joinToString("\n"),RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertEquals(2000,p.problems.size)
+        assertTrue(p.problems.all{it.issue==RegisterIssue.Transfer})
+        assertTrue(p.pairs.isEmpty())
+        assertFalse(p.ready)
+    }
+
+    @Test fun walletAccountExclusionAgreesWithBruteForceForEverySmallGroup(){
+        val header="account;date;type;amount;currency;category\n"
+        val possibilities=listOf("A","B","C").flatMap{account->
+            listOf("Expense","Income").map{type->"$account;$day;$type;4000;IDR;Transfer, withdraw"}
+        }
+        for(mask in 1 until (1 shl possibilities.size)){
+            val selected=possibilities.filterIndexed{i,_->(mask and (1 shl i))!=0}
+            val text=header+selected.joinToString("\n")
+            val p=ledger.previewRegister(text,RegisterFormat.Wallet,CsvDateOrder.DayFirst)
+            fun counterpart(r:RegisterRow)=p.rows.singleOrNull{it.account!=r.account && it.signed== -r.signed}
+            val expected=p.rows.mapNotNull{r->
+                val q=counterpart(r)
+                if(q!=null && counterpart(q)==r) r.index to q.index else null
+            }.toMap()
+            assertEquals(expected,p.pairs)
+            assertEquals(p.rows.size-expected.size,p.problems.size)
+        }
+    }
+
+    @Test fun thousandDistinctPairsPreserveDirectionAndZeroNetAcrossTwoAccounts(){
+        val header="Account,Date,Payee,Outflow,Inflow\n"
+        val rows=(1..1000).flatMap { n->
+            listOf("A (IDR),$day,Transfer : B (IDR),$n,0",
+                "B (IDR),$day,Transfer : A (IDR),0,$n")
+        }
+        val p=ledger.previewRegister(header+rows.joinToString("\n"),RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        assertTrue(p.ready)
+        assertEquals(1000,p.transferCount)
+        val (next,result)=ledger.importRegister(p,true,"dense")
+        assertEquals(0L,result.total)
+        assertEquals(-500500L,next.balances.getValue(next.accounts.single{it.name=="YNAB · A (IDR)"}))
+        assertEquals(500500L,next.balances.getValue(next.accounts.single{it.name=="YNAB · B (IDR)"}))
+        assertTrue(ledger.accounts.all{next.balances[it]==ledger.balances[it]})
+    }
+
+    @Test fun indexedAliasesStillRespectAmbiguityIgnoredNamesAndNestedCategoryPaths(){
+        val one=Payee("test-1","First","#35b779","F",null,setOf("Lab Alias","Solo Lab"))
+        val two=Payee("test-2","Second","#35b779","S",null,setOf("Lab Alias","Ignore Lab"))
+        val category=Category("child-lab","Lab child","#35b779","money-20-filled",parentId=ledger.defaultCategory.id)
+        val book=ledger.copy(categories=ledger.categories+category,
+            catalog=ledger.catalog.copy(payees=ledger.catalog.payees+listOf(one,two))).ignorePayeeName("Ignore Lab")
+        val path=book.categoryPath(category.id)
+        val header="Account\tDate\tPayee\tOutflow\tInflow\tCategory\n"
+        val rows=listOf("Lab Alias","solo lab","Ignore Lab").mapIndexed{i,label->
+            "A (IDR)\t$day\t$label\t${i+1}\t0\t$path"
+        }
+        val p=book.previewRegister(header+rows.joinToString("\n"),RegisterFormat.Ynab,CsvDateOrder.DayFirst)
+        val next=book.importRegister(p,true,"aliases").first
+        val created=next.entries.filter{it.id.startsWith("register-aliases-row-")}.sortedBy{it.id}
+        assertEquals(listOf(null,one.id,null),created.map{it.payeeId})
+        assertTrue(created.all{it.category==category})
+    }
 }

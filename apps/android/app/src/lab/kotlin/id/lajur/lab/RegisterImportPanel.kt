@@ -17,6 +17,8 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
     RegisterIssue.Currency->invoke("Mata uang bukan IDR atau tidak ditemukan","Unsupported or missing currency")
     RegisterIssue.Date->invoke("Tanggal di luar periode atau format salah","Date outside supported period or invalid")
     RegisterIssue.Amount->invoke("Nominal tidak valid / pecahan / nol","Invalid, fractional or zero amount")
+    RegisterIssue.AmbiguousAmount->invoke("Pemisah angka ambigu. Tulis rupiah tanpa titik atau koma, misalnya 12000.",
+        "Ambiguous separator. Use whole rupiah without periods or commas, for example 12000.")
     RegisterIssue.Direction->invoke("Jenis bukan Income/Expense","Unsupported direction")
     RegisterIssue.Metadata->invoke("Metadata terlalu panjang","Metadata too long")
     RegisterIssue.Opening->invoke("Saldo awal ganda atau setelah transaksi","Multiple or late opening balances")
@@ -47,11 +49,10 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     if(result.transfers>0)ValuePair(result.transfers.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}
                 }
                 Action(s("Urungkan impor","Undo import"),Modifier.fillMaxWidth().testTag("register-undo")){
-                    model.update{copy(panel=null,register=RegisterWizard(),registerConsent=null)}
-                    model.undo()
+                    model.finishRegister(w,true)
                 }
             },{
-                Action(s("Lihat rekening","View accounts"),Modifier.fillMaxWidth().testTag("register-done"),true){model.update{copy(tab=Tab.Accounts,panel=null,register=RegisterWizard(),registerConsent=null)}}
+                Action(s("Lihat rekening","View accounts"),Modifier.fillMaxWidth().testTag("register-done"),true){model.finishRegister(w,false)}
             })
         }
         preview==null->{
@@ -108,6 +109,13 @@ private fun Style.registerIssue(issue:RegisterIssue)=when(issue){
                     PanelHeading(LajurGlyph.Layers,w.format.title,if(blocked)s("Impor ditahan","Import on hold") else s("Saldo setelah impor","Balance after import"))
                     if(!blocked)FittedRollingMoney(preview.total,27,modifier=Modifier.testTag("register-total"))
                     SheetRule()
+                    if(!blocked && preview.firstDate!=null && preview.lastDate!=null){
+                        val first=preview.firstDate
+                        val last=preview.lastDate
+                        val period=if(first==last)s.day(first)+" "+first.year else
+                            s.day(first)+(if(first.year!=last.year)" "+first.year else "")+" – "+s.day(last)+" "+last.year
+                        ValuePair(period,Modifier.testTag("register-period")){Label(s("Tanggal","Dates"),13,color=s.muted)}
+                    }
                     ValuePair(preview.names.size.toString()){Label(s("Rekening baru","New accounts"),13,color=s.muted)}
                     ValuePair(preview.ordinaryCount.toString()){Label(s("Transaksi","Transactions"),13,color=s.muted)}
                     if(preview.transferCount>0)ValuePair(preview.transferCount.toString()){Label(s("Transfer berpasangan","Paired transfers"),13,color=s.muted)}

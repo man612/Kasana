@@ -969,3 +969,26 @@ They do not connect the Android app to a live server.
 
 Real identity integration, physical accessibility and performance checks,
 installation, signing and distribution remain open.
+
+## G-N5 and G-N6 · Owner projection and register integrity
+
+Isolated API run 50402716481 at abfa71c passed all seven groups including
+permission changes at the three barriers and simultaneous equal requests.
+Require fresh results for the expanded tests here.
+
+- Project the selected account IDs, user IDs, ownership flags, currency,
+  activity status and current balances from the isolated accounts endpoint.
+  Check that an accepted share differs from an owned account. Verify the
+  projection before and after posting, revocation and restoration. The
+  Android host tests use the same normalized contract. They do not make
+  network calls. The source is still synthetic and cannot grant live access.
+- Read account facts after journal observation. Reject incomplete, shared,
+  duplicate and stale replies. A newer read supersedes an earlier one even
+  when the later lookup fails. Do not hold the session monitor while waiting.
+- Refuse ambiguous nonzero amounts like 12.000. Show the interpreted date
+  range. Keep invalid rows visible even when the valid subset was previously
+  imported. Bind undo and completion to the exact import and ledger.
+- Index reciprocal transfers, categories and payee labels per import.
+  Compare all 63 nonempty subsets of six Wallet postings to a direct scan.
+  Check both 2,000 ambiguous postings and 1,000 distinct pairs at the limit.
+  These are correctness cases, not a phone performance measurement.
