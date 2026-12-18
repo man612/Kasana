@@ -1,0 +1,116 @@
+import { TRANSACTION_TRANSFER_NATURE, TRANSACTION_TYPES } from '@bt/shared/types';
+import { ConflictError, NotFoundError, ValidationError } from '@js/errors';
+import Accounts from '@models/accounts.model';
+import Transactions from '@models/transactions.model';
+import { deserializeCreateTransaction, serializeTransactionTuple } from '@root/serializers';
+import { withTransaction } from '@services/common/with-transaction';
+import { createHash } from 'crypto';
+import { QueryTypes } from 'sequelize';
+import { z } from 'zod';
+
+import { createTransaction } from './create-transaction';
+
+type Body = Parameters<typeof deserializeCreateTransaction>[0];
+type Command = { intent: string; debit: string | null; credit: string | null; receipt: string | null };
+
+const digest = (data: unknown) => createHash('sha256').update(JSON.stringify(data)).digest('hex');
+const conflict = () => new ConflictError({ message: 'Transfer command or receipt has changed. Review the ledger.' });
+
+// An opt-in, narrow contract. Keys identify intent, never amount + time.
+// CLS joins createTransaction and its balance hooks to the reservation.
+export const createKeyedTransfer = withTransaction(
+  async ({ actor, key, body }: { actor: number; key: string; body: Body }) => {
+    const to = body.destinationAccountId;
+    if (
+      !z.string().uuid().safeParse(key).success ||
+      body.transferNature !== TRANSACTION_TRANSFER_NATURE.common_transfer ||
+      body.transactionType !== TRANSACTION_TYPES.expense ||
+      !to ||
+      body.accountId === to ||
+      !Number.isSafeInteger(body.amount) ||
+      body.amount <= 0 ||
+      body.amount > 999_999_999_999 ||
+      body.destinationAmount !== body.amount ||
+      body.destinationTransactionId ||
+      body.isPlanned ||
+      body.applyAutomations ||
+      body.commissionRate ||
+      body.paymentLegs ||
+      body.splits ||
+      body.originalCurrencyCode ||
+      body.originalAmount !== undefined
+    ) {
+      throw new ValidationError({ message: 'Expected a UUID and a direct whole-rupiah transfer.' });
+    }
+
+    const db = Transactions.sequelize;
+    if (!db) throw new Error('Transfer storage unavailable');
+    // The controller passes the validated Zod object in schema order.
+    const bind = { actor, key, intent: digest(body) };
+    const inserted = await db.query<{ actor: number }>(
+      `INSERT INTO "TransferCommands" (actor, command, intent) VALUES ($actor, $key, $intent)
+       ON CONFLICT (actor, command) DO NOTHING RETURNING actor`,
+      { bind, type: QueryTypes.SELECT },
+    );
+
+    // Always recheck both owners, including on replay. Stable order also
+    // serializes opposite-direction requests against the same two balances.
+    const accounts = await Accounts.findAll({
+      where: { id: [body.accountId, to], userId: actor, currencyCode: 'IDR' },
+      order: [['id', 'ASC']],
+      lock: true,
+    });
+    if (accounts.length !== 2) throw new NotFoundError({ message: 'Transfer accounts unavailable.' });
+
+    // Separate statement: a conflicting insert may have waited for a
+    // transaction invisible to the initial READ COMMITTED snapshot.
+    const [record] = await db.query<Command>(
+      'SELECT intent, debit, credit, receipt FROM "TransferCommands" WHERE actor = $actor AND command = $key FOR UPDATE',
+      { bind, type: QueryTypes.SELECT },
+    );
+    if (!record || record.intent !== bind.intent) throw conflict();
+
+    let { debit, credit } = record;
+    if (inserted.length) {
+      const [first, second] = await createTransaction(deserializeCreateTransaction(body, actor));
+      if (!second) throw conflict();
+      debit = first.id;
+      credit = second.id;
+    }
+    if (!debit || !credit || debit === credit) throw conflict();
+    const legs = await Transactions.findAll({
+      where: { userId: actor, id: [debit, credit] },
+      order: [['id', 'ASC']],
+      lock: true,
+    });
+    const fromRow = legs.find((row) => row.id === debit);
+    const toRow = legs.find((row) => row.id === credit);
+    if (
+      !fromRow ||
+      !toRow ||
+      fromRow.accountId !== body.accountId ||
+      toRow.accountId !== to ||
+      !fromRow.transferId ||
+      fromRow.transferId !== toRow.transferId ||
+      fromRow.transactionType !== TRANSACTION_TYPES.expense ||
+      toRow.transactionType !== TRANSACTION_TYPES.income ||
+      fromRow.amount.toCents() !== body.amount * 100 ||
+      toRow.amount.toCents() !== body.amount * 100
+    ) {
+      throw conflict();
+    }
+    const data = serializeTransactionTuple([fromRow, toRow]);
+    const receipt = digest(data);
+    if (inserted.length) {
+      const saved = await db.query<{ actor: number }>(
+        `UPDATE "TransferCommands" SET debit = $debit, credit = $credit, receipt = $receipt
+         WHERE actor = $actor AND command = $key AND receipt IS NULL RETURNING actor`,
+        { bind: { ...bind, debit, credit, receipt }, type: QueryTypes.SELECT },
+      );
+      if (saved.length !== 1) throw conflict();
+    } else if (record.receipt !== receipt) {
+      throw conflict();
+    }
+    return data;
+  },
+);

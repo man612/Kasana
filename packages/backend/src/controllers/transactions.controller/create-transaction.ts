@@ -1,6 +1,7 @@
 import { createController } from '@controllers/helpers/controller-factory';
 import { deserializeCreateTransaction, serializeTransactionTuple } from '@root/serializers';
 import * as transactionsService from '@services/transactions';
+import { createKeyedTransfer } from '@services/transactions/create-keyed-transfer';
 import { z } from 'zod';
 
 import { createTransactionBodySchema } from './schemas';
@@ -9,8 +10,10 @@ const schema = z.object({
   body: createTransactionBodySchema,
 });
 
-export default createController(schema, async ({ user, body }) => {
+export default createController(schema, async ({ user, body, req }) => {
   const { id: userId } = user;
+  const key = req.get('Idempotency-Key');
+  if (key !== undefined) return { data: await createKeyedTransfer({ actor: userId, key, body }) };
 
   // Deserialize: convert decimal amounts to cents
   const params = deserializeCreateTransaction(body, userId);

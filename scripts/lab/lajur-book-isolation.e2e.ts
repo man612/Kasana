@@ -6,6 +6,17 @@ import { beforeAll, describe, expect, it } from '@jest/globals';
 import Accounts from '@models/accounts.model';
 import Transactions from '@models/transactions.model';
 import * as h from '@tests/helpers';
+import { randomUUID } from 'crypto';
+
+function sendTransfer(payload: object, key: string) {
+  return h.makeRequest({
+    method: 'post',
+    url: '/transactions',
+    headers: { 'Idempotency-Key': key },
+    payload,
+    raw: false,
+  });
+}
 
 async function state(id: string) {
   const account = await Accounts.findByPk(id);
@@ -111,6 +122,7 @@ describe('Lajur lab first book', () => {
       destinationAmount: 12500,
       transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
     });
+    const key = randomUUID();
     const observed: unknown[] = [];
     Transactions.addHook('afterCreate', 'lab-opposite-failure', (row) => {
       const id = row.get('accountId');
@@ -118,7 +130,12 @@ describe('Lajur lab first book', () => {
       if (id === b.id) throw new Error('Synthetic failure after destination insert');
     });
     try {
-      const response = await h.createTransaction({ payload, raw: false });
+      expect((await h.createTransaction({ payload, raw: false })).statusCode).toBeGreaterThanOrEqual(400);
+      expect(observed).toEqual([a.id, b.id]);
+      expect(await state(a.id)).toEqual(empty);
+      expect(await state(b.id)).toEqual(empty);
+      observed.length = 0;
+      const response = await sendTransfer(payload, key);
       expect(response.statusCode).toBeGreaterThanOrEqual(400);
     } finally {
       Transactions.removeHook('afterCreate', 'lab-opposite-failure');
@@ -126,12 +143,12 @@ describe('Lajur lab first book', () => {
     expect(observed).toEqual([a.id, b.id]);
     expect(await state(a.id)).toEqual(empty);
     expect(await state(b.id)).toEqual(empty);
-    await h.createTransaction({ payload, raw: true });
+    expect((await sendTransfer(payload, key)).statusCode).toBe(200);
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
   });
 
-  it('characterizes duplicate POST after a discarded transfer acknowledgement', async () => {
+  it('contrasts legacy duplicates with atomic actor-scoped concurrent retries and lost replies', async () => {
     const a = await h.createAccount({ raw: true });
     const b = await h.createAccount({ raw: true });
     const payload = h.buildTransactionPayload({
@@ -159,6 +176,66 @@ describe('Lajur lab first book', () => {
     expect(new Set(pairs).size).toBe(2);
     expect(pairs.every(Boolean)).toBe(true);
     expect(await ids(b.id)).toEqual(pairs);
+
+    const source = await h.createAccount({ raw: true });
+    const target = await h.createAccount({ raw: true });
+    const single = { ...payload, accountId: source.id, destinationAccountId: target.id };
+    const key = randomUUID();
+    const send = () => sendTransfer(single, key);
+    expect((await h.withoutSession(send)).statusCode).toBe(401);
+    expect([400, 422]).toContain((await sendTransfer(single, 'bad-key')).statusCode);
+    expect([400, 422]).toContain((await sendTransfer({ ...single, destinationAmount: 1 }, key)).statusCode);
+    expect(await state(source.id)).toEqual(empty);
+    expect(await state(target.id)).toEqual(empty);
+
+    const [left, right] = await Promise.all([send(), send()]);
+    expect(left.statusCode).toBe(200);
+    expect(right.statusCode).toBe(200);
+    expect(left.body.response).toHaveLength(2);
+    expect(right.body.response).toEqual(left.body.response);
+    const replay = await sendTransfer(Object.fromEntries(Object.entries(single).reverse()), key);
+    expect(replay.statusCode).toBe(200);
+    expect(replay.body.response).toEqual(left.body.response);
+    expect((await sendTransfer({ ...single, amount: 100, destinationAmount: 100 }, key)).statusCode).toBe(409);
+    expect((await sendTransfer({ ...single, destinationAccountId: b.id }, key)).statusCode).toBe(409);
+    expect(await state(source.id)).toEqual({ cents: -1250000, amounts: [1250000] });
+    expect(await state(target.id)).toEqual({ cents: 1250000, amounts: [1250000] });
+    expect(await ids(source.id)).toHaveLength(1);
+    expect(await ids(source.id)).toEqual(await ids(target.id));
+
+    const other = await h.provisionSecondUserWithBaseCurrency();
+    await h.asUser({
+      cookies: other.cookies,
+      fn: async () => {
+        expect((await send()).statusCode).toBe(404);
+        const x = await h.createAccount({ raw: true });
+        const y = await h.createAccount({ raw: true });
+        const own = h.buildTransactionPayload({
+          accountId: x.id,
+          categoryId: undefined,
+          destinationAccountId: y.id,
+          amount: 12500,
+          destinationAmount: 12500,
+          transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+        });
+        const ownResult = await sendTransfer(own, key);
+        expect(ownResult.statusCode).toBe(200);
+        expect(await ids(x.id)).not.toEqual(await ids(source.id));
+        expect(await state(x.id)).toEqual({ cents: -1250000, amounts: [1250000] });
+        expect(await state(y.id)).toEqual({ cents: 1250000, amounts: [1250000] });
+      },
+    });
+    expect((await send()).body.response).toEqual(left.body.response);
+    // A deliberate second intent with identical amounts remains independent.
+    expect((await sendTransfer(single, randomUUID())).statusCode).toBe(200);
+    expect(new Set(await ids(source.id)).size).toBe(2);
+    expect(await state(source.id)).toEqual({ cents: -2500000, amounts: [1250000, 1250000] });
+    expect(await state(target.id)).toEqual({ cents: 2500000, amounts: [1250000, 1250000] });
+    // Simulate evidence changing under the original key. Never re-post.
+    await Transactions.update({ note: 'Edited' }, { where: { id: left.body.response[0].id } });
+    expect((await send()).statusCode).toBe(409);
+    expect(await ids(source.id)).toHaveLength(2);
+    expect(await ids(target.id)).toHaveLength(2);
   });
 
   it('preserves both independent expenses submitted concurrently on one IDR account', async () => {
