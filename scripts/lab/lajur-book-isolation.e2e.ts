@@ -2,7 +2,7 @@
 // PostgreSQL, synthetic users and the repository's mocked auth provider.
 import { RESOURCE_TYPES, SHARE_PERMISSIONS, TRANSACTION_TRANSFER_NATURE } from '@bt/shared/types';
 import { Money } from '@common/types/money';
-import { describe, expect, it } from '@jest/globals';
+import { beforeAll, describe, expect, it } from '@jest/globals';
 import Accounts from '@models/accounts.model';
 import Transactions from '@models/transactions.model';
 import * as h from '@tests/helpers';
@@ -17,6 +17,12 @@ async function state(id: string) {
 const empty = { cents: 0, amounts: [] };
 
 describe('Lajur lab first book', () => {
+  // This suite runs alone. Select the same currency as the offline ledger
+  // before the shared beforeEach creates its first user and account.
+  beforeAll(() => {
+    global.BASE_CURRENCY_CODE = 'IDR';
+  });
+
   it('starts empty and retains exactly one first expense after an anonymous denial', async () => {
     const account = await h.createAccount({ raw: true });
     const payload = h.buildTransactionPayload({ accountId: account.id, amount: 12500 });
@@ -25,6 +31,7 @@ describe('Lajur lab first book', () => {
     expect(denied.statusCode).toBe(401);
     expect(await state(account.id)).toEqual(empty);
     const [row] = await h.createTransaction({ payload, raw: true });
+    expect(row.currencyCode).toBe('IDR');
     expect(row.amount).toBe(12500);
     expect(await state(account.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(Money.fromDecimal('1.005').toCents()).toBe(101);
@@ -83,5 +90,35 @@ describe('Lajur lab first book', () => {
     expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
     expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
     expect(await state(foreign.id)).toEqual(empty);
+  });
+
+  it('rolls both balances and both rows back when the second insertion fails', async () => {
+    const a = await h.createAccount({ raw: true });
+    const b = await h.createAccount({ raw: true });
+    const payload = h.buildTransactionPayload({
+      accountId: a.id,
+      amount: 12500,
+      destinationAccountId: b.id,
+      destinationAmount: 12500,
+      transferNature: TRANSACTION_TRANSFER_NATURE.common_transfer,
+    });
+    const observed: unknown[] = [];
+    Transactions.addHook('afterCreate', 'lab-opposite-failure', (row) => {
+      const id = row.get('accountId');
+      observed.push(id);
+      if (id === b.id) throw new Error('Synthetic failure after destination insert');
+    });
+    try {
+      const response = await h.createTransaction({ payload, raw: false });
+      expect(response.statusCode).toBeGreaterThanOrEqual(400);
+    } finally {
+      Transactions.removeHook('afterCreate', 'lab-opposite-failure');
+    }
+    expect(observed).toEqual([a.id, b.id]);
+    expect(await state(a.id)).toEqual(empty);
+    expect(await state(b.id)).toEqual(empty);
+    await h.createTransaction({ payload, raw: true });
+    expect(await state(a.id)).toEqual({ cents: -1250000, amounts: [1250000] });
+    expect(await state(b.id)).toEqual({ cents: 1250000, amounts: [1250000] });
   });
 });

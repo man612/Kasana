@@ -494,3 +494,16 @@ journal entry. Use synthetic inputs only. The lab has no network permission.
 G-N5 real authenticated backend/tenant integration, G-N6 physical kill and
 hardware measurements, and G-N7 signed in-place update remain unaccepted.
 No APK, distribution or live-account change is implied by host evidence.
+
+The optional first cash target uses the existing adjustment path. It must
+not inflate income. The host reconstruction uses the same AtomicFile and
+AES-GCM codec with a test key, never an Android Keystore claim. A temporary
+sample can be exited with confirmation from General. This discards transient
+sample edits and performs a new discovery instead of replacing any file.
+
+The separate branch-scoped G-N5 workflow stages only the synthetic test
+suite into the existing disposable backend harness. It targets IDR, anonymous
+denial, member read and revocation, denied transfer and an injected failure
+after the destination insert. The existing auth mock, real API handlers and
+isolated PostgreSQL do not constitute an Android session or a live login.
+Required repository checks and release settings are unchanged.

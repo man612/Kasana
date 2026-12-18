@@ -208,6 +208,14 @@ internal fun FirstSteps(account: Account, model: LabModel) {
             Spacer(Modifier.height(24.dp))
             Action(s("Catat transaksi pertama", "Record first transaction"), Modifier.fillMaxWidth().testTag("first-entry"),
                 primary = true, onClick = model::openEditor)
+            Spacer(Modifier.height(12.dp))
+            Action(s("Atur saldo tunai", "Set cash balance"), Modifier.fillMaxWidth().testTag("first-balance")) {
+                model.update {
+                    if (panel != null || !startedEmpty || ledger == null || ledger.accounts.singleOrNull() != account ||
+                        ledger.entries.isNotEmpty()) this
+                    else copy(panel = Panel.AccountAdjust, selectedAccountId = account.id, saveFailed = false)
+                }
+            }
         }
         Spacer(Modifier.height(18.dp))
         Action(s("Tambah rekening", "Add account"), Modifier.fillMaxWidth().testTag("first-account")) {

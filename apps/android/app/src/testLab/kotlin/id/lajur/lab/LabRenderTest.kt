@@ -1,6 +1,8 @@
 package id.lajur.lab
 
 import androidx.activity.compose.setContent
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
@@ -809,6 +811,59 @@ class LabRenderTest {
         assertEquals(0L, fresh.ledger!!.balances.values.single())
         assertTrue(fresh.ledger!!.entries.isEmpty())
         assertTrue(fresh.ledger!!.accounts.none { it in previous.accounts })
+    }
+
+    @Test fun encryptedFirstBalanceReopensWithoutBecomingIncome() {
+        val path = File(ui.activity.cacheDir, "first-" + java.util.UUID.randomUUID())
+        val secret = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val app = ui.activity.application
+        val gate = BookGate()
+        val models = mutableListOf<LabModel>()
+        fun mount(): LabModel {
+            val activity = ui.activity
+            return ui.runOnIdle {
+                val disk = AtomicBookStore(android.util.AtomicFile(path), { secret }, {})
+                val fresh = LabModel(app,gate.connect(disk))
+                models.add(fresh)
+                activity.setContent { androidx.compose.runtime.key(fresh) { LabApp(fresh) } }
+                fresh
+            }
+        }
+        try {
+            val first = mount()
+            ui.waitUntil(20_000) { ui.runOnIdle { first.state.value.firstRun } }
+            ui.onNodeWithTag("start-empty").performClick()
+            ui.onNodeWithTag("start-save").performClick()
+            ui.waitUntil(20_000) { ui.runOnIdle { first.storage.includes(first.state.value) } }
+            ui.onNodeWithTag("first-zero").assertTextEquals("Rp0")
+            ui.onNodeWithTag("first-balance").performClick()
+            ui.onNodeWithTag("adjust-target").performTextInput("250000")
+            ui.onNodeWithTag("adjust-preview").assertTextEquals("Rp250.000")
+            capture("start-balance-id-390", dialog = true)
+            ui.onNodeWithTag("adjust-save").performClick()
+            ui.waitUntil(20_000) { ui.runOnIdle {
+                first.state.value.panel == Panel.AccountDetail && first.storage.includes(first.state.value)
+            } }
+            val previous = requireNotNull(first.state.value.ledger)
+            assertTrue(previous.entries.single().balanceAdjustment)
+            val bytes = path.readBytes()
+            ui.runOnIdle { first.viewModelScope.cancel() }
+            val next = mount()
+            ui.waitUntil(20_000) { ui.runOnIdle { next.storage.includes(next.state.value) } }
+            val book = requireNotNull(next.state.value.ledger)
+            assertTrue(next.state.value.startedEmpty)
+            assertEquals(previous.accounts, book.accounts)
+            assertEquals(previous.entries, book.entries)
+            assertEquals(250000L,book.balances.values.single())
+            assertEquals(0L,book.months.first().income)
+            assertEquals(0L,book.months.first().expense)
+            assertArrayEquals(bytes,path.readBytes())
+            ui.onNodeWithTag("start-empty").assertDoesNotExist()
+            capture("start-reopen-id-390")
+        } finally {
+            ui.runOnIdle { models.forEach { it.viewModelScope.cancel() } }
+            android.util.AtomicFile(path).delete()
+        }
     }
 
     private fun start() {

@@ -47,4 +47,4 @@ jobs:
           LAB
           npm run test:e2e -w packages/backend -- --runTestsByPath packages/backend/src/tests/lajur-book-isolation.e2e.ts --verbose 2>&1 | tee "$RUNNER_TEMP/book.log"
           # The shared Jest harness permits an empty selection. This lab does not.
-          sed -E 's/\x1B\[[0-9;]*[mK]//g' "$RUNNER_TEMP/book.log" | grep -E 'Tests: +3 passed, 3 total'
+          sed -E 's/\x1B\[[0-9;]*[mK]//g' "$RUNNER_TEMP/book.log" | grep -E 'Tests: +4 passed, 4 total'

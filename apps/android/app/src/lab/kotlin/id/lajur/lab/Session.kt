@@ -239,12 +239,13 @@ internal fun Session.atLocalTime(now: java.time.LocalDateTime): Session {
 }
 
 // Only committed synthetic data may leave memory after explicit local opt-in.
-internal class LabModel(application: Application) : AndroidViewModel(application) {
+internal class LabModel(application: Application, device: BookStore) : AndroidViewModel(application) {
+    constructor(application: Application) : this(application, DeviceBook(application))
     private val mutable = MutableStateFlow(Session())
     val state = mutable.asStateFlow()
     private var generation = 0
 
-    val storage = BookPersistence(DeviceBook(application))
+    val storage = BookPersistence(device)
 
     init {
         storage.start(viewModelScope, state)
