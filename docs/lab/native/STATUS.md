@@ -477,3 +477,8 @@ Split institution and purpose for narrow or enlarged account labels.
 Check the disclosure above the footer while the group selector is visible.
 Require fresh evidence for this revision. The API 36 host examples cover
 a programmatic Back event and a narrow view, not physical gestures.
+
+Run 50236044853 passed all 376 host tests. In the 320 dp API 36 capture
+the account purpose now fits, but the group heading wraps mid-word beside
+the action. Give each its own row on compact layouts. Check the heading's
+width, one-line height and separation from the control in a fresh run.

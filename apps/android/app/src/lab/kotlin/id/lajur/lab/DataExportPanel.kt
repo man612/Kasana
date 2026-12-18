@@ -153,12 +153,21 @@ private fun Style.exportGroup(group:ExportGroup)=when(group){
                         modifier=Modifier.padding(horizontal=4.dp,vertical=6.dp).testTag("export-limited"))
                 }}
                 RevealItem(3){Card{
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        Label(s("Kelompok data","Data groups"),15,true,modifier=Modifier.weight(1f))
-                        Action(if(groups.size==available.size)s("Kosongkan","Clear")else s("Semua","All"),
-                            Modifier.testTag("export-groups-all"),enabled=!session.saving){
-                            choices=if(groups.size==available.size)arrayListOf() else ArrayList(available)
+                    val groupTitle = s("Kelompok data","Data groups")
+                    val groupTag = Modifier.testTag("export-groups-heading")
+                    @Composable fun ToggleGroups(modifier: Modifier) {
+                        Action(if (groups.size == available.size) s("Kosongkan","Clear") else s("Semua","All"),
+                            modifier.testTag("export-groups-all"), enabled = !session.saving) {
+                            choices = if (groups.size == available.size) arrayListOf() else ArrayList(available)
                         }
+                    }
+                    if (LocalDensity.current.fontScale > 1.15f || LocalConfiguration.current.screenWidthDp <= 340) {
+                        Label(groupTitle,15,true,modifier=groupTag.fillMaxWidth())
+                        ToggleGroups(Modifier.fillMaxWidth())
+                    } else Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Label(groupTitle,15,true,modifier=groupTag.weight(1f))
+                        ToggleGroups(Modifier)
                     }
                     CatalogGroup{available.forEachIndexed{i,g->
                         if(i>0)SheetRule()
