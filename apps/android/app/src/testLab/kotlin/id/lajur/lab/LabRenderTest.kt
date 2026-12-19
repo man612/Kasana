@@ -6496,6 +6496,12 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    // Worker results are posted back to the host main looper. Synchronize it
+    // on every poll, including when a captured model already exists.
+    private fun awaitReviewCompletion(model: LabModel) {
+        ui.waitUntil(20_000) { ui.runOnIdle { !model.state.value.saving } }
+    }
+
     @Test fun optimizationPickerReviewsDifferencesAndOnlyUpdatesSelectedRows() {
         start()
         val model=ui.activity.model
@@ -6519,7 +6525,7 @@ class LabRenderTest {
             assertEquals(Panel.AutomationHistory,model.state.value.panel)
             assertEquals("demo",model.state.value.autoId)
         }
-        ui.waitUntil(20000){ !model.state.value.saving }
+        awaitReviewCompletion(model)
         assertFalse(model.state.value.autoError)
         assertNotNull(model.state.value.autoPreview)
         assertSame(base,model.state.value.ledger)
@@ -6530,9 +6536,8 @@ class LabRenderTest {
         ui.onNodeWithTag("auto-history-row-"+id).assertTextContains("Catatan baru · Kedai",substring=true).performClick()
         assertEquals(setOf(id),model.state.value.autoSelected)
         assertTrue(model.state.value.historyStillCurrent())
-        ui.onNodeWithTag("auto-history-apply").assertIsDisplayed().assertIsEnabled()
-            .performSemanticsAction(SemanticsActions.OnClick)
-        ui.waitUntil(20000){ !model.state.value.saving }
+        ui.onNodeWithTag("auto-history-apply").assertIsDisplayed().assertIsEnabled().performClick()
+        awaitReviewCompletion(model)
         assertFalse(model.state.value.autoError)
         assertEquals(1 to 0,model.state.value.autoResult)
         assertEquals(Panel.Automations,model.state.value.panel)
@@ -6589,7 +6594,9 @@ class LabRenderTest {
         assertEquals(book.balances,funded.balances)
     }
 
-    @Test fun journalGroupIsReviewedBeforeCommitAndCanBeUndone(){
+    @Test fun journalGroupIsReviewedBeforeCommitAndCanBeUndone() = reviewJournalGroup(false)
+    @Test fun accessibleGroupConfirmationPreservesBalancesAndUndo() = reviewJournalGroup(true)
+    private fun reviewJournalGroup(accessibility:Boolean){
         start()
         val model=ui.activity.model
         val book=model.state.value.ledger!!
@@ -6600,9 +6607,9 @@ class LabRenderTest {
         tap("batch-group-review")
         assertSame(book,model.state.value.ledger)
         ui.onNodeWithText("Perjalanan").assertExists()
-        ui.onNodeWithTag("batch-confirm").performScrollTo().assertIsDisplayed().assertIsEnabled()
-            .performSemanticsAction(SemanticsActions.OnClick)
-        ui.waitUntil(20000){ !model.state.value.saving }
+        val confirm=ui.onNodeWithTag("batch-confirm").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        if(accessibility)confirm.performSemanticsAction(SemanticsActions.OnClick) else confirm.performClick()
+        awaitReviewCompletion(model)
         assertFalse(model.state.value.saveFailed)
         assertTrue(model.state.value.saved)
         assertNull(model.state.value.panel)
@@ -6610,6 +6617,7 @@ class LabRenderTest {
         assertEquals(2,changed.catalog.groups.last().transactionIds.size)
         assertEquals("Perjalanan",changed.catalog.groups.last().name)
         assertEquals(book.entries,changed.entries)
+        assertEquals(book.balances,changed.balances)
         tap("undo")
         ui.waitForIdle()
         assertEquals(book.catalog.groups,model.state.value.ledger!!.catalog.groups)
@@ -6667,9 +6675,8 @@ class LabRenderTest {
         ui.onNodeWithTag("account-kind").performScrollTo().performClick()
         ui.onNodeWithTag("account-kind-credit-card").performScrollTo().performClick()
         ui.onNodeWithTag("account-credit-limit").performScrollTo().performTextReplacement("1000000")
-        ui.onNodeWithTag("account-save").assertIsDisplayed().assertIsEnabled()
-            .performSemanticsAction(SemanticsActions.OnClick)
-        ui.waitUntil(20000){ !model.state.value.saving }
+        ui.onNodeWithTag("account-save").assertIsDisplayed().assertIsEnabled().performClick()
+        awaitReviewCompletion(model)
         assertFalse(model.state.value.saveFailed)
         assertEquals(Panel.AccountDetail,model.state.value.panel)
         val updated=model.state.value.ledger!!

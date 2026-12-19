@@ -1255,3 +1255,9 @@ commit results. Release text focus before group review. Check the visible
 enabled confirm actions through Compose accessibility semantics and
 assert the exact result, error state, destination and undo. The existing
 touch tests for history and batch delete remain in place.
+
+Run 50449798400 passed the selected history update. Account edits and
+group creation both entered saving but polling a captured model timed
+out. Synchronize with the host main looper on each poll, preserving
+the 20-second deadline and result checks. Exercise group confirmation
+through both pointer input and the accessibility action in separate tests.
