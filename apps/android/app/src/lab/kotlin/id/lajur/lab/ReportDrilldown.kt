@@ -1,0 +1,191 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import id.lajur.mobile.checkedSum
+import java.time.LocalDate
+import java.time.YearMonth
+
+// All bounds are local book dates, inclusive. The last interval ends on
+// the observation day, even for an incomplete month.
+internal data class FlowInterval(val from:LocalDate,val through:LocalDate,val income:Long,val expense:Long){
+    val net get()=income-expense
+    val criteria get()=JournalFilter(from=from,until=through,cashOnly=true)
+}
+internal fun Ledger.flowIntervals(month:MonthView,width:Int):List<FlowInterval>{
+    require(width in setOf(1,7))
+    val days=month.entries.filter{it.isCashFlow}.map(refundIndex::net).groupBy{it.date}
+    return month.points.chunked(width).map{block->
+        var income=0L
+        var expense=0L
+        for(day in block)for(row in days[day.date].orEmpty()){
+            if(row.signed>0)income=checkedSum(income,row.signed)
+            else expense=checkedSum(expense,Math.negateExact(row.signed))
+        }
+        FlowInterval(block.first().date,block.last().date,income,expense)
+    }
+}
+internal data class AccountPeriod(val account:Account,val start:Long,val end:Long,val flow:Long,val moves:Long,
+    val adjustments:Long,val opened:Long,val date:LocalDate){
+    val change get()=Math.subtractExact(end,start)
+    val criteria get()=JournalFilter(accountId=account.id,from=date.withDayOfMonth(1),until=date)
+}
+internal fun Ledger.periodAccounts(month:MonthView):List<AccountPeriod>{
+    val first=month.month.atDay(1)
+    val last=month.points.last().date
+    val before=accountValuesAt(first.minusDays(1))
+    val posted=month.entries.groupBy{it.account.id}
+    return accountValuesAt(last).map{(account,end)->
+        val rows=posted[account.id].orEmpty()
+        fun sum(match:(Entry)->Boolean)=rows.fold(0L){n,e->if(match(e))checkedSum(n,e.signed)else n}
+        AccountPeriod(account,before[account]?:0L,end,sum{it.isCashFlow},sum{it.transfer!=null&&!it.balanceAdjustment},
+            sum{it.balanceAdjustment},if(account in before)0L else account.opening,last)
+    }.sortedByDescending{it.change.toBigInteger().abs()}
+}
+
+internal fun Ledger.pivotHistory(month:MonthView,axis:PivotAxis,key:String?):List<Pair<YearMonth,PivotLine>> =
+    months.asSequence().filter{it.month<=month.month}.take(6).map{period->
+        period.month to (pivot(period,axis).firstOrNull{it.key==key} ?: PivotLine(key,0,0,0))
+    }.toList()
+
+internal data class DueItem(val bill:Bill,val date:LocalDate){
+    val signed get()=bill.expectedAmount?.let{if(bill.direction==Kind.Expense)-it else it}
+}
+// Replay only unconsumed periods. Overdue dates remain visible, but are
+// never posted or advanced implicitly. An unknown amount stays unknown.
+internal fun Bill.upcomingDates(count:Int):List<LocalDate>{
+    require(count in 1..12)
+    if(!active || completed || due==null || !canSchedule(due,maxOccurrences))return emptyList()
+    val used=historicalPaid.toLong()+periods.size
+    var day:LocalDate=due
+    return buildList{
+        for(i in 0 until count){
+            if(end!=null && day>end || maxOccurrences!=null && used+i>=maxOccurrences)break
+            add(day)
+            if(i+1<count)day=runCatching{frequency.after(day,anchorDay)}.getOrNull()?:break
+        }
+    }
+}
+internal fun Ledger.billWindow():List<DueItem>{
+    val last=asOf.plusDays(29)
+    return activeBills().flatMap{b->
+        // Show the first overdue item only until the user resolves it.
+        val n=if(b.due!=null && b.due<asOf)1 else 5
+        b.upcomingDates(n).takeWhile{it<=last}.map{DueItem(b,it)}
+    }.sortedWith(compareBy<DueItem>{it.date}.thenBy{it.bill.id})
+}
+
+@Composable internal fun FlowDetails(book:Ledger,month:MonthView,model:LabModel){
+    val s=style
+    key(month.month){InsightFold("flow-details",s("Rincian hari dan pekan","Daily and weekly detail")){
+        var daily by remember{mutableStateOf(false)}
+        val parts=remember(book,month,daily){book.flowIntervals(month,if(daily)1 else 7)}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Action(s("7 hari","7 days"),Modifier.weight(1f).testTag("flow-week"),!daily){daily=false}
+            Action(s("Harian","Daily"),Modifier.weight(1f).testTag("flow-day"),daily){daily=true}
+        }
+        Label(s("Arus bersih berdasarkan transaksi setelah pengembalian.","Net cash flow after refunds."),12,color=s.muted)
+        CatalogGroup{
+            parts.forEachIndexed{i,part->
+                if(i>0)SheetRule()
+                val title=if(part.from==part.through)s.day(part.from)else part.from.dayOfMonth.toString()+"–"+s.day(part.through)
+                val active=part.income!=0L || part.expense!=0L
+                val click: (() -> Unit)?=if(!active)null else ({
+                    model.update{if(ledger===book && panel==Panel.Report && report==ReportKind.CashFlow)openJournal(part.criteria)else this}
+                })
+                CatalogRow(title,if(active)s.money(part.income,true)+" · "+s.money(-part.expense)else s("Tanpa arus kas","No cash flow"),
+                    part.net,modifier=Modifier.testTag("flow-range-"+i),open=click)
+            }
+        }
+    }}
+}
+
+@Composable internal fun MovementByAccount(book:Ledger,month:MonthView,model:LabModel,only:Account?=null){
+    val s=style
+    key(month.month,only?.id){InsightFold("account-movements",
+        if(only==null)s("Perubahan tiap rekening","Account changes")else s("Rincian perubahan","Balance breakdown")){
+        val items=remember(book,month,only){book.periodAccounts(month).filter{only==null||it.account==only}}
+        var limit by remember{mutableIntStateOf(6)}
+        var open by remember{mutableStateOf(only?.id)}
+        if(items.isEmpty())Label(s("Rekening belum dibuka.","Account not open yet."),13)
+        for(item in items.take(limit)){
+            val a=item.account
+            CatalogGroup{
+                CatalogRow(a.name,s.month(month.month),item.change,account=a,modifier=Modifier.testTag("change-"+a.id),
+                    open={open=if(open==a.id)null else a.id})
+                if(open==a.id){
+                    Column(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        @Composable fun amount(title:String,value:Long){ValuePair(s.money(value)){Label(title,13,color=s.muted)}}
+                        amount(s("Saldo sebelumnya","Previous balance"),item.start)
+                        if(item.opened!=0L)amount(s("Pembukaan","New balance"),item.opened)
+                        amount(s("Transaksi tercatat","Posted activity"),item.flow)
+                        amount(s("Transfer bersih","Net transfers"),item.moves)
+                        if(item.adjustments!=0L)amount(s("Penyesuaian","Adjustments"),item.adjustments)
+                        SheetRule()
+                        amount(s("Saldo akhir","Closing balance"),item.end)
+                        Action(s("Periksa jurnal","Inspect journal"),Modifier.fillMaxWidth().testTag("change-journal-"+a.id)){
+                            model.update{if(ledger===book && panel in listOf(Panel.Report,Panel.AccountDetail))openJournal(item.criteria)else this}
+                        }
+                    }
+                }
+            }
+        }
+        if(items.size>limit)Action(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()){limit+=6}
+    }}
+}
+
+@Composable internal fun PivotMonths(book:Ledger,month:MonthView,axis:PivotAxis,id:String?,model:LabModel){
+    val s=style
+    InsightFold("pivot-months",s("Bandingkan hingga 6 bulan","Compare up to 6 months")){
+        val trend=remember(book,month.month,axis,id){book.pivotHistory(month,axis,id)}
+        for((m,line) in trend){
+            val through=minOf(m.atEndOfMonth(),book.asOf)
+            val filters=pivotFilter(axis,id).copy(monthOnly=false,from=m.atDay(1),until=through)
+            val click:(()->Unit)?=if(line.count==0)null else ({
+                model.update{if(ledger===book && panel==Panel.Report && report==ReportKind.Pivot)openJournal(filters)else this}
+            })
+            CatalogRow(s.month(m),s.money(line.income,true)+" · "+s.money(-line.expense),line.net,
+                modifier=Modifier.testTag("pivot-month-"+m),open=click)
+        }
+    }
+}
+
+@Composable internal fun UpcomingBills(book:Ledger,model:LabModel){
+    val s=style
+    InsightFold("bill-calendar",s("Kalender 30 hari","30-day calendar")){
+        val items=remember(book){book.billWindow()}
+        val due=items.filter{it.date>=book.asOf}
+        val missing=due.count{it.signed==null}
+        val outflow=due.mapNotNull{it.signed}.filter{it<0}.fold(java.math.BigInteger.ZERO){a,b->a-b.toBigInteger()}
+        val inflow=due.mapNotNull{it.signed}.filter{it>0}.fold(java.math.BigInteger.ZERO){a,b->a+b.toBigInteger()}
+        Card{
+            Label(s.day(book.asOf)+" – "+s.day(book.asOf.plusDays(29)),14,true)
+            ValuePair(s.grossMoney(outflow)){Label(s("Harus dibayar","Due to pay"),13)}
+            ValuePair(s.grossMoney(inflow)){Label(s("Akan diterima","Expected income"),13)}
+            if(missing>0)Label(missing.toString()+s(" tanpa nominal belum dihitung."," without amounts excluded."),12,color=s.muted)
+            if(items.size>due.size)Label(s("Jadwal tertunda ditampilkan sekali di luar total. Selesaikan untuk melihat periode berikutnya.",
+                "Overdue schedules are shown once outside totals. Resolve to see following dates."),12,color=s.muted)
+            if(book.activeBills().any{it.due==null})Label(s("Jadwal tanpa tanggal tidak masuk kalender.","Undated schedules excluded."),12,color=s.muted)
+        }
+        var count by remember(book){mutableIntStateOf(8)}
+        CatalogGroup{
+            items.take(count).forEachIndexed{i,item->
+                if(i>0)SheetRule()
+                val past=item.date<book.asOf
+                val sub=when{
+                    past->s("Tertunda · ","Overdue · ")
+                    item.date!=item.bill.due->s("Perkiraan · ","Expected · ")
+                    else->""
+                }+s.day(item.date)+" "+item.date.year+if(item.signed==null)s(" · Nominal belum ada"," · No amount")else ""
+                CatalogRow(item.bill.name,sub,item.signed,captionColor=if(past)s.red else s.muted,
+                    modifier=Modifier.testTag("due-item-"+i),open={
+                        model.update{if(panel!=Panel.Bills||ledger!==book)this else copy(panel=Panel.BillDetail,selectedBillId=item.bill.id,billIssue=null)}
+                    })
+            }
+        }
+        if(items.size>count)Action(s("Lihat lainnya","Show more"),Modifier.fillMaxWidth()){count+=8}
+    }
+}

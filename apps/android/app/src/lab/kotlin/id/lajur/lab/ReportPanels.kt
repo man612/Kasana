@@ -201,6 +201,7 @@ internal fun PivotPanel(ledger:Ledger,month:MonthView,model:LabModel) {
                     Action(s("Buka di jurnal","Open in journal"),Modifier.fillMaxWidth().testTag("pivot-journal"),true) {
                         model.update { openJournal(pivotFilter(axis,line.key)) }
                     }
+                    PivotMonths(ledger,month,axis,line.key,model)
                     if (items.size>count) Action(s("Muat lagi","Load more"),Modifier.fillMaxWidth()) { count+=5 }
                 }
               }
@@ -233,16 +234,30 @@ internal fun TrendsReport(ledger:Ledger,month:MonthView,model:LabModel) {
         ComparisonLine(s("Pengeluaran","Expenses"),current.expense,previous.expense)
         SheetRule()
         ComparisonLine(s("Saldo","Balance"),month.points[days-1].value,other.points[days-1].value)
+        SheetRule()
+        ComparisonLine(s("Arus bersih","Net flow"),current.income-current.expense,previous.income-previous.expense)
+    }
+    CatalogGroup {
+        for(period in listOf(month,other)){
+            CatalogRow(s.month(period.month),s("Periksa tanggal 1–","Inspect days 1–")+days,
+                modifier=Modifier.testTag("trend-journal-"+period.month),open={
+                    model.update{
+                        if(this.ledger!==ledger || panel!=Panel.Report || report!=ReportKind.Trends)this
+                        else openJournal(JournalFilter(cashOnly=true,from=period.month.atDay(1),until=period.month.atDay(days)))
+                    }
+                })
+        }
     }
 }
 
 @Composable
-internal fun AccountHistory(ledger:Ledger,month:MonthView) {
+internal fun AccountHistory(ledger:Ledger,month:MonthView,model:LabModel) {
     val s=style
     val values=remember(ledger,month.month) { ledger.accountValuesAt(month.points.last().date) }
     Label(s("Saldo rekening per ","Account balances at ")+s.day(month.points.last().date),13,color=s.muted)
     FittedRollingMoney(month.closing,28)
     InvestmentHistory(ledger,month)
+    MovementByAccount(ledger,month,model)
     CatalogGroup {
         CatalogRow(s("Aset rekening","Account assets"), amount=values.values.filter { it>0 }.sum())
         SheetRule()
@@ -257,7 +272,7 @@ internal fun AccountHistory(ledger:Ledger,month:MonthView) {
 }
 
 @Composable
-internal fun DriverReport(ledger: Ledger, month: MonthView) {
+internal fun DriverReport(ledger: Ledger, month: MonthView, model:LabModel) {
     val s=style
     val changes=remember(ledger,month.month) { ledger.balanceChanges(month) }
     Card {
@@ -296,4 +311,5 @@ internal fun DriverReport(ledger: Ledger, month: MonthView) {
         SheetRule()
         CatalogRow(s("Saldo akhir","Closing balance"),amount=month.closing,glyph=LajurGlyph.Wallet)
     }
+    MovementByAccount(ledger,month,model)
 }

@@ -136,9 +136,9 @@ internal fun Ledger.budgetNet(line:BudgetLine,plan:BudgetPlan):Long {
     return budgetAllocations(line,plan).fold(0L){sum,part->checkedSum(sum,part.second)}
 }
 
-internal fun Ledger.goalContribution(goal:Goal,share:GoalShare):Long {
+internal fun Ledger.goalContribution(goal:Goal,share:GoalShare,at:Map<Account,Long> = balances):Long {
     val account = accounts.single { it.id == share.accountId }
-    val available=checkedSum(balances.getValue(account),-(catalog.accounts[account.id]?.creditLimit ?: 0L)).coerceAtLeast(0)
+    val available=checkedSum(at[account] ?: return 0L,-(catalog.accounts[account.id]?.creditLimit ?: 0L)).coerceAtLeast(0)
     val otherFixed=catalog.goals.filter{it.id!=goal.id && it.status!=GoalStatus.Archived}
         .flatMap{g->g.shares.filter{it.accountId==account.id && it.fixedAmount!=null}}
     val ahead=if(share.fixedAmount!=null)otherFixed.filter{(it.fixedPosition?:Int.MAX_VALUE)<(share.fixedPosition?:Int.MAX_VALUE)}else otherFixed

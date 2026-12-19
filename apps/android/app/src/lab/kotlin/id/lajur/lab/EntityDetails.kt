@@ -38,6 +38,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     }
                 }
             }
+            GoalScenario(ledger,goal)
             RevealItem(2) { Column {
                 Label(s("Alokasi akun", "Account allocations"), 17, true)
                 Spacer(Modifier.height(8.dp))

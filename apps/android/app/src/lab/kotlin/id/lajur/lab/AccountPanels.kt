@@ -223,6 +223,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         SheetRule();CatalogRow(s("Lihat transaksi akun","View account transactions"),glyph=LajurGlyph.List,
             modifier=Modifier.testTag("account-journal"),open={model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}})
     } }
+    MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
     RevealItem(2) { Label(s("Riwayat transaksi","Transaction history"),13,true,s.muted) }
     val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
     if(rows.isEmpty()) RevealItem(3) {

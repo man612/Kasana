@@ -1127,3 +1127,37 @@ Keep production auth, device acceptance and the release gate open.
 References include [Vue redirect guards](https://router.vuejs.org/guide/essentials/redirect-and-alias.html),
 [Android conditional navigation](https://developer.android.com/guide/navigation/use-graph/conditional)
 and [Compose navigation tests](https://developer.android.com/guide/navigation/testing/compose).
+
+## G-N2 / G-N4 · Seven redirect contracts and offline planning
+
+[Android run 50414145293](https://github.com/man612/Kasana/actions/runs/50414145293)
+at 4021682 passed 507 app and 63 shared tests, including the inventory
+matrix and real Compose text entry for the nine structural paths. The
+seven redirect-only records now have structural evidence. The two parent
+layouts remain open for real sessions and device navigation. The other
+87 records have dispatch coverage only at this level. Keep the non-route
+and physical checks false. Structural verification is limited to the
+internal route contract and is not a feature or distribution approval.
+
+The next batch covers the following parts of those pages.
+
+- Planning. Compare active goals against median complete-month surplus,
+  prioritizing by deadline and separating amounts due in 30 days. Reprice
+  historic closes at current shares and try a monthly deposit without
+  editing. Track daily allowance, projected spending or income, category
+  allocations and monthly totals. Filter planned entries without posting.
+- Recurrence. Preview 30 days including today, showing the next overdue
+  period separately. Bound installments by paid and skipped periods.
+  Unknown amounts are not treated as known zeroes. Preview up to six dates.
+- Analysis. Reconcile day and seven-day blocks, matched-day comparisons,
+  six-month pivot series and posted account movements. Reach the journal
+  with the selected filters. Account movement uses actual posting dates.
+  Cash-flow reports use the existing net refund attribution.
+
+The local IDR projections are estimates. No scheduled bank operation,
+historical allocation claim, FX, or server-backed progress update.
+See the checked-in goal-math, use-goals-feasibility, tracker-insights and
+report-periods sources, [custom report dimensions](https://actualbudget.org/docs/reports/custom-reports/),
+[transfer treatment](https://actualbudget.org/docs/transactions/transfers/),
+[date handling](https://developer.android.com/reference/java/time/LocalDate)
+and [rounding](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/RoundingMode.html).

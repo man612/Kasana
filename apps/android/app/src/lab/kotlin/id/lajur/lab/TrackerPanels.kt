@@ -150,7 +150,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
             RevealItem(0){Card{
                 PanelHeading(LajurGlyph.Gauge,t.name,s.kind(t.kind),pigment(t.color))
                 FittedRollingMoney(value,30)
-                t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color));Label(s("Batas ","Limit ")+s.money(it),13)}
+                t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color));Label((if(t.kind==TrackerKind.IncomeTarget)s("Target ","Target ")else s("Batas ","Limit "))+s.money(it),13)}
                 Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("tracker-edit"),true){navigate(Panel.TrackerEdit)}
@@ -160,6 +160,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     }
                 }
             }}
+            TrackerBreakdown(ledger,t,model)
             RevealItem(1){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(1f)){Label(s("Transaksi terkait","Related records"),17,true);Label(rows.size.toString()+" "+s("transaksi","records"),12,color=s.muted)}
                 Action(s("Tambah","Add"),Modifier.testTag("tracker-link"),true){navigate(Panel.TrackerLink)}

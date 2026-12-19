@@ -3,6 +3,7 @@
   "router_blob": "bff4764c6403540bafcf903acb06f3f8c698ed0c",
   "non_route_flows_verified": false,
   "physical_device_verified": false,
+  "dispatch_evidence": "All 96 internal paths including the fallback. RouteCoverageTest at 4021682 (50414145293), synthetic destination and book identity only.",
   "routes": [
     {
       "line": 12,
@@ -12,7 +13,7 @@
       "component": "@/layouts/dashboard.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "implementation": "Lab redirect, offline access states and Compose destination passed at 4021682, run 50414145293. The parent layout still requires the real session lifecycle, protected navigation and device back-stack acceptance."
     },
     {
       "line": 26,
@@ -71,8 +72,8 @@
       "name": null,
       "component": null,
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "status": "structural-verified",
+      "implementation": "Internal redirect only. /accounts/integrations resolves to /accounts. RouteCoverageTest, RouteGuardTest and LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput passed at 4021682, run 50414145293. No claim about target feature parity or external intents."
     },
     {
       "line": 65,
@@ -351,8 +352,8 @@
       "name": "subscriptions",
       "component": null,
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "status": "structural-verified",
+      "implementation": "Internal redirect only. /planned/subscriptions resolves to /planned/recurring-payments. RouteCoverageTest, RouteGuardTest and LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput passed at 4021682, run 50414145293. No claim about target feature parity or external intents."
     },
     {
       "line": 241,
@@ -361,8 +362,8 @@
       "name": "subscriptionDetails",
       "component": null,
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "status": "structural-verified",
+      "implementation": "Internal redirect only. /planned/subscriptions/:id resolves to /planned/recurring-payments/:id. The bill ID is preserved. A missing record goes to NotFound. RouteCoverageTest, RouteGuardTest and LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput passed at 4021682, run 50414145293. No claim about target feature parity or external intents."
     },
     {
       "line": 249,
@@ -761,8 +762,8 @@
       "name": null,
       "component": null,
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "status": "structural-verified",
+      "implementation": "Internal redirect only. /settings/ai/keys resolves to /settings/ai/models. RouteCoverageTest, RouteGuardTest and LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput passed at 4021682, run 50414145293. No claim about target feature parity or external intents."
     },
     {
       "line": 524,
@@ -771,8 +772,8 @@
       "name": null,
       "component": null,
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "status": "structural-verified",
+      "implementation": "Internal redirect only. /settings/ai/endpoints resolves to /settings/ai/models. RouteCoverageTest, RouteGuardTest and LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput passed at 4021682, run 50414145293. No claim about target feature parity or external intents."
     },
     {
       "line": 528,
@@ -831,8 +832,8 @@
       "name": null,
       "component": null,
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "status": "structural-verified",
+      "implementation": "Internal redirect only. /settings/ai-integrations resolves to /settings/ai/connected-apps. RouteCoverageTest, RouteGuardTest and LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput passed at 4021682, run 50414145293. No claim about target feature parity or external intents."
     },
     {
       "line": 561,
@@ -862,7 +863,7 @@
       "component": "@/layouts/auth.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "implementation": "Lab redirect, offline access states and Compose destination passed at 4021682, run 50414145293. The parent layout still requires the real session lifecycle, protected navigation and device back-stack acceptance."
     },
     {
       "line": 583,
@@ -951,8 +952,8 @@
       "name": null,
       "component": null,
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Route layout/redirect contract must be mapped and tested, not a separate screen. Internal compatibility resolver maps this alias to a typed lab destination; resource lookup/auth guard and complete production navigation still unverified."
+      "status": "structural-verified",
+      "implementation": "Internal redirect only. / resolves to /dashboard. RouteCoverageTest, RouteGuardTest and LabRenderTest.structuralRedirectsReachTheActualSurfacesThroughTextInput passed at 4021682, run 50414145293. No claim about target feature parity or external intents."
     },
     {
       "line": 642,
@@ -962,7 +963,7 @@
       "component": "@/pages/not-found/not-found.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.NotFound: allowlisted query-free internal compatibility resolver, missing resource fallback, back to internal route check/home without echoing unknown path; no external deep link, OAuth, production authentication or full route dispatch."
+      "implementation": "Panel.NotFound. Unrecognized internal paths, invalid IDs and missing records have a back or home exit. No external URL handling or production login recovery."
     }
   ]
 }

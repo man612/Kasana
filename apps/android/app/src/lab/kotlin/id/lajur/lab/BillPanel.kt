@@ -83,6 +83,7 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                 CatalogRow(s("Semua jenis","All types"),open={type=null;typesOpen=false})
                 BillType.entries.forEach{t->SheetRule();CatalogRow(s.billType(t),open={type=t;typesOpen=false})}
             }}
+            if(query.isBlank() && type==null && ledger.activeBills().isNotEmpty())UpcomingBills(ledger,model)
             val rows=ledger.bills.filter{(!activeOnly||it.active)&&(type==null||it.type==type)&&it.name.contains(query.trim(),true)}
                 .sortedWith(compareBy<Bill>{ !it.active || it.completed }.thenBy{it.due==null}.thenBy{it.due}.thenBy{it.id})
             rows.forEachIndexed{i,row->RevealItem(i+3){CatalogGroup{
@@ -115,6 +116,15 @@ private fun Style.billIssue(issue:BillIssue)=when(issue){
                     Action(s("Lewati","Skip"),Modifier.weight(1f).testTag("bill-skip")){navigate(Panel.BillSkip)}
                 }
             }}
+            if(b.active && !b.completed && b.due!=null)InsightFold("bill-future",s("Lihat 6 jadwal berikutnya","Preview next 6 dates")){
+                Card{
+                    Label(s("Termasuk periode yang sedang berjalan. Tidak ada pembayaran otomatis.",
+                        "Includes the current period. Nothing is paid automatically."),12,color=s.muted)
+                    b.upcomingDates(6).forEachIndexed{i,date->
+                        ValuePair(s.fullDate(date),Modifier.testTag("bill-date-"+i)){Label(s("Periode ","Period ")+(i+1),13)}
+                    }
+                }
+            }
             RevealItem(2){CatalogGroup{
                 val payer=ledger.accounts.firstOrNull{it.id==b.accountId}
                 CatalogRow(s("Rekening","Account"),payer?.name?:s("Tidak ditentukan","Not set"),account=payer,glyph=LajurGlyph.Wallet)

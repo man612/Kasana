@@ -56,15 +56,16 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
     val s = style
     when (panel) {
         Panel.Planned -> {
-            val schedule=remember(ledger) {
-                ledger.planned.sortedWith(compareBy<Entry> { it.date }.thenBy { it.time }).groupBy { it.date }
-            }
+            var period by remember{mutableStateOf(PlanPeriod.All)}
+            var query by remember{mutableStateOf("")}
+            val matching=remember(ledger,period,query){ledger.scheduled(period,query)}
+            val schedule=remember(matching){matching.groupBy{it.date}}
             @Composable fun ScheduleEntry() {
                 Action(s("Jadwalkan transaksi","Schedule transaction"),Modifier.fillMaxWidth().testTag("plan-record"),true) {
                     model.update { contextEntry(ledger, Panel.Planned) }
                 }
             }
-            if(schedule.isEmpty()) {
+            if(ledger.planned.isEmpty()) {
                 RevealItem(0) {
                     EmptyPanel(LajurGlyph.Calendar,s("Belum ada transaksi terencana","No planned records"),
                         s("Jadwalkan pemasukan atau pengeluaran. Saldo baru berubah saat transaksi dicatat.",
@@ -73,14 +74,14 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 return
             }
             RevealItem(0) { Card {
-                val totals = remember(ledger) { ledger.planned.planTotals() }
+                val totals = remember(matching) { matching.planTotals() }
                 val incoming = totals.income
                 val outgoing = totals.expense
                 @Composable fun Money(value:java.math.BigInteger,size:Int,ink:Color,signed:Boolean=false) {
                     if (value.abs().bitLength() <= 63) FittedRollingMoney(value.toLong(),size,ink,signed=signed)
                     else Label((if(signed && value.signum()>0) "+" else "") + s.grossMoney(value),14,true,ink)
                 }
-                ValuePair(ledger.planned.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
+                ValuePair(matching.size.toString()+s(" rencana"," planned"),ink=s.muted,size=12) {
                     Label(s("Selisih terencana","Planned net flow"),13,color=s.muted)
                 }
                 Money(totals.net,26,s.text,signed=true)
@@ -100,6 +101,29 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
                 Label(s("Belum dihitung dalam saldo.","Excluded from actual balances."),12,color=s.muted)
             } }
             ScheduleEntry()
+            var filtering by remember{mutableStateOf(false)}
+            val active=period!=PlanPeriod.All || query.isNotBlank()
+            Action(if(filtering)s("Tutup filter","Close filters")else if(active)s("Ubah filter","Edit filters")
+                else s("Cari dan saring jadwal","Search and filter"),Modifier.fillMaxWidth().testTag("plan-filter")){filtering=!filtering}
+            if(filtering){
+                SearchEntry(query,s("Cari jadwal","Search plans"),"plan-search"){query=it}
+                CatalogGroup{
+                    PlanPeriod.entries.forEach{item->
+                        val name=when(item){
+                            PlanPeriod.All->s("Semua","All")
+                            PlanPeriod.Due->s("Hari ini dan tertunda","Today and overdue")
+                            PlanPeriod.Week->s("7 hari ke depan","Next 7 days")
+                            PlanPeriod.Month->s("30 hari ke depan","Next 30 days")
+                        }
+                        CatalogRow(name,selected=item==period,modifier=Modifier.testTag("plan-period-"+item.name),open={period=item})
+                    }
+                }
+            }
+            if(active){
+                Label(if(matching.isEmpty())s("Tidak ada jadwal yang cocok","No matching plans")else
+                    s("Total mengikuti filter","Totals reflect filters"),13,color=s.muted,modifier=Modifier.testTag("plan-filtered"))
+                Action(s("Hapus filter","Clear filters"),Modifier.fillMaxWidth().testTag("plan-reset")){query="";period=PlanPeriod.All;filtering=false}
+            }
             schedule.entries.forEachIndexed { index,(date,rows) ->
                 RevealItem(index+1) { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Label(s.day(date)+" "+date.year,13,true,s.muted,Modifier.padding(start=5.dp))

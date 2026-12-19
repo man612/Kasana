@@ -44,6 +44,7 @@ private fun Style.goalIssue(issue:GoalIssue)=when(issue){
         Action(s("Aktif & jeda","Active & paused"),Modifier.weight(1f),!archived){archived=false}
         Action(s("Arsip","Archived"),Modifier.weight(1f).testTag("goal-archived"),archived){archived=true}
     }}
+    if(!archived && query.isBlank())SavingCapacity(ledger,model)
     val list=ledger.catalog.goals.filter{(it.status==GoalStatus.Archived)==archived&&it.name.contains(query.trim(),true)}
     list.forEachIndexed{index,goal->
         val progress=remember(ledger,goal){ledger.goalValue(goal)}

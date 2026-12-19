@@ -256,16 +256,17 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 ReportKind.CashFlow -> {
                     CashSummary(month)
                     MonthlyBars(ledger,month,model)
+                    FlowDetails(ledger,month,model)
                     Action(s("Lihat transaksi arus kas","View cash flow entries"),Modifier.fillMaxWidth().testTag("flow-journal")) {
                         model.update { openJournal(JournalFilter(monthOnly=true,cashOnly=true)) }
                     }
                 }
                 ReportKind.Trends -> TrendsReport(ledger,month,model)
-                ReportKind.NetWorth -> AccountHistory(ledger,month)
+                ReportKind.NetWorth -> AccountHistory(ledger,month,model)
                 ReportKind.InvestmentCalculator -> InvestmentCalculator(ledger)
                 ReportKind.Fire -> FirePanel(session,ledger,model)
                 ReportKind.Contributions -> ContributionsPanel(ledger,model)
-                ReportKind.Drivers -> DriverReport(ledger,month)
+                ReportKind.Drivers -> DriverReport(ledger,month,model)
             }
         }
         Panel.AccountDetail -> AccountDetails(session,ledger,model)

@@ -1699,6 +1699,98 @@ class LabRenderTest {
         assertEquals(original,ui.activity.model.state.value.ledger)
     }
 
+    @Test fun savingWhatIfAndNearestDeadlineDoNotMutateThePlan(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val need=book.savingPlan().items.first()
+        ui.runOnIdle{model.update{copy(panel=Panel.Goals,english=false,dark=false)}}
+        ui.onNodeWithTag("saving-capacity").performScrollTo().performClick()
+        ui.onNodeWithTag("saving-plan").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("saving-item-"+need.goal.id).performScrollTo().performClick()
+        ui.onNodeWithTag("goal-scenario").performScrollTo().performClick()
+        ui.onNodeWithTag("scenario-amount").performScrollTo().performTextReplacement("1")
+        ui.onNodeWithTag("scenario-result").performScrollTo().assertTextContains("Lebih dari 100 tahun")
+        ui.onNodeWithTag("scenario-use").performScrollTo().performClick()
+        val months=monthsToSave(need.remaining,need.monthly)!!
+        ui.onNodeWithTag("scenario-result").performScrollTo().assertTextContains("· "+months+" bulan",substring=true)
+        assertSame(book,model.state.value.ledger)
+        ui.runOnIdle{model.update{back()}}
+        assertEquals(Panel.Goals,model.state.value.panel)
+    }
+
+    @Test fun trackerBreakdownOpensOnlyMatchingTransactions(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val t=book.catalog.trackers.first{book.trackerStats(it).categories.isNotEmpty()}
+        val category=book.trackerStats(t).categories.first().first
+        ui.runOnIdle{model.update{openInternalPath("/planned/trackers/"+t.id)}}
+        ui.onNodeWithTag("tracker-stats").performScrollTo().performClick()
+        ui.onNodeWithTag("tracker-pace").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("tracker-category-"+category.id).performScrollTo().performClick()
+        ui.waitForIdle()
+        assertEquals(Tab.Journal,model.state.value.tab)
+        assertEquals(JournalSource.Tracker(t.id),model.state.value.filters.source)
+        assertEquals(category.id,model.state.value.filters.categoryId)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun filterPlansAndPreviewBillsWithoutRecordingThem(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Planned,english=false)}}
+        ui.onNodeWithTag("plan-filter").performScrollTo().performClick()
+        ui.onNodeWithTag("plan-period-Week").performScrollTo().performClick()
+        ui.onNodeWithTag("plan-search").performScrollTo().performTextReplacement("NoResultZZ")
+        ui.onNodeWithTag("plan-filtered").performScrollTo().assertTextContains("Tidak ada jadwal yang cocok")
+        ui.onNodeWithTag("plan-reset").performScrollTo().performClick()
+        ui.onNodeWithTag("plan-filtered").assertDoesNotExist()
+        ui.runOnIdle{model.update{copy(panel=Panel.Bills)}}
+        ui.onNodeWithTag("bill-calendar").performScrollTo().performClick()
+        ui.onNodeWithTag("due-item-0").performScrollTo().performClick()
+        assertEquals(book.billWindow().first().bill.id,model.state.value.selectedBillId)
+        ui.onNodeWithTag("bill-future").performScrollTo().performClick()
+        ui.onNodeWithTag("bill-date-0").performScrollTo().assertIsDisplayed()
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun drillIntoCashDaysAccountsAndPivotFromReport(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val month=book.months.first()
+        fun report(kind:ReportKind){
+            ui.runOnIdle{model.update{copy(panel=Panel.Report,report=kind,offset=0,english=false)}}
+            ui.waitForIdle()
+        }
+        report(ReportKind.CashFlow)
+        ui.onNodeWithTag("flow-details").performScrollTo().performClick()
+        ui.onNodeWithTag("flow-day").performScrollTo().performClick()
+        val intervals=book.flowIntervals(month,1)
+        val index=intervals.indexOfFirst{it.income>0||it.expense>0}
+        ui.onNodeWithTag("flow-range-"+index).performScrollTo().performClick()
+        assertEquals(intervals[index].criteria,model.state.value.filters)
+        report(ReportKind.NetWorth)
+        ui.onNodeWithTag("account-movements").performScrollTo().performClick()
+        val a=book.periodAccounts(month).first()
+        ui.onNodeWithTag("change-"+a.account.id).performScrollTo().performClick()
+        ui.onNodeWithTag("change-journal-"+a.account.id).performScrollTo().performClick()
+        assertEquals(a.criteria,model.state.value.filters)
+        report(ReportKind.Pivot)
+        ui.onNodeWithTag("pivot-row-0").performScrollTo().performClick()
+        ui.onNodeWithTag("pivot-months").performScrollTo().performClick()
+        ui.onNodeWithTag("pivot-month-"+month.month).performScrollTo().performClick()
+        assertEquals(month.month.atDay(1),model.state.value.filters.from)
+        assertEquals(book.asOf,model.state.value.filters.until)
+        report(ReportKind.Trends)
+        val earlier=book.months[1].month
+        ui.onNodeWithTag("trend-journal-"+earlier).performScrollTo().performClick()
+        assertEquals(earlier.atDay(book.asOf.dayOfMonth),model.state.value.filters.until)
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun structuralRedirectsReachTheActualSurfacesThroughTextInput(){
         start()
         val model=ui.activity.model
