@@ -323,7 +323,11 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     }
     // Same-window presentation permits a real sampled backdrop and inherits the
     // activity capture policy. The scrim consumes input; Back always uses the draft guard.
-    BackHandler(!closing, onBack = exit)
+    BackHandler(!closing) {
+        if (activeExercise == null && sectionLinks(panel).isNotEmpty()) {
+            model.update { if (this.panel == panel) sectionSystemBack(session.ledger) else this }
+        } else exit()
+    }
     run {
         val focus = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current

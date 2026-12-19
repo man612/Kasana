@@ -181,6 +181,18 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
     }
 }
 
+// Return only to the surface which opened the isolated exercise. No
+// successful response in the simulator authorizes access to a real book.
+internal fun Session.leaveIdentity(flow:IdentityFlow):Session{
+    if(identityLab!==flow)return this
+    val target=when {
+        firstRun || ledger==null -> null
+        identityReturn==Panel.RouteCheck || identityReturn==Panel.Directory -> identityReturn
+        else -> Panel.Security
+    }
+    return copy(identityLab=null,identityReturn=null,identityEnglish=null,panel=target)
+}
+
 @Composable internal fun IdentityScreen(flow:IdentityFlow,model:LabModel){
     val s=style
     val focus=LocalFocusManager.current
@@ -208,7 +220,7 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
     fun go(target:IdentityPage){focus.clearFocus();edit{navigate(target)}}
     fun close(){
         focus.clearFocus()
-        model.update{if(identityLab!==flow)this else copy(identityLab=null,panel=if(firstRun)null else Panel.Security)}
+        model.update{leaveIdentity(flow)}
     }
     fun submit(op:IdentityOperation){
         if(waiting)return
@@ -236,6 +248,7 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().testTag("identity-screen"),
         contentAlignment=Alignment.TopCenter) {
         val tight=large || maxWidth<355.dp || maxHeight<740.dp
+        val showBrand=!large && maxWidth>=360.dp
         val minHeight=maxHeight
         key(page) {
             val reveal=rememberReveal(page,300)
@@ -243,7 +256,13 @@ private fun AccessInput(value:String, hint:String, tag:String, secret:Boolean, l
                 .heightIn(min=minHeight).padding(horizontal=if(tight)16.dp else 24.dp,vertical=16.dp),
                 verticalArrangement=Arrangement.SpaceBetween){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                    BrandName()
+                    if(showBrand) BrandName()
+                    Action(s("EN","ID"),Modifier.widthIn(min=48.dp).testTag("identity-language").semantics {
+                        contentDescription=s("Switch to English","Ganti ke Bahasa Indonesia")
+                    },enabled=!waiting){
+                        focus.clearFocus()
+                        model.update{if(identityLab===flow && flow.pending==null)copy(identityEnglish=!s.english) else this}
+                    }
                     Action(s("Keluar uji","Exit test"),Modifier.testTag("identity-exit")){close()}
                 }
                 Spacer(Modifier.height(10.dp))

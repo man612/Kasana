@@ -1261,3 +1261,32 @@ group creation both entered saving but polling a captured model timed
 out. Synchronize with the host main looper on each poll, preserving
 the 20-second deadline and result checks. Exercise group confirmation
 through both pointer input and the accessibility action in separate tests.
+
+### Nested sections, auth layout and unavailable destinations
+
+The 6095fbf baseline passed 546 app and 63 shared tests in
+[50450444692](https://github.com/man612/Kasana/actions/runs/50450444692).
+All 446 earlier static and 194 motion samples survived, with one new
+budget capture. PNG headroom was 26,825 bytes.
+
+The web RouterTabs pushes child routes. Native system Back walks up to
+32 recent sibling taps within one section. The close affordance leaves
+that sequence. Only panel identifiers are held in the current ViewModel.
+The two planned detail pages first return to their list. Check focus,
+selection, collection positions, repeated visits, interrupted operations,
+Activity recreation, directory returns and invalid AI profiles. Tab tests
+do not count as child feature tests.
+
+The auth layout offers a transient language switch. Back leaves the
+exercise through the launching surface without changing the book locale.
+A local book is still independent of online access. Missing details
+provide a link to the owning list. Unknown input remains hidden. Even for
+recognized details, only a fixed route template is shown. Direct arrivals
+have no invented Back destination.
+
+References include the pinned router-tabs.vue, layouts/auth.vue,
+routes/guards.ts, planned/index.vue and not-found.vue, plus
+[child routes](https://router.vuejs.org/guide/essentials/nested-routes.html),
+[Android Back](https://developer.android.com/guide/navigation/backstack),
+[restoration](https://developer.android.com/develop/ui/compose/state-saving)
+and [semantic collections](https://developer.android.com/develop/ui/compose/accessibility/semantics).

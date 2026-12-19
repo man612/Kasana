@@ -88,7 +88,10 @@ internal fun LabApp(model: LabModel) {
         derivedStateOf(structuralEqualityPolicy()) { session.value.shell() }
     }
     val dark = shell.dark ?: isSystemInDarkTheme()
-    val english = shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
+    val identityLanguage by remember(session) {
+        derivedStateOf { session.value.identityEnglish.takeIf { session.value.identityLab != null } }
+    }
+    val english = identityLanguage ?: shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
     val theme = remember(dark, english, shell.accent) { Style(dark, english, shell.accent) }
     val ledger = shell.ledger
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}

@@ -87,7 +87,11 @@ internal data class Session(
     val duplicateOrigin:Panel?=null,val pendingOptionalField:OptionalDraftField?=null,
     val similar: SimilarEntry? = null,
     val firstRun: Boolean = false, val startedEmpty: Boolean = false,
-    val creationFailed: Boolean = false, val clockConflict: Boolean = false
+    val creationFailed: Boolean = false, val clockConflict: Boolean = false,
+    val sectionKeyboardFocus: Panel? = null,
+    val sectionTrail: List<Panel> = emptyList(),
+    val missingRoute: MissingDestination? = null,
+    val identityReturn: Panel? = null, val identityEnglish: Boolean? = null
 ) {
     fun back(): Session = when {
         saving -> this
@@ -108,7 +112,7 @@ internal data class Session(
         panel==Panel.BankConnectionDetail -> copy(panel=Panel.BankConnections,bankConnectionId=null)
         panel==Panel.Budget && historyPlanId!=null -> copy(historyPlanId=null)
         panel==Panel.RouteCheck -> copy(panel=Panel.Directory)
-        panel==Panel.NotFound -> copy(panel=if(notFoundFromCheck)Panel.RouteCheck else null,notFoundFromCheck=false)
+        panel==Panel.NotFound -> leaveMissing()
         panel==Panel.OAuthConsent -> copy(panel=Panel.AiConnectedApps)
         panel in setOf(Panel.AiModels,Panel.AiConnectedApps)&&aiReturnToCategorization -> copy(panel=Panel.AiFeatures)
         panel==Panel.AiFeatures&&aiReturnToCategorization -> copy(panel=Panel.AiCategorization,aiReturnToCategorization=false)
@@ -394,8 +398,9 @@ internal class LabModel(application: Application, device: BookStore,
             val next = if (current.similar != null && (proposal.panel != Panel.Editor ||
                 proposal.draft !== current.draft || proposal.ledger !== current.ledger)) proposal.copy(similar = null)
                 else proposal
-            mutable.value = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
+            val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
                 next.copy(directoryReturn = null, accountGoalId = null) else next
+            mutable.value = clean.trimSectionHistory()
         }
     }
     fun changeVenture(change:Ledger.()->Ledger,target:Panel,dealId:String?=null,platformId:String?=null){

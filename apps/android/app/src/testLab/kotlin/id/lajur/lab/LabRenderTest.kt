@@ -6688,4 +6688,159 @@ class LabRenderTest {
         assertSame(updated,model.state.value.ledger)
         assertEquals(book.balances.mapKeys{it.key.id},updated.balances.mapKeys{it.key.id})
     }
+
+    private fun sectionNode(panel:Panel) = ui.onNodeWithTag(
+        if(panel==Panel.PayeeSettings)"payee-settings" else "section-"+panel.name)
+
+    private fun androidBack(){
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+    }
+
+    @Test fun sectionHistorySurvivesActivityRecreationAndAndroidBackVisitsPriorTabs(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        for(path in listOf("/planned","/settings/payees","/settings/data-management","/settings/security","/settings/ai")){
+            ui.runOnIdle { model.update {
+                val opened=copy(panel=null).openInternalPath(path)
+                opened.copy(directoryReturn=opened.panel)
+            } }
+            val targets=sectionLinks(model.state.value.panel).map{it.target}
+            assertTrue(targets.size>=2)
+            ui.onNodeWithTag("section-tabs").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
+            for(target in targets){
+                val node=sectionNode(target).performScrollTo().assertIsDisplayed()
+                node.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role,androidx.compose.ui.semantics.Role.Tab))
+                node.assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionItemInfo))
+                node.performClick()
+                ui.waitForIdle()
+                sectionNode(target).assertIsSelected()
+                assertEquals(target,model.state.value.panel)
+            }
+            val original=ui.activity
+            ui.activityRule.scenario.recreate()
+            ui.waitForIdle()
+            assertNotSame(original,ui.activity)
+            assertSame(model,ui.activity.model)
+            sectionNode(targets.last()).assertIsSelected()
+            for(previous in targets.dropLast(1).asReversed()){
+                androidBack()
+                sectionNode(previous).assertIsSelected()
+                assertSame(book,model.state.value.ledger)
+            }
+            androidBack()
+            assertEquals(Panel.Directory,model.state.value.panel)
+            assertTrue(model.state.value.sectionTrail.isEmpty())
+            ui.onNodeWithTag("menu-search").assertExists()
+        }
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val keyboard=object:InputModeManager {
+            override val inputMode=InputMode.Keyboard
+            override fun requestInputMode(inputMode:InputMode)=inputMode==InputMode.Keyboard
+        }
+        ui.runOnIdle {
+            model.update { copy(panel=Panel.SecurityMethods,directoryReturn=Panel.SecurityMethods) }
+            activity.setContent {
+                CompositionLocalProvider(LocalInputModeManager provides keyboard) { LabApp(model) }
+            }
+        }
+        val first=Panel.SecurityMethods
+        val last=Panel.SecurityDanger
+        sectionNode(first).performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
+        fun move(from:Panel,key:androidx.compose.ui.input.key.Key,to:Panel){
+            sectionNode(from).assertIsFocused().performKeyInput { pressKey(key) }
+            ui.waitForIdle()
+            sectionNode(to).assertIsSelected().assertIsFocused()
+        }
+        move(first,androidx.compose.ui.input.key.Key.DirectionLeft,last)
+        move(last,androidx.compose.ui.input.key.Key.DirectionRight,first)
+        move(first,androidx.compose.ui.input.key.Key.MoveEnd,last)
+        move(last,androidx.compose.ui.input.key.Key.MoveHome,first)
+        ui.onNodeWithTag("close").performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Directory,model.state.value.panel)
+        assertTrue(model.state.value.sectionTrail.isEmpty())
+    }
+
+    @Test fun bothPlannedDetailsReturnToTheirListBeforeTraversingTabHistory(){
+        start()
+        val model=ui.activity.model
+        val book=requireNotNull(model.state.value.ledger)
+        for(first in listOf(Panel.Bills,Panel.Trackers)){
+            val other=if(first==Panel.Bills) Panel.Trackers else Panel.Bills
+            ui.runOnIdle { model.update { copy(panel=first,directoryReturn=first) } }
+            sectionNode(other).performScrollTo().performClick()
+            ui.runOnIdle { model.update {
+                if(other==Panel.Bills)copy(panel=Panel.BillDetail,selectedBillId=book.bills.first().id)
+                else copy(panel=Panel.TrackerDetail,selectedEntityId=book.catalog.trackers.first().id)
+            } }
+            ui.activityRule.scenario.recreate()
+            ui.waitForIdle()
+            androidBack()
+            sectionNode(other).assertIsSelected()
+            androidBack()
+            sectionNode(first).assertIsSelected()
+            androidBack()
+            assertEquals(Panel.Directory,model.state.value.panel)
+            assertSame(book,model.state.value.ledger)
+        }
+    }
+
+    @Test fun authLanguageStaysLocalAndSystemBackReturnsWithoutGrantingAccess(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value
+        ui.runOnIdle { model.update { copy(panel=Panel.RouteCheck).openInternalPath("/auth") } }
+        ui.onNodeWithTag("identity-language").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-title").assertTextEquals("Masuk")
+        ui.onNodeWithTag("identity-sign-up").performScrollTo().performClick()
+        ui.onNodeWithTag("identity-title").assertTextEquals("Buat akun")
+        ui.onNodeWithTag("identity-fill").performScrollTo().performClick()
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        ui.onNodeWithTag("identity-title").assertTextEquals("Buat akun")
+        ui.onNodeWithText("new@example.invalid").assertDoesNotExist()
+        ui.onNodeWithTag("balance").assertDoesNotExist()
+        androidBack()
+        ui.onNodeWithTag("identity-title").assertTextEquals("Masuk")
+        androidBack()
+        assertEquals(Panel.RouteCheck,model.state.value.panel)
+        assertEquals(before.english,model.state.value.english)
+        assertNull(model.state.value.identityEnglish)
+        assertSame(before.ledger,model.state.value.ledger)
+        ui.runOnIdle { model.update { openInternalPath("/app") } }
+        ui.onNodeWithTag("balance").assertIsDisplayed()
+        assertNull(model.state.value.identityLab)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun unknownPageRecoveryIsPrivateAndOnlyOffersRealExits(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update { copy(english=false).openInternalPath("/unknown") } }
+        ui.onNodeWithTag("route-notfound-back").assertDoesNotExist()
+        ui.onNodeWithTag("route-notfound-list").assertDoesNotExist()
+        ui.onNodeWithTag("route-notfound-home").performScrollTo().performClick()
+        ui.runOnIdle { model.update { copy(panel=Panel.Directory).openInternalPath("/loans/noSuchLoan") } }
+        ui.onNodeWithTag("route-notfound-hint").assertTextEquals("/loans/:id")
+        ui.onNodeWithText("noSuchLoan",substring=true).assertDoesNotExist()
+        ui.onNodeWithTag("route-notfound-list").performScrollTo().performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Loans,model.state.value.panel)
+        assertNull(model.state.value.missingRoute)
+        ui.runOnIdle { model.update { copy(panel=Panel.Directory).openInternalPath("/unknown?private=test") } }
+        ui.onNodeWithTag("route-notfound-hint").assertDoesNotExist()
+        ui.onNodeWithText("private=test",substring=true).assertDoesNotExist()
+        androidBack()
+        assertEquals(Panel.Directory,model.state.value.panel)
+        assertSame(book,model.state.value.ledger)
+    }
 }

@@ -227,4 +227,85 @@ class RouteCoverageTest {
             .switchSection(Panel.AiFeatures,Panel.AiConnectedApps,book)
         assertEquals(Panel.AiCategorization,apps.back().back().panel)
     }
+
+    @Test fun systemHistoryIsLocalToOneSectionBoundedAndReversible(){
+        for(path in listOf("/planned","/settings/ai","/settings/security","/settings/payees","/settings/data-management")){
+            val start=session.openInternalPath(path)
+            val links=sectionLinks(start.panel)
+            var state=start.copy(directoryReturn=start.panel)
+            val order=mutableListOf<Panel>()
+            repeat(42){step->
+                val previous=requireNotNull(state.panel)
+                val target=links[(step+1)%links.size].target
+                state=state.switchSection(previous,target,book)
+                order+=previous
+                assertEquals(target,state.panel)
+                assertEquals(order.takeLast(32),state.sectionTrail)
+                assertSame(state,state.switchSection(target,target,book))
+            }
+            val locked=state.copy(documentBusy=true)
+            assertSame(locked,locked.sectionSystemBack(book))
+            assertSame(state,state.sectionSystemBack(book.copy()))
+            assertTrue(state.copy(panel=Panel.Directory).trimSectionHistory().sectionTrail.isEmpty())
+            assertTrue(state.copy(panel=null).openInternalPath(path).sectionTrail.isEmpty())
+            for(expected in order.takeLast(32).asReversed()){
+                state=state.sectionSystemBack(book)
+                assertEquals(expected,state.panel)
+                assertEquals(expected,state.directoryReturn)
+                assertSame(book,state.ledger)
+            }
+            assertEquals(Panel.Directory,state.sectionSystemBack(book).panel)
+        }
+    }
+
+    @Test fun missingRecordsRecoverToKnownListsWithoutRetainingKeys(){
+        val expected=mapOf(3 to null,5 to Panel.Inventory,7 to null,
+            9 to Panel.Loans,11 to Panel.Investments,12 to Panel.Investments,15 to Panel.Venture,
+            26 to Panel.Budget,29 to Panel.Bills,31 to Panel.Trackers,33 to Panel.Goals,
+            35 to Panel.Bills,45 to Panel.Automations,53 to Panel.PayeeDirectory)
+        for((index,list) in expected){
+            val raw=inventory[index].replace(Regex(":[A-Za-z]+"),"missingPrivateKey")
+            val error=session.openInternalPath(raw)
+            assertEquals(raw,Panel.NotFound,error.panel)
+            assertFalse(error.missingRoute.toString().contains("missingPrivateKey"))
+            val result=error.leaveMissing(list=true)
+            assertNull(result.missingRoute)
+            assertEquals(raw,list,result.panel)
+            if(list==null)assertEquals(Tab.Accounts,result.tab)
+            assertSame(book,result.ledger)
+            assertEquals(Panel.RouteCheck,error.back().panel)
+            assertEquals(Tab.Dashboard,error.leaveMissing(home=true).tab)
+        }
+        for(raw in listOf("/not-a-route","/sign-in?email=test","/unknown#anything","//example.invalid","/budget/abc%20")){
+            val broken=session.copy(panel=Panel.Directory).openInternalPath(raw)
+            assertNull(broken.missingRoute!!.hint)
+            assertSame(broken,broken.leaveMissing(list=true))
+            assertEquals(Panel.Directory,broken.back().panel)
+            assertNull(broken.back().missingRoute)
+        }
+    }
+
+    @Test fun accessLayoutsAreIsolatedOnFirstUseAndWhenOperationsArePending(){
+        for(path in inventory.map(::concrete)){
+            for(busy in listOf(session.copy(documentBusy=true),session.copy(creationFailed=true)))
+                assertSame(busy,busy.openInternalPath(path))
+        }
+        for(origin in listOf(Panel.RouteCheck,Panel.Directory)){
+            val auth=session.copy(panel=origin).openInternalPath("/auth")
+            val flow=requireNotNull(auth.identityLab)
+            assertSame(auth,auth.leaveIdentity(IdentityFlow()))
+            assertSame(auth,auth.openInternalPath("/app"))
+            val returned=auth.copy(identityEnglish=true).leaveIdentity(flow)
+            assertEquals(origin,returned.panel)
+            assertNull(returned.identityLab)
+            assertNull(returned.identityEnglish)
+            assertSame(book,returned.ledger)
+        }
+        val first=Session(firstRun=true).openInternalPath("/app")
+        assertEquals(IdentityPage.SignIn,first.identityLab?.page)
+        val back=first.leaveIdentity(requireNotNull(first.identityLab))
+        assertTrue(back.firstRun)
+        assertNull(back.panel)
+        assertNull(back.ledger)
+    }
 }
