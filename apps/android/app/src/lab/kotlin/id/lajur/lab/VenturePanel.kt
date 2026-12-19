@@ -93,6 +93,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                     }
                 }
             }
+            VentureYieldPanel(ledger.asOf,deals.filter{it.name.contains(query,true)},"venture-yield")
             Label(s("Buku investasi manual IDR di luar rekening jurnal. Tidak ada perdagangan atau valuasi pasar otomatis.","Manual IDR investment book outside ledger accounts. No trading or automated market valuation."),12,color=s.muted)
         }
         Panel.VenturePlatforms->{
@@ -101,6 +102,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
             PanelList(Modifier.fillMaxWidth().heightIn(max=550.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 items(ledger.catalog.venturePlatforms,key={it.id}){p->Card{
                     PanelHeading(LajurGlyph.Globe,p.name,p.website.takeIf{it.isNotBlank()})
+                    VentureYieldPanel(ledger.asOf,ledger.catalog.ventureDeals.filter{it.platformId==p.id},"platform-yield-"+p.id)
                     if(p.description.isNotBlank())Label(p.description,13,color=s.muted)
                     Label(s("Biaya masuk ","Entry ")+bpsText(p.terms.entryBps)+s("% · Bagi hasil ","% · Carry ")+bpsText(p.terms.carryBps)+"%",12,color=s.muted)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -219,6 +221,7 @@ private data class VentureTermsText(val entry:String,val manage:String,val carry
                 Action(s("Ubah","Edit"),Modifier.weight(1f).testTag("venture-edit")){model.update{copy(panel=Panel.VentureDealEditor,ventureError=false)}}
                 IntentAction(s("Hapus","Delete"),Modifier.weight(1f).testTag("venture-delete"),ActionIntent.Destructive,true){model.update{copy(panel=Panel.VentureDealDelete,ventureError=false)}}
             }
+            VentureYieldPanel(ledger.asOf,listOf(d),"deal-yield")
             CatalogGroup{
                 CatalogRow(s("Platform","Platform"),ledger.venturePlatform(d.platformId)?.name?:s("Tanpa platform","Independent"));SheetRule()
                 CatalogRow(s("Pokok investasi","Principal"),amount=d.principal,glyph=LajurGlyph.Wallet);SheetRule()

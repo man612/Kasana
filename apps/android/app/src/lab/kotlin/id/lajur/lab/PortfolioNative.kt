@@ -42,11 +42,13 @@ private fun PortfolioEvent.valid(asOf:LocalDate):Boolean{
 internal enum class TradeProblem { Cash,Units,Fee,PriceHistory,Limit }
 internal class TradeRejected(val problem:TradeProblem,val eventId:String,val shortage:Long=0L):IllegalArgumentException()
 
-internal fun Portfolio.balance(asOf:LocalDate):PortfolioBalance{
+internal fun Portfolio.balance(asOf:LocalDate):PortfolioBalance = replayPrices(asOf,null)
+internal fun Portfolio.replayPrices(asOf:LocalDate, close:((LocalDate,Long?)->Unit)?):PortfolioBalance{
     require(events.size<=2000&&events.map{it.id}.distinct().size==events.size&&events.all{it.valid(asOf)})
     var cash=0L;var contrib=0L;var realized=0L;var dividends=0L;var fees=0L
     val positions=linkedMapOf<String,HoldingPosition>()
-    for(e in events.sortedBy{it.date}){
+    val ordered=events.sortedBy{it.date}
+    for((index,e) in ordered.withIndex()){
         val old=positions[e.symbol]?:HoldingPosition(e.symbol,0L,0L)
         when(e.kind){
             PortfolioEventKind.Deposit->{cash=portfolioSum(cash,e.amount);contrib=portfolioSum(contrib,e.amount)}
@@ -72,6 +74,12 @@ internal fun Portfolio.balance(asOf:LocalDate):PortfolioBalance{
             PortfolioEventKind.Price->{if(old.units<=0)throw TradeRejected(TradeProblem.PriceHistory,e.id);positions[e.symbol]=old.copy(price=e.price)}
         }
         if(cash<0)throw TradeRejected(TradeProblem.Cash,e.id,-cash)
+        if(close!=null && ordered.getOrNull(index+1)?.date!=e.date){
+            val mark=runCatching {
+                positions.values.fold(cash){sum,pos->portfolioSum(sum,requireNotNull(pos.market))}
+            }.getOrNull()
+            close(e.date,mark)
+        }
     }
     val balance=PortfolioBalance(cash,positions.values.sortedBy{it.symbol},contrib,realized,dividends,fees)
     // Refuse unrepresentable marks/totals before any commit.

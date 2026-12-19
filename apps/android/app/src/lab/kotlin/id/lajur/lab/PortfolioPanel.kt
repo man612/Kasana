@@ -92,6 +92,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     amount=b.total,modifier=Modifier.testTag("portfolio-"+p.id),glyph=LajurGlyph.Chart,open={model.update{copy(panel=Panel.PortfolioDetail,portfolioId=p.id,portfolioError=false)}})
                 if(b.missingPrices>0)Label(s("Nilai belum lengkap","Valuation incomplete"),12,color=s.muted)
             }}}
+            ReturnReview(ledger,portfolios.filter{it.enabled},"returns-list")
             Label(s("Simulasi terpisah dari jurnal. Harga diisi manual dan transaksi tidak dikirim ke pasar.","Simulation portfolios are separate from ledger accounts. No live quotes or real trades."),12,color=s.muted)
         }
         Panel.PortfolioDetail->{
@@ -113,6 +114,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                     Action(label,Modifier.weight(1f).testTag("portfolio-tab-"+i),tab==i){tab=i}
                 }
             }
+            if(tab==0)ReturnReview(ledger,listOf(p),"returns-detail")
             when(tab){
                 0->CatalogGroup{
                     CatalogRow(s("Modal posisi","Position cost"),amount=balance.basis,glyph=LajurGlyph.Layers);SheetRule()
@@ -326,4 +328,5 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         FittedRollingMoney(series.sumOf{it.second}/series.size,21)
     }}
     CapitalBreakdown(report,portfolios)
+    CapitalWindow(ledger,portfolios.filter{ids.isEmpty() || it.id in ids},months)
 }

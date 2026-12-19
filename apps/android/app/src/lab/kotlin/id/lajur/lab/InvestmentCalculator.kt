@@ -89,6 +89,11 @@ internal fun InvestmentCalculator(ledger: Ledger) {
                 enter=if(reduced) androidx.compose.animation.EnterTransition.None else expandVertically()+fadeIn(),
                 exit=if(reduced) androidx.compose.animation.ExitTransition.None else shrinkVertically()+fadeOut()) {
                 Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    ReturnReview(ledger,ledger.catalog.portfolios.filter{it.enabled},"returns-projection"){value,total->
+                        preset="custom"
+                        rate=value
+                        if(total!=null)initial=total.toString()
+                    }
                     Label(s("Saldo awal","Initial balance"),13,true,s.muted)
                     Field(initial,s("Saldo awal","Initial balance"),"projection-initial",true){initial=it}
                     Action(s("Gunakan saldo saat ini","Use current balance"),Modifier.fillMaxWidth().testTag("projection-use-current")){initial=currentBalance.toString()}

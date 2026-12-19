@@ -45,7 +45,7 @@ internal fun Ledger.billMatches(b:Bill):List<Entry>{
                 Label(s("Hanya nominal dan rekening yang sama di sekitar jatuh tempo. Periksa catatan sebelum memilih. Saldo tidak berubah.",
                     "Same amount and account near the due date. Check the note before selecting. Your balance will not change."),13,color=s.muted)
                 if(choices.isEmpty())Label(s("Tidak ada transaksi yang cocok.","No matching entries."),14)
-                for((index,row) in choices.take(shown)){
+                for((index,row) in choices.take(shown).withIndex()){
                     CatalogRow(row.note.ifBlank{row.category.name},row.date.toString()+" · "+row.account.name,row.signed,
                         selected=chosen==row,modifier=Modifier.testTag("bill-candidate-"+index),open={chosen=row})
                 }

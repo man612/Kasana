@@ -1410,3 +1410,17 @@ Check category migration and ownership before persisting. Preview and adopt
 a monthly goal amount or distribute one envelope across active goals by
 deadline. These amounts affect plans only. Reject stale book submissions.
 Exercise the screens and storage round trips with synthetic host tests.
+
+### Manual investment returns and payment selection
+
+The previous host attempt stopped at the payment candidate loop. Enumerate
+entries with their indices. Verify the payment, savings and tracker changes
+together with the new return panels on the next host run.
+
+Use chronological closes and external cash movements for manual portfolios.
+Keep missing historical prices visible, including when a later price exists.
+Include quiet holding days through the selected cutoff. Only offer a valid
+annual rate to the calculator after 365 days. For venture cash flows use
+actual dates, explicit fees and carry, same-day residual values and a single
+sign transition. Decline ambiguous yields. These calculations use offline
+sample data and manual marks. No external pricing or order submission.
