@@ -197,7 +197,7 @@
       "component": "@/pages/analytics/subpages/annual-overview/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native Trends with 1/3/6 month matched-day comparisons, change breakdown and corresponding journal detail. Full arbitrary ranges, remote history and device review remain open."
+      "implementation": "Native trends compare calendar-aligned full months or equal inclusive days for custom intervals. Open either period from each income, expense or net change. Chart parity, remote history and device review remain open."
     },
     {
       "line": 137,
@@ -207,7 +207,7 @@
       "component": "@/pages/analytics/subpages/cash-flow/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native monthly cash flow, date and seven-day totals with inclusive journal drill-down. Full custom periods, server data and physical accessibility review remain open."
+      "implementation": "Inclusive daily and seven-day totals, custom dates, current or last 3/6/12 pay cycles, previous year and first posted entry. Compare equal days, drill into both periods and export the selected cash flow. Server data, full flow diagram and physical accessibility review remain open."
     },
     {
       "line": 142,
@@ -217,7 +217,7 @@
       "component": "@/pages/analytics/subpages/net-worth-history/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native account history, month-end balances, movements, component details and journal. Extended history, remote investment valuation and physical review remain open."
+      "implementation": "Local account history, month-end balances and custom balance changes. Drill into transfers, outside-wallet entries and adjustments even when net amounts cancel. Remote investment valuation and physical review remain open."
     },
     {
       "line": 147,
@@ -237,7 +237,7 @@
       "component": "@/pages/analytics/subpages/net-worth-drivers/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native net-worth drivers and account detail with journal actions. Remote valuations and arbitrary comparison periods remain open."
+      "implementation": "Account movement details, date and account selection, prior-period cash changes and per-dimension journal links. Remote valuations, allocation history and device validation remain open."
     },
     {
       "line": 157,
@@ -257,7 +257,7 @@
       "component": "@/pages/analytics/subpages/pivot-report/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native pivot by category, account, payment and payee, six-month line history and filtered journal. Full dimensions, exports, production aggregation and device acceptance remain open."
+      "implementation": "Pivot by category, account, payment or payee, six-month line history and date range comparison including prior-only groups. Filtered journal and scoped cash flow export. Saved pivot configuration, full dimensions, server aggregation and device acceptance remain open."
     },
     {
       "line": 167,

@@ -3211,7 +3211,7 @@ class LabRenderTest {
         ui.onNodeWithTag("budget-line-save").performClick()
         fun awaitDetail() {
             ui.waitForIdle()
-            ui.waitUntil(20000) { !model.state.value.saving }
+            ui.waitUntil(20000){ui.runOnIdle{!model.state.value.saving}}
             val state=model.state.value
             assertEquals("budget issue ${state.budgetIssue}, clock ${state.clockConflict}", Panel.BudgetLineDetail,state.panel)
             assertEquals(live,state.selectedBudgetLineId)
@@ -3271,7 +3271,7 @@ class LabRenderTest {
         ui.runOnIdle { model.update { copy(english=false,dark=true) } }
         ui.onNodeWithTag("budget-next-confirm").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         ui.waitForIdle()
-        ui.waitUntil(20000){ !model.state.value.saving }
+        ui.waitUntil(20000){ui.runOnIdle{!model.state.value.saving}}
         val after=model.state.value
         assertNull("period submission rejected",after.budgetIssue)
         assertEquals(Panel.Budget,after.panel)
@@ -7297,7 +7297,7 @@ class LabRenderTest {
                 assertSame(initial,model.state.value.ledger)
             }else tap("layout-save")
         }
-        ui.waitUntil(15000){!model.state.value.saving}
+        ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
         val next=model.state.value.ledger!!
         assertEquals(initial.balances,next.balances)
         assertEquals(initial.entries,next.entries)
@@ -7670,5 +7670,47 @@ class LabRenderTest {
         assertEquals(Tab.Journal,current.tab)
         assertEquals(ReportSpan(month.month.atDay(1),month.points.last().date).movements(RecordDetail.OutsideWallet),current.filters)
         assertEquals(mapOf(row.id to 0L),book.journalResult(current.journalQuery(book)).contributions)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h680dp-port-night-mdpi")
+    fun cashFlowPresetAndDeltaFromTheSheetOpenTheExactJournalSlice(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val prefs=GeneralPrefs(payday=25)
+        val chosen=ReportPreset.Three.select(book,prefs,null)!!
+        val span=chosen.observed(book.asOf,null)!!
+        val before=chosen.shift(false,book.asOf)!!.observed(book.asOf,null)!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Report,report=ReportKind.CashFlow,general=prefs)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        fun period(expected:ReportSpan){
+            ui.onNodeWithTag("range-active-period").assertTextEquals(expected.from.toString()+" – "+expected.through)
+        }
+        tap("range-open")
+        tap("range-periods")
+        tap("period-choice-Three")
+        period(span)
+        ui.onNodeWithTag("range-forward").assertIsNotEnabled()
+        tap("range-backward")
+        period(before)
+        tap("range-forward")
+        period(span)
+        tap("range-run")
+        ui.waitUntil(15000){ui.onAllNodesWithTag("range-net").fetchSemanticsNodes().isNotEmpty()}
+        tap("range-compare")
+        tap("range-metric-Net")
+        val current=book.rangeReport(span,PivotAxis.Category)
+        val prior=book.rangeReport(span.prior()!!,PivotAxis.Category)
+        val changes=current.changesSince(prior,FlowMetric.Net)
+        val first=changes.first()
+        val target=first.criteria(current)
+        val criteria=target?:requireNotNull(first.criteria(prior))
+        tap(if(target==null)"range-change-old-0" else "range-change-new-0")
+        val session=model.state.value
+        assertEquals(Tab.Journal,session.tab)
+        assertEquals(criteria,session.filters)
+        assertSame(book,session.ledger)
+        val line=if(target==null)first.earlier else first.current
+        assertEquals(requireNotNull(line).net,book.journalResult(session.journalQuery(book)).net)
     }
 }

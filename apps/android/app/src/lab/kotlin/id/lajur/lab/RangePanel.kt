@@ -30,16 +30,48 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         var to by remember(month){mutableStateOf(month.points.last().date.toString())}
         var account by remember(book){mutableStateOf<String?>(null)}
         var axis by remember(kind){mutableStateOf(if(kind in setOf(ReportKind.NetWorth,ReportKind.Drivers))PivotAxis.Account else PivotAxis.Category)}
+        val prefs=if(kind==ReportKind.CashFlow)model.state.value.general else GeneralPrefs()
         val span=parseReportSpan(from,to,account,book)
+        var cursor by remember(book,month,kind,prefs.payday){mutableStateOf<ReportWindow?>(null)}
+        val current=cursor ?: span?.window(prefs.payday)
+        fun choose(value:ReportWindow){
+            val visible=value.observed(book.asOf,account) ?:return
+            cursor=value
+            from=visible.from.toString()
+            to=visible.through.toString()
+        }
         var applied by remember(book,from,to,account){mutableStateOf<ReportSpan?>(null)}
         Card{
             Label(s("Dari · TTTT-BB-HH","From · YYYY-MM-DD"),13,true)
-            Field(from,"2026-01-01","range-from"){from=it}
+            Field(from,"2026-01-01","range-from"){cursor=null;from=it}
             Label(s("Sampai dengan","Through"),13,true)
-            Field(to,"2026-12-31","range-to"){to=it}
+            Field(to,"2026-12-31","range-to"){cursor=null;to=it}
             Action(s("Sejak awal tahun","Year to date"),Modifier.fillMaxWidth().testTag("range-ytd")){
-                from=book.asOf.withDayOfYear(1).toString()
-                to=book.asOf.toString()
+                choose(ReportSpan(book.asOf.withDayOfYear(1),book.asOf).window(prefs.payday))
+            }
+            InsightFold("range-periods",s("Pilih atau geser periode","Select or move period")){
+                if(prefs.payday!=1)Label(s("Siklus mulai tanggal ","Cycles start on day ")+prefs.payday,13,true)
+                Label(s("Data tercatat sampai ","Records through ")+book.asOf,13,color=s.muted)
+                for(preset in ReportPreset.entries){
+                    val option=remember(book,prefs.payday,account,preset){preset.select(book,prefs,account)}
+                    val visible=option?.observed(book.asOf,account) ?: continue
+                    val label=when(preset){
+                        ReportPreset.PreviousYear->s("Tahun lalu","Previous year")
+                        ReportPreset.All->s("Sejak transaksi pertama","From first transaction")
+                        ReportPreset.Current->if(prefs.payday==1)s("Bulan ini","This month")else s("Sejak gajian","Since payday")
+                        else->preset.periods.toString()+if(prefs.payday==1)s(" bulan terakhir"," recent months")else s(" siklus gaji terakhir"," recent pay cycles")
+                    }
+                    CatalogRow(label,visible.from.toString()+" – "+visible.through,
+                        selected=span==visible,modifier=Modifier.testTag("period-choice-"+preset.name),open={choose(requireNotNull(option))})
+                }
+                for(forward in listOf(false,true)){
+                    val target=current?.shift(forward,book.asOf)
+                    val label=if(forward)s("Periode berikutnya","Next period")else s("Periode sebelumnya","Previous period")
+                    val tag=if(forward)"range-forward" else "range-backward"
+                    Action(label,Modifier.fillMaxWidth().testTag(tag),enabled=target!=null){target?.let{choose(it)}}
+                }
+                if(span!=null)Label(span.from.toString()+" – "+span.through,14,true,
+                    modifier=Modifier.testTag("range-active-period").semantics{liveRegion=LiveRegionMode.Polite})
             }
             InsightFold("range-accounts",book.accounts.firstOrNull{it.id==account}?.name?:s("Semua rekening","All accounts")){
                 CatalogRow(s("Semua rekening","All accounts"),selected=account==null,modifier=Modifier.testTag("range-all"),open={account=null})
@@ -51,13 +83,13 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             Action(s("Hitung laporan","Calculate report"),Modifier.fillMaxWidth().testTag("range-run"),true,span!=null){applied=span}
         }
         val request=applied ?: return@InsightFold
-        key(book,request,axis){
+        key(book,request,axis,kind){
             var output by remember{mutableStateOf<Pair<RangeReport,RangeReport?>?>(null)}
             var failed by remember{mutableStateOf(false)}
             LaunchedEffect(Unit){
                 try{
                     output=withContext(Dispatchers.Default){
-                        book.rangeReport(request,axis) to request.prior()?.let{book.rangeReport(it,axis)}
+                        book.rangeReport(request,axis) to request.comparison(kind)?.let{book.rangeReport(it,axis)}
                     }
                 }catch(_:ArithmeticException){failed=true}
             }
@@ -125,6 +157,13 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                 "Refunds reduce spending on the purchase date. Balances move on the refund date. Plans are excluded."),13,color=s.muted)
         }
     }
+    if(previous!=null && (r.count>0 || previous.count>0)){
+        RangeComparison(book,r,previous){show(it)}
+    }
+    InsightFold("range-axes",s("Rincian · ","Breakdown · ")+s.dimension(r.axis)){
+        for(axis in PivotAxis.entries)CatalogRow(s.dimension(axis),selected=axis==r.axis,
+            modifier=Modifier.testTag("range-axis-"+axis.name),open={select(axis)})
+    }
     if(r.count==0)return
     InsightFold("range-months",s("Bulan dengan aktivitas","Months with activity")){
         var limit by remember{mutableIntStateOf(12)}
@@ -134,10 +173,6 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         }
         if(r.months.size>limit)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){limit+=12}
     }
-    InsightFold("range-axes",s("Rincian · ","Breakdown · ")+s.dimension(r.axis)){
-        for(axis in PivotAxis.entries)CatalogRow(s.dimension(axis),selected=axis==r.axis,
-            modifier=Modifier.testTag("range-axis-"+axis.name),open={select(axis)})
-    }
     var limit by remember{mutableIntStateOf(12)}
     for((index,row) in r.rows.take(limit).withIndex()){
         val canShow=r.axis!=PivotAxis.Payment || row.key in payments
@@ -145,4 +180,41 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             modifier=Modifier.testTag("range-row-"+index),open=if(canShow)({show(span.filterBy(r.axis,row.key))})else null)
     }
     if(r.rows.size>limit)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){limit+=12}
+}
+
+@Composable private fun RangeComparison(book:Ledger,current:RangeReport,previous:RangeReport,show:(JournalFilter)->Unit){
+    val s=style
+    InsightFold("range-compare",s("Bandingkan perubahan · ","Compare changes · ")+s.dimension(current.axis)){
+        var metric by remember{mutableStateOf(FlowMetric.Expense)}
+        for(option in FlowMetric.entries){
+            val label=when(option){
+                FlowMetric.Expense->s("Pengeluaran","Expenses")
+                FlowMetric.Income->s("Pemasukan","Income")
+                FlowMetric.Net->s("Arus kas bersih","Net cash flow")
+            }
+            CatalogRow(label,selected=metric==option,modifier=Modifier.testTag("range-metric-"+option.name),open={metric=option})
+        }
+        val changes=remember(current,previous,metric){current.changesSince(previous,metric)}
+        val delta=remember(changes){changes.sumOf{it.amount}}
+        Label(s("Selisih total ","Total change ")+s.grossMoney(delta),16,true,modifier=Modifier.testTag("range-change"))
+        if(changes.isEmpty())Label(s("Tidak ada perubahan nominal.","No change in amount."),14)
+        var limit by remember(metric){mutableIntStateOf(8)}
+        for((index,diff) in changes.take(limit).withIndex()){
+            Card{
+                Label(s.dimensionLabel(book,current.axis,diff.key),15,true)
+                Label(s("Selisih ","Change ")+s.grossMoney(diff.amount),14,true)
+                for(isCurrent in listOf(false,true)){
+                    val report=if(isCurrent)current else previous
+                    val target=diff.criteria(report)
+                    val line=if(isCurrent)diff.current else diff.earlier
+                    val title=if(isCurrent)s("Terpilih","Selected")else s("Sebelumnya","Previous")
+                    val suffix=if(isCurrent)"new" else "old"
+                    CatalogRow(title,report.span.from.toString()+" – "+report.span.through,metric.value(line),
+                        modifier=Modifier.testTag("range-change-"+suffix+"-"+index),
+                        open=if(target==null)null else {{show(target)}})
+                }
+            }
+        }
+        if(changes.size>limit)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){limit+=8}
+    }
 }

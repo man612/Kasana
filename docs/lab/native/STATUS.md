@@ -22,6 +22,35 @@ contracts were checked against the router and layouts at 3f19afa.
   A sheet language change does not update book preferences. Actual remote
   authentication and physical lifecycle testing remain outstanding.
 
+### Lab interactions and reports · 19 December 2026 WIB
+
+[Run 50501490640](https://github.com/man612/Kasana/actions/runs/50501490640)
+at c59fc0b stopped at compilation on a permission label. The next change
+fixed that call and the custom date aggregation of external transfers.
+[Run 50502036727](https://github.com/man612/Kasana/actions/runs/50502036727)
+at 977a15a passed 645 of 646 app tests and all 63 shared tests. The budget
+year rollover timed out waiting for the save after confirmation. Synchronize
+the host main loop on each budget save poll and keep the deadlines, balance
+checks and original year rollover captures. Check the next run independently.
+
+- Match all 20 quick-start actions to the onboarding store at 3f19afa.
+  Separate evidence in the sample book from visiting a screen.
+- Tag checks and sharing offers are session simulations. No background
+  delivery, email, new access or provider requests. Account scope and
+  tracker permissions differ. Use only synthetic recipients.
+- A transfer outside this book keeps one posting and no invented account.
+  Test reclassification, undo, restore, local reopen, filtered export,
+  all four report dimensions and equal opposing movements.
+- RangePanel serves Trends, Cash Flow, Net Worth, Drivers, Spending and
+  Pivot. Follow use-period-navigation.ts and report-periods.ts at 3f19afa.
+  Trends uses full calendar periods when aligned. Cash Flow compares the
+  same number of days and uses payday for presets. Only posted dates
+  through the observation day are included. Compare either side of
+  income, expense and net changes including groups that disappeared.
+  Live aggregation, device review and end-to-end acceptance remain open.
+
+### Earlier structural checks
+
 [Run 50453328172](https://github.com/man612/Kasana/actions/runs/50453328172)
 at d16f5c4 passed 572 app and 63 shared tests.
 The expanded and compact parent views were checked against the web
