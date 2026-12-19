@@ -1,4 +1,29 @@
-# First native checkpoint
+# Native checkpoint history
+
+## Android route inventory · 19 December 2026 WIB
+
+The [inventory](route-reconstruction.json) is authoritative. Older counts
+below describe earlier commits. Of 96 router records, 80 remain partial,
+two are open layouts (/app and /auth), and 14 have navigation evidence
+only. These 14 comprise seven redirects, five tab hosts and two adaptive
+parent views. No end-to-end production route is certified.
+
+[Run 50453328172](https://github.com/man612/Kasana/actions/runs/50453328172)
+at d16f5c4 passed 572 app and 63 shared tests.
+The expanded and compact parent views were checked against the web
+navigation targets. Exercises cover all 15 settings entries across
+synthetic roles, direct returns from the eight analytical reports at
+200% text size and all 14 missing record destinations at 320 dp.
+Endpoint authority, child features, installed lifecycle and physical
+accessibility still require separate verification.
+
+The vertical menu uses manual activation. Arrow keys, Home and End
+move focus. Enter activates the selection. Back cancels a held review
+before returning to the directory. See [keyboard activation](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/)
+and [Compose keyboard input](https://developer.android.com/develop/ui/compose/touch-input/keyboard-input/commands).
+Use a fresh run for these keyboard changes.
+
+## First native checkpoint
 
 **15 December 2026 WIB.** These are pre-integration checks on the first
 Android source batch; use the Git history and Actions run for the exact

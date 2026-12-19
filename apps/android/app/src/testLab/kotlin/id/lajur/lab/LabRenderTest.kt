@@ -7152,4 +7152,78 @@ class LabRenderTest {
             assertSame(book,model.state.value.ledger)
         }
     }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test @Config(sdk=[36],qualifiers="en-rUS-w1000dp-h720dp-land-night-mdpi")
+    fun verticalMenusMoveFocusBeforeActivationAndExposePositionEvenWhenCollapsed(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        val original=model.state.value.ledger
+        val keyboard=object:InputModeManager {
+            override val inputMode=InputMode.Keyboard
+            override fun requestInputMode(inputMode:InputMode)=inputMode==InputMode.Keyboard
+        }
+        ui.runOnIdle {
+            model.update { openInternalPath("/analytics") }
+            activity.setContent {
+                CompositionLocalProvider(LocalInputModeManager provides keyboard) { LabApp(model) }
+            }
+        }
+        fun move(from:String,key:androidx.compose.ui.input.key.Key,to:String){
+            ui.onNodeWithTag(from).assertIsFocused().performKeyInput{pressKey(key)}
+            ui.waitForIdle()
+            ui.onNodeWithTag(to).assertIsFocused()
+        }
+        for(reports in listOf(true,false)){
+            if(!reports)ui.runOnIdle{model.update{copy(panel=null,tab=Tab.Dashboard).openInternalPath("/settings")}}
+            ui.waitForIdle()
+            val tags=if(reports)(originalReports+ReportKind.Spending).map{"rail-report-"+it.name}
+                else settingsLinks().map{"setting-"+it.suffix}
+            val first=tags.first()
+            val last=tags.last()
+            val info=ui.onNodeWithTag("section-destinations").fetchSemanticsNode().config[SemanticsProperties.CollectionInfo]
+            assertEquals(tags.size,info.rowCount)
+            assertEquals(1,info.columnCount)
+            ui.onNodeWithTag("rail-toggle").performScrollTo().performClick()
+            ui.waitForIdle()
+            for((row,tag) in tags.withIndex()){
+                val props=ui.onNodeWithTag(tag).fetchSemanticsNode().config
+                assertEquals(row,props[SemanticsProperties.CollectionItemInfo].rowIndex)
+                assertTrue(props[SemanticsProperties.ContentDescription].any{it.isNotBlank()})
+            }
+            ui.onNodeWithTag(first).performScrollTo().performSemanticsAction(SemanticsActions.RequestFocus)
+            move(first,androidx.compose.ui.input.key.Key.DirectionUp,last)
+            move(last,androidx.compose.ui.input.key.Key.DirectionDown,first)
+            move(first,androidx.compose.ui.input.key.Key.MoveEnd,last)
+            move(last,androidx.compose.ui.input.key.Key.MoveHome,first)
+            move(first,androidx.compose.ui.input.key.Key.DirectionDown,tags[1])
+            ui.onNodeWithTag(first).assertIsSelected()
+            ui.onNodeWithTag(tags[1]).assertIsNotSelected().performKeyInput{pressKey(androidx.compose.ui.input.key.Key.Enter)}
+            ui.waitForIdle()
+            ui.onNodeWithTag(tags[1]).assertIsSelected()
+            assertSame(original,model.state.value.ledger)
+        }
+    }
+
+    @Test fun systemBackCancelsTheReviewBeforeClosingItsParent(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger
+        ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck)}}
+        ui.onNodeWithTag("route-check-value").performTextReplacement("/account/privateName")
+        for(tag in listOf("route-review","access-Admin","access-hold")){
+            ui.onNodeWithTag(tag).performScrollTo().performClick()
+            ui.waitForIdle()
+        }
+        androidBack()
+        ui.onNodeWithTag("access-apply").assertDoesNotExist()
+        ui.onNodeWithTag("route-check-open").assertIsNotEnabled()
+        ui.onNodeWithText("privateName",substring=true).assertDoesNotExist()
+        assertEquals(Panel.RouteCheck,model.state.value.panel)
+        androidBack()
+        assertEquals(Panel.Directory,model.state.value.panel)
+        assertNull(model.state.value.settingsPreview)
+        assertSame(book,model.state.value.ledger)
+    }
 }

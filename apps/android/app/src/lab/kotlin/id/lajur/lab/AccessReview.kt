@@ -1,5 +1,6 @@
 package id.lajur.lab
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -46,6 +47,7 @@ internal class RouteReview(private val origin:Session,private val request:Compat
 @Composable internal fun AccessReviewPanel(review:RouteReview,model:LabModel,
     update:(RouteReview)->Unit,cancel:()->Unit,latest:()->RouteReview?){
     val s=style
+    BackHandler(onBack=cancel)
     Card{
         Label(s("Periksa akses","Review access"),18,true,modifier=Modifier.semantics{heading()})
         Label(s("Pilih kondisi contoh. Tahan hasil, lalu ubah kondisi untuk membatalkan hasil lama. Semuanya berlangsung di perangkat.",

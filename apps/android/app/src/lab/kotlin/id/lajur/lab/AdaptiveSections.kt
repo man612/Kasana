@@ -8,6 +8,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -81,12 +84,31 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
 }
 
 @Composable private fun RailDestination(title:String,icon:LajurGlyph,tag:String,selected:Boolean,
-                                        compact:Boolean,enabled:Boolean,open:()->Unit){
+                                        compact:Boolean,enabled:Boolean,rail:Boolean,
+                                        row:Int,focus:List<FocusRequester>,open:()->Unit){
     val s=style
     Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clip(RoundedCornerShape(15.dp))
         .then(if(selected)Modifier.background(s.field) else Modifier)
-        .testTag(tag).selectable(selected,enabled=enabled,role=Role.Tab,onClick=open)
-        .semantics { if(compact)contentDescription=title }
+        .testTag(tag).focusRequester(focus[row])
+        .onPreviewKeyEvent { event ->
+            if(!enabled || event.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false
+            // Move focus without opening a report and losing its edited assumptions.
+            // Activate the focused destination with Enter or Space.
+            val index=when(event.key){
+                Key.DirectionDown -> (row+1)%focus.size
+                Key.DirectionUp -> (row+focus.lastIndex)%focus.size
+                Key.MoveHome -> 0
+                Key.MoveEnd -> focus.lastIndex
+                else -> return@onPreviewKeyEvent false
+            }
+            focus[index].requestFocus()
+            true
+        }
+        .selectable(selected,enabled=enabled,role=if(rail)Role.Tab else Role.Button,onClick=open)
+        .semantics {
+            collectionItemInfo=CollectionItemInfo(row,1,0,1)
+            if(compact)contentDescription=title
+        }
         .padding(horizontal=12.dp,vertical=10.dp),
         horizontalArrangement=if(compact)Arrangement.Center else Arrangement.spacedBy(12.dp),
         verticalAlignment=Alignment.CenterVertically){
@@ -104,6 +126,10 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
     val enabled=session.sectionReady()
     val title=if(report)s("Analisis","Analysis") else s("Pengaturan","Settings")
     val current=session.settingsPage()
+    val reports=originalReports+ReportKind.Spending
+    val settings=session.indexLinks()
+    val count=if(report)reports.size else settings.size
+    val focus=remember(report,count){List(count){FocusRequester()}}
     var help by remember { mutableStateOf(false) }
     val scroll=rememberScrollState()
     Column((if(rail) Modifier.width(if(collapsed)64.dp else 232.dp) else Modifier.fillMaxWidth())
@@ -136,22 +162,23 @@ internal fun twoPaneSize(width:Int,height:Int,scale:Float)=width>=840 && height>
             if(!collapsed)Label(label,13,true,s.muted,Modifier.padding(start=12.dp,top=8.dp).semantics{heading()})
             else SheetRule()
         }
-        Column(Modifier.fillMaxWidth().selectableGroup()){
+        Column(Modifier.fillMaxWidth().selectableGroup().testTag("section-destinations")
+            .semantics{paneTitle=title;collectionInfo=CollectionInfo(count,1)}){
             if(report){
-                for(item in originalReports+ReportKind.Spending){
+                for((index,item) in reports.withIndex()){
                     if(item==ReportKind.Drivers)group(s("Investasi dan target","Investing and goals"))
                     if(item==ReportKind.Spending)group(s("Rincian","Details"))
                     RailDestination(s.reportName(item),item.glyph(),"rail-report-"+item.name,
-                        session.report==item,collapsed,enabled){
+                        session.report==item,collapsed,enabled,rail,index,focus){
                         model.update{switchReport(session.ledger,session.report,item)}
                     }
                 }
             } else {
-                for(link in session.indexLinks()){
+                for((index,link) in settings.withIndex()){
                     if(link.page==Panel.Appearance)group(s("Pribadi","Personal"))
                     if(link.page==Panel.Currencies)group(s("Ruang kerja","Workspace"))
                     RailDestination(s.featureName(link.feature),link.feature.glyph(),"setting-"+link.suffix,
-                        current==link,collapsed,enabled){
+                        current==link,collapsed,enabled,rail,index,focus){
                         model.update{visitSetting(origin,session.ledger,link)}
                     }
                 }
