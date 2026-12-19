@@ -44,6 +44,7 @@ internal data class Session(
     val dark: Boolean? = null, val tuning: Tuning = Tuning(), val saving: Boolean = false,
     val saveFailed: Boolean = false, val saved: Boolean = false,
     val createMore: Boolean = false, val undoLedger: Ledger? = null, val receiptOrigin: Panel? = null,
+    val pivotBookmarks:List<PivotBookmark> = emptyList(),
     val journalViews:List<JournalView> = emptyList(),
     val filters: JournalFilter = JournalFilter(), val widgets: List<WidgetPlacement> = defaultWidgets,
     val widgetDraft: List<WidgetPlacement>? = null, val widgetDetail: WidgetId? = null,

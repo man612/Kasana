@@ -144,6 +144,7 @@ internal fun InvestmentCalculator(ledger: Ledger) {
             if(!expanded) Action(s("Ubah asumsi","Edit assumptions"),Modifier.fillMaxWidth()){expanded=true}
         } } else {
             RevealItem(1) { ProjectionSummary(projection) }
+            ProjectionTarget(params){contribution=it}
             RevealItem(2) { ProjectionChart(projection) }
         }
         RevealItem(3) { Label(s("Simulasi memakai asumsi tetap dan setoran akhir bulan. Nilai riil memperhitungkan inflasi. Hasil pasar bisa berbeda.",

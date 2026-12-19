@@ -36,9 +36,10 @@ internal data class FireDraft(val assets:String,val debts:String,val annual:Stri
     }
 }
 internal data class FireSeed(val months:Int,val annual:Long?,val contribution:Long,val negative:Boolean)
-internal fun Ledger.fireSeed():FireSeed{
+internal fun Ledger.fireSeed(periods:Int=12):FireSeed{
+    require(periods in 3..12)
     // Match complete-month window, discard leading inactive months; no venture adjustment without source data.
-    val active=months.drop(1).asReversed().dropWhile{it.income==0L&&it.expense==0L}
+    val active=months.drop(1).take(periods).asReversed().dropWhile{it.income==0L&&it.expense==0L}
     if(active.size<3)return FireSeed(active.size,null,0,false)
     val annual=(active.map{it.expense.toDouble()}.average()*12).roundToLong().takeIf{it>0}
     val net=active.map{it.income.toDouble()-it.expense}.average()
@@ -98,7 +99,8 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
 }
 @Composable internal fun FirePanel(session:Session,ledger:Ledger,model:LabModel){
     val s=style
-    val seed=remember(ledger){ledger.fireSeed()}
+    var lookback by remember{mutableIntStateOf(12)}
+    val seed=remember(ledger,lookback){ledger.fireSeed(lookback)}
     val marks=remember(ledger){ledger.investmentMarks(ledger.asOf)}
     val local=remember(ledger){ledger.fireSources(marks)}
     val initial=remember(ledger){ledger.fireDraft(local)}
@@ -188,6 +190,12 @@ private fun safeMoney(v:Double)=v.coerceIn(-9e15,9e15).roundToLong()
                 }
                 Field(draft.contribution.removePrefix("-"),if(withdraw)s("Penarikan","Withdrawal")else s("Setoran","Contribution"),"fire-contribution",true,18){
                     value->edit{copy(contribution=(if(withdraw)"-"else "")+value)}
+                }
+                InsightFold("fire-history",s("Rentang arus kas","Cash flow history")){
+                    for(n in listOf(3,6,12))CatalogRow(n.toString()+s(" bulan terakhir"," recent months"),
+                        selected=lookback==n,modifier=Modifier.testTag("fire-lookback-"+n),open={lookback=n})
+                    Label(seed.annual?.let{s("Pengeluaran setahun ","Annual expenses ")+s.money(it)}
+                        ?:s("Perlu tiga bulan lengkap dan pengeluaran.","Needs three full months and expenses."),13)
                 }
                 Action(s("Gunakan arus kas ","Use cash flow ")+seed.months+s(" bulan lengkap"," complete months"),
                     Modifier.fillMaxWidth().testTag("fire-use-cashflow"),enabled=seed.annual!=null){edit{copy(annual=seed.annual.toString(),contribution=seed.contribution.toString())}}

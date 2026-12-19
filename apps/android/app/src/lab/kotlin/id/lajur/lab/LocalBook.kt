@@ -52,9 +52,15 @@ internal data class LocalBook(
     val tagAlerts:List<TagAlert> = emptyList(),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val noticeMarks:List<NoticeMark> = emptyList()
+    val noticeMarks:List<NoticeMark> = emptyList(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val pivotBookmarks:List<PivotBookmark> = emptyList()
 ) {
     fun validate() {
+        val pivotOwners=accounts.mapTo(hashSetOf()){it.id}
+        require(pivotBookmarks.size<=25 && pivotBookmarks.distinctBy{it.name.lowercase()}.size==pivotBookmarks.size)
+        require(pivotBookmarks.all{it.matches(pivotOwners,asOf)})
         require(noticeMarks.distinctBy{it.id}.size==noticeMarks.size)
         require(noticeMarks.all{it.id.owner.isNotBlank() && it.occurrence.isNotEmpty() && it.state!=NoticeState.Unread})
         val tagIds=catalog.tags.mapTo(hashSetOf()){it.id}
@@ -134,14 +140,14 @@ internal data class LocalBook(
             deleted, time, defaultCategory, refunds)
         return Session(ledger = ledger, startedEmpty = startedEmpty, templates = templates, general = general, widgets = widgets,
             sharingLab = if (startedEmpty) emptySharing() else sampleSharing(),
-            tagAlerts=tagAlerts,noticeMarks=noticeMarks,journalViews=journalViews, accountSort = sort, dark = dark, english = english, tuning = tuning)
+            pivotBookmarks=pivotBookmarks,tagAlerts=tagAlerts,noticeMarks=noticeMarks,journalViews=journalViews, accountSort = sort, dark = dark, english = english, tuning = tuning)
     }
 }
 
 internal fun Session.committedBook(): LocalBook? = ledger?.let {
     LocalBook(if(it.catalog.budgetHistory.isEmpty()) 1 else 2, it.asOf, it.asOfTime, it.accounts, it.categories, it.defaultCategoryId,
         it.entries, it.planned, it.bills, it.catalog, it.appliedDrafts, it.deleted,
-        it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews, startedEmpty,tagAlerts,noticeMarks)
+        it.refunds, templates, general, widgets, accountSort, dark, english, tuning, journalViews, startedEmpty,tagAlerts,noticeMarks,pivotBookmarks)
 }
 
 // Bound both sides of compression. The encrypted file still has its original

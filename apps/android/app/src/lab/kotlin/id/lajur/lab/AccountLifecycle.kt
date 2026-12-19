@@ -29,7 +29,7 @@ internal fun Ledger.unusedAccount(id:String):Boolean =
     catalog.automations.none{rule->rule.conditions.any{it.field==AutoField.Account && id in it.ids}}
 
 internal fun Session.canRemoveAccount(book:Ledger,id:String)=book.unusedAccount(id) &&
-    templates.none{it.accountId==id} && journalViews.none{it.criteria.accountId==id} &&
+    pivotBookmarks.none{it.account==id} && templates.none{it.accountId==id} && journalViews.none{it.criteria.accountId==id} &&
     general.defaultAccountId!=id && resourceInvites.none{it.resourceId==id} &&
     (undoLedger?.unusedAccount(id)!=false)
 
@@ -92,7 +92,7 @@ internal fun Session.reviewAccount(book:Ledger,id:String,change:AccountRevision)
             var raw by remember{mutableStateOf(account.opening.toBigInteger().abs().toString())}
             var review by remember{mutableStateOf<AccountRevision?>(null)}
             val pending=review
-            val canRemove=remember(book,session.templates,session.general,session.journalViews,session.resourceInvites,session.undoLedger){
+            val canRemove=remember(book,session.templates,session.general,session.pivotBookmarks,session.journalViews,session.resourceInvites,session.undoLedger){
                 session.canRemoveAccount(book,id)
             }
             val archiveTitle=if(archived)s("Aktifkan kembali","Reactivate")else s("Arsipkan rekening","Archive account")

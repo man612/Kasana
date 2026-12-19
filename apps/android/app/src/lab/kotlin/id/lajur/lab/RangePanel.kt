@@ -40,7 +40,16 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             from=visible.from.toString()
             to=visible.through.toString()
         }
-        var applied by remember(book,from,to,account){mutableStateOf<ReportSpan?>(null)}
+        var lastRun by remember(book){mutableStateOf<ReportSpan?>(null)}
+        val applied=lastRun?.takeIf{it==span}
+        if(kind==ReportKind.Pivot)PivotBookmarks(model,book,span,axis){window,dimension->
+            cursor=null
+            from=window.from.toString()
+            to=window.through.toString()
+            account=window.account
+            axis=dimension
+            lastRun=window
+        }
         Card{
             Label(s("Dari · TTTT-BB-HH","From · YYYY-MM-DD"),13,true)
             Field(from,"2026-01-01","range-from"){cursor=null;from=it}
@@ -80,7 +89,7 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             }
             if(span==null)Label(s("Periksa urutan tanggal. Batas akhir ","Check the dates. Latest allowed ")+book.asOf,
                 13,color=s.red,modifier=Modifier.testTag("range-error").semantics{liveRegion=LiveRegionMode.Polite})
-            Action(s("Hitung laporan","Calculate report"),Modifier.fillMaxWidth().testTag("range-run"),true,span!=null){applied=span}
+            Action(s("Hitung laporan","Calculate report"),Modifier.fillMaxWidth().testTag("range-run"),true,span!=null){lastRun=span}
         }
         val request=applied ?: return@InsightFold
         key(book,request,axis,kind){
@@ -155,6 +164,63 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                 Modifier.fillMaxWidth().testTag("range-corrections")){show(span.movements(RecordDetail.Correction))}
             Label(s("Pengembalian mengurangi belanja di tanggal pembelian. Saldo berubah saat uang kembali. Rencana belum dibukukan.",
                 "Refunds reduce spending on the purchase date. Balances move on the refund date. Plans are excluded."),13,color=s.muted)
+        }
+    }
+    if(kind==ReportKind.Trends && r.count>0)InsightFold("trend-granularity",s("Grafik per periode","Chart by period")){
+        var width by remember{mutableIntStateOf(1)}
+        for((n,title) in listOf(1 to s("Bulanan","Monthly"),3 to s("Triwulanan","Quarterly"),12 to s("Tahunan","Yearly")))
+            CatalogRow(title,selected=width==n,modifier=Modifier.testTag("trend-width-"+n),open={width=n})
+        val groups=remember(r,width){r.trendGroups(width)}
+        val peak=groups.maxOf{maxOf(it.second.income,it.second.expense)}.toDouble()
+        var size by remember(width){mutableIntStateOf(12)}
+        for((window,line) in groups.asReversed().take(size)){
+            Card{
+                CatalogRow(window.from.toString()+" – "+window.through,amount=line.net,open={show(window.filter())})
+                for((label,value,color) in listOf(Triple(s("Masuk","In"),line.income,s.green),Triple(s("Keluar","Out"),line.expense,s.red))){
+                    Label(label+" · "+s.money(value),13)
+                    RatioRail(listOf(value.toDouble() to color,(peak-value) to s.field))
+                }
+            }
+        }
+        if(size<groups.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
+    }
+    if(kind==ReportKind.CashFlow && r.count>0)InsightFold("cash-distribution",s("Sumber dan tujuan uang","Sources and uses")){
+        for(incoming in listOf(true,false)){
+            val parts=remember(r,incoming){r.flowParts(incoming)}
+            val total=if(incoming)r.income else r.expense
+            var size by remember{mutableIntStateOf(8)}
+            Label((if(incoming)s("Asal","Sources")else s("Tujuan","Uses"))+" · "+s.money(total),15,true)
+            for((line,percent) in parts.take(size)){
+                val value=if(incoming)line.income else line.expense
+                CatalogRow(s.dimensionLabel(book,r.axis,line.key),percent.toString()+"%",value,
+                    open=if(r.axis==PivotAxis.Payment && line.key !in payments)null else ({
+                        show(span.filterBy(r.axis,line.key).copy(kind=if(incoming)Kind.Income else Kind.Expense))
+                    }))
+                RatioRail(listOf(value.toDouble() to if(incoming)s.green else s.red,(total-value).toDouble() to s.field))
+            }
+            if(size<parts.size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=8}
+        }
+    }
+    if(kind==ReportKind.NetWorth || kind==ReportKind.Drivers){
+        val history=kind==ReportKind.NetWorth
+        InsightFold(if(history)"balance-path" else "balance-drivers",
+            if(history)s("Saldo akhir bulan aktif","Active month closes")else s("Dampak tiap rekening","Change by account")){
+            val trail by produceState<BalanceTrail?>(null,book,r){value=withContext(Dispatchers.Default){book.balanceTrail(r)}}
+            val data=trail
+            var size by remember{mutableIntStateOf(12)}
+            if(data==null)Label(s("Menghitung…","Calculating…"),13)
+            else if(history){
+                for((day,value) in data.ends.asReversed().take(size)){
+                    val start=maxOf(span.from,day.withDayOfMonth(1))
+                    CatalogRow(day.toString(),s.grossMoney(value),open={show(JournalFilter(from=start,until=day,accountId=span.account))})
+                }
+                if(data.ends.size>size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
+            }else{
+                Label(s("Termasuk saldo awal rekening baru, koreksi dan transfer.","Includes new opening balances, adjustments and transfers."),13,color=s.muted)
+                for((a,delta) in data.accounts.take(size))
+                    CatalogRow(a.name,s.grossMoney(delta),open={show(JournalFilter(from=span.from,until=span.through,accountId=a.id))})
+                if(data.accounts.size>size)Action(s("Lainnya","More"),Modifier.fillMaxWidth()){size+=12}
+            }
         }
     }
     if(previous!=null && (r.count>0 || previous.count>0)){

@@ -287,6 +287,10 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         PanelHeading(LajurGlyph.Transfer,s("Setoran bersih","Net contributions"),s.month(series.first().first)+" – "+s.month(report.periods.last().through))
         FittedRollingMoney(report.net,28)
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(3,6,12).forEach{n->Action(n.toString()+s(" bln"," mo"),Modifier.weight(1f).testTag("capital-span-"+n),months==n){months=n}}}
+        InsightFold("capital-period",s("Pilih jumlah bulan","Set months")){
+            Action(s("Sejak awal tahun","Year to date"),Modifier.fillMaxWidth().testTag("capital-ytd")){months=ledger.asOf.monthValue}
+            for(n in 1..12)CatalogRow(n.toString()+s(" bulan"," months"),selected=months==n,modifier=Modifier.testTag("capital-window-"+n),open={months=n})
+        }
         Label(s("Portofolio","Portfolios"),13,true)
         CatalogGroup{portfolios.forEachIndexed{i,p->
             if(i>0)SheetRule()
