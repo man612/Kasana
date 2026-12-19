@@ -42,7 +42,10 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
         }
         var lastRun by remember(book){mutableStateOf<ReportSpan?>(null)}
         val applied=lastRun?.takeIf{it==span}
-        if(kind==ReportKind.Pivot)PivotBookmarks(model,book,span,axis){window,dimension->
+        var grid by remember(kind){mutableStateOf(GridOptions())}
+        if(kind==ReportKind.Pivot)GridSettings(grid){grid=it}
+        if(kind==ReportKind.Pivot)PivotBookmarks(model,book,span,axis,grid){window,dimension,saved->
+            grid=saved
             cursor=null
             from=window.from.toString()
             to=window.through.toString()
@@ -105,13 +108,13 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             val result=output
             if(result==null)Label(if(failed)s("Jumlah terlalu besar. Persempit rentang.","Total too large. Narrow the range.")
                 else s("Menghitung…","Calculating…"),14)
-            else RangeDetails(book,result.first,result.second,kind,model){axis=it}
+            else RangeDetails(book,result.first,result.second,kind,model,grid){axis=it}
         }
     }
 }
 
 @Composable private fun RangeDetails(book:Ledger,r:RangeReport,previous:RangeReport?,kind:ReportKind,
-                                     model:LabModel,select:(PivotAxis)->Unit){
+                                     model:LabModel,grid:GridOptions,select:(PivotAxis)->Unit){
     val s=style
     val span=r.span
     fun show(criteria:JournalFilter,export:Boolean=false){
@@ -140,6 +143,8 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
             Action(s("Ekspor arus kas","Export cash flow"),Modifier.fillMaxWidth().testTag("range-export")){show(span.filter(),true)}
         }
     }
+    WindowHistory(book,span,kind){show(it)}
+    if(kind==ReportKind.Pivot)GridReview(book,span,grid){show(it)}
     InsightFold("range-balance",s("Perubahan saldo rekening","Account balance changes")){
         Card{
             for((title,value) in listOf(s("Saldo awal","Starting balance") to r.opening,

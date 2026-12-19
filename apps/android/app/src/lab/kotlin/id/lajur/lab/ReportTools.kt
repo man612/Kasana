@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @kotlinx.serialization.Serializable
-internal data class PivotBookmark(val name:String,val from:String,val to:String,val account:String?,val dimension:String){
+internal data class PivotBookmark(val name:String,val from:String,val to:String,val account:String?,val dimension:String,val grid:GridOptions=GridOptions()){
     fun matches(owners:Set<String>,day:LocalDate)=name.isNotBlank() && name==name.trim() &&
         name.length<=48 && name.none{it.isISOControl()} && (account==null || account in owners) &&
         PivotAxis.entries.any{it.name==dimension} && runCatching{
@@ -99,7 +99,7 @@ internal fun InvestmentProjectionParams.requiredMonthly(target:Long,real:Boolean
     }
 }
 
-@Composable internal fun PivotBookmarks(model:LabModel,book:Ledger,period:ReportSpan?,axis:PivotAxis,load:(ReportSpan,PivotAxis)->Unit){
+@Composable internal fun PivotBookmarks(model:LabModel,book:Ledger,period:ReportSpan?,axis:PivotAxis,grid:GridOptions,load:(ReportSpan,PivotAxis,GridOptions)->Unit){
     val s=style
     val session by model.state.collectAsState()
     val list=session.pivotBookmarks
@@ -107,7 +107,7 @@ internal fun InvestmentProjectionParams.requiredMonthly(target:Long,real:Boolean
         var name by remember{mutableStateOf("")}
         var pending by remember{mutableStateOf<PivotBookmark?>(null)}
         Field(name,s("Nama tampilan","View name"),"pivot-name"){name=it.take(48)}
-        val candidate=period?.let{PivotBookmark(name.trim(),it.from.toString(),it.through.toString(),it.account,axis.name)}
+        val candidate=period?.let{PivotBookmark(name.trim(),it.from.toString(),it.through.toString(),it.account,axis.name,grid)}
         val duplicate=list.any{it.name.equals(name.trim(),true)}
         if(duplicate || list.size>=25)Label(if(duplicate)s("Nama sudah dipakai.","Name already used.")else s("Maksimal 25 tampilan.","Up to 25 views."),13,color=s.red)
         Action(s("Simpan rentang dan dimensi","Save range and dimension"),Modifier.fillMaxWidth().testTag("pivot-save"),
@@ -118,7 +118,7 @@ internal fun InvestmentProjectionParams.requiredMonthly(target:Long,real:Boolean
         for((index,item) in list.withIndex()){
             Card{
                 CatalogRow(item.name,item.from+" – "+item.to,modifier=Modifier.testTag("pivot-view-"+index),open={
-                    parseReportSpan(item.from,item.to,item.account,book)?.let{load(it,PivotAxis.valueOf(item.dimension))}
+                    parseReportSpan(item.from,item.to,item.account,book)?.let{load(it,PivotAxis.valueOf(item.dimension),item.grid)}
                 })
                 if(pending==item){
                     Action(s("Konfirmasi hapus","Confirm removal"),Modifier.fillMaxWidth().testTag("pivot-confirm-"+index)){

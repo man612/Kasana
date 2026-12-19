@@ -85,6 +85,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
                 }
                 Action(s("Kontribusi investasi","Investment contributions"),Modifier.fillMaxWidth().testTag("portfolio-contrib")){model.update{copy(panel=Panel.Report,report=ReportKind.Contributions)}}
             }}
+            CapitalHistory(ledger,portfolios.filter{it.enabled},"all-capital")
             if(portfolios.isEmpty()) CatalogGroup {
                 listOf(ReportKind.InvestmentCalculator,ReportKind.Fire).forEachIndexed { i,kind ->
                     if(i>0) Hairline()
@@ -108,6 +109,7 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
             var tab by remember(p.id){mutableIntStateOf(0)}
             var search by remember(p.id){mutableStateOf("")}
             RevealItem(0){PortfolioSummary(p,balance)}
+            CapitalHistory(ledger,listOf(p),"book-capital")
             if(p.events.isNotEmpty())InsightFold("portfolio-income",s("Dividen dan biaya bulanan","Monthly dividends and fees")){
                 val history=remember(p){p.incomeCalendar()}
                 if(history.isEmpty())Label(s("Belum ada dividen atau biaya.","No dividends or fees."),14)
@@ -352,5 +354,6 @@ private fun Style.eventKind(k:PortfolioEventKind)=when(k){
         FittedRollingMoney(series.sumOf{it.second}/series.size,21)
     }}
     CapitalBreakdown(report,portfolios)
+    CapitalHistory(ledger,portfolios.filter{ids.isEmpty() || it.id in ids},"selected-capital")
     CapitalWindow(ledger,portfolios.filter{ids.isEmpty() || it.id in ids},months)
 }

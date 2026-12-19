@@ -11,6 +11,7 @@ private val groupedIdr=Regex("""-?[0-9]{1,3}(?:[.][0-9]{3})+|-?[0-9]{1,3}(?:,[0-
 
 internal sealed interface JournalSource {
     sealed interface Allocation: JournalSource
+    data class Grid(val by:GridBy,val key:String?): Allocation
     data class Budget(val id: String): Allocation
     data class OutsideBudget(val plan:String,val category:String): Allocation
     data class Tracker(val id: String): JournalSource
@@ -107,6 +108,7 @@ internal fun Ledger.collectJournal(query:JournalQuery):JournalResult {
     require(raw.valid)
     val f=raw.window?.let { raw.copy(window=null,from=it.start(asOf),until=asOf) } ?: raw
     val budget = when(val ref=f.source) {
+        is JournalSource.Grid -> gridContributions(ref)
         is JournalSource.OutsideBudget -> outsideBudgetRows(ref)
         is JournalSource.Budget ->
             catalog.planForLine(ref.id)?.let { plan ->

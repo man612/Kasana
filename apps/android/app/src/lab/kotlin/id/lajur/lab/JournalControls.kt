@@ -24,6 +24,7 @@ private fun Style.windowTitle(w:JournalWindow)=if(w==JournalWindow.Current) invo
 private fun Style.scopeName(source:JournalSource,book:Ledger):String {
     val missing=invoke("Sumber tidak tersedia","Source unavailable")
     return when(source) {
+        is JournalSource.Grid -> gridLabel(book,source.by,source.key)
         is JournalSource.OutsideBudget -> book.catalog.periods().singleOrNull{it.id==source.plan}?.let { plan ->
             book.categories.singleOrNull{it.id==source.category && book.lineOwner(it.id,plan.categoryOwners())==null}?.let {
                 plan.name+invoke(" · Di luar alokasi · "," · Outside allocations · ")+it.name
