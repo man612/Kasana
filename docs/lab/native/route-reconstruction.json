@@ -339,7 +339,7 @@
       "component": "@/ui-next/planning/TrackersPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics/filtering or physical acceptance."
+      "implementation": "Group by inclusive local dates, order ended records and reveal more, search by name, show automatic or manual trackers and optionally include archives. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance."
     },
     {
       "line": 211,
@@ -349,7 +349,7 @@
       "component": "@/pages/trackers/trackers-info/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Foreground notices open the current record without posting changes. Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics/filtering or physical acceptance."
+      "implementation": "Review exclusions and allow a row under current local rules without forcing a manual link. Dismiss a 30-day archive suggestion for this end date. Foreground notices open the current record without posting changes. Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics or physical acceptance."
     },
     {
       "line": 221,

@@ -44,7 +44,10 @@ internal data class Tracker(val id: String, val name: String, val start: LocalDa
     val ruleLinks:Set<String> = emptySet(),val manualLinks:Set<String> = emptySet(),val rejected:Set<String> = emptySet(),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val lines:List<TrackerLine> = emptyList())
+    val lines:List<TrackerLine> = emptyList(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val archivePromptDismissed:Boolean=false)
 @kotlinx.serialization.Serializable
 internal data class AccountInfo(val kind: String, val creditLimit: Long, val defaultPayment: String? = null,
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)

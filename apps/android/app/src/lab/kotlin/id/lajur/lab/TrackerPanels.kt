@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import id.lajur.mobile.parseLabAmount
 import java.time.LocalDate
 import java.util.UUID
@@ -42,23 +44,108 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
         Box(Modifier.weight(1f)){Field(query,s("Cari pelacak","Find trackers"),"tracker-search"){query=it.take(100)}}
         Action(s("Tambah","Add"),Modifier.testTag("tracker-create"),true){model.update{copy(panel=Panel.TrackerCreate,selectedEntityId=null,trackerIssue=null)}}
     }}
-    RevealItem(1){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Action(s("Berjalan","Current"),Modifier.weight(1f),!archived){archived=false}
-        Action(s("Arsip","Archived"),Modifier.weight(1f),archived){archived=true}
-    }}
-    val visible=ledger.catalog.trackers.filter{(it.status==TrackerStatus.Archived)==archived&&it.name.contains(query.trim(),true)}
-    visible.forEachIndexed{i,t->
-        val value=remember(ledger,t){ledger.trackerValue(t)}
-        RevealItem(i+2){CatalogGroup{
-            CatalogRow(t.name,t.limit?.let{s.kind(t.kind)+" · "+s.money(it)}?:s("Tanpa batas","No limit"),value,pigment(t.color),
-                modifier=Modifier.testTag("tracker-"+t.id),open={model.update{copy(panel=Panel.TrackerDetail,selectedEntityId=t.id,trackerIssue=null)}})
-            t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color))}
-            Label(s.trackerStatus(t)+" · "+s.range(t),12,color=s.muted,modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
-        }}
+    var mode by remember{mutableStateOf(TrackerMode.All)}
+    var expanded by remember{mutableStateOf(false)}
+    var allEnded by remember{mutableStateOf(false)}
+    val sections=remember(ledger,query,mode,archived,allEnded){ledger.trackerSections(query,mode,archived,allEnded)}
+    val live=ledger.catalog.trackers.filterNot{it.status==TrackerStatus.Archived}
+    val saved=ledger.catalog.trackers.size-live.size
+    fun caption(m:TrackerMode)=when(m){
+        TrackerMode.All->s("Semua","All")
+        TrackerMode.Automatic->s("Otomatis","Automatic")
+        TrackerMode.Manual->s("Manual","Manual")
     }
-    if(visible.isEmpty())RevealItem(2){EmptyPanel(LajurGlyph.Activity,s("Tidak ada pelacak","No trackers"),
-        if(query.isNotBlank() || archived)s("Coba kata lain atau periksa pilihan tampilan.","Try another search or check the selected view.")
+    RevealItem(1){Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Action(s("Filter","Filter")+" · "+caption(mode)+if(archived)s(" + arsip"," + archived")else "",
+            Modifier.fillMaxWidth().testTag("tracker-filters")){expanded=!expanded}
+        if(expanded)CatalogGroup{
+            for(option in TrackerMode.entries){
+                val n=if(option==TrackerMode.All)live.size else live.count{it.rulesEnabled==(option==TrackerMode.Automatic)}
+                CatalogRow(caption(option)+" · "+n,selected=mode==option,modifier=Modifier.testTag("tracker-mode-"+option.name),
+                    open={mode=option})
+            }
+            if(saved>0)CatalogRow(s("Sertakan arsip","Include archived")+" · "+saved,selected=archived,multiple=true,
+                modifier=Modifier.testTag("tracker-archives"),open={archived=!archived})
+        }
+    }}
+    for(group in sections){
+        val title=when(group.period){
+            TrackerPeriod.Active->s("Berjalan","Active")
+            TrackerPeriod.Upcoming->s("Akan datang","Upcoming")
+            TrackerPeriod.Undated->s("Tanpa tanggal","Undated")
+            TrackerPeriod.Ended->s("Berakhir","Ended")
+            TrackerPeriod.Archived->s("Arsip","Archived")
+        }
+        if(group.rows.isNotEmpty())Label(title+" · "+group.total,14,true,
+            modifier=Modifier.testTag("tracker-group-"+group.period.name).semantics{heading()})
+        for(t in group.rows)key(t.id){
+            val value=remember(ledger,t){ledger.trackerValue(t)}
+            CatalogGroup{
+                CatalogRow(t.name,t.limit?.let{s.kind(t.kind)+" · "+s.money(it)}?:s("Tanpa batas","No limit"),value,pigment(t.color),
+                    modifier=Modifier.testTag("tracker-"+t.id),open={model.update{copy(panel=Panel.TrackerDetail,selectedEntityId=t.id,trackerIssue=null)}})
+                t.limit?.let{Meter(value,it,if(t.kind!=TrackerKind.IncomeTarget&&value>it)s.red else pigment(t.color))}
+                val day=ledger.asOf.toEpochDay()
+                val status=when{
+                    t.status!=TrackerStatus.Active->s.trackerStatus(t)
+                    t.suggestArchive(ledger.asOf)->s("Bisa diarsipkan","Ready to archive")
+                    group.period==TrackerPeriod.Upcoming->{
+                        val n=requireNotNull(t.start).toEpochDay()-day
+                        if(n==1L)s("Mulai besok","Starts tomorrow")else s("Mulai dalam $n hari","Starts in $n days")
+                    }
+                    group.period==TrackerPeriod.Active && t.end!=null->when(val n=t.end.toEpochDay()-day){
+                        0L->s("Hari terakhir","Last day")
+                        1L->s("Sisa 1 hari","One day left")
+                        else->s("Sisa $n hari","$n days left")
+                    }
+                    else->title
+                }
+                Label(status+if(group.period==TrackerPeriod.Undated)"" else " · "+s.range(t),12,
+                    color=s.muted,modifier=Modifier.padding(horizontal=12.dp,vertical=10.dp))
+            }
+        }
+        if(group.period==TrackerPeriod.Ended && group.total>3){
+            val n=group.total-group.rows.size
+            Action(if(allEnded)s("Tampilkan tiga terbaru","Show latest three")else s("Tampilkan $n lainnya","Show $n more"),
+                Modifier.fillMaxWidth().testTag("tracker-expand-ended")){allEnded=!allEnded}
+        }
+        if(group.period==TrackerPeriod.Archived && !archived)
+            Action(s("Sertakan arsip","Include archived")+" · "+group.total,Modifier.fillMaxWidth().testTag("tracker-include-archive")){archived=true}
+    }
+    if(sections.none{it.rows.isNotEmpty()})RevealItem(2){EmptyPanel(LajurGlyph.Activity,s("Tidak ada pelacak","No trackers"),
+        if(query.isNotBlank() || mode!=TrackerMode.All || saved>0)s("Coba kata lain atau periksa pilihan tampilan.","Try another search or check the selected view.")
         else s("Kelompokkan transaksi untuk memantau satu kegiatan.","Follow the transactions for a specific activity."))}
+}
+
+@Composable private fun TrackerExceptions(book:Ledger,t:Tracker,model:LabModel,saving:Boolean){
+    if(t.status==TrackerStatus.Archived)return
+    val s=style
+    if(t.suggestArchive(book.asOf))Card{
+        Label(s("Pelacak ini berakhir setidaknya 30 hari lalu. Arsipkan lewat tombol di atas jika sudah tidak dipakai.",
+            "This tracker ended at least 30 days ago. Use Archive above if you are done."),14)
+        Action(s("Jangan ingatkan lagi","Dismiss reminder"),Modifier.fillMaxWidth().testTag("tracker-dismiss"),enabled=!saving){
+            model.applyTracker(TrackerChange.DismissArchive(t.id),book)
+        }
+    }
+    if(t.rejected.isEmpty())return
+    val rows=remember(book,t){(book.entries+book.planned).filter{it.id in t.rejected}.sortedByDescending{it.date}}
+    if(rows.isEmpty())return
+    var show by remember(t.id){mutableStateOf(false)}
+    var limit by remember(t.id){mutableIntStateOf(10)}
+    Action(s("Dikecualikan","Excluded")+" · "+rows.size,Modifier.fillMaxWidth().testTag("tracker-exclusions")){show=!show}
+    if(show)CatalogGroup{
+        Label(s("Izinkan lagi agar transaksi bisa ditautkan jika memenuhi aturan. Saldo tetap.",
+            "Allow a record again to let matching rules link it. Balances stay the same."),13,color=s.muted,
+            modifier=Modifier.padding(12.dp))
+        for(row in rows.take(limit)){
+            SheetRule()
+            val name=book.catalog.payees.firstOrNull{it.id==row.payeeId}?.name ?: row.note.ifBlank{row.category.name}
+            CatalogRow(name,s.day(row.date)+" · "+row.category.name+if(row.isPlanned)s(" · rencana"," · planned")else "",row.signed)
+            Action(s("Izinkan lagi","Allow again"),Modifier.fillMaxWidth().testTag("tracker-allow-"+row.id),enabled=!saving){
+                model.applyTracker(TrackerChange.AllowAgain(t.id,row.id),book)
+            }
+        }
+        if(rows.size>limit)Action(s("Tampilkan lagi","Show more"),Modifier.fillMaxWidth()){limit+=10}
+    }
 }
 
 @Composable internal fun TrackerPanel(session:Session,ledger:Ledger,model:LabModel){
@@ -160,6 +247,7 @@ private fun Style.trackerIssue(i:TrackerIssue)=when(i){
                     }
                 }
             }}
+            TrackerExceptions(ledger,t,model,session.saving)
             TrackerBreakdown(ledger,t,model)
             TrackerLinesPanel(ledger,t,model,session.saving)
             ResourceSharing(session,ledger,model)

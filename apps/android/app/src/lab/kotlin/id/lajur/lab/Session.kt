@@ -1213,11 +1213,12 @@ internal class LabModel(application: Application, device: BookStore,
 
     fun applyTracker(change:TrackerChange,expectedBook:Ledger?=null) {
         val current=mutable.value
-        if((change is TrackerChange.Lines) && (current.ledger!==expectedBook || !current.sectionReady()))return
+        if((change is TrackerChange.Lines || change is TrackerChange.AllowAgain || change is TrackerChange.DismissArchive)
+            && (current.ledger!==expectedBook || !current.sectionReady()))return
         val ledger=current.ledger ?: return
         if(current.saving||current.draft!=null)return
         val expected=when(change){
-            is TrackerChange.Lines -> Panel.TrackerDetail
+            is TrackerChange.Lines, is TrackerChange.AllowAgain, is TrackerChange.DismissArchive -> Panel.TrackerDetail
             is TrackerChange.Save -> if(change.create)Panel.TrackerCreate else Panel.TrackerEdit
             is TrackerChange.Status, is TrackerChange.Duplicate -> Panel.TrackerDetail
             is TrackerChange.Link -> Panel.TrackerLink

@@ -7852,4 +7852,40 @@ class LabRenderTest {
         "/transactions/optimizations/reconciliation","/transactions/automations","/transactions/automations/new",
         "/transactions/automations/:id","/settings/categories","/settings/tags","/settings/payees/manage",
         "/settings/payees/settings","/settings/payees/:id","/settings/accounts")
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h680dp-port-night-mdpi")
+    fun trackerFiltersShowArchivedMatchesAndAllowAgainUsesLiveRule(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val row=book.entries.first{it.isCashFlow && !it.category.protected}
+        val active=Tracker("focus","Kopi",null,null,null,setOf(row.category.id),"#112233",rejected=setOf(row.id))
+        val manual=active.copy(id="manual",rulesEnabled=false,rejected=emptySet())
+        val archived=manual.copy(id="old",status=TrackerStatus.Archived)
+        val sample=book.copy(catalog=book.catalog.copy(trackers=listOf(active,manual,archived)))
+        ui.runOnIdle{model.update{copy(panel=Panel.Trackers,ledger=sample)}}
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        hit("tracker-filters")
+        hit("tracker-mode-Manual")
+        ui.onNodeWithTag("tracker-focus").assertDoesNotExist()
+        ui.onNodeWithTag("tracker-manual").assertExists()
+        ui.onNodeWithTag("tracker-old").assertDoesNotExist()
+        hit("tracker-archives")
+        ui.onNodeWithTag("tracker-old").assertExists()
+        ui.onNodeWithTag("tracker-manual").assertExists()
+        hit("tracker-mode-Automatic")
+        ui.onNodeWithTag("tracker-manual").assertDoesNotExist()
+        ui.onNodeWithTag("tracker-old").assertDoesNotExist()
+        hit("tracker-focus")
+        hit("tracker-exclusions")
+        hit("tracker-allow-"+row.id)
+        awaitReviewCompletion(model)
+        ui.onNodeWithTag("tracker-exclusions").assertDoesNotExist()
+        val next=model.state.value.ledger!!
+        val updated=next.catalog.trackers.single{it.id==active.id}
+        assertTrue(row.id in updated.ruleLinks)
+        assertFalse(row.id in updated.manualLinks)
+        assertEquals(book.balances,next.balances)
+        assertEquals(book.entries,next.entries)
+    }
 }

@@ -13,6 +13,8 @@ internal sealed interface TrackerChange{
         val color:String,val kind:TrackerKind,val enabled:Boolean,val cleanup:Boolean,val categories:Set<String>,
         val tags:Set<String>,val create:Boolean):TrackerChange
     data class Lines(override val id:String,val lines:List<TrackerLine>):TrackerChange
+    data class AllowAgain(override val id:String,val row:String):TrackerChange
+    data class DismissArchive(override val id:String):TrackerChange
     data class Status(override val id:String,val status:TrackerStatus):TrackerChange
     data class Link(override val id:String,val rows:Set<String>):TrackerChange
     data class Unlink(override val id:String,val rows:Set<String>):TrackerChange
@@ -63,6 +65,7 @@ internal fun Ledger.changeTracker(change:TrackerChange):Ledger{
             checkTracker(!change.enabled||change.categories.isNotEmpty()||change.tags.isNotEmpty(),TrackerIssue.Rules)
             val value=(old?:Tracker(change.id,change.name,change.start,change.end,change.limit,change.categories,change.color)).copy(
                 name=change.name.trim(),start=change.start,end=change.end,limit=change.limit,color=change.color,
+                archivePromptDismissed=old?.archivePromptDismissed==true && old.end==change.end,
                 kind=change.kind,rulesEnabled=change.enabled,rulesCleanup=change.cleanup,categoryIds=change.categories,tagIds=change.tags)
             if(old==null)next=next+value else update(value)
         }
@@ -72,6 +75,19 @@ internal fun Ledger.changeTracker(change:TrackerChange):Ledger{
             checkTracker(validTrackerLines(change.lines,categories))
             update(value.copy(lines=change.lines.map{it.copy(categoryIds=it.categoryIds.toSet())}))
             return copy(catalog=catalog.copy(trackers=next))
+        }
+        is TrackerChange.DismissArchive->{
+            val value=old?:throw TrackerFailure(TrackerIssue.Missing)
+            checkTracker(value.suggestArchive(asOf))
+            update(value.copy(archivePromptDismissed=true))
+            return copy(catalog=catalog.copy(trackers=next))
+        }
+        is TrackerChange.AllowAgain->{
+            val value=old?:throw TrackerFailure(TrackerIssue.Missing)
+            checkTracker(value.status!=TrackerStatus.Archived && change.row in value.rejected &&
+                (entries.any{it.id==change.row} || planned.any{it.id==change.row}))
+            // Lift the exclusion. Only current rules can attach it automatically.
+            update(value.copy(rejected=value.rejected-change.row))
         }
         is TrackerChange.Status->{
             val value=old?:throw TrackerFailure(TrackerIssue.Missing)
@@ -91,7 +107,7 @@ internal fun Ledger.changeTracker(change:TrackerChange):Ledger{
             val value=old?:throw TrackerFailure(TrackerIssue.Missing)
             checkTracker(next.none{it.id==change.copyId}&&change.copyId.isNotBlank())
             next=next+value.copy(id=change.copyId,name=(value.name.take(92)+" (salin)"),status=TrackerStatus.Active,start=null,end=null,
-                manualLinks=emptySet(),ruleLinks=emptySet(),rejected=emptySet())
+                manualLinks=emptySet(),ruleLinks=emptySet(),rejected=emptySet(),archivePromptDismissed=false)
         }
         is TrackerChange.Delete->{checkTracker(old!=null,TrackerIssue.Missing);next=next.filterNot{it.id==change.id}}
     }

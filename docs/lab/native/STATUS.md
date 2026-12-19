@@ -34,7 +34,9 @@ Active group and wallet totals omit archived accounts. The ledger and past
 reports keep both sides of transfers. A local credit display preference is
 saved with the book. Server ownership and deletion with history remain open.
 
-The next host run must verify the following separately.
+[Run 50514829807](https://github.com/man612/Kasana/actions/runs/50514829807)
+at f1bbfc6 passed all 667 app and 63 shared tests without skips. All 591
+host scenarios were retained. The following checks ran on that revision.
 
 - In-app notices follow the local observation date. Read, hide, restore
   and mark-all actions cover tag rules, due recurring items, reached goals
@@ -46,6 +48,18 @@ The next host run must verify the following separately.
   verify the previous disk copy, tap retry and reopen the encrypted result.
   The 40 routes share this recovery check. Their other acceptance criteria
   and the handset, integration and installer requirements remain separate.
+
+### Tracker directory and exceptions
+
+Use TrackersPage.vue, tracker-time-status.ts and rejected-transactions-dialog.vue
+at 3f19afa as behavioral references. Check automatic and manual filters,
+matching archives, inclusive date groups and latest three ended periods.
+The 30-day archive prompt is dismissible and stored with the opted-in book.
+Recheck on a new end date. Allowing a previously excluded transaction
+clears that exclusion. Only current matching local rules can add it back.
+Check unchanged balances, archived and missing rows, switched-off rules,
+and a narrow Compose layout in the next host run. No remote suggestions,
+model scoring, sharing changes or device verification.
 
 ### Lab interactions and reports · 19 December 2026 WIB
 

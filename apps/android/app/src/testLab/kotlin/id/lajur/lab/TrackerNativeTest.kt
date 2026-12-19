@@ -68,4 +68,64 @@ class TrackerNativeTest {
         assertEquals(ledger.entries,deleted.entries)
         assertEquals(ledger.balances,deleted.balances)
     }
+
+    @Test fun timeGroupsFiltersAndArchiveUseInclusiveBookDay(){
+        val today=ledger.asOf
+        val t=ledger.catalog.trackers.first().copy(start=null,end=null,name="July",status=TrackerStatus.Active,rulesEnabled=true)
+        val old=listOf(5L,2L,4L,1L,3L).map{t.copy(id="old-$it",end=today.minusDays(it))}
+        val rows=old+listOf(t.copy(id="manual",rulesEnabled=false),t.copy(id="future",start=today.plusDays(1)),
+            t.copy(id="today",start=today,end=today),t.copy(id="saved",end=today.minusDays(99),status=TrackerStatus.Archived))
+        val book=ledger.copy(catalog=ledger.catalog.copy(trackers=rows))
+        fun groups(mode:TrackerMode,all:Boolean=false)=book.trackerSections(" JUL ",mode,all,all)
+        val list=groups(TrackerMode.All)
+        assertEquals(TrackerPeriod.entries.toList(),list.map{it.period})
+        assertEquals(5,list[3].total)
+        assertEquals(listOf("today","future","manual","old-1","old-2","old-3"),list.flatMap{it.rows}.map{it.id})
+        assertEquals(listOf("manual"),groups(TrackerMode.Manual,true).flatMap{it.rows}.map{it.id})
+        assertEquals(listOf("today","future","old-1","old-2","old-3","old-4","old-5","saved"),
+            groups(TrackerMode.Automatic,true).flatMap{it.rows}.map{it.id})
+        assertTrue(book.trackerSections("other",TrackerMode.All,true,true).isEmpty())
+        assertEquals(TrackerPeriod.Active,t.copy(start=today).periodOn(today))
+        assertFalse(rows.last().suggestArchive(today))
+    }
+
+    @Test fun endPromptIsOptOutAtThirtyDaysAndNeverArchivesOrChangesValue(){
+        val t=ledger.catalog.trackers.first().copy(start=null,end=ledger.asOf.minusDays(30),status=TrackerStatus.Active)
+        assertFalse(t.suggestArchive(ledger.asOf.minusDays(1)))
+        assertTrue(t.suggestArchive(ledger.asOf))
+        val initial=ledger.copy(catalog=ledger.catalog.copy(trackers=listOf(t)))
+        val dismiss=TrackerChange.DismissArchive(t.id)
+        val next=initial.changeTracker(dismiss)
+        assertEquals(t.copy(archivePromptDismissed=true),next.find(t.id))
+        assertFalse(next.find(t.id).suggestArchive(ledger.asOf))
+        assertEquals(initial.trackerValue(t),next.trackerValue(next.find(t.id)))
+        assertTrue(runCatching{next.changeTracker(dismiss)}.isFailure)
+        val key=javax.crypto.KeyGenerator.getInstance("AES").apply{init(256)}.generateKey()
+        val reopened=BookCodec.open(BookCodec.seal(Session(ledger=next).committedBook()!!,key),key).session().ledger!!
+        assertTrue(reopened.find(t.id).archivePromptDismissed)
+        val reset=reopened.changeTracker(save(t.id,setOf(ledger.categories.first{!it.protected}.id),create=false))
+        assertFalse(reset.find(t.id).archivePromptDismissed)
+    }
+
+    @Test fun allowAgainRechecksCurrentRulesAndRejectsMissingAndArchivedRecords(){
+        val selected=ledger.entries.first{it.isCashFlow && !it.category.protected}
+        val id=selected.id
+        val key="exclusions"
+        val start=ledger.changeTracker(save(key,setOf(selected.category.id)).copy(start=null))
+        val excluded=start.changeTracker(TrackerChange.Unlink(key,setOf(id)))
+        val allow=TrackerChange.AllowAgain(key,id)
+        val next=excluded.changeTracker(allow)
+        assertTrue(id in next.find(key).ruleLinks)
+        assertFalse(id in next.find(key).manualLinks)
+        assertFalse(id in next.find(key).rejected)
+        assertTrue(runCatching{next.changeTracker(allow)}.isFailure)
+        val manual=excluded.changeTracker(save(key,emptySet(),create=false).copy(enabled=false)).changeTracker(allow)
+        assertFalse(id in manual.find(key).rejected)
+        assertFalse(id in manual.find(key).ruleLinks+manual.find(key).manualLinks)
+        val hidden=excluded.changeTracker(TrackerChange.Status(key,TrackerStatus.Archived))
+        assertTrue(runCatching{hidden.changeTracker(allow)}.isFailure)
+        assertTrue(runCatching{excluded.copy(entries=excluded.entries.filterNot{it.id==id}).changeTracker(allow)}.isFailure)
+        assertEquals(start.balances,next.balances)
+        assertEquals(start.entries,manual.entries)
+    }
 }
