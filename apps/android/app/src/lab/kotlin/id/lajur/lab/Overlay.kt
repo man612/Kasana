@@ -223,6 +223,20 @@ private fun Style.title(panel: Panel): String = when (panel) {
 
 @Composable
 internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing: Boolean = false, onClosed: () -> Unit = {}) {
+    val original=style
+    val panel=requireNotNull(session.panel)
+    val switchable=panel==Panel.OAuthCallbackLab || panel==Panel.OAuthConsent
+    var language by remember(panel){mutableStateOf<Boolean?>(null)}
+    val local=remember(original,language,switchable){
+        if(switchable && language!=null)Style(original.dark,requireNotNull(language),original.accent) else original
+    }
+    CompositionLocalProvider(LocalStyle provides local){
+        OverlayBody(session,ledger,model,closing,onClosed,switchable){language=!local.english}
+    }
+}
+
+@Composable private fun OverlayBody(session:Session,ledger:Ledger,model:LabModel,closing:Boolean,
+    onClosed:()->Unit,switchable:Boolean,changeLanguage:()->Unit){
     val s = style
     val panel = requireNotNull(session.panel)
     val settings = session.tuning
@@ -443,6 +457,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+                        if(switchable)Action(s("English","Bahasa Indonesia"),
+                            Modifier.fillMaxWidth().testTag("identity-panel-language"),enabled=!closing){changeLanguage()}
                         SectionTabs(session, model)
                         when (panel) {
                             Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)

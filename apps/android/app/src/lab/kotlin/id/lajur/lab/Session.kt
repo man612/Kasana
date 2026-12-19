@@ -93,6 +93,7 @@ internal data class Session(
     val sectionKeyboardFocus: Panel? = null,
     val sectionTrail: List<Panel> = emptyList(),
     val missingRoute: MissingDestination? = null,
+    val guideVisited:Set<StartTask> = emptySet(),
     val identityReturn: Panel? = null, val identityEnglish: Boolean? = null
 ) {
     fun back(): Session = when {

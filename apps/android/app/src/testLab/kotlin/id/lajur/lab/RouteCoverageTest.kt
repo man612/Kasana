@@ -474,4 +474,67 @@ class RouteCoverageTest {
             }
         }
     }
+
+    @Test fun primarySwipeRequiresOneDeliberateMovementClearOfBackEdges(){
+        for(tab in Tab.entries){
+            assertEquals(Tab.entries.getOrNull(tab.ordinal+1),tab.swipeTarget(360f,270f,-126f,70f))
+            assertEquals(Tab.entries.getOrNull(tab.ordinal-1),tab.swipeTarget(360f,90f,126f,70f))
+            assertNull(tab.swipeTarget(360f,62f,200f,0f))
+            assertNull(tab.swipeTarget(360f,337f,-200f,0f))
+            assertNull(tab.swipeTarget(360f,180f,100f,0f))
+            assertNull(tab.swipeTarget(360f,180f,-126f,71f))
+            assertNull(tab.swipeTarget(360f,180f,Float.NaN,0f))
+        }
+    }
+
+    @Test fun allGuideTasksKeepSeparateVisitAndBookEvidence(){
+        val start=session.copy(panel=Panel.Directory)
+        assertEquals(20,StartTask.entries.map{it.code}.toSet().size)
+        val before=start.guideEvidence(book)
+        assertTrue(StartTask.Entry in before)
+        assertFalse(StartTask.Flow in before)
+        for(task in StartTask.entries){
+            val opened=start.startTask(book,task)
+            if(task.path==null)assertSame(start,opened)
+            else{
+                assertEquals(task.code,setOf(task),opened.guideVisited)
+                assertNotEquals(task.code,Panel.NotFound,opened.panel)
+                assertNotEquals(task.code,Panel.Directory,opened.panel)
+                assertSame(book,opened.ledger)
+                assertEquals(before,opened.guideEvidence(book))
+            }
+            for(locked in listOf(start.copy(panel=null),start.copy(saving=true),start.copy(clockConflict=true),
+                start.copy(ledger=book.copy()),start.copy(settingsIndex=true)))
+                assertSame(locked,locked.startTask(book,task))
+        }
+        val transfer=start.startTask(book,StartTask.Transfer)
+        assertEquals(Kind.Transfer,transfer.draft?.kind)
+        assertNotEquals(transfer.draft!!.from,transfer.draft.to)
+        assertEquals(ReportKind.CashFlow,start.startTask(book,StartTask.Flow).report)
+        assertEquals(Kind.Income,start.startTask(book,StartTask.Refund).filters.kind)
+        val one=book.copy(accounts=listOf(book.manualAccounts().first()),entries=emptyList(),planned=emptyList(),
+            catalog=Catalog(),bills=emptyList(),refunds=emptyList(),deleted=emptyList())
+        val single=start.copy(ledger=one)
+        assertEquals(Panel.AccountCreate,single.startTask(one,StartTask.Transfer).panel)
+        assertFalse(StartTask.Transfer in single.guideEvidence(one))
+        assertFalse(StartTask.Entry in single.guideEvidence(one))
+    }
+
+    @Test fun bothLayoutRedirectsFollowTheSamePolicyAsTheirDeclaredChild(){
+        for((parent,child) in listOf("/app" to "/dashboard","/auth" to "/sign-in")){
+            for(profile in RouteProfile.entries){
+                val from=session
+                val a=RouteReview(from,resolveCompatibilityPath(parent)).select(profile).hold()
+                val b=RouteReview(from,resolveCompatibilityPath(child)).select(profile).hold()
+                val left=a.deliver(from,a)
+                val right=b.deliver(from,b)
+                assertEquals(profile.name,right.tab,left.tab)
+                assertEquals(right.panel,left.panel)
+                assertEquals(right.identityLab?.page,left.identityLab?.page)
+                assertSame(book,left.ledger)
+                assertSame(from,a.deliver(from,b))
+                assertEquals(from.ledger!!.entries,left.ledger!!.entries)
+            }
+        }
+    }
 }

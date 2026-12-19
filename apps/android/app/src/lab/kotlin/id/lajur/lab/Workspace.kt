@@ -45,12 +45,9 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
     val result = remember(ledger, filter, filters, month.month, tab) {
         if(tab==Tab.Journal) ledger.journalResult(JournalQuery(filter,filters,month.month)) else null
     }
-    LaunchedEffect(filter, filters, month.month.takeIf { filters.monthOnly }) {
-        if (tab == Tab.Journal) scroll.scrollToItem(0)
-    }
     LaunchedEffect(session.saved) { if (session.saved) scroll.scrollToItem(0) }
     var activityDay by remember(tab,filter,filters,session.offset,session.saved) { mutableStateOf<java.time.LocalDate?>(null) }
-    LaunchedEffect(activityDay!=null) { if(tab==Tab.Journal) scroll.scrollToItem(0) }
+    val viewport=if(activityDay==null)scroll else androidx.compose.foundation.lazy.rememberLazyListState()
     androidx.activity.compose.BackHandler(activityDay!=null && source.value.panel==null) { activityDay=null }
     val period = @Composable {
         PeriodRail(month, session.offset, ledger.months.lastIndex,
@@ -62,7 +59,7 @@ internal fun Workspace(source: State<Session>, ledger: Ledger, scroll: LazyListS
                 activityDay=if(activityDay!=null) null else result?.groups?.keys?.maxOrNull()?.coerceAtMost(ledger.asOf)
                     ?: if(filters.monthOnly) minOf(month.month.atEndOfMonth(),ledger.asOf) else ledger.asOf
             }
-            WorkspaceList(scroll, tab, ledger, session, month, paired, result, reveal, model, activityDay) { activityDay=it }
+            WorkspaceList(viewport, tab, ledger, session, month, paired, result, reveal, model, activityDay) { activityDay=it }
         }
     }
 }

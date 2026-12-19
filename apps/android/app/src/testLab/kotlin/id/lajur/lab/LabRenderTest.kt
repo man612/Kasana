@@ -6499,14 +6499,14 @@ class LabRenderTest {
         }
         ui.onNodeWithTag("appearance-swipe").performScrollTo().assertIsOn().performClick().assertIsOff()
         ui.runOnIdle{model.update{copy(panel=null,tab=Tab.Dashboard)}}
-        ui.onNodeWithTag("workspace-swipe").performTouchInput{swipeLeft()}
+        ui.onNodeWithTag("workspace-swipe").performTouchInput{swipe(Offset(width*.62f,2f),Offset(width*.14f,2f),320L)}
         ui.waitForIdle()
         assertEquals(Tab.Dashboard,model.state.value.tab)
         ui.onNodeWithTag(Tab.Accounts.name).performClick().assertIsSelected()
         ui.runOnIdle{model.update{copy(panel=Panel.Appearance)}}
         ui.onNodeWithTag("appearance-swipe").performScrollTo().performClick().assertIsOn()
         ui.runOnIdle{model.update{copy(panel=null)}}
-        ui.onNodeWithTag("workspace-swipe").performTouchInput{swipeLeft()}
+        ui.onNodeWithTag("workspace-swipe").performTouchInput{swipe(Offset(width*.62f,2f),Offset(width*.14f,2f),320L)}
         ui.waitForIdle()
         assertEquals(Tab.entries[Tab.Accounts.ordinal+1],model.state.value.tab)
         assertSame(book,model.state.value.ledger)
@@ -7509,5 +7509,75 @@ class LabRenderTest {
         ui.onNodeWithTag("remove-detail").assertIsDisplayed().performClick()
         ui.waitForIdle()
         assertFalse(model.state.value.filters.active)
+    }
+
+    @Test fun journalKeepsPositionThroughOtherTabsAndTheActivityMapButResetsOnNewCriteria(){
+        start()
+        val model=ui.activity.model
+        ui.onNodeWithTag(Tab.Journal.name).performClick()
+        val list=ui.onNodeWithTag("workspace")
+        fun position()=list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        list.performScrollToIndex(42)
+        ui.waitForIdle()
+        val original=position()
+        assertTrue(original>0f)
+        ui.onNodeWithTag(Tab.Accounts.name).performClick()
+        ui.onNodeWithTag(Tab.Journal.name).performClick()
+        ui.waitForIdle()
+        assertEquals(original,position(),0.001f)
+        ui.onNodeWithTag("journal-map").performClick()
+        ui.onNodeWithTag("journal-map").performClick()
+        ui.waitForIdle()
+        assertEquals(original,position(),0.001f)
+        ui.runOnIdle{model.update{copy(filters=JournalFilter(kind=Kind.Expense))}}
+        ui.waitForIdle()
+        assertEquals(0f,position(),0.001f)
+    }
+
+    @Test fun quickStartCanReturnToMenuAndOpenRealCashFlowWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("guide-open").performClick()
+        ui.onNodeWithTag("guide-filter").performClick()
+        ui.onNodeWithTag("guide-create-account").assertDoesNotExist()
+        androidBack()
+        ui.onNodeWithTag("guide-open").performClick()
+        ui.onNodeWithTag("guide-list").performScrollToNode(hasTestTag("guide-view-cash-flow"))
+        ui.onNodeWithTag("guide-view-cash-flow").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        assertEquals(Panel.Report,model.state.value.panel)
+        assertEquals(ReportKind.CashFlow,model.state.value.report)
+        assertSame(before.ledger,model.state.value.ledger)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun languageIsScopedToEachAuthChildIncludingCallbackAndConsent(){
+        start()
+        val model=ui.activity.model
+        val before=model.state.value
+        for(path in listOf("/auth","/sign-in","/sign-up","/forgot-password","/reset-password","/verify-email","/welcome")){
+            ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck).openInternalPath(path)}}
+            ui.onNodeWithTag("identity-language").performScrollTo().performClick()
+            ui.waitForIdle()
+            assertEquals(false,model.state.value.identityEnglish)
+            ui.onNodeWithTag("identity-exit").performScrollTo().performClick()
+            ui.waitForIdle()
+            assertNull(model.state.value.identityEnglish)
+            assertEquals(Panel.RouteCheck,model.state.value.panel)
+        }
+        for(path in listOf("/auth/callback","/oauth/authorize")){
+            ui.runOnIdle{model.update{copy(panel=Panel.RouteCheck).openInternalPath(path)}}
+            val toggle=ui.onNodeWithTag("identity-panel-language")
+            toggle.performScrollTo().assertTextContains("Bahasa Indonesia").performClick()
+            toggle.performScrollTo().assertTextContains("English")
+            if(path=="/auth/callback")ui.onNodeWithText("Callback OAuth · uji").assertExists()
+            else ui.onNodeWithTag("consent-deny").performScrollTo().assertTextContains("Tolak permintaan")
+            androidBack()
+            ui.onNodeWithTag("identity-panel-language").assertDoesNotExist()
+            assertEquals(before.english,model.state.value.english)
+            assertSame(before.ledger,model.state.value.ledger)
+        }
     }
 }

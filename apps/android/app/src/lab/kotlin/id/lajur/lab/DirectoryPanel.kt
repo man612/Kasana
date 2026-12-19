@@ -167,6 +167,11 @@ private fun DestinationTile(item: Destination, tone: Color, mod: Modifier) {
 internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
     list: androidx.compose.foundation.lazy.LazyListState, change: (String) -> Unit) {
     val s = style
+    var guide by remember(book){mutableStateOf(false)}
+    if(guide){
+        StartGuide(book,model){guide=false}
+        return
+    }
     val index = remember(book) { book.directoryIndex() }
     val results = remember(index, query) {
         val term = query.trim()
@@ -206,6 +211,9 @@ internal fun DirectoryPanel(model: LabModel, book: Ledger, query: String,
                 } else Label(if (query.isBlank()) s("Data simulasi · offline","Synthetic data · offline")
                     else s("$count hasil","$count results"),12,color=s.muted,
                     modifier=Modifier.testTag("menu-count").semantics { liveRegion=LiveRegionMode.Polite })
+            }
+            if(query.isBlank())item("quick-start"){
+                Action(s("Panduan mulai","Quick start"),Modifier.fillMaxWidth().testTag("guide-open")){guide=true}
             }
             groups.forEachIndexed { index, (title,items) ->
                 if (title.isNotEmpty()) item("section-$title","heading") {

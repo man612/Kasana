@@ -12,8 +12,6 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -116,7 +114,17 @@ internal fun LabApp(model: LabModel) {
                         else copy(panel=Panel.Report,report=ReportKind.Trends)
                     }
                 }
-                val scrolls = Tab.entries.map { rememberLazyListState() }
+                // Own list positions outside AnimatedContent. Only an actual
+                // change in journal criteria should reset its viewport.
+                val journalKey by remember(session) {
+                    derivedStateOf(structuralEqualityPolicy()) {
+                        val current=session.value
+                        Triple(current.filter,current.filters,current.offset.takeIf{current.filters.monthOnly})
+                    }
+                }
+                val scrolls = Tab.entries.map { tab ->
+                    key(tab, journalKey.takeIf{tab==Tab.Journal}) { rememberLazyListState() }
+                }
 
                 val canvas = animateColorAsState(theme.canvas, animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "Theme")
                 val glass = rememberGlassSource(!shell.opaqueDock)
@@ -126,28 +134,8 @@ internal fun LabApp(model: LabModel) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
                         .background(theme.canvas).padding(horizontal = 12.dp)) {
                         StorageNotice(model)
-                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f).testTag("workspace-swipe").pointerInput(shell.tab, shell.hasPanel, shell.swipeTabs) {
-                            if (!shell.hasPanel && shell.swipeTabs) {
-                                var distance = 0f
-                                detectHorizontalDragGestures(
-                                    onDragStart = { distance = 0f },
-                                    onDragCancel = { distance = 0f },
-                                    onDragEnd = {
-                                        val step = when {
-                                            distance < -64.dp.toPx() -> 1
-                                            distance > 64.dp.toPx() -> -1
-                                            else -> 0
-                                        }
-                                        if (step != 0) model.update {
-                                            if (panel == null && tab == shell.tab && general.swipeTabs) copy(tab = Tab.entries[(tab.ordinal + step).coerceIn(0, Tab.entries.lastIndex)], saved = false) else this
-                                        }
-                                    }
-                                ) { change, dx ->
-                                    distance += dx
-                                    change.consume()
-                                }
-                            }
-                        }, transitionSpec = {
+                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f).testTag("workspace-swipe").workspaceSwipe(
+                            shell.tab, !shell.hasPanel && shell.swipeTabs, model), transitionSpec = {
                             val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                             if (reduced) (EnterTransition.None togetherWith ExitTransition.None)
                             // Never cross-fade two complete toolbars or two sets of amounts.
