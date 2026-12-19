@@ -17,7 +17,7 @@ internal fun Ledger.findDeleted(term:String,kind:BinFilter,oldest:Boolean):List<
             BinFilter.All->true
             BinFilter.Posted->!batch.planned
             BinFilter.Planned->batch.planned
-            BinFilter.Transfers->head.transfer!=null || head.outsideWallet
+            BinFilter.Transfers->head.isTransfer
             BinFilter.Income->head.isCashFlow && head.signed>0
             BinFilter.Expense->head.isCashFlow && head.signed<0
         }
@@ -111,7 +111,11 @@ private fun Style.binName(kind:BinFilter)=when(kind){
 @Composable private fun BinRow(batch:DeletedBatch,checked:Boolean?,pick:(()->Unit)?){
     val s=style
     val row=batch.entries.first()
-    val title=if(row.transfer==null)row.note.ifBlank{row.category.name}else s("Transfer","Transfer")
+    val title=when{
+        row.outsideWallet->s("Transfer luar buku","Outside-wallet transfer")
+        row.transfer!=null->s("Transfer","Transfer")
+        else->row.note.ifBlank{row.category.name}
+    }
     CatalogRow(title,row.date.toString()+" · "+batch.entries.joinToString(" / "){it.account.name}+
         if(batch.planned)s(" · Terencana"," · Planned")else "",if(row.transfer!=null)kotlin.math.abs(row.signed)else row.signed,
         modifier=Modifier.testTag("bin-item-"+batch.key),selected=checked,multiple=true,open=pick)

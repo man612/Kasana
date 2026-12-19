@@ -13,7 +13,7 @@ import id.lajur.mobile.ShareInvitationStatus
 
 // Keep the task identifiers aligned with stores/onboarding.ts. A visit is
 // distinct from evidence in the current book. Neither changes a web profile.
-internal enum class StartTask(val group:Int,val code:String,val id:String,val en:String,val path:String?){
+internal enum class StartTask(val group:Int,val code:String,val id:String,val en:String,val path:String){
     Account(0,"create-account","Buat rekening","Create an account","/accounts"),
     Entry(0,"add-transaction","Catat transaksi","Record a transaction","/transactions"),
     Transfer(1,"create-transfer","Transfer antar rekening","Transfer between accounts","/transactions"),
@@ -65,7 +65,6 @@ internal fun Session.guideEvidence(book:Ledger):Set<StartTask> = buildSet {
 
 internal fun Session.startTask(book:Ledger,task:StartTask):Session{
     if(panel!=Panel.Directory || settingsIndex || ledger!==book || !sectionReady())return this
-    val path=task.path ?: return this
     val next=when(task){
         StartTask.Account->copy(panel=Panel.AccountCreate,saveFailed=false)
         StartTask.Entry,StartTask.Split,StartTask.Transfer->{
@@ -82,7 +81,7 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
         }
         StartTask.Share->copy(panel=Panel.AccountDetail,selectedAccountId=general.source(book).id,groupReturnId=null)
         StartTask.Refund->openJournal(JournalFilter(kind=Kind.Income))
-        else->openInternalPath(path,book)
+        else->openInternalPath(task.path,book)
     }
     return if(next===this || next.panel==Panel.NotFound)this else next.copy(guideVisited=guideVisited+task)
 }
@@ -115,7 +114,6 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
                 item("heading-"+index){Label(title,15,true,modifier=Modifier.semantics{heading()})}
                 for(task in rows)item(task.code){
                     val hint=when{
-                        task.path==null->s("Belum tersedia di perangkat","Unavailable in the lab")
                         task==StartTask.Transfer && book.manualAccounts().size<2->s("Buat rekening kedua dahulu","Create a second account first")
                         task in present->s("Terdeteksi","Detected")
                         task==StartTask.Outside->s("Buka rincian transaksi biasa","Open an ordinary transaction")
@@ -127,7 +125,7 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
                     }
                     CatalogGroup{
                         CatalogRow(s(task.id,task.en),hint,modifier=Modifier.testTag("guide-"+task.code),
-                            open=if(task.path==null)null else {{model.update{startTask(book,task)}}})
+                            open={model.update{startTask(book,task)}})
                     }
                 }
             }

@@ -7649,4 +7649,26 @@ class LabRenderTest {
         hit("undo")
         assertSame(book,model.state.value.ledger)
     }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h680dp-port-night-mdpi")
+    fun balanceBreakdownOpensOnlyTheExternalTransferInItsMonth(){
+        start()
+        val model=ui.activity.model
+        val sample=model.state.value.ledger!!
+        val row=sample.entries.first{sample.optimizationEligible(it) && it.date>=sample.months.last().month.atDay(1)}
+        val book=Session(ledger=sample,panel=Panel.Receipt,receipt=row).classifyOutside(sample,row).ledger!!
+        val index=book.months.indexOfFirst{it.month==java.time.YearMonth.from(row.date)}
+        val month=book.months[index]
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Report,report=ReportKind.CashFlow,offset=index)}}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().performClick();ui.waitForIdle()}
+        tap("range-open")
+        tap("range-run")
+        ui.waitUntil(15000){ui.onAllNodesWithTag("range-net").fetchSemanticsNodes().isNotEmpty()}
+        tap("range-balance")
+        tap("range-outside")
+        val current=model.state.value
+        assertEquals(Tab.Journal,current.tab)
+        assertEquals(ReportSpan(month.month.atDay(1),month.points.last().date).movements(RecordDetail.OutsideWallet),current.filters)
+        assertEquals(mapOf(row.id to 0L),book.journalResult(current.journalQuery(book)).contributions)
+    }
 }

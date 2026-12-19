@@ -108,6 +108,19 @@ private fun Style.dimensionLabel(book:Ledger,axis:PivotAxis,key:String?):String=
                 Label(title,13,color=s.muted)
                 Label(s.grossMoney(value),16,true)
             }
+            if(r.transferCount>0){
+                Action(s("Lihat catatan transfer","View transfer entries")+" · "+r.transferCount,
+                    Modifier.fillMaxWidth().testTag("range-transfers")){show(span.movements())}
+            }
+            if(r.outsideCount>0){
+                Label(s("Termasuk transfer luar buku","Includes outside-wallet transfers"),14,true)
+                Label(s("Masuk ","In ")+s.grossMoney(r.outsideIn),14)
+                Label(s("Keluar ","Out ")+s.grossMoney(r.outsideOut),14)
+                Action(s("Hanya transfer luar buku","Outside-wallet only")+" · "+r.outsideCount,
+                    Modifier.fillMaxWidth().testTag("range-outside")){show(span.movements(RecordDetail.OutsideWallet))}
+            }
+            if(r.correctionCount>0)Action(s("Lihat koreksi","View adjustments")+" · "+r.correctionCount,
+                Modifier.fillMaxWidth().testTag("range-corrections")){show(span.movements(RecordDetail.Correction))}
             Label(s("Pengembalian mengurangi belanja di tanggal pembelian. Saldo berubah saat uang kembali. Rencana belum dibukukan.",
                 "Refunds reduce spending on the purchase date. Balances move on the refund date. Plans are excluded."),13,color=s.muted)
         }

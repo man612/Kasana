@@ -17,7 +17,7 @@ internal sealed interface JournalSource {
 }
 
 internal enum class RecordDetail{
-    Split,NoTags,NoNote,Reference,Link,Correction,Imported,Bill,Loan;
+    Split,NoTags,NoNote,Reference,Link,Correction,Imported,Bill,Loan,OutsideWallet;
     fun matches(row:Entry)=when(this){
         Split->row.splits.isNotEmpty()
         NoTags->row.tagIds.isEmpty()
@@ -25,6 +25,7 @@ internal enum class RecordDetail{
         Reference->!row.reference.isNullOrBlank()
         Link->!row.url.isNullOrBlank()
         Correction->row.balanceAdjustment
+        OutsideWallet->row.outsideWallet
         Imported->row.csvOrigin!=null
         Bill,Loan->true // Resolve against the current book in collectJournal.
     }
@@ -59,7 +60,7 @@ internal data class JournalFilter(
         (from == null || entry.date >= from) && (until == null || entry.date <= until) &&
         (!monthOnly || YearMonth.from(entry.date) == month) &&
         (kind == null || when (kind) {
-            Kind.Transfer -> entry.transfer != null || entry.outsideWallet
+            Kind.Transfer -> entry.isTransfer
             Kind.Income -> entry.isCashFlow && entry.signed > 0
             Kind.Expense -> entry.isCashFlow && entry.signed < 0
         })

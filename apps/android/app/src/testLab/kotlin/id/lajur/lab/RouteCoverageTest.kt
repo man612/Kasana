@@ -495,14 +495,11 @@ class RouteCoverageTest {
         assertFalse(StartTask.Flow in before)
         for(task in StartTask.entries){
             val opened=start.startTask(book,task)
-            if(task.path==null)assertSame(start,opened)
-            else{
-                assertEquals(task.code,setOf(task),opened.guideVisited)
-                assertNotEquals(task.code,Panel.NotFound,opened.panel)
-                assertNotEquals(task.code,Panel.Directory,opened.panel)
-                assertSame(book,opened.ledger)
-                assertEquals(before,opened.guideEvidence(book))
-            }
+            assertEquals(task.code,setOf(task),opened.guideVisited)
+            assertNotEquals(task.code,Panel.NotFound,opened.panel)
+            assertNotEquals(task.code,Panel.Directory,opened.panel)
+            assertSame(book,opened.ledger)
+            assertEquals(before,opened.guideEvidence(book))
             for(locked in listOf(start.copy(panel=null),start.copy(saving=true),start.copy(clockConflict=true),
                 start.copy(ledger=book.copy()),start.copy(settingsIndex=true)))
                 assertSame(locked,locked.startTask(book,task))

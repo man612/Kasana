@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
 
-internal fun Style.sharePermission(access:ShareAccess)=when(access.permission){
+internal fun Style.sharePermission(permission:SharePermission)=when(permission){
     SharePermission.Read->invoke("Baca saja","Read only")
     SharePermission.Write->invoke("Baca dan tulis","Read and write")
     SharePermission.Manage->invoke("Kelola penerima","Manage recipients")
@@ -32,7 +32,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
 }
 @Composable internal fun ShareAccessLines(access:ShareAccess){
     val s=style
-    Label(s.sharePermission(access),13,true,color=s.blue)
+    Label(s.sharePermission(access.permission),13,true,color=s.blue)
     s.shareScope(access)?.let{Label(it,12,color=s.muted)}
 }
 
@@ -147,7 +147,7 @@ internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
         s("Gunakan alamat contoh di bawah untuk mencoba izin baca atau tulis. Undangan hanya berlaku selama sesi ini.",
           "Try read or write access with a sample address below. Invites last only for this session."))
     snapshot.members.forEach{member->key(member.id){Card{
-        PanelHeading(LajurGlyph.Person,member.email,s.sharePermission(member.access))
+        PanelHeading(LajurGlyph.Person,member.email,s.sharePermission(member.access.permission))
         s.shareScope(member.access)?.let{Label(it,12,color=s.muted)}
         if(memberId==member.id){
             SharePolicyPicker(memberPermission,memberScope,"house-member",{memberPermission=it},{memberScope=it})

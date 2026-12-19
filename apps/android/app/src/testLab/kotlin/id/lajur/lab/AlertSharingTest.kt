@@ -140,4 +140,64 @@ class AlertSharingTest {
         assertSame(session,session.classifyOutside(sample.copy(),row))
         assertSame(session,session.classifyOutside(sample,row.copy(note="different")))
     }
+
+    @Test fun customReportsSeparateTransfersEvenWhenTheyNetToZero(){
+        val day=sample.asOf
+        val a=sample.manualAccounts()[0]
+        val b=sample.manualAccounts()[1]
+        val c=sample.categories.first{!it.protected}
+        val seed=Entry("out",day,a,c,"",-91000L,"cash",null,outsideWallet=true)
+        val rows=listOf(seed,seed.copy(id="in",account=b,signed=91000L),
+            seed.copy(id="old",date=day.minusDays(1)),
+            Entry("purchase",day,a,c,"",-2000L,"cash",null),
+            Entry("internal-a",day,a,c,"",-100L,"cash","pair"),
+            Entry("internal-b",day,b,c,"",100L,"cash","pair"),
+            Entry("correction",day,b,c,"",300L,"cash",null,balanceAdjustment=true))
+        val book=sample.copy(entries=rows,refunds=emptyList(),planned=emptyList())
+        val month=book.months.first().month
+        for(id in listOf(null,a.id,b.id)){
+            val span=ReportSpan(day,day,id)
+            fun journal(filter:JournalFilter)=book.journalResult(JournalQuery("",filter,month))
+            val cash=journal(span.filter())
+            val move=journal(span.movements())
+            val outside=journal(span.movements(RecordDetail.OutsideWallet))
+            val correction=journal(span.movements(RecordDetail.Correction))
+            assertEquals(when(id){a.id->setOf("out");b.id->setOf("in");else->setOf("in","out")},outside.contributions.keys)
+            assertEquals(0L,outside.net)
+            assertEquals(0L,cash.income)
+            assertEquals(if(id==b.id)0L else 2000L,cash.expense)
+            for(axis in PivotAxis.entries){
+                val report=book.rangeReport(span,axis)
+                assertEquals(move.count,report.transferCount)
+                assertEquals(outside.count,report.outsideCount)
+                assertEquals(correction.count,report.correctionCount)
+                assertEquals((if(id==a.id)0L else 91000L).toBigInteger(),report.outsideIn)
+                assertEquals((if(id==b.id)0L else 91000L).toBigInteger(),report.outsideOut)
+                assertEquals(when(id){a.id-> -91100L;b.id->91100L;else->0L}.toBigInteger(),report.transfers)
+                assertEquals(cash.count,report.count)
+                assertEquals(cash.income,report.income)
+                assertEquals(cash.expense,report.expense)
+                assertEquals(book.accountValuesAt(day).filterKeys{id==null || it.id==id}.values.sum().toBigInteger(),report.closing)
+            }
+        }
+    }
+
+    @Test fun eachMonthWithAnOutsidePostingMatchesEveryPivotAndRunningBalance(){
+        for(sign in listOf(1,-1)){
+            val row=sample.entries.first{it.signed*sign>0 && sample.optimizationEligible(it) &&
+                it.date>=sample.months.last().month.atDay(1)}
+            val book=Session(ledger=sample,panel=Panel.Receipt,receipt=row).classifyOutside(sample,row).ledger!!
+            val m=book.months.single{it.month==java.time.YearMonth.from(row.date)}
+            val span=ReportSpan(m.month.atDay(1),m.points.last().date)
+            val changes=book.balanceChanges(m)
+            for(axis in PivotAxis.entries){
+                val custom=book.rangeReport(span,axis)
+                assertEquals(m.income,custom.income)
+                assertEquals(m.expense,custom.expense)
+                assertEquals(m.closing.toBigInteger(),custom.closing)
+                assertEquals(changes.transfers.toBigInteger(),custom.transfers)
+                assertEquals(book.pivot(m,axis).toSet(),custom.rows.toSet())
+            }
+        }
+    }
 }

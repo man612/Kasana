@@ -58,7 +58,7 @@ internal fun Ledger.balanceChanges(view: MonthView): BalanceChanges {
         .fold(0L) { sum,a -> checkedSum(sum,a.opening) }
     fun sum(predicate: (Entry)->Boolean) = view.entries.filter(predicate).fold(0L) { n,e -> checkedSum(n,e.signed) }
     val gross = sum { it.isCashFlow }
-    return BalanceChanges(openings, sum { it.balanceAdjustment }, sum { !it.balanceAdjustment && (it.transfer != null || it.outsideWallet) },
+    return BalanceChanges(openings, sum { it.balanceAdjustment }, sum { !it.balanceAdjustment && it.isTransfer },
         Math.subtractExact(gross,view.income-view.expense))
 }
 

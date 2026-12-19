@@ -50,7 +50,9 @@ internal data class Entry(
         require(!outsideWallet || (transfer==null && !balanceAdjustment && !isPlanned &&
             splits.isEmpty() && !category.protected && signed!=0L))
     }
-    val isCashFlow get() = transfer == null && !balanceAdjustment && !outsideWallet
+    // A pair ID is only present for an internal transfer. Reports include both kinds.
+    val isTransfer get() = transfer != null || outsideWallet
+    val isCashFlow get() = !isTransfer && !balanceAdjustment
 }
 internal enum class Kind { Expense, Income, Transfer }
 internal data class Draft(

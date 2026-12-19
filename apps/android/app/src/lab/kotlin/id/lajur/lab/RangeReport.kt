@@ -12,6 +12,11 @@ internal data class ReportSpan(val from:LocalDate,val through:LocalDate,val acco
     fun prior():ReportSpan? = if(from.minusDays(days).year<1)null
         else copy(from=from.minusDays(days),through=from.minusDays(1))
     fun filter()=JournalFilter(from=from,until=through,accountId=account,cashOnly=true)
+    fun movements(detail:RecordDetail?=null):JournalFilter{
+        require(detail==null || detail==RecordDetail.OutsideWallet || detail==RecordDetail.Correction)
+        return JournalFilter(from=from,until=through,accountId=account,detail=detail,
+            kind=if(detail==RecordDetail.Correction)null else Kind.Transfer)
+    }
     fun filterBy(axis:PivotAxis,id:String?):JournalFilter {
         require(axis!=PivotAxis.Account || account==null || id==account)
         val target=pivotFilter(axis,id)
@@ -27,7 +32,9 @@ internal fun parseReportSpan(from:String,to:String,account:String?,book:Ledger):
 internal data class RangeReport(val span:ReportSpan,val axis:PivotAxis,val opening:BigInteger,
     val opened:BigInteger,val corrections:BigInteger,val transfers:BigInteger,val timing:BigInteger,
     val closing:BigInteger,val income:Long,val expense:Long,val rows:List<PivotLine>,
-    val months:List<Pair<ReportSpan,PivotLine>>,val count:Int){
+    val months:List<Pair<ReportSpan,PivotLine>>,val count:Int,
+    val transferCount:Int,val correctionCount:Int,val outsideCount:Int,
+    val outsideIn:BigInteger,val outsideOut:BigInteger){
     val net get()=Math.subtractExact(income,expense)
     val change get()=closing-opening
     init{
@@ -61,6 +68,11 @@ internal fun Ledger.rangeReport(span:ReportSpan,axis:PivotAxis):RangeReport {
     var opened=BigInteger.ZERO
     var adjustments=BigInteger.ZERO
     var transfers=BigInteger.ZERO
+    var transferCount=0
+    var correctionCount=0
+    var outsideCount=0
+    var outsideIn=BigInteger.ZERO
+    var outsideOut=BigInteger.ZERO
     var posted=BigInteger.ZERO
     for(a in selected){
         val date=a.openingDate
@@ -75,8 +87,18 @@ internal fun Ledger.rangeReport(span:ReportSpan,axis:PivotAxis):RangeReport {
         val amount=raw.signed.toBigInteger()
         when{
             raw.date<span.from->opening+=amount
-            raw.balanceAdjustment->adjustments+=amount
-            raw.transfer!=null->transfers+=amount
+            raw.balanceAdjustment->{
+                correctionCount++
+                adjustments+=amount
+            }
+            raw.isTransfer->{
+                transferCount++
+                transfers+=amount
+                if(raw.outsideWallet){
+                    outsideCount++
+                    if(raw.signed>0)outsideIn+=amount else outsideOut-=amount
+                }
+            }
             else->{
                 posted+=amount
                 val row=refundIndex.net(raw)
@@ -104,5 +126,6 @@ internal fun Ledger.rangeReport(span:ReportSpan,axis:PivotAxis):RangeReport {
         span.copy(from=maxOf(month.atDay(1),span.from),through=minOf(month.atEndOfMonth(),span.through)) to item.line(month.toString())
     }
     return RangeReport(span,axis,opening,opened,adjustments,transfers,posted-result.net.toBigInteger(),
-        opening+opened+posted+adjustments+transfers,result.income,result.expense,rows,months,result.count)
+        opening+opened+posted+adjustments+transfers,result.income,result.expense,rows,months,result.count,
+        transferCount,correctionCount,outsideCount,outsideIn,outsideOut)
 }

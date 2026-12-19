@@ -37,7 +37,7 @@ internal fun Ledger.similarEntries(draft:Draft):List<Entry> {
     val time = draft.time ?: asOfTime
     val candidates = rows.filter { row ->
         row.account.id == draft.from.id &&
-            row.id != draft.key && row.id != draft.editingId && row.signed == signed && !row.balanceAdjustment &&
+            row.id != draft.key && row.id != draft.editingId && row.signed == signed && !row.balanceAdjustment && !row.outsideWallet &&
             (row.transfer != null) == transfer
     }
     if (candidates.isEmpty()) return emptyList()

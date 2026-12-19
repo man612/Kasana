@@ -49,6 +49,7 @@ private fun Style.detailName(detail:RecordDetail)=when(detail){
     RecordDetail.Imported->invoke("Asal CSV tercatat","CSV origin recorded")
     RecordDetail.Bill->invoke("Pelunasan tagihan","Bill payments")
     RecordDetail.Loan->invoke("Transfer cicilan","Loan transfers")
+    RecordDetail.OutsideWallet->invoke("Transfer luar buku","Outside-wallet transfers")
 }
 
 private data class Criterion(val id: String, val label: String, val remove: JournalFilter.() -> JournalFilter)
