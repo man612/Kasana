@@ -127,4 +127,23 @@ class LocalBookTest {
             assertNull(disk)
         } finally { scope.cancel() }
     }
+
+    @Test fun displayChoicesRoundTripWithoutChangingFinancialData() {
+        val secret=key()
+        for(accent in InterfaceAccent.entries) for(mode in listOf(null,false,true)) {
+            val prefs=GeneralPrefs(defaultPayment="cash",swipeTabs=false,accent=accent)
+            val before=Session(ledger=ledger,panel=Panel.Appearance,dark=mode,english=mode,general=prefs)
+            val restored=BookCodec.open(BookCodec.seal(before.committedBook()!!,secret),secret).session()
+            assertEquals(before.general,restored.general)
+            assertEquals(mode,restored.dark)
+            assertEquals(mode,restored.english)
+            assertFalse(restored.shell().swipeTabs)
+            assertEquals(accent,restored.shell().accent)
+            assertEquals(ledger.entries,restored.ledger!!.entries)
+            assertNull(restored.panel)
+        }
+        val previous=kotlinx.serialization.json.Json.decodeFromString(GeneralPrefs.serializer(),"""{"lightweight":true}""")
+        assertEquals(InterfaceAccent.Blue,previous.accent)
+        assertTrue(previous.swipeTabs && previous.lightweight)
+    }
 }

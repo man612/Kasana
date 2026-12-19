@@ -6407,4 +6407,92 @@ class LabRenderTest {
         assertEquals("2026-06-05",model.state.value.csv.preview!!.rows.single().date.toString())
         assertSame(ledger,model.state.value.ledger)
     }
+    @Test fun nativeSectionHostsSwitchAllChildrenAndReturnFromBothPlannedDetails(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        fun open(path:String) {
+            ui.runOnIdle{ model.update { copy(panel=null,english=false).openInternalPath(path) } }
+            ui.waitForIdle()
+        }
+        fun tab(target:Panel)=ui.onNodeWithTag(if(target==Panel.PayeeSettings)"payee-settings" else "section-"+target.name)
+        val groups=mapOf("/planned" to Panel.Bills,"/settings/payees" to Panel.PayeeDirectory,
+            "/settings/ai" to Panel.AiFeatures,"/settings/data-management" to Panel.DataImport,
+            "/settings/security" to Panel.SecurityMethods)
+        for((path,first) in groups){
+            open(path)
+            tab(first).assertIsSelected()
+            for(link in sectionLinks(first).drop(1)+sectionLinks(first).take(1)){
+                tab(link.target).performScrollTo().assertIsNotSelected().performClick()
+                ui.waitForIdle()
+                tab(link.target).assertIsSelected()
+                assertEquals(link.target,model.state.value.panel)
+                assertSame(book,model.state.value.ledger)
+            }
+        }
+        for((path,parent) in listOf("/planned/recurring-payments/"+book.bills.first().id to Panel.Bills,
+                "/planned/trackers/"+book.catalog.trackers.first().id to Panel.Trackers)){
+            open(path)
+            tab(parent).assertDoesNotExist()
+            ui.onNodeWithTag("close").performClick()
+            tab(parent).assertIsSelected()
+            assertEquals(parent,model.state.value.panel)
+        }
+    }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h640dp-port-night-mdpi")
+    fun largeSectionChoicesRemainReadableWithConnectionWarning(){
+        start()
+        val activity=ui.activity
+        val model=activity.model
+        ui.runOnIdle{
+            model.update{copy(panel=Panel.AiFeatures,english=false)}
+            activity.setContent{CompositionLocalProvider(LocalDensity provides Density(1f,1.5f)){LabApp(model)}}
+        }
+        ui.onNodeWithTag("section-model-warning").assertDoesNotExist()
+        ui.runOnIdle{model.update{copy(aiConfiguration=aiConfiguration.add("Demo",id.lajur.mobile.AiProvider.OpenAi,"demo")!!)}}
+        ui.onNodeWithTag("section-model-warning").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("section-AiModels").performScrollTo().performClick()
+        ui.onNodeWithTag("section-AiModels").assertIsSelected()
+        ui.runOnIdle{model.update{copy(panel=Panel.SecurityMethods)}}
+        for(link in sectionLinks(Panel.SecurityMethods)){
+            val node=ui.onNodeWithTag("section-"+link.target.name).performScrollTo().assertIsDisplayed()
+            assertTrue(node.fetchSemanticsNode().boundsInRoot.height>=47f)
+            node.performClick()
+            node.assertIsSelected()
+            checkSheetActions("section-"+link.target.name)
+        }
+    }
+
+    @Test fun languageThemeAccentAndSwipePreferencesChangeTheLiveWorkspace(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Language)}}
+        ui.onNodeWithTag("language-en").assertIsSelected()
+        ui.onNodeWithTag("display-example").assertTextEquals("Rp1,250,000")
+        ui.onNodeWithTag("language-id").performClick().assertIsSelected()
+        ui.onNodeWithTag("display-example").assertTextEquals("Rp1.250.000")
+        ui.onNodeWithTag("language-system").performClick().assertIsSelected()
+        ui.onNodeWithTag("display-example").assertTextEquals("Rp1,250,000")
+        ui.runOnIdle{model.update{copy(panel=Panel.Appearance)}}
+        for(tag in listOf("light","dark","system"))ui.onNodeWithTag("theme-"+tag).performScrollTo().performClick().assertIsSelected()
+        for(accent in InterfaceAccent.entries){
+            ui.onNodeWithTag("accent-"+accent.name).performScrollTo().performClick().assertIsSelected()
+            assertEquals(accent,model.state.value.shell().accent)
+        }
+        ui.onNodeWithTag("appearance-swipe").performScrollTo().assertIsOn().performClick().assertIsOff()
+        ui.runOnIdle{model.update{copy(panel=null,tab=Tab.Dashboard)}}
+        ui.onNodeWithTag("workspace-swipe").performTouchInput{swipeLeft()}
+        ui.waitForIdle()
+        assertEquals(Tab.Dashboard,model.state.value.tab)
+        ui.onNodeWithTag(Tab.Accounts.name).performClick().assertIsSelected()
+        ui.runOnIdle{model.update{copy(panel=Panel.Appearance)}}
+        ui.onNodeWithTag("appearance-swipe").performScrollTo().performClick().assertIsOn()
+        ui.runOnIdle{model.update{copy(panel=null)}}
+        ui.onNodeWithTag("workspace-swipe").performTouchInput{swipeLeft()}
+        ui.waitForIdle()
+        assertEquals(Tab.entries[Tab.Accounts.ordinal+1],model.state.value.tab)
+        assertSame(book,model.state.value.ledger)
+    }
 }

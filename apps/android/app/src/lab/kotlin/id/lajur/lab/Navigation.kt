@@ -274,16 +274,7 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
         Panel.AccountAdjust -> AccountAdjustment(session,ledger,model)
         Panel.AccountSort -> AccountSortPanel(session,model)
         Panel.Currencies -> CatalogGroup { CatalogRow("IDR · Rupiah", s("Mata uang fixture offline", "Offline fixture currency")) }
-        Panel.Appearance -> {
-            Action(s("Terang", "Light"), Modifier.fillMaxWidth(), session.dark == false) { model.update { copy(dark = false) } }
-            Action(s("Gelap", "Dark"), Modifier.fillMaxWidth(), session.dark == true) { model.update { copy(dark = true) } }
-            Action(s("Ikuti sistem", "System"), Modifier.fillMaxWidth(), session.dark == null) { model.update { copy(dark = null) } }
-        }
-        Panel.Language -> {
-            Action("Indonesia", Modifier.fillMaxWidth(), session.english == false) { model.update { copy(english = false) } }
-            Action("English", Modifier.fillMaxWidth(), session.english == true) { model.update { copy(english = true) } }
-            Action(s("Ikuti sistem", "System"), Modifier.fillMaxWidth(), session.english == null) { model.update { copy(english = null) } }
-        }
+        Panel.Appearance, Panel.Language -> DisplayPreferences(session, ledger, model)
         Panel.Feature -> {
             Label(session.feature?.let(s::featureName).orEmpty(), 19, true)
             Label(s("Menu ini tetap tercatat. Modul asli belum tersambung ke versi percobaan offline.",

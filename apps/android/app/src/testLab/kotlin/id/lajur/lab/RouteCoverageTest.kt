@@ -174,4 +174,57 @@ class RouteCoverageTest {
         assertFalse(reset.resetAuthorized)
         assertSame(initial,initial.openInternalPath("/reset-password?token=invalid"))
     }
+
+    @Test fun sectionHostsMatchOriginalTabsInOrderAndResolveEveryChildFromItsPath(){
+        val fixture=File(requireNotNull(System.getProperty("lajur.transferContract"))).canonicalFile
+        val root=generateSequence(fixture.parentFile){it.parentFile}
+            .map{it.resolve("packages/frontend/src/pages")}.first{it.isDirectory}
+        val groups=mapOf(
+            "payees" to listOf("settingsPayeesManage","settingsPayeesSettings"),
+            "data-management" to listOf("settingsDataManagementImport","settingsDataManagementExport"),
+            "ai" to listOf("settingsAiFeatures","settingsAiModels","settingsAiConnectedApps"),
+            "security" to listOf("settingsSecurityLoginMethods","settingsSecuritySessions","settingsSecurityPassword","settingsSecurityDanger")
+        )
+        val records=generateSequence(fixture.parentFile){it.parentFile}
+            .map{it.resolve("docs/lab/native/route-reconstruction.json")}.first{it.isFile}.readText()
+        val names=Regex(""""name":\s*(?:"([^"]*)"|null)""").findAll(records).map{it.groupValues[1]}.toList()
+        assertEquals(inventory.size,names.size)
+        for((group,expected) in groups){
+            val vue=root.resolve("settings/subpages/$group/index.vue").readText()
+            val values=Regex("""value:\s*ROUTES_NAMES\.(\w+)""").findAll(vue).map{it.groupValues[1]}.toList()
+            assertEquals(expected,values)
+            val first=session.openInternalPath("/settings/$group")
+            val children=values.map{session.openInternalPath(inventory[names.indexOf(it)]).panel!!}
+            assertEquals(children.first(),first.panel)
+            assertEquals(children,sectionLinks(first.panel).map{it.target})
+            for(from in children) for(to in children){
+                val current=first.copy(panel=from,directoryReturn=from)
+                val next=current.switchSection(from,to,book)
+                assertEquals(to,next.panel)
+                assertSame(book,next.ledger)
+                assertEquals(Panel.Directory,next.back().panel)
+            }
+        }
+        val planned=root.resolve("planned/index.vue").readText()
+        val parents=Regex("""parent:\s*\{ name: ROUTES_NAMES\.(\w+)""").findAll(planned).map{it.groupValues[1]}.toList()
+        assertEquals(listOf("plannedSubscriptions","plannedTrackers"),parents)
+        assertEquals(sectionLinks(Panel.Bills).map{it.target},parents.map{session.openInternalPath(inventory[names.indexOf(it)]).panel})
+    }
+
+    @Test fun staleRepeatedAndCrossGroupTabActionsDoNotChangeActiveWork(){
+        val from=Panel.Bills
+        val to=Panel.Trackers
+        val live=session.copy(panel=from)
+        for(blocked in listOf(live.copy(saving=true),live.copy(documentBusy=true),live.copy(clockConflict=true),
+            live.copy(draft=book.begin()),live.copy(panel=Panel.BillCreate),live.copy(ledger=book.copy()))){
+            assertSame(blocked,blocked.switchSection(from,to,book))
+        }
+        assertSame(live,live.switchSection(from,Panel.SecurityDanger,book))
+        val next=live.switchSection(from,to,book)
+        assertSame(next,next.switchSection(from,to,book))
+        assertSame(next,next.switchSection(to,to,book))
+        val apps=live.copy(panel=Panel.AiFeatures,aiReturnToCategorization=true)
+            .switchSection(Panel.AiFeatures,Panel.AiConnectedApps,book)
+        assertEquals(Panel.AiCategorization,apps.back().back().panel)
+    }
 }

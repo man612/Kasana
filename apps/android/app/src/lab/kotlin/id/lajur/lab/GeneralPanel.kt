@@ -18,7 +18,8 @@ import androidx.compose.ui.semantics.*
 // Settings remain scoped to the disposable lab; only preferences with an actual
 // consumer in native are selectable. Per-account default payment takes precedence.
 @kotlinx.serialization.Serializable
-internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true,val lightweight:Boolean=false){
+internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true,val lightweight:Boolean=false,
+    val swipeTabs:Boolean=true, val accent:InterfaceAccent=InterfaceAccent.Blue){
     init{require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
         ledger.manualAccounts().firstOrNull{it.id==defaultAccountId}?:ledger.manualAccounts().first()

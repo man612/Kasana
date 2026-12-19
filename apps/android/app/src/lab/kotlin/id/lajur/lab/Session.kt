@@ -109,7 +109,7 @@ internal data class Session(
         panel==Panel.RouteCheck -> copy(panel=Panel.Directory)
         panel==Panel.NotFound -> copy(panel=if(notFoundFromCheck)Panel.RouteCheck else null,notFoundFromCheck=false)
         panel==Panel.OAuthConsent -> copy(panel=Panel.AiConnectedApps)
-        panel==Panel.AiModels&&aiReturnToCategorization -> copy(panel=Panel.AiFeatures)
+        panel in setOf(Panel.AiModels,Panel.AiConnectedApps)&&aiReturnToCategorization -> copy(panel=Panel.AiFeatures)
         panel==Panel.AiFeatures&&aiReturnToCategorization -> copy(panel=Panel.AiCategorization,aiReturnToCategorization=false)
         panel in setOf(Panel.AiConnectedApps,Panel.AiModels,Panel.AiFeatures) -> copy(panel=Panel.AiSettings,aiReturnToCategorization=false)
         panel==Panel.AiCategorization -> copy(panel=Panel.Optimizations,aiReturnToCategorization=false)

@@ -61,7 +61,7 @@ internal object LajurSpacing {
     val rowHeight=64.dp
 }
 
-internal class Style(val dark: Boolean, val english: Boolean) {
+internal class Style(val dark: Boolean, val english: Boolean, val accent: InterfaceAccent = InterfaceAccent.Blue) {
     // Canonical mobile Lajur overrides in styles/worthful-lab.css, not the
     // warmer legacy theme-tokens.css palette. Keep content solid and use
     // material effects only on navigation and overlays.
@@ -79,7 +79,7 @@ internal class Style(val dark: Boolean, val english: Boolean) {
     // the densest field surface; hue/financial semantics stay unchanged.
     val green = if (dark) Color(0xff35b779) else Color(0xff1b794b)
     val red = if (dark) Color(0xffeb7275) else Color(0xffb83742)
-    val blue = if (dark) Color(0xff6594f1) else Color(0xff2f68bf)
+    val blue = accent.ink(dark)
     private val locale = if (english) Locale.ENGLISH else Locale.forLanguageTag("id-ID")
     private val number = NumberFormat.getIntegerInstance(locale)
     private val date = DateTimeFormatter.ofPattern("d MMM", locale)

@@ -11,8 +11,8 @@ class ThemeContrastTest {
         return (maxOf(aa,bb)+.05f)/(minOf(aa,bb)+.05f)
     }
     @Test fun canonicalMobileSurfacesAndSemanticTextStayReadable() {
-        for(dark in listOf(false,true)) {
-            val s=Style(dark,false)
+        for(dark in listOf(false,true)) for(accent in InterfaceAccent.entries) {
+            val s=Style(dark,false,accent)
             assertEquals(if(dark) Color(0xff080809) else Color(0xfff2f2f7),s.canvas)
             assertEquals(if(dark) Color(0xff1c1c1e) else Color.White,s.card)
             assertEquals(if(dark) Color(0xff29292c) else Color(0xffededf0),s.field)

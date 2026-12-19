@@ -98,8 +98,8 @@ class PlanningInsightsTest {
         assertNull(l.trackerStats(t.copy(limit=null)).allowance)
     }
     @Test fun trackerCategoryAmountsMatchFilteredJournalEvenAcrossSplitRefunds(){
-        val out=book.entries.first{it.refundable()&&it.signed < -2000}
-        val income=book.entries.first{it.refundable() && it.signed>1000}
+        val income=book.entries.filter{it.refundable() && it.signed>1000 && it.splits.isEmpty()}.maxBy{it.date}
+        val out=book.refundCandidates(income).first{it.signed < -2000}
         val category=book.categories.first{it!=out.category&&!it.protected}
         val revised=book.copy(entries=book.entries.map{if(it==out)it.copy(splits=listOf(SplitAllocation(category,1500)))else it})
             .changeRefund(RefundShare(income.id,out.id,600,category.id),false)

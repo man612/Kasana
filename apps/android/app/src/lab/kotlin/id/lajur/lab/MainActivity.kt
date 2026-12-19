@@ -89,7 +89,7 @@ internal fun LabApp(model: LabModel) {
     }
     val dark = shell.dark ?: isSystemInDarkTheme()
     val english = shell.english ?: (LocalConfiguration.current.locales[0].language == "en")
-    val theme = remember(dark, english) { Style(dark, english) }
+    val theme = remember(dark, english, shell.accent) { Style(dark, english, shell.accent) }
     val ledger = shell.ledger
     val identity by remember(session){derivedStateOf(structuralEqualityPolicy()){session.value.identityLab}}
     BackHandler(identity==null && !shell.hasPanel && shell.tab != Tab.Dashboard) { model.update { back() } }
@@ -116,8 +116,8 @@ internal fun LabApp(model: LabModel) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().captureGlass(glass)
                         .background(theme.canvas).padding(horizontal = 12.dp)) {
                         StorageNotice(model)
-                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f).pointerInput(shell.tab, shell.hasPanel) {
-                            if (!shell.hasPanel) {
+                        AnimatedContent(shell.tab, modifier = Modifier.weight(1f).testTag("workspace-swipe").pointerInput(shell.tab, shell.hasPanel, shell.swipeTabs) {
+                            if (!shell.hasPanel && shell.swipeTabs) {
                                 var distance = 0f
                                 detectHorizontalDragGestures(
                                     onDragStart = { distance = 0f },
@@ -129,7 +129,7 @@ internal fun LabApp(model: LabModel) {
                                             else -> 0
                                         }
                                         if (step != 0) model.update {
-                                            if (panel == null) copy(tab = Tab.entries[(tab.ordinal + step).coerceIn(0, Tab.entries.lastIndex)], saved = false) else this
+                                            if (panel == null && tab == shell.tab && general.swipeTabs) copy(tab = Tab.entries[(tab.ordinal + step).coerceIn(0, Tab.entries.lastIndex)], saved = false) else this
                                         }
                                     }
                                 ) { change, dx ->
@@ -168,11 +168,12 @@ internal fun LabApp(model: LabModel) {
 
 internal data class ShellState(
     val ledger: Ledger?, val tab: Tab, val dark: Boolean?, val failed: Boolean,
-    val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false
+    val hasPanel: Boolean, val backdropBlur: Int, val opaqueDock: Boolean, val english: Boolean?, val lightweight: Boolean=false, val clockConflict: Boolean=false,
+    val swipeTabs: Boolean=true, val accent: InterfaceAccent=InterfaceAccent.Blue
 )
 
 internal fun Session.shell(): ShellState = ShellState(ledger, tab, dark, failed, panel != null,
-    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict)
+    if (panel != null && !tuning.solid && !general.lightweight) tuning.blur else 0, tuning.solid || general.lightweight, english, general.lightweight, clockConflict, general.swipeTabs, general.accent)
 
 @Composable
 private fun ActivePanel(source: State<Session>, ledger: Ledger, model: LabModel) {

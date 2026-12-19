@@ -1161,3 +1161,25 @@ report-periods sources, [custom report dimensions](https://actualbudget.org/docs
 [transfer treatment](https://actualbudget.org/docs/transactions/transfers/),
 [date handling](https://developer.android.com/reference/java/time/LocalDate)
 and [rounding](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/RoundingMode.html).
+
+### Section navigation and display choices
+
+The original planned parent maps detail pages to two lists. Four settings
+parents select ordered child pages. SectionTabs exposes those destinations,
+preserves a directory return and refuses stale or busy switches. AI health
+is a local exercise. Compare the original component lists in RouteCoverageTest
+and the actual taps, selected states and detail returns in LabRenderTest.
+
+Appearance has three theme modes, three accents and a workspace gesture
+switch. Old local books keep blue and swipe enabled. Indonesian and English
+preview numbers and dates with unchanged currency. Persist choices only
+with the existing optional book save. Check the display contrast matrix,
+restart, large type and horizontal input. Other locales and online profile
+sync remain outside this lab.
+See [selection semantics](https://developer.android.com/develop/ui/compose/components/radio-button),
+[touch targets](https://developer.android.com/develop/ui/compose/accessibility/api-defaults)
+and [pointer handling](https://developer.android.com/develop/ui/compose/touch-input/pointer-input/understand-gestures).
+
+Run 50415327378 rejected a new split-refund test because its sample credit
+predated the purchase. The case now selects a valid earlier purchase via
+refundCandidates. The date guard and the net-allocation assertions remain.

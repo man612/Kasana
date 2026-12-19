@@ -430,6 +430,7 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                     }
                     Column(Modifier.weight(1f, fill = false).then(scroll).padding(bottom = if (panel == Panel.Editor) 0.dp else 8.dp),
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
+                        SectionTabs(session, model)
                         when (panel) {
                             Panel.Directory -> DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
                             Panel.Duplicate -> Confirmation(title,

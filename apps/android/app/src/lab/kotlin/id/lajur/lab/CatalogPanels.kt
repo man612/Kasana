@@ -141,7 +141,6 @@ internal fun PlanningPanel(panel: Panel, ledger: Ledger, model: LabModel) {
         Panel.Goals -> GoalDirectory(ledger,model)
         Panel.Trackers -> TrackerDirectory(ledger,model)
         Panel.PayeeDirectory -> {
-            Action(s("Pengaturan penerima","Payee settings"),Modifier.fillMaxWidth().testTag("payee-settings")){model.update{copy(panel=Panel.PayeeSettings,payeeSettingsError=false)}}
             var query by remember { mutableStateOf("") }
             RevealItem(0) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
