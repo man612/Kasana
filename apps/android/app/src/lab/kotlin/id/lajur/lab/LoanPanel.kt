@@ -80,7 +80,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
                     CatalogGroup{rows.forEachIndexed{i,p->
                         if(i>0)SheetRule()
                         val a=ledger.loanAccount(p.id);val amount=ledger.outstanding(p.id)
-                        CatalogRow(a.name,s.loanType(p.type)+" · "+s.loanRate(p.annualRate)+"%",amount,pigment(a.color),
+                        CatalogRow(a.name,s.loanType(p.type)+" · "+s.loanRate(p.annualRate),amount,pigment(a.color),
                             modifier=Modifier.testTag("loan-row-"+p.id),open={model.update{copy(panel=Panel.LoanDetail,selectedLoanId=p.id,selectedLoanPaymentId=null,loanIssue=null,groupReturnId=null)}})
                         Meter((p.original-amount).coerceAtLeast(0),p.original,s.green)
                     }}
@@ -126,7 +126,7 @@ private fun Style.loanStatus(p:LoanProfile,outstanding:Long)=when{
             RevealItem(1){Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 Card(Modifier.weight(1f).fillMaxHeight()){
                     Label(s("Bunga tahunan","Annual rate"),12,color=s.muted)
-                    Label(s.loanRate(loan.annualRate)+"%",23,true)
+                    Label(s.loanRate(loan.annualRate),23,true)
                     Label(s("Estimasi bunga/bln","Est. monthly interest"),11,color=s.muted)
                     FittedRollingMoney(projection?.monthlyInterest?.roundToLong()?:0L,16)
                 }

@@ -1552,3 +1552,14 @@ LabRenderTest.recordDetailCanBeSavedRenamedAndApplied.
 The calendar treats each date as a single closing balance. It cannot
 determine intraday order. The January 2024 loan test explicitly starts
 in that month and checks February in both 2024 and 2025.
+
+#### Host evidence and visual follow-up
+
+[Run 50487541849](https://github.com/man612/Kasana/actions/runs/50487541849)
+on 370a364 passed 627 app and 63 shared tests with no skips. The receipt
+maps 591 scenarios to 575 distinct PNGs. All earlier af868b4 case names
+and scenario keys remain. Visual review caught a duplicated percent sign
+on the loan detail. The same suffix was redundant on the list. Use the
+existing localized rate formatter once and assert the rendered text at
+0% and 12%. Check the run for the follow-up commit separately. No APK or
+physical device was involved.

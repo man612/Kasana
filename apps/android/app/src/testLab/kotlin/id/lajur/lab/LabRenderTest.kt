@@ -4326,6 +4326,8 @@ class LabRenderTest {
         assertEquals(12000000L,created.outstanding(id))
         assertEquals(initial.entries,created.entries)
         capture("loan-detail-id-390",dialog=true)
+        ui.onNodeWithText("12%",useUnmergedTree=true).assertIsDisplayed()
+        ui.onNodeWithText("%%",substring=true,useUnmergedTree=true).assertDoesNotExist()
         ui.onNodeWithTag("loan-chart-prev").assertIsNotEnabled()
         ui.onNodeWithTag("loan-chart-next").performScrollTo().performClick()
         ui.onNodeWithTag("loan-chart-label").assertTextEquals("Bulan 1")
@@ -7394,12 +7396,14 @@ class LabRenderTest {
         val source=model.state.value.ledger!!
         val book=source.changeLoan(LoanChange.Save("loan-sim","Debt",LoanKind.Other,12000,12000,0.0,
             12,source.asOf,100,1000,31,"","",true))
-        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Loans)}}
+        ui.runOnIdle{model.update{copy(ledger=book,panel=Panel.Loans,english=false)}}
         fun tap(tag:String){
             ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
             ui.waitUntil(15000){ui.runOnIdle{!model.state.value.saving}}
             ui.waitForIdle()
         }
+        ui.onNodeWithText("Lainnya · 0%",useUnmergedTree=true).assertExists()
+        ui.onNodeWithText("%%",substring=true,useUnmergedTree=true).assertDoesNotExist()
         tap("debt-summary")
         tap("debt-order")
         tap("debt-open-loan-sim")
