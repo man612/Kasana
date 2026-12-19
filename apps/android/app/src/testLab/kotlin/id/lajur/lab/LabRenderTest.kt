@@ -7580,4 +7580,73 @@ class LabRenderTest {
             assertSame(before.ledger,model.state.value.ledger)
         }
     }
+
+    @Test fun tagAlertsAllowPreviewPauseEditAndConfirmedRemoval(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val tag=book.catalog.tags.first()
+        ui.runOnIdle{model.update{copy(panel=Panel.TagDetail,selectedEntityId=tag.id)}}
+        fun hit(name:String){ui.onNodeWithTag(name).performScrollTo().performClick();ui.waitForIdle()}
+        hit("tag-alerts")
+        hit("tag-alert-add")
+        hit("tag-period-Monthly")
+        ui.onNodeWithTag("tag-alert-day").performScrollTo().performTextReplacement("31")
+        hit("tag-alert-amount")
+        ui.onNodeWithTag("tag-alert-limit").performScrollTo().performTextReplacement("15000")
+        hit("tag-alert-save")
+        assertEquals(TagAlert(tag.id,TagCadence.Monthly,31,15000L),model.state.value.tagAlerts.single())
+        hit("tag-alert-toggle-0")
+        assertFalse(model.state.value.tagAlerts.single().enabled)
+        hit("tag-alert-edit-0")
+        hit("tag-period-Weekly")
+        hit("tag-alert-save")
+        assertEquals(TagCadence.Weekly,model.state.value.tagAlerts.single().cadence)
+        hit("tag-alert-delete-0")
+        assertEquals(1,model.state.value.tagAlerts.size)
+        hit("tag-alert-confirm")
+        assertTrue(model.state.value.tagAlerts.isEmpty())
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun accountInvitationRequiresReviewAndCancelsOnlyTheChosenOffer(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.AccountDetail,selectedAccountId=book.manualAccounts().first().id)}}
+        fun hit(name:String){ui.onNodeWithTag(name).performScrollTo().performClick();ui.waitForIdle()}
+        hit("resource-share")
+        ui.onNodeWithTag("resource-email").performScrollTo().performTextReplacement("sample@example.invalid")
+        hit("resource-permission-Write")
+        hit("resource-scope-Own")
+        hit("resource-review")
+        assertTrue(model.state.value.resourceInvites.isEmpty())
+        hit("resource-back")
+        hit("resource-review")
+        hit("resource-confirm")
+        val offer=model.state.value.resourceInvites.single()
+        assertEquals(id.lajur.mobile.ShareWriteScope.Own,offer.access.scope)
+        hit("resource-cancel-"+offer.id)
+        assertEquals(offer,model.state.value.resourceInvites.single())
+        hit("resource-stop-"+offer.id)
+        assertEquals(id.lajur.mobile.ShareInvitationStatus.Revoked,model.state.value.resourceInvites.single().status)
+        assertSame(book,model.state.value.ledger)
+    }
+
+    @Test fun outsideWalletReviewCanBeCancelledAndUndone(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val row=book.entries.first{book.optimizationEligible(it)}
+        ui.runOnIdle{model.update{copy(panel=Panel.Receipt,receipt=row,tab=Tab.Journal)}}
+        fun hit(name:String){ui.onNodeWithTag(name).performScrollTo().performClick();ui.waitForIdle()}
+        hit("outside-review")
+        hit("outside-cancel")
+        assertSame(book,model.state.value.ledger)
+        hit("outside-review")
+        hit("outside-apply")
+        assertTrue(model.state.value.ledger!!.entries.single{it.id==row.id}.outsideWallet)
+        hit("undo")
+        assertSame(book,model.state.value.ledger)
+    }
 }

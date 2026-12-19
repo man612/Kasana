@@ -107,6 +107,7 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
             listOf(e.date.toString(),e.time.toString(),e.account.name,e.category.name,e.note,e.payment,
                 e.signed,result.contributions.getValue(e.id),when {
                     e.balanceAdjustment -> "adjustment"
+                    e.outsideWallet -> "outside_wallet"
                     e.transfer!=null -> "transfer"
                     else -> "cash_flow"
                 })
@@ -125,6 +126,8 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
         if(ExportGroup.Transactions in spec.selectedGroups){
             add(table("transactions","id date time account_id category_id amount_idr payment note transfer_id payee_id tags reference url planned balance_adjustment",
                 rows.map{e->listOf(e.id,e.date.toString(),e.time.toString(),e.account.id,e.category.id,e.signed,e.payment,e.note,e.transfer,e.payeeId,e.tagIds.sorted().joinToString("|"),e.reference,e.url,e.isPlanned,e.balanceAdjustment)}))
+            val outside=rows.filter{it.outsideWallet}
+            if(outside.isNotEmpty())add(table("outside_wallet","transaction_id",outside.map{listOf(it.id)}))
             add(table("splits","transaction_id category_id amount_idr note",rows.flatMap{e->e.splits.map{sp->listOf(e.id,sp.category.id,sp.amount,sp.note)}}))
             val exported = rows.mapTo(hashSetOf()) { it.id }
             val links = refunds.filter { refundIndex.active(it) && it.original in exported && it.refund in exported }

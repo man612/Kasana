@@ -728,6 +728,7 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
         Detail(s("Kategori", "Category"), if(entry.balanceAdjustment) s("Penyesuaian saldo","Balance adjustment") else entry.category.name)
         Hairline()
         if(entry.balanceAdjustment) Detail(s("Jenis", "Type"), s("Koreksi saldo · bukan arus kas","Balance correction · not cash flow"))
+        else if(entry.outsideWallet)Detail(s("Jenis","Type"),s("Transfer luar buku","Outside-wallet transfer"))
         else if (entry.transfer == null) Detail(s("Pembayaran", "Payment"), s.payment(entry.payment))
         else {
             val other = (ledger.entries + ledger.planned).firstOrNull { it.transfer == entry.transfer && it.id != entry.id }
@@ -765,9 +766,10 @@ private fun Receipt(entry: Entry, ledger: Ledger, model: LabModel, session: Sess
                 ActionIntent.Destructive, !session.saving) {
                 model.update { if (panel == Panel.Receipt) copy(panel = Panel.Delete) else this }
             }
-            if(!entry.balanceAdjustment && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
+            if(!entry.balanceAdjustment && !entry.outsideWallet && !ledger.refundIndex.linked(entry.id)) Action(s("Ubah", "Edit"), Modifier.weight(1f).testTag("receipt-edit"), primary = true, onClick = model::editReceipt)
         }
     }
+    OutsideWallet(entry,ledger,model)
 }
 
 @Composable

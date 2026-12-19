@@ -93,6 +93,8 @@ internal data class Session(
     val sectionKeyboardFocus: Panel? = null,
     val sectionTrail: List<Panel> = emptyList(),
     val missingRoute: MissingDestination? = null,
+    val resourceInvites:List<id.lajur.mobile.ShareInvite> = emptyList(),
+    val tagAlerts:List<TagAlert> = emptyList(),
     val guideVisited:Set<StartTask> = emptySet(),
     val identityReturn: Panel? = null, val identityEnglish: Boolean? = null
 ) {
@@ -681,6 +683,7 @@ internal class LabModel(application: Application, device: BookStore,
                         is MetadataChange.DeletePayee -> base.copy(panel = Panel.PayeeDirectory, selectedEntityId = null,
                             filters = if (base.filters.payeeId == change.id) base.filters.copy(payeeId = null) else base.filters)
                         is MetadataChange.DeleteTag -> base.copy(panel = Panel.TagDirectory, selectedEntityId = null,
+                            tagAlerts=base.tagAlerts.filterNot{it.tag==change.id},
                             filters = if (base.filters.tagId == change.id) base.filters.copy(tagId = null) else base.filters)
                         is MetadataChange.MergePayee -> base.copy(panel = Panel.PayeeDetail, selectedEntityId = change.target,
                             filters = if (base.filters.payeeId == change.source) base.filters.copy(payeeId = change.target) else base.filters)
@@ -1339,7 +1342,7 @@ internal class LabModel(application: Application, device: BookStore,
     }
 
     fun editReceipt() = update {
-        if (panel != Panel.Receipt || ledger == null || receipt == null || ledger.refundIndex.linked(receipt.id) || receipt.balanceAdjustment || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
+        if (panel != Panel.Receipt || ledger == null || receipt == null || ledger.refundIndex.linked(receipt.id) || receipt.balanceAdjustment || receipt.outsideWallet || ledger.isLinkedLoanPayment(receipt) || ledger.paymentLoan(receipt)?.archived==true) return@update this
         val new = ledger.edit(receipt)
         copy(panel = Panel.Editor, draft = new, original = new, saveFailed = false, createMore = false, appliedTemplateId=null)
     }

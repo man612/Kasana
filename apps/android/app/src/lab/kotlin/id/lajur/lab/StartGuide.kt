@@ -20,12 +20,12 @@ internal enum class StartTask(val group:Int,val code:String,val id:String,val en
     Refund(1,"link-refund","Tautkan pengembalian dana","Link a refund","/transactions"),
     Group(1,"link-transactions","Kelompokkan transaksi","Group transactions","/transaction-groups"),
     Split(1,"split-transaction","Bagi transaksi per kategori","Split a transaction","/transactions"),
-    Outside(1,"mark-transfer-out","Tandai transfer keluar","Mark an external transfer",null),
+    Outside(1,"mark-transfer-out","Tandai transfer keluar","Mark an external transfer","/transactions"),
     Category(2,"create-category","Buat kategori","Create a category","/settings/categories"),
     Tag(2,"create-tag","Buat tag","Create a tag","/settings/tags"),
     Tracker(2,"create-tracker","Buat pelacak","Create a tracker","/planned/trackers"),
     Accounts(2,"create-account-group","Kelompokkan rekening","Group accounts","/settings/accounts"),
-    Reminder(2,"setup-tag-reminder","Atur pengingat tag","Set a tag reminder",null),
+    Reminder(2,"setup-tag-reminder","Atur pengingat tag","Set a tag reminder","/settings/tags"),
     Recurring(2,"create-subscription","Buat langganan","Create a subscription","/planned/recurring-payments"),
     Csv(3,"import-csv","Impor berkas CSV","Import CSV","/settings/data-management/import/csv"),
     Annual(4,"view-annual-overview","Buka analisis","Open analytics","/analytics"),
@@ -33,7 +33,7 @@ internal enum class StartTask(val group:Int,val code:String,val id:String,val en
     Features(5,"review-ai-features","Tinjau fitur AI","Review AI features","/settings/ai/features"),
     Models(5,"configure-ai","Atur profil AI uji","Set up a test AI profile","/settings/ai/models"),
     Invite(6,"invite-household-member","Undang anggota uji","Invite a test member","/settings/household"),
-    Share(6,"share-account","Bagikan rekening","Share an account",null)
+    Share(6,"share-account","Bagikan rekening","Share an account","/accounts")
 }
 
 internal fun Session.guideEvidence(book:Ledger):Set<StartTask> = buildSet {
@@ -44,16 +44,20 @@ internal fun Session.guideEvidence(book:Ledger):Set<StartTask> = buildSet {
         .associate{requireNotNull(it.transfer) to it.account.id}
     if(book.entries.any{it.account.id in accounts && it.signed<0 && it.transfer!=null &&
         incoming[it.transfer]?.let{target->target!=it.account.id}==true})add(StartTask.Transfer)
+    if(book.entries.any{it.outsideWallet})add(StartTask.Outside)
     if(book.refunds.any{it.original!=null})add(StartTask.Refund)
     if(book.catalog.groups.any{it.transactionIds.size>=2})add(StartTask.Group)
     if(book.entries.any{it.splits.size>=2})add(StartTask.Split)
     if(book.categories.any{!it.protected && it.type=="custom"})add(StartTask.Category)
     if(book.catalog.tags.any{!coreTag(it.name)})add(StartTask.Tag)
+    if(tagAlerts.any{alert->book.catalog.tags.any{it.id==alert.tag}})add(StartTask.Reminder)
     if(book.catalog.trackers.isNotEmpty())add(StartTask.Tracker)
     if(book.catalog.accountGroups.isNotEmpty())add(StartTask.Accounts)
     if(book.bills.any{it.type==BillType.Subscription})add(StartTask.Recurring)
     if(book.catalog.csvBatches.isNotEmpty())add(StartTask.Csv)
     if(aiConfiguration.profiles.isNotEmpty())add(StartTask.Models)
+    if(resourceInvites.any{it.access.kind==ShareKind.Account && it.resourceId in accounts &&
+        it.statusAt(System.currentTimeMillis())==ShareInvitationStatus.Pending})add(StartTask.Share)
     if(sharingLab.sent.any{it.access.kind==ShareKind.Household &&
         it.statusAt(System.currentTimeMillis()) in setOf(ShareInvitationStatus.Pending,ShareInvitationStatus.Accepted)})
         add(StartTask.Invite)
@@ -76,6 +80,7 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
             copy(panel=Panel.Editor,draft=form,original=form,saved=false,saveFailed=false,
                 createMore=false,appliedTemplateId=null,entryOrigin=null,receipt=null,receiptOrigin=null)
         }
+        StartTask.Share->copy(panel=Panel.AccountDetail,selectedAccountId=general.source(book).id,groupReturnId=null)
         StartTask.Refund->openJournal(JournalFilter(kind=Kind.Income))
         else->openInternalPath(path,book)
     }
@@ -85,7 +90,7 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
 @Composable internal fun StartGuide(book:Ledger,model:LabModel,close:()->Unit){
     val s=style
     val session=model.state.value
-    val present=remember(book,session.aiConfiguration,session.sharingLab){session.guideEvidence(book)}
+    val present=remember(book,session.aiConfiguration,session.sharingLab,session.tagAlerts,session.resourceInvites){session.guideEvidence(book)}
     val groups=listOf(s("Mulai","Start"),s("Transaksi lanjutan","Advanced transactions"),
         s("Pengaturan buku","Organize your book"),s("Impor","Import"),s("Analisis","Analytics"),
         s("AI","AI"),s("Berbagi","Sharing"))
@@ -113,6 +118,8 @@ internal fun Session.startTask(book:Ledger,task:StartTask):Session{
                         task.path==null->s("Belum tersedia di perangkat","Unavailable in the lab")
                         task==StartTask.Transfer && book.manualAccounts().size<2->s("Buat rekening kedua dahulu","Create a second account first")
                         task in present->s("Terdeteksi","Detected")
+                        task==StartTask.Outside->s("Buka rincian transaksi biasa","Open an ordinary transaction")
+                        task==StartTask.Reminder->s("Pilih tag lalu buka pengingat","Choose a tag and open reminders")
                         task==StartTask.Refund->s("Buka rincian pemasukan","Open an income record")
                         task==StartTask.Split->s("Isi nominal lalu pilih bagi transaksi","Enter an amount, then split it")
                         task in session.guideVisited->s("Pernah dibuka","Previously opened")

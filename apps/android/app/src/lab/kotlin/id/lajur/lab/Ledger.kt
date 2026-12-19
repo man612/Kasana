@@ -41,9 +41,16 @@ internal data class Entry(
     val reference: String? = null, val url: String? = null, val isPlanned: Boolean = false,
     val splits: List<SplitAllocation> = emptyList(), val time: LocalTime = LocalTime.NOON,
     val balanceAdjustment: Boolean = false,
-    val importedForAutomation:Boolean=false,val automationCategoryProtected:Boolean=true,val csvOrigin:CsvOrigin?=null
+    val importedForAutomation:Boolean=false,val automationCategoryProtected:Boolean=true,val csvOrigin:CsvOrigin?=null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val outsideWallet:Boolean=false
 ) {
-    val isCashFlow get() = transfer == null && !balanceAdjustment
+    init {
+        require(!outsideWallet || (transfer==null && !balanceAdjustment && !isPlanned &&
+            splits.isEmpty() && !category.protected && signed!=0L))
+    }
+    val isCashFlow get() = transfer == null && !balanceAdjustment && !outsideWallet
 }
 internal enum class Kind { Expense, Income, Transfer }
 internal data class Draft(
@@ -139,7 +146,7 @@ internal data class Ledger(
         return draft.valid && !refundIndex.linked(draft.editingId) && draftDateIssue(draft)==null && loanDraftAllowed(draft) &&
             (draft.kind == Kind.Transfer || !draft.category.protected) &&
             draft.from in accounts && draft.category in categories &&
-            (draft.editingId == null || (entries + planned).any { it.id == draft.editingId && !it.balanceAdjustment }) &&
+            (draft.editingId == null || (entries + planned).any { it.id == draft.editingId && !it.balanceAdjustment && !it.outsideWallet }) &&
             (draft.kind != Kind.Transfer || draft.to in accounts) &&
             draft.payment in payments && draft.note.length <= 1000 &&
             (draft.payeeId == null || catalog.payee(draft.payeeId) != null) &&
@@ -149,7 +156,7 @@ internal data class Ledger(
 
     fun edit(entry: Entry): Draft {
         val all = entries + planned
-        require(all.any { it.id == entry.id } && !entry.balanceAdjustment)
+        require(all.any { it.id == entry.id } && !entry.balanceAdjustment && !entry.outsideWallet)
         val source = if (entry.transfer != null) all.single { it.transfer == entry.transfer && it.signed < 0 } else entry
         val destination = if (source.transfer != null) all.single { it.transfer == source.transfer && it.signed > 0 }.account else null
         return begin().copy(kind = if (destination != null) Kind.Transfer else if (source.signed > 0) Kind.Income else Kind.Expense,

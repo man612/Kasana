@@ -3,10 +3,24 @@
 ## Android route inventory · 19 December 2026 WIB
 
 The [inventory](route-reconstruction.json) is authoritative. Older counts
-below describe earlier commits. Of 96 router records, 80 remain partial,
-two are open layouts (/app and /auth), and 14 have navigation evidence
-only. These 14 comprise seven redirects, five tab hosts and two adaptive
-parent views. No end-to-end production route is certified.
+below describe earlier commits. Of 96 router records, 80 remain partial.
+Sixteen have structural navigation evidence only, including seven redirects,
+five tab hosts, two adaptive parents and two layouts. No route remains
+structural-open. No end-to-end production route is certified.
+
+[Run 50500553362](https://github.com/man612/Kasana/actions/runs/50500553362)
+at 736c24b passed 633 app and 63 shared tests without skips. The two layout
+contracts were checked against the router and layouts at 3f19afa.
+
+- /app uses the same local destination as /dashboard for all six profiles.
+  Check the four ordered tabs, blocked swipes, scroll restoration across
+  tabs and the activity map, reset on filter change, and Back from the guide.
+  Device gestures, wide desktop behavior and authenticated startup still need
+  independent evidence.
+- /auth resolves like /sign-in. Exercise the language control across all
+  eight child screens including the local callback and consent sheets.
+  A sheet language change does not update book preferences. Actual remote
+  authentication and physical lifecycle testing remain outstanding.
 
 [Run 50453328172](https://github.com/man612/Kasana/actions/runs/50453328172)
 at d16f5c4 passed 572 app and 63 shared tests.
@@ -1563,3 +1577,24 @@ on the loan detail. The same suffix was redundant on the list. Use the
 existing localized rate formatter once and assert the rendered text at
 0% and 12%. Check the run for the follow-up commit separately. No APK or
 physical device was involved.
+
+### Interaction follow-up to 736c24b
+
+The menu guide uses the 20 identifiers in stores/onboarding.ts. A visit
+is distinct from evidence in the book or session. Existing sample data
+counts as present. The guide does not update a server profile.
+Use the exact follow-up run for the following changes.
+
+- Tag details support local rule previews based on check-reminders.ts.
+  Amounts use gross posted whole IDR and a strict greater-than check.
+  Rule state and reviewed row IDs are session-only. Scheduled checks
+  show the book date. No background notifications are delivered.
+- Account and tracker details review local invitations. Only synthetic
+  addresses are accepted. No mail or actual sharing occurs.
+- Review a standalone posted transaction to mark or unmark an external
+  transfer. Retain one signed row and its account balance, exclude it
+  from cash flow, and restore its classification before editing. The
+  transaction export includes an outside_wallet ID table when relevant.
+  Paired transfers, splits and protected postings cannot be converted.
+- AlertSharingTest and LabRenderTest exercise these operations. No APK,
+  real account or change to the production acceptance flags.

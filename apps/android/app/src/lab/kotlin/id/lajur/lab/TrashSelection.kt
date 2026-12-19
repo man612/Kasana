@@ -17,7 +17,7 @@ internal fun Ledger.findDeleted(term:String,kind:BinFilter,oldest:Boolean):List<
             BinFilter.All->true
             BinFilter.Posted->!batch.planned
             BinFilter.Planned->batch.planned
-            BinFilter.Transfers->head.transfer!=null
+            BinFilter.Transfers->head.transfer!=null || head.outsideWallet
             BinFilter.Income->head.isCashFlow && head.signed>0
             BinFilter.Expense->head.isCashFlow && head.signed<0
         }

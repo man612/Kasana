@@ -59,7 +59,7 @@ internal data class JournalFilter(
         (from == null || entry.date >= from) && (until == null || entry.date <= until) &&
         (!monthOnly || YearMonth.from(entry.date) == month) &&
         (kind == null || when (kind) {
-            Kind.Transfer -> entry.transfer != null
+            Kind.Transfer -> entry.transfer != null || entry.outsideWallet
             Kind.Income -> entry.isCashFlow && entry.signed > 0
             Kind.Expense -> entry.isCashFlow && entry.signed < 0
         })

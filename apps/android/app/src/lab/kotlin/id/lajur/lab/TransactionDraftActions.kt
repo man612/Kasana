@@ -49,7 +49,7 @@ internal fun Ledger.duplicateDraft(source:Draft):Draft{
         autoCategoryTags=emptySet(),autoPayeeTags=emptySet(),heldCategoryTags=emptySet(),categoryUserTouched=!transfer)
 }
 internal fun Ledger.canDuplicateReceipt(entry:Entry):Boolean {
-    if(entry.balanceAdjustment||isLinkedLoanPayment(entry)||paymentLoan(entry)?.archived==true)return false
+    if(entry.balanceAdjustment||entry.outsideWallet||isLinkedLoanPayment(entry)||paymentLoan(entry)?.archived==true)return false
     val rows=if(entry.isPlanned)planned else entries
     if(entry !in rows)return false
     if(entry.transfer==null)return !entry.category.protected&&manualAccounts().any{it.id==entry.account.id}

@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import id.lajur.mobile.*
 
-private fun Style.sharePermission(access:ShareAccess)=when(access.permission){
+internal fun Style.sharePermission(access:ShareAccess)=when(access.permission){
     SharePermission.Read->invoke("Baca saja","Read only")
     SharePermission.Write->invoke("Baca dan tulis","Read and write")
     SharePermission.Manage->invoke("Kelola penerima","Manage recipients")
@@ -23,14 +23,14 @@ private fun Style.shareKind(kind:ShareKind)=when(kind){
     ShareKind.Household->invoke("Rumah tangga","Household")
     ShareKind.Tracker->invoke("Pelacak","Tracker")
 }
-private fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
+internal fun Style.inviteStatus(status:ShareInvitationStatus)=when(status){
     ShareInvitationStatus.Pending->invoke("Menunggu","Pending")
     ShareInvitationStatus.Accepted->invoke("Diterima","Accepted")
     ShareInvitationStatus.Declined->invoke("Ditolak","Declined")
     ShareInvitationStatus.Revoked->invoke("Dibatalkan","Revoked")
     ShareInvitationStatus.Expired->invoke("Kedaluwarsa","Expired")
 }
-@Composable private fun ShareAccessLines(access:ShareAccess){
+@Composable internal fun ShareAccessLines(access:ShareAccess){
     val s=style
     Label(s.sharePermission(access),13,true,color=s.blue)
     s.shareScope(access)?.let{Label(it,12,color=s.muted)}

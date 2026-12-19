@@ -41,7 +41,7 @@ internal fun Ledger.periodAccounts(month:MonthView):List<AccountPeriod>{
     return accountValuesAt(last).map{(account,end)->
         val rows=posted[account.id].orEmpty()
         fun sum(match:(Entry)->Boolean)=rows.fold(0L){n,e->if(match(e))checkedSum(n,e.signed)else n}
-        AccountPeriod(account,before[account]?:0L,end,sum{it.isCashFlow},sum{it.transfer!=null&&!it.balanceAdjustment},
+        AccountPeriod(account,before[account]?:0L,end,sum{it.isCashFlow},sum{(it.transfer!=null || it.outsideWallet) && !it.balanceAdjustment},
             sum{it.balanceAdjustment},if(account in before)0L else account.opening,last)
     }.sortedByDescending{it.change.toBigInteger().abs()}
 }

@@ -224,6 +224,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
                 onClick=model::undoAccountCorrection)
         }
     } }
+    ResourceSharing(session,ledger,model)
     RevealItem(1) { CatalogGroup {
         CatalogRow(s("Saldo awal","Opening balance"),amount=account.opening)
         SheetRule();CatalogRow(s("Pembayaran bawaan","Default payment"),info?.defaultPayment?.let{s.payment(it)} ?: s("Tidak ada","None"))

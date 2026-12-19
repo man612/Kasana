@@ -669,6 +669,7 @@ internal fun EntryLine(e: Entry, model: LabModel, origin: Panel? = null, refunds
             if (!e.isCashFlow) s.muted else if (e.signed > 0) s.green else s.text) {
           Column(verticalArrangement=Arrangement.spacedBy(LajurSpacing.caption)) {
             Label(e.note.ifBlank { e.category.name }, 14, true, lines=2)
+            if(e.outsideWallet)Label(s("Transfer luar buku","Outside-wallet transfer"),12,color=s.muted)
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 AccountMark(e.account,17.dp)
                 val caption = if(showDate) s.day(e.date) + "  ·  " + e.account.name else e.account.name

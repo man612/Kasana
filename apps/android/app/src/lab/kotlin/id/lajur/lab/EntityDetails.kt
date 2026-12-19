@@ -120,6 +120,7 @@ internal fun EntityDetails(session: Session, ledger: Ledger, model: LabModel) {
                     model.update { copy(panel=null,tab=Tab.Journal,filter="",filters=JournalFilter(tagId=tag.id)) }
                 }
             } }
+            TagAlertPanel(session,ledger,tag,model)
             EntityHistory(entries,ledger,model,Panel.TagDetail)
         }
         else -> Unit

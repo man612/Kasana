@@ -12,8 +12,8 @@
       "name": "dashboard",
       "component": "@/layouts/dashboard.vue",
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Protected first-use routing and local dashboard entry. Isolated profile review exercises delayed delivery, role changes, currency and cancellation. Online validation, actual permission changes and physical lifecycle remain open."
+      "status": "structural-verified",
+      "implementation": "Parent navigation only. /app and /dashboard resolve identically across all six local profiles. Primary tabs respect swipe boundaries and the journal preserves position on return. RouteCoverageTest.bothLayoutRedirectsFollowTheSamePolicyAsTheirDeclaredChild and LabRenderTest at 736c24b, run 50500553362. Online validation, desktop shell, child parity, actual permissions and device lifecycle remain open."
     },
     {
       "line": 26,
@@ -43,7 +43,7 @@
       "component": "@/pages/account/account.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Dedicated flow, opening edit, visibility, archive/delete, group/sharing/provider and direct editing of correction rows remain open."
+      "implementation": "Review a simulated account invitation with permission and write scope. Cancel or repeat locally. Panel.AccountDetail: account history, linked journal, add transaction, rename/logo/default payment, current balance correction in set-to or adjust-by modes with separate input memory, effective date/time, note and marked ledger row excluded from cash flow. Manual account type and limit edits preserve balances and transactions. Inspect used, remaining and excess credit under either balance convention. Dedicated flow, opening edit, visibility, archive/delete, group/sharing/provider and direct editing of correction rows remain open."
     },
     {
       "line": 45,
@@ -339,7 +339,7 @@
       "component": "@/ui-next/planning/TrackersPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, per-category lines, complete statistics/filtering or physical acceptance."
+      "implementation": "Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics/filtering or physical acceptance."
     },
     {
       "line": 211,
@@ -349,7 +349,7 @@
       "component": "@/pages/trackers/trackers-info/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics/filtering or physical acceptance."
+      "implementation": "Simulate tracker invitations with tracker-specific permissions. Manage category lines, limits and order. Trace exact net line and unallocated contributions into the journal. Inclusive daily pace, projection and split-aware net category links. Synthetic tracker list/detail, search/archive, create/edit/delete/duplicate, optional dates and no limit, spending/income target/income cap, category-or-tag rule linking whole transactions with cleanup, manual attach/unlink/rejection, archive and restore. Actual totals separate planned; no server sharing, AI, complete statistics/filtering or physical acceptance."
     },
     {
       "line": 221,
@@ -399,7 +399,7 @@
       "component": "@/ui-next/transactions/JournalPage.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Detail filters, saved view rename, replacement and ordering. Bulk payment method, note, tag, reference and payee edits. Tracker line scopes. Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing (including payee with optional default tags, replacing a tag and creating or joining a group), fixed date filter since payday, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open."
+      "implementation": "Restore list position across tabs and calendar mode. Reclassify eligible single postings as outside-wallet transfers and undo. Detail filters, saved view rename, replacement and ordering. Bulk payment method, note, tag, reference and payee edits. Tracker line scopes. Workspace Journal; native add/edit/delete/duplicate/splits, category and payee pickers, manual/auto tag precedence, inline metadata creation, protected draft and transfer suspend/resume. Local templates, linked refunds, protected batch editing (including payee with optional default tags, replacing a tag and creating or joining a group), fixed date filter since payday, scoped journal exports, saved filters and report-to-journal navigation implemented in lab. Server endpoints, complete bulk and refund parity, attachments, payment legs, location, view sync and physical acceptance remain open."
     },
     {
       "line": 255,
@@ -409,7 +409,7 @@
       "component": "@/pages/transactions-trash/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Local search, date sort, scope filters, selective restore and purge with balance preview. Synthetic native list/detail, grouped transfer pair, individual restore/permanent delete, guarded restore-all and empty-all, atomic batch updates, pruning group/tracker/record references on purge. Production retention/expiry/refund recovery/server ownership and persistence/physical acceptance remain open."
+      "implementation": "External transfers retain a single entry on restore. Local search, date sort, scope filters, selective restore and purge with balance preview. Synthetic native list/detail, grouped transfer pair, individual restore/permanent delete, guarded restore-all and empty-all, atomic batch updates, pruning group/tracker/record references on purge. Production retention/expiry/refund recovery/server ownership and persistence/physical acceptance remain open."
     },
     {
       "line": 261,
@@ -545,7 +545,7 @@
       "component": "@/pages/settings/subpages/tags/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; reminders and backend sync remain."
+      "implementation": "TagDirectory, TagDetail and MetadataEditor; search, create/edit/delete, color/icon/description, protected core tags, related transactions and reviewed journal tag replacement; session-only reminder rules support thresholds, new records, six scheduling modes, review, edit, pause, delete and scoped journal access. Background delivery and backend sync remain open."
     },
     {
       "line": 363,
@@ -667,7 +667,7 @@
       "component": "@/pages/settings/subpages/data-management/pages/export-configure.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Tracker line and unallocated journal scopes export signed contributions separately from original amounts. Panel.DataExportConfigure: JSON, CSV ZIP and XLSX local schema, optional date bounds, account/group filtering, native document picker, explicit cancellation/failure/result; no investments export, server schema, entitlement or physical provider proof."
+      "implementation": "Scoped journal and full transaction exports distinguish outside-wallet transfers. Tracker line and unallocated journal scopes export signed contributions separately from original amounts. Panel.DataExportConfigure: JSON, CSV ZIP and XLSX local schema, optional date bounds, account/group filtering, native document picker, explicit cancellation/failure/result; no investments export, server schema, entitlement or physical provider proof."
     },
     {
       "line": 425,
@@ -949,8 +949,8 @@
       "name": "auth",
       "component": "@/layouts/auth.vue",
       "redirect": true,
-      "status": "structural-open",
-      "implementation": "Transient language, guest fallback and role-aware simulation, guarded exit, Back to launcher, recreation without typed fields. Real authentication, session renewal and physical review remain open."
+      "status": "structural-verified",
+      "implementation": "Parent navigation only. /auth resolves like /sign-in across six local profiles. Eight child surfaces have isolated language controls. Guarded exit, guest fallback and recreation without typed fields. RouteCoverageTest.bothLayoutRedirectsFollowTheSamePolicyAsTheirDeclaredChild and LabRenderTest.languageIsScopedToEachAuthChildIncludingCallbackAndConsent at 736c24b, run 50500553362. Real authentication, session renewal, provider redirects and physical review remain open."
     },
     {
       "line": 583,
@@ -1020,7 +1020,7 @@
       "component": "@/pages/auth/oauth-callback.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Typed correlation/origin/result contract and native synthetic one-use callback result review. No URL intake, external redirect, real cookie or authorization-code exchange; verified App Links/server session validation open."
+      "implementation": "Sheet-local language choice. Typed correlation/origin/result contract and native synthetic one-use callback result review. No URL intake, external redirect, real cookie or authorization-code exchange; verified App Links/server session validation open."
     },
     {
       "line": 629,
@@ -1030,7 +1030,7 @@
       "component": "@/pages/auth/oauth-authorize.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Native consent stages for required/optional scopes, toolsets, core, cap warning, review/deny and isolated sample grant; requested and offered allowlists prevent escalation. No raw signed OAuth query submission or real redirect/token."
+      "implementation": "Sheet-local language choice. Native consent stages for required/optional scopes, toolsets, core, cap warning, review/deny and isolated sample grant; requested and offered allowlists prevent escalation. No raw signed OAuth query submission or real redirect/token."
     },
     {
       "line": 638,
