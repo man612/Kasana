@@ -32,9 +32,12 @@ class DebtPlanningTest{
         assertNull(book.debtOverview().repaid)
     }
     @Test fun keepsEndOfMonthAnchorAndRoundsOnlyTheDisplayedCumulativeAmounts(){
-        val loan=fresh().loan("debt")!!
+        val loan=fresh().loan("debt")!!.copy(start=jan,anchor=jan)
         val steps=loan.schedule(10000,jan,1000)
         assertEquals(listOf("2024-01-31","2024-02-29","2024-03-31"),steps.take(3).map{it.date.toString()})
+        val next=loan.schedule(10000,jan.plusYears(1),1000)
+        assertEquals(listOf("2025-01-31","2025-02-28","2025-03-31"),next.take(3).map{it.date.toString()})
+        assertEquals(loan.start.withDayOfMonth(31),loan.schedule(10000,jan.minusYears(1),1000).first().date)
         assertEquals(100L,steps.first().interest)
         assertEquals(900L,steps.first().principal)
         assertEquals(10000L,steps.sumOf{it.principal})

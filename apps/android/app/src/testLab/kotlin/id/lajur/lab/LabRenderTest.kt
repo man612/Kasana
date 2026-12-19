@@ -1736,6 +1736,20 @@ class LabRenderTest {
         assertSame(book,model.state.value.ledger)
     }
 
+    @Test fun switchBillProjectionAccountTermAndIncomeWithoutPosting(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(panel=Panel.Bills,english=false)}}
+        for(tag in listOf("bill-calendar","bill-simulation","simulate-"+book.manualAccounts().last().id,
+            "horizon-90","simulate-income","simulated-changes")){
+            ui.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+        ui.onNodeWithText("Sertakan pemasukan").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Saldo akhir · "+book.asOf.plusDays(89)).performScrollTo().assertIsDisplayed()
+        assertSame(book,model.state.value.ledger)
+    }
+
     @Test fun filterPlansAndPreviewBillsWithoutRecordingThem(){
         start()
         val model=ui.activity.model

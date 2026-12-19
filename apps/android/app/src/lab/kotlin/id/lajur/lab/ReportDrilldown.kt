@@ -57,7 +57,7 @@ internal data class DueItem(val bill:Bill,val date:LocalDate){
 // Replay only unconsumed periods. Overdue dates remain visible, but are
 // never posted or advanced implicitly. An unknown amount stays unknown.
 internal fun Bill.upcomingDates(count:Int):List<LocalDate>{
-    require(count in 1..12)
+    require(count in 1..13)
     if(!active || completed || due==null || !canSchedule(due,maxOccurrences))return emptyList()
     val used=historicalPaid.toLong()+periods.size
     var day:LocalDate=due
@@ -156,6 +156,7 @@ internal fun Ledger.billWindow():List<DueItem>{
 @Composable internal fun UpcomingBills(book:Ledger,model:LabModel){
     val s=style
     InsightFold("bill-calendar",s("Kalender 30 hari","30-day calendar")){
+        BillBalances(book)
         val items=remember(book){book.billWindow()}
         val due=items.filter{it.date>=book.asOf}
         val missing=due.count{it.signed==null}

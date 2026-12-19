@@ -183,4 +183,44 @@ class PlanningInsightsTest {
         assertTrue(dates.drop(1).all{it.signed==null})
         assertEquals(book.entries,l.entries)
     }
+    private fun schedule()=book.bills.first().copy(id="weekly",due=today,start=today,frequency=BillFrequency.Weekly,
+        active=true,completed=false,maxOccurrences=null,historicalPaid=0,periods=emptyList(),end=null,
+        accountId=book.manualAccounts().first().id,expectedAmount=100L,direction=Kind.Expense)
+    @Test fun simulatesInclusiveWindowsAndExcludesOtherAccountsAndSeparatePlans(){
+        val a=book.manualAccounts().first()
+        val b=schedule()
+        val l=book.copy(bills=listOf(b,b.copy(id="other",accountId=book.manualAccounts().last().id),
+            b.copy(id="outside",due=today.plusDays(90)),b.copy(id="unassigned",accountId=null)))
+        val initial=book.balances.getValue(a).toBigInteger()
+        for((n,count) in listOf(7 to 1,30 to 5,90 to 13)){
+            val p=l.projectBills(a,n,true)
+            assertEquals(n,p.days.size)
+            assertEquals(today.plusDays(n-1L),p.days.last().date)
+            assertEquals(initial-(count*100L).toBigInteger(),p.days.last().closing)
+            assertTrue(p.ignored.isEmpty())
+        }
+    }
+    @Test fun highlightsTemporaryShortfallsAndCanWithholdIncome(){
+        val a=book.manualAccounts().first()
+        val b=schedule().copy(maxOccurrences=1,due=today.plusDays(1))
+        val empty=book.copy(entries=emptyList(),planned=emptyList(),refunds=emptyList(),deleted=emptyList(),
+            accounts=book.accounts.map{if(it==a)it.copy(opening=70L)else it},bills=listOf(b,
+                b.copy(id="partial",direction=Kind.Income,expectedAmount=20L),
+                b.copy(id="salary",direction=Kind.Income,due=today.plusDays(2))))
+        val account=empty.manualAccounts().first()
+        val p=empty.projectBills(account,7,true)
+        assertEquals(today.plusDays(1),p.shortfall?.date)
+        assertEquals((-10L).toBigInteger(),p.lowest.closing)
+        assertEquals(90L.toBigInteger(),p.days.last().closing)
+        assertEquals((-30L).toBigInteger(),empty.projectBills(account,7,false).days.last().closing)
+        assertEquals(70L,empty.balances.getValue(account))
+    }
+    @Test fun overdueUnknownAndUndatedRemainVisibleOutsideProjection(){
+        val b=schedule()
+        val l=book.copy(bills=listOf(b.copy(id="late",due=today.minusDays(1)),b.copy(id="missing",expectedAmount=null),
+            b.copy(id="undated",due=null),b.copy(id="paused",active=false),b.copy(id="finished",completed=true)))
+        val p=l.projectBills(l.manualAccounts().first(),90,true)
+        assertEquals(listOf("late","missing","undated"),p.ignored.map{it.id})
+        assertTrue(p.days.all{it.closing==p.opening.toBigInteger()})
+    }
 }

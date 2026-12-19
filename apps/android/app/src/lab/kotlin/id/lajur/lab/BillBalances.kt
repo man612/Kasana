@@ -1,0 +1,87 @@
+package id.lajur.lab
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import java.math.BigInteger
+import java.time.LocalDate
+
+internal data class BillDay(val date:LocalDate,val change:BigInteger,val closing:BigInteger)
+internal data class BillProjection(val opening:Long,val days:List<BillDay>,val ignored:List<Bill>){
+    val lowest=days.minBy{it.closing}
+    val shortfall=days.firstOrNull{it.closing.signum()<0}
+}
+
+// Start with posted balances. Include only unconsumed bill dates, never a
+// second copy of a plan. A weekly schedule has at most 13 dates in 90 days.
+internal fun Ledger.projectBills(account:Account,length:Int,includeIncome:Boolean):BillProjection{
+    require(length in setOf(7,30,90) && account in manualAccounts())
+    val opening=balances.getValue(account)
+    val through=asOf.plusDays(length-1L)
+    val ignored=mutableListOf<Bill>()
+    val changes=mutableMapOf<LocalDate,BigInteger>()
+    for(b in activeBills()){
+        if(b.accountId!=account.id || (!includeIncome && b.direction==Kind.Income))continue
+        if(b.due!=null && b.due>through)continue
+        val dates=b.upcomingDates(13)
+        if(b.expectedAmount==null || dates.isEmpty() || dates.first()<asOf){
+            ignored.add(b)
+            continue
+        }
+        for(day in dates.takeWhile{it<=through}){
+            val delta=requireNotNull(DueItem(b,day).signed).toBigInteger()
+            changes[day]=(changes[day]?:BigInteger.ZERO)+delta
+        }
+    }
+    var balance=opening.toBigInteger()
+    val days=List(length){i->
+        val date=asOf.plusDays(i.toLong())
+        val change=changes[date]?:BigInteger.ZERO
+        balance+=change
+        BillDay(date,change,balance)
+    }
+    return BillProjection(opening,days,ignored)
+}
+
+@Composable internal fun BillBalances(book:Ledger){
+    val s=style
+    InsightFold("bill-simulation",s("Simulasi saldo per rekening","Balance by account")){
+        val accounts=remember(book){book.manualAccounts()}
+        if(accounts.isEmpty())return@InsightFold
+        var selected by remember(book){mutableStateOf(accounts.first())}
+        var length by remember{mutableIntStateOf(30)}
+        var income by remember{mutableStateOf(true)}
+        val projection=remember(book,selected,length,income){book.projectBills(selected,length,income)}
+        val unassigned=remember(book){val ids=accounts.map{it.id}.toSet()
+            book.activeBills().count{it.accountId !in ids}}
+        Label(s("Saldo akhir hari dari jadwal berulang saja. Transaksi rencana terpisah. Simulasi tidak mencatat transaksi.",
+            "End-of-day balances for recurring schedules only. Plans are separate. No transactions are posted."),13)
+        if(unassigned>0)Label(unassigned.toString()+s(" jadwal aktif tanpa rekening yang cocok."," active schedules have no matching account."),13,color=s.muted)
+        CatalogGroup{
+            for(a in accounts)CatalogRow(a.name,if(a==selected)s("Dipilih","Selected")else s("Pilih","Select"),
+                book.balances.getValue(a),modifier=Modifier.testTag("simulate-"+a.id),open={selected=a})
+        }
+        for(n in listOf(7,30,90))Action((if(n==length)"✓ " else "")+n+s(" hari"," days"),
+            Modifier.fillMaxWidth().testTag("horizon-"+n)){length=n}
+        Action(if(income)s("Simulasikan tanpa pemasukan","Simulate without income")else s("Sertakan pemasukan","Include income"),
+            Modifier.fillMaxWidth().testTag("simulate-income")){income=!income}
+        Card{
+            Label(selected.name+" · "+if(income)s("Dengan pemasukan","With income")else s("Pengeluaran saja","Expenses only"),14,true)
+            projection.ignored.forEach{Label(it.name+s(" belum dihitung. Periksa tanggal, nominal dan tunggakan.",
+                " excluded. Check dates, amount and overdue payments."),13,color=s.muted)}
+            CatalogRow(s("Saldo terkini","Current balance"),s.money(projection.opening))
+            projection.shortfall?.let{Label(s("Pertama minus pada ","First negative close on ")+it.date+" · "+s.grossMoney(it.closing),14,true,color=s.red)}
+            CatalogRow(s("Terendah · ","Lowest · ")+projection.lowest.date,s.grossMoney(projection.lowest.closing))
+            val last=projection.days.last()
+            CatalogRow(s("Saldo akhir · ","Closing · ")+last.date,s.grossMoney(last.closing))
+        }
+        InsightFold("simulated-changes",s("Hari dengan perubahan saldo","Dates with balance changes")){
+            val changes=projection.days.filter{it.change.signum()!=0}
+            if(changes.isEmpty())Label(s("Tidak ada perubahan bersih.","No net changes."),13)
+            else CatalogGroup{
+                for(d in changes)CatalogRow(d.date.toString()+" · "+s.grossMoney(d.change),s.grossMoney(d.closing))
+            }
+        }
+    }
+}

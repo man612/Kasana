@@ -1463,3 +1463,92 @@ save flag and retain the original timeout and data assertions.
 
 The inventory describes local operations. All affected route statuses
 remain partial. Use the run for this tree before accepting these changes.
+
+### Android lab · 40 functional checks after c42ac34
+
+Use the Android job on the exact tree for results. Numbers below identify
+user checks, not route completions or individual JUnit cases. Each group
+names the nearest regression suites. Some cover calculations only. Screens,
+physical accessibility and server behavior need their own acceptance.
+The earlier bill matching, saving proposal and tracker editor in c42ac34
+are excluded from this count even though the compile fix restores them.
+
+#### Bill calendar
+
+See BillBalances, PlanningInsightsTest and
+LabRenderTest.switchBillProjectionAccountTermAndIncomeWithoutPosting.
+
+1. Project one manual account from its posted balance without including another account or a separate plan.
+2. Switch the horizon between 7, 30 and 90 days, including the observation day and respecting installment limits.
+3. Find the first negative daily close and the lowest close even when a later deposit covers the gap.
+4. Withhold projected income and compare closing balances without posting an entry.
+5. Identify excluded schedules with missing amounts, unresolved arrears or missing dates. Count unassigned schedules separately.
+
+#### Manual investments
+
+See InvestmentReturnsTest, ReturnsPanel, InvestmentCalculator and
+LabRenderTest.manualReturnCutoffChangesTheResultWithoutUpdatingTheBook.
+
+6. Choose a past cutoff and inspect the portfolio value without borrowing a later price.
+7. Measure cumulative performance independently of external contributions and withdrawals.
+8. Annualize a sufficiently long holding, including quiet days through the cutoff.
+9. Use an eligible historical rate and ending value as calculator inputs after an explicit choice.
+10. Reconcile dated contributions, withdrawals and net funding over a custom interval.
+11. Calculate one venture's dated return after entry fees, follow-on capital and carry.
+12. Combine venture cash flows on a platform and withhold a result if a required same-day valuation is missing.
+
+#### Loan review
+
+See DebtPlanningTest, DebtPanels, LoanPanel and
+LabRenderTest.debtReviewCancellationAndSavedPlanAreSeparatedFromPayments.
+
+13. Inspect repayment progress and the annual rate weighted by remaining debt across active loans.
+14. Check monthly commitments and distinguish missing plans from loans with a usable interest projection.
+15. Prioritize balances by payment date or highest rate.
+16. Reconcile principal changes by day, distinguishing transfers from balance corrections.
+17. Inspect settlement date and months ahead of term when there is a recorded closure.
+18. Review dated installments broken down into principal, interest and remaining balance across short months.
+19. Solve for the lowest whole-rupiah payment meeting a target duration and lender minimum.
+20. Compare payoff duration and interest with the current plan before deciding.
+21. Cancel or save a reviewed plan to history without recording a payment.
+
+#### Journal batch changes
+
+See JournalBatchTest and LabRenderTest.appendedBatchNotesPreviewAndUndoAcrossTwoPostedRows.
+Check the preview and undo. Invalid rows must reject the entire selection.
+
+22. Change the payment method.
+23. Append to each selected record's own note.
+24. Replace notes across selected records.
+25. Clear payees without clearing unrelated fields.
+26. Remove tags from the selected records.
+27. Clear reference numbers.
+
+#### Deleted items
+
+See TrashNativeTest, TrashSelection and
+LabRenderTest.selectiveRestoreReviewDoesNotIncludeHiddenItems.
+
+28. Search deleted batches by either transfer account, date, amount or descriptive fields.
+29. Narrow by record type and sort by transaction date.
+30. Review the net effect of restoring the selection per account, excluding plans.
+31. Restore a subset while preserving transfer pairs and leaving hidden rows alone.
+32. Permanently discard a reviewed subset and reject obsolete selections.
+
+#### Journal and tracker analysis
+
+See JournalQueryTest, JournalViews, TrackerLines and
+LabRenderTest.recordDetailCanBeSavedRenamedAndApplied.
+
+33. Locate incomplete records by missing note or missing tags.
+34. Isolate records carrying a reference, URL or CSV origin.
+35. Inspect split transactions or balance corrections independently.
+36. Trace linked bill entries and loan transfers without counting a transfer as income.
+37. Rename a saved search while retaining its criteria.
+38. Move a saved search up or down.
+39. Replace saved criteria with the reviewed current filter.
+40. Open a tracker line or unallocated share and export the original amount alongside its contribution after refunds.
+
+The calendar treats each date as a single closing balance. It cannot
+determine intraday order. The January 2024 loan test explicitly starts
+in that month and checks February in both 2024 and 2025.

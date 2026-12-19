@@ -319,7 +319,7 @@
       "component": "@/pages/planned/subscriptions/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Synthetic recurring schedule list with search/type/status filters, monthly and yearly expense estimates, income estimate, create/edit/detail, pause, skip, mark-only or new transaction and delete. Server, reminders, automatic matching and historical detail remain open."
+      "implementation": "Manual account closing balance simulation over 7, 30 or 90 days, first shortfall, income toggle and excluded schedule warnings. Synthetic recurring schedule list with search/type/status filters, monthly and yearly expense estimates, income estimate, create/edit/detail, pause, skip, mark-only or new transaction and delete. Server, reminders, automatic matching and historical detail remain open."
     },
     {
       "line": 199,
