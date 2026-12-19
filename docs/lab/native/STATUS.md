@@ -1373,3 +1373,25 @@ checks remain open. See the pinned routes/guards.ts,
 [conditional navigation](https://developer.android.com/guide/navigation/use-graph/conditional),
 [Compose effects](https://developer.android.com/develop/ui/compose/side-effects)
 and [UI synchronization](https://developer.android.com/develop/ui/compose/testing/synchronization).
+
+### Book operations · custom statements and budget changes
+
+The Android lab now derives a date-bounded cash report on six surfaces.
+Compare the inclusive period with the preceding equal number of days.
+Account openings, posted transfers, corrections and cross-period refund
+timing explain changes in the selected bank balance separately. The
+breakdowns reuse the journal's payment, account, category and payee
+semantics. Only cash flow in the selected scope goes to document export.
+
+Budget layout drafts support group management, line placement, ordering
+and shifting unspent assignments without making a ledger transfer.
+Validate the source plan, unchanged line membership and total allocation
+again on submission. Use the current monthly plan, never the archive.
+Reopening committed data requires explicit local storage opt-in.
+
+Host checks use synthetic data. No connected reporting, exchange rates,
+funding pool, external document provider or device acceptance is implied.
+Compare the pinned pivot-report/index.vue, budget/components/manage-layout-dialog.vue,
+[report filters](https://actualbudget.org/docs/reports/custom-reports/),
+[allocation moves](https://support.ynab.com/moving-money-in-your-plan-ryyCKbBJi)
+and [Compose state](https://developer.android.com/develop/ui/compose/state-hoisting).

@@ -1101,6 +1101,10 @@ internal class LabModel(application: Application, device: BookStore,
         if(current.clockConflict || current.identityLab!=null || (expectedBook!=null && ledger!==expectedBook))return
         if (current.startedEmpty && ledger.catalog.budget?.start?.isAfter(ledger.asOf)==true) return
         val expected=when(change){
+            is BudgetChange.Layout->{
+                if(expectedBook==null || current.historyPlanId!=null || !current.sectionReady())return
+                Panel.Budget
+            }
             is BudgetChange.NextMonth->{
                 if (!current.startedEmpty || expectedBook==null) return
                 Panel.Budget
@@ -1114,7 +1118,7 @@ internal class LabModel(application: Application, device: BookStore,
             is BudgetChange.SaveLine->change.id
             is BudgetChange.Assign->change.id
             is BudgetChange.DeleteLine->change.id
-            is BudgetChange.Rename, is BudgetChange.NextMonth->null
+            is BudgetChange.Rename, is BudgetChange.NextMonth, is BudgetChange.Layout->null
         }
         // A cancelled allocation and the next editor can share the very same ledger.
         // Require the live editor ID as well as the period and source book.
@@ -1125,7 +1129,7 @@ internal class LabModel(application: Application, device: BookStore,
             val result=withContext(Dispatchers.Default){runCatching{ledger.changeBudget(change)}}
             if(generation!=ticket||mutable.value.panel!=expected)return@launch
             mutable.value=result.fold(onSuccess={next->
-                val list=change is BudgetChange.DeleteLine||change is BudgetChange.Rename||change is BudgetChange.NextMonth
+                val list=change is BudgetChange.Layout||change is BudgetChange.DeleteLine||change is BudgetChange.Rename||change is BudgetChange.NextMonth
                 current.copy(ledger=next,panel=if(list)Panel.Budget else Panel.BudgetLineDetail,
                     selectedBudgetLineId=if(list)null else lineId,saving=false,budgetIssue=null,
                     undoLedger=null,correctionUndoAccountId=null,saved=false)

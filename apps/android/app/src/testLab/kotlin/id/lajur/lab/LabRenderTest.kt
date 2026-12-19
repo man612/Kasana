@@ -7226,4 +7226,66 @@ class LabRenderTest {
         assertNull(model.state.value.settingsPreview)
         assertSame(book,model.state.value.ledger)
     }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h680dp-port-night-mdpi")
+    fun adjustableReportRangeAcrossSixScreensOpensMatchingJournalAndExport(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        val month=book.months.first()
+        val span=ReportSpan(month.month.atDay(1),month.points.last().date)
+        for(kind in listOf(ReportKind.Trends,ReportKind.Drivers,ReportKind.NetWorth,ReportKind.CashFlow,ReportKind.Spending,ReportKind.Pivot)){
+            ui.runOnIdle{model.update{copy(panel=Panel.Report,report=kind,offset=0,english=false)}}
+            tap("range-open")
+            tap("range-run")
+            ui.waitUntil(15000){ui.onAllNodesWithTag("range-net").fetchSemanticsNodes().isNotEmpty()}
+            ui.onNodeWithTag("range-net").assertTextEquals(Style(true,false).money(month.income-month.expense))
+            tap("range-balance")
+            tap("range-axes")
+            tap("range-axis-Payee")
+            ui.waitUntil(15000){ui.onAllNodesWithTag("range-row-0").fetchSemanticsNodes().isNotEmpty()}
+            if(kind==ReportKind.Pivot){
+                tap("range-export")
+                ui.onNodeWithTag("export-save").assertIsEnabled()
+                assertTrue(model.state.value.journalExport)
+                androidBack()
+            }else tap("range-journal")
+            assertEquals(span.filter(),model.state.value.filters)
+            assertEquals(Tab.Journal,model.state.value.tab)
+            assertSame(book,model.state.value.ledger)
+        }
+    }
+
+    @Test fun reviewedLayoutDiscardsFirstThenCommitsWithoutMovingCash(){
+        start()
+        val model=ui.activity.model
+        val initial=model.state.value.ledger!!
+        val p=initial.catalog.budget!!
+        val a=p.lines.first{it.movable(initial.budgetNet(it,p))>500}
+        val b=p.lines.first{it!=a}
+        fun tap(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        ui.runOnIdle{model.update{copy(panel=Panel.Budget)}}
+        for(commit in listOf(false,true)){
+            tap("layout-open")
+            ui.onNodeWithTag("layout-name").performScrollTo().performTextReplacement("Weekend")
+            tap("layout-name-apply")
+            tap("layout-line-"+a.id)
+            tap("layout-target-"+b.id)
+            ui.onNodeWithTag("layout-amount").performScrollTo().performTextReplacement("500")
+            tap("layout-move")
+            tap("layout-review")
+            assertSame(initial,model.state.value.ledger)
+            if(!commit){
+                tap("layout-cancel")
+                assertSame(initial,model.state.value.ledger)
+            }else tap("layout-save")
+        }
+        ui.waitUntil(15000){!model.state.value.saving}
+        val next=model.state.value.ledger!!
+        assertEquals(initial.balances,next.balances)
+        assertEquals(initial.entries,next.entries)
+        assertEquals(a.assigned-500,next.catalog.budget!!.lines.single{it.id==a.id}.assigned)
+        assertEquals("Weekend",next.catalog.budget!!.groups.last().name)
+    }
 }

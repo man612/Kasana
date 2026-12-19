@@ -31,6 +31,7 @@ internal fun Catalog.validatePeriods(categories:Set<String>) {
     }
 }
 internal sealed interface BudgetChange {
+    data class Layout(val before:BudgetPlan,val after:BudgetPlan):BudgetChange
     data class NextMonth(val source:String,val target:java.time.YearMonth):BudgetChange
     data class Rename(val name:String):BudgetChange
     data class SaveLine(val id:String,val name:String,val categories:Set<String>,val groupId:String?,val create:Boolean,
@@ -74,6 +75,7 @@ internal fun Ledger.changeBudget(change:BudgetChange):Ledger{
         initialBudget(first)
     }else catalog.budget?:throw BudgetFailure(BudgetIssue.Missing)
     val next=when(change){
+        is BudgetChange.Layout->validateLayout(change.before,change.after)
         is BudgetChange.NextMonth->{
             val month=change.target
             need(plan.monthly() && plan.id==change.source && month==java.time.YearMonth.from(asOf))

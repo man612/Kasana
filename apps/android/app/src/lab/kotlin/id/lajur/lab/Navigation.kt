@@ -275,6 +275,8 @@ internal fun ExtendedPanel(session: Session, ledger: Ledger, model: LabModel) {
                 ReportKind.Contributions -> ContributionsPanel(ledger,model)
                 ReportKind.Drivers -> DriverReport(ledger,month,model)
             }
+            if(report !in setOf(ReportKind.InvestmentCalculator,ReportKind.Fire,ReportKind.Contributions))
+                RangePanel(ledger,month,report,model)
         }
         Panel.AccountDetail -> AccountDetails(session,ledger,model)
         Panel.AccountCreate, Panel.AccountEdit -> AccountEditor(session,ledger,model)

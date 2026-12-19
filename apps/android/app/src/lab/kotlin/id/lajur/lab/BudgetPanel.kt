@@ -243,6 +243,7 @@ private fun budgetAmount(digits:String):Long? =
                 }
             }
             if(ledger.catalog.budgetHistory.isNotEmpty()) BudgetHistory(ledger,model)
+            LayoutEditor(ledger,budget,activity,model,session.saving)
             if(budget.lines.isEmpty())RevealItem(4){
                 EmptyPanel(LajurGlyph.Target,s("Belum ada alokasi kategori","No category allocations"),
                     s("Pilih Tambah alokasi untuk mengatur batas belanja per kategori.","Choose Add allocation to set limits by category."))
