@@ -6843,4 +6843,133 @@ class LabRenderTest {
         assertEquals(Panel.Directory,model.state.value.panel)
         assertSame(book,model.state.value.ledger)
     }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w1000dp-h720dp-land-night-mdpi")
+    fun expandedReportsSelectEveryPageAndKeepIndependentRail(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle{model.update{copy(english=false).openInternalPath("/analytics")}}
+        ui.waitForIdle()
+        assertEquals(Panel.Report,model.state.value.panel)
+        assertEquals(ReportKind.Trends,model.state.value.report)
+        fun choose(tag:String)=ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        val initial=bounds("section-rail")
+        assertTrue(initial.right<=bounds("section-content").left)
+        for(kind in originalReports+ReportKind.Spending){
+            val tag="rail-report-"+kind.name
+            choose(tag)
+            ui.waitForIdle()
+            ui.onNodeWithTag(tag).assertIsSelected()
+            assertEquals(kind,model.state.value.report)
+            assertSame(book,model.state.value.ledger)
+            ui.onNodeWithTag("section-content").assertIsDisplayed()
+            checkSheetActions(tag)
+        }
+        choose("rail-help")
+        ui.onNodeWithTag("rail-guide").performScrollTo().assertIsDisplayed()
+        choose("rail-toggle")
+        ui.waitForIdle()
+        assertTrue(bounds("section-rail").width<initial.width)
+        choose("rail-report-CashFlow")
+        ui.onNodeWithTag("rail-report-CashFlow").assertIsSelected()
+        ui.activityRule.scenario.recreate()
+        ui.waitForIdle()
+        ui.onNodeWithTag("rail-report-CashFlow").assertIsSelected()
+        assertTrue(model.state.value.reportRailCollapsed)
+        assertFalse(model.state.value.settingsRailCollapsed)
+        choose("rail-home")
+        ui.waitForIdle()
+        assertEquals(Tab.Dashboard,model.state.value.tab)
+        assertNull(model.state.value.panel)
+    }
+
+    @Test @Config(sdk=[36],qualifiers="en-rUS-w960dp-h680dp-land-night-mdpi")
+    fun expandedSettingsShowEveryAllowedDestinationAndRespectTabGroups(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.runOnIdle { model.update{openInternalPath("/settings")} }
+        ui.waitForIdle()
+        ui.onNodeWithTag("setting-appearance").assertIsSelected()
+        ui.onNodeWithTag("setting-admin").assertDoesNotExist()
+        ui.onNodeWithTag("setting-plan-billing").assertDoesNotExist()
+        for(link in settingsLinks()){
+            val node=ui.onNodeWithTag("setting-"+link.suffix)
+            node.performScrollTo().assertIsDisplayed().performClick()
+            ui.waitForIdle()
+            node.assertIsSelected()
+            assertEquals(link.page,model.state.value.panel)
+            assertSame(book,model.state.value.ledger)
+            assertTrue(bounds("section-rail").right<=bounds("section-content").left)
+            val tabs=sectionLinks(link.page)
+            if(tabs.isNotEmpty()){
+                sectionNode(tabs.last().target).performScrollTo().performClick()
+                node.assertIsSelected()
+                sectionNode(tabs.last().target).assertIsSelected()
+            }
+        }
+        ui.onNodeWithTag("rail-toggle").performScrollTo().performClick()
+        ui.waitForIdle()
+        assertTrue(model.state.value.settingsRailCollapsed)
+        assertFalse(model.state.value.reportRailCollapsed)
+        ui.onNodeWithTag("setting-language").performScrollTo().performClick()
+        ui.onNodeWithTag("language-id").performScrollTo().performClick()
+        ui.onNodeWithTag("setting-language").assertIsSelected()
+        assertEquals(false,model.state.value.english)
+        ui.onNodeWithTag("rail-home").performScrollTo().performClick()
+        ui.waitForIdle()
+        assertNull(model.state.value.panel)
+        assertFalse(model.state.value.settingsIndex)
+    }
+
+    @Test fun compactSettingsAreReachableFromSearchAndBackReturnsToTheIndex(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        ui.onNodeWithTag("directory").performClick()
+        ui.onNodeWithTag("menu-search").performTextReplacement("all settings")
+        ui.onNodeWithTag("settings-index-open").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("settings-index").assertIsDisplayed()
+        ui.onNodeWithTag("section-rail").assertDoesNotExist()
+        ui.onNodeWithTag("setting-currencies").performScrollTo().performClick()
+        ui.onNodeWithTag("currency-add").performScrollTo().assertIsNotEnabled()
+        androidBack()
+        ui.onNodeWithTag("settings-index").assertIsDisplayed()
+        ui.onNodeWithTag("setting-security").performScrollTo().performClick()
+        sectionNode(Panel.SecuritySessions).performScrollTo().performClick()
+        androidBack()
+        sectionNode(Panel.SecurityMethods).assertIsSelected()
+        androidBack()
+        ui.onNodeWithTag("settings-index").assertIsDisplayed()
+        androidBack()
+        assertSame(book,model.state.value.ledger)
+        assertNull(model.state.value.panel)
+        assertFalse(model.state.value.settingsIndex)
+    }
+
+    @Test fun idrUsageTracksARealLocalAccountChangeAndHelpIsDismissible(){
+        start()
+        val model=ui.activity.model
+        val base=emptySession(java.time.LocalDateTime.of(2026,12,19,9,0))
+        val book=requireNotNull(base.ledger)
+        ui.runOnIdle { model.update{ base.openInternalPath("/settings/currencies") } }
+        val usage=ui.onNodeWithTag("currency-usage")
+        usage.performScrollTo().assertTextContains("1 rekening",substring=true).performClick()
+        ui.onNodeWithTag("currency-account-"+book.accounts.first().id).assertExists()
+        val next=book.changeAccount(AccountChange.Create("second","Rekening kedua","#32775f","RK",
+            ManualAccountKind.Current,null,12345L,0L))
+        ui.runOnIdle { model.update { copy(ledger=next) } }
+        usage.performScrollTo().assertTextContains("2 rekening",substring=true).performClick()
+        ui.onNodeWithTag("currency-account-second").assertExists()
+        ui.onNodeWithTag("currency-add").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithTag("currency-help").performScrollTo().performClick()
+        ui.onNodeWithTag("currency-explanation").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("currency-more").performScrollTo().performClick()
+        ui.onNodeWithTag("currency-guide").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("currency-help").performScrollTo().performClick()
+        ui.onNodeWithTag("currency-guide").assertDoesNotExist()
+        ui.onNodeWithTag("currency-explanation").assertDoesNotExist()
+        assertSame(next,model.state.value.ledger)
+    }
 }

@@ -13,7 +13,7 @@
       "component": "@/layouts/dashboard.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Lab redirect, offline access states and Compose destination passed at 4021682, run 50414145293. The parent layout still requires the real session lifecycle, protected navigation and device back-stack acceptance."
+      "implementation": "Protected first-use routing, local dashboard entry, draft and pending document guards, Android Back and Activity recreation in the host. Online validation, live permission transitions and physical back stack remain open."
     },
     {
       "line": 26,
@@ -173,7 +173,7 @@
       "component": "@/pages/analytics/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Compact native Analysis workspace, grouped reports and eight original child destinations plus Spending. Wide persistent rail, matched expanded layouts and device interaction remain open."
+      "implementation": "Compact report groups and adaptive two-pane workspace for all eight child reports plus Spending. Trends default, compact rail, dashboard and local guide. Extended interaction and device review remain open."
     },
     {
       "line": 132,
@@ -282,12 +282,19 @@
       "name": "planned",
       "component": "@/pages/planned/index.vue",
       "redirect": true,
-      "status": "partial",
-      "implementation": "Planned parent opens Bills, switches between two lists and returns each record to its own list. Platform navigation and lifecycle acceptance outstanding. Scheduled draft posting is a separate native tool.",
+      "status": "structural-verified",
+      "implementation": "Bills and trackers. Detail and legacy link returns go to the correct list before traversing previous tabs. Verification covers the parent navigation contract only. Individual pages, server authority, device Back and TalkBack acceptance remain separate.",
       "navigation_evidence": {
-        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
-        "run": 50416327164,
-        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+        "commit": "577899c1ec3d3b410c0ff9ac348777c53f15bf1e",
+        "run": 50451939061,
+        "scope": "Host-only redirect, section order, active tab, history, keyboard control and Activity recreation. No production or device acceptance.",
+        "tests": [
+          "RouteCoverageTest.sectionHostsMatchOriginalTabsInOrderAndResolveEveryChildFromItsPath",
+          "RouteCoverageTest.systemHistoryIsLocalToOneSectionBoundedAndReversible",
+          "LabRenderTest.sectionHistorySurvivesActivityRecreationAndAndroidBackVisitsPriorTabs",
+          "LabRenderTest.keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory",
+          "LabRenderTest.bothPlannedDetailsReturnToTheirListBeforeTraversingTabHistory"
+        ]
       }
     },
     {
@@ -478,7 +485,7 @@
       "component": "@/pages/settings/settings.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.Directory; route navigation incomplete."
+      "implementation": "Dedicated Personal and Workspace index, adaptive Appearance default, local help, permission-filtered navigation and independent rail. Production role loading and device navigation remain open."
     },
     {
       "line": 344,
@@ -517,12 +524,18 @@
       "name": "settingsPayees",
       "component": "@/pages/settings/subpages/payees/index.vue",
       "redirect": true,
-      "status": "partial",
-      "implementation": "Two native payee tabs for manage and settings. Directory search, CRUD and rules are tracked separately. Device navigation and TalkBack review outstanding.",
+      "status": "structural-verified",
+      "implementation": "Payee management and preferences. Switching does not edit payees or preferences. Verification covers the parent navigation contract only. Individual pages, server authority, device Back and TalkBack acceptance remain separate.",
       "navigation_evidence": {
-        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
-        "run": 50416327164,
-        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+        "commit": "577899c1ec3d3b410c0ff9ac348777c53f15bf1e",
+        "run": 50451939061,
+        "scope": "Host-only redirect, section order, active tab, history, keyboard control and Activity recreation. No production or device acceptance.",
+        "tests": [
+          "RouteCoverageTest.sectionHostsMatchOriginalTabsInOrderAndResolveEveryChildFromItsPath",
+          "RouteCoverageTest.systemHistoryIsLocalToOneSectionBoundedAndReversible",
+          "LabRenderTest.sectionHistorySurvivesActivityRecreationAndAndroidBackVisitsPriorTabs",
+          "LabRenderTest.keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory"
+        ]
       }
     },
     {
@@ -563,7 +576,7 @@
       "component": "@/pages/settings/subpages/currencies/index.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "IDR beta base currency, account usage and list, locked add control, empty additional currency state, format example and explanation. Production account loading and device review remain open."
+      "implementation": "IDR-only usage, account refresh, disabled add, live locale example, inline guide and empty additional currencies. Online loading and physical acceptance remain open."
     },
     {
       "line": 394,
@@ -582,12 +595,18 @@
       "name": "settingsDataManagement",
       "component": "@/pages/settings/subpages/data-management/index.vue",
       "redirect": true,
-      "status": "partial",
-      "implementation": "Import and export destinations in one native section. SAF and individual formats have separate contracts. Device back and process restart outstanding.",
+      "status": "structural-verified",
+      "implementation": "Import and export. Switching does not start a document request or a write. Verification covers the parent navigation contract only. Individual pages, server authority, device Back and TalkBack acceptance remain separate.",
       "navigation_evidence": {
-        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
-        "run": 50416327164,
-        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+        "commit": "577899c1ec3d3b410c0ff9ac348777c53f15bf1e",
+        "run": 50451939061,
+        "scope": "Host-only redirect, section order, active tab, history, keyboard control and Activity recreation. No production or device acceptance.",
+        "tests": [
+          "RouteCoverageTest.sectionHostsMatchOriginalTabsInOrderAndResolveEveryChildFromItsPath",
+          "RouteCoverageTest.systemHistoryIsLocalToOneSectionBoundedAndReversible",
+          "LabRenderTest.sectionHistorySurvivesActivityRecreationAndAndroidBackVisitsPriorTabs",
+          "LabRenderTest.keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory"
+        ]
       }
     },
     {
@@ -737,12 +756,19 @@
       "name": "settingsAi",
       "component": "@/pages/settings/subpages/ai/index.vue",
       "redirect": true,
-      "status": "partial",
-      "implementation": "Three native AI child tabs and invalid profile indicator. Network profile refresh, provider failures and device review remain open.",
+      "status": "structural-verified",
+      "implementation": "AI features, models and connected applications. The alert reflects invalid local profiles. Network discovery and service behavior belong to the child workflows. Verification covers the parent navigation contract only. Individual pages, server authority, device Back and TalkBack acceptance remain separate.",
       "navigation_evidence": {
-        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
-        "run": 50416327164,
-        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+        "commit": "577899c1ec3d3b410c0ff9ac348777c53f15bf1e",
+        "run": 50451939061,
+        "scope": "Host-only redirect, section order, active tab, history, keyboard control and Activity recreation. No production or device acceptance.",
+        "tests": [
+          "RouteCoverageTest.sectionHostsMatchOriginalTabsInOrderAndResolveEveryChildFromItsPath",
+          "RouteCoverageTest.systemHistoryIsLocalToOneSectionBoundedAndReversible",
+          "LabRenderTest.sectionHistorySurvivesActivityRecreationAndAndroidBackVisitsPriorTabs",
+          "LabRenderTest.keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory",
+          "LabRenderTest.largeSectionChoicesRemainReadableWithConnectionWarning"
+        ]
       }
     },
     {
@@ -802,12 +828,18 @@
       "name": "settingsSecurity",
       "component": "@/pages/settings/subpages/security/index.vue",
       "redirect": true,
-      "status": "partial",
-      "implementation": "Four native security tabs. Simulated exercises only. Session authority, platform credentials and device review remain open.",
+      "status": "structural-verified",
+      "implementation": "Methods, sessions, password and danger. Entering or switching tabs does not authorize or perform an account mutation. Verification covers the parent navigation contract only. Individual pages, server authority, device Back and TalkBack acceptance remain separate.",
       "navigation_evidence": {
-        "commit": "a32d143992b1a7a2467c8ba07fc83c9ec7589b80",
-        "run": 50416327164,
-        "scope": "Ordered section destinations checked against Vue, Compose selection and return paths on the synthetic host. Does not certify child actions or physical acceptance."
+        "commit": "577899c1ec3d3b410c0ff9ac348777c53f15bf1e",
+        "run": 50451939061,
+        "scope": "Host-only redirect, section order, active tab, history, keyboard control and Activity recreation. No production or device acceptance.",
+        "tests": [
+          "RouteCoverageTest.sectionHostsMatchOriginalTabsInOrderAndResolveEveryChildFromItsPath",
+          "RouteCoverageTest.systemHistoryIsLocalToOneSectionBoundedAndReversible",
+          "LabRenderTest.sectionHistorySurvivesActivityRecreationAndAndroidBackVisitsPriorTabs",
+          "LabRenderTest.keyboardTabsWrapRestoreFocusAndCloseDoesNotReplayHistory"
+        ]
       }
     },
     {
@@ -888,7 +920,7 @@
       "component": "@/layouts/auth.vue",
       "redirect": true,
       "status": "structural-open",
-      "implementation": "Lab redirect, offline access states and Compose destination passed at 4021682, run 50414145293. The parent layout still requires the real session lifecycle, protected navigation and device back-stack acceptance."
+      "implementation": "Transient language selection, local simulation, separate guest state, guarded exit, Back to launcher, Activity recreation without retaining typed fields. Real authentication, session renewal and physical review remain open."
     },
     {
       "line": 583,
@@ -988,7 +1020,7 @@
       "component": "@/pages/not-found/not-found.vue",
       "redirect": false,
       "status": "partial",
-      "implementation": "Panel.NotFound. Unrecognized internal paths, invalid IDs and missing records have a back or home exit. No external URL handling or production login recovery."
+      "implementation": "Contextual retry, home, known list recovery for 14 detail paths, source-aware Back, privacy-safe route template. No raw path echo. External intents and live account recovery remain open."
     }
   ]
 }

@@ -308,4 +308,57 @@ class RouteCoverageTest {
         assertNull(back.panel)
         assertNull(back.ledger)
     }
+
+    @Test fun settingsAndReportTargetsMatchTheSourceAndGateRestrictedItems(){
+        val fixture=File(requireNotNull(System.getProperty("lajur.transferContract"))).canonicalFile
+        val root=generateSequence(fixture.parentFile){it.parentFile}
+            .map{it.resolve("packages/frontend/src/pages")}.first{it.isDirectory}
+        val settings=root.resolve("settings/settings.vue").readText()
+        val analytics=root.resolve("analytics/index.vue").readText()
+        val destinations=Regex("""to:\s*\{\s*name:\s*ROUTES_NAMES\.(\w+)""")
+        val records=generateSequence(fixture.parentFile){it.parentFile}
+            .map{it.resolve("docs/lab/native/route-reconstruction.json")}.first{it.isFile}.readText()
+        val routeNames=Regex(""""name":\s*(?:"([^"]*)"|null)""").findAll(records).map{it.groupValues[1]}.toList()
+        fun paths(source:String)=destinations.findAll(source).map{inventory[routeNames.indexOf(it.groupValues[1])]}.toList()
+        assertEquals(paths(settings),settingsLinks(true,true).map{"/settings/"+it.suffix})
+        val start=session.openInternalPath("/settings")
+        assertTrue(start.settingsIndex)
+        for(link in settingsLinks(true,true)){
+            val next=start.visitSetting(Panel.Directory,book,link)
+            if(link.page in setOf(Panel.Administration,Panel.Billing)) {
+                assertSame(start,next)
+                assertFalse(link in settingsLinks())
+            }else{
+                assertEquals(link.page,next.panel)
+                assertEquals(link,next.settingsPage())
+                assertSame(book,next.ledger)
+                assertSame(next,next.visitSetting(link.page,book,link))
+                assertEquals(start,next.back())
+            }
+        }
+        assertEquals(8,paths(analytics).size)
+        assertEquals(originalReports,paths(analytics).map{session.openInternalPath(it).report})
+        assertTrue(analytics.contains("router.replace({ name: ROUTES_NAMES.analyticsTrendsComparison"))
+        assertTrue(settings.contains("router.replace({ name: ROUTES_NAMES.settingsAppearance"))
+    }
+
+    @Test fun railCommandsCannotDisplaceDraftOrSwitchAnOldBook(){
+        assertFalse(twoPaneSize(839,740,1f))
+        assertFalse(twoPaneSize(940,479,1f))
+        assertFalse(twoPaneSize(960,740,2f))
+        assertTrue(twoPaneSize(840,480,1f))
+        val menu=session.openInternalPath("/settings")
+        val appearance=settingsLinks().first()
+        for(locked in listOf(menu.copy(documentBusy=true),menu.copy(saving=true),menu.copy(clockConflict=true),
+            menu.copy(draft=book.begin()),menu.copy(panel=Panel.AccountEdit),menu.copy(ledger=book.copy()))){
+            assertSame(locked,locked.visitSetting(Panel.Directory,book,appearance))
+        }
+        val trends=session.openInternalPath("/analytics/trends-comparison")
+        val flow=trends.switchReport(book,ReportKind.Trends,ReportKind.CashFlow)
+        assertEquals(ReportKind.CashFlow,flow.report)
+        assertSame(flow,flow.switchReport(book,ReportKind.Trends,ReportKind.NetWorth))
+        assertSame(flow,flow.switchReport(book.copy(),ReportKind.CashFlow,ReportKind.NetWorth))
+        val busy=flow.copy(saving=true)
+        assertSame(busy,busy.switchReport(book,ReportKind.CashFlow,ReportKind.NetWorth))
+    }
 }

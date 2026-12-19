@@ -1290,3 +1290,34 @@ routes/guards.ts, planned/index.vue and not-found.vue, plus
 [Android Back](https://developer.android.com/guide/navigation/backstack),
 [restoration](https://developer.android.com/develop/ui/compose/state-saving)
 and [semantic collections](https://developer.android.com/develop/ui/compose/accessibility/semantics).
+
+### Adaptive reporting and settings
+
+The analytics parent follows analytics/index.vue. Its executable wide
+redirect selects Trends, despite the stale cash-flow comment. The side
+menu uses the eight original child routes in order plus native Spending.
+The settings index follows settings/settings.vue, including the Appearance
+default on wide windows. Both lists support collapse, dashboard return,
+a local guide and separate scroll areas. For a compact layout search for
+All settings or Semua pengaturan in the directory. The ordinary local
+settings index has no grant to show admin or billing. Separate exercises
+are still available from the lab directory. There is no entitlement fetch.
+
+The layout needs width >= 840 dp, height >= 480 dp and font scale <= 1.6
+for two panes. Height and text thresholds are conservative lab choices.
+See [Android window classes](https://developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes),
+[adaptive layouts](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail)
+and [keyboard traversal](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/).
+Test both widths and separate process-restored committed data from transient
+Activity state. No permission, document launch, identity exercise or navigation
+stack is recovered from the encrypted book. IDR account counts refresh when
+the local book changes. A local formatting guide replaces an external link.
+
+[Run 50451939061](https://github.com/man612/Kasana/actions/runs/50451939061)
+on 577899c passed 554 app and 63 shared tests, including the five
+parent components with redirects. The navigation inventory records these
+as structural-verified only. Each parent has ordered destinations, checked
+selection and history, Activity recreation, and an independent return path.
+The five parents are distinct from the seven earlier redirect-only records.
+No child workflow or non-route gate was promoted. The app and auth layouts
+still need a real authority and device lifecycle evidence.

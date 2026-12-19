@@ -88,6 +88,8 @@ internal data class Session(
     val similar: SimilarEntry? = null,
     val firstRun: Boolean = false, val startedEmpty: Boolean = false,
     val creationFailed: Boolean = false, val clockConflict: Boolean = false,
+    val settingsIndex: Boolean = false, val settingsRailCollapsed:Boolean=false,
+    val reportRailCollapsed:Boolean=false,
     val sectionKeyboardFocus: Panel? = null,
     val sectionTrail: List<Panel> = emptyList(),
     val missingRoute: MissingDestination? = null,
@@ -95,6 +97,7 @@ internal data class Session(
 ) {
     fun back(): Session = when {
         saving -> this
+        settingsIndex && panel==Panel.Directory -> copy(settingsIndex=false,panel=null,feature=null,directoryReturn=null)
         panel != null && panel == directoryReturn && panel != Panel.AutomationEditor && draft == null ->
             copy(panel = Panel.Directory, directoryReturn = null, feature = null,
                 journalExport=false,exportStatus=null,lastExportSpec=null,exportRequest=null,
@@ -400,7 +403,8 @@ internal class LabModel(application: Application, device: BookStore,
                 else proposal
             val clean = if (next.panel == null && (next.directoryReturn != null || next.accountGoalId != null))
                 next.copy(directoryReturn = null, accountGoalId = null) else next
-            mutable.value = clean.trimSectionHistory()
+            val result = clean.trimSectionHistory()
+            mutable.value = if (result.settingsIndex && result.panel==null) result.copy(settingsIndex=false) else result
         }
     }
     fun changeVenture(change:Ledger.()->Ledger,target:Panel,dealId:String?=null,platformId:String?=null){

@@ -90,6 +90,9 @@ private fun destinations(s: Style, model: LabModel): List<Pair<String,List<Desti
         Destination("trial",s("Simulasi saldo","Balance trial"),LajurGlyph.Wallet,"saldo simulasi balance trial") {
             model.update { copy(panel=Panel.Trial) }
         },
+        Destination("settings-index-open",s("Semua pengaturan","All settings"),LajurGlyph.Gear,"preferensi preferences settings") {
+            model.update { if(panel==Panel.Directory)openInternalPath("/settings") else this }
+        },
         Destination("route-check",s("Uji navigasi","Test navigation"),LajurGlyph.Link,"uji navigasi internal route") {
             model.update { copy(panel=Panel.RouteCheck) }
         }

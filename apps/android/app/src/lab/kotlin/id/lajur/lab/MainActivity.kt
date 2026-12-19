@@ -109,6 +109,13 @@ internal fun LabApp(model: LabModel) {
             } else if (shell.clockConflict) {
                 ClockReview(ledger, model)
             } else {
+                val wide=wideSections()
+                LaunchedEffect(wide,shell.tab) {
+                    if(wide && shell.tab==Tab.Analysis) model.update {
+                        if(tab!=Tab.Analysis || panel!=null || !sectionReady() || this.ledger!==ledger)this
+                        else copy(panel=Panel.Report,report=ReportKind.Trends)
+                    }
+                }
                 val scrolls = Tab.entries.map { rememberLazyListState() }
 
                 val canvas = animateColorAsState(theme.canvas, animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(220), label = "Theme")

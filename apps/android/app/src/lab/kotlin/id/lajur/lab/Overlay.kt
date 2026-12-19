@@ -241,8 +241,16 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
     val source = LocalGlassSource.current.takeUnless { opaque }
     val alert = concealed || panel in setOf(Panel.Duplicate,Panel.OptionalDraftRemove,Panel.TemplateDiscard,Panel.TemplateDelete,Panel.TemplateApply,Panel.Discard, Panel.Delete, Panel.MetadataDelete, Panel.GroupRemove, Panel.GroupDelete,Panel.GoalDelete,Panel.TrackerDelete,Panel.TrackerUnlink,Panel.TrashPurge,Panel.TrashPurgeAll,Panel.TrashRestoreAll,Panel.BillSkip,Panel.BillDelete,Panel.BudgetLineDelete,Panel.LoanPaymentDelete,Panel.LoanDelete,Panel.LoanUnlink,Panel.AccountGroupUnlink,Panel.AccountGroupDelete,Panel.VehicleDelete,Panel.CsvBatchDelete,Panel.AutomationDiscard,Panel.AutomationDelete,Panel.ReconcileRestore,Panel.TransferConfirm,Panel.PortfolioDelete,Panel.PortfolioEventDelete,Panel.VenturePlatformDelete,Panel.VentureDealDelete,Panel.VentureEventDelete,Panel.PayeeBulkConfirm)
     val directory = panel == Panel.Directory
+    val wide = wideSections()
+    val split = wide && (panel==Panel.Report || session.settingsPage()!=null)
+    LaunchedEffect(wide,session.settingsIndex) {
+        if(!closing && wide && directory && session.settingsIndex) model.update {
+            visitSetting(Panel.Directory,session.ledger,settingsLinks().first())
+        }
+    }
     val review = session.similar.takeIf { panel == Panel.Editor }
     val title = when {
+        directory && session.settingsIndex -> s("Pengaturan","Settings")
         activeExercise!=null -> s("Simulasi transfer","Transfer exercise")
         review?.draft?.kind==Kind.Transfer -> s("Transfer serupa","Similar transfer")
         review != null -> s("Transaksi serupa", "Similar entry")
@@ -354,8 +362,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = exit)
                 .clearAndSetSemantics { })
             Column(Modifier.safeDrawingPadding().imePadding().padding(if (alert) 22.dp else 10.dp)
-                .widthIn(max = if (alert) 340.dp else if (directory) 370.dp else 560.dp).fillMaxWidth()
-                .then(if (directory) Modifier.fillMaxHeight() else Modifier)
+                .widthIn(max = if (alert) 340.dp else if (split) 1040.dp else if (directory) 370.dp else 560.dp).fillMaxWidth()
+                .then(if (directory || split) Modifier.fillMaxHeight() else Modifier)
                 .graphicsLayer {
                     val remaining = (1f - reveal.value).coerceIn(0f, 1f)
                     // Translate the entire material surface. Fading its layer would
@@ -421,7 +429,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                 }
                 CompositionLocalProvider(LocalReveal provides contentReveal, LocalSheetContent provides true,
                     LocalSheetDelta provides { visibleHeight - contentHeight }) {
-                key(panel, review,activeExercise,session.pickingHistory) {
+                val content: @Composable ColumnScope.() -> Unit = {
+                key(panel, review,activeExercise,session.pickingHistory,if(panel==Panel.Report)session.report else null) {
                     val scroll = when {
                         activeExercise!=null || directory || internalPicker || panel in setOf(Panel.WidgetLayout,Panel.DatePicker,Panel.Filters,Panel.Split,Panel.Templates,Panel.TemplateEditor,Panel.TemplateField,Panel.Trial,Panel.AccountCreate,Panel.AccountEdit,Panel.AccountAdjust,Panel.GroupCreate,Panel.GroupEdit,Panel.GroupAdd,Panel.CategoryCreate,Panel.CategoryEdit,Panel.CategoryDelete,Panel.GoalCreate,Panel.GoalEdit,Panel.TrackerCreate,Panel.TrackerEdit,Panel.TrackerLink,Panel.MetadataEditor,Panel.BillCreate,Panel.BillEdit,Panel.BillPay,Panel.BudgetLineCreate,Panel.BudgetLineEdit,Panel.LoanCreate,Panel.LoanEdit,Panel.LoanPay,Panel.LoanLink,Panel.AccountGroupCreate,Panel.AccountGroupEdit,Panel.AccountGroupMove,Panel.AccountGroupLink,Panel.VehicleCreate,Panel.VehicleEdit,Panel.DataExportConfigure,Panel.CsvImport,Panel.AutomationEditor,Panel.AutomationHistory,Panel.Reconciliation,Panel.ReconcileConfirm,Panel.TransferScan,Panel.AiCategorization,Panel.PortfolioEditor,Panel.PortfolioEventEditor,Panel.PortfolioImport,Panel.RegisterImport,Panel.VenturePlatformEditor,Panel.VentureDealEditor,Panel.VentureEventEditor) -> Modifier
                         // The footer gutter belongs outside the scroll viewport so the
@@ -436,7 +445,8 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         verticalArrangement = Arrangement.spacedBy(LajurSpacing.item)) {
                         SectionTabs(session, model)
                         when (panel) {
-                            Panel.Directory -> DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
+                            Panel.Directory -> if(session.settingsIndex) SectionMenu(session,model,false)
+                                else DirectoryPanel(model, ledger, directoryQuery, directoryList) { directoryQuery = it }
                             Panel.Duplicate -> Confirmation(title,
                                 s("Buat draf baru dari rincian saat ini. Transaksi asli tidak berubah. Tanggal disesuaikan ke sesi ini.",
                                     "Create a new draft from the current details. The original stays unchanged. The date is reset to this session."),
@@ -600,6 +610,14 @@ internal fun Overlay(session: Session, ledger: Ledger, model: LabModel, closing:
                         }
                     }
                 }
+                }
+                if(split) {
+                    Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                        SectionMenu(session,model,true)
+                        Box(Modifier.fillMaxHeight().width(1.dp).background(s.field))
+                        Column(Modifier.weight(1f).fillMaxHeight().testTag("section-content"),content=content)
+                    }
+                } else content()
                 if (panel == Panel.Editor) {
                     Column(Modifier.fillMaxWidth().offset { IntOffset(0, visibleHeight - contentHeight) }) {
                         if (review!=null && review.draft.kind==Kind.Transfer)

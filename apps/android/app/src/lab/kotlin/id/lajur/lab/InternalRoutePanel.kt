@@ -28,7 +28,7 @@ internal fun Session.openInternalPath(path:String,expected:Ledger?=ledger):Sessi
     if(identity!=null || requested==CompatibilityRoute.SignIn)
         return copy(panel=null,identityLab=IdentityFlow().navigate(identity ?: IdentityPage.SignIn),directoryReturn=null,
             identityReturn=panel,identityEnglish=null,sectionTrail=emptyList(),sectionKeyboardFocus=null)
-    val base=copy(panel=null,feature=null,notFoundFromCheck=false,missingRoute=null,directoryReturn=null,
+    val base=copy(panel=null,feature=null,settingsIndex=false,notFoundFromCheck=false,missingRoute=null,directoryReturn=null,
         sectionTrail=emptyList(),sectionKeyboardFocus=null,identityReturn=null,identityEnglish=null,
         receipt=null,receiptOrigin=null,selectedEntityId=null,selectedAccountId=null,accountGoalId=null,
         selectedVehicleId=null,selectedLoanId=null,selectedLoanPaymentId=null,groupReturnId=null,
@@ -105,7 +105,7 @@ private fun Session.openPage(page:InternalPage):Session=when(page){
         optimizeKeep=null,optimizeMerge=false,optimizeEvent=null,optimizeQuery="",optimizeTab=0,optimizeScan=null,optimizeError=false)
     InternalPage.Automations->copy(panel=Panel.Automations)
     InternalPage.NewAutomation->editAutomation(AutoRule(java.util.UUID.randomUUID().toString()))
-    InternalPage.Directory->copy(panel=Panel.Directory)
+    InternalPage.Directory->copy(panel=Panel.Directory,settingsIndex=true)
     InternalPage.Categories->copy(panel=Panel.Categories)
     InternalPage.TagDirectory->copy(panel=Panel.TagDirectory)
     InternalPage.PayeeDirectory->copy(panel=Panel.PayeeDirectory)

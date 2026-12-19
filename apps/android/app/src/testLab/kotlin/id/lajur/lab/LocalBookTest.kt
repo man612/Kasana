@@ -146,4 +146,38 @@ class LocalBookTest {
         assertEquals(InterfaceAccent.Blue,previous.accent)
         assertTrue(previous.swipeTabs && previous.lightweight)
     }
+
+    @Test fun onlyCommittedBookDataSurvivesSectionAndIdentityRestarts(){
+        val secret=key()
+        val base=Session(ledger=ledger,english=false)
+        val expected=requireNotNull(base.committedBook())
+        for(path in listOf("/planned","/settings/payees","/settings/security","/settings/data-management","/settings/ai")){
+            val entered=base.openInternalPath(path)
+            val active=entered.switchSection(requireNotNull(entered.panel),sectionLinks(entered.panel).last().target,ledger)
+                .copy(settingsIndex=true,reportRailCollapsed=true,settingsRailCollapsed=true)
+            assertTrue(active.sectionTrail.isNotEmpty())
+            assertEquals(expected,active.committedBook())
+            val next=BookCodec.open(BookCodec.seal(requireNotNull(active.committedBook()),secret),secret).session()
+            assertEquals(expected,next.committedBook())
+            assertNull(next.panel)
+            assertTrue(next.sectionTrail.isEmpty())
+            assertFalse(next.settingsIndex || next.settingsRailCollapsed || next.reportRailCollapsed)
+            assertNull(next.importRequest)
+            assertNull(next.exportRequest)
+            assertNull(next.identityLab)
+            assertEquals(entered.panel,next.openInternalPath(path).panel)
+        }
+        val menu=base.copy(panel=Panel.Directory)
+        val guest=menu.openInternalPath("/auth").copy(identityEnglish=true)
+        val missing=menu.openInternalPath("/loans/privateKey")
+        for(state in listOf(guest,missing)){
+            assertEquals(expected,state.committedBook())
+            val restored=BookCodec.open(BookCodec.seal(expected,secret),secret).session()
+            assertNull(restored.identityReturn)
+            assertNull(restored.identityEnglish)
+            assertNull(restored.missingRoute)
+            assertNull(restored.identityLab)
+            assertEquals(false,restored.english)
+        }
+    }
 }
