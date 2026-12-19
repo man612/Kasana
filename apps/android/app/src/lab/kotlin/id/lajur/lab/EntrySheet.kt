@@ -482,11 +482,11 @@ internal fun Picker(panel: Panel, draft: Draft, ledger: Ledger, model: LabModel)
     val options = remember(panel, draft, ledger, s) {
         when (panel) {
             Panel.Source -> ledger.manualAccounts().filterNot { draft.kind == Kind.Transfer && it == draft.to }.map {
-                Option(it.name, draft.copy(from = it, to = draft.to?.takeUnless { target -> target == it },
+                Option(if(ledger.isArchived(it.id))it.name+s(" · Arsip"," · Archived")else it.name, draft.copy(from = it, to = draft.to?.takeUnless { target -> target == it },
                     payment = if (it == draft.from) draft.payment else ledger.catalog.accounts[it.id]?.defaultPayment ?: draft.payment), account = it)
             }
-            Panel.Destination -> ledger.accounts.filterNot { it == draft.from || ledger.loan(it.id)?.archived==true || ledger.vehicle(it.id)!=null }.map {
-                Option(it.name, draft.copy(to = it), account = it)
+            Panel.Destination -> ledger.accounts.filterNot { it == draft.from || ledger.loan(it.id)?.archived==true || ledger.vehicle(it.id)!=null }.sortedBy{ledger.isArchived(it.id)}.map {
+                Option(if(ledger.isArchived(it.id))it.name+s(" · Arsip"," · Archived")else it.name, draft.copy(to = it), account = it)
             }
             Panel.Category -> ledger.orderedCategories().filterNot { it.protected }.map {
                 Option(ledger.categoryPath(it.id), draft.chooseCategory(it).copy(categoryUserTouched=true), category = it)

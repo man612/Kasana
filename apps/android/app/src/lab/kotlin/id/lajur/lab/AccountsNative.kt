@@ -41,9 +41,9 @@ internal class NaturalNameOrder : Comparator<String> {
     }
 }
 
-internal fun Ledger.sortedAccounts(order: AccountSort): List<Account> {
+internal fun Ledger.sortedAccounts(order: AccountSort,archived:Boolean=false): List<Account> {
     val byName=NaturalNameOrder()
-    return manualAccounts().sortedWith { a,b ->
+    return manualAccounts().filter{isArchived(it.id)==archived}.sortedWith { a,b ->
         val primary = if(order==AccountSort.Balance) balances.getValue(b).compareTo(balances.getValue(a)) else 0
         if(primary!=0) primary else byName.compare(a.name,b.name).takeIf { it!=0 } ?: a.id.compareTo(b.id)
     }

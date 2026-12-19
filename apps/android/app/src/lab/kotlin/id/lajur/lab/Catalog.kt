@@ -46,7 +46,10 @@ internal data class Tracker(val id: String, val name: String, val start: LocalDa
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val lines:List<TrackerLine> = emptyList())
 @kotlinx.serialization.Serializable
-internal data class AccountInfo(val kind: String, val creditLimit: Long, val defaultPayment: String? = null)
+internal data class AccountInfo(val kind: String, val creditLimit: Long, val defaultPayment: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val archived:Boolean=false)
 
 @kotlinx.serialization.Serializable
 internal data class Catalog(

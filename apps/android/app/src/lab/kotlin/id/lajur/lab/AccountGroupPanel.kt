@@ -57,7 +57,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                     }
                     AnimatedVisibility(g.id in expanded){Column{
                         children.forEach{child->Branch(child,depth+1)}
-                        accounts.forEach{a->CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),
+                        accounts.forEach{a->CatalogRow(a.name,s.accountCaption(ledger,a.id),ledger.balances.getValue(a),
                             account=a,modifier=Modifier.padding(start=10.dp),glyph=LajurGlyph.Wallet,open={model.update{openGroupedAccount(a,g.id,ledger.loan(a.id)!=null)}})}
                     }}
                 }
@@ -81,7 +81,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                         Label(accounts.size.toString()+s(" akun langsung · "," direct accounts · ")+children.size+s(" subgrup"," subgroups"),12,color=s.muted)
                     }
                 }
-                Label(s("Saldo grup dan subgrup","Group and subgroup balance"),13,color=s.muted)
+                Label(s("Saldo aktif grup dan subgrup","Active group and subgroup balance"),13,color=s.muted)
                 FittedRollingMoney(ledger.accountGroupBalance(group.id),29,s.text)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Action(s("Tambah akun","Add accounts"),Modifier.weight(1f).testTag("ag-link"),true){go(Panel.AccountGroupLink)}
@@ -106,7 +106,7 @@ private fun Ledger.groupPathLabel(id:String)=accountGroupPath(id).joinToString("
                 else CatalogGroup{accounts.forEachIndexed{i,a->
                     if(i>0)SheetRule()
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),ledger.balances.getValue(a),glyph=LajurGlyph.Wallet,account=a,modifier=Modifier.weight(1f).testTag("ag-detail-account-"+a.id),open={model.update{openGroupedAccount(a,group.id,ledger.loan(a.id)!=null)}})
+                        CatalogRow(a.name,s.accountCaption(ledger,a.id),ledger.balances.getValue(a),glyph=LajurGlyph.Wallet,account=a,modifier=Modifier.weight(1f).testTag("ag-detail-account-"+a.id),open={model.update{openGroupedAccount(a,group.id,ledger.loan(a.id)!=null)}})
                         Action(s("Lepas","Remove"),Modifier.testTag("ag-unlink-"+a.id)){model.update{copy(panel=Panel.AccountGroupUnlink,selectedAccountGroupMember=a.id,accountGroupIssue=null)}}
                     }
                 }}

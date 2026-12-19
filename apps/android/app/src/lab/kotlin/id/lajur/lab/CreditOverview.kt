@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import java.math.BigInteger
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal enum class CreditBasis { Debt, Available }
 internal data class CreditPosition(val limit:BigInteger,val used:BigInteger) {
@@ -19,14 +20,15 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
     val drawn=if(basis==CreditBasis.Debt) -balance.toBigInteger() else cap-balance.toBigInteger()
     return CreditPosition(cap,drawn.max(BigInteger.ZERO))
 }
-@Composable internal fun CreditOverview(book:Ledger,only:Account?=null){
+@Composable internal fun CreditOverview(book:Ledger,model:LabModel,only:Account?=null){
     val s=style
     val accounts=remember(book,only) {
-        book.manualAccounts().filter { (only==null || it==only) && (book.catalog.accounts[it.id]?.creditLimit?:0L)>0 }
+        book.manualAccounts().filter { (if(only==null)!book.isArchived(it.id) else it==only) && (book.catalog.accounts[it.id]?.creditLimit?:0L)>0 }
     }
     if(accounts.isEmpty())return
     var expanded by remember(book,only){mutableStateOf(false)}
-    var availableIds by remember(book,only){mutableStateOf(emptySet<String>())}
+    val session by model.state.collectAsStateWithLifecycle()
+    val availableIds=session.general.availableCreditIds
     val positions=remember(availableIds,accounts,book){
         accounts.associateWith { a ->
             creditPosition(book.balances.getValue(a),book.catalog.accounts.getValue(a.id).creditLimit,
@@ -45,7 +47,12 @@ internal fun creditPosition(balance:Long,limit:Long,basis:CreditBasis):CreditPos
                 SheetRule()
                 CatalogRow(a.name,s("Saldo adalah sisa limit","Balance is available credit"),selected=a.id in availableIds,
                     multiple=true,modifier=Modifier.testTag("credit-basis-"+a.id),open={
-                        availableIds=if(a.id in availableIds)availableIds-a.id else availableIds+a.id
+                        model.update{
+                            if(ledger!==book || !sectionReady())this else {
+                                val ids=general.availableCreditIds
+                                copy(general=general.copy(availableCreditIds=if(a.id in ids)ids-a.id else ids+a.id))
+                            }
+                        }
                     })
                 Label(s("Terpakai ","Used ")+s.grossMoney(value.used)+" · "+value.percent+"%",16,true,
                     modifier=Modifier.testTag("credit-used-"+a.id))

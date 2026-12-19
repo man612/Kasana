@@ -39,7 +39,7 @@ internal class AccountMix(balances: Map<Account,Long>) {
 @Composable
 internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
     val s=style
-    val mix=remember(ledger) { AccountMix(ledger.balances) }
+    val mix=remember(ledger) { AccountMix(ledger.activeBalances()) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val possible=mix.positive.isNotEmpty() || mix.negative.isNotEmpty()
     val reduced=LocalReducedMotion.current
@@ -49,7 +49,7 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
         NumberFormat.getPercentInstance(if(s.english) Locale.ENGLISH else Locale.forLanguageTag("id-ID"))
             .apply { maximumFractionDigits=1 }
     }
-    val count=ledger.accounts.size
+    val count=ledger.balances.size-ledger.catalog.accounts.values.count{it.archived}
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(s.card)
         .resizeForContent().padding(horizontal=14.dp)) {
         Column(Modifier.fillMaxWidth().testTag("portfolio-summary")
@@ -58,7 +58,7 @@ internal fun AccountPortfolio(ledger:Ledger, journal:(Account)->Unit) {
             }.motionClick { expanded=!expanded } else Modifier)
             .padding(vertical=13.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Label(s("Saldo bersih","Account portfolio"),13,true,s.muted,Modifier.weight(1f))
+                Label(if(count==ledger.accounts.size)s("Saldo bersih","Account portfolio")else s("Saldo aktif","Active balance"),13,true,s.muted,Modifier.weight(1f))
                 Label(s("$count akun",if(count==1) "1 account" else "$count accounts"),12,color=s.muted)
             }
             if(mix.net.bitLength()<=63) FittedRollingMoney(mix.net.toLong(),31)

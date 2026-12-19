@@ -7713,4 +7713,34 @@ class LabRenderTest {
         val line=if(target==null)first.earlier else first.current
         assertEquals(requireNotNull(line).net,book.journalResult(session.journalQuery(book)).net)
     }
+
+    @Test @Config(sdk=[36],qualifiers="in-rID-w320dp-h680dp-port-night-mdpi")
+    fun archiveReviewCanCancelReactivateAndUndoOpeningChange(){
+        start()
+        val model=ui.activity.model
+        val book=model.state.value.ledger!!
+        val a=book.manualAccounts().first()
+        ui.runOnIdle{model.update{copy(tab=Tab.Accounts,panel=Panel.AccountDetail,selectedAccountId=a.id)}}
+        fun hit(tag:String){ui.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick();ui.waitForIdle()}
+        fun confirm(){hit("account-revision-confirm");awaitReviewCompletion(model);assertFalse(model.state.value.saveFailed)}
+        hit("account-manage")
+        hit("account-archive")
+        hit("account-revision-cancel")
+        assertSame(book,model.state.value.ledger)
+        hit("account-archive")
+        confirm()
+        assertTrue(model.state.value.ledger!!.isArchived(a.id))
+        hit("account-manage")
+        hit("account-archive")
+        confirm()
+        assertEquals(book,model.state.value.ledger)
+        hit("account-manage")
+        hit("opening-edit")
+        ui.onNodeWithTag("opening-revise").performScrollTo().performTextReplacement("1234567")
+        hit("opening-review")
+        confirm()
+        assertEquals(1234567L,kotlin.math.abs(model.state.value.ledger!!.accounts.single{it.id==a.id}.opening))
+        hit("account-undo-adjustment")
+        assertEquals(book,model.state.value.ledger)
+    }
 }

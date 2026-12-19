@@ -60,6 +60,11 @@ internal data class LocalBook(
         val owners = accounts.associateBy { it.id }
         val kinds = categories.associateBy { it.id }
         require(accounts.all { validAccountMark(it.logoKey) && validCardStyle(it.cardStyle) })
+        if(catalog.accounts.values.any{it.archived}){
+            val dedicated=catalog.loans.map{it.id}.toSet()+catalog.vehicles.map{it.id}
+            require(catalog.accounts.all{(id,info)->!info.archived || (id in owners && id !in dedicated)})
+            require(accounts.any{it.id !in dedicated && catalog.accounts[it.id]?.archived!=true})
+        }
         require(owners.size == accounts.size && kinds.size == categories.size)
         require(owners.keys.none { it.isBlank() } && kinds.keys.none { it.isBlank() })
         require(accounts.none { it.openingDate?.isAfter(asOf) == true })

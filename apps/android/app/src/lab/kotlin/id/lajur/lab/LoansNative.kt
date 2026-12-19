@@ -39,7 +39,7 @@ internal sealed interface LoanChange{
 private fun loanRequire(condition:Boolean,issue:LoanIssue=LoanIssue.Invalid){if(!condition)throw LoanFailure(issue)}
 internal fun Ledger.loan(id:String?)=catalog.loans.firstOrNull{it.id==id}
 internal fun Ledger.loanAccount(id:String)=accounts.single{it.id==id}
-internal fun Ledger.manualAccounts()=accounts.filter{loan(it.id)==null&&vehicle(it.id)==null}
+internal fun Ledger.manualAccounts()=accounts.filter{loan(it.id)==null&&vehicle(it.id)==null}.sortedBy{isArchived(it.id)}
 internal fun Ledger.outstanding(id:String)=(-balances.getValue(loanAccount(id))).coerceAtLeast(0L)
 internal fun Ledger.loanPayments(id:String):List<Entry>{
     val ids=entries.filter{it.account.id==id&&it.transfer!=null&&it.signed>0}.mapNotNull{it.transfer}.toSet()

@@ -694,6 +694,19 @@ internal class LabModel(application: Application, device: BookStore,
             )
         }
     }
+    fun submitAccountRevision(book:Ledger,id:String,change:AccountRevision){
+        val current=mutable.value
+        if(!current.sectionReady() || current.panel!=Panel.AccountDetail ||
+            current.selectedAccountId!=id || current.ledger!==book)return
+        val ticket=generation
+        val busy=current.copy(saving=true,saveFailed=false)
+        mutable.value=busy
+        viewModelScope.launch {
+            val result=withContext(Dispatchers.Default){current.reviewAccount(book,id,change)}
+            if(generation==ticket && mutable.value===busy)mutable.value=result
+        }
+    }
+
     fun applyAccount(change: AccountChange) {
         val current=mutable.value
         val ledger=current.ledger ?: return

@@ -47,7 +47,7 @@ internal fun Ledger.accountGroupTreeIds(id:String):Set<String>{
 internal fun Ledger.accountGroupBalance(id:String):Long{
     val subtree=accountGroupTreeIds(id)
     val members=catalog.accountGroups.filter{it.id in subtree}.flatMap{it.accountIds}.toSet()
-    return accounts.filter{it.id in members}.fold(0L){sum,a->checkedSum(sum,balances.getValue(a))}
+    return accounts.filter{it.id in members && !isArchived(it.id)}.fold(0L){sum,a->checkedSum(sum,balances.getValue(a))}
 }
 internal fun Ledger.moveAccountGroupTargets(id:String)=catalog.accountGroups.filter{it.id !in accountGroupTreeIds(id)}
     .sortedBy{accountGroupPath(it.id).joinToString("/") { g->g.name.lowercase(java.util.Locale.ROOT) }}

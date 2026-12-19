@@ -19,10 +19,13 @@ import androidx.compose.ui.semantics.*
 // consumer in native are selectable. Per-account default payment takes precedence.
 @kotlinx.serialization.Serializable
 internal data class GeneralPrefs(val defaultAccountId:String?=null,val defaultPayment:String?=null,val showUpcoming:Boolean=true,val lightweight:Boolean=false,
-    val swipeTabs:Boolean=true, val accent:InterfaceAccent=InterfaceAccent.Blue,val payday:Int=1){
+    val swipeTabs:Boolean=true, val accent:InterfaceAccent=InterfaceAccent.Blue,val payday:Int=1,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val availableCreditIds:Set<String> = emptySet()){
     init{require(payday in 1..28);require(defaultPayment==null||defaultPayment in payments)}
     fun source(ledger:Ledger):Account =
-        ledger.manualAccounts().firstOrNull{it.id==defaultAccountId}?:ledger.manualAccounts().first()
+        ledger.activeManual().firstOrNull{it.id==defaultAccountId}?:ledger.activeManual().first()
     fun draft(ledger:Ledger,explicit:Account?=null):Draft{
         val account=explicit?.let{a->ledger.manualAccounts().single{it.id==a.id}}?:source(ledger)
         val selected=ledger.catalog.accounts[account.id]?.defaultPayment?:defaultPayment?:"bankTransfer"
@@ -39,7 +42,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
     var accountsOpen by remember{mutableStateOf(false)}
     var paymentsOpen by remember{mutableStateOf(false)}
     val reduced=LocalReducedMotion.current
-    val source=ledger.manualAccounts().firstOrNull{it.id==prefs.defaultAccountId}
+    val source=ledger.activeManual().firstOrNull{it.id==prefs.defaultAccountId}
     // The new wallet links straight here. Keep storage above the fold,
     // including at 150% text, without changing the sample settings order.
     val storageFirst = session.startedEmpty && ledger.entries.isEmpty()
@@ -57,7 +60,7 @@ internal fun upcomingRows(ledger:Ledger,visible:Boolean,filter:String,filters:Jo
                     CatalogRow(s("Otomatis","Automatic"),selected=source==null,modifier=Modifier.testTag("general-account-auto"),open={
                         model.update{copy(general=general.copy(defaultAccountId=null))};accountsOpen=false
                     })
-                    ledger.manualAccounts().forEach{a->
+                    ledger.activeManual().forEach{a->
                         SheetRule();CatalogRow(a.name,s.accountKind(ledger.catalog.accounts[a.id]?.kind),selected=source?.id==a.id,
                             account=a,modifier=Modifier.testTag("general-account-"+a.id),open={model.update{copy(general=general.copy(defaultAccountId=a.id))};accountsOpen=false})
                     }

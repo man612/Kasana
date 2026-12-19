@@ -138,8 +138,8 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
             Tab.Accounts -> {
                 item("account-folio") { Column(Modifier.tabItem(reveal, 0)) {
                     if (session.walletMode) {
-                        val total = remember(ledger) { AccountMix(ledger.balances).net }
-                        Label(s("Saldo bersih","Net balance"), 12, color=s.muted)
+                        val total = remember(ledger) { AccountMix(ledger.activeBalances()).net }
+                        Label(if(ledger.catalog.accounts.values.any{it.archived})s("Saldo aktif","Active balance")else s("Saldo bersih","Net balance"), 12, color=s.muted)
                         if (session.walletHidden) Label("••••••",29,true)
                         else if (total.bitLength() <= 63) FittedRollingMoney(total.toLong(),29)
                         else Label(s.grossMoney(total),20,true)
@@ -186,6 +186,23 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                         }
                     }
                 }
+                if(ledger.catalog.accounts.values.any{it.archived})item("archived-accounts"){
+                    val archived=remember(ledger,session.accountSort){ledger.sortedAccounts(session.accountSort,true)}
+                    Column(Modifier.padding(top=12.dp)){
+                        InsightFold("accounts-archived",s("Rekening arsip","Archived accounts")+" · "+archived.size){
+                            CatalogGroup{
+                                archived.forEachIndexed{idx,account->
+                                    if(idx>0)SheetRule()
+                                    CatalogRow(account.name,ledger.groupForAccount(account.id)?.name,
+                                        if(session.walletMode && session.walletHidden)null else ledger.balances.getValue(account),
+                                        account=account,modifier=Modifier.testTag("archive-"+account.id),open={
+                                            model.update{copy(panel=Panel.AccountDetail,selectedAccountId=account.id,groupReturnId=null)}
+                                        })
+                                }
+                            }
+                        }
+                    }
+                }
                 item("account-groups") {
                     Column(Modifier.padding(top=12.dp).clip(RoundedCornerShape(20.dp)).background(s.card)
                         .padding(horizontal=4.dp,vertical=3.dp)) {
@@ -194,7 +211,7 @@ private fun WorkspaceList(scroll: LazyListState, tab: Tab, ledger: Ledger, sessi
                     }
                 }
                 if(!session.walletMode && ledger.catalog.accounts.values.any { it.creditLimit>0 }) {
-                    item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger) } }
+                    item("credit-usage") { Column(Modifier.padding(top=12.dp)) { CreditOverview(ledger,model) } }
                 }
                 item("account-navigation") {
                     Column(Modifier.tabItem(reveal, 2)) {

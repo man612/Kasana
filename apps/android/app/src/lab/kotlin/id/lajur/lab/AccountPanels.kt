@@ -66,7 +66,7 @@ private fun AccountTwoChoice(left: String, right: String, selected: Boolean, tag
 }
 
 @Composable
-private fun SignedAccountAmount(label:String, raw:String, negative:Boolean, tag:String, enabled:Boolean,
+internal fun SignedAccountAmount(label:String, raw:String, negative:Boolean, tag:String, enabled:Boolean,
     allowNegative:Boolean=true, update:(String)->Unit, sign:(Boolean)->Unit) {
     val s=style
     Label(label,13,true,s.muted)
@@ -203,7 +203,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
     RevealItem(0) { Card {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             AccountMark(account,54.dp, captioned = true)
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) { Label(account.name,17,true);Label(account.withProvider(s.accountKind(info?.kind)+" · IDR"),12,color=s.muted) }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) { Label(account.name,17,true);Label(account.withProvider(s.accountCaption(ledger,account.id)+" · IDR"),12,color=s.muted) }
             Action(s("Ubah","Edit"),Modifier.testTag("account-edit")) {model.update{copy(panel=Panel.AccountEdit, saveFailed=false)}}
         }
         Spacer(Modifier.height(8.dp))
@@ -220,7 +220,7 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
             }
         }
         AnimatedVisibility(session.correctionUndoAccountId==account.id && session.undoLedger!=null) {
-            Action(s("Urungkan koreksi","Undo adjustment"),Modifier.fillMaxWidth().testTag("account-undo-adjustment"),
+            Action(s("Urungkan perubahan saldo","Undo balance change"),Modifier.fillMaxWidth().testTag("account-undo-adjustment"),
                 onClick=model::undoAccountCorrection)
         }
     } }
@@ -231,8 +231,9 @@ internal fun AccountDetails(session:Session,ledger:Ledger,model:LabModel) {
         SheetRule();CatalogRow(s("Lihat transaksi akun","View account transactions"),glyph=LajurGlyph.List,
             modifier=Modifier.testTag("account-journal"),open={model.update{copy(tab=Tab.Journal,panel=null,filter="",filters=JournalFilter(accountId=account.id),groupReturnId=null)}})
     } }
-    CreditOverview(ledger,account)
+    CreditOverview(ledger,model,account)
     MovementByAccount(ledger,ledger.months[session.offset.coerceIn(ledger.months.indices)],model,account)
+    AccountLifecycle(session,ledger,account,model)
     RevealItem(2) { Label(s("Riwayat transaksi","Transaction history"),13,true,s.muted) }
     val rows=ledger.entries.filter{it.account.id==account.id}.take(12)
     if(rows.isEmpty()) RevealItem(3) {

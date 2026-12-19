@@ -154,6 +154,10 @@ internal fun Ledger.exportBundle(spec:ExportSpec):ExportBundle{
                 chosen.filter { !spec.scoped || it.id in usedAccounts }.map{a->
                     if (spec.scoped) listOf(a.id, a.name, null, null, null, null, null, null)
                     else listOf(a.id,a.name,catalog.accounts[a.id]?.kind,a.opening,a.openingDate?.toString(),balances.getValue(a),catalog.accounts[a.id]?.creditLimit,catalog.accounts[a.id]?.defaultPayment)}))
+            if(!spec.scoped){
+                val archived=chosen.filter{isArchived(it.id)}
+                if(archived.isNotEmpty())add(table("archived_accounts","account_id",archived.map{listOf(it.id)}))
+            }
             add(table("categories","id name parent_id type color icon",categories.filter { !spec.scoped || it.id in references }.map{c->listOf(c.id,c.name,c.parentId?.takeIf { !spec.scoped || it in references },c.type,c.color,c.icon)}))
             add(table("tags","id name color description",catalog.tags.filter { !spec.scoped || it.id in tags }.map{t->listOf(t.id,t.name,t.color,t.description.takeUnless { spec.scoped })}))
             add(table("payees","id name default_category_id aliases",catalog.payees.filter { !spec.scoped || it.id in people }.map{p->
